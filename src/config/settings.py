@@ -32,14 +32,14 @@ README_PATH = "README.md"
 PROGRAMMER_README_PATH = "README-Programmer-Edition.md"
 
 # LLM API配置 (SiliconFlow)
-LLM_API_KEY = os.getenv("LLM_API_KEY")
-LLM_API_URL = os.getenv("LLM_API_URL", "https://api.siliconflow.cn/v1/chat/completions")
-LLM_MODEL = os.getenv("LLM_MODEL", "Qwen/QwQ-32B")
-LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "1000"))
-LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.7"))
-LLM_TOP_P = float(os.getenv("LLM_TOP_P", "0.7"))
-LLM_TOP_K = int(os.getenv("LLM_TOP_K", "50"))
-LLM_FREQUENCY_PENALTY = float(os.getenv("LLM_FREQUENCY_PENALTY", "0.5"))
+LLM_API_KEY = os.getenv("PROJ_LLM_API_KEY")
+LLM_API_URL = os.getenv("PROJ_LLM_API_URL", "https://api.siliconflow.cn/v1/chat/completions")
+LLM_MODEL = os.getenv("PROJ_LLM_MODEL", "Qwen/QwQ-32B")
+LLM_MAX_TOKENS = int(os.getenv("PROJ_LLM_MAX_TOKENS", "1000"))
+LLM_TEMPERATURE = float(os.getenv("PROJ_LLM_TEMPERATURE", "0.7"))
+LLM_TOP_P = float(os.getenv("PROJ_LLM_TOP_P", "0.7"))
+LLM_TOP_K = int(os.getenv("PROJ_LLM_TOP_K", "50"))
+LLM_FREQUENCY_PENALTY = float(os.getenv("PROJ_LLM_FREQUENCY_PENALTY", "0.5"))
 
 # 日志配置中移除敏感信息
 logger.info(f"ROOT_DIR: {ROOT_DIR}")

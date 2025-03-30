@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 class ProjectAnalyzer:
     """项目分析器，使用AI分析项目数据"""
-    
+
     def __init__(self, batch_id=None):
         """
         初始化项目分析器
@@ -41,6 +41,10 @@ class ProjectAnalyzer:
         # SiliconFlow API 默认配置
         self.api_url = LLM_API_URL or "https://api.siliconflow.cn/v1/chat/completions"
         self.model = LLM_MODEL or "Qwen/QwQ-32B"
+        
+        # 日志记录API配置
+        logger.info(f"使用API端点: {self.api_url}")
+        logger.info(f"使用模型: {self.model}")
         
     def _load_prompt_template(self):
         """加载提示词模板"""
@@ -112,6 +116,10 @@ class ProjectAnalyzer:
             logger.error("LLM API密钥未设置，请在.env文件中设置LLM_API_KEY")
             return None, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
             
+        # 确保使用正确的API URL
+        api_url = self.api_url if self.api_url.startswith("http") else "https://api.siliconflow.cn/v1/chat/completions"
+        logger.info(f"使用API端点: {api_url}")
+            
         headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {LLM_API_KEY}"
@@ -132,8 +140,12 @@ class ProjectAnalyzer:
         }
         
         try:
-            logger.info(f"正在调用SiliconFlow API...")
-            response = requests.post(self.api_url, headers=headers, json=payload)
+            logger.info(f"正在调用API: {api_url}")
+            # 禁用代理
+            session = requests.Session()
+            session.trust_env = False  # 不使用环境中的代理设置
+            
+            response = session.post(api_url, headers=headers, json=payload)
             response.raise_for_status()
             
             result = response.json()
@@ -164,12 +176,42 @@ class ProjectAnalyzer:
                 return None, usage_data
                 
         except requests.exceptions.RequestException as e:
-            logger.error(f"调用SiliconFlow API失败: {e}")
+            logger.error(f"调用API失败: {e}")
             return None, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
         except json.JSONDecodeError as e:
             logger.error(f"解析API响应JSON失败: {e}")
             return None, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
-    
+            
+    def _call_llm_api_with_retry(self, prompt, max_retries=3, retry_delay=2):
+        """带重试机制的API调用
+        
+        Args:
+            prompt: 提示词
+            max_retries: 最大重试次数
+            retry_delay: 重试间隔(秒)
+            
+        Returns:
+            (结果, token使用情况)
+        """
+        for attempt in range(max_retries):
+            try:
+                result, usage = self._call_llm_api(prompt)
+                if result:
+                    return result, usage
+                    
+                # 如果没有结果但没有异常，等待后重试
+                logger.warning(f"API调用未返回有效结果，尝试重试 ({attempt+1}/{max_retries})")
+                time.sleep(retry_delay)
+                
+            except Exception as e:
+                logger.warning(f"API调用异常，尝试重试 ({attempt+1}/{max_retries}): {e}")
+                time.sleep(retry_delay)
+        
+        # 所有重试都失败
+        logger.error(f"API调用在{max_retries}次尝试后仍然失败")
+        return None, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
+
+
     def _extract_json_from_response(self, content):
         """从响应中提取JSON内容"""
         try:
@@ -220,8 +262,8 @@ class ProjectAnalyzer:
             f"项目名称：{project_name}\n\n{project_description}"
         )
         
-        # 调用API
-        analysis_result, token_usage = self._call_llm_api(prompt)
+        # 调用API（使用重试机制）
+        analysis_result, token_usage = self._call_llm_api_with_retry(prompt)
         
         if analysis_result:
             # 保存到缓存
