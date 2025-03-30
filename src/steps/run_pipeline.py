@@ -10,6 +10,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../.
 from src.config.settings import BatchManager, LOG_LEVEL
 from src.steps.step1_fetch import GitHubFetcher
 from src.steps.step2_parse import parse_readme_files
+from src.steps.step3_analyze import analyze_projects
+
 
 # 配置日志
 logging.basicConfig(
@@ -22,6 +24,7 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Update the run_full_pipeline function to include the analyze step
 def run_full_pipeline(force_new_batch=False):
     """
     运行完整数据处理流水线
@@ -70,7 +73,13 @@ def run_full_pipeline(force_new_batch=False):
         if not parse_readme_files(batch_id):
             logger.error("步骤2失败: 解析README文件失败，中止流程")
             return False
-            
+        
+        # 步骤3: AI分析项目数据
+        logger.info(f"步骤3: AI分析项目数据，使用批次: {batch_id}...")
+        if not analyze_projects(batch_id):
+            logger.error("步骤3失败: AI分析项目数据失败，但流程可继续")
+            # 这里我们允许分析失败但继续执行流程
+        
         # 完成所有步骤
         end_time = time.time()
         duration = end_time - start_time
@@ -79,6 +88,7 @@ def run_full_pipeline(force_new_batch=False):
         logger.info(f"批次ID: {batch_id}")
         logger.info(f"原始数据: {BatchManager.get_raw_dir(batch_id)}")
         logger.info(f"解析数据: {BatchManager.get_parsed_dir(batch_id)}")
+        logger.info(f"分析数据: {os.path.join(BatchManager.get_batch_dir(batch_id), 'analysis')}")
         
         # 更新批次状态为已完成
         BatchManager.update_batch_status(batch_id, "completed", None)
