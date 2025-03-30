@@ -4,13 +4,8 @@ import os
 import logging
 from datetime import datetime
 from .models import Author, Project
-from src.config.settings import RAW_DATA_DIR, PROCESSED_DATA_DIR
 
 # 配置日志
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
 logger = logging.getLogger(__name__)
 
 # 正则表达式模式
@@ -27,6 +22,7 @@ fallback_pattern = re.compile(
 )
 
 class ReadmeParser:
+    """README解析器类"""
     def __init__(self):
         self.data = []
         self.authors = []
@@ -39,6 +35,11 @@ class ReadmeParser:
             'project': 0
         }
         self.failed_lines = []
+        self.stats = {
+            "total_projects": 0,
+            "total_authors": 0,
+            "parsing_started": datetime.now().isoformat(),
+        }
 
     def process_date(self, line):
         """处理日期行"""
@@ -77,7 +78,7 @@ class ReadmeParser:
         # 提取 Github 链接
         github_match = re.search(r'\[([Gg]it[Hh]ub)\]\((\s*https?://[^\)]+)\)', line)
         if github_match:
-            self.current_author.github = github_match.group(2)
+            self.current_author.github = github_match.group(2).strip()
             if self.current_author.github.endswith(')'):
                 self.current_author.github = self.current_author.github[:-1]
         elif "[github]" in line.lower():
@@ -99,6 +100,9 @@ class ReadmeParser:
         self.projects.append(current_project)
         current_project.dataline = line
         current_project.date = self.current_date
+        
+        # 关联当前作者
+        current_project.author = self.current_author
 
         if self.current_author is None:
             logger.error("作者信息为空！")
@@ -170,10 +174,18 @@ class ReadmeParser:
                     continue
                 
                 i += 1
-                
+            
+            # 更新统计信息
+            self.stats["total_projects"] = len(self.projects)
+            self.stats["total_authors"] = len(self.authors)
+            self.stats["parsing_completed"] = datetime.now().isoformat()
+            self.stats["failed_counts"] = self.failed_counts
+            
             logger.info(f"解析完成: {file_path}")
             logger.info(f"共解析项目数: {len(self.projects)}")
-            logger.info(f"失败统计 - 日期: {self.failed_counts['date']}, 作者: {self.failed_counts['author']}, 项目: {self.failed_counts['project']}")
+            logger.info(f"失败统计 - 日期: {self.failed_counts['date']}, " 
+                        f"作者: {self.failed_counts['author']}, "
+                        f"项目: {self.failed_counts['project']}")
             
             return True
             
@@ -197,7 +209,7 @@ class ReadmeParser:
                     i,  # ID
                     project.date or "",
                     author.name if author else "",
-                    author.location if author else "",
+                    author.location if author and hasattr(author, 'location') else "",
                     author.github if author else "",
                     author.blog if author else "",
                     project.name or "",
@@ -206,6 +218,9 @@ class ReadmeParser:
                     project.more_info or "",
                     project.dataline or ""
                 ])
+            
+            # 确保目录存在
+            os.makedirs(os.path.dirname(output_path), exist_ok=True)
             
             with open(output_path, 'w', newline='', encoding='utf-8-sig') as f:
                 writer = csv.writer(f)
@@ -222,6 +237,13 @@ class ReadmeParser:
     def export_failed_lines(self, output_path):
         """导出解析失败的行到文本文件"""
         try:
+            if not self.failed_lines:
+                logger.info("没有解析失败的行需要导出")
+                return True
+                
+            # 确保目录存在
+            os.makedirs(os.path.dirname(output_path), exist_ok=True)
+                
             with open(output_path, 'w', encoding='utf-8') as f:
                 f.write("\n".join(self.failed_lines))
             logger.info(f"失败行已导出到: {output_path}")
@@ -229,29 +251,3 @@ class ReadmeParser:
         except Exception as e:
             logger.error(f"导出失败行异常: {e}")
             return False
-
-def process_readme_files():
-    """处理所有README文件"""
-    readme_files = {
-        "README.md": "独立开发（一般人员）.csv",
-        "README-Programmer-Edition.md": "独立开发（程序员）.csv"
-    }
-    
-    for readme_file, output_csv in readme_files.items():
-        input_path = os.path.join(RAW_DATA_DIR, readme_file)
-        output_path = os.path.join(PROCESSED_DATA_DIR, output_csv)
-        failed_lines_path = os.path.join(PROCESSED_DATA_DIR, f"{readme_file}_failed_lines.txt")
-        
-        if os.path.exists(input_path):
-            parser = ReadmeParser()
-            logger.info(f"开始解析: {input_path}")
-            if parser.parse_file(input_path):
-                parser.export_to_csv(output_path)
-                parser.export_failed_lines(failed_lines_path)
-        else:
-            logger.error(f"文件不存在: {input_path}")
-    
-    return True
-
-if __name__ == "__main__":
-    process_readme_files()

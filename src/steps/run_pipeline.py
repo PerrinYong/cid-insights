@@ -4,27 +4,14 @@ import sys
 import time
 from datetime import datetime
 
-# 添加项目根目录到路径，确保可以导入src包
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
-
 from src.config.settings import BatchManager, LOG_LEVEL
-from src.steps.step1_fetch import GitHubFetcher
+from src.steps.step1_fetch import fetch_and_save_files
 from src.steps.step2_parse import parse_readme_files
 from src.steps.step3_analyze import analyze_projects
 
-
 # 配置日志
-logging.basicConfig(
-    level=getattr(logging, LOG_LEVEL),
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler(f"pipeline_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"),
-        logging.StreamHandler()
-    ]
-)
 logger = logging.getLogger(__name__)
 
-# Update the run_full_pipeline function to include the analyze step
 def run_full_pipeline(force_new_batch=False):
     """
     运行完整数据处理流水线
@@ -35,35 +22,32 @@ def run_full_pipeline(force_new_batch=False):
     Returns:
         str or False: 成功返回批次ID，失败返回False
     """
+    # 设置日志文件
+    log_filename = f"pipeline_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+    file_handler = logging.FileHandler(log_filename)
+    file_handler.setFormatter(logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s'))
+    logger.addHandler(file_handler)
+    
     start_time = time.time()
     logger.info("开始执行完整数据处理流水线...")
     
     try:
-        # 步骤1: 从GitHub获取数据
-        logger.info("步骤1: 从GitHub获取数据...")
-        fetcher = GitHubFetcher()
-        
-        if force_new_batch:
-            batch_id = None  # 这会触发创建新批次
-        else:
-            # 检查是否有最新批次且未完成处理
+        # 处理批次ID
+        batch_id = None
+        if not force_new_batch:
             try:
                 latest_id = BatchManager.get_latest_batch_id()
                 metadata = BatchManager.get_batch_metadata(latest_id)
                 
                 if "fetch" in metadata.get("steps_completed", []) and "parse" not in metadata.get("steps_completed", []):
-                    # 有批次已完成爬取但未完成解析，可以继续使用
                     batch_id = latest_id
                     logger.info(f"检测到有未完成处理的批次 {batch_id}，将继续使用该批次")
-                else:
-                    # 创建新批次
-                    batch_id = None
             except Exception:
-                # 出错了就创建新批次
-                batch_id = None
+                pass
         
-        # 执行数据获取
-        batch_id = fetcher.fetch_and_save_files(batch_id)
+        # 步骤1: 从GitHub获取数据
+        logger.info("步骤1: 从GitHub获取数据...")
+        batch_id = fetch_and_save_files(batch_id, disable_proxy=True)
         if not batch_id:
             logger.error("步骤1失败: 无法从GitHub获取数据，中止流程")
             return False
@@ -76,7 +60,8 @@ def run_full_pipeline(force_new_batch=False):
         
         # 步骤3: AI分析项目数据
         logger.info(f"步骤3: AI分析项目数据，使用批次: {batch_id}...")
-        if not analyze_projects(batch_id):
+        analyze_result = analyze_projects(batch_id)
+        if not analyze_result:
             logger.error("步骤3失败: AI分析项目数据失败，但流程可继续")
             # 这里我们允许分析失败但继续执行流程
         
@@ -93,25 +78,11 @@ def run_full_pipeline(force_new_batch=False):
         # 更新批次状态为已完成
         BatchManager.update_batch_status(batch_id, "completed", None)
         
+        # 清理日志处理器
+        logger.removeHandler(file_handler)
+        
         return batch_id
         
     except Exception as e:
         logger.exception(f"执行流水线时发生错误: {e}")
         return False
-
-def main():
-    """主入口函数"""
-    # 处理命令行参数
-    force_new = "--force-new" in sys.argv
-    
-    result = run_full_pipeline(force_new_batch=force_new)
-    
-    if result:
-        logger.info("流水线执行成功!")
-        return 0
-    else:
-        logger.error("流水线执行失败!")
-        return 1
-
-if __name__ == "__main__":
-    sys.exit(main())

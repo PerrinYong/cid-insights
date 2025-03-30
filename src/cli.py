@@ -4,14 +4,11 @@ import logging
 import os
 from datetime import datetime
 
-# 将项目根目录添加到路径
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-
 from src.config.settings import BatchManager, LOG_LEVEL
-from src.steps.step1_fetch import GitHubFetcher
+from src.steps.step1_fetch import fetch_and_save_files
 from src.steps.step2_parse import parse_readme_files
-from src.steps.run_pipeline import run_full_pipeline
 from src.steps.step3_analyze import analyze_projects
+from src.steps.run_pipeline import run_full_pipeline
 
 # 配置日志
 logging.basicConfig(
@@ -23,34 +20,7 @@ logger = logging.getLogger(__name__)
 def list_batches(args):
     """列出所有批次"""
     try:
-        batches = []
-        batches_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "batches")
-        
-        if os.path.exists(batches_dir):
-            batch_ids = sorted([d for d in os.listdir(batches_dir) 
-                             if os.path.isdir(os.path.join(batches_dir, d))],
-                             reverse=True)
-            
-            for batch_id in batch_ids:
-                metadata_file = os.path.join(batches_dir, batch_id, "metadata.json")
-                created_at = "Unknown"
-                status = "Unknown"
-                
-                if os.path.exists(metadata_file):
-                    try:
-                        import json
-                        with open(metadata_file, 'r', encoding='utf-8') as f:
-                            metadata = json.load(f)
-                        created_at = metadata.get("created_at_human", "Unknown")
-                        status = metadata.get("status", "Unknown")
-                    except:
-                        pass
-                
-                batches.append({
-                    'id': batch_id,
-                    'created_at': created_at,
-                    'status': status
-                })
+        batches = BatchManager.list_batches()
         
         if not batches:
             print("没有找到任何数据批次。")
@@ -75,9 +45,8 @@ def fetch_data(args):
     """执行数据爬取步骤"""
     try:
         batch_id = args.batch_id
-        disable_proxy = not getattr(args, 'use_proxy', False)
+        disable_proxy = not args.use_proxy
         
-        from src.steps.step1_fetch import fetch_and_save_files
         result = fetch_and_save_files(batch_id, disable_proxy)
         
         if result:
@@ -108,9 +77,6 @@ def parse_data(args):
         logger.exception(f"数据解析时出错: {e}")
         return 1
 
-
-
-# Add this new function to your cli.py file
 def analyze_data(args):
     """执行项目分析步骤"""
     try:
@@ -136,7 +102,8 @@ def run_pipeline(args):
         if result:
             print(f"\n✅ 数据处理流水线执行成功! 批次ID: {result}")
             print(f"原始数据: {BatchManager.get_raw_dir(result)}")
-            print(f"解析数据: {BatchManager.get_parsed_dir(result)}\n")
+            print(f"解析数据: {BatchManager.get_parsed_dir(result)}")
+            print(f"分析数据: {os.path.join(BatchManager.get_batch_dir(result), 'analysis')}\n")
             return 0
         else:
             print("\n❌ 数据处理流水线执行失败!\n")
@@ -151,18 +118,17 @@ def main():
     subparsers = parser.add_subparsers(dest='command', help='子命令')
     
     # list命令 - 列出所有批次
-    list_parser = subparsers.add_parser('list', help='列出所有数据批次')
+    subparsers.add_parser('list', help='列出所有数据批次')
     
     # fetch命令 - 爬取数据
     fetch_parser = subparsers.add_parser('fetch', help='从GitHub爬取数据')
-    
     fetch_parser.add_argument('--batch-id', help='指定批次ID（不指定则创建新批次）')
     fetch_parser.add_argument('--use-proxy', action='store_true', help='使用系统代理设置')
+    
     # parse命令 - 解析数据
     parse_parser = subparsers.add_parser('parse', help='解析README文件并生成CSV')
     parse_parser.add_argument('--batch-id', default=None, help='指定批次ID（不指定则使用最新批次）')
-
-   
+    
     # analyze命令 - 分析项目
     analyze_parser = subparsers.add_parser('analyze', help='使用AI分析项目数据')
     analyze_parser.add_argument('--batch-id', default=None, help='指定批次ID（不指定则使用最新批次）')
@@ -187,6 +153,3 @@ def main():
     else:
         parser.print_help()
         return 0
-    
-if __name__ == '__main__':
-    sys.exit(main())

@@ -2,9 +2,6 @@ import logging
 import os
 import sys
 
-# 添加项目根目录到路径，确保可以导入src包
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
-
 from src.config.settings import (
     GITHUB_TOKEN, GITHUB_REPO, README_PATH, PROGRAMMER_README_PATH,
     BatchManager, LOG_LEVEL
@@ -12,10 +9,6 @@ from src.config.settings import (
 from src.extraction.github_fetcher import GitHubFetcher
 
 # 配置日志
-logging.basicConfig(
-    level=getattr(logging, LOG_LEVEL),
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
 logger = logging.getLogger(__name__)
 
 def fetch_and_save_files(batch_id=None, disable_proxy=True):
@@ -85,36 +78,3 @@ def fetch_and_save_files(batch_id=None, disable_proxy=True):
         if batch_id:
             BatchManager.update_batch_status(batch_id, "failed", None)
         return False
-
-def main():
-    """主入口函数"""
-    # 检查命令行参数
-    disable_proxy = True  # 默认禁用代理
-    batch_id = None
-    
-    for arg in sys.argv[1:]:
-        if arg.startswith('--batch-id='):
-            batch_id = arg.split('=')[1]
-        elif arg == '--use-proxy':
-            disable_proxy = False
-    
-    if batch_id:
-        logger.info(f"使用指定批次ID: {batch_id}")
-    else:
-        logger.info("未指定批次ID，将创建新批次")
-    
-    logger.info(f"代理设置: {'禁用' if disable_proxy else '启用'}")
-    
-    # 执行爬取
-    result_batch_id = fetch_and_save_files(batch_id, disable_proxy)
-    
-    if result_batch_id:
-        logger.info(f"数据爬取成功! 批次ID: {result_batch_id}")
-        logger.info(f"原始数据保存在: {BatchManager.get_raw_dir(result_batch_id)}")
-        return 0
-    else:
-        logger.error("数据爬取失败!")
-        return 1
-
-if __name__ == "__main__":
-    sys.exit(main())

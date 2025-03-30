@@ -6,6 +6,10 @@ from pathlib import Path
 from dotenv import load_dotenv
 import logging
 
+# 加载环境变量
+load_dotenv()
+
+# 日志配置
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
 
 # 配置日志
@@ -14,8 +18,6 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
 )
 logger = logging.getLogger(__name__)
-# 加载环境变量
-load_dotenv()
 
 # 基本路径配置
 ROOT_DIR = Path(__file__).parent.parent.parent.absolute()
@@ -25,6 +27,16 @@ LATEST_LINK = DATA_DIR / "latest"
 
 # GitHub配置
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN")
+GITHUB_REPO = "1c7/chinese-independent-developer"
+README_PATH = "README.md"
+PROGRAMMER_README_PATH = "README-Programmer-Edition.md"
+
+# LLM API配置
+LLM_API_KEY = os.getenv("LLM_API_KEY")
+LLM_API_URL = os.getenv("LLM_API_URL", "https://api.openai.com/v1/chat/completions")
+LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4-turbo")
+LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "1000"))
+LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
 
 # 日志配置中移除敏感信息
 logger.info(f"ROOT_DIR: {ROOT_DIR}")
@@ -32,7 +44,10 @@ logger.info(f"DATA_DIR: {DATA_DIR}")
 logger.info(f"BATCHES_DIR: {BATCHES_DIR}")
 logger.info(f"LATEST_LINK: {LATEST_LINK}")
 logger.info(f"GITHUB_TOKEN: {'已设置' if GITHUB_TOKEN else '未设置'}")  # 不输出实际token
+logger.info(f"LLM_API_KEY: {'已设置' if LLM_API_KEY else '未设置'}")  # 不输出实际token
+logger.info(f"LLM_MODEL: {LLM_MODEL}")
 
+# BatchManager类定义保持不变
 GITHUB_REPO = "1c7/chinese-independent-developer"
 README_PATH = "README.md"
 PROGRAMMER_README_PATH = "README-Programmer-Edition.md"
