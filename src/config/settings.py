@@ -1,10 +1,10 @@
 import os
 import json
 import time
+import logging
 from datetime import datetime
 from pathlib import Path
 from dotenv import load_dotenv
-import logging
 
 # 加载环境变量
 load_dotenv()
@@ -31,12 +31,15 @@ GITHUB_REPO = "1c7/chinese-independent-developer"
 README_PATH = "README.md"
 PROGRAMMER_README_PATH = "README-Programmer-Edition.md"
 
-# LLM API配置
+# LLM API配置 (SiliconFlow)
 LLM_API_KEY = os.getenv("LLM_API_KEY")
-LLM_API_URL = os.getenv("LLM_API_URL", "https://api.openai.com/v1/chat/completions")
-LLM_MODEL = os.getenv("LLM_MODEL", "gpt-4-turbo")
+LLM_API_URL = os.getenv("LLM_API_URL", "https://api.siliconflow.cn/v1/chat/completions")
+LLM_MODEL = os.getenv("LLM_MODEL", "Qwen/QwQ-32B")
 LLM_MAX_TOKENS = int(os.getenv("LLM_MAX_TOKENS", "1000"))
-LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.2"))
+LLM_TEMPERATURE = float(os.getenv("LLM_TEMPERATURE", "0.7"))
+LLM_TOP_P = float(os.getenv("LLM_TOP_P", "0.7"))
+LLM_TOP_K = int(os.getenv("LLM_TOP_K", "50"))
+LLM_FREQUENCY_PENALTY = float(os.getenv("LLM_FREQUENCY_PENALTY", "0.5"))
 
 # 日志配置中移除敏感信息
 logger.info(f"ROOT_DIR: {ROOT_DIR}")
@@ -47,7 +50,8 @@ logger.info(f"GITHUB_TOKEN: {'已设置' if GITHUB_TOKEN else '未设置'}")  # 
 logger.info(f"LLM_API_KEY: {'已设置' if LLM_API_KEY else '未设置'}")  # 不输出实际token
 logger.info(f"LLM_MODEL: {LLM_MODEL}")
 
-# BatchManager类定义保持不变
+# 其他设置和BatchManager类保持不变
+
 GITHUB_REPO = "1c7/chinese-independent-developer"
 README_PATH = "README.md"
 PROGRAMMER_README_PATH = "README-Programmer-Edition.md"

@@ -37,6 +37,10 @@ class ProjectAnalyzer:
         # 提示词模板
         self.prompt_template = self._load_prompt_template()
         
+        # SiliconFlow API 默认配置
+        self.api_url = LLM_API_URL or "https://api.siliconflow.cn/v1/chat/completions"
+        self.model = LLM_MODEL or "Qwen/QwQ-32B"
+        
     def _load_prompt_template(self):
         """加载提示词模板"""
         default_prompt = """
@@ -102,7 +106,7 @@ class ProjectAnalyzer:
             logger.error(f"保存分析结果到缓存失败: {e}")
     
     def _call_llm_api(self, prompt):
-        """调用LLM API"""
+        """调用SiliconFlow LLM API"""
         if not LLM_API_KEY:
             logger.error("LLM API密钥未设置，请在.env文件中设置LLM_API_KEY")
             return None
@@ -112,29 +116,49 @@ class ProjectAnalyzer:
             "Authorization": f"Bearer {LLM_API_KEY}"
         }
         
+        # 使用SiliconFlow API格式构建请求
         payload = {
-            "model": LLM_MODEL,
+            "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
+            "stream": False,
             "max_tokens": LLM_MAX_TOKENS,
             "temperature": LLM_TEMPERATURE,
-            "n": 1
+            "top_p": 0.7,
+            "top_k": 50,
+            "frequency_penalty": 0.5,
+            "n": 1,
+            "response_format": {"type": "text"}
         }
         
         try:
-            logger.info(f"正在调用LLM API...")
-            response = requests.post(LLM_API_URL, headers=headers, json=payload)
+            logger.info(f"正在调用SiliconFlow API...")
+            response = requests.post(self.api_url, headers=headers, json=payload)
             response.raise_for_status()
             
             result = response.json()
-            if 'choices' in result and len(result['choices']) > 0:
+            
+            # 解析SiliconFlow API响应
+            if ('choices' in result and 
+                len(result['choices']) > 0 and 
+                'message' in result['choices'][0] and
+                'content' in result['choices'][0]['message']):
+                
                 content = result['choices'][0]['message']['content']
+                
+                # 日志输出API使用情况
+                if 'usage' in result:
+                    usage = result['usage']
+                    logger.info(f"API使用情况 - 输入令牌: {usage.get('prompt_tokens', 0)}, " 
+                               f"输出令牌: {usage.get('completion_tokens', 0)}, "
+                               f"总令牌: {usage.get('total_tokens', 0)}")
+                
                 return self._extract_json_from_response(content)
             else:
                 logger.error(f"API响应格式不符合预期: {result}")
                 return None
                 
         except requests.exceptions.RequestException as e:
-            logger.error(f"调用LLM API失败: {e}")
+            logger.error(f"调用SiliconFlow API失败: {e}")
             return None
         except json.JSONDecodeError as e:
             logger.error(f"解析API响应JSON失败: {e}")
