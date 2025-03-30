@@ -6,6 +6,7 @@ import time
 import requests
 import hashlib
 from pathlib import Path
+from datetime import datetime
 
 from src.config.settings import (
     LLM_API_KEY, LLM_API_URL, LLM_MODEL,
@@ -109,7 +110,7 @@ class ProjectAnalyzer:
         """调用SiliconFlow LLM API"""
         if not LLM_API_KEY:
             logger.error("LLM API密钥未设置，请在.env文件中设置LLM_API_KEY")
-            return None
+            return None, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
             
         headers = {
             "Content-Type": "application/json",
@@ -137,6 +138,19 @@ class ProjectAnalyzer:
             
             result = response.json()
             
+            # 提取token使用情况
+            usage_data = {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
+            if 'usage' in result:
+                usage = result['usage']
+                usage_data = {
+                    'prompt_tokens': usage.get('prompt_tokens', 0),
+                    'completion_tokens': usage.get('completion_tokens', 0),
+                    'total_tokens': usage.get('total_tokens', 0)
+                }
+                logger.info(f"API使用情况 - 输入令牌: {usage_data['prompt_tokens']}, " 
+                           f"输出令牌: {usage_data['completion_tokens']}, "
+                           f"总令牌: {usage_data['total_tokens']}")
+            
             # 解析SiliconFlow API响应
             if ('choices' in result and 
                 len(result['choices']) > 0 and 
@@ -144,25 +158,17 @@ class ProjectAnalyzer:
                 'content' in result['choices'][0]['message']):
                 
                 content = result['choices'][0]['message']['content']
-                
-                # 日志输出API使用情况
-                if 'usage' in result:
-                    usage = result['usage']
-                    logger.info(f"API使用情况 - 输入令牌: {usage.get('prompt_tokens', 0)}, " 
-                               f"输出令牌: {usage.get('completion_tokens', 0)}, "
-                               f"总令牌: {usage.get('total_tokens', 0)}")
-                
-                return self._extract_json_from_response(content)
+                return self._extract_json_from_response(content), usage_data
             else:
                 logger.error(f"API响应格式不符合预期: {result}")
-                return None
+                return None, usage_data
                 
         except requests.exceptions.RequestException as e:
             logger.error(f"调用SiliconFlow API失败: {e}")
-            return None
+            return None, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
         except json.JSONDecodeError as e:
             logger.error(f"解析API响应JSON失败: {e}")
-            return None
+            return None, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
     
     def _extract_json_from_response(self, content):
         """从响应中提取JSON内容"""
@@ -205,7 +211,8 @@ class ProjectAnalyzer:
         cached_result = self._get_cached_analysis(cache_key)
         if cached_result:
             logger.info(f"使用缓存的分析结果: {project_name}")
-            return cached_result
+            # 缓存结果没有token使用情况，返回零值
+            return cached_result, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0, 'cached': True}
             
         # 准备提示词
         prompt = self.prompt_template.replace(
@@ -214,16 +221,16 @@ class ProjectAnalyzer:
         )
         
         # 调用API
-        analysis_result = self._call_llm_api(prompt)
+        analysis_result, token_usage = self._call_llm_api(prompt)
         
         if analysis_result:
             # 保存到缓存
             self._save_analysis_to_cache(cache_key, analysis_result)
             logger.info(f"成功分析项目: {project_name}")
-            return analysis_result
+            return analysis_result, token_usage
         else:
             logger.error(f"项目分析失败: {project_name}")
-            return None
+            return None, token_usage
             
     def process_csv(self, input_csv, output_csv):
         """处理CSV文件，分析其中的项目"""
@@ -243,6 +250,10 @@ class ProjectAnalyzer:
             total_rows = len(rows)
             logger.info(f"开始处理CSV，共{total_rows}行数据")
             
+            # 初始化token使用统计
+            token_usage_data = []
+            total_tokens = {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
+            
             # 处理每一行
             successful = 0
             for i, row in enumerate(rows):
@@ -257,7 +268,23 @@ class ProjectAnalyzer:
                     continue
                 
                 # 分析项目
-                analysis = self.analyze_project(project_name, project_desc)
+                analysis, token_usage = self.analyze_project(project_name, project_desc)
+                
+                # 记录token使用情况
+                token_usage_record = {
+                    'project_name': project_name,
+                    'prompt_tokens': token_usage['prompt_tokens'],
+                    'completion_tokens': token_usage['completion_tokens'],
+                    'total_tokens': token_usage['total_tokens'],
+                    'cached': token_usage.get('cached', False)
+                }
+                token_usage_data.append(token_usage_record)
+                
+                # 累加总token使用量（只累加非缓存的请求）
+                if not token_usage.get('cached', False):
+                    total_tokens['prompt_tokens'] += token_usage['prompt_tokens']
+                    total_tokens['completion_tokens'] += token_usage['completion_tokens']
+                    total_tokens['total_tokens'] += token_usage['total_tokens']
                 
                 if analysis:
                     # 将分析结果添加到行数据中
@@ -283,13 +310,18 @@ class ProjectAnalyzer:
                 writer.writeheader()
                 writer.writerows(rows)
                 
+            # 保存token使用报告
+            csv_basename = os.path.basename(input_csv)
+            token_report_path = os.path.join(self.analysis_dir, f"token_usage_{csv_basename}")
+            self._save_token_usage_report(token_usage_data, total_tokens, token_report_path)
+                
             logger.info(f"CSV处理完成，成功分析{successful}/{total_rows}个项目")
             return True
             
         except Exception as e:
             logger.exception(f"处理CSV时出错: {e}")
             return False
-    
+
     def analyze_all_projects(self):
         """分析批次中的所有项目"""
         try:
@@ -321,3 +353,71 @@ class ProjectAnalyzer:
         except Exception as e:
             logger.exception(f"分析所有项目时出错: {e}")
             return False
+        
+    def _save_token_usage_report(self, token_usage_data, total_tokens, output_path):
+        """
+        保存token使用报告
+        
+        Args:
+            token_usage_data: 每个项目的token使用记录列表
+            total_tokens: 累计token使用情况
+            output_path: 输出文件路径
+        """
+        try:
+            # 写入详细的token使用情况
+            with open(output_path, 'w', newline='', encoding='utf-8-sig') as f:
+                fieldnames = ['project_name', 'prompt_tokens', 'completion_tokens', 'total_tokens', 'cached']
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                writer.writerows(token_usage_data)
+                
+                # 添加空行
+                writer.writerow({field: '' for field in fieldnames})
+                
+                # 添加总计
+                writer.writerow({
+                    'project_name': '总计',
+                    'prompt_tokens': total_tokens['prompt_tokens'],
+                    'completion_tokens': total_tokens['completion_tokens'],
+                    'total_tokens': total_tokens['total_tokens'],
+                    'cached': ''
+                })
+            
+            # 创建一个摘要文件，方便查看
+            summary_path = os.path.join(self.analysis_dir, "token_usage_summary.txt")
+            with open(summary_path, 'a', encoding='utf-8') as f:
+                timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                csv_name = os.path.basename(output_path)
+                f.write(f"[{timestamp}] {csv_name}:\n")
+                f.write(f"  项目数量: {len(token_usage_data)}\n")
+                f.write(f"  缓存使用: {sum(1 for item in token_usage_data if item['cached'])}\n")
+                f.write(f"  API 请求: {sum(1 for item in token_usage_data if not item['cached'])}\n")
+                f.write(f"  总输入tokens: {total_tokens['prompt_tokens']}\n")
+                f.write(f"  总输出tokens: {total_tokens['completion_tokens']}\n")
+                f.write(f"  总消耗tokens: {total_tokens['total_tokens']}\n\n")
+            
+            logger.info(f"Token使用报告已保存至 {output_path}")
+            logger.info(f"Token使用摘要已追加至 {summary_path}")
+            
+            # 更新批次元数据中的token使用情况
+            try:
+                metadata = BatchManager.get_batch_metadata(self.batch_id)
+                if 'token_usage' not in metadata:
+                    metadata['token_usage'] = {}
+                
+                metadata['token_usage'].update({
+                    'total_prompt_tokens': total_tokens['prompt_tokens'],
+                    'total_completion_tokens': total_tokens['completion_tokens'],
+                    'total_tokens': total_tokens['total_tokens'],
+                    'analysis_timestamp': datetime.now().isoformat()
+                })
+                
+                batch_dir = BatchManager.get_batch_dir(self.batch_id)
+                with open(os.path.join(batch_dir, "metadata.json"), "w", encoding="utf-8") as f:
+                    json.dump(metadata, f, sort_keys=True, indent=2, ensure_ascii=False)
+                    
+            except Exception as e:
+                logger.error(f"更新批次元数据中的token使用情况失败: {e}")
+                
+        except Exception as e:
+            logger.error(f"保存token使用报告失败: {e}")
