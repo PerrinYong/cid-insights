@@ -54,3 +54,5 @@ data/processed/
 ehthumbs.db
 Thumbs.db
 data/
+
+src/config/templates/

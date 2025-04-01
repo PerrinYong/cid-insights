@@ -7,12 +7,13 @@ from src.analysis.project_analyzer import ProjectAnalyzer
 # 配置日志
 logger = logging.getLogger(__name__)
 
-def analyze_projects(batch_id=None):
+def analyze_projects(batch_id=None, debug_mode=False):
     """
     分析指定批次的项目数据
     
     Args:
         batch_id: 批次ID，如果为None则使用最新批次
+        debug_mode: 启用调试模式，只处理部分项目
         
     Returns:
         str or False: 成功返回批次ID，失败返回False
@@ -32,8 +33,14 @@ def analyze_projects(batch_id=None):
         analyzer = ProjectAnalyzer(batch_id)
         
         # 执行分析
-        logger.info(f"开始分析批次 {batch_id} 的项目数据...")
-        if analyzer.analyze_all_projects():
+        if debug_mode:
+            logger.info(f"启用调试模式，开始分析批次 {batch_id} 的项目数据(仅限前50个)...")
+            result = analyzer.analyze_all_projects(debug_mode=True, debug_limit=50)
+        else:
+            logger.info(f"开始分析批次 {batch_id} 的项目数据...")
+            result = analyzer.analyze_all_projects()
+            
+        if result:
             BatchManager.update_batch_status(batch_id, "analyzed", "analyze")
             logger.info(f"批次 {batch_id} 的项目分析成功完成")
             return batch_id

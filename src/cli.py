@@ -81,7 +81,8 @@ def analyze_data(args):
     """执行项目分析步骤"""
     try:
         batch_id = args.batch_id
-        result = analyze_projects(batch_id)
+        debug_mode = args.debug
+        result = analyze_projects(batch_id, debug_mode)
         
         if result:
             print(f"\n✅ 项目分析成功! 批次ID: {result}")
@@ -93,6 +94,7 @@ def analyze_data(args):
     except Exception as e:
         logger.exception(f"项目分析时出错: {e}")
         return 1
+
 
 def run_pipeline(args):
     """执行完整数据处理流水线"""
@@ -132,7 +134,8 @@ def main():
     # analyze命令 - 分析项目
     analyze_parser = subparsers.add_parser('analyze', help='使用AI分析项目数据')
     analyze_parser.add_argument('--batch-id', default=None, help='指定批次ID（不指定则使用最新批次）')
-    
+    analyze_parser.add_argument('--debug', action='store_true', help='调试模式，仅处理前50个项目')
+
     # pipeline命令 - 执行完整流水线
     pipeline_parser = subparsers.add_parser('pipeline', help='执行完整数据处理流水线')
     pipeline_parser.add_argument('--force-new', action='store_true', help='强制创建新批次')
