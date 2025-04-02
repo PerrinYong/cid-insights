@@ -97,11 +97,16 @@ class BatchManager:
     
     @staticmethod
     def get_batch_dir(batch_id=None):
-        """获取批次目录路径"""
+        """获取批次目录路径（始终返回绝对路径）"""
         if not batch_id:
             # 如果没有提供批次ID，返回最新批次
             if os.path.exists(LATEST_LINK) and os.path.islink(LATEST_LINK):
-                return Path(os.readlink(LATEST_LINK))
+                # 读取链接目标，并确保返回绝对路径
+                link_target = os.readlink(LATEST_LINK)
+                if not os.path.isabs(link_target):
+                    # 如果是相对路径，转换为绝对路径
+                    link_target = os.path.normpath(os.path.join(os.path.dirname(LATEST_LINK), link_target))
+                return Path(link_target)
             else:
                 # 如果没有latest链接，返回最新创建的批次目录
                 all_batches = sorted([d for d in BATCHES_DIR.iterdir() if d.is_dir()], 
@@ -110,10 +115,8 @@ class BatchManager:
                     return all_batches[0]
                 raise FileNotFoundError("No batch found. Please create a new batch first.")
         else:
-            batch_dir = BATCHES_DIR / batch_id
-            if not batch_dir.exists():
-                raise FileNotFoundError(f"Batch ID {batch_id} not found")
-            return batch_dir
+            # 确保返回绝对路径
+            return (BATCHES_DIR / batch_id).absolute()
     
     @staticmethod
     def update_latest_link(batch_id):
