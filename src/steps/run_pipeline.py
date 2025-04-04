@@ -13,7 +13,6 @@ from src.steps.step2_parse import parse_readme_files
 from src.steps.step3_analyze import analyze_projects
 from src.steps.step4_statistics import generate_all_statistics
 from src.steps.step5_visualize import visualize_data
-from src.steps.step5_llmreport import generate_llm_reports
 
 # 配置日志
 logger = logging.getLogger(__name__)

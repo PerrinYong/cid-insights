@@ -8,10 +8,8 @@ import hashlib
 from pathlib import Path
 from datetime import datetime
 
-from src.config.settings import (
-    LLM_API_KEY, LLM_API_URL, LLM_MODEL,
-    LLM_MAX_TOKENS, LLM_TEMPERATURE, BatchManager
-)
+from src.config.settings import BatchManager
+from src.utils.llm_client import LLMClient
 
 # 配置日志
 logger = logging.getLogger(__name__)
@@ -26,31 +24,26 @@ class ProjectAnalyzer:
 
     def __init__(self, batch_id=None):
         """
-        初始化项目分析器
+        Initialize the project analyzer
         
         Args:
-            batch_id: 批次ID，如果为None则使用最新批次
+            batch_id: Batch ID, if None use the latest batch
         """
         self.batch_id = batch_id or BatchManager.get_latest_batch_id()
         self.parsed_dir = BatchManager.get_parsed_dir(self.batch_id)
         self.analysis_dir = os.path.join(BatchManager.get_batch_dir(self.batch_id), "analysis")
         os.makedirs(self.analysis_dir, exist_ok=True)
         
-        # 缓存目录用于存储已分析过的项目结果
+        # Cache directory for storing analyzed project results
         self.cache_dir = os.path.join(self.analysis_dir, "cache")
         os.makedirs(self.cache_dir, exist_ok=True)
         
-        # 提示词模板
+        # Prompt template
         self.prompt_template = self._load_prompt_template()
         
-        # SiliconFlow API 默认配置
-        self.api_url = LLM_API_URL or "https://api.siliconflow.cn/v1/chat/completions"
-        self.model = LLM_MODEL or "Qwen/QwQ-32B"
-        
-        # 日志记录API配置
-        logger.info(f"使用API端点: {self.api_url}")
-        logger.info(f"使用模型: {self.model}")
-        
+        # Initialize LLM client
+        self.llm_client = LLMClient()
+    
     def _load_prompt_template(self):
         """加载提示词模板"""
         default_prompt = """
@@ -112,141 +105,6 @@ class ProjectAnalyzer:
     
 
 
-
-    def _call_llm_api(self, prompt):
-        """调用SiliconFlow LLM API"""
-        if not LLM_API_KEY:
-            logger.error("LLM API密钥未设置，请在.env文件中设置LLM_API_KEY")
-            return None, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}, False
-                
-        # 确保使用正确的API URL
-        api_url = self.api_url if self.api_url.startswith("http") else "https://api.siliconflow.cn/v1/chat/completions"
-        logger.debug(f"使用API端点: {api_url}")
-                
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {LLM_API_KEY}"
-        }
-        
-        # 使用SiliconFlow API格式构建请求
-        payload = {
-            "model": self.model,
-            "messages": [{"role": "user", "content": prompt}],
-            "stream": False,
-            "max_tokens": LLM_MAX_TOKENS,
-            "temperature": LLM_TEMPERATURE,
-            "top_p": 0.7,
-            "top_k": 50,
-            "frequency_penalty": 0.5,
-            "n": 1,
-            "response_format": {"type": "text"}
-        }
-        
-        try:
-            logger.info(f"正在调用API: {api_url}")
-            # 禁用代理
-            session = requests.Session()
-            session.trust_env = False  # 不使用环境中的代理设置
-            
-            response = session.post(api_url, headers=headers, json=payload)
-            response.raise_for_status()
-            
-            result = response.json()
-            
-            # 提取token使用情况 - 无论结果如何都记录
-            usage_data = {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
-            if 'usage' in result:
-                usage = result['usage']
-                usage_data = {
-                    'prompt_tokens': usage.get('prompt_tokens', 0),
-                    'completion_tokens': usage.get('completion_tokens', 0),
-                    'total_tokens': usage.get('total_tokens', 0)
-                }
-                logger.info(f"API使用情况 - 输入令牌: {usage_data['prompt_tokens']}, " 
-                           f"输出令牌: {usage_data['completion_tokens']}, "
-                           f"总令牌: {usage_data['total_tokens']}")
-            
-            # 解析SiliconFlow API响应
-            if ('choices' in result and 
-                len(result['choices']) > 0 and 
-                'message' in result['choices'][0] and
-                'content' in result['choices'][0]['message']):
-                
-                content = result['choices'][0]['message']['content']
-                json_result, is_valid_format = self._extract_json_from_response(content)
-                return json_result, usage_data, is_valid_format
-            else:
-                logger.error(f"API响应格式不符合预期: {result}")
-                return None, usage_data, False
-                
-        except requests.exceptions.RequestException as e:
-            logger.error(f"调用API失败: {e}")
-            return None, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}, False
-        except json.JSONDecodeError as e:
-            logger.error(f"解析API响应JSON失败: {e}")
-            return None, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}, False            
-    
-    def _call_llm_api_with_retry(self, prompt, max_retries=2):
-        """带重试机制的API调用，包含格式验证
-        
-        Args:
-            prompt: 提示词
-            max_retries: 最大重试次数
-            
-        Returns:
-            tuple: (结果, token使用情况)
-        """
-        # 累计token使用情况
-        total_usage = {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0}
-        
-        for attempt in range(max_retries + 1):  # +1是因为我们要包括第一次尝试
-            try:
-                result, usage, is_valid_format = self._call_llm_api(prompt)
-                
-                # 无论结果如何，都累计token使用量
-                total_usage['prompt_tokens'] += usage['prompt_tokens']
-                total_usage['completion_tokens'] += usage['completion_tokens']
-                total_usage['total_tokens'] += usage['total_tokens']
-                
-                if result and is_valid_format:
-                    # 成功且格式正确，返回结果和累计的token使用情况
-                    logger.info(f"API调用成功并且格式正确 (尝试 {attempt+1}/{max_retries+1})")
-                    return result, total_usage
-                    
-                # 如果结果存在但格式不正确
-                if result and not is_valid_format:
-                    logger.warning(f"API返回的JSON格式不符合要求，尝试重试 ({attempt+1}/{max_retries+1})")
-                    if attempt < max_retries:
-                        time.sleep(self.RETRY_INTERVAL)  # 等待2秒后重试
-                        continue
-                
-                # 如果没有结果但没有异常，等待后重试
-                if not result:
-                    logger.warning(f"API调用未返回有效结果，尝试重试 ({attempt+1}/{max_retries+1})")
-                    if attempt < max_retries:
-                        time.sleep(self.RETRY_INTERVAL)
-                        continue
-                    
-            except Exception as e:
-                logger.warning(f"API调用异常，尝试重试 ({attempt+1}/{max_retries+1}): {e}")
-                if attempt < max_retries:
-                    time.sleep(self.RETRY_INTERVAL)
-                    continue
-        
-        # 所有重试都失败，返回一个默认有效的JSON结构和累计的token使用情况
-        logger.error(f"API调用在{max_retries+1}次尝试后仍然失败或格式不正确")
-        default_result = {
-            "summary": "多次尝试后无法获得有效分析",
-            "tags": {
-                "domain": "未知",
-                "scenario": "未知",
-                "type": "未知",
-                "tech_stack": [],
-                "user": "未知"
-            }
-        }
-        return default_result, total_usage
-    
     def _validate_analysis_format(self, analysis):
         """验证分析结果是否符合预期格式
         
@@ -350,40 +208,58 @@ class ProjectAnalyzer:
             return default_result, False
             
     def analyze_project(self, project_name, project_description):
-        """分析单个项目"""
-        # 生成缓存键
+        """Analyze a single project"""
+        # Generate cache key
         cache_key = self._get_cache_key(project_name, project_description)
         
-        # 检查缓存
+        # Check cache
         cached_result = self._get_cached_analysis(cache_key)
         if cached_result:
-            logger.info(f"使用缓存的分析结果: {project_name}")
-            # 验证缓存的结果格式
+            logger.info(f"Using cached analysis result: {project_name}")
+            # Validate cache result format
             if not self._validate_analysis_format(cached_result):
-                logger.warning(f"缓存的分析结果格式不正确，重新分析: {project_name}")
+                logger.warning(f"Cached analysis format is incorrect, re-analyzing: {project_name}")
             else:
-                # 缓存结果正确，返回零值token消耗
+                # Cache result is correct, return zero token consumption
                 return cached_result, {'prompt_tokens': 0, 'completion_tokens': 0, 'total_tokens': 0, 'cached': True}
                 
-        # 准备提示词
+        # Prepare prompt
         prompt = self.prompt_template.replace(
             "{{项目描述}}", 
             f"项目名称：{project_name}\n\n{project_description}"
         )
         
-        # 调用API（使用重试机制）
-        analysis_result, token_usage = self._call_llm_api_with_retry(prompt)
+        # Default result if all fails
+        default_result = {
+            "summary": "多次尝试后无法获得有效分析",
+            "tags": {
+                "domain": "未知",
+                "scenario": "未知",
+                "type": "未知",
+                "tech_stack": [],
+                "user": "未知"
+            }
+        }
         
-        # 记录重试信息到token_usage
+        # Call API (with retry mechanism)
+        analysis_result, token_usage = self.llm_client.call_with_retry(
+            prompt=prompt,
+            max_retries=2,
+            extract_json=True,
+            validate_func=self._validate_analysis_format,
+            default_result=default_result
+        )
+        
+        # Record retry info in token_usage
         token_usage['retries'] = True if token_usage['total_tokens'] > 0 else False
         
         if analysis_result:
-            # 保存到缓存
+            # Save to cache
             self._save_analysis_to_cache(cache_key, analysis_result)
-            logger.info(f"成功分析项目: {project_name}")
+            logger.info(f"Successfully analyzed project: {project_name}")
             return analysis_result, token_usage
         else:
-            logger.error(f"项目分析失败: {project_name}")
+            logger.error(f"Project analysis failed: {project_name}")
             return None, token_usage
             
     def process_csv(self, input_csv, output_csv, debug_mode=False, debug_limit=30):

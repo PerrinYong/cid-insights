@@ -9,7 +9,6 @@ from src.steps.step1_fetch import fetch_and_save_files
 from src.steps.step2_parse import parse_readme_files
 from src.steps.step3_analyze import analyze_projects
 from src.steps.step4_statistics import generate_statistics, generate_tag_statistics, generate_trend_statistics, generate_all_statistics
-from src.steps.step5_llmreport import generate_llm_reports, generate_tag_report, generate_trend_report, generate_comprehensive_report
 from src.steps.step5_visualize import visualize_data
 from src.steps.run_pipeline import run_full_pipeline
 
