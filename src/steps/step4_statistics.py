@@ -11,11 +11,13 @@ import logging
 from pathlib import Path
 from src.analysis.statistics_generator import StatisticsGenerator
 from src.config.settings import BatchManager, DATA_DIR
+import pandas as pd
+from collections import Counter
 
 # 配置日志
 logger = logging.getLogger(__name__)
 
-def generate_statistics(batch_id=None, stats_type="all", force_recompute=False):
+def generate_statistics(batch_id=None, stats_type="all", force_recompute=True):
     """
     生成统计数据
     

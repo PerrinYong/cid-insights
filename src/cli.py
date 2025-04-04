@@ -158,7 +158,7 @@ def generate_statistics_cmd(args):
     """执行统计数据生成步骤"""
     try:
         batch_id = args.batch_id
-        force_recompute = args.force
+        # force_recompute = args.force
         
         # 确定统计类型
         if args.all:
@@ -173,7 +173,7 @@ def generate_statistics_cmd(args):
             
         # 调用统计数据生成函数
         print(f"正在生成{stats_type}统计数据...")
-        result = generate_statistics(batch_id, stats_type, force_recompute)
+        result = generate_statistics(batch_id, stats_type, force_recompute=True)
         
         if result:
             print(f"\n✅ 统计数据生成成功! 批次ID: {result['batch_id']}")
@@ -261,7 +261,7 @@ def main():
     stats_parser.add_argument('--tag', action='store_true', help='只生成标签分析统计数据')
     stats_parser.add_argument('--trend', action='store_true', help='只生成趋势分析统计数据')
     stats_parser.add_argument('--all', action='store_true', help='生成所有统计数据')
-    stats_parser.add_argument('--force', action='store_true', help='强制重新计算统计数据')
+    # stats_parser.add_argument('--force', action='store_true', help='强制重新计算统计数据')
     
     # llmreport命令 - 生成LLM分析报告
     llmreport_parser = subparsers.add_parser('llmreport', help='生成LLM分析报告')

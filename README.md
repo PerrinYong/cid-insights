@@ -113,7 +113,8 @@ python main.py list
 - `python main.py fetch`：从GitHub获取源数据
 - `python main.py parse`：解析README数据为结构化CSV
 - `python main.py analyze`：分析项目数据
-- `python main.py report`：生成统计数据和分析报告
+- `python main.py statistics`：生成统计数据和分析报告
+- `python main.py llmreport`：生成统计数据和分析报告
 - `python main.py visualize`：基于统计数据生成可视化图表
 - `python main.py pipeline`：运行完整数据处理流程
 
