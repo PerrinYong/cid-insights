@@ -11,7 +11,7 @@ from src.steps.step4_statistics import generate_statistics, generate_tag_statist
 from src.steps.step5_visualize import visualize_data
 from src.steps.run_pipeline import run_full_pipeline
 # Import the LLM report generator function - needs to be added or properly imported
-# from src.steps.step6_reports import generate_llm_reports
+from src.steps.step6_llmreport import generate_llm_reports
 
 # 配置日志
 logging.basicConfig(
