@@ -186,11 +186,6 @@ class StatisticsGenerator:
             type_stats = self._get_tag_counts('type', top_n=10)
             tech_stack_stats = self._get_tag_counts('tech_stack', top_n=15)
             
-            # 生成功能-场景关联分析
-            type_scenario_correlation = self._analyze_type_scenario_correlation()
-            
-            # 生成用户-场景关联分析
-            user_scenario_correlation = self._analyze_user_scenario_correlation()
             
             # 将统计数据整合到模板中
             template_data = {
@@ -223,9 +218,7 @@ class StatisticsGenerator:
                     "total": sum(tech_stack_stats.values()),
                     "items": [{"name": k, "count": v, "percentage": round(v / sum(tech_stack_stats.values()) * 100, 2)} 
                              for k, v in tech_stack_stats.items()]
-                },
-                "user_scenario_correlation": user_scenario_correlation,
-                "type_scenario_correlation": type_scenario_correlation
+                }
             }
             
             # 保存统计数据

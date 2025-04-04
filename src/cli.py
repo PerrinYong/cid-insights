@@ -2,7 +2,6 @@ import sys
 import argparse
 import logging
 import os
-from datetime import datetime
 
 from src.config.settings import BatchManager, LOG_LEVEL
 from src.steps.step1_fetch import fetch_and_save_files
@@ -11,6 +10,8 @@ from src.steps.step3_analyze import analyze_projects
 from src.steps.step4_statistics import generate_statistics, generate_tag_statistics, generate_trend_statistics, generate_all_statistics
 from src.steps.step5_visualize import visualize_data
 from src.steps.run_pipeline import run_full_pipeline
+# Import the LLM report generator function - needs to be added or properly imported
+# from src.steps.step6_reports import generate_llm_reports
 
 # 配置日志
 logging.basicConfig(
@@ -97,7 +98,90 @@ def analyze_data(args):
         logger.exception(f"项目分析时出错: {e}")
         return 1
 
-def run_pipeline(args):
+def generate_statistics_command(args):
+    """执行统计数据生成步骤"""
+    try:
+        batch_id = args.batch_id
+        
+        # 确定统计类型
+        if args.all:
+            stats_type = "all"
+        elif args.tag:
+            stats_type = "tag"
+        elif args.trend:
+            stats_type = "trend"
+        else:
+            # 默认生成所有统计数据
+            stats_type = "all"
+            
+        # 调用统计数据生成函数
+        print(f"正在生成{stats_type}统计数据...")
+        result = generate_statistics(batch_id, stats_type, force_recompute=True)
+        
+        if result:
+            print(f"\n✅ 统计数据生成成功! 批次ID: {result['batch_id']}")
+            for stats_type, stats_path in result['stats'].items():
+                print(f"{stats_type}: {stats_path}")
+            return 0
+        else:
+            print("\n❌ 统计数据生成失败!\n")
+            return 1
+    except Exception as e:
+        logger.exception(f"生成统计数据时出错: {e}")
+        return 1
+
+def visualize_data_command(args):
+    """执行数据可视化分析步骤"""
+    try:
+        batch_id = args.batch_id
+        result = visualize_data(batch_id)
+        
+        if result:
+            print(f"\n✅ 可视化分析成功!")
+            print(f"可视化结果保存在: {os.path.join(BatchManager.get_batch_dir(batch_id), 'visualization')}\n")
+            return 0
+        else:
+            print("\n❌ 可视化分析失败!\n")
+            return 1
+    except Exception as e:
+        logger.exception(f"数据可视化分析时出错: {e}")
+        return 1
+
+def generate_llm_reports_command(args):
+    """执行LLM报告生成步骤"""
+    try:
+        batch_id = args.batch_id
+        use_proxy = args.use_proxy
+        
+        # 确定报告类型
+        if args.all:
+            report_type = "all"
+        elif args.tag:
+            report_type = "tag"
+        elif args.trend:
+            report_type = "trend"
+        else:
+            # 默认生成综合报告
+            report_type = "all"
+            
+        # 调用报告生成函数
+        print(f"正在生成{report_type} LLM分析报告...")
+        # 注意: 需要确保 generate_llm_reports 函数被正确导入
+        result = generate_llm_reports(batch_id, report_type, not use_proxy)
+        
+        if result:
+            print(f"\n✅ LLM报告生成成功! 批次ID: {result['batch_id']}")
+            for report_name, report_path in result['reports']:
+                print(f"{report_name}: {report_path}")
+            return 0
+        else:
+            print("\n❌ LLM报告生成失败!\n")
+            return 1
+    except Exception as e:
+        logger.exception(f"生成LLM报告时出错: {e}")
+        return 1
+
+def run_pipeline_command(args):
     """执行完整数据处理流水线"""
     try:
         # 获取参数
@@ -136,92 +220,10 @@ def run_pipeline(args):
         logger.exception(f"执行流水线时出错: {e}")
         return 1
 
-def visualize_data_cmd(args):
-    """执行数据可视化分析步骤"""
-    try:
-        batch_id = args.batch_id
-        result = visualize_data(batch_id)
-        
-        if result:
-            print(f"\n✅ 可视化分析成功!")
-            print(f"可视化结果保存在: {os.path.join(BatchManager.get_batch_dir(batch_id), 'visualization')}\n")
-            return 0
-        else:
-            print("\n❌ 可视化分析失败!\n")
-            return 1
-    except Exception as e:
-        logger.exception(f"数据可视化分析时出错: {e}")
-        return 1
-
-def generate_statistics_cmd(args):
-    """执行统计数据生成步骤"""
-    try:
-        batch_id = args.batch_id
-        # force_recompute = args.force
-        
-        # 确定统计类型
-        if args.all:
-            stats_type = "all"
-        elif args.tag:
-            stats_type = "tag"
-        elif args.trend:
-            stats_type = "trend"
-        else:
-            # 默认生成所有统计数据
-            stats_type = "all"
-            
-        # 调用统计数据生成函数
-        print(f"正在生成{stats_type}统计数据...")
-        result = generate_statistics(batch_id, stats_type, force_recompute=True)
-        
-        if result:
-            print(f"\n✅ 统计数据生成成功! 批次ID: {result['batch_id']}")
-            for stats_type, stats_path in result['stats'].items():
-                print(f"{stats_type}: {stats_path}")
-            return 0
-        else:
-            print("\n❌ 统计数据生成失败!\n")
-            return 1
-    except Exception as e:
-        logger.exception(f"生成统计数据时出错: {e}")
-        return 1
-
-def generate_llm_reports_cmd(args):
-    """执行LLM报告生成步骤"""
-    try:
-        batch_id = args.batch_id
-        use_proxy = args.use_proxy
-        
-        # 确定报告类型
-        if args.all:
-            report_type = "all"
-        elif args.tag:
-            report_type = "tag"
-        elif args.trend:
-            report_type = "trend"
-        else:
-            # 默认生成综合报告
-            report_type = "all"
-            
-        # 调用报告生成函数
-        print(f"正在生成{report_type} LLM分析报告...")
-        result = generate_llm_reports(batch_id, report_type, not use_proxy)
-        
-        if result:
-            print(f"\n✅ LLM报告生成成功! 批次ID: {result['batch_id']}")
-            for report_name, report_path in result['reports']:
-                print(f"{report_name}: {report_path}")
-            return 0
-        else:
-            print("\n❌ LLM报告生成失败!\n")
-            return 1
-    except Exception as e:
-        logger.exception(f"生成LLM报告时出错: {e}")
-        return 1
-
 def main():
-    logger.info("开始执行CLI主入口")
     """CLI主入口"""
+    logger.info("开始执行CLI主入口")
+    
     parser = argparse.ArgumentParser(description='中国独立开发者洞察 - 数据处理工具')
     subparsers = parser.add_subparsers(dest='command', help='子命令')
     
@@ -242,25 +244,16 @@ def main():
     analyze_parser.add_argument('--batch-id', default=None, help='指定批次ID（不指定则使用最新批次）')
     analyze_parser.add_argument('--debug', action='store_true', help='调试模式，仅处理前50个项目')
 
-    # pipeline命令 - 执行完整流水线
-    pipeline_parser = subparsers.add_parser('pipeline', help='执行完整数据处理流水线')
-    pipeline_parser.add_argument('--force-new', action='store_true', help='强制创建新批次')
-    pipeline_parser.add_argument('--no-visualization', action='store_true', help='不执行可视化分析步骤')
-    pipeline_parser.add_argument('--include-reports', action='store_true', help='包含报告生成步骤')
-    pipeline_parser.add_argument('--use-proxy', action='store_true', help='使用系统代理设置')
-    pipeline_parser.add_argument('--debug', action='store_true', help='调试模式，仅处理部分数据')
-    
-    # visualize命令 - 可视化分析
-    visualize_parser = subparsers.add_parser('visualize', help='执行数据可视化分析')
-    visualize_parser.add_argument('--batch-id', default=None, help='指定批次ID（不指定则使用最新批次）')
-    
     # statistics命令 - 生成统计数据
     stats_parser = subparsers.add_parser('statistics', help='生成统计数据')
     stats_parser.add_argument('--batch-id', default=None, help='指定批次ID（不指定则使用最新批次）')
     stats_parser.add_argument('--tag', action='store_true', help='只生成标签分析统计数据')
     stats_parser.add_argument('--trend', action='store_true', help='只生成趋势分析统计数据')
     stats_parser.add_argument('--all', action='store_true', help='生成所有统计数据')
-    # stats_parser.add_argument('--force', action='store_true', help='强制重新计算统计数据')
+    
+    # visualize命令 - 可视化分析
+    visualize_parser = subparsers.add_parser('visualize', help='执行数据可视化分析')
+    visualize_parser.add_argument('--batch-id', default=None, help='指定批次ID（不指定则使用最新批次）')
     
     # llmreport命令 - 生成LLM分析报告
     llmreport_parser = subparsers.add_parser('llmreport', help='生成LLM分析报告')
@@ -270,7 +263,19 @@ def main():
     llmreport_parser.add_argument('--all', action='store_true', help='生成综合分析报告')
     llmreport_parser.add_argument('--use-proxy', action='store_true', help='使用系统代理设置')
     
+    # pipeline命令 - 执行完整流水线
+    pipeline_parser = subparsers.add_parser('pipeline', help='执行完整数据处理流水线')
+    pipeline_parser.add_argument('--force-new', action='store_true', help='强制创建新批次')
+    pipeline_parser.add_argument('--no-visualization', action='store_true', help='不执行可视化分析步骤')
+    pipeline_parser.add_argument('--include-reports', action='store_true', help='包含报告生成步骤')
+    pipeline_parser.add_argument('--use-proxy', action='store_true', help='使用系统代理设置')
+    pipeline_parser.add_argument('--debug', action='store_true', help='调试模式，仅处理部分数据')
+    
     args = parser.parse_args()
+ 
+    if not args.command:
+        parser.print_help()
+        return 0
 
     logger.info(f"执行命令: {args.command}")
 
@@ -283,14 +288,14 @@ def main():
         return parse_data(args)
     elif args.command == 'analyze':
         return analyze_data(args)
-    elif args.command == 'pipeline':
-        return run_pipeline(args)
-    elif args.command == 'visualize':
-        return visualize_data_cmd(args)
     elif args.command == 'statistics':
-        return generate_statistics_cmd(args)
+        return generate_statistics_command(args)
+    elif args.command == 'visualize':
+        return visualize_data_command(args)
     elif args.command == 'llmreport':
-        return generate_llm_reports_cmd(args)
+        return generate_llm_reports_command(args)
+    elif args.command == 'pipeline':
+        return run_pipeline_command(args)
     else:
         parser.print_help()
         return 0

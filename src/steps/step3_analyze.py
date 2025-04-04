@@ -35,7 +35,7 @@ def analyze_projects(batch_id=None, debug_mode=False):
         # 执行分析
         if debug_mode:
             logger.info(f"启用调试模式，开始分析批次 {batch_id} 的项目数据(仅限前50个)...")
-            result = analyzer.analyze_all_projects(debug_mode=True, debug_limit=55)
+            result = analyzer.analyze_all_projects(debug_mode=True, debug_limit=25)
         else:
             logger.info(f"开始分析批次 {batch_id} 的项目数据...")
             result = analyzer.analyze_all_projects()
