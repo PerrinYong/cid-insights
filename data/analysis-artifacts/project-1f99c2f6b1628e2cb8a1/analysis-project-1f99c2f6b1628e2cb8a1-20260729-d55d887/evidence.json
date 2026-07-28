@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-1f99c2f6b1628e2cb8a1",
+  "evidence": [
+    {
+      "evidence_id": "ev-openfiles-home",
+      "source_type": "official_homepage",
+      "source_url": "https://openfiles.pansysoft.app/",
+      "accessed_at": "2026-07-28T20:57:00Z",
+      "supports": [
+        "editorial.one_sentence",
+        "product_model.core_capabilities",
+        "product_model.ai_role"
+      ],
+      "excerpt": "官网标题将产品定位为 AI-native File Manager，并说明可打开和编辑 350 多种格式，把 AI 助手带入桌面文件工作流。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-openfiles-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/pansysoft/openfiles.desktop/blob/d55d8878acbccea14a4eefd2de8ba48cae01053e/README.md",
+      "accessed_at": "2026-07-28T20:58:00Z",
+      "supports": [
+        "product_model.core_capabilities",
+        "product_model.privacy_characteristics",
+        "claims.claim-openfiles-formats"
+      ],
+      "excerpt": "README 称产品覆盖 350 多种图片、文档、代码、视频、音频和压缩包格式，全部在本地处理。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-openfiles-blog",
+      "source_type": "developer_blog",
+      "source_url": "https://leungwensen.com/blog/the-desktop-evolution-of-openfiles",
+      "accessed_at": "2026-07-28T20:58:00Z",
+      "supports": [
+        "problem_model",
+        "product_model.platforms",
+        "business_and_technology",
+        "claims.claim-openfiles-platforms",
+        "claims.claim-openfiles-roadmap"
+      ],
+      "excerpt": "开发者说明 Windows/macOS、本地优先和独立格式处理器架构，并将文件对话、生成、数据分析及本地工作流明确写为未来方向。",
+      "strength": "explicit"
+    }
+  ]
+}

@@ -124,6 +124,8 @@ class ChangeKind(str, Enum):
     SOURCE_MOVED = "source_moved"
     PROJECT_REMOVED = "project_removed"
     FORMATTING_ONLY_CHANGED = "formatting_only_changed"
+    LINK_UNREACHABLE = "link_unreachable"
+    LINK_RECOVERED = "link_recovered"
 
 
 class ProjectChange(ContractModel):
@@ -156,5 +158,7 @@ class PreparedRunSummary(ContractModel):
     error_count: int = Field(ge=0)
     change_count: int = Field(ge=0)
     analysis_job_count: int = Field(ge=0)
+    link_check_count: int = Field(default=0, ge=0)
+    confirmed_unreachable_count: int = Field(default=0, ge=0)
     parsed_snapshot_path: str
     change_set_path: str

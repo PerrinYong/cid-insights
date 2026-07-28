@@ -63,6 +63,21 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prepare.add_argument("--taxonomy-version", default="2026.1")
     prepare.add_argument("--baseline", type=Path)
+    prepare.add_argument(
+        "--link-health-policy",
+        type=Path,
+        default=Path("config/quality/link-health.json"),
+    )
+    prepare.add_argument(
+        "--link-health-baseline",
+        type=Path,
+        default=Path("data/current/link-health.json"),
+    )
+    prepare.add_argument(
+        "--skip-link-health",
+        action="store_true",
+        help="Skip bounded URL health checks for this preparation run",
+    )
     prepare.add_argument("--repository-url")
     prepare.add_argument("--local-repository", type=Path)
 
@@ -158,6 +173,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/quality/defaults.json"),
     )
+    serving.add_argument("--link-health-snapshot", type=Path)
 
     frontend_publication = subparsers.add_parser(
         "publish-web-data",
@@ -199,6 +215,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("data/current/source-snapshot.json"),
     )
+    publication.add_argument(
+        "--link-health-baseline",
+        type=Path,
+        default=Path("data/current/link-health.json"),
+    )
     publication.add_argument("--taxonomy-version", default="2026.1")
     publication.add_argument(
         "--quality-policy",
@@ -229,6 +250,10 @@ def main() -> None:
                 source_manifest_path=args.sources,
                 taxonomy_version=args.taxonomy_version,
                 baseline_path=args.baseline,
+                link_health_policy_path=(
+                    None if args.skip_link_health else args.link_health_policy
+                ),
+                link_health_baseline_path=args.link_health_baseline,
                 repository_url=args.repository_url,
                 local_repository=args.local_repository,
             )
@@ -333,6 +358,7 @@ def main() -> None:
                 serving_root=args.output,
                 taxonomy_version=args.taxonomy_version,
                 quality_policy=load_quality_policy(args.quality_policy),
+                link_health_snapshot_path=args.link_health_snapshot,
             )
         except (
             ValidationError,
@@ -371,6 +397,7 @@ def main() -> None:
                 serving_root=args.serving_root,
                 public_data_root=args.public_data_root,
                 baseline_path=args.baseline,
+                link_health_baseline_path=args.link_health_baseline,
                 taxonomy_version=args.taxonomy_version,
                 quality_policy_path=args.quality_policy,
             )

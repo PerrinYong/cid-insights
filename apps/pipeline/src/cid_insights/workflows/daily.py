@@ -18,6 +18,14 @@ from cid_insights.contracts.source import (
     PreparedRunSummary,
     SourceRecord,
 )
+from cid_insights.link_health import (
+    LinkProbe,
+    build_link_health_snapshot,
+    link_health_project_changes,
+    load_link_health_policy,
+    load_link_health_snapshot,
+    probe_project_url,
+)
 from cid_insights.source_markdown import parse_upstream_snapshot
 from cid_insights.upstream import capture_upstream_snapshot, load_source_manifest
 
@@ -111,6 +119,7 @@ def create_daily_run_workspace(runs_root: Path, run_id: str) -> Path:
         "jobs/completed",
         "jobs/failed",
         "quality",
+        "quality/link-health",
         "review-queue",
         "validated",
         "metrics",
@@ -304,6 +313,9 @@ def prepare_daily_run(
     source_manifest_path: Path,
     taxonomy_version: str,
     baseline_path: Path | None = None,
+    link_health_policy_path: Path | None = None,
+    link_health_baseline_path: Path | None = None,
+    link_probe: LinkProbe = probe_project_url,
     repository_url: str | None = None,
     local_repository: Path | None = None,
 ) -> Path:
@@ -326,6 +338,28 @@ def prepare_daily_run(
         current=parsed_snapshot,
         baseline=_load_baseline(baseline_path),
     )
+    link_check_count = 0
+    confirmed_unreachable_count = 0
+    if link_health_policy_path is not None:
+        link_health_policy = load_link_health_policy(link_health_policy_path)
+        if link_health_policy.enabled:
+            link_health_snapshot = build_link_health_snapshot(
+                parsed_snapshot=parsed_snapshot,
+                previous_snapshot=load_link_health_snapshot(link_health_baseline_path),
+                policy=link_health_policy,
+                probe=link_probe,
+            )
+            link_health_path = run_directory / "quality" / "link-health" / "snapshot.json"
+            _write_contract(link_health_path, link_health_snapshot)
+            change_set.changes.extend(
+                link_health_project_changes(
+                    snapshot=link_health_snapshot,
+                    parsed_snapshot=parsed_snapshot,
+                )
+            )
+            change_set.changes.sort(key=lambda change: (change.project_id, change.kind.value))
+            link_check_count = link_health_snapshot.summary.checked_this_run_count
+            confirmed_unreachable_count = link_health_snapshot.summary.confirmed_unreachable_count
     change_set_path = run_directory / "change-events" / "change-set.json"
     _write_contract(change_set_path, change_set)
 
@@ -367,6 +401,8 @@ def prepare_daily_run(
         error_count=sum(issue.severity is IssueSeverity.ERROR for issue in parsed_snapshot.issues),
         change_count=len(change_set.changes),
         analysis_job_count=len(jobs),
+        link_check_count=link_check_count,
+        confirmed_unreachable_count=confirmed_unreachable_count,
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),
         change_set_path=change_set_path.as_posix(),
     )

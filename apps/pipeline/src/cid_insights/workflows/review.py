@@ -57,9 +57,7 @@ def resume_review_job(
     elif failed_directory.is_dir():
         source_directory = failed_directory
     else:
-        raise FileNotFoundError(
-            f"review or rejected job does not exist: {job_id}"
-        )
+        raise FileNotFoundError(f"review or rejected job does not exist: {job_id}")
     pending_root = run_directory / "jobs" / "pending"
     state_path = run_directory / "run-state.json"
     run_state = None
@@ -103,9 +101,7 @@ def resume_review_job(
         run_state.job_counts["review_required"] = len(
             list((run_directory / "review-queue").iterdir())
         )
-        run_state.job_counts["rejected"] = len(
-            list((run_directory / "jobs" / "failed").iterdir())
-        )
+        run_state.job_counts["rejected"] = len(list((run_directory / "jobs" / "failed").iterdir()))
         _write_json(state_path, run_state.model_dump(mode="json"))
     return resumed_directory
 

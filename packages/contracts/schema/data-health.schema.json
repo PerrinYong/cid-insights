@@ -1,0 +1,249 @@
+{
+  "$defs": {
+    "AnalysisHealthMetric": {
+      "additionalProperties": false,
+      "properties": {
+        "metric_id": {
+          "title": "Metric Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Value"
+        },
+        "unit": {
+          "enum": [
+            "count",
+            "ratio",
+            "seconds"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "numerator": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Numerator"
+        },
+        "denominator": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Denominator"
+        }
+      },
+      "required": [
+        "metric_id",
+        "label",
+        "value",
+        "unit"
+      ],
+      "title": "AnalysisHealthMetric",
+      "type": "object"
+    },
+    "LinkHealthEventSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "title": "Event Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "confirmed_unreachable",
+            "recovered",
+            "unsafe_url"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "project_name": {
+          "title": "Project Name",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "current_status": {
+          "enum": [
+            "healthy",
+            "restricted",
+            "unreachable",
+            "unsafe"
+          ],
+          "title": "Current Status",
+          "type": "string"
+        },
+        "consecutive_failures": {
+          "minimum": 0,
+          "title": "Consecutive Failures",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_id",
+        "kind",
+        "project_id",
+        "project_name",
+        "url",
+        "occurred_at",
+        "current_status",
+        "consecutive_failures"
+      ],
+      "title": "LinkHealthEventSummary",
+      "type": "object"
+    },
+    "ServingMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "generated_at": {
+          "format": "date-time",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "source_snapshot_id": {
+          "title": "Source Snapshot Id",
+          "type": "string"
+        },
+        "source_revision": {
+          "title": "Source Revision",
+          "type": "string"
+        },
+        "data_version": {
+          "title": "Data Version",
+          "type": "string"
+        },
+        "taxonomy_version": {
+          "title": "Taxonomy Version",
+          "type": "string"
+        },
+        "quality_policy_version": {
+          "title": "Quality Policy Version",
+          "type": "string"
+        },
+        "sample_size": {
+          "minimum": 0,
+          "title": "Sample Size",
+          "type": "integer"
+        },
+        "analyzed_sample_size": {
+          "minimum": 0,
+          "title": "Analyzed Sample Size",
+          "type": "integer"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "generated_at",
+        "source_snapshot_id",
+        "source_revision",
+        "data_version",
+        "taxonomy_version",
+        "quality_policy_version",
+        "sample_size",
+        "analyzed_sample_size",
+        "limitations"
+      ],
+      "title": "ServingMeta",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "enum": [
+        "1.0"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "meta": {
+      "$ref": "#/$defs/ServingMeta"
+    },
+    "link_health_snapshot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Link Health Snapshot Id"
+    },
+    "metrics": {
+      "items": {
+        "$ref": "#/$defs/AnalysisHealthMetric"
+      },
+      "title": "Metrics",
+      "type": "array"
+    },
+    "recent_link_events": {
+      "items": {
+        "$ref": "#/$defs/LinkHealthEventSummary"
+      },
+      "title": "Recent Link Events",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "meta",
+    "metrics",
+    "recent_link_events",
+    "limitations"
+  ],
+  "title": "DataHealthPayload",
+  "type": "object"
+}

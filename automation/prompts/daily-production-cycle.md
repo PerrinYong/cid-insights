@@ -11,7 +11,9 @@
 3. 设置 `PYTHONPATH=apps/pipeline/src`。
 4. 必须存在且能够解析 `data/current/source-snapshot.json`。如果缺失，停止并提示维护者
    手动运行 `python -m cid_insights bootstrap-baseline`；定时任务不得自行跳过历史变化。
-5. 不读取、输出或提交凭据；只访问公开项目资料。
+5. `data/current/link-health.json` 可以在首次健康检查前不存在；存在时必须可解析，
+   损坏时停止而不是静默重建连续失败状态。
+6. 不读取、输出或提交凭据；只访问公开项目资料。
 
 ## 2. 选择或准备运行
 
@@ -73,8 +75,9 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
 
 1. `publication-summary.json` 存在；
 2. `apps/web/public/data/current.json` 指向的 manifest 及所有 SHA-256、字节数一致；
-3. `python -m pytest -q` 通过；
-4. `git diff --check` 通过。
+3. 若本次生成链接健康快照，确认检查数不超过策略上限，新确认失效数不超过单次上限；
+4. `python -m pytest -q` 通过；
+5. `git diff --check` 通过。
 
 ## 5. Git 边界与报告
 

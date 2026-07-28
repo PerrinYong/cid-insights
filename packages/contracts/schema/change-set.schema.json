@@ -8,7 +8,9 @@
         "primary_url_changed",
         "source_moved",
         "project_removed",
-        "formatting_only_changed"
+        "formatting_only_changed",
+        "link_unreachable",
+        "link_recovered"
       ],
       "title": "ChangeKind",
       "type": "string"

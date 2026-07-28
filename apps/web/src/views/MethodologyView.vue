@@ -5,24 +5,29 @@ import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
 import {
   formatGeneratedAt,
   loadAnalysisHealth,
+  loadDataHealth,
   loadOverview,
   type AnalysisHealthMetric,
   type AnalysisHealthPayload,
+  type DataHealthPayload,
   type OverviewPayload,
 } from '@/data/serving'
 
 const overview = ref<OverviewPayload>()
 const analysisHealth = ref<AnalysisHealthPayload>()
+const dataHealth = ref<DataHealthPayload>()
 const loadError = ref('')
 
 onMounted(async () => {
   try {
-    const [overviewPayload, healthPayload] = await Promise.all([
+    const [overviewPayload, healthPayload, dataHealthPayload] = await Promise.all([
       loadOverview(),
       loadAnalysisHealth(),
+      loadDataHealth(),
     ])
     overview.value = overviewPayload
     analysisHealth.value = healthPayload
+    dataHealth.value = dataHealthPayload
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取数据版本。'
   }
@@ -138,6 +143,50 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
         <div><EvidenceBadge state="inference" label="分析推断" /><span>依据有限资料推断并显示置信度</span></div>
         <div><EvidenceBadge state="editorial" label="编辑洞察" /><span>对产品意义的解释</span></div>
       </div>
+    </section>
+
+    <section v-if="dataHealth" class="health-section" aria-labelledby="data-health-heading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Data operations</p>
+          <h2 id="data-health-heading">来源与链接健康</h2>
+          <p>解析质量与链接可达性采用不同分母；链接按有界轮询逐步覆盖，不伪装成全量实时检查。</p>
+        </div>
+        <span class="health-section__version">
+          {{ dataHealth.link_health_snapshot_id ?? '尚无链接快照' }}
+        </span>
+      </div>
+
+      <div class="health-metrics">
+        <article v-for="metric in dataHealth.metrics" :key="metric.metric_id">
+          <span>{{ metric.label }}</span>
+          <strong>{{ formatMetric(metric) }}</strong>
+          <small>{{ metricContext(metric) }}</small>
+        </article>
+      </div>
+
+      <article v-if="dataHealth.recent_link_events.length" class="panel link-events">
+        <div>
+          <p class="eyebrow">Confirmed transitions</p>
+          <h3>最近确认的链接变化</h3>
+        </div>
+        <ul>
+          <li v-for="event in dataHealth.recent_link_events" :key="event.event_id">
+            <RouterLink :to="`/projects/${event.project_id}`">{{ event.project_name }}</RouterLink>
+            <span>{{ event.kind === 'recovered' ? '已恢复' : '连续失败' }}</span>
+            <time :datetime="event.occurred_at">{{ formatCompletedAt(event.occurred_at) }}</time>
+          </li>
+        </ul>
+      </article>
+
+      <details class="health-limitations panel">
+        <summary>查看数据健康口径与安全边界</summary>
+        <ul>
+          <li v-for="limitation in dataHealth.limitations" :key="limitation">
+            {{ limitation }}
+          </li>
+        </ul>
+      </details>
     </section>
 
     <section v-if="analysisHealth" class="health-section" aria-labelledby="health-heading">
@@ -392,6 +441,41 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
   padding: 24px;
 }
 
+.link-events {
+  padding: 24px;
+}
+
+.link-events h3 {
+  margin-bottom: 18px;
+  font-size: 22px;
+}
+
+.link-events ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link-events li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 18px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.link-events a {
+  color: var(--blue);
+  font-weight: 650;
+}
+
+.link-events span,
+.link-events time {
+  color: var(--ink-soft);
+}
+
 .health-context h3,
 .health-runs h3 {
   margin-bottom: 18px;
@@ -496,6 +580,11 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
 
   .health-metrics article + article {
     border-top: 1px solid var(--line);
+  }
+
+  .link-events li {
+    grid-template-columns: 1fr;
+    gap: 4px;
   }
 }
 </style>

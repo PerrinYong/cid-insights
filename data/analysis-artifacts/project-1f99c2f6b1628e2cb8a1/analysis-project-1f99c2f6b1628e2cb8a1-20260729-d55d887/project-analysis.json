@@ -1,0 +1,187 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-1f99c2f6b1628e2cb8a1-20260729-d55d887",
+  "project_id": "project-1f99c2f6b1628e2cb8a1",
+  "analyzed_at": "2026-07-28T20:59:30Z",
+  "identity": {
+    "project_name": "OpenFiles",
+    "developer_name": "leungwensen",
+    "primary_url": "https://openfiles.pansysoft.app/",
+    "repository_url": "https://github.com/pansysoft/openfiles.desktop"
+  },
+  "editorial": {
+    "one_sentence": "面向经常处理长尾文件格式的桌面用户，通过本地优先的统一工作台查看、轻量编辑和转换 350 多种文件格式，并把 AI 助手接入文件工作流。",
+    "short_summary": "OpenFiles 是面向 Windows 与 macOS 的桌面文件工具，官方称可在一个应用中打开 350 多种图片、文档、代码、音视频和压缩包格式，文件处理以本地为主；其 AI Agent 能力仍是重点演进方向。",
+    "why_it_matters": "它围绕“偶尔打开一种格式却要安装一个专用软件”的长尾需求，把多格式解析能力、本地隐私和可扩展处理器组织成一个统一桌面入口。",
+    "key_takeaways": [
+      "用共同入口聚合大量低频但相邻的文件任务",
+      "将本地处理作为隐私承诺和桌面架构选择",
+      "明确区分已经交付的文件能力与仍在规划的 Agent 能力"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "经常处理多种文件格式的普通用户",
+      "需要快速预览代码、数据和媒体文件的开发者"
+    ],
+    "usage_contexts": [
+      "临时打开电脑上没有专用软件的文件",
+      "预览、轻量编辑或转换本地文件",
+      "在同一桌面应用中处理跨格式工作流"
+    ],
+    "jobs_to_be_done": [
+      "用一个应用查看和处理多种本地文件格式"
+    ],
+    "pain_points": [
+      "每种长尾格式都安装专用软件成本高且占用空间",
+      "浏览器处理超大文件受内存和沙盒限制",
+      "把敏感文件上传到云端会带来隐私顾虑"
+    ],
+    "existing_alternatives": [
+      "为每种格式安装专用桌面软件",
+      "在线文件查看和转换服务",
+      "操作系统原生预览工具"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "desktop"
+    ],
+    "platforms": [
+      "Windows",
+      "macOS"
+    ],
+    "core_capabilities": [
+      "多格式文件查看",
+      "轻量文件编辑",
+      "文件转换",
+      "标签页式多文件工作区",
+      "本地文件处理",
+      "AI 助手接入"
+    ],
+    "workflow": [
+      "在桌面端选择或打开本地文件",
+      "应用按文件格式加载对应处理器",
+      "在标签页中查看、编辑或转换内容",
+      "将结果保存在本地"
+    ],
+    "ai_role": "assistive",
+    "delivery_mode": [
+      "local_first",
+      "hybrid"
+    ],
+    "privacy_characteristics": [
+      "官方承诺文件查看、基础编辑和管理以本地处理为主",
+      "未来高级 AI 能力可能使用本地模型或受控云端 API"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "以统一桌面应用覆盖 350 多种长尾文件格式",
+      "每种格式处理器作为独立应用实例由标签页管理",
+      "把本地文件处理能力作为未来 Agent 工作流的上下文基础"
+    ],
+    "tradeoffs": [
+      "覆盖格式越多，一致的编辑深度和兼容质量越难保证",
+      "本地优先提高隐私和大文件能力，但跨平台打包与更新成本更高"
+    ],
+    "limitations": [
+      "开发者文章明确说明产品仍在冷启动和持续迭代阶段",
+      "部分 AI Agent 场景是未来规划，不能视为当前已交付能力",
+      "公开 GitHub 仓库目前主要提供说明和下载入口，未展示完整源码"
+    ],
+    "comparable_projects": [
+      "系统文件管理器与快速预览工具",
+      "在线文件查看和转换服务",
+      "多格式媒体查看器"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "partial",
+    "pricing_model": [
+      "free_core",
+      "planned_usage_based_ai"
+    ],
+    "technology_facts": [
+      {
+        "name": "Local-first modular desktop architecture",
+        "category": "architecture",
+        "evidence_ids": [
+          "ev-openfiles-blog"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [
+      "developer_tools",
+      "media_processing"
+    ],
+    "primary_jtbd": "convert_files",
+    "capability_tags": [
+      "editing",
+      "conversion",
+      "extraction",
+      "privacy_protection"
+    ],
+    "user_tags": [
+      "general_users",
+      "developers"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-openfiles-formats",
+      "kind": "source_fact",
+      "statement": "官方介绍称 OpenFiles 可在一个应用中打开 350 多种文件格式，并在本地处理文件。",
+      "evidence_ids": [
+        "ev-openfiles-readme",
+        "ev-openfiles-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-openfiles-platforms",
+      "kind": "source_fact",
+      "statement": "开发者文章说明桌面应用支持 Windows 和 macOS。",
+      "evidence_ids": [
+        "ev-openfiles-blog"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-openfiles-roadmap",
+      "kind": "source_fact",
+      "statement": "文件对话、多模态生成、智能数据分析和自定义本地工作流被开发者列为后续 AI Agent 演进方向。",
+      "evidence_ids": [
+        "ev-openfiles-blog"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-openfiles-insight",
+      "kind": "editorial_interpretation",
+      "statement": "多格式解析和本地文件访问为桌面 Agent 提供了比通用聊天入口更具体的任务上下文。",
+      "evidence_ids": [
+        "ev-openfiles-blog"
+      ],
+      "confidence": 0.88
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.93,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "各格式当前支持深度",
+      "当前 AI 功能的完整范围",
+      "完整源码许可证",
+      "实际使用规模"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

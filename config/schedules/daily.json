@@ -8,7 +8,7 @@
       "at": "01:00",
       "owner": "deterministic_pipeline",
       "phase": "prepare",
-      "purpose": "同步来源、解析变化并生成 Analysis Job Manifest"
+      "purpose": "同步来源、解析变化、执行有界链接健康检查并生成 Analysis Job Manifest"
     },
     {
       "at": "01:15",

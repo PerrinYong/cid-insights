@@ -3,6 +3,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
 from cid_insights.contracts.source import PreparedRunSummary
 from cid_insights.workflows.daily import (
     BackfillRunSummary,
@@ -148,6 +149,61 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
 
     assert changed.analysis_job_count == 1
     assert {change["kind"] for change in change_set["changes"]} == {"material_description_changed"}
+
+
+def test_prepare_run_performs_bounded_link_checks_without_creating_false_changes(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    policy_path = tmp_path / "link-health.json"
+    policy_path.write_text(
+        json.dumps(
+            {
+                "version": "test",
+                "maximum_checks_per_run": 2,
+                "concurrency": 1,
+                "timeout_seconds": 1,
+                "confirmation_failures": 2,
+                "healthy_recheck_hours": 168,
+                "confirmed_recheck_hours": 24,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    def healthy_probe(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
+        return LinkProbeResult(
+            status="healthy",
+            status_code=200,
+            response_time_ms=5,
+        )
+
+    summary_path = prepare_daily_run(
+        runs_root=tmp_path / "runs",
+        run_id="link-health",
+        source_manifest_path=manifest_path,
+        taxonomy_version="2026.1",
+        baseline_path=baseline_path,
+        link_health_policy_path=policy_path,
+        link_health_baseline_path=tmp_path / "current" / "link-health.json",
+        link_probe=healthy_probe,
+        local_repository=repository,
+    )
+    summary = PreparedRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+
+    assert summary.link_check_count == 2
+    assert summary.confirmed_unreachable_count == 0
+    assert summary.change_count == 0
+    assert summary.analysis_job_count == 0
+    assert (
+        tmp_path / "runs" / "link-health" / "quality" / "link-health" / "snapshot.json"
+    ).is_file()
 
 
 def test_bootstrap_baseline_is_idempotent_and_requires_force_to_replace(

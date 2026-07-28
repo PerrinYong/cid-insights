@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.link_health import LinkHealthSnapshot
 from cid_insights.contracts.source import ParsedSourceSnapshot
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
@@ -70,6 +71,45 @@ def _promote_source_baseline(
     _write_json(baseline_path, snapshot.model_dump(mode="json"))
 
 
+def _promote_link_health_baseline(
+    *,
+    run_snapshot_path: Path,
+    baseline_path: Path,
+) -> None:
+    snapshot = LinkHealthSnapshot.model_validate_json(run_snapshot_path.read_text(encoding="utf-8"))
+    _write_json(baseline_path, snapshot.model_dump(mode="json"))
+
+
+def _resolve_link_health_snapshot(
+    *,
+    parsed_snapshot_path: Path,
+    run_snapshot_path: Path,
+    baseline_path: Path | None,
+) -> Path | None:
+    candidate_path = (
+        run_snapshot_path
+        if run_snapshot_path.is_file()
+        else baseline_path
+        if baseline_path is not None and baseline_path.is_file()
+        else None
+    )
+    if candidate_path is None:
+        return None
+
+    source_snapshot = ParsedSourceSnapshot.model_validate_json(
+        parsed_snapshot_path.read_text(encoding="utf-8")
+    )
+    link_health_snapshot = LinkHealthSnapshot.model_validate_json(
+        candidate_path.read_text(encoding="utf-8")
+    )
+    if (
+        link_health_snapshot.source_snapshot_id != source_snapshot.source_snapshot_id
+        or link_health_snapshot.source_revision != source_snapshot.source_revision
+    ):
+        return None
+    return candidate_path
+
+
 def publish_daily_run(
     *,
     run_directory: Path,
@@ -79,6 +119,7 @@ def publish_daily_run(
     baseline_path: Path,
     taxonomy_version: str,
     quality_policy_path: Path,
+    link_health_baseline_path: Path | None = None,
 ) -> Path:
     """Promote one validated run and atomically advance all public pointers."""
     summary_path = run_directory / "publication-summary.json"
@@ -93,6 +134,12 @@ def publish_daily_run(
         )
 
     parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
+    run_link_health_path = run_directory / "quality" / "link-health" / "snapshot.json"
+    effective_link_health_path = _resolve_link_health_snapshot(
+        parsed_snapshot_path=parsed_snapshot_path,
+        run_snapshot_path=run_link_health_path,
+        baseline_path=link_health_baseline_path,
+    )
     quality_policy = load_quality_policy(quality_policy_path)
     promoted_analysis_count = _promote_validated_analyses(
         validated_root=run_directory / "validated",
@@ -104,6 +151,7 @@ def publish_daily_run(
         serving_root=serving_root,
         taxonomy_version=taxonomy_version,
         quality_policy=quality_policy,
+        link_health_snapshot_path=effective_link_health_path,
     )
     frontend_manifest_path = publish_frontend_bundle(
         serving_manifest_path=serving_manifest_path,
@@ -113,6 +161,11 @@ def publish_daily_run(
         parsed_snapshot_path=parsed_snapshot_path,
         baseline_path=baseline_path,
     )
+    if link_health_baseline_path is not None and run_link_health_path.is_file():
+        _promote_link_health_baseline(
+            run_snapshot_path=run_link_health_path,
+            baseline_path=link_health_baseline_path,
+        )
 
     run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
     run_state.transition(
@@ -132,6 +185,11 @@ def publish_daily_run(
         "serving_manifest_path": serving_manifest_path.as_posix(),
         "frontend_manifest_path": frontend_manifest_path.as_posix(),
         "baseline_path": baseline_path.as_posix(),
+        "link_health_baseline_path": (
+            link_health_baseline_path.as_posix()
+            if effective_link_health_path is not None and link_health_baseline_path is not None
+            else None
+        ),
     }
     _write_json(summary_path, summary)
     return summary_path

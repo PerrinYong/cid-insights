@@ -45,7 +45,8 @@ Vue 数据产品与日报、周报、月报、专题
 ### 数据与 Agent 契约
 
 - `apps/pipeline/`：来源快照、Markdown 解析、稳定身份、变化检测、Analysis Job、
-  Pydantic 契约、证据与 taxonomy 质量审查、四路任务分流、确定性分析和每日运行状态机；
+  有界链接健康检查、Pydantic 契约、证据与 taxonomy 质量审查、四路任务分流、
+  确定性分析和每日运行状态机；
 - `packages/contracts/schema/`：从 Pydantic 导出的 JSON Schema；
 - `config/`：来源、taxonomy、质量门槛、Prompt 与日程；
 - `automation/`：Codex / ChatGPT Scheduled task 提示词和运行手册；
@@ -151,24 +152,31 @@ python -m cid_insights prepare-backfill `
 3 条因没有可用主链接而作为
 明确质量错误保留。相同 revision 再运行时产生 0 个变化和 0 个 Agent 任务。
 
-仓库包含 16 个真实、固定证据版本的项目分析资产，包括 OpenTypeless、Waggle、
+仓库包含 21 个真实、固定证据版本的项目分析资产，包括 OpenTypeless、Waggle、
 PilotDeck、CrewBee、intro3d、氛寸、薪跳、独立星选、Chrome Renamer、OptPulse、
 摸鱼解压玩具、str-emoji-hash、Vibe Roaster、AISeedance25、FluxDown 和 Scribix。
+第四批又加入 Site Guard、OpenFiles、算了么、FileTags 与 CelebrateYou。
 它们已经通过 Schema、项目身份、证据引用、来源访问、受控 taxonomy 和质量阈值
 检查；这些资产用于验证日常与有界回填闭环，不代表全量历史项目已经完成 Agent
 分析。
 
 当前前端读取真实、版本化的上游项目索引与确定性指标；只有通过审核的分析才显示
 项目级洞察。分析覆盖率目前仍很低，页面会明确呈现“待分析”状态，不把上游简介
-包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前只有 16 个审核
+包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前只有 21 个审核
 分析，因此面向用户的用户 × 任务图谱仍不会发布证据不足的单元格。
 
-报告页已发布首份“近期完成审核的项目观察”：它从 16 个 approved 分析中确定性选择
+报告页已发布首份“近期完成审核的项目观察”：它从 21 个 approved 分析中确定性选择
 最近 12 个，汇总 49 条声明、100% 声明证据覆盖率、主领域和 AI 角色构成，并提供
-项目详情下钻。方法页同时展示正式分析数、记录中位耗时、来源数、52 条证据记录、
+项目详情下钻。方法页同时展示正式分析数、记录中位耗时、来源数、61 条证据记录、
 模型与 Prompt 分布，以及逐运行 token / 费用遥测覆盖率。当前宿主没有提供逐项目
 token 与费用，因此覆盖率诚实显示为 0%，不通过模型定价猜测。该报告只描述当前审核
 样本，不被表述为周报、增长趋势或完整生态结论。
+
+每日准备现在还会按策略最多检查 100 个项目主链接：首次运行检查覆盖率 3.68%，
+已检查链接可达率 72%，28 个单次失败尚未被判定失效。只有连续两次失败才产生
+`link_unreachable` 变化，并且每次最多确认 5 个新失效；401、403、405、429 和
+重定向限制不计为失效。本地、私有及保留网络目标在请求前阻断。结果作为版本化
+`data-health` 发布，回填运行复用与当前来源 revision 匹配的链接健康基线。
 
 ## 文档导航
 

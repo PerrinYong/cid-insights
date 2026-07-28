@@ -12,6 +12,7 @@ from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record
 from cid_insights.analytics import build_analytics_payload
 from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
 from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.link_health import LinkHealthSnapshot
 from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.review import QualityPolicy
 from cid_insights.contracts.serving import (
@@ -22,8 +23,10 @@ from cid_insights.contracts.serving import (
     CanonicalProject,
     CountMetric,
     CurrentServingVersion,
+    DataHealthPayload,
     Distribution,
     DistributionItem,
+    LinkHealthEventSummary,
     MonthlyCollectionPoint,
     OverviewPayload,
     ProjectDetailPayload,
@@ -38,7 +41,7 @@ from cid_insights.contracts.serving import (
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 
-CANONICAL_BUILDER_VERSION = "1.6"
+CANONICAL_BUILDER_VERSION = "1.8"
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -92,6 +95,7 @@ def _data_version(
     taxonomy_version: str,
     quality_policy: QualityPolicy,
     analyses: dict[str, AnalysisBundle],
+    link_health_snapshot: LinkHealthSnapshot | None,
 ) -> str:
     source_records_fingerprint = hashlib.sha256(
         json.dumps(
@@ -130,6 +134,7 @@ def _data_version(
                 quality_policy.model_dump(mode="json"),
                 sort_keys=True,
             ),
+            link_health_snapshot.snapshot_id if link_health_snapshot else "no-link-health",
             *sorted(analysis_fingerprints),
         ]
     )
@@ -142,6 +147,7 @@ def build_canonical_dataset(
     analysis_root: Path,
     taxonomy_version: str,
     quality_policy: QualityPolicy,
+    link_health_snapshot: LinkHealthSnapshot | None = None,
 ) -> CanonicalDataset:
     analyses = _load_latest_analyses(analysis_root)
     grouped_records: dict[str, list[SourceRecord]] = {}
@@ -193,11 +199,15 @@ def build_canonical_dataset(
             taxonomy_version=taxonomy_version,
             quality_policy=quality_policy,
             analyses=analyses,
+            link_health_snapshot=link_health_snapshot,
         ),
         source_snapshot_id=parsed_snapshot.source_snapshot_id,
         source_revision=parsed_snapshot.source_revision,
         taxonomy_version=taxonomy_version,
         quality_policy_version=quality_policy.version,
+        link_health_snapshot_id=(
+            link_health_snapshot.snapshot_id if link_health_snapshot else None
+        ),
         generated_at=datetime.now(timezone.utc),
         projects=projects,
     )
@@ -557,9 +567,7 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
     durations = [record.duration_seconds for record in run_records]
     source_counts = [record.source_count for record in run_records]
     evidence_counts = [record.evidence_count for record in run_records]
-    usage_covered_count = sum(
-        record.usage_status != "unavailable" for record in run_records
-    )
+    usage_covered_count = sum(record.usage_status != "unavailable" for record in run_records)
     return AnalysisHealthPayload(
         meta=meta,
         metrics=[
@@ -631,6 +639,114 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
                 "不根据墙钟耗时反推 token 或费用。"
             ),
             "人工复核修正率需要跨运行 Review Decision 历史，尚未纳入公开 serving 数据。",
+        ],
+    )
+
+
+def _data_health(
+    *,
+    dataset: CanonicalDataset,
+    parsed_snapshot: ParsedSourceSnapshot,
+    link_health_snapshot: LinkHealthSnapshot | None,
+) -> DataHealthPayload:
+    meta = _serving_meta(dataset)
+    detected_count = parsed_snapshot.detected_project_entry_count
+    parsed_count = len(parsed_snapshot.records)
+    parse_coverage = parsed_count / detected_count if detected_count else 1
+    projects_by_id = {project.project_id: project.project_name for project in dataset.projects}
+    if link_health_snapshot is None:
+        checked_count = 0
+        total_count = len(dataset.projects)
+        reachable_count = 0
+        reachable_denominator = 0
+        confirmed_unreachable_count = 0
+        unsafe_count = 0
+        recent_events: list[LinkHealthEventSummary] = []
+    else:
+        summary = link_health_snapshot.summary
+        checked_count = summary.checked_project_count
+        total_count = summary.total_project_count
+        reachable_count = summary.reachable_project_count
+        reachable_denominator = summary.reachable_project_count + summary.failing_project_count
+        confirmed_unreachable_count = summary.confirmed_unreachable_count
+        unsafe_count = summary.unsafe_url_count
+        recent_events = [
+            LinkHealthEventSummary(
+                event_id=event.event_id,
+                kind=event.kind,
+                project_id=event.project_id,
+                project_name=projects_by_id.get(event.project_id, event.project_id),
+                url=event.url,
+                occurred_at=event.occurred_at,
+                current_status=event.current_status,
+                consecutive_failures=event.consecutive_failures,
+            )
+            for event in sorted(
+                link_health_snapshot.events,
+                key=lambda event: (event.occurred_at, event.event_id),
+                reverse=True,
+            )[:12]
+        ]
+    return DataHealthPayload(
+        meta=meta,
+        link_health_snapshot_id=(
+            link_health_snapshot.snapshot_id if link_health_snapshot else None
+        ),
+        metrics=[
+            AnalysisHealthMetric(
+                metric_id="source_parse_coverage",
+                label="来源解析覆盖率",
+                value=parse_coverage,
+                unit="ratio",
+                numerator=parsed_count,
+                denominator=detected_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unparsed_source_entries",
+                label="未结构化项目项",
+                value=parsed_snapshot.unparsed_project_entry_count,
+                unit="count",
+                numerator=parsed_snapshot.unparsed_project_entry_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="link_check_coverage",
+                label="链接检查覆盖率",
+                value=checked_count / total_count if total_count else 1,
+                unit="ratio",
+                numerator=checked_count,
+                denominator=total_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="reachable_link_share",
+                label="已检查链接可达率",
+                value=(reachable_count / reachable_denominator if reachable_denominator else 0),
+                unit="ratio",
+                numerator=reachable_count,
+                denominator=reachable_denominator,
+            ),
+            AnalysisHealthMetric(
+                metric_id="confirmed_unreachable_links",
+                label="连续失败链接",
+                value=confirmed_unreachable_count,
+                unit="count",
+                numerator=confirmed_unreachable_count,
+                denominator=checked_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unsafe_link_targets",
+                label="安全跳过链接",
+                value=unsafe_count,
+                unit="count",
+                numerator=unsafe_count,
+                denominator=checked_count,
+            ),
+        ],
+        recent_link_events=recent_events,
+        limitations=[
+            "链接健康采用有界轮询，不等同于一次运行内检查全部项目。",
+            "3xx、401、403、405 与 429 视为站点存在但限制自动访问，不计为失效。",
+            "只有连续失败达到策略阈值才生成失效变化；单次超时或 5xx 不触发项目重分析。",
+            "本地、私有和保留网络目标会在发起 HTTP 请求前被安全跳过。",
         ],
     )
 
@@ -709,6 +825,7 @@ def publish_frontend_bundle(
         Path("analytics.json"),
         Path("reports.json"),
         Path("analysis-health.json"),
+        Path("data-health.json"),
         *[
             Path("projects") / f"{project.project_id}.json"
             for project in project_index.projects
@@ -781,15 +898,29 @@ def build_serving_bundle(
     serving_root: Path,
     taxonomy_version: str,
     quality_policy: QualityPolicy,
+    link_health_snapshot_path: Path | None = None,
 ) -> Path:
     parsed_snapshot = ParsedSourceSnapshot.model_validate_json(
         parsed_snapshot_path.read_text(encoding="utf-8")
     )
+    link_health_snapshot = (
+        LinkHealthSnapshot.model_validate_json(
+            link_health_snapshot_path.read_text(encoding="utf-8")
+        )
+        if link_health_snapshot_path is not None and link_health_snapshot_path.is_file()
+        else None
+    )
+    if link_health_snapshot is not None and (
+        link_health_snapshot.source_snapshot_id != parsed_snapshot.source_snapshot_id
+        or link_health_snapshot.source_revision != parsed_snapshot.source_revision
+    ):
+        raise ValueError("link health snapshot does not match the parsed source snapshot")
     dataset = build_canonical_dataset(
         parsed_snapshot=parsed_snapshot,
         analysis_root=analysis_root,
         taxonomy_version=taxonomy_version,
         quality_policy=quality_policy,
+        link_health_snapshot=link_health_snapshot,
     )
     version_directory = serving_root / dataset.data_version
     manifest_path = version_directory / "manifest.json"
@@ -811,6 +942,11 @@ def build_serving_bundle(
         overview = _overview(dataset)
         reports = _reports(dataset, quality_policy)
         analysis_health = _analysis_health(dataset)
+        data_health = _data_health(
+            dataset=dataset,
+            parsed_snapshot=parsed_snapshot,
+            link_health_snapshot=link_health_snapshot,
+        )
         analytics = build_analytics_payload(
             dataset=dataset,
             guardrails=quality_policy.trend_guardrails,
@@ -846,6 +982,10 @@ def build_serving_bundle(
         _write_json(
             temporary_directory / "analysis-health.json",
             analysis_health.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "data-health.json",
+            data_health.model_dump(mode="json"),
         )
         for project in dataset.projects:
             _write_json(

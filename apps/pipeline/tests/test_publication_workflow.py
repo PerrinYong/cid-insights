@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.contracts.link_health import LinkHealthSnapshot, LinkHealthSummary
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 from cid_insights.workflows.publication import publish_daily_run
@@ -58,6 +59,29 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         run_directory / "parsed/source-snapshot.json",
         parsed_snapshot.model_dump(mode="json"),
     )
+    link_health_snapshot = LinkHealthSnapshot(
+        snapshot_id="link-health-aaaaaaaaaaaaaaaaaaaa",
+        source_snapshot_id=parsed_snapshot.source_snapshot_id,
+        source_revision=parsed_snapshot.source_revision,
+        policy_version="test",
+        generated_at="2026-07-29T01:00:00Z",
+        records=[],
+        events=[],
+        summary=LinkHealthSummary(
+            total_project_count=1,
+            checked_project_count=0,
+            checked_this_run_count=0,
+            reachable_project_count=0,
+            failing_project_count=0,
+            confirmed_unreachable_count=0,
+            unsafe_url_count=0,
+            check_coverage=0,
+        ),
+    )
+    _write_json(
+        run_directory / "quality/link-health/snapshot.json",
+        link_health_snapshot.model_dump(mode="json"),
+    )
     state = DailyRunState(run_id="run-1", phase=DailyPhase.AGGREGATING)
     _write_json(run_directory / "run-state.json", state.model_dump(mode="json"))
 
@@ -84,12 +108,14 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
     serving_root = tmp_path / "serving"
     public_data_root = tmp_path / "public-data"
     baseline_path = tmp_path / "current/source-snapshot.json"
+    link_health_baseline_path = tmp_path / "current/link-health.json"
     summary_path = publish_daily_run(
         run_directory=run_directory,
         analysis_root=analysis_root,
         serving_root=serving_root,
         public_data_root=public_data_root,
         baseline_path=baseline_path,
+        link_health_baseline_path=link_health_baseline_path,
         taxonomy_version="2026.1",
         quality_policy_path=Path("config/quality/defaults.json"),
     )
@@ -107,6 +133,12 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
     assert (
         baseline_path.read_bytes() == (run_directory / "parsed/source-snapshot.json").read_bytes()
     )
+    assert (
+        LinkHealthSnapshot.model_validate_json(
+            link_health_baseline_path.read_text(encoding="utf-8")
+        ).snapshot_id
+        == link_health_snapshot.snapshot_id
+    )
     assert (public_data_root / "current.json").is_file()
 
     repeated_summary_path = publish_daily_run(
@@ -115,6 +147,7 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         serving_root=serving_root,
         public_data_root=public_data_root,
         baseline_path=baseline_path,
+        link_health_baseline_path=link_health_baseline_path,
         taxonomy_version="2026.1",
         quality_policy_path=Path("config/quality/defaults.json"),
     )
@@ -138,3 +171,71 @@ def test_publish_run_does_not_advance_an_incomplete_run(tmp_path: Path) -> None:
         )
 
     assert not (tmp_path / "current/source-snapshot.json").exists()
+
+
+def test_publish_run_reuses_compatible_link_health_baseline(
+    tmp_path: Path,
+) -> None:
+    run_directory = tmp_path / "runs" / "backfill-run"
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=0,
+        records=[],
+    )
+    _write_json(
+        run_directory / "parsed/source-snapshot.json",
+        parsed_snapshot.model_dump(mode="json"),
+    )
+    _write_json(
+        run_directory / "run-state.json",
+        DailyRunState(
+            run_id="backfill-run",
+            phase=DailyPhase.AGGREGATING,
+        ).model_dump(mode="json"),
+    )
+    link_health_baseline_path = tmp_path / "current/link-health.json"
+    link_health_snapshot = LinkHealthSnapshot(
+        snapshot_id="link-health-aaaaaaaaaaaaaaaaaaaa",
+        source_snapshot_id=parsed_snapshot.source_snapshot_id,
+        source_revision=parsed_snapshot.source_revision,
+        policy_version="test",
+        generated_at="2026-07-29T01:00:00Z",
+        records=[],
+        events=[],
+        summary=LinkHealthSummary(
+            total_project_count=0,
+            checked_project_count=0,
+            checked_this_run_count=0,
+            reachable_project_count=0,
+            failing_project_count=0,
+            confirmed_unreachable_count=0,
+            unsafe_url_count=0,
+            check_coverage=0,
+        ),
+    )
+    _write_json(
+        link_health_baseline_path,
+        link_health_snapshot.model_dump(mode="json"),
+    )
+
+    summary_path = publish_daily_run(
+        run_directory=run_directory,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=tmp_path / "serving",
+        public_data_root=tmp_path / "public-data",
+        baseline_path=tmp_path / "current/source-snapshot.json",
+        link_health_baseline_path=link_health_baseline_path,
+        taxonomy_version="2026.1",
+        quality_policy_path=Path("config/quality/defaults.json"),
+    )
+
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    serving_manifest = json.loads(
+        Path(summary["serving_manifest_path"]).read_text(encoding="utf-8")
+    )
+    data_health_path = Path(summary["serving_manifest_path"]).parent / "data-health.json"
+    data_health = json.loads(data_health_path.read_text(encoding="utf-8"))
+    assert any(entry["path"] == "data-health.json" for entry in serving_manifest["files"])
+    assert data_health["link_health_snapshot_id"] == link_health_snapshot.snapshot_id

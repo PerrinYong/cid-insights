@@ -8,6 +8,7 @@ from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.serving import (
     AnalysisHealthPayload,
     CurrentServingVersion,
+    DataHealthPayload,
     OverviewPayload,
     ProjectIndexPayload,
     ReportsPayload,
@@ -23,9 +24,7 @@ QUALITY_POLICY = load_quality_policy(Path("config/quality/defaults.json"))
 
 def test_usage_status_distinguishes_missing_partial_and_estimated_telemetry() -> None:
     agent_run_path = ANALYSIS_BUNDLE_FIXTURE / "agent-run.json"
-    agent_run = AgentRun.model_validate_json(
-        agent_run_path.read_text(encoding="utf-8")
-    )
+    agent_run = AgentRun.model_validate_json(agent_run_path.read_text(encoding="utf-8"))
 
     assert _usage_status(agent_run) == "unavailable"
 
@@ -149,6 +148,9 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     analysis_health = AnalysisHealthPayload.model_validate_json(
         (manifest_path.parent / "analysis-health.json").read_text(encoding="utf-8")
     )
+    data_health = DataHealthPayload.model_validate_json(
+        (manifest_path.parent / "data-health.json").read_text(encoding="utf-8")
+    )
     current = CurrentServingVersion.model_validate_json(
         (serving_root / "current.json").read_text(encoding="utf-8")
     )
@@ -163,6 +165,13 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     assert reports.reports[0].evidence_coverage == 1
     assert reports.reports[0].projects[0].project_id == "project-deadbeef"
     assert analysis_health.meta.analyzed_sample_size == 1
+    assert data_health.link_health_snapshot_id is None
+    assert (
+        next(
+            metric for metric in data_health.metrics if metric.metric_id == "source_parse_coverage"
+        ).value
+        == 1
+    )
     assert analysis_health.recent_runs[0].project_id == "project-deadbeef"
     assert analysis_health.recent_runs[0].usage_status == "unavailable"
     assert (
@@ -209,6 +218,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
 
     assert {file.path for file in browser_manifest.files} == {
         "analysis-health.json",
+        "data-health.json",
         "analytics.json",
         "overview.json",
         "projects.json",

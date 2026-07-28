@@ -37,7 +37,7 @@ def test_export_schemas_command_keeps_public_filenames(
 
     main()
 
-    assert {path.name for path in output_directory.iterdir()} == {
+    expected_filenames = {
         "agent-run.schema.json",
         "analysis-job.schema.json",
         "evidence.schema.json",
@@ -46,14 +46,18 @@ def test_export_schemas_command_keeps_public_filenames(
         "upstream-snapshot.schema.json",
         "parsed-source-snapshot.schema.json",
         "change-set.schema.json",
+        "link-health-policy.schema.json",
+        "link-health-snapshot.schema.json",
         "review-decision.schema.json",
         "overview.schema.json",
         "analytics.schema.json",
         "analysis-health.schema.json",
+        "data-health.schema.json",
         "project-index.schema.json",
         "project-detail.schema.json",
         "reports.schema.json",
         "serving-manifest.schema.json",
     }
+    assert {path.name for path in output_directory.iterdir()} == expected_filenames
     output_lines = capsys.readouterr().out.splitlines()
-    assert len(output_lines) == 16
+    assert len(output_lines) == len(expected_filenames)

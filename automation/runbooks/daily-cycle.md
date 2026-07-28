@@ -77,7 +77,9 @@ python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundl
 `prepare-backfill` 只从当前基线中选择尚无正式分析且未被其他运行排队的项目；
 默认最近优先且限制为 5 条，避免历史回填挤占每日新增研究。
 `prepare-run` 固定上游 revision、保存原始文件、解析来源记录、输出质量问题与变化
-事件，并创建幂等 Analysis Job。首次建立基线时省略 `--baseline`。
+事件，并创建幂等 Analysis Job。它还读取 `config/quality/link-health.json` 和
+`data/current/link-health.json`，每次最多检查 100 个到期主链接；首次建立基线时
+省略 `--baseline`。
 Agent 只写入任务输出目录；`process-run` 由程序执行跨文件关系、证据来源、
 taxonomy、置信度与复核阈值检查，并将任务独立路由到 approved、review required、
 rejected 或 pending。一个任务失败不会阻断其他已完成任务。
@@ -86,7 +88,9 @@ rejected 或 pending。一个任务失败不会阻断其他已完成任务。
 返回 pending，再经过完整确定性校验。该命令不会提供绕过 taxonomy 或证据门禁的批准。
 `publish-run` 晋级 approved 产物，构建不可变 serving，发布浏览器所需数据，并在
 所有发布步骤成功后原子推进 `data/current/source-snapshot.json`。重复执行已完成
-的运行会返回同一发布摘要。存在 pending、rejected 或 review-required 任务时不会
+的运行会返回同一发布摘要。存在本次链接健康快照时同时推进
+`data/current/link-health.json`；没有新快照的历史回填会复用与来源 revision 匹配的
+现有健康基线。存在 pending、rejected 或 review-required 任务时不会
 推进发布和来源基线，必须先解决或做出明确复核决定。
 
 ## 5. 运行目录
@@ -103,6 +107,7 @@ data/runs/{run_id}/
 │   └── failed/
 ├── review-queue/
 ├── quality/parse-issues.json
+├── quality/link-health/snapshot.json
 ├── validated/
 ├── metrics/
 ├── serving/
@@ -131,4 +136,7 @@ data/runs/{run_id}/
 - 发布失败不回滚已完成研究，也不替换当前公开版本；
 - 发布失败不推进来源基线；修复后可从同一运行目录重试；
 - 无新增项目时任务成功结束，不生成空洞报告；
+- 链接必须连续失败两次才确认失效；每次运行最多新增 5 个确认，单次超时或 5xx
+  只保留为待复查状态；
+- 401、403、405、429 和 3xx 限制视为目标存在；本地、私有和保留网络目标在请求前阻断；
 - worktree 定期清理，重要运行结果通过正式合并流程保留。

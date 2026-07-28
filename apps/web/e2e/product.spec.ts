@@ -17,7 +17,7 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   expect(consoleErrors).toEqual([])
 })
 
-test('project search reaches both approved and pending project states', async ({ page }) => {
+test('project search reaches approved analysis details', async ({ page }) => {
   await page.goto('/projects')
   const search = page.getByPlaceholder('搜索项目、开发者、说明或标签…')
 
@@ -32,7 +32,8 @@ test('project search reaches both approved and pending project states', async ({
   await search.fill('OpenFiles')
   await page.getByRole('link', { name: /OpenFiles/ }).click()
   await expect(page.getByRole('heading', { name: 'OpenFiles' })).toBeVisible()
-  await expect(page.getByText(/尚未完成证据约束的 Agent 研究/)).toBeVisible()
+  await expect(page.getByText('事实、推断与编辑判断')).toBeVisible()
+  await expect(page.getByText(/350 多种文件格式/).first()).toBeVisible()
 })
 
 test('project combination filters are URL-addressable and deterministic', async ({
@@ -55,7 +56,7 @@ test('landscape suppresses low-sample matrix cells instead of overstating eviden
   await page.goto('/landscape')
 
   await expect(page.getByText(/图谱尚未达到发布门槛/)).toBeVisible()
-  await expect(page.getByText(/27 个低样本单元格/)).toBeVisible()
+  await expect(page.getByText(/31 个低样本单元格/)).toBeVisible()
   await expect(page.locator('.matrix-panel')).toHaveCount(0)
 })
 
@@ -81,15 +82,22 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     page.getByRole('heading', { name: 'Agent 分析生产健康' }),
   ).toBeVisible()
   await expect(page.getByText('正式分析', { exact: true }).locator('..')).toContainText(
-    '16',
+    '21',
   )
   await expect(page.getByText('声明证据覆盖率').locator('..')).toContainText('100%')
   await expect(page.getByText('记录中位耗时').locator('..')).toContainText('7 分钟')
-  await expect(page.getByText('证据记录').locator('..')).toContainText('52')
+  await expect(page.getByText('证据记录').locator('..')).toContainText('61')
   await expect(page.getByText('用量遥测覆盖率').locator('..')).toContainText('0%')
   await expect(page.getByRole('link', { name: 'OptPulse' })).toBeVisible()
   await expect(page.getByText('未提供').first()).toBeVisible()
-  await expect(page.getByText('gpt-5.6 · 15')).toBeVisible()
+  await expect(page.getByText('gpt-5.6 · 20')).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: '来源与链接健康' }),
+  ).toBeVisible()
+  await expect(page.getByText('来源解析覆盖率').locator('..')).toContainText('99.9%')
+  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('3.7%')
+  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('72%')
+  await expect(page.getByText('连续失败链接').locator('..')).toContainText('0')
 })
 
 test('core pages have no serious automated accessibility violations', async ({ page }) => {

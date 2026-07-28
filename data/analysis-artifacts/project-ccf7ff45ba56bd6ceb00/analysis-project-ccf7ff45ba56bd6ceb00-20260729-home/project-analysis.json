@@ -1,0 +1,174 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-ccf7ff45ba56bd6ceb00-20260729-home",
+  "project_id": "project-ccf7ff45ba56bd6ceb00",
+  "analyzed_at": "2026-07-28T21:00:00Z",
+  "identity": {
+    "project_name": "CelebrateYou",
+    "developer_name": "hwlvipone",
+    "primary_url": "https://celebrateyou.app/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向寻找个性化生日礼物的普通用户，通过收集收礼人的姓名、共同回忆和音乐偏好，在数分钟内生成可下载的定制歌曲与歌词 PDF。",
+    "short_summary": "CelebrateYou 是聚焦生日送礼场景的 AI 音乐生成 Web 产品。用户选择曲风、声音和语言，填写收礼人信息与共同故事，产品生成原创歌词和旋律，预览后可付费解锁 MP3 与礼物版歌词 PDF。",
+    "why_it_matters": "它没有把 AI 音乐作为泛化创作工具，而是围绕生日礼物预设输入、情绪、输出形式和购买节点，把复杂生成能力收束为清晰的消费任务。",
+    "key_takeaways": [
+      "用具体送礼时刻缩小通用生成产品的选择空间",
+      "让用户提供姓名和独特回忆，形成比风格提示更强的个性化输入",
+      "先预览再付费解锁可降低非确定性生成结果的购买风险"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "为亲友准备生日礼物的普通用户"
+    ],
+    "usage_contexts": [
+      "为伴侣、父母、孩子或朋友制作生日礼物",
+      "没有音乐创作能力但希望表达共同回忆",
+      "在生日临近时快速完成数字礼物"
+    ],
+    "jobs_to_be_done": [
+      "快速制作包含收礼人姓名和共同回忆的生日歌曲"
+    ],
+    "pain_points": [
+      "通用礼物难以体现双方独有经历",
+      "原创歌曲通常需要作词、作曲和录制能力",
+      "生成式内容质量不确定会增加付费犹豫"
+    ],
+    "existing_alternatives": [
+      "通用生日歌曲或贺卡",
+      "委托音乐人定制歌曲",
+      "通用 AI 音乐生成器"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "个性化歌词生成",
+      "歌曲与旋律生成",
+      "曲风、声音和语言选择",
+      "歌曲预览",
+      "MP3 与歌词 PDF 下载"
+    ],
+    "workflow": [
+      "选择音乐风格、声音和演唱语言",
+      "填写收礼人姓名、共同回忆和生日祝愿",
+      "系统生成原创歌词与旋律",
+      "预览结果",
+      "付费解锁并下载 MP3 和歌词 PDF"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "生成过程需要用户提交姓名、关系与私人回忆",
+      "当前首页未说明这些输入的具体保留期限"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "只聚焦生日歌曲而非通用音乐创作",
+      "以具体回忆和关系细节驱动个性化",
+      "交付同时包含音频和礼物版歌词 PDF"
+    ],
+    "tradeoffs": [
+      "高度聚焦降低创建门槛，也限制了生日以外的使用场景",
+      "个性化依赖私人信息输入，需要清晰的数据处理承诺"
+    ],
+    "limitations": [
+      "首页展示的体验与营销陈述不能证明长期生成质量",
+      "未公开使用的音乐模型、版权训练来源和内容审核机制",
+      "当前证据未确认源码开放状态"
+    ],
+    "comparable_projects": [
+      "通用 AI 音乐生成器",
+      "人工定制歌曲服务",
+      "数字生日贺卡"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "one_time_purchase",
+      "monthly_subscription",
+      "annual_subscription"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": [
+      "social_entertainment"
+    ],
+    "primary_jtbd": "generate_content",
+    "capability_tags": [
+      "generation",
+      "publishing"
+    ],
+    "user_tags": [
+      "general_users",
+      "content_creators"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-celebrateyou-inputs",
+      "kind": "source_fact",
+      "statement": "用户可以选择曲风、声音和语言，并提交姓名、共同回忆和生日祝愿作为生成输入。",
+      "evidence_ids": [
+        "ev-celebrateyou-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-celebrateyou-output",
+      "kind": "source_fact",
+      "statement": "官网称系统约 30 秒生成原创歌词与旋律，付费后可下载 MP3 和歌词 PDF。",
+      "evidence_ids": [
+        "ev-celebrateyou-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-celebrateyou-pricing",
+      "kind": "source_fact",
+      "statement": "官网同时提供单次购买、月度订阅和年度订阅方案。",
+      "evidence_ids": [
+        "ev-celebrateyou-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-celebrateyou-insight",
+      "kind": "editorial_interpretation",
+      "statement": "将通用 AI 音乐能力包装成生日礼物工作流，减少了用户在提示词、格式和交付方式上的决策成本。",
+      "evidence_ids": [
+        "ev-celebrateyou-home"
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.94,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "底层音乐模型",
+      "训练数据与版权来源",
+      "内容审核机制",
+      "私人回忆输入的保留期限",
+      "源码开放状态"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

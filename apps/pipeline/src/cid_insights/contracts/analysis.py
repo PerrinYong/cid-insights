@@ -247,18 +247,13 @@ class AgentUsage(ContractModel):
             value is not None for value in token_values
         ):
             raise ValueError("unavailable token measurement cannot contain token values")
-        if self.token_measurement != "unavailable" and all(
-            value is None for value in token_values
-        ):
+        if self.token_measurement != "unavailable" and all(value is None for value in token_values):
             raise ValueError("available token measurement requires at least one token value")
         if self.cost_measurement == "unavailable" and self.cost_usd is not None:
             raise ValueError("unavailable cost measurement cannot contain cost_usd")
         if self.cost_measurement != "unavailable" and self.cost_usd is None:
             raise ValueError("available cost measurement requires cost_usd")
-        if (
-            "estimated" in {self.token_measurement, self.cost_measurement}
-            and not self.note
-        ):
+        if "estimated" in {self.token_measurement, self.cost_measurement} and not self.note:
             raise ValueError("estimated usage requires a measurement note")
         return self
 

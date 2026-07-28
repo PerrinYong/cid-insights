@@ -139,6 +139,26 @@ export interface AnalysisHealthPayload {
   limitations: string[]
 }
 
+export interface LinkHealthEventSummary {
+  event_id: string
+  kind: 'confirmed_unreachable' | 'recovered' | 'unsafe_url'
+  project_id: string
+  project_name: string
+  url: string
+  occurred_at: string
+  current_status: 'healthy' | 'restricted' | 'unreachable' | 'unsafe'
+  consecutive_failures: number
+}
+
+export interface DataHealthPayload {
+  schema_version: '1.0'
+  meta: ServingMeta
+  link_health_snapshot_id?: string | null
+  metrics: AnalysisHealthMetric[]
+  recent_link_events: LinkHealthEventSummary[]
+  limitations: string[]
+}
+
 export interface EvidenceItem {
   evidence_id: string
   source_type: string
@@ -341,6 +361,7 @@ let projectsPromise: Promise<ProjectIndexPayload> | undefined
 let analyticsPromise: Promise<AnalyticsPayload> | undefined
 let reportsPromise: Promise<ReportsPayload> | undefined
 let analysisHealthPromise: Promise<AnalysisHealthPayload> | undefined
+let dataHealthPromise: Promise<DataHealthPayload> | undefined
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url)
@@ -393,6 +414,13 @@ export async function loadAnalysisHealth(): Promise<AnalysisHealthPayload> {
     fetchJson<AnalysisHealthPayload>(url),
   )
   return analysisHealthPromise
+}
+
+export async function loadDataHealth(): Promise<DataHealthPayload> {
+  dataHealthPromise ??= versionedDataUrl('data-health.json').then((url) =>
+    fetchJson<DataHealthPayload>(url),
+  )
+  return dataHealthPromise
 }
 
 export async function loadProject(projectId: string): Promise<ProjectDetailPayload> {

@@ -7,6 +7,7 @@ from pydantic import Field
 
 from cid_insights.contracts.analysis import AgentRun, EvidenceCollection, ProjectAnalysis
 from cid_insights.contracts.base import ContractModel
+from cid_insights.contracts.link_health import LinkHealthEventKind, LinkHealthStatus
 from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.source import ProjectStatus, SourceRecord
 
@@ -38,6 +39,7 @@ class CanonicalDataset(ContractModel):
     source_revision: str
     taxonomy_version: str
     quality_policy_version: str
+    link_health_snapshot_id: str | None = None
     generated_at: datetime
     projects: list[CanonicalProject]
 
@@ -185,6 +187,26 @@ class AnalysisHealthPayload(ContractModel):
     metrics: list[AnalysisHealthMetric]
     distributions: list[Distribution]
     recent_runs: list[AnalysisRunRecord]
+    limitations: list[str]
+
+
+class LinkHealthEventSummary(ContractModel):
+    event_id: str
+    kind: LinkHealthEventKind
+    project_id: str
+    project_name: str
+    url: str
+    occurred_at: datetime
+    current_status: LinkHealthStatus
+    consecutive_failures: int = Field(ge=0)
+
+
+class DataHealthPayload(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    meta: ServingMeta
+    link_health_snapshot_id: str | None = None
+    metrics: list[AnalysisHealthMetric]
+    recent_link_events: list[LinkHealthEventSummary]
     limitations: list[str]
 
 

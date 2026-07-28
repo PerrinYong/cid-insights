@@ -17,8 +17,9 @@ from cid_insights.contracts.source import (
 ANALYSIS_REASON_PRIORITY = {
     ChangeKind.PRIMARY_URL_CHANGED: 0,
     ChangeKind.STATUS_CHANGED: 1,
-    ChangeKind.MATERIAL_DESCRIPTION_CHANGED: 2,
-    ChangeKind.PROJECT_ADDED: 3,
+    ChangeKind.LINK_UNREACHABLE: 2,
+    ChangeKind.MATERIAL_DESCRIPTION_CHANGED: 3,
+    ChangeKind.PROJECT_ADDED: 4,
 }
 
 
