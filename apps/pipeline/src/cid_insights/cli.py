@@ -10,7 +10,7 @@ from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
 )
-from cid_insights.quality import load_quality_policy
+from cid_insights.quality import check_analysis_content_consistency, load_quality_policy
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.daily import (
     bootstrap_source_baseline,
@@ -312,6 +312,13 @@ def main() -> None:
     if args.command == "validate-bundle":
         try:
             bundle = load_analysis_bundle(args.directory)
+            content_issues = [
+                check.message
+                for check in check_analysis_content_consistency(bundle)
+                if check.status.value != "passed"
+            ]
+            if content_issues:
+                raise ValueError("\n".join(content_issues))
         except (ValidationError, ValueError, FileNotFoundError) as error:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error

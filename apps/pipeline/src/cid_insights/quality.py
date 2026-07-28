@@ -16,6 +16,14 @@ from cid_insights.contracts.review import (
     Taxonomy,
 )
 from cid_insights.identity import normalize_name
+from cid_insights.project_brief import (
+    PROJECT_BRIEF_SECTION_TITLES,
+    ProjectBrief,
+    first_paragraph,
+    follows_one_sentence_contract,
+    normalize_brief_text,
+    parse_project_brief,
+)
 
 ANALYSIS_BUNDLE_FILENAMES = (
     "project-analysis.json",
@@ -63,6 +71,71 @@ def _controlled_values(
     return not unknown_values, unknown_values
 
 
+def check_analysis_content_consistency(bundle: AnalysisBundle) -> list[QualityCheck]:
+    checks: list[QualityCheck] = []
+    project_brief = (
+        parse_project_brief(bundle.brief_path)
+        if bundle.brief_path is not None
+        else ProjectBrief(title=None, section_titles=(), sections={})
+    )
+
+    checks.append(
+        _check(
+            "brief_sections_match_contract",
+            project_brief.section_titles == PROJECT_BRIEF_SECTION_TITLES,
+            "Project brief contains the required sections in contract order.",
+            "Project brief sections are missing, duplicated, added, or out of order.",
+        )
+    )
+    checks.append(
+        _check(
+            "brief_title_matches_analysis",
+            project_brief.title is not None
+            and normalize_name(project_brief.title)
+            == normalize_name(bundle.analysis.identity.project_name),
+            "Project brief title matches the structured analysis.",
+            "Project brief title differs from the structured analysis.",
+        )
+    )
+    brief_one_sentence = first_paragraph(project_brief.section("一句话说明"))
+    checks.append(
+        _check(
+            "brief_one_sentence_matches_analysis",
+            normalize_brief_text(brief_one_sentence)
+            == normalize_brief_text(bundle.analysis.editorial.one_sentence),
+            "Project brief one-sentence summary matches the structured analysis.",
+            "Project brief one-sentence summary differs from the structured analysis.",
+        )
+    )
+    checks.append(
+        _check(
+            "one_sentence_expresses_audience_and_mechanism",
+            follows_one_sentence_contract(bundle.analysis.editorial.one_sentence),
+            "One-sentence summary identifies an audience and solution mechanism.",
+            "One-sentence summary may be a generic feature restatement; review audience, "
+            "mechanism, and problem framing.",
+            failed_status=CheckStatus.REVIEW,
+        )
+    )
+    resolved_evidence_ids = {item.evidence_id for item in bundle.evidence.evidence}
+    evidence_covered_claims = sum(
+        bool(set(claim.evidence_ids) & resolved_evidence_ids) for claim in bundle.analysis.claims
+    )
+    calculated_evidence_coverage = evidence_covered_claims / len(bundle.analysis.claims)
+    checks.append(
+        _check(
+            "evidence_coverage_is_reproducible",
+            abs(calculated_evidence_coverage - bundle.analysis.quality.evidence_coverage) <= 0.01,
+            "Reported evidence coverage matches the independently calculated value.",
+            (
+                "Reported evidence coverage differs from the independently calculated "
+                f"value ({calculated_evidence_coverage:.3f})."
+            ),
+        )
+    )
+    return checks
+
+
 def review_analysis_bundle(
     *,
     job: AnalysisJob,
@@ -70,7 +143,7 @@ def review_analysis_bundle(
     policy: QualityPolicy,
     taxonomy: Taxonomy,
 ) -> AutomatedReviewDecision:
-    checks: list[QualityCheck] = []
+    checks = check_analysis_content_consistency(bundle)
     checks.append(
         _check(
             "project_identity_matches",

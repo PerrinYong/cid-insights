@@ -3,11 +3,13 @@ import shutil
 from pathlib import Path
 
 from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
+from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.review import AnalysisProcessingSummary, ReviewDisposition
 from cid_insights.quality import (
     load_analysis_job,
     load_quality_policy,
     load_taxonomy,
+    review_analysis_bundle,
     validate_analysis_job_output,
 )
 from cid_insights.workflows.daily import DailyPhase, DailyRunState, create_daily_run_workspace
@@ -20,6 +22,7 @@ REAL_ANALYSIS_JOB = Path("tests/fixtures/opentypeless-analysis-job.json")
 REAL_ANALYSIS_ARTIFACT = Path(
     "data/analysis-artifacts/project-31c289066f0b7a4c2552/analysis-opentypeless-20260729-b0062ac"
 )
+FORMAL_ANALYSIS_ARTIFACTS = Path("data/analysis-artifacts")
 
 
 def _create_job(
@@ -159,6 +162,141 @@ def test_uncontrolled_semantic_tags_cannot_silently_enter_metrics(
         check.check_id == "primary_jtbd_is_controlled" and check.status.value == "failed"
         for check in decision.checks
     )
+
+
+def test_project_brief_must_match_fixed_content_contract(tmp_path: Path) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "brief-contract-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="brief-contract-check",
+    )
+    brief_path = output_directory / "project-brief.md"
+    brief = brief_path.read_text(encoding="utf-8")
+    brief_path.write_text(
+        brief.replace("## 谁会使用它", "## 使用者", 1),
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(
+            run_directory / "jobs/pending/brief-contract-check/analysis-job.json"
+        ),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    assert any(
+        check.check_id == "brief_sections_match_contract" and check.status.value == "failed"
+        for check in decision.checks
+    )
+
+
+def test_project_brief_one_sentence_cannot_drift_from_json(tmp_path: Path) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "brief-drift-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="brief-drift-check",
+    )
+    brief_path = output_directory / "project-brief.md"
+    brief = brief_path.read_text(encoding="utf-8")
+    brief_path.write_text(
+        brief.replace("结构化项目研究工作流", "一次性自由文本回答", 1),
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(run_directory / "jobs/pending/brief-drift-check/analysis-job.json"),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    assert any(
+        check.check_id == "brief_one_sentence_matches_analysis" and check.status.value == "failed"
+        for check in decision.checks
+    )
+
+
+def test_reported_evidence_coverage_is_independently_recalculated(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "coverage-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="coverage-check",
+    )
+    analysis_path = output_directory / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["claims"][-1]["evidence_ids"] = []
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    agent_run_path = output_directory / "agent-run.json"
+    agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
+    agent_run["validation_summary"]["unsupported_claims"] = 1
+    agent_run_path.write_text(
+        json.dumps(agent_run, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(run_directory / "jobs/pending/coverage-check/analysis-job.json"),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    assert any(
+        check.check_id == "evidence_coverage_is_reproducible" and check.status.value == "failed"
+        for check in decision.checks
+    )
+
+
+def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
+    policy = load_quality_policy(QUALITY_POLICY)
+    taxonomy = load_taxonomy(TAXONOMY)
+    artifact_directories = sorted(
+        path.parent for path in FORMAL_ANALYSIS_ARTIFACTS.glob("*/*/project-analysis.json")
+    )
+
+    assert len(artifact_directories) >= 20
+    for artifact_directory in artifact_directories:
+        bundle = load_analysis_bundle(artifact_directory)
+        job = AnalysisJob(
+            job_id=bundle.run.job_id,
+            run_id="content-regression",
+            project_id=bundle.analysis.project_id,
+            source_fingerprint=bundle.run.source_fingerprint,
+            reason="historical_backfill",
+            source_record=SourceRecordInput(
+                name=bundle.analysis.identity.project_name,
+                description="人工审阅分析资产回归检查",
+                developer=bundle.analysis.identity.developer_name,
+                project_url=bundle.analysis.identity.primary_url,
+                github_url=bundle.analysis.identity.repository_url,
+                source_board="general",
+            ),
+            research_targets=["upstream_record"],
+            taxonomy_version=bundle.run.taxonomy_version,
+            output_directory=artifact_directory.as_posix(),
+        )
+
+        decision = review_analysis_bundle(
+            job=job,
+            bundle=bundle,
+            policy=policy,
+            taxonomy=taxonomy,
+        )
+
+        assert decision.disposition is ReviewDisposition.APPROVED, (
+            artifact_directory,
+            decision.reasons,
+        )
 
 
 def test_partial_run_resumes_validation_and_preserves_cumulative_counts(

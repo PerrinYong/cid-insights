@@ -1,6 +1,8 @@
+import shutil
 import sys
 from pathlib import Path
 
+import pytest
 from cid_insights.cli import main
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
@@ -21,6 +23,40 @@ def test_validate_bundle_command_keeps_public_output(monkeypatch, capsys) -> Non
     main()
 
     assert capsys.readouterr().out == "valid bundle: project-demo\n"
+
+
+def test_validate_bundle_command_rejects_content_drift(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    bundle_directory = tmp_path / "analysis-bundle"
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, bundle_directory)
+    brief_path = bundle_directory / "project-brief.md"
+    brief_path.write_text(
+        brief_path.read_text(encoding="utf-8").replace(
+            "结构化项目研究工作流",
+            "一次性自由文本回答",
+            1,
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "validate-bundle",
+            "--directory",
+            str(bundle_directory),
+        ],
+    )
+
+    with pytest.raises(SystemExit) as exit_error:
+        main()
+
+    assert exit_error.value.code == 1
+    assert "one-sentence summary differs" in capsys.readouterr().err
 
 
 def test_export_schemas_command_keeps_public_filenames(
