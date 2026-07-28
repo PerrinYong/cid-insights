@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from cid_insights.contracts.base import ContractModel
 
@@ -30,11 +30,26 @@ class TrendGuardrails(ContractModel):
     default_comparison_window_days: int = Field(ge=1)
 
 
+class PublicationGuardrails(ContractModel):
+    minimum_projects_per_digest: int = Field(ge=1)
+    maximum_projects_per_digest: int = Field(ge=1)
+
+    @model_validator(mode="after")
+    def maximum_covers_minimum(self) -> PublicationGuardrails:
+        if self.maximum_projects_per_digest < self.minimum_projects_per_digest:
+            raise ValueError(
+                "maximum_projects_per_digest must be greater than or equal to "
+                "minimum_projects_per_digest"
+            )
+        return self
+
+
 class QualityPolicy(ContractModel):
     version: str
     blocking: QualityBlockingRules
     review_thresholds: ReviewThresholds
     trend_guardrails: TrendGuardrails
+    publication_guardrails: PublicationGuardrails
 
 
 class TaxonomyRules(ContractModel):

@@ -25,13 +25,15 @@ from cid_insights.contracts.serving import (
     ProjectDetailPayload,
     ProjectIndexPayload,
     ProjectListItem,
+    ProjectObservationReport,
+    ReportsPayload,
     ServingFile,
     ServingManifest,
     ServingMeta,
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 
-CANONICAL_BUILDER_VERSION = "1.4"
+CANONICAL_BUILDER_VERSION = "1.5"
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -412,6 +414,98 @@ def _overview(dataset: CanonicalDataset) -> OverviewPayload:
     )
 
 
+def _reports(
+    dataset: CanonicalDataset,
+    quality_policy: QualityPolicy,
+) -> ReportsPayload:
+    meta = _serving_meta(dataset)
+    guardrails = quality_policy.publication_guardrails
+    analyzed_projects = sorted(
+        (
+            project
+            for project in dataset.projects
+            if project.analysis_status == "approved" and project.latest_analysis is not None
+        ),
+        key=lambda project: (
+            project.last_collected_on or date.min,
+            project.project_id,
+        ),
+        reverse=True,
+    )
+    if len(analyzed_projects) < guardrails.minimum_projects_per_digest:
+        return ReportsPayload(
+            meta=meta,
+            minimum_projects_per_report=guardrails.minimum_projects_per_digest,
+            reports=[],
+        )
+
+    selected_projects = analyzed_projects[: guardrails.maximum_projects_per_digest]
+    selected_claims = [
+        claim for project in selected_projects for claim in project.latest_analysis.claims
+    ]
+    supported_claim_count = sum(bool(claim.evidence_ids) for claim in selected_claims)
+    selected_dates = [
+        project.last_collected_on
+        for project in selected_projects
+        if project.last_collected_on is not None
+    ]
+    domain_distribution = _distribution(
+        dimension="primary_domain",
+        values=[
+            project.latest_analysis.taxonomy.primary_domain for project in selected_projects
+        ],
+    )
+    ai_role_distribution = _distribution(
+        dimension="ai_role",
+        values=[
+            project.latest_analysis.product_model.ai_role.value for project in selected_projects
+        ],
+    )
+    ai_project_count = sum(
+        item.count
+        for item in ai_role_distribution.items
+        if item.value in {"core", "agentic"}
+    )
+    report = ProjectObservationReport(
+        report_id=f"recent-analysis-digest-{dataset.data_version}",
+        title="近期完成审核的项目观察",
+        summary=(
+            f"当前发布版本中，最近完成证据审核的 {len(selected_projects)} 个项目"
+            f"覆盖 {len(domain_distribution.items)} 个主领域，其中 {ai_project_count} 个项目"
+            "以 AI 为核心能力或采用 Agentic 工作流。以下内容只描述已审核样本，"
+            "不代表完整生态分布。"
+        ),
+        selection_note=(
+            f"按收录日期与项目 ID 倒序选择最近 {len(selected_projects)} 个"
+            "通过质量审查的分析；收录日期不是项目发布日期。"
+        ),
+        period_start=min(selected_dates) if selected_dates else None,
+        period_end=max(selected_dates) if selected_dates else None,
+        project_count=len(selected_projects),
+        claim_count=len(selected_claims),
+        supported_claim_count=supported_claim_count,
+        evidence_coverage=(
+            supported_claim_count / len(selected_claims) if selected_claims else 0
+        ),
+        domain_distribution=domain_distribution,
+        ai_role_distribution=ai_role_distribution,
+        projects=[_project_list_item(project) for project in selected_projects],
+        limitations=[
+            (
+                "本报告只包含已完成 Agent 分析且通过质量审查的项目，"
+                "未分析项目不进入构成计算。"
+            ),
+            "收录日期表示项目进入上游列表的日期，不是项目发布日期。",
+            "样本构成不用于推断市场规模、增长速度、商业成功或完整生态趋势。",
+        ],
+    )
+    return ReportsPayload(
+        meta=meta,
+        minimum_projects_per_report=guardrails.minimum_projects_per_digest,
+        reports=[report],
+    )
+
+
 def _build_manifest(version_directory: Path, data_version: str) -> ServingManifest:
     files = []
     for path in sorted(
@@ -484,6 +578,7 @@ def publish_frontend_bundle(
         Path("overview.json"),
         Path("projects.json"),
         Path("analytics.json"),
+        Path("reports.json"),
         *[
             Path("projects") / f"{project.project_id}.json"
             for project in project_index.projects
@@ -584,6 +679,7 @@ def build_serving_bundle(
     try:
         meta = _serving_meta(dataset)
         overview = _overview(dataset)
+        reports = _reports(dataset, quality_policy)
         analytics = build_analytics_payload(
             dataset=dataset,
             guardrails=quality_policy.trend_guardrails,
@@ -611,6 +707,10 @@ def build_serving_bundle(
         _write_json(
             temporary_directory / "analytics.json",
             analytics.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "reports.json",
+            reports.model_dump(mode="json"),
         )
         for project in dataset.projects:
             _write_json(

@@ -126,6 +126,31 @@ class ProjectDetailPayload(ContractModel):
     similar_projects: list[SimilarProject] = Field(default_factory=list)
 
 
+class ProjectObservationReport(ContractModel):
+    report_id: str
+    report_type: Literal["recent_analysis_digest"] = "recent_analysis_digest"
+    title: str
+    summary: str
+    selection_note: str
+    period_start: date | None = None
+    period_end: date | None = None
+    project_count: int = Field(ge=0)
+    claim_count: int = Field(ge=0)
+    supported_claim_count: int = Field(ge=0)
+    evidence_coverage: float = Field(ge=0, le=1)
+    domain_distribution: Distribution
+    ai_role_distribution: Distribution
+    projects: list[ProjectListItem]
+    limitations: list[str]
+
+
+class ReportsPayload(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    meta: ServingMeta
+    minimum_projects_per_report: int = Field(ge=1)
+    reports: list[ProjectObservationReport]
+
+
 class ServingFile(ContractModel):
     path: str
     sha256: str = Field(pattern=r"^[a-f0-9]{64}$")

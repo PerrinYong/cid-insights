@@ -8,6 +8,7 @@ from cid_insights.contracts.serving import (
     CurrentServingVersion,
     OverviewPayload,
     ProjectIndexPayload,
+    ReportsPayload,
     ServingManifest,
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
@@ -53,6 +54,8 @@ def _source_record(
 
 
 def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) -> None:
+    quality_policy = QUALITY_POLICY.model_copy(deep=True)
+    quality_policy.publication_guardrails.minimum_projects_per_digest = 1
     parsed_snapshot = ParsedSourceSnapshot(
         source_snapshot_id="source-aaaaaaaaaaaaaaaa",
         source_revision="a" * 40,
@@ -111,7 +114,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
         analysis_root=tmp_path / "analysis-artifacts",
         serving_root=serving_root,
         taxonomy_version="2026.1",
-        quality_policy=QUALITY_POLICY,
+        quality_policy=quality_policy,
     )
     manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
     overview = OverviewPayload.model_validate_json(
@@ -119,6 +122,9 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     )
     project_index = ProjectIndexPayload.model_validate_json(
         (manifest_path.parent / "projects.json").read_text(encoding="utf-8")
+    )
+    reports = ReportsPayload.model_validate_json(
+        (manifest_path.parent / "reports.json").read_text(encoding="utf-8")
     )
     current = CurrentServingVersion.model_validate_json(
         (serving_root / "current.json").read_text(encoding="utf-8")
@@ -128,6 +134,11 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     assert overview.meta.sample_size == 2
     assert overview.meta.analyzed_sample_size == 1
     assert len(project_index.projects) == 2
+    assert len(reports.reports) == 1
+    assert reports.reports[0].project_count == 1
+    assert reports.reports[0].claim_count == reports.reports[0].supported_claim_count
+    assert reports.reports[0].evidence_coverage == 1
+    assert reports.reports[0].projects[0].project_id == "project-deadbeef"
     assert {project.analysis_status for project in project_index.projects} == {
         "approved",
         "not_analyzed",
@@ -139,7 +150,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
         analysis_root=tmp_path / "analysis-artifacts",
         serving_root=serving_root,
         taxonomy_version="2026.1",
-        quality_policy=QUALITY_POLICY,
+        quality_policy=quality_policy,
     )
 
     assert repeated_manifest_path == manifest_path
@@ -158,6 +169,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
         "analytics.json",
         "overview.json",
         "projects.json",
+        "reports.json",
         "projects/project-deadbeef.json",
     }
     assert not (browser_manifest_path.parent / "canonical.json").exists()
@@ -186,13 +198,16 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
         analysis_root=tmp_path / "analysis-artifacts",
         serving_root=serving_root,
         taxonomy_version="2026.1",
-        quality_policy=QUALITY_POLICY,
+        quality_policy=quality_policy,
     )
     changed_projects = ProjectIndexPayload.model_validate_json(
         (changed_manifest_path.parent / "projects.json").read_text(encoding="utf-8")
     )
     changed_analytics = AnalyticsPayload.model_validate_json(
         (changed_manifest_path.parent / "analytics.json").read_text(encoding="utf-8")
+    )
+    changed_reports = ReportsPayload.model_validate_json(
+        (changed_manifest_path.parent / "reports.json").read_text(encoding="utf-8")
     )
 
     assert changed_manifest_path != manifest_path
@@ -206,6 +221,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     )
     assert changed_analytics.meta.analyzed_sample_size == 0
     assert changed_analytics.association_rules == []
+    assert changed_reports.reports == []
 
     changed_public_root = tmp_path / "changed-public-data"
     changed_browser_manifest_path = publish_frontend_bundle(

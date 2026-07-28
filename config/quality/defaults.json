@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "blocking": {
     "schema_valid": true,
     "project_identity_matches": true,
@@ -17,5 +17,9 @@
     "minimum_periods_for_line_chart": 8,
     "default_recent_window_days": 90,
     "default_comparison_window_days": 90
+  },
+  "publication_guardrails": {
+    "minimum_projects_per_digest": 5,
+    "maximum_projects_per_digest": 12
   }
 }

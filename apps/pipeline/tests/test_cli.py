@@ -51,7 +51,8 @@ def test_export_schemas_command_keeps_public_filenames(
         "analytics.schema.json",
         "project-index.schema.json",
         "project-detail.schema.json",
+        "reports.schema.json",
         "serving-manifest.schema.json",
     }
     output_lines = capsys.readouterr().out.splitlines()
-    assert len(output_lines) == 14
+    assert len(output_lines) == 15

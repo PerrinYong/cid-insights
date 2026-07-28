@@ -59,12 +59,28 @@ test('landscape suppresses low-sample matrix cells instead of overstating eviden
   await expect(page.locator('.matrix-panel')).toHaveCount(0)
 })
 
+test('reports publish a deterministic digest of approved project analyses', async ({
+  page,
+}) => {
+  await page.goto('/reports')
+
+  await expect(
+    page.getByRole('heading', { name: '近期完成审核的项目观察' }),
+  ).toBeVisible()
+  await expect(page.getByText(/最近完成证据审核的 6 个项目覆盖 4 个主领域/)).toBeVisible()
+  await expect(page.getByText('24 条已绑定证据')).toBeVisible()
+  await expect(page.getByText('Waggle', { exact: true })).toBeVisible()
+  await expect(page.getByText('OpenTypeless', { exact: true })).toBeVisible()
+  await expect(page.getByText('PUBLICATION / PENDING')).toHaveCount(0)
+})
+
 test('core pages have no serious automated accessibility violations', async ({ page }) => {
   for (const path of [
     '/',
     '/projects',
     '/trends',
     '/landscape',
+    '/reports',
     '/projects/project-31c289066f0b7a4c2552',
   ]) {
     await page.goto(path)
@@ -104,8 +120,12 @@ test('browser payloads stay within the current static performance budget', async
   expect(projectIndex?.decodedBodySize).toBeLessThan(2_000_000)
 })
 
-test('mobile overview and analyzed project do not overflow the viewport', async ({ page }) => {
-  for (const path of ['/', '/projects/project-31c289066f0b7a4c2552']) {
+test('mobile product pages do not overflow the viewport', async ({ page }) => {
+  for (const path of [
+    '/',
+    '/reports',
+    '/projects/project-31c289066f0b7a4c2552',
+  ]) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
     const dimensions = await page.evaluate(() => ({

@@ -16,6 +16,7 @@ from cid_insights.contracts.serving import (
     OverviewPayload,
     ProjectDetailPayload,
     ProjectIndexPayload,
+    ReportsPayload,
     ServingManifest,
 )
 from cid_insights.contracts.source import (
@@ -39,6 +40,7 @@ PUBLIC_SCHEMA_MODELS = {
     "analytics.schema.json": AnalyticsPayload,
     "project-index.schema.json": ProjectIndexPayload,
     "project-detail.schema.json": ProjectDetailPayload,
+    "reports.schema.json": ReportsPayload,
     "serving-manifest.schema.json": ServingManifest,
 }
 

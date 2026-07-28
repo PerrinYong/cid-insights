@@ -1,0 +1,466 @@
+{
+  "$defs": {
+    "Distribution": {
+      "additionalProperties": false,
+      "properties": {
+        "dimension": {
+          "title": "Dimension",
+          "type": "string"
+        },
+        "sample_size": {
+          "minimum": 0,
+          "title": "Sample Size",
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/DistributionItem"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "dimension",
+        "sample_size",
+        "items"
+      ],
+      "title": "Distribution",
+      "type": "object"
+    },
+    "DistributionItem": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "share": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "label",
+        "count",
+        "share"
+      ],
+      "title": "DistributionItem",
+      "type": "object"
+    },
+    "ProjectListItem": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "project_name": {
+          "title": "Project Name",
+          "type": "string"
+        },
+        "developer_name": {
+          "title": "Developer Name",
+          "type": "string"
+        },
+        "primary_url": {
+          "title": "Primary Url",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ProjectStatus"
+        },
+        "collected_on": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collected On"
+        },
+        "source_boards": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Boards",
+          "type": "array"
+        },
+        "one_sentence": {
+          "title": "One Sentence",
+          "type": "string"
+        },
+        "why_it_matters": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Why It Matters"
+        },
+        "analysis_status": {
+          "enum": [
+            "approved",
+            "stale",
+            "not_analyzed"
+          ],
+          "title": "Analysis Status",
+          "type": "string"
+        },
+        "primary_domain": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Primary Domain"
+        },
+        "primary_jtbd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Primary Jtbd"
+        },
+        "user_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "User Tags",
+          "type": "array"
+        },
+        "product_forms": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Product Forms",
+          "type": "array"
+        },
+        "ai_role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ai Role"
+        },
+        "delivery_modes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Delivery Modes",
+          "type": "array"
+        },
+        "technology_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Technology Tags",
+          "type": "array"
+        },
+        "evidence_coverage": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Coverage"
+        },
+        "capability_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Capability Tags",
+          "type": "array"
+        },
+        "key_takeaways": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Key Takeaways",
+          "type": "array"
+        },
+        "evidence_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Evidence Count",
+          "type": "integer"
+        },
+        "inference_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Inference Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "project_name",
+        "developer_name",
+        "primary_url",
+        "status",
+        "source_boards",
+        "one_sentence",
+        "analysis_status"
+      ],
+      "title": "ProjectListItem",
+      "type": "object"
+    },
+    "ProjectObservationReport": {
+      "additionalProperties": false,
+      "properties": {
+        "report_id": {
+          "title": "Report Id",
+          "type": "string"
+        },
+        "report_type": {
+          "const": "recent_analysis_digest",
+          "default": "recent_analysis_digest",
+          "enum": [
+            "recent_analysis_digest"
+          ],
+          "title": "Report Type",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "selection_note": {
+          "title": "Selection Note",
+          "type": "string"
+        },
+        "period_start": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period Start"
+        },
+        "period_end": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period End"
+        },
+        "project_count": {
+          "minimum": 0,
+          "title": "Project Count",
+          "type": "integer"
+        },
+        "claim_count": {
+          "minimum": 0,
+          "title": "Claim Count",
+          "type": "integer"
+        },
+        "supported_claim_count": {
+          "minimum": 0,
+          "title": "Supported Claim Count",
+          "type": "integer"
+        },
+        "evidence_coverage": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Evidence Coverage",
+          "type": "number"
+        },
+        "domain_distribution": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "ai_role_distribution": {
+          "$ref": "#/$defs/Distribution"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/ProjectListItem"
+          },
+          "title": "Projects",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "report_id",
+        "title",
+        "summary",
+        "selection_note",
+        "project_count",
+        "claim_count",
+        "supported_claim_count",
+        "evidence_coverage",
+        "domain_distribution",
+        "ai_role_distribution",
+        "projects",
+        "limitations"
+      ],
+      "title": "ProjectObservationReport",
+      "type": "object"
+    },
+    "ProjectStatus": {
+      "enum": [
+        "active",
+        "developing",
+        "closed",
+        "unknown"
+      ],
+      "title": "ProjectStatus",
+      "type": "string"
+    },
+    "ServingMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "generated_at": {
+          "format": "date-time",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "source_snapshot_id": {
+          "title": "Source Snapshot Id",
+          "type": "string"
+        },
+        "source_revision": {
+          "title": "Source Revision",
+          "type": "string"
+        },
+        "data_version": {
+          "title": "Data Version",
+          "type": "string"
+        },
+        "taxonomy_version": {
+          "title": "Taxonomy Version",
+          "type": "string"
+        },
+        "quality_policy_version": {
+          "title": "Quality Policy Version",
+          "type": "string"
+        },
+        "sample_size": {
+          "minimum": 0,
+          "title": "Sample Size",
+          "type": "integer"
+        },
+        "analyzed_sample_size": {
+          "minimum": 0,
+          "title": "Analyzed Sample Size",
+          "type": "integer"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "generated_at",
+        "source_snapshot_id",
+        "source_revision",
+        "data_version",
+        "taxonomy_version",
+        "quality_policy_version",
+        "sample_size",
+        "analyzed_sample_size",
+        "limitations"
+      ],
+      "title": "ServingMeta",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "enum": [
+        "1.0"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "meta": {
+      "$ref": "#/$defs/ServingMeta"
+    },
+    "minimum_projects_per_report": {
+      "minimum": 1,
+      "title": "Minimum Projects Per Report",
+      "type": "integer"
+    },
+    "reports": {
+      "items": {
+        "$ref": "#/$defs/ProjectObservationReport"
+      },
+      "title": "Reports",
+      "type": "array"
+    }
+  },
+  "required": [
+    "meta",
+    "minimum_projects_per_report",
+    "reports"
+  ],
+  "title": "ReportsPayload",
+  "type": "object"
+}

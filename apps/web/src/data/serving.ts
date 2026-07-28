@@ -80,6 +80,31 @@ export interface ProjectIndexPayload {
   projects: ServingProject[]
 }
 
+export interface ProjectObservationReport {
+  report_id: string
+  report_type: 'recent_analysis_digest'
+  title: string
+  summary: string
+  selection_note: string
+  period_start?: string | null
+  period_end?: string | null
+  project_count: number
+  claim_count: number
+  supported_claim_count: number
+  evidence_coverage: number
+  domain_distribution: Distribution
+  ai_role_distribution: Distribution
+  projects: ServingProject[]
+  limitations: string[]
+}
+
+export interface ReportsPayload {
+  schema_version: '1.0'
+  meta: ServingMeta
+  minimum_projects_per_report: number
+  reports: ProjectObservationReport[]
+}
+
 export interface EvidenceItem {
   evidence_id: string
   source_type: string
@@ -280,6 +305,7 @@ let currentVersionPromise: Promise<CurrentServingVersion> | undefined
 let overviewPromise: Promise<OverviewPayload> | undefined
 let projectsPromise: Promise<ProjectIndexPayload> | undefined
 let analyticsPromise: Promise<AnalyticsPayload> | undefined
+let reportsPromise: Promise<ReportsPayload> | undefined
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url)
@@ -318,6 +344,13 @@ export async function loadAnalytics(): Promise<AnalyticsPayload> {
     fetchJson<AnalyticsPayload>(url),
   )
   return analyticsPromise
+}
+
+export async function loadReports(): Promise<ReportsPayload> {
+  reportsPromise ??= versionedDataUrl('reports.json').then((url) =>
+    fetchJson<ReportsPayload>(url),
+  )
+  return reportsPromise
 }
 
 export async function loadProject(projectId: string): Promise<ProjectDetailPayload> {
