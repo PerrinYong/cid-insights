@@ -21,10 +21,20 @@
 
 ## 2. 选择或准备运行
 
-1. 在 `data/runs/*/run-state.json` 中查找最新的未完成运行。
-2. `review_pending` 或包含失败任务的运行需要人工处理：报告具体目录后停止，不猜测批准。
-3. `prepared`、`researching`、`validating` 或 `partial` 运行应从现有状态恢复，不创建重复运行。
-4. 没有未完成运行时，以本地日期 `YYYY-MM-DD` 为 `run_id` 执行：
+1. 先执行确定性运行巡检，不自行遍历目录推断恢复路径：
+
+   ```powershell
+   python -m cid_insights inspect-runs --active-only
+   ```
+
+2. `operator_attention_required=true` 时报告全局和对应运行的 `issues`、目录及任务计数后
+   停止；不得猜测批准、修改状态文件或绕过多运行冲突。
+3. `selected_active_run_id` 非空时，严格按照该运行的 `recommended_action` 恢复：
+   - `research`：继续该目录中尚未完成的 pending 任务；
+   - `process` 或 `publish`：执行报告给出的 `recommended_command`；
+   - `review` 或 `repair`：停止并交给维护者；
+   - 不创建重复运行。
+4. 只有 `safe_to_start_daily_run=true` 时，才以本地日期 `YYYY-MM-DD` 为 `run_id` 执行：
 
    ```powershell
    python -m cid_insights prepare-run `
@@ -34,7 +44,8 @@
      --baseline data/current/source-snapshot.json
    ```
 
-5. 即使本次没有 Analysis Job，也必须继续执行确定性处理和发布，使来源 revision 与运行状态
+5. 未完成的历史回填不会阻止新的日常同步；不得把 backfill 运行误当成日常来源基线。
+6. 即使本次没有 Analysis Job，也必须继续执行确定性处理和发布，使来源 revision 与运行状态
    正常推进。
 
 ## 3. 研究任务

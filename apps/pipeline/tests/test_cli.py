@@ -1,3 +1,4 @@
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -5,6 +6,7 @@ from pathlib import Path
 import cid_insights.cli as cli_module
 import pytest
 from cid_insights.cli import main
+from cid_insights.workflows.daily import DailyPhase, DailyRunState, create_daily_run_workspace
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 
@@ -157,3 +159,35 @@ def test_export_schemas_command_keeps_public_filenames(
     assert {path.name for path in output_directory.iterdir()} == expected_filenames
     output_lines = capsys.readouterr().out.splitlines()
     assert len(output_lines) == len(expected_filenames)
+
+
+def test_inspect_runs_command_outputs_machine_readable_recovery_status(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "2026-07-29")
+    (run_directory / "prepared-summary.json").write_text("{}\n", encoding="utf-8")
+    state = DailyRunState(run_id="2026-07-29", phase=DailyPhase.AGGREGATING)
+    (run_directory / "run-state.json").write_text(
+        state.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "inspect-runs",
+            "--root",
+            str(runs_root),
+            "--active-only",
+        ],
+    )
+
+    main()
+
+    report = json.loads(capsys.readouterr().out)
+    assert report["selected_active_run_id"] == "2026-07-29"
+    assert report["runs"][0]["recommended_action"] == "publish"

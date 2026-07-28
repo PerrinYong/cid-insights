@@ -19,6 +19,7 @@
 - Project Analysis 2.0、Evidence、Agent Run 和 Analysis Job Schema；
 - Bundle 跨文件 project ID 与 evidence 引用校验；
 - 每日运行状态机和幂等运行目录；
+- 对照状态文件与真实任务目录的只读运行巡检、恢复动作建议和多运行冲突门禁；
 - Git revision 固定的四板面原始快照和文件校验和；
 - 面向上游记录语法的确定性 Markdown 解析与质量问题输出；
 - URL 规范化、稳定项目/开发者身份和重复身份提示；
@@ -49,6 +50,8 @@
 - Agent 受限输出目录与禁止操作；
 - 01:00–02:30 推荐节奏；
 - 无新增、失败隔离、复核和恢复原则；
+- Scheduled task 通过机器可读 `inspect-runs` 报告选择恢复、复核或新建路径，不再自行
+  遍历目录推断；
 - 确定性程序与研究 Agent 的职责分离。
 
 ### 前端视觉
@@ -117,7 +120,7 @@
 |---|---|
 | V1.1 架构和契约 | 框架已实现 |
 | 分析 Bundle 校验 | 可运行；结构、证据、taxonomy、Markdown/JSON 一致性与证据覆盖复算均为发布门槛 |
-| 每日运行状态机 | 可运行骨架 |
+| 每日运行状态机 | 可运行；具备磁盘计数对账、待校验 Bundle 识别、恢复动作和冲突阻断 |
 | Scheduled task | 本地 `cid-insights` 自动任务已启用，每天 01:00 运行 |
 | 全量数据准备 | 四板面真实上游已验证，可重复运行 |
 | 项目身份治理 | 5 个候选已版本化复核：3 组合并、2 组保持独立；决策可撤销 |
@@ -168,6 +171,10 @@
 
 - `bootstrap-baseline` 建立了 revision `19d37429` 的增量起点；
 - 同 revision 的完整每日运行产生 0 个变化、0 个任务并成功完成发布；
+- 新增运行巡检后再次对 revision `19d37429` 完成真实零变化运行：
+  `inspect-runs` 依次给出 `process`、`publish` 和“可安全新建日常运行”，磁盘任务计数
+  全程无漂移；重复 `publish-run` 返回同一发布摘要，公开数据版本仍为
+  `data-bb5877b714b574b7da2b`；
 - 本地 Scheduled task `cid-insights` 已按 Asia/Shanghai 每天 01:00 启用；
 - 八批有界回填分别选择 5 个最近未分析项目，均完成研究、Schema 校验和原子发布；
   首批还完整验证了 review queue、人工分类复核与重新校验；

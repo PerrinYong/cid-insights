@@ -1,0 +1,365 @@
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from enum import Enum
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, ValidationError
+
+from cid_insights.contracts.base import ContractModel
+from cid_insights.contracts.files import ANALYSIS_BUNDLE_FILENAMES
+from cid_insights.workflows.daily import DailyPhase, DailyRunState
+
+
+class RunKind(str, Enum):
+    DAILY = "daily"
+    BACKFILL = "backfill"
+    UNKNOWN = "unknown"
+
+
+class RunRecoveryAction(str, Enum):
+    PREPARE = "prepare"
+    RESEARCH = "research"
+    PROCESS = "process"
+    REVIEW = "review"
+    PUBLISH = "publish"
+    NONE = "none"
+    REPAIR = "repair"
+
+
+class RunStatusIssue(ContractModel):
+    severity: Literal["warning", "error"]
+    code: str
+    message: str
+
+
+class RunInspection(ContractModel):
+    run_id: str
+    run_directory: str
+    run_kind: RunKind
+    phase: DailyPhase | None
+    created_at: datetime | None
+    last_event_at: datetime | None
+    is_terminal: bool
+    actual_job_counts: dict[str, int]
+    recorded_job_counts: dict[str, int]
+    ready_for_validation_count: int = Field(ge=0)
+    incomplete_research_count: int = Field(ge=0)
+    recommended_action: RunRecoveryAction
+    recommended_command: str | None
+    issues: list[RunStatusIssue] = Field(default_factory=list)
+
+    @property
+    def requires_operator_attention(self) -> bool:
+        return self.recommended_action in {RunRecoveryAction.REVIEW, RunRecoveryAction.REPAIR}
+
+
+class RunInspectionReport(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    generated_at: datetime
+    runs_root: str
+    run_count: int = Field(ge=0)
+    active_run_count: int = Field(ge=0)
+    completed_run_count: int = Field(ge=0)
+    attention_run_count: int = Field(ge=0)
+    returned_run_count: int = Field(ge=0)
+    safe_to_start_daily_run: bool
+    selected_active_run_id: str | None
+    operator_attention_required: bool
+    issues: list[RunStatusIssue] = Field(default_factory=list)
+    runs: list[RunInspection] = Field(default_factory=list)
+
+
+def _run_kind(run_directory: Path) -> RunKind:
+    if (run_directory / "prepared-summary.json").is_file():
+        return RunKind.DAILY
+    if (run_directory / "backfill-summary.json").is_file():
+        return RunKind.BACKFILL
+    return RunKind.UNKNOWN
+
+
+def _job_directories(path: Path) -> list[Path]:
+    if not path.is_dir():
+        return []
+    return sorted(entry for entry in path.iterdir() if entry.is_dir())
+
+
+def _actual_job_counts(run_directory: Path) -> tuple[dict[str, int], int, int]:
+    pending_jobs = _job_directories(run_directory / "jobs" / "pending")
+    ready_for_validation_count = sum(
+        all(
+            (job_directory / "output" / filename).is_file()
+            for filename in ANALYSIS_BUNDLE_FILENAMES
+        )
+        for job_directory in pending_jobs
+    )
+    counts = {
+        "pending": len(pending_jobs),
+        "approved": len(_job_directories(run_directory / "jobs" / "completed")),
+        "review_required": len(_job_directories(run_directory / "review-queue")),
+        "rejected": len(_job_directories(run_directory / "jobs" / "failed")),
+    }
+    return counts, ready_for_validation_count, len(pending_jobs) - ready_for_validation_count
+
+
+def _recovery_action(
+    *,
+    phase: DailyPhase,
+    actual_job_counts: dict[str, int],
+    ready_for_validation_count: int,
+    incomplete_research_count: int,
+) -> RunRecoveryAction:
+    if phase is DailyPhase.COMPLETED:
+        return RunRecoveryAction.NONE
+    if phase in {DailyPhase.FAILED, DailyPhase.PUBLICATION_READY}:
+        return RunRecoveryAction.REPAIR
+    if phase is DailyPhase.CREATED:
+        return RunRecoveryAction.PREPARE
+    if phase is DailyPhase.AGGREGATING:
+        return RunRecoveryAction.PUBLISH
+    has_review_work = bool(actual_job_counts["review_required"] or actual_job_counts["rejected"])
+    if phase is DailyPhase.REVIEW_PENDING:
+        return RunRecoveryAction.REVIEW if has_review_work else RunRecoveryAction.REPAIR
+    if phase is DailyPhase.PARTIAL and has_review_work:
+        return RunRecoveryAction.REVIEW
+    if has_review_work:
+        # A task may have moved immediately before a process was interrupted.
+        # Reprocessing first reconciles the persisted phase and directory counts.
+        return RunRecoveryAction.PROCESS
+    if incomplete_research_count:
+        return RunRecoveryAction.RESEARCH
+    if ready_for_validation_count or phase in {
+        DailyPhase.PREPARED,
+        DailyPhase.RESEARCHING,
+        DailyPhase.VALIDATING,
+        DailyPhase.PARTIAL,
+        DailyPhase.REVIEW_PENDING,
+    }:
+        return RunRecoveryAction.PROCESS
+    return RunRecoveryAction.REPAIR
+
+
+def _recommended_command(
+    *,
+    run_id: str,
+    run_directory: Path,
+    action: RunRecoveryAction,
+) -> str | None:
+    run_path = run_directory.as_posix()
+    if action is RunRecoveryAction.PREPARE:
+        return (
+            "python -m cid_insights prepare-run "
+            f"--run-id {run_id} --baseline data/current/source-snapshot.json"
+        )
+    if action is RunRecoveryAction.PROCESS:
+        return f'python -m cid_insights process-run --run-directory "{run_path}"'
+    if action is RunRecoveryAction.PUBLISH:
+        return f'python -m cid_insights publish-run --run-directory "{run_path}"'
+    return None
+
+
+def _has_blocking_issue(inspection: RunInspection) -> bool:
+    return inspection.requires_operator_attention or any(
+        issue.severity == "error" for issue in inspection.issues
+    )
+
+
+def inspect_run_directory(run_directory: Path) -> RunInspection:
+    actual_counts, ready_count, incomplete_count = _actual_job_counts(run_directory)
+    state_path = run_directory / "run-state.json"
+    issues: list[RunStatusIssue] = []
+    try:
+        run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    except (ValidationError, ValueError, OSError) as error:
+        return RunInspection(
+            run_id=run_directory.name,
+            run_directory=run_directory.as_posix(),
+            run_kind=_run_kind(run_directory),
+            phase=None,
+            created_at=None,
+            last_event_at=None,
+            is_terminal=False,
+            actual_job_counts=actual_counts,
+            recorded_job_counts={},
+            ready_for_validation_count=ready_count,
+            incomplete_research_count=incomplete_count,
+            recommended_action=RunRecoveryAction.REPAIR,
+            recommended_command=None,
+            issues=[
+                RunStatusIssue(
+                    severity="error",
+                    code="invalid_run_state",
+                    message=f"run-state.json cannot be loaded: {error}",
+                )
+            ],
+        )
+
+    if run_state.run_id != run_directory.name:
+        issues.append(
+            RunStatusIssue(
+                severity="error",
+                code="run_id_mismatch",
+                message=(
+                    f"state run_id {run_state.run_id!r} does not match "
+                    f"directory {run_directory.name!r}"
+                ),
+            )
+        )
+
+    for count_name, recorded_count in run_state.job_counts.items():
+        actual_count = actual_counts.get(count_name)
+        if actual_count is not None and recorded_count != actual_count:
+            issues.append(
+                RunStatusIssue(
+                    severity="warning",
+                    code="job_count_drift",
+                    message=(
+                        f"{count_name} count is {actual_count} on disk "
+                        f"but {recorded_count} in run-state.json"
+                    ),
+                )
+            )
+
+    outstanding_count = (
+        actual_counts["pending"] + actual_counts["review_required"] + actual_counts["rejected"]
+    )
+    if run_state.phase is DailyPhase.COMPLETED:
+        if outstanding_count:
+            issues.append(
+                RunStatusIssue(
+                    severity="error",
+                    code="completed_with_outstanding_jobs",
+                    message="completed run still contains pending, review, or rejected jobs",
+                )
+            )
+        if not (run_directory / "publication-summary.json").is_file():
+            issues.append(
+                RunStatusIssue(
+                    severity="error",
+                    code="completed_without_publication",
+                    message="completed run has no publication-summary.json",
+                )
+            )
+    if run_state.phase is DailyPhase.AGGREGATING and outstanding_count:
+        issues.append(
+            RunStatusIssue(
+                severity="error",
+                code="aggregation_has_blocking_jobs",
+                message="aggregating run still contains pending, review, or rejected jobs",
+            )
+        )
+
+    action = _recovery_action(
+        phase=run_state.phase,
+        actual_job_counts=actual_counts,
+        ready_for_validation_count=ready_count,
+        incomplete_research_count=incomplete_count,
+    )
+    if any(issue.severity == "error" for issue in issues):
+        action = RunRecoveryAction.REPAIR
+
+    return RunInspection(
+        run_id=run_state.run_id,
+        run_directory=run_directory.as_posix(),
+        run_kind=_run_kind(run_directory),
+        phase=run_state.phase,
+        created_at=run_state.created_at,
+        last_event_at=run_state.events[-1].at if run_state.events else run_state.created_at,
+        is_terminal=run_state.phase is DailyPhase.COMPLETED,
+        actual_job_counts=actual_counts,
+        recorded_job_counts=run_state.job_counts,
+        ready_for_validation_count=ready_count,
+        incomplete_research_count=incomplete_count,
+        recommended_action=action,
+        recommended_command=_recommended_command(
+            run_id=run_state.run_id,
+            run_directory=run_directory,
+            action=action,
+        ),
+        issues=issues,
+    )
+
+
+def inspect_runs(
+    *,
+    runs_root: Path,
+    active_only: bool = False,
+    limit: int = 20,
+) -> RunInspectionReport:
+    if limit < 1:
+        raise ValueError("run inspection limit must be at least 1")
+
+    run_directories = (
+        sorted(entry for entry in runs_root.iterdir() if entry.is_dir())
+        if runs_root.is_dir()
+        else []
+    )
+    inspections = [inspect_run_directory(run_directory) for run_directory in run_directories]
+    inspections.sort(
+        key=lambda inspection: (
+            inspection.last_event_at or datetime.min.replace(tzinfo=timezone.utc),
+            inspection.run_id,
+        ),
+        reverse=True,
+    )
+    active_runs = [inspection for inspection in inspections if not inspection.is_terminal]
+    completed_runs = [inspection for inspection in inspections if inspection.is_terminal]
+    daily_candidates = [
+        inspection
+        for inspection in active_runs
+        if inspection.run_kind in {RunKind.DAILY, RunKind.UNKNOWN}
+    ]
+    report_issues: list[RunStatusIssue] = []
+    if len(daily_candidates) > 1:
+        report_issues.append(
+            RunStatusIssue(
+                severity="error",
+                code="multiple_active_daily_runs",
+                message=(
+                    "multiple unfinished daily or unclassified runs exist; "
+                    "reconcile the oldest source baseline before starting another"
+                ),
+            )
+        )
+
+    selected_run = daily_candidates[0] if len(daily_candidates) == 1 else None
+    operator_attention_required = bool(report_issues) or any(
+        inspection.run_kind in {RunKind.DAILY, RunKind.UNKNOWN} and _has_blocking_issue(inspection)
+        for inspection in inspections
+    )
+    blocking_historical_issue = any(
+        inspection.run_kind in {RunKind.DAILY, RunKind.UNKNOWN} and _has_blocking_issue(inspection)
+        for inspection in inspections
+    )
+    selected_inspections = active_runs if active_only else inspections
+    if active_only and selected_run is not None:
+        selected_inspections = [
+            selected_run,
+            *[
+                inspection
+                for inspection in selected_inspections
+                if inspection.run_id != selected_run.run_id
+            ],
+        ]
+    selected_inspections = selected_inspections[:limit]
+
+    return RunInspectionReport(
+        generated_at=datetime.now(timezone.utc),
+        runs_root=runs_root.as_posix(),
+        run_count=len(inspections),
+        active_run_count=len(active_runs),
+        completed_run_count=len(completed_runs),
+        attention_run_count=sum(
+            inspection.requires_operator_attention or bool(inspection.issues)
+            for inspection in inspections
+        ),
+        returned_run_count=len(selected_inspections),
+        safe_to_start_daily_run=(
+            not daily_candidates and not report_issues and not blocking_historical_issue
+        ),
+        selected_active_run_id=selected_run.run_id if selected_run is not None else None,
+        operator_attention_required=operator_attention_required,
+        issues=report_issues,
+        runs=selected_inspections,
+    )

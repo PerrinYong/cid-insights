@@ -10,6 +10,7 @@ JSON Schema 导出。Codex / ChatGPT 负责研究任务；DuckDB / Parquet 持�
 $env:PYTHONPATH = "apps/pipeline/src"
 python -m cid_insights export-schemas
 python -m cid_insights bootstrap-baseline
+python -m cid_insights inspect-runs --active-only
 python -m cid_insights scaffold-run --run-id local-demo
 python -m cid_insights prepare-backfill --run-id backfill-local --limit 5
 python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
@@ -23,3 +24,7 @@ python -m cid_insights publish-run --run-directory data/runs/local-demo
 按最近收录时间生成有界队列。`resume-review` 保留首次分流原因、复核前后 Bundle
 指纹、修正状态与人工说明，再把已编辑任务送回同一套 Schema、证据、taxonomy 和
 置信度校验；多轮复核不会覆盖最初审计起点。
+
+`inspect-runs` 输出机器可读 JSON，使用磁盘上的任务目录重新计算 pending、approved、
+review required 和 rejected 数量，并识别完整待校验 Bundle。Scheduled task 必须先读取
+该报告；`operator_attention_required=true` 时不得自行越过人工复核或修复门槛。

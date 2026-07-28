@@ -50,6 +50,7 @@ $env:PYTHONPATH = "apps/pipeline/src"
 
 python -m cid_insights export-schemas
 python -m cid_insights bootstrap-baseline
+python -m cid_insights inspect-runs --active-only
 python -m cid_insights scaffold-run --run-id 2026-07-29
 python -m cid_insights prepare-backfill `
   --run-id backfill-2026-07-29-01 `
@@ -79,6 +80,10 @@ npm run test:e2e
 允许使用 `--force`。定时任务发现基线缺失必须停止，不得自行初始化。
 
 `scaffold-run` 只建立幂等目录和初始状态，不伪造来源变化或 Agent 结果。
+`inspect-runs` 是所有自动恢复之前的只读门禁。它从任务目录重新计算 pending、approved、
+review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并返回下一步
+动作和可执行命令。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数漂移都会
+显式进入问题列表；历史 backfill 与日常来源同步分开判断。
 `prepare-backfill` 只从当前基线中选择尚无正式分析且未被其他运行排队的项目；
 默认最近优先且限制为 5 条，避免历史回填挤占每日新增研究。
 `prepare-run` 固定上游 revision、保存原始文件、解析来源记录、生成身份候选审计、
@@ -154,6 +159,10 @@ review queue，后续复核仍保留最初审计起点；只有通过确定性�
 
 - Scheduled task 使用最窄可行权限；
 - 凭据只来自环境或平台密钥，不写入任务产物；
+- 每轮首先执行 `inspect-runs --active-only`；只有
+  `safe_to_start_daily_run=true` 才能创建新日常运行；
+- `operator_attention_required=true` 时保留现场并停止，禁止手工改写
+  `run-state.json` 来跳过异常；
 - 同一 `job_id` 重试不得产生第二个逻辑结果；
 - 发布失败不回滚已完成研究，也不替换当前公开版本；
 - 发布失败不推进来源基线；修复后可从同一运行目录重试；

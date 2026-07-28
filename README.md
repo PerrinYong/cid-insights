@@ -46,7 +46,7 @@ Vue 数据产品与日报、周报、月报、专题
 
 - `apps/pipeline/`：来源快照、Markdown 解析、可撤销身份决策、变化检测、Analysis Job、
   有界链接健康检查、Pydantic 契约、证据与 taxonomy 质量审查、四路任务分流、
-  确定性分析和每日运行状态机；
+  确定性分析、每日运行状态机和恢复巡检；
 - `packages/contracts/schema/`：从 Pydantic 导出的 JSON Schema；
 - `config/`：来源、taxonomy、质量门槛、Prompt 与日程；
 - `automation/`：Codex / ChatGPT Scheduled task 提示词和运行手册；
@@ -94,8 +94,13 @@ npm run dev
 
 ```powershell
 $env:PYTHONPATH = "apps/pipeline/src"
+python -m cid_insights inspect-runs --active-only
 python -m cid_insights scaffold-run --run-id local-demo
 ```
+
+`inspect-runs` 是自动任务和维护者共用的只读恢复入口。它对照 `run-state.json` 与真实
+任务目录，区分日常运行和历史回填，并给出 `research`、`process`、`review`、
+`publish` 或 `repair` 建议；存在多条未完成日常运行或状态损坏时不会建议创建新运行。
 
 首次接入现有上游时，先建立增量基线，避免把全部历史记录误排为新增任务：
 

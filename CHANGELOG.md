@@ -9,6 +9,10 @@
 - 将 V1.1 数据聚合、Agent 分析与结果呈现设计设为实施基线。
 - 建立 `apps/pipeline`，包含 Analysis Job、Project Analysis 2.0、Evidence、Agent Run 和 Bundle 校验。
 - 建立每日运行状态机、幂等运行目录、版本化来源、taxonomy、质量、Prompt 与日程配置。
+- 增加确定性 `inspect-runs` 运行巡检，对账真实任务目录、识别恢复动作、区分日常运行与
+  历史回填，并阻止多条未完成日常运行被自动掩盖。
+- 在真实固定来源 revision 上验证零变化运行的巡检、处理、发布和幂等重试；公开 serving
+  版本与 47 个文件的 SHA-256、字节数保持一致。
 - 建立 Codex / ChatGPT Scheduled task 持久提示词和每日运行手册。
 - 建立 `packages/contracts/schema` 作为生成的公共 JSON Schema。
 - 建立合成分析夹具、Pytest 和 GitHub Actions 质量门槛。

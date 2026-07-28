@@ -20,6 +20,7 @@ from cid_insights.workflows.daily import (
 )
 from cid_insights.workflows.publication import publish_daily_run
 from cid_insights.workflows.review import process_analysis_outputs, resume_review_job
+from cid_insights.workflows.run_status import inspect_runs
 
 
 def _format_validation_error(error: ValidationError | ValueError) -> str:
@@ -49,6 +50,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     scaffold.add_argument("--run-id", required=True)
     scaffold.add_argument("--root", type=Path, default=Path("data/runs"))
+
+    inspect = subparsers.add_parser(
+        "inspect-runs",
+        help="Report unfinished runs, on-disk job counts, and the safe recovery action",
+    )
+    inspect.add_argument("--root", type=Path, default=Path("data/runs"))
+    inspect.add_argument("--active-only", action="store_true")
+    inspect.add_argument("--limit", type=int, default=20)
 
     prepare = subparsers.add_parser(
         "prepare-run",
@@ -256,6 +265,19 @@ def main() -> None:
 
     if args.command == "scaffold-run":
         print(create_daily_run_workspace(args.root, args.run_id))
+        return
+
+    if args.command == "inspect-runs":
+        try:
+            report = inspect_runs(
+                runs_root=args.root,
+                active_only=args.active_only,
+                limit=args.limit,
+            )
+        except (ValidationError, ValueError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(report.model_dump_json(indent=2))
         return
 
     if args.command == "prepare-run":
