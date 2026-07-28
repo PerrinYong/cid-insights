@@ -32,6 +32,7 @@ from cid_insights.contracts.source import (
     SourceRecord,
 )
 from cid_insights.identity import stable_identifier
+from cid_insights.identity_review import project_identity_fingerprint
 
 LinkProbe = Callable[[str, LinkHealthPolicy], LinkProbeResult]
 SYNTHETIC_PUBLIC_DNS_NETWORKS = (ipaddress.ip_network("198.18.0.0/15"),)
@@ -67,6 +68,30 @@ def _representative_records(snapshot: ParsedSourceSnapshot) -> dict[str, SourceR
         )
         for project_id, records in records_by_project.items()
     }
+
+
+def link_health_snapshot_matches_source(
+    *,
+    snapshot: LinkHealthSnapshot,
+    parsed_snapshot: ParsedSourceSnapshot,
+) -> bool:
+    if (
+        snapshot.source_snapshot_id != parsed_snapshot.source_snapshot_id
+        or snapshot.source_revision != parsed_snapshot.source_revision
+    ):
+        return False
+    current_records = _representative_records(parsed_snapshot)
+    if (
+        snapshot.project_identity_fingerprint != project_identity_fingerprint(parsed_snapshot)
+        or snapshot.summary.total_project_count != len(current_records)
+        or snapshot.summary.checked_project_count != len(snapshot.records)
+    ):
+        return False
+    return all(
+        record.project_id in current_records
+        and record.url == current_records[record.project_id].canonical_project_url
+        for record in snapshot.records
+    )
 
 
 def _validate_public_http_url(url: str) -> None:
@@ -425,6 +450,7 @@ def build_link_health_snapshot(
     snapshot_payload = {
         "source_snapshot_id": parsed_snapshot.source_snapshot_id,
         "policy_version": policy.version,
+        "project_identity_fingerprint": project_identity_fingerprint(parsed_snapshot),
         "records": [record.model_dump(mode="json") for record in records],
     }
     snapshot_digest = hashlib.sha256(
@@ -440,6 +466,7 @@ def build_link_health_snapshot(
         source_snapshot_id=parsed_snapshot.source_snapshot_id,
         source_revision=parsed_snapshot.source_revision,
         policy_version=policy.version,
+        project_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
         generated_at=checked_at,
         records=records,
         events=sorted(events, key=lambda event: event.event_id),

@@ -97,6 +97,10 @@ class LinkHealthSnapshot(ContractModel):
     source_snapshot_id: str
     source_revision: str
     policy_version: str
+    project_identity_fingerprint: str | None = Field(
+        default=None,
+        pattern=r"^project-identity-[a-f0-9]+$",
+    )
     generated_at: datetime
     records: list[ProjectLinkHealth] = Field(default_factory=list)
     events: list[LinkHealthEvent] = Field(default_factory=list)

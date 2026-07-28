@@ -10,6 +10,7 @@ from cid_insights.contracts.analysis import (
     EvidenceCollection,
     ProjectAnalysis,
 )
+from cid_insights.contracts.identity import IdentityReviewReport, ProjectIdentityPolicy
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkHealthSnapshot
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.review import AutomatedReviewDecision
@@ -38,6 +39,8 @@ PUBLIC_SCHEMA_MODELS = {
     "upstream-snapshot.schema.json": UpstreamSnapshot,
     "parsed-source-snapshot.schema.json": ParsedSourceSnapshot,
     "change-set.schema.json": ChangeSet,
+    "project-identity-policy.schema.json": ProjectIdentityPolicy,
+    "identity-review.schema.json": IdentityReviewReport,
     "link-health-policy.schema.json": LinkHealthPolicy,
     "link-health-snapshot.schema.json": LinkHealthSnapshot,
     "review-decision.schema.json": AutomatedReviewDecision,

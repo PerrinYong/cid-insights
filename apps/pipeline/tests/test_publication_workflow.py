@@ -4,8 +4,10 @@ from pathlib import Path
 
 import pytest
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.contracts.identity import IdentityReviewReport, IdentityReviewSummary
 from cid_insights.contracts.link_health import LinkHealthSnapshot, LinkHealthSummary
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
+from cid_insights.identity_review import project_identity_fingerprint
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 from cid_insights.workflows.publication import publish_daily_run
 
@@ -64,6 +66,7 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         source_snapshot_id=parsed_snapshot.source_snapshot_id,
         source_revision=parsed_snapshot.source_revision,
         policy_version="test",
+        project_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
         generated_at="2026-07-29T01:00:00Z",
         records=[],
         events=[],
@@ -201,6 +204,7 @@ def test_publish_run_reuses_compatible_link_health_baseline(
         source_snapshot_id=parsed_snapshot.source_snapshot_id,
         source_revision=parsed_snapshot.source_revision,
         policy_version="test",
+        project_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
         generated_at="2026-07-29T01:00:00Z",
         records=[],
         events=[],
@@ -219,6 +223,28 @@ def test_publish_run_reuses_compatible_link_health_baseline(
         link_health_baseline_path,
         link_health_snapshot.model_dump(mode="json"),
     )
+    identity_review_baseline_path = tmp_path / "current/identity-review.json"
+    identity_review = IdentityReviewReport(
+        source_snapshot_id=parsed_snapshot.source_snapshot_id,
+        source_revision=parsed_snapshot.source_revision,
+        policy_version="test",
+        generated_at="2026-07-29T01:00:00Z",
+        summary=IdentityReviewSummary(
+            source_record_count=0,
+            raw_project_count=0,
+            resolved_project_count=0,
+            candidate_count=0,
+            unresolved_candidate_count=0,
+            active_merge_decision_count=0,
+            active_keep_separate_decision_count=0,
+            source_identity_conflict_count=0,
+            resolved_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
+        ),
+    )
+    _write_json(
+        identity_review_baseline_path,
+        identity_review.model_dump(mode="json"),
+    )
 
     summary_path = publish_daily_run(
         run_directory=run_directory,
@@ -227,6 +253,7 @@ def test_publish_run_reuses_compatible_link_health_baseline(
         public_data_root=tmp_path / "public-data",
         baseline_path=tmp_path / "current/source-snapshot.json",
         link_health_baseline_path=link_health_baseline_path,
+        identity_review_baseline_path=identity_review_baseline_path,
         taxonomy_version="2026.1",
         quality_policy_path=Path("config/quality/defaults.json"),
     )
@@ -239,3 +266,4 @@ def test_publish_run_reuses_compatible_link_health_baseline(
     data_health = json.loads(data_health_path.read_text(encoding="utf-8"))
     assert any(entry["path"] == "data-health.json" for entry in serving_manifest["files"])
     assert data_health["link_health_snapshot_id"] == link_health_snapshot.snapshot_id
+    assert summary["identity_review_baseline_path"] == identity_review_baseline_path.as_posix()

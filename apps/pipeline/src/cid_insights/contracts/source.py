@@ -161,5 +161,8 @@ class PreparedRunSummary(ContractModel):
     link_check_count: int = Field(default=0, ge=0)
     confirmed_unreachable_count: int = Field(default=0, ge=0)
     newly_confirmed_unreachable_count: int = Field(default=0, ge=0)
+    active_identity_decision_count: int = Field(default=0, ge=0)
+    unresolved_identity_candidate_count: int = Field(default=0, ge=0)
+    source_identity_conflict_count: int = Field(default=0, ge=0)
     parsed_snapshot_path: str
     change_set_path: str

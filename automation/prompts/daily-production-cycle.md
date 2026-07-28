@@ -13,7 +13,11 @@
    手动运行 `python -m cid_insights bootstrap-baseline`；定时任务不得自行跳过历史变化。
 5. `data/current/link-health.json` 可以在首次健康检查前不存在；存在时必须可解析，
    损坏时停止而不是静默重建连续失败状态。
-6. 不读取、输出或提交凭据；只访问公开项目资料。
+6. `config/identity/project-decisions.json` 必须通过公共契约；不得在无人值守任务中
+   自动创建合并或保持独立决策。
+7. `data/current/identity-review.json` 在首次身份审计前可以不存在；存在时必须可解析，
+   历史回填发布只复用与当前来源和正式身份集合兼容的报告。
+8. 不读取、输出或提交凭据；只访问公开项目资料。
 
 ## 2. 选择或准备运行
 
@@ -26,6 +30,7 @@
    python -m cid_insights prepare-run `
      --run-id <run_id> `
      --sources config/sources/sources.json `
+     --identity-decisions config/identity/project-decisions.json `
      --baseline data/current/source-snapshot.json
    ```
 
@@ -78,8 +83,10 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
 3. 若本次生成链接健康快照，确认 `link_check_count` 不超过策略上限，
    `newly_confirmed_unreachable_count` 不超过单次新增确认上限；不要用累计
    `confirmed_unreachable_count` 代替本次新增数；
-4. `python -m pytest -q` 通过；
-5. `git diff --check` 通过。
+4. 检查 `quality/identity/review.json`：记录候选、决策和来源身份冲突；存在待复核
+   候选时只报告，不得自动合并；
+5. `python -m pytest -q` 通过；
+6. `git diff --check` 通过。
 
 ## 5. Git 边界与报告
 

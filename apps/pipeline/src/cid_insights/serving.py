@@ -12,6 +12,7 @@ from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record
 from cid_insights.analytics import build_analytics_payload
 from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
 from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.link_health import LinkHealthSnapshot
 from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.review import QualityPolicy
@@ -40,9 +41,14 @@ from cid_insights.contracts.serving import (
     UsageStatus,
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
+from cid_insights.identity_review import (
+    identity_review_fingerprint,
+    identity_review_matches_source,
+)
+from cid_insights.link_health import link_health_snapshot_matches_source
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "1.9"
+SERVING_GENERATOR_VERSION = "2.0"
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -97,6 +103,7 @@ def _data_version(
     quality_policy: QualityPolicy,
     analyses: dict[str, AnalysisBundle],
     link_health_snapshot: LinkHealthSnapshot | None,
+    identity_review: IdentityReviewReport | None,
 ) -> str:
     source_records_fingerprint = hashlib.sha256(
         json.dumps(
@@ -136,6 +143,7 @@ def _data_version(
                 sort_keys=True,
             ),
             link_health_snapshot.snapshot_id if link_health_snapshot else "no-link-health",
+            identity_review_fingerprint(identity_review),
             *sorted(analysis_fingerprints),
         ]
     )
@@ -149,6 +157,7 @@ def build_canonical_dataset(
     taxonomy_version: str,
     quality_policy: QualityPolicy,
     link_health_snapshot: LinkHealthSnapshot | None = None,
+    identity_review: IdentityReviewReport | None = None,
 ) -> CanonicalDataset:
     analyses = _load_latest_analyses(analysis_root)
     grouped_records: dict[str, list[SourceRecord]] = {}
@@ -201,6 +210,7 @@ def build_canonical_dataset(
             quality_policy=quality_policy,
             analyses=analyses,
             link_health_snapshot=link_health_snapshot,
+            identity_review=identity_review,
         ),
         source_snapshot_id=parsed_snapshot.source_snapshot_id,
         source_revision=parsed_snapshot.source_revision,
@@ -649,12 +659,30 @@ def _data_health(
     dataset: CanonicalDataset,
     parsed_snapshot: ParsedSourceSnapshot,
     link_health_snapshot: LinkHealthSnapshot | None,
+    identity_review: IdentityReviewReport | None,
 ) -> DataHealthPayload:
     meta = _serving_meta(dataset)
     detected_count = parsed_snapshot.detected_project_entry_count
     parsed_count = len(parsed_snapshot.records)
     parse_coverage = parsed_count / detected_count if detected_count else 1
     projects_by_id = {project.project_id: project.project_name for project in dataset.projects}
+    if identity_review is None:
+        reviewed_identity_candidate_count = 0
+        identity_candidate_count = 0
+        unresolved_identity_candidate_count = 0
+        source_identity_conflict_count = sum(
+            issue.code == "duplicate_project_identity" for issue in parsed_snapshot.issues
+        )
+        raw_identity_count = len(dataset.projects)
+    else:
+        identity_summary = identity_review.summary
+        identity_candidate_count = identity_summary.candidate_count
+        unresolved_identity_candidate_count = identity_summary.unresolved_candidate_count
+        reviewed_identity_candidate_count = (
+            identity_candidate_count - unresolved_identity_candidate_count
+        )
+        source_identity_conflict_count = identity_summary.source_identity_conflict_count
+        raw_identity_count = identity_summary.raw_project_count
     if link_health_snapshot is None:
         checked_count = 0
         total_count = len(dataset.projects)
@@ -710,6 +738,34 @@ def _data_health(
                 numerator=parsed_snapshot.unparsed_project_entry_count,
             ),
             AnalysisHealthMetric(
+                metric_id="identity_candidate_review_coverage",
+                label="身份候选复核覆盖率",
+                value=(
+                    reviewed_identity_candidate_count / identity_candidate_count
+                    if identity_candidate_count
+                    else 1
+                ),
+                unit="ratio",
+                numerator=reviewed_identity_candidate_count,
+                denominator=identity_candidate_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unresolved_identity_candidates",
+                label="待复核身份候选",
+                value=unresolved_identity_candidate_count,
+                unit="count",
+                numerator=unresolved_identity_candidate_count,
+                denominator=identity_candidate_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="source_identity_conflicts",
+                label="来源身份冲突",
+                value=source_identity_conflict_count,
+                unit="count",
+                numerator=source_identity_conflict_count,
+                denominator=raw_identity_count,
+            ),
+            AnalysisHealthMetric(
                 metric_id="link_check_coverage",
                 label="链接检查覆盖率",
                 value=checked_count / total_count if total_count else 1,
@@ -748,6 +804,8 @@ def _data_health(
             "3xx、401、403、405 与 429 视为站点存在但限制自动访问，不计为失效。",
             "只有连续失败达到策略阈值才生成失效变化；单次超时或 5xx 不触发项目重分析。",
             "本地、私有和保留网络目标会在发起 HTTP 请求前被安全跳过。",
+            "项目别名只依据版本化人工决策合并；共享仓库不会自动视为同一产品。",
+            "来源身份冲突表示同一主 URL 的项目名或开发者不一致，保留为质量问题而不静默覆盖。",
         ],
     )
 
@@ -900,6 +958,7 @@ def build_serving_bundle(
     taxonomy_version: str,
     quality_policy: QualityPolicy,
     link_health_snapshot_path: Path | None = None,
+    identity_review_path: Path | None = None,
 ) -> Path:
     parsed_snapshot = ParsedSourceSnapshot.model_validate_json(
         parsed_snapshot_path.read_text(encoding="utf-8")
@@ -911,17 +970,28 @@ def build_serving_bundle(
         if link_health_snapshot_path is not None and link_health_snapshot_path.is_file()
         else None
     )
-    if link_health_snapshot is not None and (
-        link_health_snapshot.source_snapshot_id != parsed_snapshot.source_snapshot_id
-        or link_health_snapshot.source_revision != parsed_snapshot.source_revision
+    identity_review = (
+        IdentityReviewReport.model_validate_json(identity_review_path.read_text(encoding="utf-8"))
+        if identity_review_path is not None and identity_review_path.is_file()
+        else None
+    )
+    if link_health_snapshot is not None and not link_health_snapshot_matches_source(
+        snapshot=link_health_snapshot,
+        parsed_snapshot=parsed_snapshot,
     ):
         raise ValueError("link health snapshot does not match the parsed source snapshot")
+    if identity_review is not None and not identity_review_matches_source(
+        report=identity_review,
+        parsed_snapshot=parsed_snapshot,
+    ):
+        raise ValueError("identity review does not match the parsed source snapshot")
     dataset = build_canonical_dataset(
         parsed_snapshot=parsed_snapshot,
         analysis_root=analysis_root,
         taxonomy_version=taxonomy_version,
         quality_policy=quality_policy,
         link_health_snapshot=link_health_snapshot,
+        identity_review=identity_review,
     )
     version_directory = serving_root / dataset.data_version
     manifest_path = version_directory / "manifest.json"
@@ -947,6 +1017,7 @@ def build_serving_bundle(
             dataset=dataset,
             parsed_snapshot=parsed_snapshot,
             link_health_snapshot=link_health_snapshot,
+            identity_review=identity_review,
         )
         analytics = build_analytics_payload(
             dataset=dataset,

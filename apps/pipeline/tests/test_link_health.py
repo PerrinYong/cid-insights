@@ -8,6 +8,7 @@ from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 from cid_insights.link_health import (
     build_link_health_snapshot,
     link_health_project_changes,
+    link_health_snapshot_matches_source,
     probe_project_url,
 )
 
@@ -257,3 +258,29 @@ def test_probe_retries_only_transient_failures(monkeypatch) -> None:
 
     assert result.status == "healthy"
     assert call_count == 2
+
+
+def test_link_health_snapshot_rejects_changed_project_identity_set() -> None:
+    parsed_snapshot = _snapshot()
+    healthy_snapshot = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=None,
+        policy=_policy(maximum_checks_per_run=2),
+        probe=lambda _url, _policy: LinkProbeResult(
+            status="healthy",
+            status_code=200,
+            response_time_ms=1,
+        ),
+        now=datetime(2026, 7, 29, tzinfo=timezone.utc),
+    )
+    identity_changed_snapshot = parsed_snapshot.model_copy(deep=True)
+    identity_changed_snapshot.records[1].project_id = "project-cccccccc"
+
+    assert link_health_snapshot_matches_source(
+        snapshot=healthy_snapshot,
+        parsed_snapshot=parsed_snapshot,
+    )
+    assert not link_health_snapshot_matches_source(
+        snapshot=healthy_snapshot,
+        parsed_snapshot=identity_changed_snapshot,
+    )

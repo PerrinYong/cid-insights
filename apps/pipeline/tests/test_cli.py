@@ -2,10 +2,67 @@ import shutil
 import sys
 from pathlib import Path
 
+import cid_insights.cli as cli_module
 import pytest
 from cid_insights.cli import main
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
+
+
+def test_prepare_and_publish_commands_route_identity_paths_to_correct_workflows(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    prepare_arguments = {}
+    publish_arguments = {}
+
+    def fake_prepare(**arguments):
+        prepare_arguments.update(arguments)
+        return tmp_path / "prepared-summary.json"
+
+    def fake_publish(**arguments):
+        publish_arguments.update(arguments)
+        return tmp_path / "publication-summary.json"
+
+    monkeypatch.setattr(cli_module, "prepare_daily_run", fake_prepare)
+    monkeypatch.setattr(cli_module, "publish_daily_run", fake_publish)
+    identity_policy_path = tmp_path / "project-decisions.json"
+    identity_review_path = tmp_path / "identity-review.json"
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "prepare-run",
+            "--run-id",
+            "test-run",
+            "--identity-decisions",
+            str(identity_policy_path),
+            "--skip-link-health",
+        ],
+    )
+    main()
+    capsys.readouterr()
+
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "publish-run",
+            "--run-directory",
+            str(tmp_path / "run"),
+            "--identity-review-baseline",
+            str(identity_review_path),
+        ],
+    )
+    main()
+
+    assert prepare_arguments["identity_policy_path"] == identity_policy_path
+    assert "identity_review_baseline_path" not in prepare_arguments
+    assert publish_arguments["identity_review_baseline_path"] == identity_review_path
 
 
 def test_validate_bundle_command_keeps_public_output(monkeypatch, capsys) -> None:
@@ -82,6 +139,8 @@ def test_export_schemas_command_keeps_public_filenames(
         "upstream-snapshot.schema.json",
         "parsed-source-snapshot.schema.json",
         "change-set.schema.json",
+        "project-identity-policy.schema.json",
+        "identity-review.schema.json",
         "link-health-policy.schema.json",
         "link-health-snapshot.schema.json",
         "review-decision.schema.json",

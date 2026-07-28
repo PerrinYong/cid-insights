@@ -26,6 +26,7 @@
 │   ├── prompts/
 │   └── runbooks/
 ├── config/
+│   ├── identity/
 │   ├── prompts/
 │   ├── quality/
 │   ├── schedules/
@@ -52,7 +53,7 @@
 - `apps/web/src/data`：版本化 serving 协议的读取、缓存、标签映射和展示适配；
 - `apps/web/src/types`：展示层共享类型，不充当后端公共协议；
 - `packages/contracts`：机器可验证共享契约；
-- `config`：版本化业务定义；
+- `config`：版本化业务定义，包括可撤销项目身份决策；
 - `automation`：Agent Prompt 和运行手册；
 - `tests/fixtures`：合成、可审计样本；
 - `data/analysis-artifacts`：通过审查的不可变分析资产，进入版本控制；
@@ -95,6 +96,6 @@ data/
 ## 5. 配置边界
 
 - 环境变量：凭据、端点、运行环境；
-- 版本化配置：来源、taxonomy、质量规则、Prompt、日程和统计定义；
+- 版本化配置：来源、项目身份、taxonomy、质量规则、Prompt、日程和统计定义；
 - 运行参数：run ID、阶段、调试范围；
 - 业务定义不得散落在视图组件或 Scheduled task 临时文本中。

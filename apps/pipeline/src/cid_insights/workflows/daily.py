@@ -18,6 +18,11 @@ from cid_insights.contracts.source import (
     PreparedRunSummary,
     SourceRecord,
 )
+from cid_insights.identity_review import (
+    apply_project_identity_policy,
+    build_identity_review_report,
+    load_project_identity_policy,
+)
 from cid_insights.link_health import (
     LinkProbe,
     build_link_health_snapshot,
@@ -119,6 +124,7 @@ def create_daily_run_workspace(runs_root: Path, run_id: str) -> Path:
         "jobs/completed",
         "jobs/failed",
         "quality",
+        "quality/identity",
         "quality/link-health",
         "review-queue",
         "validated",
@@ -150,16 +156,27 @@ def _write_contract(path: Path, contract: ContractModel) -> None:
     )
 
 
-def _load_baseline(path: Path | None) -> ParsedSourceSnapshot | None:
+def _load_baseline(
+    path: Path | None,
+    *,
+    identity_policy_path: Path | None = None,
+) -> ParsedSourceSnapshot | None:
     if path is None:
         return None
-    return ParsedSourceSnapshot.model_validate_json(path.read_text(encoding="utf-8"))
+    snapshot = ParsedSourceSnapshot.model_validate_json(path.read_text(encoding="utf-8"))
+    if identity_policy_path is None:
+        return snapshot
+    return apply_project_identity_policy(
+        snapshot,
+        load_project_identity_policy(identity_policy_path),
+    )
 
 
 def bootstrap_source_baseline(
     *,
     baseline_path: Path,
     source_manifest_path: Path,
+    identity_policy_path: Path = Path("config/identity/project-decisions.json"),
     repository_url: str | None = None,
     local_repository: Path | None = None,
     force: bool = False,
@@ -180,9 +197,13 @@ def bootstrap_source_baseline(
             repository_url=repository_url,
             local_repository=local_repository,
         )
-        parsed_snapshot = parse_upstream_snapshot(
+        raw_snapshot = parse_upstream_snapshot(
             snapshot=source_snapshot,
             snapshots_root=snapshots_root,
+        )
+        parsed_snapshot = apply_project_identity_policy(
+            raw_snapshot,
+            load_project_identity_policy(identity_policy_path),
         )
 
     baseline_path.parent.mkdir(parents=True, exist_ok=True)
@@ -312,6 +333,7 @@ def prepare_daily_run(
     run_id: str,
     source_manifest_path: Path,
     taxonomy_version: str,
+    identity_policy_path: Path = Path("config/identity/project-decisions.json"),
     baseline_path: Path | None = None,
     link_health_policy_path: Path | None = None,
     link_health_baseline_path: Path | None = None,
@@ -327,16 +349,27 @@ def prepare_daily_run(
         repository_url=repository_url,
         local_repository=local_repository,
     )
-    parsed_snapshot = parse_upstream_snapshot(
+    raw_snapshot = parse_upstream_snapshot(
         snapshot=source_snapshot,
         snapshots_root=run_directory / "input" / "source-snapshots",
     )
+    identity_policy = load_project_identity_policy(identity_policy_path)
+    identity_review = build_identity_review_report(
+        raw_snapshot=raw_snapshot,
+        policy=identity_policy,
+    )
+    parsed_snapshot = apply_project_identity_policy(raw_snapshot, identity_policy)
     parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
     _write_contract(parsed_snapshot_path, parsed_snapshot)
+    identity_review_path = run_directory / "quality" / "identity" / "review.json"
+    _write_contract(identity_review_path, identity_review)
 
     change_set = detect_project_changes(
         current=parsed_snapshot,
-        baseline=_load_baseline(baseline_path),
+        baseline=_load_baseline(
+            baseline_path,
+            identity_policy_path=identity_policy_path,
+        ),
     )
     link_check_count = 0
     confirmed_unreachable_count = 0
@@ -408,6 +441,12 @@ def prepare_daily_run(
         link_check_count=link_check_count,
         confirmed_unreachable_count=confirmed_unreachable_count,
         newly_confirmed_unreachable_count=newly_confirmed_unreachable_count,
+        active_identity_decision_count=(
+            identity_review.summary.active_merge_decision_count
+            + identity_review.summary.active_keep_separate_decision_count
+        ),
+        unresolved_identity_candidate_count=(identity_review.summary.unresolved_candidate_count),
+        source_identity_conflict_count=(identity_review.summary.source_identity_conflict_count),
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),
         change_set_path=change_set_path.as_posix(),
     )

@@ -1,0 +1,125 @@
+{
+  "$defs": {
+    "IdentityDecisionStatus": {
+      "enum": [
+        "active",
+        "reverted"
+      ],
+      "title": "IdentityDecisionStatus",
+      "type": "string"
+    },
+    "IdentityDisposition": {
+      "enum": [
+        "merge",
+        "keep_separate"
+      ],
+      "title": "IdentityDisposition",
+      "type": "string"
+    },
+    "ProjectIdentityDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "decision_id": {
+          "pattern": "^identity-decision-[a-f0-9]+$",
+          "title": "Decision Id",
+          "type": "string"
+        },
+        "disposition": {
+          "$ref": "#/$defs/IdentityDisposition"
+        },
+        "status": {
+          "$ref": "#/$defs/IdentityDecisionStatus",
+          "default": "active"
+        },
+        "project_ids": {
+          "items": {
+            "pattern": "^project-[a-f0-9]+$",
+            "type": "string"
+          },
+          "minItems": 2,
+          "title": "Project Ids",
+          "type": "array"
+        },
+        "canonical_project_id": {
+          "anyOf": [
+            {
+              "pattern": "^project-[a-f0-9]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Canonical Project Id"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "evidence_urls": {
+          "items": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Urls",
+          "type": "array"
+        },
+        "decided_at": {
+          "format": "date-time",
+          "title": "Decided At",
+          "type": "string"
+        },
+        "decided_by": {
+          "minLength": 1,
+          "title": "Decided By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "disposition",
+        "project_ids",
+        "reason",
+        "evidence_urls",
+        "decided_at",
+        "decided_by"
+      ],
+      "title": "ProjectIdentityDecision",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "enum": [
+        "1.0"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "policy_version": {
+      "minLength": 1,
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "decisions": {
+      "items": {
+        "$ref": "#/$defs/ProjectIdentityDecision"
+      },
+      "title": "Decisions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "policy_version"
+  ],
+  "title": "ProjectIdentityPolicy",
+  "type": "object"
+}

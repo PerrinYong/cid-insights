@@ -149,8 +149,8 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
       <div class="section-heading">
         <div>
           <p class="eyebrow">Data operations</p>
-          <h2 id="data-health-heading">来源与链接健康</h2>
-          <p>解析质量与链接可达性采用不同分母；链接按有界轮询逐步覆盖，不伪装成全量实时检查。</p>
+          <h2 id="data-health-heading">来源、身份与链接健康</h2>
+          <p>解析、项目身份与链接可达性分别使用明确口径；人工身份决策可撤销，链接按有界轮询逐步覆盖。</p>
         </div>
         <span class="health-section__version">
           {{ dataHealth.link_health_snapshot_id ?? '尚无链接快照' }}
@@ -403,8 +403,10 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
 
 .health-metrics {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  border-block: 1px solid var(--line);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--line);
+  background: var(--line);
 }
 
 .health-metrics article {
@@ -412,10 +414,7 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
   min-height: 135px;
   align-content: center;
   padding: 18px;
-}
-
-.health-metrics article + article {
-  border-left: 1px solid var(--line);
+  background: var(--surface);
 }
 
 .health-metrics span,
@@ -568,18 +567,11 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
     min-height: 110px;
   }
 
-  .health-metrics article + article {
-    border-left: 0;
-  }
 }
 
 @media (max-width: 520px) {
   .health-metrics {
     grid-template-columns: 1fr;
-  }
-
-  .health-metrics article + article {
-    border-top: 1px solid var(--line);
   }
 
   .link-events li {

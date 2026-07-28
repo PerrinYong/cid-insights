@@ -93,6 +93,31 @@ ProcessingBatch
 
 优先使用规范化项目 URL 建立身份。URL 变化、项目迁移和同一项目多入口需要显式别名关系，不应静默生成新项目。
 
+### 6.1 ProjectIdentityDecision
+
+`config/identity/project-decisions.json` 保存人工或 Agent 辅助复核后的身份判断：
+
+| 字段 | 说明 |
+| --- | --- |
+| `disposition` | `merge` 或 `keep_separate` |
+| `status` | `active` 或 `reverted`；撤销不会删除历史判断 |
+| `project_ids` | 参与判断的 URL 规则原始身份 |
+| `canonical_project_id` | 合并时保留的稳定身份 |
+| `reason` | 可读的判断依据 |
+| `evidence_urls` | 支撑判断的公开入口 |
+| `decided_at` / `decided_by` | 复核时间与执行者 |
+
+程序先保留原始 `SourceRecord`，再把 active merge 映射到 canonical 身份。共享仓库只
+生成候选，不自动合并；`keep_separate` 用于关闭已经复核的误报。
+
+### 6.2 IdentityReviewReport
+
+每次日常准备在 `quality/identity/review.json` 生成审计结果，包含原始与正式项目数、
+候选信号、复核处置、待复核数量和同 URL 来源冲突。该报告进入 Serving 数据版本
+指纹，确保身份质量指标变化会创建新的不可变公开版本。报告还保存由正式项目 ID
+与项目全部规范 URL 计算的 `resolved_identity_fingerprint`，供历史回填、链接健康
+快照和 Serving 发布进行精确身份集合兼容性校验。
+
 ## 7. ProjectObservation
 
 某个来源快照中看到的项目事实。

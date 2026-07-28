@@ -57,6 +57,7 @@ python -m cid_insights prepare-backfill `
 python -m cid_insights prepare-run `
   --run-id 2026-07-29 `
   --sources config/sources/sources.json `
+  --identity-decisions config/identity/project-decisions.json `
   --baseline data/current/source-snapshot.json
 python -m cid_insights process-run `
   --run-directory data/runs/2026-07-29
@@ -76,8 +77,11 @@ python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundl
 `scaffold-run` 只建立幂等目录和初始状态，不伪造来源变化或 Agent 结果。
 `prepare-backfill` 只从当前基线中选择尚无正式分析且未被其他运行排队的项目；
 默认最近优先且限制为 5 条，避免历史回填挤占每日新增研究。
-`prepare-run` 固定上游 revision、保存原始文件、解析来源记录、输出质量问题与变化
-事件，并创建幂等 Analysis Job。它还读取 `config/quality/link-health.json` 和
+`prepare-run` 固定上游 revision、保存原始文件、解析来源记录、生成身份候选审计、
+应用 active 身份决策、输出质量问题与变化事件，并创建幂等 Analysis Job。身份决策
+来自 `config/identity/project-decisions.json`；`merge` 合并 canonical 身份但保留原始
+记录，`keep_separate` 关闭共享仓库等已复核误报，`reverted` 停止应用但保留历史。
+它还读取 `config/quality/link-health.json` 和
 `data/current/link-health.json`，每次最多检查 100 个到期主链接；首次建立基线时
 省略 `--baseline`。
 `prepared-summary.json.confirmed_unreachable_count` 是当前快照的累计确认数，
@@ -92,8 +96,10 @@ rejected 或 pending。一个任务失败不会阻断其他已完成任务。
 `publish-run` 晋级 approved 产物，构建不可变 serving，发布浏览器所需数据，并在
 所有发布步骤成功后原子推进 `data/current/source-snapshot.json`。重复执行已完成
 的运行会返回同一发布摘要。存在本次链接健康快照时同时推进
-`data/current/link-health.json`；没有新快照的历史回填会复用与来源 revision 匹配的
-现有健康基线。存在 pending、rejected 或 review-required 任务时不会
+`data/current/link-health.json`，日常身份审计同时推进
+`data/current/identity-review.json`；没有新快照的历史回填只会复用与来源 revision、
+正式项目 ID 和全部规范 URL 身份指纹兼容的现有健康与身份基线。存在 pending、rejected 或
+review-required 任务时不会
 推进发布和来源基线，必须先解决或做出明确复核决定。
 
 ## 5. 运行目录
@@ -110,6 +116,7 @@ data/runs/{run_id}/
 │   └── failed/
 ├── review-queue/
 ├── quality/parse-issues.json
+├── quality/identity/review.json
 ├── quality/link-health/snapshot.json
 ├── validated/
 ├── metrics/

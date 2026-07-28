@@ -44,6 +44,7 @@
 | --- | --- |
 | 事实、推断和编辑判断 | [ADR 0002](../adr/0002-separate-facts-and-inferences.md)、[质量规范](../data/provenance-and-quality.md) |
 | 数据实体和版本 | [数据模型](../data/data-model.md) |
+| 项目身份、别名与去重复核 | [数据模型](../data/data-model.md#61-projectidentitydecision)、[质量规范](../data/provenance-and-quality.md) |
 | 标签定义与迁移 | [标签治理](../data/taxonomy-governance.md) |
 | 模块和数据流 | [系统架构](../engineering/architecture.md) |
 | 目标技术选型 | [目标技术栈](../engineering/target-stack.md)、[ADR 0004](../adr/0004-static-first-data-product.md) |

@@ -5,6 +5,7 @@ from pathlib import Path
 import cid_insights.serving as serving_module
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.analysis import AgentRun
+from cid_insights.contracts.identity import IdentityReviewReport, IdentityReviewSummary
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.serving import (
     AnalysisHealthPayload,
@@ -15,7 +16,13 @@ from cid_insights.contracts.serving import (
     ReportsPayload,
     ServingManifest,
 )
-from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
+from cid_insights.contracts.source import (
+    IssueSeverity,
+    ParsedSourceSnapshot,
+    SourceParseIssue,
+    SourceRecord,
+)
+from cid_insights.identity_review import project_identity_fingerprint
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import _usage_status, build_serving_bundle, publish_frontend_bundle
 
@@ -37,6 +44,91 @@ def test_usage_status_distinguishes_missing_partial_and_estimated_telemetry() ->
     agent_run.usage.cost_usd = 0.01
     agent_run.usage.note = "Estimated with a fixed model price version."
     assert _usage_status(agent_run) == "estimated"
+
+
+def test_identity_review_is_published_as_data_health_and_versions_output(
+    tmp_path: Path,
+) -> None:
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=1,
+        records=[
+            _source_record(
+                project_id="project-deadbeef",
+                project_name="示例项目",
+                project_url="https://example.com",
+                collected_on="2026-07-29",
+                line_number=10,
+            )
+        ],
+        issues=[
+            SourceParseIssue(
+                issue_id="issue-deadbeef",
+                source_id="consumer",
+                source_path="README.md",
+                line_number=10,
+                severity=IssueSeverity.WARNING,
+                code="duplicate_project_identity",
+                message="conflicting source identity",
+                raw_markdown="* 示例项目",
+            )
+        ],
+    )
+    parsed_snapshot_path = tmp_path / "parsed-source-snapshot.json"
+    parsed_snapshot_path.write_text(
+        json.dumps(parsed_snapshot.model_dump(mode="json"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+    serving_root = tmp_path / "serving"
+    without_review = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+    )
+    identity_review = IdentityReviewReport(
+        source_snapshot_id=parsed_snapshot.source_snapshot_id,
+        source_revision=parsed_snapshot.source_revision,
+        policy_version="test",
+        generated_at="2026-07-29T01:00:00Z",
+        summary=IdentityReviewSummary(
+            source_record_count=1,
+            raw_project_count=1,
+            resolved_project_count=1,
+            candidate_count=2,
+            unresolved_candidate_count=1,
+            active_merge_decision_count=1,
+            active_keep_separate_decision_count=0,
+            source_identity_conflict_count=1,
+            resolved_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
+        ),
+    )
+    identity_review_path = tmp_path / "identity-review.json"
+    identity_review_path.write_text(
+        json.dumps(identity_review.model_dump(mode="json"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    with_review = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+        identity_review_path=identity_review_path,
+    )
+    data_health = DataHealthPayload.model_validate_json(
+        (with_review.parent / "data-health.json").read_text(encoding="utf-8")
+    )
+    metrics = {metric.metric_id: metric for metric in data_health.metrics}
+
+    assert with_review.parent != without_review.parent
+    assert metrics["identity_candidate_review_coverage"].value == 0.5
+    assert metrics["unresolved_identity_candidates"].value == 1
+    assert metrics["source_identity_conflicts"].value == 1
 
 
 def _source_record(

@@ -62,6 +62,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("config/sources/sources.json"),
     )
     prepare.add_argument("--taxonomy-version", default="2026.1")
+    prepare.add_argument(
+        "--identity-decisions",
+        type=Path,
+        default=Path("config/identity/project-decisions.json"),
+    )
     prepare.add_argument("--baseline", type=Path)
     prepare.add_argument(
         "--link-health-policy",
@@ -94,6 +99,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--sources",
         type=Path,
         default=Path("config/sources/sources.json"),
+    )
+    bootstrap.add_argument(
+        "--identity-decisions",
+        type=Path,
+        default=Path("config/identity/project-decisions.json"),
     )
     bootstrap.add_argument("--repository-url")
     bootstrap.add_argument("--local-repository", type=Path)
@@ -174,6 +184,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("config/quality/defaults.json"),
     )
     serving.add_argument("--link-health-snapshot", type=Path)
+    serving.add_argument("--identity-review", type=Path)
 
     frontend_publication = subparsers.add_parser(
         "publish-web-data",
@@ -220,6 +231,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("data/current/link-health.json"),
     )
+    publication.add_argument(
+        "--identity-review-baseline",
+        type=Path,
+        default=Path("data/current/identity-review.json"),
+    )
     publication.add_argument("--taxonomy-version", default="2026.1")
     publication.add_argument(
         "--quality-policy",
@@ -249,6 +265,7 @@ def main() -> None:
                 run_id=args.run_id,
                 source_manifest_path=args.sources,
                 taxonomy_version=args.taxonomy_version,
+                identity_policy_path=args.identity_decisions,
                 baseline_path=args.baseline,
                 link_health_policy_path=(
                     None if args.skip_link_health else args.link_health_policy
@@ -273,6 +290,7 @@ def main() -> None:
             baseline_path = bootstrap_source_baseline(
                 baseline_path=args.output,
                 source_manifest_path=args.sources,
+                identity_policy_path=args.identity_decisions,
                 repository_url=args.repository_url,
                 local_repository=args.local_repository,
                 force=args.force,
@@ -366,6 +384,7 @@ def main() -> None:
                 taxonomy_version=args.taxonomy_version,
                 quality_policy=load_quality_policy(args.quality_policy),
                 link_health_snapshot_path=args.link_health_snapshot,
+                identity_review_path=args.identity_review,
             )
         except (
             ValidationError,
@@ -405,6 +424,7 @@ def main() -> None:
                 public_data_root=args.public_data_root,
                 baseline_path=args.baseline,
                 link_health_baseline_path=args.link_health_baseline,
+                identity_review_baseline_path=args.identity_review_baseline,
                 taxonomy_version=args.taxonomy_version,
                 quality_policy_path=args.quality_policy,
             )

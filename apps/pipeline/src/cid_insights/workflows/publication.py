@@ -6,8 +6,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.link_health import LinkHealthSnapshot
 from cid_insights.contracts.source import ParsedSourceSnapshot
+from cid_insights.identity_review import identity_review_matches_source
+from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
@@ -80,6 +83,15 @@ def _promote_link_health_baseline(
     _write_json(baseline_path, snapshot.model_dump(mode="json"))
 
 
+def _promote_identity_review_baseline(
+    *,
+    run_review_path: Path,
+    baseline_path: Path,
+) -> None:
+    report = IdentityReviewReport.model_validate_json(run_review_path.read_text(encoding="utf-8"))
+    _write_json(baseline_path, report.model_dump(mode="json"))
+
+
 def _resolve_link_health_snapshot(
     *,
     parsed_snapshot_path: Path,
@@ -102,9 +114,37 @@ def _resolve_link_health_snapshot(
     link_health_snapshot = LinkHealthSnapshot.model_validate_json(
         candidate_path.read_text(encoding="utf-8")
     )
-    if (
-        link_health_snapshot.source_snapshot_id != source_snapshot.source_snapshot_id
-        or link_health_snapshot.source_revision != source_snapshot.source_revision
+    if not link_health_snapshot_matches_source(
+        snapshot=link_health_snapshot,
+        parsed_snapshot=source_snapshot,
+    ):
+        return None
+    return candidate_path
+
+
+def _resolve_identity_review(
+    *,
+    parsed_snapshot_path: Path,
+    run_review_path: Path,
+    baseline_path: Path | None,
+) -> Path | None:
+    candidate_path = (
+        run_review_path
+        if run_review_path.is_file()
+        else baseline_path
+        if baseline_path is not None and baseline_path.is_file()
+        else None
+    )
+    if candidate_path is None:
+        return None
+
+    source_snapshot = ParsedSourceSnapshot.model_validate_json(
+        parsed_snapshot_path.read_text(encoding="utf-8")
+    )
+    report = IdentityReviewReport.model_validate_json(candidate_path.read_text(encoding="utf-8"))
+    if not identity_review_matches_source(
+        report=report,
+        parsed_snapshot=source_snapshot,
     ):
         return None
     return candidate_path
@@ -120,6 +160,7 @@ def publish_daily_run(
     taxonomy_version: str,
     quality_policy_path: Path,
     link_health_baseline_path: Path | None = None,
+    identity_review_baseline_path: Path | None = None,
 ) -> Path:
     """Promote one validated run and atomically advance all public pointers."""
     summary_path = run_directory / "publication-summary.json"
@@ -135,10 +176,16 @@ def publish_daily_run(
 
     parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
     run_link_health_path = run_directory / "quality" / "link-health" / "snapshot.json"
+    identity_review_path = run_directory / "quality" / "identity" / "review.json"
     effective_link_health_path = _resolve_link_health_snapshot(
         parsed_snapshot_path=parsed_snapshot_path,
         run_snapshot_path=run_link_health_path,
         baseline_path=link_health_baseline_path,
+    )
+    effective_identity_review_path = _resolve_identity_review(
+        parsed_snapshot_path=parsed_snapshot_path,
+        run_review_path=identity_review_path,
+        baseline_path=identity_review_baseline_path,
     )
     quality_policy = load_quality_policy(quality_policy_path)
     promoted_analysis_count = _promote_validated_analyses(
@@ -152,6 +199,7 @@ def publish_daily_run(
         taxonomy_version=taxonomy_version,
         quality_policy=quality_policy,
         link_health_snapshot_path=effective_link_health_path,
+        identity_review_path=effective_identity_review_path,
     )
     frontend_manifest_path = publish_frontend_bundle(
         serving_manifest_path=serving_manifest_path,
@@ -165,6 +213,11 @@ def publish_daily_run(
         _promote_link_health_baseline(
             run_snapshot_path=run_link_health_path,
             baseline_path=link_health_baseline_path,
+        )
+    if identity_review_baseline_path is not None and identity_review_path.is_file():
+        _promote_identity_review_baseline(
+            run_review_path=identity_review_path,
+            baseline_path=identity_review_baseline_path,
         )
 
     run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
@@ -188,6 +241,12 @@ def publish_daily_run(
         "link_health_baseline_path": (
             link_health_baseline_path.as_posix()
             if effective_link_health_path is not None and link_health_baseline_path is not None
+            else None
+        ),
+        "identity_review_baseline_path": (
+            identity_review_baseline_path.as_posix()
+            if effective_identity_review_path is not None
+            and identity_review_baseline_path is not None
             else None
         ),
     }

@@ -282,6 +282,19 @@
       "title": "Policy Version",
       "type": "string"
     },
+    "project_identity_fingerprint": {
+      "anyOf": [
+        {
+          "pattern": "^project-identity-[a-f0-9]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Project Identity Fingerprint"
+    },
     "generated_at": {
       "format": "date-time",
       "title": "Generated At",

@@ -10,7 +10,7 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   await page.goto('/')
 
   await expect(page.getByText(/真实上游 revision 19d37429/)).toBeVisible()
-  await expect(page.getByText('2,717', { exact: true })).toBeVisible()
+  await expect(page.getByText('2,714', { exact: true })).toBeVisible()
   await expect(page.getByText('摸鱼解压玩具', { exact: true })).toBeVisible()
   await expect(page.getByText(/框架演示数据/)).toHaveCount(0)
   await expect(page.locator('.chart-panel')).toHaveCount(2)
@@ -92,11 +92,16 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(page.getByText('未提供').first()).toBeVisible()
   await expect(page.getByText('gpt-5.6 · 20')).toBeVisible()
   await expect(
-    page.getByRole('heading', { name: '来源与链接健康' }),
+    page.getByRole('heading', { name: '来源、身份与链接健康' }),
   ).toBeVisible()
   await expect(page.getByText('来源解析覆盖率').locator('..')).toContainText('99.9%')
-  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('7.4%')
-  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('76%')
+  await expect(page.getByText('身份候选复核覆盖率').locator('..')).toContainText('100%')
+  await expect(page.getByText('待复核身份候选').locator('..')).toContainText('0')
+  await expect(
+    page.getByText('来源身份冲突', { exact: true }).locator('..'),
+  ).toContainText('24')
+  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('14.7%')
+  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('75.5%')
   await expect(page.getByText('已确认失效链接').locator('..')).toContainText('0')
 })
 
