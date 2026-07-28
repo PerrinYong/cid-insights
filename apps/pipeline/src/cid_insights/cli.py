@@ -10,6 +10,7 @@ from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
 )
+from cid_insights.quality import load_quality_policy
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.daily import create_daily_run_workspace, prepare_daily_run
 from cid_insights.workflows.publication import publish_daily_run
@@ -98,6 +99,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("data/serving"),
     )
     serving.add_argument("--taxonomy-version", default="2026.1")
+    serving.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
 
     frontend_publication = subparsers.add_parser(
         "publish-web-data",
@@ -140,6 +146,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("data/current/source-snapshot.json"),
     )
     publication.add_argument("--taxonomy-version", default="2026.1")
+    publication.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
     return parser
 
 
@@ -213,6 +224,7 @@ def main() -> None:
                 analysis_root=args.analysis_root,
                 serving_root=args.output,
                 taxonomy_version=args.taxonomy_version,
+                quality_policy=load_quality_policy(args.quality_policy),
             )
         except (
             ValidationError,
@@ -252,6 +264,7 @@ def main() -> None:
                 public_data_root=args.public_data_root,
                 baseline_path=args.baseline,
                 taxonomy_version=args.taxonomy_version,
+                quality_policy_path=args.quality_policy,
             )
         except (
             ValidationError,

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.source import ParsedSourceSnapshot
+from cid_insights.quality import load_quality_policy
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 
@@ -77,6 +78,7 @@ def publish_daily_run(
     public_data_root: Path,
     baseline_path: Path,
     taxonomy_version: str,
+    quality_policy_path: Path,
 ) -> Path:
     """Promote one validated run and atomically advance all public pointers."""
     summary_path = run_directory / "publication-summary.json"
@@ -91,6 +93,7 @@ def publish_daily_run(
         )
 
     parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
+    quality_policy = load_quality_policy(quality_policy_path)
     promoted_analysis_count = _promote_validated_analyses(
         validated_root=run_directory / "validated",
         analysis_root=analysis_root,
@@ -100,6 +103,7 @@ def publish_daily_run(
         analysis_root=analysis_root,
         serving_root=serving_root,
         taxonomy_version=taxonomy_version,
+        quality_policy=quality_policy,
     )
     frontend_manifest_path = publish_frontend_bundle(
         serving_manifest_path=serving_manifest_path,

@@ -3,6 +3,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 from cid_insights.workflows.publication import publish_daily_run
@@ -73,6 +74,10 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         artifact_path = validated_directory / filename
         artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
         artifact["project_id"] = "project-deadbeef"
+        if filename == "agent-run.json":
+            artifact["source_fingerprint"] = analysis_input_fingerprint(
+                source_record_input(parsed_snapshot.records[0])
+            )
         _write_json(artifact_path, artifact)
 
     analysis_root = tmp_path / "analysis-artifacts"
@@ -86,6 +91,7 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         public_data_root=public_data_root,
         baseline_path=baseline_path,
         taxonomy_version="2026.1",
+        quality_policy_path=Path("config/quality/defaults.json"),
     )
 
     published_state = DailyRunState.model_validate_json(
@@ -110,6 +116,7 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         public_data_root=public_data_root,
         baseline_path=baseline_path,
         taxonomy_version="2026.1",
+        quality_policy_path=Path("config/quality/defaults.json"),
     )
     assert repeated_summary_path == summary_path
 
@@ -127,6 +134,7 @@ def test_publish_run_does_not_advance_an_incomplete_run(tmp_path: Path) -> None:
             public_data_root=tmp_path / "public-data",
             baseline_path=tmp_path / "current/source-snapshot.json",
             taxonomy_version="2026.1",
+            quality_policy_path=Path("config/quality/defaults.json"),
         )
 
     assert not (tmp_path / "current/source-snapshot.json").exists()

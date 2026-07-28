@@ -35,6 +35,7 @@ def _create_job(
         job_id=job_id,
         run_id=run_directory.name,
         project_id="project-demo",
+        source_fingerprint="a" * 64,
         reason="project_added",
         source_record=SourceRecordInput(
             name="示例项目",
@@ -128,3 +129,33 @@ def test_real_opentypeless_analysis_passes_automated_quality_review() -> None:
     assert bundle is not None
     assert decision.disposition is ReviewDisposition.APPROVED
     assert decision.reasons == []
+
+
+def test_uncontrolled_semantic_tags_cannot_silently_enter_metrics(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "taxonomy-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="taxonomy-check",
+    )
+    analysis_path = output_directory / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["taxonomy"]["primary_jtbd"] = "invented_job"
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(run_directory / "jobs/pending/taxonomy-check/analysis-job.json"),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    assert any(
+        check.check_id == "primary_jtbd_is_controlled" and check.status.value == "failed"
+        for check in decision.checks
+    )

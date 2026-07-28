@@ -93,6 +93,10 @@ Pydantic 是分析契约单一代码来源：
 DuckDB 可直接、高效读取 Parquet：
 [DuckDB Parquet Overview](https://duckdb.org/docs/stable/data/parquet/overview)。
 
+当前数据规模下，已先用纯 Python 实现版本化、确定性的交叉矩阵、关联规则、相似度
+和洞察候选，以减少框架期依赖并便于契约测试。DuckDB / Parquet 在需要持久分析表、
+跨版本历史查询或 SQL 级复算时接入，不改变现有 Analytics Payload 契约。
+
 ## 4. Agent 研究
 
 Codex / ChatGPT 是日常项目研究者，不是逐行标签 API：

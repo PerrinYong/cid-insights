@@ -52,6 +52,7 @@ class AnalysisJob(ContractModel):
     job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
+    source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
     reason: Literal[
         "project_added",
         "material_description_changed",
@@ -227,6 +228,7 @@ class AgentRun(ContractModel):
     schema_version: Literal["1.0"] = "1.0"
     job_id: str
     project_id: str
+    source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
     agent: Literal["codex", "chatgpt"]
     model: str
     prompt_version: str

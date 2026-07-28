@@ -2,6 +2,7 @@
   "schema_version": "1.0",
   "job_id": "real-opentypeless-project-31c289066f0b7a4c2552-project_added",
   "project_id": "project-31c289066f0b7a4c2552",
+  "source_fingerprint": "b231a0fc42e789924016bef7008f7e2ce35ff3e8d2ef05306a5ec7495702bf42",
   "agent": "codex",
   "model": "gpt-5",
   "prompt_version": "project-research-2.0",

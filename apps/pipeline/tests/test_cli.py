@@ -48,9 +48,10 @@ def test_export_schemas_command_keeps_public_filenames(
         "change-set.schema.json",
         "review-decision.schema.json",
         "overview.schema.json",
+        "analytics.schema.json",
         "project-index.schema.json",
         "project-detail.schema.json",
         "serving-manifest.schema.json",
     }
     output_lines = capsys.readouterr().out.splitlines()
-    assert len(output_lines) == 13
+    assert len(output_lines) == 14

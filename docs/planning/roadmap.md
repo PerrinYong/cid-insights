@@ -61,7 +61,8 @@ V1.1 已额外完成 Agent 契约、每日运行状态机、Scheduled task Promp
 
 **当前进度：来源快照、四板面解析、稳定身份、变化检测、Analysis Job、Agent
 产物校验与分流、正式晋级、基础指标、不可变 serving bundle 和前端发布已完成首个
-真实闭环；Scheduled task、批量研究与 DuckDB / Parquet 高级分析尚未完成。**
+真实闭环；交叉矩阵、关联、相似度与洞察候选的确定性框架也已完成。Scheduled
+task、批量研究与 DuckDB / Parquet 持久分析表尚未完成。**
 
 ### 完成定义
 
@@ -127,7 +128,7 @@ V1.1 已额外完成 Agent 契约、每日运行状态机、Scheduled task Promp
 
 ## 6. 阶段 4：洞察产品化
 
-- 相似项目和关系；
+- 扩展已经建立的相似项目和关系能力；
 - 生命周期和状态跟踪；
 - 多时间范围对比；
 - 关注和订阅；

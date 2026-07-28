@@ -310,8 +310,10 @@ Methodology
 - approved、review、rejected、pending 四路分流；
 - 每日运行状态机、可重试发布和来源基线推进；
 - Agent Prompt 与运行手册；
-- 基础确定性指标和带校验和的不可变 serving bundle；
-- Vue 真实数据页面、ECharts 图表、搜索、分页与 URL 状态；
+- 基础指标、交叉矩阵、关联规则、可解释相似度和洞察候选；
+- 分析输入指纹、过期分析状态和质量策略版本；
+- 带校验和的不可变 serving bundle；
+- Vue 真实数据页面、ECharts 图表、组合筛选、分页与 URL 状态；
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
 - 首个固定官方证据版本的 OpenTypeless 真实分析。
 
@@ -319,6 +321,6 @@ Methodology
 
 - Scheduled task 的正式启用与实际研究；
 - taxonomy 词表完整治理；
-- DuckDB / Parquet 高级指标、相似度与 Insight Candidate；
+- DuckDB / Parquet 持久分析表与跨版本查询；
 - 批量历史分析、网页快照缓存和二次语义校验；
 - 生产部署、报告和人工复核界面。

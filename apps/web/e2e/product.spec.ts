@@ -9,8 +9,8 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
 
   await page.goto('/')
 
-  await expect(page.getByText(/真实上游 revision 72ffe85d/)).toBeVisible()
-  await expect(page.getByText('2,714', { exact: true })).toBeVisible()
+  await expect(page.getByText(/真实上游 revision 19d37429/)).toBeVisible()
+  await expect(page.getByText('2,717', { exact: true })).toBeVisible()
   await expect(page.getByText('OpenTypeless', { exact: true })).toBeVisible()
   await expect(page.getByText(/框架演示数据/)).toHaveCount(0)
   await expect(page.locator('.chart-panel')).toHaveCount(2)
@@ -35,8 +35,38 @@ test('project search reaches both approved and pending project states', async ({
   await expect(page.getByText(/尚未完成证据约束的 Agent 研究/)).toBeVisible()
 })
 
+test('project combination filters are URL-addressable and deterministic', async ({
+  page,
+}) => {
+  await page.goto(
+    '/projects?user=general_users&jtbd=voice_input_and_rewrite&analysis=approved',
+  )
+
+  await expect(page.getByText('OpenTypeless', { exact: true })).toBeVisible()
+  await expect(page.locator('.explorer__summary')).toContainText('找到 1 个项目')
+  await expect(page).toHaveURL(
+    /user=general_users.*jtbd=voice_input_and_rewrite.*analysis=approved/,
+  )
+})
+
+test('landscape suppresses low-sample matrix cells instead of overstating evidence', async ({
+  page,
+}) => {
+  await page.goto('/landscape')
+
+  await expect(page.getByText(/图谱尚未达到发布门槛/)).toBeVisible()
+  await expect(page.getByText(/3 个低样本单元格/)).toBeVisible()
+  await expect(page.locator('.matrix-panel')).toHaveCount(0)
+})
+
 test('core pages have no serious automated accessibility violations', async ({ page }) => {
-  for (const path of ['/', '/projects', '/projects/project-31c289066f0b7a4c2552']) {
+  for (const path of [
+    '/',
+    '/projects',
+    '/trends',
+    '/landscape',
+    '/projects/project-31c289066f0b7a4c2552',
+  ]) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
     const results = await new AxeBuilder({ page }).analyze()

@@ -80,6 +80,9 @@
     "schema_version": {
       "const": "1.0",
       "default": "1.0",
+      "enum": [
+        "1.0"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -96,6 +99,11 @@
     "project_id": {
       "pattern": "^project-[a-zA-Z0-9._-]+$",
       "title": "Project Id",
+      "type": "string"
+    },
+    "source_fingerprint": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Source Fingerprint",
       "type": "string"
     },
     "reason": {
@@ -133,6 +141,9 @@
     "required_schema": {
       "const": "project-analysis-2.0",
       "default": "project-analysis-2.0",
+      "enum": [
+        "project-analysis-2.0"
+      ],
       "title": "Required Schema",
       "type": "string"
     },
@@ -149,6 +160,7 @@
     "job_id",
     "run_id",
     "project_id",
+    "source_fingerprint",
     "reason",
     "source_record",
     "research_targets",

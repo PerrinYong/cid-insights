@@ -16,11 +16,14 @@
 - 实现上游 Markdown 记录解析、URL 规范化、稳定身份与显式解析质量问题。
 - 实现新增、描述、状态、链接、移动、移除和纯格式变化检测。
 - 实现增量 Analysis Job 生成；相同来源 revision 再运行不产生重复研究任务。
-- 使用真实上游 revision `72ffe85d` 验证 2,755 条项目项中的 2,752 条结构化保留。
+- 使用真实上游 revision `19d37429` 验证 2,758 条项目项中的 2,755 条结构化保留。
 - 建立 Agent 输出的证据来源、taxonomy、置信度和版本一致性自动审查。
 - 建立 approved、review required、rejected 与 pending 四路任务分流和失败隔离。
 - 以 OpenTypeless 完成首个真实、固定来源与仓库 commit 的项目分析闭环。
 - 实现基础 canonical 聚合、确定性盘点指标、不可变 serving bundle 与文件校验和。
+- 实现受样本门槛约束的交叉矩阵、关联规则、可解释相似项目和时间窗口洞察候选。
+- 以 Analysis Job 输入指纹识别过期分析，并将过期结果从聚合指标中排除。
+- 扩展受控 Job To Be Done、能力与技术词表并加入自动质量审查。
 - 实现已审核分析晋级、最小浏览器数据发布、原子 current 指针和来源基线推进。
 - 增加发布中断后的幂等恢复验证。
 
@@ -29,8 +32,9 @@
 - 建立 Vue 3 + TypeScript + Vite + Apache ECharts 新应用。
 - 实现 Overview、Discover、Projects、Project、Trends、Landscape、Reports 与 Methodology 视觉框架。
 - 建立现代编辑型数据产品令牌、SVG 图表、ARIA 基础、响应式与状态语义。
-- 接入 2,714 个真实上游项目、确定性概览指标和 OpenTypeless 审核分析。
-- 实现项目搜索、分析状态筛选、分页、URL 查询状态与待分析诚实状态。
+- 接入 2,717 个真实上游项目、确定性概览指标和 OpenTypeless 审核分析。
+- 实现项目搜索、多维组合筛选、分析新鲜度状态、分页和可复制 URL 查询状态。
+- 接入趋势候选、用户 × 任务矩阵和项目详情的相似项目下钻；低样本结果明确抑制。
 - 增加 Playwright 桌面与移动端关键路径、完整 axe、静态载荷预算和页面溢出回归。
 - 加深次级文字颜色以满足浅色与弱化表面的 WCAG AA 对比度。
 
@@ -58,4 +62,4 @@
 ### Not included
 
 - 尚未创建正式 Scheduled task、批量项目研究或生产托管。
-- 尚未实现 DuckDB / Parquet 高级指标、Insight Candidate、真实报告和人工复核界面。
+- 尚未实现 DuckDB / Parquet 持久分析表、真实报告和人工复核界面。

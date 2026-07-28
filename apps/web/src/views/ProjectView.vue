@@ -9,12 +9,14 @@ import {
   loadProjects,
   toProjectSummary,
   type ProjectDetailPayload,
+  type ProjectIndexPayload,
   type ServingProject,
 } from '@/data/serving'
 import type { EvidenceState } from '@/types/presentation'
 
 const route = useRoute()
 const projectItem = ref<ServingProject>()
+const projectIndex = ref<ProjectIndexPayload>()
 const detail = ref<ProjectDetailPayload>()
 const loadError = ref('')
 const loading = ref(true)
@@ -24,6 +26,23 @@ const summary = computed(() =>
 )
 const analysis = computed(() => detail.value?.project.latest_analysis)
 const evidence = computed(() => detail.value?.project.evidence?.evidence ?? [])
+const relatedProjects = computed(() =>
+  (detail.value?.similar_projects ?? [])
+    .map((similarity) => ({
+      similarity,
+      project: projectIndex.value?.projects.find(
+        (project) => project.project_id === similarity.similar_project_id,
+      ),
+    }))
+    .filter(
+      (
+        item,
+      ): item is {
+        similarity: NonNullable<ProjectDetailPayload['similar_projects']>[number]
+        project: ServingProject
+      } => Boolean(item.project),
+    ),
+)
 
 function evidenceState(kind: string): EvidenceState {
   if (kind === 'code_fact') return 'code'
@@ -42,14 +61,14 @@ async function loadCurrentProject(): Promise<void> {
   detail.value = undefined
   const projectId = String(route.params.id)
   try {
-    const projectIndex = await loadProjects()
-    projectItem.value = projectIndex.projects.find(
+    projectIndex.value = await loadProjects()
+    projectItem.value = projectIndex.value.projects.find(
       (project) => project.project_id === projectId,
     )
     if (!projectItem.value) {
       throw new Error('项目不存在于当前发布版本。')
     }
-    if (projectItem.value.analysis_status === 'approved') {
+    if (projectItem.value.analysis_status !== 'not_analyzed') {
       detail.value = await loadProject(projectId)
     }
   } catch (error) {
@@ -121,6 +140,14 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
         </div>
       </section>
 
+      <div
+        v-if="projectItem.analysis_status === 'stale'"
+        class="data-notice data-notice--warning"
+        role="status"
+      >
+        上游分析输入已经变化。以下历史分析保留用于复核，但不会进入当前聚合指标。
+      </div>
+
       <div v-if="analysis" class="project-layout">
         <article class="project-story">
           <section>
@@ -131,6 +158,21 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 {{ painPoint }}
               </li>
             </ul>
+          </section>
+          <section v-if="relatedProjects.length">
+            <p class="eyebrow">Comparable projects</p>
+            <h2>相似项目</h2>
+            <div class="related-projects">
+              <RouterLink
+                v-for="{ similarity, project } in relatedProjects"
+                :key="project.project_id"
+                :to="`/projects/${project.project_id}`"
+              >
+                <strong>{{ project.project_name }}</strong>
+                <span>{{ Math.round(similarity.score * 100) }}% 匹配</span>
+                <small>{{ similarity.shared_signals.join(' · ') }}</small>
+              </RouterLink>
+            </div>
           </section>
           <section>
             <p class="eyebrow">Users & context</p>
@@ -335,6 +377,33 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
   padding-inline: 28px !important;
   border-left: 3px solid var(--blue);
   background: var(--blue-soft);
+}
+
+.related-projects {
+  display: grid;
+  gap: 1px;
+  background: var(--line);
+}
+
+.related-projects a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 18px;
+  padding: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.related-projects span {
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.related-projects small {
+  grid-column: 1 / -1;
+  color: var(--ink-faint);
 }
 
 .evidence-rail {

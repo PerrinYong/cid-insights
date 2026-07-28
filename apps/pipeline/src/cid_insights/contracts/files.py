@@ -10,6 +10,7 @@ from cid_insights.contracts.analysis import (
     EvidenceCollection,
     ProjectAnalysis,
 )
+from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.review import AutomatedReviewDecision
 from cid_insights.contracts.serving import (
     OverviewPayload,
@@ -35,6 +36,7 @@ PUBLIC_SCHEMA_MODELS = {
     "change-set.schema.json": ChangeSet,
     "review-decision.schema.json": AutomatedReviewDecision,
     "overview.schema.json": OverviewPayload,
+    "analytics.schema.json": AnalyticsPayload,
     "project-index.schema.json": ProjectIndexPayload,
     "project-detail.schema.json": ProjectDetailPayload,
     "serving-manifest.schema.json": ServingManifest,

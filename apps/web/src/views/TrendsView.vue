@@ -3,15 +3,25 @@ import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onMounted, ref } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
-import { loadOverview, type OverviewPayload } from '@/data/serving'
+import {
+  labelDimensionValue,
+  loadAnalytics,
+  loadOverview,
+  type AnalyticsPayload,
+  type OverviewPayload,
+} from '@/data/serving'
 
 const overview = ref<OverviewPayload>()
+const analytics = ref<AnalyticsPayload>()
 const loadError = ref('')
 const selectedMonths = ref<12 | 24 | 0>(12)
 
 onMounted(async () => {
   try {
-    overview.value = await loadOverview()
+    ;[overview.value, analytics.value] = await Promise.all([
+      loadOverview(),
+      loadAnalytics(),
+    ])
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取趋势数据。'
   }
@@ -35,14 +45,14 @@ const trendOption = computed<EChartsCoreOption>(() => ({
     data: visiblePoints.value.map((point) => point.month),
     axisLine: { lineStyle: { color: '#bbb9b0' } },
     axisTick: { show: false },
-    axisLabel: { color: '#79837f', fontSize: 11 },
+    axisLabel: { color: '#59635f', fontSize: 11 },
   },
   yAxis: {
     type: 'value',
     min: 0,
     axisLine: { show: false },
     axisTick: { show: false },
-    axisLabel: { color: '#79837f', fontSize: 11 },
+    axisLabel: { color: '#59635f', fontSize: 11 },
     splitLine: { lineStyle: { color: '#e7e4dc' } },
   },
   series: [
@@ -68,7 +78,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
     xAxis: {
       type: 'value',
       splitLine: { lineStyle: { color: '#e7e4dc' } },
-      axisLabel: { color: '#79837f' },
+      axisLabel: { color: '#59635f' },
     },
     yAxis: {
       type: 'category',
@@ -98,7 +108,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
         <p class="eyebrow">Trends</p>
         <h1 class="page-title">先准确描述收录变化，再解释产品趋势。</h1>
         <p class="page-lede">
-          当前提供全量收录时间序列与状态构成；语义趋势将在已审核分析样本达到门槛后发布。
+      当前提供全量收录时间序列与状态构成；语义趋势将在已审核分析样本达到门槛后发布。
         </p>
       </div>
       <div class="period-switch">
@@ -133,15 +143,67 @@ const statusOption = computed<EChartsCoreOption>(() => {
       收录日期不是发布日期
     </div>
 
-    <section class="trend-callout">
+    <section v-if="!analytics?.insight_candidates.length" class="trend-callout">
       <span class="trend-callout__number">{{ overview?.meta.analyzed_sample_size ?? '—' }}</span>
       <div>
         <p class="eyebrow">Interpretation threshold</p>
         <h2>语义样本不足，暂不发布“增长最快领域”或“最大占比变化”。</h2>
         <p>
-          数量曲线来自确定性解析；领域、用户、AI 角色等趋势必须建立在更多通过证据审查的项目分析上。
+          每个对比窗口至少需要
+          {{ analytics?.guardrails.minimum_projects_per_period ?? 10 }}
+          个已审核项目，单一分类至少需要
+          {{ analytics?.guardrails.minimum_projects_per_cell ?? 5 }} 个项目。
         </p>
       </div>
+    </section>
+
+    <section v-else class="insight-candidates">
+      <header>
+        <p class="eyebrow">Evidence-qualified changes</p>
+        <h2>达到样本门槛的语义变化</h2>
+      </header>
+      <article
+        v-for="candidate in analytics.insight_candidates"
+        :key="candidate.insight_id"
+        class="panel insight-candidate"
+      >
+        <div>
+          <span>{{ candidate.strength === 'moderate' ? '中等信号' : '弱信号' }}</span>
+          <h3>
+            {{ labelDimensionValue(candidate.dimension, candidate.value) }}
+            {{ candidate.direction === 'increasing' ? '占比上升' : '占比下降' }}
+          </h3>
+        </div>
+        <dl>
+          <div>
+            <dt>近期</dt>
+            <dd>
+              {{ candidate.metrics.recent_count }} /
+              {{ candidate.metrics.recent_sample_size }}
+            </dd>
+          </div>
+          <div>
+            <dt>对照期</dt>
+            <dd>
+              {{ candidate.metrics.previous_count }} /
+              {{ candidate.metrics.previous_sample_size }}
+            </dd>
+          </div>
+          <div>
+            <dt>占比变化</dt>
+            <dd>
+              {{
+                new Intl.NumberFormat('zh-CN', {
+                  style: 'percent',
+                  maximumFractionDigits: 1,
+                  signDisplay: 'always',
+                }).format(candidate.metrics.share_change)
+              }}
+            </dd>
+          </div>
+        </dl>
+        <p>{{ candidate.limitations.join(' ') }}</p>
+      </article>
     </section>
 
     <div class="chart-grid">
@@ -210,8 +272,53 @@ const statusOption = computed<EChartsCoreOption>(() => {
   color: var(--ink-soft);
 }
 
+.insight-candidates {
+  display: grid;
+  gap: 16px;
+}
+
+.insight-candidate {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(320px, 1fr);
+  gap: 24px;
+  padding: 24px;
+}
+
+.insight-candidate h3 {
+  margin-top: 6px;
+  font-size: 24px;
+}
+
+.insight-candidate span,
+.insight-candidate p,
+.insight-candidate dt {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.insight-candidate dl {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0;
+}
+
+.insight-candidate dd {
+  margin: 4px 0 0;
+  font-family: var(--font-mono);
+  font-size: 18px;
+}
+
+.insight-candidate p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 @media (max-width: 720px) {
   .trend-callout {
+    grid-template-columns: 1fr;
+  }
+
+  .insight-candidate {
     grid-template-columns: 1fr;
   }
 }

@@ -7,6 +7,7 @@ from pydantic import Field
 
 from cid_insights.contracts.analysis import EvidenceCollection, ProjectAnalysis
 from cid_insights.contracts.base import ContractModel
+from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.source import ProjectStatus, SourceRecord
 
 
@@ -22,6 +23,7 @@ class CanonicalProject(ContractModel):
     last_collected_on: date | None = None
     source_boards: list[str]
     source_records: list[SourceRecord]
+    analysis_status: Literal["approved", "stale", "not_analyzed"]
     latest_analysis: ProjectAnalysis | None = None
     evidence: EvidenceCollection | None = None
 
@@ -32,6 +34,7 @@ class CanonicalDataset(ContractModel):
     source_snapshot_id: str
     source_revision: str
     taxonomy_version: str
+    quality_policy_version: str
     generated_at: datetime
     projects: list[CanonicalProject]
 
@@ -42,6 +45,7 @@ class ServingMeta(ContractModel):
     source_revision: str
     data_version: str
     taxonomy_version: str
+    quality_policy_version: str
     sample_size: int = Field(ge=0)
     analyzed_sample_size: int = Field(ge=0)
     limitations: list[str]
@@ -57,11 +61,14 @@ class ProjectListItem(ContractModel):
     source_boards: list[str]
     one_sentence: str
     why_it_matters: str | None = None
-    analysis_status: Literal["approved", "not_analyzed"]
+    analysis_status: Literal["approved", "stale", "not_analyzed"]
     primary_domain: str | None = None
+    primary_jtbd: str | None = None
     user_tags: list[str] = Field(default_factory=list)
     product_forms: list[str] = Field(default_factory=list)
     ai_role: str | None = None
+    delivery_modes: list[str] = Field(default_factory=list)
+    technology_tags: list[str] = Field(default_factory=list)
     evidence_coverage: float | None = Field(default=None, ge=0, le=1)
     capability_tags: list[str] = Field(default_factory=list)
     key_takeaways: list[str] = Field(default_factory=list)
@@ -116,6 +123,7 @@ class ProjectDetailPayload(ContractModel):
     schema_version: Literal["1.0"] = "1.0"
     meta: ServingMeta
     project: CanonicalProject
+    similar_projects: list[SimilarProject] = Field(default_factory=list)
 
 
 class ServingFile(ContractModel):

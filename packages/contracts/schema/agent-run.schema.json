@@ -31,6 +31,9 @@
     "schema_version": {
       "const": "1.0",
       "default": "1.0",
+      "enum": [
+        "1.0"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -40,6 +43,11 @@
     },
     "project_id": {
       "title": "Project Id",
+      "type": "string"
+    },
+    "source_fingerprint": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Source Fingerprint",
       "type": "string"
     },
     "agent": {
@@ -102,6 +110,7 @@
   "required": [
     "job_id",
     "project_id",
+    "source_fingerprint",
     "agent",
     "model",
     "prompt_version",

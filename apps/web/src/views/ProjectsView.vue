@@ -4,13 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 
 import StatusPill from '@/components/data/StatusPill.vue'
 import {
+  labelDimensionValue,
   loadProjects,
   toProjectSummary,
   type ProjectIndexPayload,
   type ServingProject,
 } from '@/data/serving'
 
-type AnalysisFilter = 'all' | 'approved' | 'not_analyzed'
+type AnalysisFilter = 'all' | 'approved' | 'stale' | 'not_analyzed'
 
 const route = useRoute()
 const router = useRouter()
@@ -18,10 +19,17 @@ const projectIndex = ref<ProjectIndexPayload>()
 const loadError = ref('')
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const analysisFilter = ref<AnalysisFilter>(
-  route.query.analysis === 'approved' || route.query.analysis === 'not_analyzed'
+  route.query.analysis === 'approved' ||
+  route.query.analysis === 'stale' ||
+  route.query.analysis === 'not_analyzed'
     ? route.query.analysis
     : 'all',
 )
+const domainFilter = ref(typeof route.query.domain === 'string' ? route.query.domain : '')
+const userFilter = ref(typeof route.query.user === 'string' ? route.query.user : '')
+const jtbdFilter = ref(typeof route.query.jtbd === 'string' ? route.query.jtbd : '')
+const formFilter = ref(typeof route.query.form === 'string' ? route.query.form : '')
+const aiRoleFilter = ref(typeof route.query.ai === 'string' ? route.query.ai : '')
 const page = ref(1)
 const pageSize = 50
 
@@ -33,15 +41,31 @@ onMounted(async () => {
   }
 })
 
-watch([query, analysisFilter], () => {
-  page.value = 1
-  void router.replace({
-    query: {
-      ...(query.value ? { q: query.value } : {}),
-      ...(analysisFilter.value !== 'all' ? { analysis: analysisFilter.value } : {}),
-    },
-  })
-})
+watch(
+  [
+    query,
+    analysisFilter,
+    domainFilter,
+    userFilter,
+    jtbdFilter,
+    formFilter,
+    aiRoleFilter,
+  ],
+  () => {
+    page.value = 1
+    void router.replace({
+      query: {
+        ...(query.value ? { q: query.value } : {}),
+        ...(analysisFilter.value !== 'all' ? { analysis: analysisFilter.value } : {}),
+        ...(domainFilter.value ? { domain: domainFilter.value } : {}),
+        ...(userFilter.value ? { user: userFilter.value } : {}),
+        ...(jtbdFilter.value ? { jtbd: jtbdFilter.value } : {}),
+        ...(formFilter.value ? { form: formFilter.value } : {}),
+        ...(aiRoleFilter.value ? { ai: aiRoleFilter.value } : {}),
+      },
+    })
+  },
+)
 
 function searchableText(project: ServingProject): string {
   return [
@@ -49,9 +73,12 @@ function searchableText(project: ServingProject): string {
     project.developer_name,
     project.one_sentence,
     project.primary_domain,
+    project.primary_jtbd,
     ...project.user_tags,
     ...project.product_forms,
     ...project.capability_tags,
+    ...project.delivery_modes,
+    ...project.technology_tags,
   ]
     .filter(Boolean)
     .join(' ')
@@ -64,9 +91,62 @@ const filteredProjects = computed(() => {
     const matchesAnalysis =
       analysisFilter.value === 'all' || project.analysis_status === analysisFilter.value
     const matchesQuery = !normalizedQuery || searchableText(project).includes(normalizedQuery)
-    return matchesAnalysis && matchesQuery
+    const matchesDomain =
+      !domainFilter.value || project.primary_domain === domainFilter.value
+    const matchesUser = !userFilter.value || project.user_tags.includes(userFilter.value)
+    const matchesJtbd = !jtbdFilter.value || project.primary_jtbd === jtbdFilter.value
+    const matchesForm =
+      !formFilter.value || project.product_forms.includes(formFilter.value)
+    const matchesAiRole = !aiRoleFilter.value || project.ai_role === aiRoleFilter.value
+    return (
+      matchesAnalysis &&
+      matchesQuery &&
+      matchesDomain &&
+      matchesUser &&
+      matchesJtbd &&
+      matchesForm &&
+      matchesAiRole
+    )
   })
 })
+
+function availableValues(
+  selectValues: (project: ServingProject) => Array<string | null | undefined>,
+): string[] {
+  return [
+    ...new Set(
+      (projectIndex.value?.projects ?? [])
+        .flatMap(selectValues)
+        .filter((value): value is string => Boolean(value)),
+    ),
+  ].sort()
+}
+
+const domainOptions = computed(() =>
+  availableValues((project) => [project.primary_domain]),
+)
+const userOptions = computed(() =>
+  availableValues((project) => project.user_tags),
+)
+const jtbdOptions = computed(() =>
+  availableValues((project) => [project.primary_jtbd]),
+)
+const formOptions = computed(() =>
+  availableValues((project) => project.product_forms),
+)
+const aiRoleOptions = computed(() =>
+  availableValues((project) => [project.ai_role]),
+)
+
+function clearFilters(): void {
+  query.value = ''
+  analysisFilter.value = 'all'
+  domainFilter.value = ''
+  userFilter.value = ''
+  jtbdFilter.value = ''
+  formFilter.value = ''
+  aiRoleFilter.value = ''
+}
 
 const pageCount = computed(() => Math.max(1, Math.ceil(filteredProjects.value.length / pageSize)))
 const visibleProjects = computed(() =>
@@ -105,6 +185,14 @@ const visibleProjects = computed(() =>
         </label>
         <button
           class="button"
+          :class="{ 'button--active': analysisFilter === 'stale' }"
+          type="button"
+          @click="analysisFilter = 'stale'"
+        >
+          待更新
+        </button>
+        <button
+          class="button"
           :class="{ 'button--active': analysisFilter === 'all' }"
           type="button"
           @click="analysisFilter = 'all'"
@@ -127,6 +215,54 @@ const visibleProjects = computed(() =>
         >
           待分析
         </button>
+      </div>
+      <div class="filter-row" aria-label="组合筛选">
+        <label>
+          <span>领域</span>
+          <select v-model="domainFilter">
+            <option value="">全部</option>
+            <option v-for="value in domainOptions" :key="value" :value="value">
+              {{ labelDimensionValue('primary_domain', value) }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>用户</span>
+          <select v-model="userFilter">
+            <option value="">全部</option>
+            <option v-for="value in userOptions" :key="value" :value="value">
+              {{ labelDimensionValue('target_user', value) }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>用户任务</span>
+          <select v-model="jtbdFilter">
+            <option value="">全部</option>
+            <option v-for="value in jtbdOptions" :key="value" :value="value">
+              {{ labelDimensionValue('primary_jtbd', value) }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>产品形态</span>
+          <select v-model="formFilter">
+            <option value="">全部</option>
+            <option v-for="value in formOptions" :key="value" :value="value">
+              {{ labelDimensionValue('product_form', value) }}
+            </option>
+          </select>
+        </label>
+        <label>
+          <span>AI 角色</span>
+          <select v-model="aiRoleFilter">
+            <option value="">全部</option>
+            <option v-for="value in aiRoleOptions" :key="value" :value="value">
+              {{ labelDimensionValue('ai_role', value) }}
+            </option>
+          </select>
+        </label>
+        <button class="button" type="button" @click="clearFilters">清除筛选</button>
       </div>
 
       <div class="explorer__summary">
@@ -176,6 +312,36 @@ const visibleProjects = computed(() =>
 <style scoped>
 .explorer {
   overflow: hidden;
+}
+
+.filter-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(120px, 1fr)) auto;
+  gap: 10px;
+  padding: 14px 18px;
+  border-top: 1px solid var(--line);
+  background: var(--surface-muted);
+}
+
+.filter-row label {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
+.filter-row select {
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 30px 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.filter-row .button {
+  align-self: end;
 }
 
 .explorer__toolbar {
@@ -295,5 +461,26 @@ tbody tr:hover {
 .mono {
   font-family: var(--font-mono);
   font-size: 11px;
+}
+
+@media (max-width: 980px) {
+  .filter-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .filter-row {
+    grid-template-columns: 1fr;
+  }
+
+  .explorer__summary {
+    flex-wrap: wrap;
+  }
+
+  .pagination {
+    width: 100%;
+    margin-left: 0;
+  }
 }
 </style>

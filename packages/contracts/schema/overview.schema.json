@@ -103,8 +103,8 @@
           "type": "integer"
         },
         "share": {
-          "maximum": 1,
-          "minimum": 0,
+          "maximum": 1.0,
+          "minimum": 0.0,
           "title": "Share",
           "type": "number"
         }
@@ -200,6 +200,7 @@
         "analysis_status": {
           "enum": [
             "approved",
+            "stale",
             "not_analyzed"
           ],
           "title": "Analysis Status",
@@ -216,6 +217,18 @@
           ],
           "default": null,
           "title": "Primary Domain"
+        },
+        "primary_jtbd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Primary Jtbd"
         },
         "user_tags": {
           "items": {
@@ -243,11 +256,25 @@
           "default": null,
           "title": "Ai Role"
         },
+        "delivery_modes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Delivery Modes",
+          "type": "array"
+        },
+        "technology_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Technology Tags",
+          "type": "array"
+        },
         "evidence_coverage": {
           "anyOf": [
             {
-              "maximum": 1,
-              "minimum": 0,
+              "maximum": 1.0,
+              "minimum": 0.0,
               "type": "number"
             },
             {
@@ -331,6 +358,10 @@
           "title": "Taxonomy Version",
           "type": "string"
         },
+        "quality_policy_version": {
+          "title": "Quality Policy Version",
+          "type": "string"
+        },
         "sample_size": {
           "minimum": 0,
           "title": "Sample Size",
@@ -355,6 +386,7 @@
         "source_revision",
         "data_version",
         "taxonomy_version",
+        "quality_policy_version",
         "sample_size",
         "analyzed_sample_size",
         "limitations"
@@ -368,6 +400,9 @@
     "schema_version": {
       "const": "1.0",
       "default": "1.0",
+      "enum": [
+        "1.0"
+      ],
       "title": "Schema Version",
       "type": "string"
     },

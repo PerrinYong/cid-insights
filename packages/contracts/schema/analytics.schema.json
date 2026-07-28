@@ -1,0 +1,509 @@
+{
+  "$defs": {
+    "AnalyticsGuardrails": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_projects_per_cell": {
+          "minimum": 1,
+          "title": "Minimum Projects Per Cell",
+          "type": "integer"
+        },
+        "minimum_periods_for_line_chart": {
+          "minimum": 2,
+          "title": "Minimum Periods For Line Chart",
+          "type": "integer"
+        },
+        "recent_window_days": {
+          "minimum": 1,
+          "title": "Recent Window Days",
+          "type": "integer"
+        },
+        "comparison_window_days": {
+          "minimum": 1,
+          "title": "Comparison Window Days",
+          "type": "integer"
+        },
+        "minimum_projects_per_period": {
+          "minimum": 1,
+          "title": "Minimum Projects Per Period",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "minimum_projects_per_cell",
+        "minimum_periods_for_line_chart",
+        "recent_window_days",
+        "comparison_window_days",
+        "minimum_projects_per_period"
+      ],
+      "title": "AnalyticsGuardrails",
+      "type": "object"
+    },
+    "AnalyticsMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "generated_at": {
+          "format": "date-time",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "source_snapshot_id": {
+          "title": "Source Snapshot Id",
+          "type": "string"
+        },
+        "source_revision": {
+          "title": "Source Revision",
+          "type": "string"
+        },
+        "data_version": {
+          "title": "Data Version",
+          "type": "string"
+        },
+        "taxonomy_version": {
+          "title": "Taxonomy Version",
+          "type": "string"
+        },
+        "quality_policy_version": {
+          "title": "Quality Policy Version",
+          "type": "string"
+        },
+        "sample_size": {
+          "minimum": 0,
+          "title": "Sample Size",
+          "type": "integer"
+        },
+        "analyzed_sample_size": {
+          "minimum": 0,
+          "title": "Analyzed Sample Size",
+          "type": "integer"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "generated_at",
+        "source_snapshot_id",
+        "source_revision",
+        "data_version",
+        "taxonomy_version",
+        "quality_policy_version",
+        "sample_size",
+        "analyzed_sample_size",
+        "limitations"
+      ],
+      "title": "AnalyticsMeta",
+      "type": "object"
+    },
+    "AssociationRule": {
+      "additionalProperties": false,
+      "properties": {
+        "antecedent_dimension": {
+          "title": "Antecedent Dimension",
+          "type": "string"
+        },
+        "antecedent_value": {
+          "title": "Antecedent Value",
+          "type": "string"
+        },
+        "consequent_dimension": {
+          "title": "Consequent Dimension",
+          "type": "string"
+        },
+        "consequent_value": {
+          "title": "Consequent Value",
+          "type": "string"
+        },
+        "support_count": {
+          "minimum": 1,
+          "title": "Support Count",
+          "type": "integer"
+        },
+        "support": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Support",
+          "type": "number"
+        },
+        "confidence": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "lift": {
+          "minimum": 0.0,
+          "title": "Lift",
+          "type": "number"
+        },
+        "project_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Project Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "antecedent_dimension",
+        "antecedent_value",
+        "consequent_dimension",
+        "consequent_value",
+        "support_count",
+        "support",
+        "confidence",
+        "lift",
+        "project_ids"
+      ],
+      "title": "AssociationRule",
+      "type": "object"
+    },
+    "CrossTabCell": {
+      "additionalProperties": false,
+      "properties": {
+        "x_value": {
+          "title": "X Value",
+          "type": "string"
+        },
+        "y_value": {
+          "title": "Y Value",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 1,
+          "title": "Count",
+          "type": "integer"
+        },
+        "share_of_x": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Share Of X",
+          "type": "number"
+        },
+        "eligible_for_insight": {
+          "title": "Eligible For Insight",
+          "type": "boolean"
+        },
+        "project_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Project Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "x_value",
+        "y_value",
+        "count",
+        "share_of_x",
+        "eligible_for_insight",
+        "project_ids"
+      ],
+      "title": "CrossTabCell",
+      "type": "object"
+    },
+    "CrossTabulation": {
+      "additionalProperties": false,
+      "properties": {
+        "matrix_id": {
+          "title": "Matrix Id",
+          "type": "string"
+        },
+        "x_dimension": {
+          "title": "X Dimension",
+          "type": "string"
+        },
+        "y_dimension": {
+          "title": "Y Dimension",
+          "type": "string"
+        },
+        "sample_size": {
+          "minimum": 0,
+          "title": "Sample Size",
+          "type": "integer"
+        },
+        "eligible_cell_count": {
+          "minimum": 0,
+          "title": "Eligible Cell Count",
+          "type": "integer"
+        },
+        "suppressed_cell_count": {
+          "minimum": 0,
+          "title": "Suppressed Cell Count",
+          "type": "integer"
+        },
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/CrossTabCell"
+          },
+          "title": "Cells",
+          "type": "array"
+        }
+      },
+      "required": [
+        "matrix_id",
+        "x_dimension",
+        "y_dimension",
+        "sample_size",
+        "eligible_cell_count",
+        "suppressed_cell_count",
+        "cells"
+      ],
+      "title": "CrossTabulation",
+      "type": "object"
+    },
+    "InsightCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "insight_id": {
+          "title": "Insight Id",
+          "type": "string"
+        },
+        "insight_type": {
+          "const": "share_change",
+          "enum": [
+            "share_change"
+          ],
+          "title": "Insight Type",
+          "type": "string"
+        },
+        "dimension": {
+          "title": "Dimension",
+          "type": "string"
+        },
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "direction": {
+          "enum": [
+            "increasing",
+            "decreasing"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "recent_start": {
+          "format": "date",
+          "title": "Recent Start",
+          "type": "string"
+        },
+        "recent_end": {
+          "format": "date",
+          "title": "Recent End",
+          "type": "string"
+        },
+        "comparison_start": {
+          "format": "date",
+          "title": "Comparison Start",
+          "type": "string"
+        },
+        "comparison_end": {
+          "format": "date",
+          "title": "Comparison End",
+          "type": "string"
+        },
+        "metrics": {
+          "$ref": "#/$defs/InsightPeriodMetrics"
+        },
+        "strength": {
+          "enum": [
+            "weak",
+            "moderate"
+          ],
+          "title": "Strength",
+          "type": "string"
+        },
+        "representative_project_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Representative Project Ids",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "insight_id",
+        "insight_type",
+        "dimension",
+        "value",
+        "direction",
+        "recent_start",
+        "recent_end",
+        "comparison_start",
+        "comparison_end",
+        "metrics",
+        "strength",
+        "representative_project_ids",
+        "limitations"
+      ],
+      "title": "InsightCandidate",
+      "type": "object"
+    },
+    "InsightPeriodMetrics": {
+      "additionalProperties": false,
+      "properties": {
+        "recent_count": {
+          "minimum": 0,
+          "title": "Recent Count",
+          "type": "integer"
+        },
+        "previous_count": {
+          "minimum": 0,
+          "title": "Previous Count",
+          "type": "integer"
+        },
+        "recent_sample_size": {
+          "minimum": 0,
+          "title": "Recent Sample Size",
+          "type": "integer"
+        },
+        "previous_sample_size": {
+          "minimum": 0,
+          "title": "Previous Sample Size",
+          "type": "integer"
+        },
+        "recent_share": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Recent Share",
+          "type": "number"
+        },
+        "previous_share": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Previous Share",
+          "type": "number"
+        },
+        "absolute_change": {
+          "title": "Absolute Change",
+          "type": "integer"
+        },
+        "share_change": {
+          "maximum": 1.0,
+          "minimum": -1.0,
+          "title": "Share Change",
+          "type": "number"
+        }
+      },
+      "required": [
+        "recent_count",
+        "previous_count",
+        "recent_sample_size",
+        "previous_sample_size",
+        "recent_share",
+        "previous_share",
+        "absolute_change",
+        "share_change"
+      ],
+      "title": "InsightPeriodMetrics",
+      "type": "object"
+    },
+    "SimilarProject": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "similar_project_id": {
+          "title": "Similar Project Id",
+          "type": "string"
+        },
+        "score": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Score",
+          "type": "number"
+        },
+        "shared_signals": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Shared Signals",
+          "type": "array"
+        }
+      },
+      "required": [
+        "project_id",
+        "similar_project_id",
+        "score",
+        "shared_signals"
+      ],
+      "title": "SimilarProject",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "enum": [
+        "1.0"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "meta": {
+      "$ref": "#/$defs/AnalyticsMeta"
+    },
+    "guardrails": {
+      "$ref": "#/$defs/AnalyticsGuardrails"
+    },
+    "matrices": {
+      "items": {
+        "$ref": "#/$defs/CrossTabulation"
+      },
+      "title": "Matrices",
+      "type": "array"
+    },
+    "association_rules": {
+      "items": {
+        "$ref": "#/$defs/AssociationRule"
+      },
+      "title": "Association Rules",
+      "type": "array"
+    },
+    "similar_projects": {
+      "items": {
+        "$ref": "#/$defs/SimilarProject"
+      },
+      "title": "Similar Projects",
+      "type": "array"
+    },
+    "insight_candidates": {
+      "items": {
+        "$ref": "#/$defs/InsightCandidate"
+      },
+      "title": "Insight Candidates",
+      "type": "array"
+    }
+  },
+  "required": [
+    "meta",
+    "guardrails",
+    "matrices",
+    "association_rules",
+    "similar_projects",
+    "insight_candidates"
+  ],
+  "title": "AnalyticsPayload",
+  "type": "object"
+}

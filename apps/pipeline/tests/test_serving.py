@@ -2,6 +2,8 @@ import json
 import shutil
 from pathlib import Path
 
+from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.serving import (
     CurrentServingVersion,
     OverviewPayload,
@@ -9,9 +11,11 @@ from cid_insights.contracts.serving import (
     ServingManifest,
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
+from cid_insights.quality import load_quality_policy
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
+QUALITY_POLICY = load_quality_policy(Path("config/quality/defaults.json"))
 
 
 def _source_record(
@@ -92,6 +96,10 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
         artifact_path = analysis_directory / filename
         artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
         artifact["project_id"] = "project-deadbeef"
+        if filename == "agent-run.json":
+            artifact["source_fingerprint"] = analysis_input_fingerprint(
+                source_record_input(parsed_snapshot.records[0])
+            )
         artifact_path.write_text(
             json.dumps(artifact, ensure_ascii=False),
             encoding="utf-8",
@@ -103,6 +111,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
         analysis_root=tmp_path / "analysis-artifacts",
         serving_root=serving_root,
         taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
     )
     manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
     overview = OverviewPayload.model_validate_json(
@@ -130,6 +139,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
         analysis_root=tmp_path / "analysis-artifacts",
         serving_root=serving_root,
         taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
     )
 
     assert repeated_manifest_path == manifest_path
@@ -145,6 +155,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     )
 
     assert {file.path for file in browser_manifest.files} == {
+        "analytics.json",
         "overview.json",
         "projects.json",
         "projects/project-deadbeef.json",
@@ -158,3 +169,47 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
         )
         == browser_manifest_path
     )
+
+    changed_snapshot = parsed_snapshot.model_copy(deep=True)
+    changed_snapshot.source_snapshot_id = "source-bbbbbbbbbbbbbbbb"
+    changed_snapshot.source_revision = "b" * 40
+    changed_snapshot.records[0].source_snapshot_id = changed_snapshot.source_snapshot_id
+    changed_snapshot.records[0].source_revision = changed_snapshot.source_revision
+    changed_snapshot.records[0].project_description = "项目说明发生实质变化"
+    changed_snapshot_path = tmp_path / "changed-source-snapshot.json"
+    changed_snapshot_path.write_text(
+        json.dumps(changed_snapshot.model_dump(mode="json"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+    changed_manifest_path = build_serving_bundle(
+        parsed_snapshot_path=changed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+    )
+    changed_projects = ProjectIndexPayload.model_validate_json(
+        (changed_manifest_path.parent / "projects.json").read_text(encoding="utf-8")
+    )
+    changed_analytics = AnalyticsPayload.model_validate_json(
+        (changed_manifest_path.parent / "analytics.json").read_text(encoding="utf-8")
+    )
+
+    assert changed_manifest_path != manifest_path
+    assert (
+        next(
+            project
+            for project in changed_projects.projects
+            if project.project_id == "project-deadbeef"
+        ).analysis_status
+        == "stale"
+    )
+    assert changed_analytics.meta.analyzed_sample_size == 0
+    assert changed_analytics.association_rules == []
+
+    changed_public_root = tmp_path / "changed-public-data"
+    changed_browser_manifest_path = publish_frontend_bundle(
+        serving_manifest_path=changed_manifest_path,
+        public_data_root=changed_public_root,
+    )
+    assert (changed_browser_manifest_path.parent / "projects/project-deadbeef.json").is_file()

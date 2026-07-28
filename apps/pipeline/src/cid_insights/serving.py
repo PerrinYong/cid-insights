@@ -3,12 +3,16 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.analytics import build_analytics_payload
 from cid_insights.contracts.analysis import AnalysisBundle
 from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.metrics import SimilarProject
+from cid_insights.contracts.review import QualityPolicy
 from cid_insights.contracts.serving import (
     CanonicalDataset,
     CanonicalProject,
@@ -27,7 +31,7 @@ from cid_insights.contracts.serving import (
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 
-CANONICAL_BUILDER_VERSION = "1.2"
+CANONICAL_BUILDER_VERSION = "1.4"
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -79,6 +83,7 @@ def _data_version(
     *,
     parsed_snapshot: ParsedSourceSnapshot,
     taxonomy_version: str,
+    quality_policy: QualityPolicy,
     analyses: dict[str, AnalysisBundle],
 ) -> str:
     source_records_fingerprint = hashlib.sha256(
@@ -100,6 +105,7 @@ def _data_version(
                 {
                     "analysis": bundle.analysis.model_dump(mode="json"),
                     "evidence": bundle.evidence.model_dump(mode="json"),
+                    "agent_run": bundle.run.model_dump(mode="json"),
                 },
                 ensure_ascii=False,
                 sort_keys=True,
@@ -113,6 +119,10 @@ def _data_version(
             parsed_snapshot.source_revision,
             source_records_fingerprint,
             taxonomy_version,
+            json.dumps(
+                quality_policy.model_dump(mode="json"),
+                sort_keys=True,
+            ),
             *sorted(analysis_fingerprints),
         ]
     )
@@ -124,6 +134,7 @@ def build_canonical_dataset(
     parsed_snapshot: ParsedSourceSnapshot,
     analysis_root: Path,
     taxonomy_version: str,
+    quality_policy: QualityPolicy,
 ) -> CanonicalDataset:
     analyses = _load_latest_analyses(analysis_root)
     grouped_records: dict[str, list[SourceRecord]] = {}
@@ -135,6 +146,14 @@ def build_canonical_dataset(
         representative = min(project_records, key=_record_preference)
         collected_dates = [record.collected_on for record in project_records if record.collected_on]
         analysis_bundle = analyses.get(project_id)
+        analysis_status = "not_analyzed"
+        if analysis_bundle is not None:
+            current_fingerprint = analysis_input_fingerprint(source_record_input(representative))
+            analysis_status = (
+                "approved"
+                if analysis_bundle.run.source_fingerprint == current_fingerprint
+                else "stale"
+            )
         projects.append(
             CanonicalProject(
                 project_id=project_id,
@@ -154,6 +173,7 @@ def build_canonical_dataset(
                         record.line_start,
                     ),
                 ),
+                analysis_status=analysis_status,
                 latest_analysis=(analysis_bundle.analysis if analysis_bundle is not None else None),
                 evidence=(analysis_bundle.evidence if analysis_bundle is not None else None),
             )
@@ -163,11 +183,13 @@ def build_canonical_dataset(
         data_version=_data_version(
             parsed_snapshot=parsed_snapshot,
             taxonomy_version=taxonomy_version,
+            quality_policy=quality_policy,
             analyses=analyses,
         ),
         source_snapshot_id=parsed_snapshot.source_snapshot_id,
         source_revision=parsed_snapshot.source_revision,
         taxonomy_version=taxonomy_version,
+        quality_policy_version=quality_policy.version,
         generated_at=datetime.now(timezone.utc),
         projects=projects,
     )
@@ -188,11 +210,14 @@ def _project_list_item(project: CanonicalProject) -> ProjectListItem:
             analysis.editorial.one_sentence if analysis is not None else representative_description
         ),
         why_it_matters=analysis.editorial.why_it_matters if analysis is not None else None,
-        analysis_status="approved" if analysis is not None else "not_analyzed",
+        analysis_status=project.analysis_status,
         primary_domain=analysis.taxonomy.primary_domain if analysis is not None else None,
+        primary_jtbd=analysis.taxonomy.primary_jtbd if analysis is not None else None,
         user_tags=analysis.taxonomy.user_tags if analysis is not None else [],
         product_forms=(analysis.product_model.product_forms if analysis is not None else []),
         ai_role=analysis.product_model.ai_role.value if analysis is not None else None,
+        delivery_modes=analysis.product_model.delivery_mode if analysis is not None else [],
+        technology_tags=analysis.taxonomy.technology_tags if analysis is not None else [],
         evidence_coverage=(analysis.quality.evidence_coverage if analysis is not None else None),
         capability_tags=analysis.taxonomy.capability_tags if analysis is not None else [],
         key_takeaways=analysis.editorial.key_takeaways if analysis is not None else [],
@@ -246,13 +271,14 @@ def _monthly_collection(projects: list[CanonicalProject]) -> list[MonthlyCollect
 
 
 def _serving_meta(dataset: CanonicalDataset) -> ServingMeta:
-    analyzed_count = sum(project.latest_analysis is not None for project in dataset.projects)
+    analyzed_count = sum(project.analysis_status == "approved" for project in dataset.projects)
     return ServingMeta(
         generated_at=dataset.generated_at,
         source_snapshot_id=dataset.source_snapshot_id,
         source_revision=dataset.source_revision,
         data_version=dataset.data_version,
         taxonomy_version=dataset.taxonomy_version,
+        quality_policy_version=dataset.quality_policy_version,
         sample_size=len(dataset.projects),
         analyzed_sample_size=analyzed_count,
         limitations=[
@@ -281,7 +307,11 @@ def _overview(dataset: CanonicalDataset) -> OverviewPayload:
     )
     active_count = sum(project.status.value == "active" for project in projects)
     analyzed_count = meta.analyzed_sample_size
-    analyzed_projects = [project for project in projects if project.latest_analysis is not None]
+    analyzed_projects = [
+        project
+        for project in projects
+        if project.analysis_status == "approved" and project.latest_analysis is not None
+    ]
     analyzed_claims = [
         claim for project in analyzed_projects for claim in project.latest_analysis.claims
     ]
@@ -453,10 +483,11 @@ def publish_frontend_bundle(
     browser_payload_paths = [
         Path("overview.json"),
         Path("projects.json"),
+        Path("analytics.json"),
         *[
             Path("projects") / f"{project.project_id}.json"
             for project in project_index.projects
-            if project.analysis_status == "approved"
+            if project.analysis_status != "not_analyzed"
         ],
     ]
 
@@ -524,6 +555,7 @@ def build_serving_bundle(
     analysis_root: Path,
     serving_root: Path,
     taxonomy_version: str,
+    quality_policy: QualityPolicy,
 ) -> Path:
     parsed_snapshot = ParsedSourceSnapshot.model_validate_json(
         parsed_snapshot_path.read_text(encoding="utf-8")
@@ -532,6 +564,7 @@ def build_serving_bundle(
         parsed_snapshot=parsed_snapshot,
         analysis_root=analysis_root,
         taxonomy_version=taxonomy_version,
+        quality_policy=quality_policy,
     )
     version_directory = serving_root / dataset.data_version
     manifest_path = version_directory / "manifest.json"
@@ -551,6 +584,14 @@ def build_serving_bundle(
     try:
         meta = _serving_meta(dataset)
         overview = _overview(dataset)
+        analytics = build_analytics_payload(
+            dataset=dataset,
+            guardrails=quality_policy.trend_guardrails,
+            limitations=meta.limitations,
+        )
+        similarities_by_project: dict[str, list[SimilarProject]] = defaultdict(list)
+        for similarity in analytics.similar_projects:
+            similarities_by_project[similarity.project_id].append(similarity)
         project_items = [_project_list_item(project) for project in dataset.projects]
         _write_json(
             temporary_directory / "canonical.json",
@@ -567,12 +608,17 @@ def build_serving_bundle(
                 projects=project_items,
             ).model_dump(mode="json"),
         )
+        _write_json(
+            temporary_directory / "analytics.json",
+            analytics.model_dump(mode="json"),
+        )
         for project in dataset.projects:
             _write_json(
                 temporary_directory / "projects" / f"{project.project_id}.json",
                 ProjectDetailPayload(
                     meta=meta,
                     project=project,
+                    similar_projects=similarities_by_project[project.project_id],
                 ).model_dump(mode="json"),
             )
         manifest = _build_manifest(temporary_directory, dataset.data_version)

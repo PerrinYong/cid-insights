@@ -2,6 +2,7 @@
   "schema_version": "1.0",
   "job_id": "20260729-project-demo",
   "project_id": "project-demo",
+  "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "agent": "codex",
   "model": "configured-default",
   "prompt_version": "project-research-2.0",

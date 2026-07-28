@@ -82,6 +82,14 @@ def review_analysis_bundle(
     )
     checks.append(
         _check(
+            "source_fingerprint_matches_job",
+            bundle.run.source_fingerprint == job.source_fingerprint,
+            "Agent Run references the exact Analysis Job source input.",
+            "Agent Run source fingerprint does not match the Analysis Job.",
+        )
+    )
+    checks.append(
+        _check(
             "agent_run_matches_job",
             bundle.run.job_id == job.job_id,
             "Agent Run references the Analysis Job.",
@@ -146,12 +154,52 @@ def review_analysis_bundle(
         dimension="product_form",
         selected_values=bundle.analysis.product_model.product_forms,
     )
+    jtbd_controlled, unknown_jtbd = _controlled_values(
+        taxonomy=taxonomy,
+        dimension="job_to_be_done",
+        selected_values=[bundle.analysis.taxonomy.primary_jtbd],
+    )
+    checks.append(
+        _check(
+            "primary_jtbd_is_controlled",
+            jtbd_controlled,
+            "Primary Job To Be Done uses the controlled taxonomy.",
+            f"Uncontrolled Job To Be Done: {', '.join(unknown_jtbd)}.",
+        )
+    )
+    capabilities_controlled, unknown_capabilities = _controlled_values(
+        taxonomy=taxonomy,
+        dimension="capability",
+        selected_values=bundle.analysis.taxonomy.capability_tags,
+    )
+    checks.append(
+        _check(
+            "capabilities_are_controlled",
+            capabilities_controlled,
+            "Capabilities use the controlled taxonomy.",
+            f"Uncontrolled capability values: {', '.join(unknown_capabilities)}.",
+        )
+    )
     checks.append(
         _check(
             "product_forms_are_controlled",
             product_forms_controlled,
             "Product forms use the controlled taxonomy.",
             f"Uncontrolled product form values: {', '.join(unknown_product_forms)}.",
+        )
+    )
+    technologies_controlled, unknown_technologies = _controlled_values(
+        taxonomy=taxonomy,
+        dimension="technology",
+        selected_values=bundle.analysis.taxonomy.technology_tags,
+    )
+    checks.append(
+        _check(
+            "technologies_are_controlled",
+            technologies_controlled,
+            "Technology tags use the controlled taxonomy.",
+            f"Uncontrolled technology values: {', '.join(unknown_technologies)}.",
+            failed_status=CheckStatus.REVIEW,
         )
     )
     delivery_modes_controlled, unknown_delivery_modes = _controlled_values(

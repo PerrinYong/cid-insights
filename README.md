@@ -45,7 +45,7 @@ Vue 数据产品与日报、周报、月报、专题
 ### 数据与 Agent 契约
 
 - `apps/pipeline/`：来源快照、Markdown 解析、稳定身份、变化检测、Analysis Job、
-  Pydantic 契约、证据与 taxonomy 质量审查、四路任务分流和每日运行状态机；
+  Pydantic 契约、证据与 taxonomy 质量审查、四路任务分流、确定性分析和每日运行状态机；
 - `packages/contracts/schema/`：从 Pydantic 导出的 JSON Schema；
 - `config/`：来源、taxonomy、质量门槛、Prompt 与日程；
 - `automation/`：Codex / ChatGPT Scheduled task 提示词和运行手册；
@@ -59,6 +59,8 @@ Vue 数据产品与日报、周报、月报、专题
 - 版本化真实上游数据、确定性指标和通过审核的项目分析；
 - SVG 图表、ARIA、桌面与移动端响应式和证据状态；
 - 项目搜索、分析状态筛选、分页和可复制 URL 状态；
+- 领域、用户、Job To Be Done、产品形态和 AI 角色组合筛选；
+- 用户 × 任务等交叉矩阵、关联规则、可解释相似度和洞察候选；
 - Playwright + axe 的核心路由浏览器回归。
 
 2025 年 Python / DeepSeek / CSV / Chart.js 原型已经从当前工作树移除。需要历史审计时使用 Git 历史；旧分析结果不再是目标主数据源。
@@ -118,11 +120,12 @@ python -m cid_insights publish-run --run-directory data/runs/2026-07-29
 
 - 正式 Scheduled task 与批量真实项目研究；
 - 完整 taxonomy、人工复核界面和来源网页缓存；
-- DuckDB / Parquet 分析层、相似度和 Insight Candidate；
+- DuckDB / Parquet 持久分析表和大规模历史查询；
 - 周报、月报、专题、分享、导出、SEO 和生产托管。
 
-真实上游准备链路已用 revision `72ffe85d6e0dbe7afe4f9777703bf600bf002676`
-验证：识别 2,755 条项目项，结构化保留 2,752 条；3 条因没有可用主链接而作为
+真实上游准备链路已用 revision `19d37429297097edd466d0674390a9e0bbdac493`
+验证：识别 2,758 条项目项，结构化保留 2,755 条并建立 2,717 个稳定项目身份；
+3 条因没有可用主链接而作为
 明确质量错误保留。相同 revision 再运行时产生 0 个变化和 0 个 Agent 任务。
 
 仓库同时包含首个真实、固定证据版本的项目分析资产：OpenTypeless 分析引用上游
@@ -132,7 +135,8 @@ revision `72ffe85d` 和官方仓库 commit `b0062ac`，已经通过 Schema、项
 
 当前前端读取真实、版本化的上游项目索引与确定性指标；只有通过审核的分析才显示
 项目级洞察。分析覆盖率目前仍很低，页面会明确呈现“待分析”状态，不把上游简介
-包装成完整研究结论。
+包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前只有 1 个审核
+分析，因此不会发布聚合洞察。
 
 ## 文档导航
 
