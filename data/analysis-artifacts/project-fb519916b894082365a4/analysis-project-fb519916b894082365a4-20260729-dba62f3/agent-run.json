@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-06-project-fb519916b894082365a4-historical_backfill",
+  "project_id": "project-fb519916b894082365a4",
+  "source_fingerprint": "77033e7f948e8f474202340778f0fc6ff2618722064f6c7cf3569a9d425cdbf0",
+  "agent": "codex",
+  "model": "gpt-5.6",
+  "prompt_version": "project-research-2.0",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-28T22:23:00Z",
+  "completed_at": "2026-07-28T22:29:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/yipeng-git/paste-it/blob/dba62f3c97362f5132c0e8e27904baa17fa5a66b/README.md",
+    "https://github.com/yipeng-git/paste-it/blob/dba62f3c97362f5132c0e8e27904baa17fa5a66b/docs/mcp.md",
+    "https://github.com/yipeng-git/paste-it/blob/dba62f3c97362f5132c0e8e27904baa17fa5a66b/LICENSE",
+    "https://github.com/yipeng-git/paste-it/blob/dba62f3c97362f5132c0e8e27904baa17fa5a66b/Package.swift"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "cost_measurement": "unavailable",
+    "note": "当前 Codex 任务未提供逐项目 token 与费用遥测。"
+  }
+}

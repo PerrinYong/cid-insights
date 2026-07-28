@@ -1,0 +1,215 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-fb519916b894082365a4-20260729-dba62f3",
+  "project_id": "project-fb519916b894082365a4",
+  "analyzed_at": "2026-07-28T22:28:00Z",
+  "identity": {
+    "project_name": "Paste It",
+    "developer_name": "yipeng-git",
+    "primary_url": "https://paste-it.app/",
+    "repository_url": "https://github.com/yipeng-git/paste-it"
+  },
+  "editorial": {
+    "one_sentence": "面向频繁复用文本、图片和截图的 macOS 用户，通过本地剪贴板时间线、OCR 搜索、Pinboard 和可选只读 MCP 接口，把短暂复制内容变成可检索的个人工作记忆。",
+    "short_summary": "Paste It 是一款原生 macOS 剪贴板管理器，记录文本、图片与文件，使用 Apple Vision 在本地为图片和截图建立 OCR 索引，并提供时间线、Pinboard、Paste Stack 与隐私控制；可选 MCP 服务让 AI 工具只读搜索历史或获取临时截图。",
+    "why_it_matters": "它先把剪贴板历史做成清楚的本地个人工具，再以默认关闭、仅回环地址和只读能力扩展给 Agent 使用；这种先限定权限边界、再开放集成的做法比直接赋予自动化工具写权限更容易建立信任。",
+    "key_takeaways": [
+      "把图片 OCR 纳入统一搜索，让非文本剪贴板内容也可找回",
+      "Agent 集成默认关闭、仅监听本机并保持只读",
+      "用独立 Pinboard 和 Paste Stack 支持收藏与顺序粘贴等不同任务"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "频繁复制文本、图片和文件的 macOS 用户",
+      "需要从截图中找回文字的知识工作者",
+      "希望让本地 AI 工具检索剪贴板上下文的开发者"
+    ],
+    "usage_contexts": [
+      "找回稍早复制但已被覆盖的内容",
+      "通过 OCR 搜索截图和图片里的文字",
+      "把常用片段固定到不同 Pinboard",
+      "按顺序连续粘贴一组内容",
+      "允许本地 Agent 只读检索剪贴板历史"
+    ],
+    "jobs_to_be_done": [
+      "快速找回跨应用复制过的内容",
+      "把经常复用的片段组织为长期入口",
+      "在不上传历史的前提下让本地工具使用剪贴板上下文"
+    ],
+    "pain_points": [
+      "系统剪贴板只保留当前内容，旧内容容易丢失",
+      "截图和图片中的文字难以通过普通历史搜索发现",
+      "向 AI 工具开放剪贴板可能带来隐私和误操作风险"
+    ],
+    "existing_alternatives": [
+      "macOS 系统剪贴板",
+      "云同步剪贴板管理器",
+      "手工保存常用片段到笔记应用"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "desktop",
+      "api"
+    ],
+    "platforms": [
+      "macOS 14 及以上"
+    ],
+    "core_capabilities": [
+      "文本、图片和文件剪贴板时间线",
+      "本地 OCR 索引与搜索",
+      "Pinboard 收藏与组织",
+      "Paste Stack 顺序粘贴",
+      "应用排除和隐私控制",
+      "可选只读 MCP 服务"
+    ],
+    "workflow": [
+      "应用在本地记录允许来源的剪贴板内容",
+      "使用时间线或关键词搜索历史",
+      "图片和截图通过本地 OCR 进入搜索索引",
+      "将常用内容固定到 Pinboard 或加入 Paste Stack",
+      "按需开启只监听 127.0.0.1 的 MCP 服务",
+      "本地 Agent 可只读列出、搜索或获取历史和临时截图"
+    ],
+    "ai_role": "assistive",
+    "delivery_mode": [
+      "local_first",
+      "offline"
+    ],
+    "privacy_characteristics": [
+      "剪贴板历史保存在本地，不要求账户或云同步",
+      "MCP 服务默认关闭且只监听 127.0.0.1:17321",
+      "MCP 工具为只读，不修改主历史或设置",
+      "临时截图为易失内容，不进入主剪贴板历史"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "通过 Apple Vision 在本地为图片和截图建立可搜索 OCR 索引",
+      "将收藏、顺序粘贴和历史检索拆成 Pinboard、Paste Stack 与时间线",
+      "为 Agent 提供默认关闭、仅本机、只读的 MCP 接口"
+    ],
+    "tradeoffs": [
+      "纯本地模式降低外部暴露，但不提供跨设备云同步",
+      "MCP 只读边界更安全，但 Agent 不能直接整理、删除或修改剪贴板历史"
+    ],
+    "limitations": [
+      "仅支持 macOS 14 及以上版本",
+      "当前源码采用非商业许可证，商业使用需要单独授权",
+      "MCP 客户端仍能读取用户主动保留的敏感剪贴板内容，启用前需要理解权限边界",
+      "OCR 准确度受图片质量和 Apple Vision 能力影响"
+    ],
+    "comparable_projects": [
+      "Paste",
+      "Maccy",
+      "Raycast Clipboard History",
+      "macOS 系统剪贴板"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "partial",
+    "pricing_model": [
+      "free_for_noncommercial_use",
+      "commercial_license"
+    ],
+    "technology_facts": [
+      {
+        "name": "Swift 6.2 with SwiftUI and AppKit",
+        "category": "desktop_application",
+        "evidence_ids": [
+          "ev-pasteit-package"
+        ]
+      },
+      {
+        "name": "Apple Vision OCR",
+        "category": "media_processing",
+        "evidence_ids": [
+          "ev-pasteit-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [
+      "ai_tools"
+    ],
+    "primary_jtbd": "search_information",
+    "capability_tags": [
+      "search",
+      "aggregation",
+      "extraction",
+      "privacy_protection",
+      "automation"
+    ],
+    "user_tags": [
+      "general_users",
+      "developers"
+    ],
+    "technology_tags": [
+      "swift",
+      "ocr"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-pasteit-local",
+      "kind": "source_fact",
+      "statement": "Paste It 在 macOS 本地保存文本、图片和文件剪贴板历史，不要求账户或云同步。",
+      "evidence_ids": [
+        "ev-pasteit-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-pasteit-ocr",
+      "kind": "source_fact",
+      "statement": "应用使用 Apple Vision 在本地为图片和截图生成 OCR 文本并纳入搜索。",
+      "evidence_ids": [
+        "ev-pasteit-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-pasteit-mcp",
+      "kind": "source_fact",
+      "statement": "可选 MCP 服务默认关闭，只监听 127.0.0.1:17321，并仅提供历史列表、获取、搜索和临时截图等只读能力。",
+      "evidence_ids": [
+        "ev-pasteit-mcp"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-pasteit-license",
+      "kind": "source_fact",
+      "statement": "当前源码采用 PolyForm Noncommercial 1.0.0，商业使用需要单独许可证；旧的 MIT 版本继续受原许可证约束。",
+      "evidence_ids": [
+        "ev-pasteit-license"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-pasteit-insight",
+      "kind": "editorial_interpretation",
+      "statement": "默认关闭、仅本机监听和只读接口共同构成了面向 Agent 集成的最小权限设计。",
+      "evidence_ids": [
+        "ev-pasteit-mcp"
+      ],
+      "confidence": 0.97
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.97,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "实际用户规模和长期稳定性",
+      "OCR 在不同语言和图片质量下的准确度",
+      "商业许可证的具体价格和支持范围"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

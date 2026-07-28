@@ -56,7 +56,7 @@ test('landscape suppresses low-sample matrix cells instead of overstating eviden
   await page.goto('/landscape')
 
   await expect(page.getByText(/图谱尚未达到发布门槛/)).toBeVisible()
-  await expect(page.getByText(/36 个低样本单元格/)).toBeVisible()
+  await expect(page.getByText(/40 个低样本单元格/)).toBeVisible()
   await expect(page.locator('.matrix-panel')).toHaveCount(0)
 })
 
@@ -82,15 +82,15 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     page.getByRole('heading', { name: 'Agent 分析生产健康' }),
   ).toBeVisible()
   await expect(page.getByText('正式分析', { exact: true }).locator('..')).toContainText(
-    '26',
+    '31',
   )
   await expect(page.getByText('声明证据覆盖率').locator('..')).toContainText('100%')
   await expect(page.getByText('记录中位耗时').locator('..')).toContainText('6 分钟')
-  await expect(page.getByText('证据记录').locator('..')).toContainText('74')
+  await expect(page.getByText('证据记录').locator('..')).toContainText('87')
   await expect(page.getByText('用量遥测覆盖率').locator('..')).toContainText('0%')
-  await expect(page.getByRole('link', { name: 'OptPulse' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Paste It' })).toBeVisible()
   await expect(page.getByText('未提供').first()).toBeVisible()
-  await expect(page.getByText('gpt-5.6 · 25')).toBeVisible()
+  await expect(page.getByText('gpt-5.6 · 30')).toBeVisible()
   await expect(
     page.getByRole('heading', { name: '来源、身份与链接健康' }),
   ).toBeVisible()
@@ -100,8 +100,8 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(
     page.getByText('来源身份冲突', { exact: true }).locator('..'),
   ).toContainText('24')
-  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('14.7%')
-  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('75.5%')
+  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('18.4%')
+  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('77.2%')
   await expect(page.getByText('已确认失效链接').locator('..')).toContainText('0')
 })
 
