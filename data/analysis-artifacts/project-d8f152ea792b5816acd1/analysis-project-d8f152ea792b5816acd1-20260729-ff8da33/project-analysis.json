@@ -1,0 +1,240 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-d8f152ea792b5816acd1-20260729-ff8da33",
+  "project_id": "project-d8f152ea792b5816acd1",
+  "analyzed_at": "2026-07-28T22:51:00Z",
+  "identity": {
+    "project_name": "AI-Novel-Writer",
+    "developer_name": "EthanYoQ",
+    "primary_url": "https://github.com/EthanYoQ/AI-Novel-Writer",
+    "repository_url": "https://github.com/EthanYoQ/AI-Novel-Writer"
+  },
+  "editorial": {
+    "one_sentence": "面向长篇小说创作者，通过本地项目资产、章节蓝图、角色与世界观上下文、生成—审稿—修稿流程和自选模型，把连续创作组织成可追溯的桌面工作台。",
+    "short_summary": "AI 小说作家是一款本地优先的 Windows 长篇创作桌面工具，按前提、角色、世界观、大纲、章节蓝图、草稿、审稿、修稿和定稿组织资产；模型由用户配置，可接本地或云端服务，并通过 SQLite、全文检索和可选向量索引管理项目上下文。",
+    "why_it_matters": "它没有把长篇写作理解为一个无限增长的聊天窗口，而是把创作状态拆成可持久化的角色、蓝图、版本、审稿报告和知识资料，再按当前章节组装必要上下文；这种“资产与流程先于提示词”的设计更适合长期任务。",
+    "key_takeaways": [
+      "把长任务拆成可持久化、可追溯的领域资产，而不是依赖模型对话记忆",
+      "让审稿报告成为修稿输入，形成生成与质量控制闭环",
+      "同时支持本地和云端模型，但清楚说明数据会随用户选择流向不同端点"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "创作中长篇小说的中文作者",
+      "需要管理角色、世界观和章节规划的内容创作者",
+      "希望自行选择本地或云端模型的 AI 写作用户"
+    ],
+    "usage_contexts": [
+      "从创作前提建立角色、世界观和章节蓝图",
+      "围绕当前章节资料生成草稿",
+      "对草稿执行审稿、修稿和定稿",
+      "导入参考文本并检索相关知识",
+      "批量生成多个章节并在失败时暂停或取消"
+    ],
+    "jobs_to_be_done": [
+      "在长篇创作中保持角色、设定和情节的一致性",
+      "把 AI 生成、人工编辑和审稿反馈组织成可追溯流程",
+      "避免把整本小说和全部资料反复塞进单次对话"
+    ],
+    "pain_points": [
+      "长篇内容容易因上下文过长出现遗忘和主题漂移",
+      "大纲、角色、世界观、草稿和修订分散难以同步",
+      "一次性生成缺少审稿、版本和失败恢复机制"
+    ],
+    "existing_alternatives": [
+      "在通用聊天工具中按章节生成",
+      "使用文档、表格和笔记分别维护设定",
+      "使用普通小说编辑器手工组织全部上下文"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "desktop"
+    ],
+    "platforms": [
+      "Windows"
+    ],
+    "core_capabilities": [
+      "角色、世界观与章节蓝图管理",
+      "章节级上下文组装与生成",
+      "结构化审稿、修稿与定稿",
+      "参考资料与知识库检索",
+      "本地或云端模型配置",
+      "可暂停和取消的批量章节任务"
+    ],
+    "workflow": [
+      "创建小说项目并填写创作前提",
+      "维护角色、世界观、情节大纲和章节蓝图",
+      "为当前章节组装相关资料并调用所选模型",
+      "保存草稿并生成结构化审稿报告",
+      "以审稿结果执行修稿和定稿",
+      "把已完成章节的摘要与状态用于后续章节"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "local_first",
+      "hybrid"
+    ],
+    "privacy_characteristics": [
+      "小说项目、角色、蓝图、草稿和定稿保存在项目目录与本地 SQLite",
+      "本地模型请求发送到用户配置的本机或局域网服务",
+      "选择云端模型时，提示词与上下文会发送给对应服务商",
+      "模型配置与 API Key 当前保存在本机用户目录文件中"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "将创作状态建模为项目资产和阶段，而不是单一聊天历史",
+      "根据当前章节蓝图、角色、世界观、历史摘要和参考资料组装上下文",
+      "把结构化审稿报告作为修稿输入并保留定稿版本",
+      "未配置向量模型时仍可通过 SQLite FTS 检索知识库"
+    ],
+    "tradeoffs": [
+      "结构化流程提高长期一致性，但也比直接聊天生成需要更多前期建模和维护",
+      "本地优先保留项目控制权，但云端模型仍会接收用户选择发送的上下文"
+    ],
+    "limitations": [
+      "只支持已经实现的 OpenAI-compatible 与 Gemini 协议，不能仅替换 URL 适配任意第三方 API",
+      "软件不提供模型账号或额度，用户需自行配置本地或云端服务",
+      "AI 输出仍需要作者负责创意、事实核查和版权判断",
+      "当前 Windows 安装程序尚未代码签名，可能触发系统信誉提示",
+      "README 明确不是某个候选安装包已经正式发布的证明"
+    ],
+    "comparable_projects": [
+      "通用 AI 聊天写作",
+      "NovelAI",
+      "Scrivener",
+      "普通小说写作与知识管理工具"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free",
+      "open_source",
+      "bring_your_own_model"
+    ],
+    "technology_facts": [
+      {
+        "name": "Electron, React and TypeScript",
+        "category": "desktop_application",
+        "evidence_ids": [
+          "ev-novel-package"
+        ]
+      },
+      {
+        "name": "SQLite and LanceDB",
+        "category": "local_persistence_and_search",
+        "evidence_ids": [
+          "ev-novel-package"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": [
+      "ai_tools",
+      "productivity"
+    ],
+    "primary_jtbd": "generate_content",
+    "capability_tags": [
+      "generation",
+      "editing",
+      "aggregation",
+      "search",
+      "analysis",
+      "automation"
+    ],
+    "user_tags": [
+      "content_creators",
+      "general_users"
+    ],
+    "technology_tags": [
+      "typescript",
+      "react",
+      "electron",
+      "sqlite"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-novel-workflow",
+      "kind": "source_fact",
+      "statement": "AI 小说作家按前提、角色、世界观、章节蓝图、草稿、审稿、修稿和定稿组织创作流程。",
+      "evidence_ids": [
+        "ev-novel-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-novel-context",
+      "kind": "source_fact",
+      "statement": "章节生成会围绕当前蓝图、相关角色、世界观、历史摘要和参考资料组装上下文，而不是发送整本小说。",
+      "evidence_ids": [
+        "ev-novel-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-novel-knowledge",
+      "kind": "source_fact",
+      "statement": "项目支持导入参考资料；未配置 embedding 时仍可使用 SQLite FTS 全文检索。",
+      "evidence_ids": [
+        "ev-novel-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-novel-privacy",
+      "kind": "source_fact",
+      "statement": "项目资产默认保存在本地；使用云端模型时，提示词和上下文会发送到用户选择的服务商。",
+      "evidence_ids": [
+        "ev-novel-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-novel-stack",
+      "kind": "code_fact",
+      "statement": "固定提交采用 Electron、React、TypeScript、SQLite 与 LanceDB 构建本地桌面工作台。",
+      "evidence_ids": [
+        "ev-novel-package"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-novel-license",
+      "kind": "source_fact",
+      "statement": "仓库以 GNU General Public License 3.0 发布。",
+      "evidence_ids": [
+        "ev-novel-license"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-novel-insight",
+      "kind": "editorial_interpretation",
+      "statement": "把长篇写作拆成持久化资产、章节上下文和审稿闭环，比依赖单一聊天记忆更适合连续创作。",
+      "evidence_ids": [
+        "ev-novel-readme",
+        "ev-novel-package"
+      ],
+      "confidence": 0.97
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.98,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "不同模型组合的长期一致性效果",
+      "安装包当前正式发布状态",
+      "真实用户规模与大型项目性能"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

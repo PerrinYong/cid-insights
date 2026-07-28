@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-aa60d57d3eeae693ca2d",
+  "evidence": [
+    {
+      "evidence_id": "ev-cookbook-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://cookbookai.io/zh/index.html",
+      "accessed_at": "2026-07-28T22:33:00Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "business_and_technology.pricing_model",
+        "claims.claim-cookbook-import",
+        "claims.claim-cookbook-preserve",
+        "claims.claim-cookbook-output",
+        "claims.claim-cookbook-pricing",
+        "claims.claim-cookbook-insight"
+      ],
+      "excerpt": "当前中文官网把产品定义为 AI 食谱书制作：导入文字、PDF、Word 或照片，确认逐页大纲和风格后排版配图，再编辑、导出 PDF 或分享链接；完整页面生成按积分计费。",
+      "strength": "explicit"
+    }
+  ]
+}

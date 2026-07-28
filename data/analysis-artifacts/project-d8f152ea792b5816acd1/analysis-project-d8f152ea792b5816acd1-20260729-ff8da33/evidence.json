@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-d8f152ea792b5816acd1",
+  "evidence": [
+    {
+      "evidence_id": "ev-novel-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/EthanYoQ/AI-Novel-Writer/blob/ff8da3351071c8ae5a56c1bd7280949d38645e16/README.md",
+      "accessed_at": "2026-07-28T22:48:00Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "claims.claim-novel-workflow",
+        "claims.claim-novel-context",
+        "claims.claim-novel-knowledge",
+        "claims.claim-novel-privacy",
+        "claims.claim-novel-insight"
+      ],
+      "excerpt": "README 将产品定义为本地优先长篇创作编排层，覆盖角色、世界观、章节蓝图、生成、审稿、修稿和定稿，并说明知识检索、模型协议、数据位置和当前限制。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-novel-package",
+      "source_type": "repository_code",
+      "source_url": "https://github.com/EthanYoQ/AI-Novel-Writer/blob/ff8da3351071c8ae5a56c1bd7280949d38645e16/package.json",
+      "accessed_at": "2026-07-28T22:49:00Z",
+      "supports": [
+        "business_and_technology.technology_facts",
+        "claims.claim-novel-stack",
+        "claims.claim-novel-insight"
+      ],
+      "excerpt": "package.json 声明 Electron、React、TypeScript、better-sqlite3、LanceDB、CodeMirror 与 Monaco 等桌面应用依赖。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-novel-license",
+      "source_type": "official_documentation",
+      "source_url": "https://github.com/EthanYoQ/AI-Novel-Writer/blob/ff8da3351071c8ae5a56c1bd7280949d38645e16/LICENSE",
+      "accessed_at": "2026-07-28T22:49:00Z",
+      "supports": [
+        "business_and_technology.open_source",
+        "claims.claim-novel-license"
+      ],
+      "excerpt": "仓库 LICENSE 包含 GNU General Public License, Version 3 的完整文本。",
+      "strength": "explicit"
+    }
+  ]
+}
