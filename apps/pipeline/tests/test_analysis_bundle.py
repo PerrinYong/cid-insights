@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from cid_insights.contracts.analysis import AgentRun, AnalysisBundle, Claim
+from cid_insights.contracts.analysis import AgentRun, AgentUsage, AnalysisBundle, Claim
 from cid_insights.contracts.files import load_analysis_bundle
 from pydantic import ValidationError
 
@@ -53,3 +53,27 @@ def test_bundle_requires_analysis_time_inside_run() -> None:
                 },
             }
         )
+
+
+def test_agent_usage_does_not_invent_unavailable_measurements() -> None:
+    with pytest.raises(ValidationError, match="unavailable token measurement"):
+        AgentUsage(input_tokens=100)
+
+    with pytest.raises(ValidationError, match="available cost measurement requires"):
+        AgentUsage(cost_measurement="estimated")
+
+    with pytest.raises(ValidationError, match="estimated usage requires"):
+        AgentUsage(
+            token_measurement="estimated",
+            total_tokens=1200,
+        )
+
+    usage = AgentUsage(
+        token_measurement="reported",
+        total_tokens=1200,
+        cost_measurement="reported",
+        cost_usd=0.08,
+    )
+
+    assert usage.total_tokens == 1200
+    assert usage.cost_usd == 0.08

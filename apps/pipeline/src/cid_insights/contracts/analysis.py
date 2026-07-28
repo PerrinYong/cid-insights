@@ -225,6 +225,44 @@ class ValidationSummary(ContractModel):
     unsupported_claims: int = Field(ge=0)
 
 
+class AgentUsage(ContractModel):
+    token_measurement: Literal["reported", "estimated", "unavailable"] = "unavailable"
+    input_tokens: int | None = Field(default=None, ge=0)
+    cached_input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
+    total_tokens: int | None = Field(default=None, ge=0)
+    cost_measurement: Literal["reported", "estimated", "unavailable"] = "unavailable"
+    cost_usd: float | None = Field(default=None, ge=0)
+    note: str | None = Field(default=None, max_length=300)
+
+    @model_validator(mode="after")
+    def measurements_match_values(self) -> AgentUsage:
+        token_values = (
+            self.input_tokens,
+            self.cached_input_tokens,
+            self.output_tokens,
+            self.total_tokens,
+        )
+        if self.token_measurement == "unavailable" and any(
+            value is not None for value in token_values
+        ):
+            raise ValueError("unavailable token measurement cannot contain token values")
+        if self.token_measurement != "unavailable" and all(
+            value is None for value in token_values
+        ):
+            raise ValueError("available token measurement requires at least one token value")
+        if self.cost_measurement == "unavailable" and self.cost_usd is not None:
+            raise ValueError("unavailable cost measurement cannot contain cost_usd")
+        if self.cost_measurement != "unavailable" and self.cost_usd is None:
+            raise ValueError("available cost measurement requires cost_usd")
+        if (
+            "estimated" in {self.token_measurement, self.cost_measurement}
+            and not self.note
+        ):
+            raise ValueError("estimated usage requires a measurement note")
+        return self
+
+
 class AgentRun(ContractModel):
     schema_version: Literal["1.0"] = "1.0"
     job_id: str
@@ -240,6 +278,7 @@ class AgentRun(ContractModel):
     status: Literal["success", "needs_review", "failed"]
     sources_visited: list[HttpUrl] = Field(default_factory=list)
     validation_summary: ValidationSummary
+    usage: AgentUsage = Field(default_factory=AgentUsage)
 
     @model_validator(mode="after")
     def completion_follows_start(self) -> AgentRun:

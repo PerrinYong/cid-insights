@@ -1,0 +1,225 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-b758bfb53d1ac22ae620-20260729-b89b9a2",
+  "project_id": "project-b758bfb53d1ac22ae620",
+  "analyzed_at": "2026-07-28T20:23:00Z",
+  "identity": {
+    "project_name": "FluxDown",
+    "developer_name": "zerx-lab",
+    "primary_url": "https://fluxdown.zerx.dev/",
+    "repository_url": "https://github.com/zerx-lab/FluxDown"
+  },
+  "editorial": {
+    "one_sentence": "面向需要统一下载工作流的用户，通过本地优先的多协议引擎、动态分段、浏览器接管与任务持久化管理下载。",
+    "short_summary": "FluxDown 是以 Rust 下载引擎和 Flutter 界面构建的开源下载管理器，覆盖 HTTP、FTP、BitTorrent、eD2K、HLS 和 DASH，并提供桌面、Android、浏览器扩展、无头服务器与 MCP 接口。",
+    "why_it_matters": "它没有把“支持更多协议”停留在列表层面，而是把浏览器接管、协议分派、动态分段、断点状态、远程管理和 Agent 接口组织成一个任务系统，展示了成熟桌面工具如何逐步扩展为多入口基础设施。",
+    "key_takeaways": [
+      "用统一任务模型承载多种协议和入口",
+      "把浏览器接管做成桌面协议与 Native Messaging 的明确边界",
+      "本地桌面核心可向自托管 Web 与 MCP 扩展，但不改变下载引擎职责"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要管理大文件和多协议任务的普通用户",
+      "需要浏览器接管或远程下载的高级用户",
+      "希望用 Agent 控制下载任务的开发者"
+    ],
+    "usage_contexts": [
+      "统一管理网页、磁力、eD2K 和流媒体下载",
+      "让浏览器下载自动进入可恢复任务队列",
+      "在桌面或自托管服务器上远程查看任务"
+    ],
+    "jobs_to_be_done": [
+      "可靠地创建、控制、恢复和完成不同协议的下载任务"
+    ],
+    "pain_points": [
+      "不同协议常需不同工具",
+      "慢分段会拖延多线程任务收尾",
+      "浏览器内置下载缺少复杂队列与恢复能力",
+      "跨重启与远程管理需要持久状态"
+    ],
+    "existing_alternatives": [
+      "浏览器内置下载",
+      "IDM",
+      "aria2",
+      "qBittorrent"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "desktop",
+      "mobile",
+      "web"
+    ],
+    "platforms": [
+      "Windows",
+      "macOS",
+      "Linux",
+      "Android",
+      "自托管服务器"
+    ],
+    "core_capabilities": [
+      "多协议下载",
+      "动态分段与速度控制",
+      "任务队列和状态持久化",
+      "浏览器下载接管",
+      "自托管 Web 管理",
+      "MCP 下载控制"
+    ],
+    "workflow": [
+      "从应用、浏览器扩展、协议链接或 API 创建任务",
+      "按协议分派到对应下载引擎",
+      "动态分段并持续保存任务状态",
+      "在队列中暂停、恢复、限速和检查进度",
+      "完成后保留文件并可远程取回"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "local_first",
+      "self_hosted"
+    ],
+    "privacy_characteristics": [
+      "无需账号即可运行本地客户端",
+      "官方声明无广告和跟踪",
+      "自托管 Web 使用访问令牌"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "一个任务系统覆盖网页下载、P2P 和流媒体协议",
+      "运行中继续拆分剩余区间以缓解慢分段收尾",
+      "从桌面客户端扩展到浏览器、无头服务器和 MCP"
+    ],
+    "tradeoffs": [
+      "协议和平台范围扩大了测试与维护复杂度",
+      "未签名或未公证的安装包会触发系统安全提示",
+      "远程 Web 与 MCP 入口需要额外保护访问令牌和网络边界"
+    ],
+    "limitations": [
+      "部分平台安装包未签名或未公证",
+      "项目声称的速度提升取决于服务器、网络与任务条件",
+      "Android 和自托管形态与桌面端的功能一致性需要持续验证"
+    ],
+    "comparable_projects": [
+      "IDM",
+      "aria2",
+      "qBittorrent",
+      "Motrix"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "Rust",
+        "category": "download_engine",
+        "evidence_ids": [
+          "ev-flux-readme"
+        ]
+      },
+      {
+        "name": "Flutter",
+        "category": "client_ui",
+        "evidence_ids": [
+          "ev-flux-docs"
+        ]
+      },
+      {
+        "name": "SQLite",
+        "category": "state_store",
+        "evidence_ids": [
+          "ev-flux-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [
+      "developer_tools",
+      "media_processing"
+    ],
+    "primary_jtbd": "manage_tasks",
+    "capability_tags": [
+      "automation",
+      "monitoring",
+      "synchronization",
+      "aggregation",
+      "privacy_protection"
+    ],
+    "user_tags": [
+      "general_users",
+      "developers"
+    ],
+    "technology_tags": [
+      "rust",
+      "flutter",
+      "sqlite"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-flux-protocols",
+      "kind": "source_fact",
+      "statement": "FluxDown 支持 HTTP、FTP、BitTorrent、eD2K、HLS 与 DASH 下载。",
+      "evidence_ids": [
+        "ev-flux-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-flux-browser",
+      "kind": "source_fact",
+      "statement": "客户端通过浏览器扩展、系统协议和 Native Messaging 接收下载任务。",
+      "evidence_ids": [
+        "ev-flux-docs"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-flux-persistence",
+      "kind": "source_fact",
+      "statement": "项目使用 SQLite 持久化下载状态以支持崩溃或重启后的恢复。",
+      "evidence_ids": [
+        "ev-flux-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-flux-open",
+      "kind": "source_fact",
+      "statement": "仓库以 AGPL-3.0 许可证开放，并将产品描述为免费、无广告、无跟踪。",
+      "evidence_ids": [
+        "ev-flux-license",
+        "ev-flux-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-flux-insight",
+      "kind": "editorial_interpretation",
+      "statement": "统一任务模型使项目能够在不重做下载核心的前提下扩展桌面、浏览器、服务器和 Agent 入口。",
+      "evidence_ids": [
+        "ev-flux-readme",
+        "ev-flux-docs"
+      ],
+      "confidence": 0.92
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "不同协议与平台的实测性能",
+      "Android 与桌面功能差异"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

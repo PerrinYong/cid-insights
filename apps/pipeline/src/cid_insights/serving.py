@@ -10,7 +10,7 @@ from pathlib import Path
 
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.analytics import build_analytics_payload
-from cid_insights.contracts.analysis import AnalysisBundle
+from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
 from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.review import QualityPolicy
@@ -34,6 +34,7 @@ from cid_insights.contracts.serving import (
     ServingFile,
     ServingManifest,
     ServingMeta,
+    UsageStatus,
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 
@@ -502,6 +503,18 @@ def _reports(
     )
 
 
+def _usage_status(agent_run: AgentRun) -> UsageStatus:
+    token_measurement = agent_run.usage.token_measurement
+    cost_measurement = agent_run.usage.cost_measurement
+    if token_measurement == "unavailable" and cost_measurement == "unavailable":
+        return "unavailable"
+    if "estimated" in {token_measurement, cost_measurement}:
+        return "estimated"
+    if "unavailable" in {token_measurement, cost_measurement}:
+        return "partial"
+    return "reported"
+
+
 def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
     meta = _serving_meta(dataset)
     analyzed_projects = [
@@ -533,6 +546,9 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
             evidence_coverage=project.latest_analysis.quality.evidence_coverage,
             model=project.analysis_run.model,
             prompt_version=project.analysis_run.prompt_version,
+            total_tokens=project.analysis_run.usage.total_tokens,
+            cost_usd=project.analysis_run.usage.cost_usd,
+            usage_status=_usage_status(project.analysis_run),
         )
         for project in analyzed_projects
     ]
@@ -541,6 +557,9 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
     durations = [record.duration_seconds for record in run_records]
     source_counts = [record.source_count for record in run_records]
     evidence_counts = [record.evidence_count for record in run_records]
+    usage_covered_count = sum(
+        record.usage_status != "unavailable" for record in run_records
+    )
     return AnalysisHealthPayload(
         meta=meta,
         metrics=[
@@ -580,6 +599,14 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
                 unit="count",
                 numerator=sum(evidence_counts),
             ),
+            AnalysisHealthMetric(
+                metric_id="usage_telemetry_coverage",
+                label="用量遥测覆盖率",
+                value=usage_covered_count / len(run_records) if run_records else 0,
+                unit="ratio",
+                numerator=usage_covered_count,
+                denominator=len(run_records),
+            ),
         ],
         distributions=[
             _distribution(
@@ -599,7 +626,10 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
         limitations=[
             "仅统计当前发布版本中通过质量审查且输入仍然新鲜的分析资产。",
             "记录耗时来自 Agent Run 起止时间，包含研究与编辑过程，不等同于模型推理时长或计费时长。",
-            "当前 Agent Run Schema 尚未记录 token 与费用，因此本页不估算成本。",
+            (
+                "用量遥测只采用宿主报告或带依据的人工估算；不可用时明确留空，"
+                "不根据墙钟耗时反推 token 或费用。"
+            ),
             "人工复核修正率需要跨运行 Review Decision 历史，尚未纳入公开 serving 数据。",
         ],
     )

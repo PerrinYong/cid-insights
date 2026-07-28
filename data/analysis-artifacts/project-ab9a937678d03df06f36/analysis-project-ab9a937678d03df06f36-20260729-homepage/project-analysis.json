@@ -1,0 +1,188 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-ab9a937678d03df06f36-20260729-homepage",
+  "project_id": "project-ab9a937678d03df06f36",
+  "analyzed_at": "2026-07-28T20:23:00Z",
+  "identity": {
+    "project_name": "AISeedance25",
+    "developer_name": "JAY",
+    "primary_url": "https://aiseedance25.app/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向视频创作者，通过浏览器工作区组织文字、图片和多参考素材的 AI 视频生成、参数选择、迭代与下载。",
+    "short_summary": "AISeedance25 是独立第三方 AI 视频工作区，页面围绕 Seedance 路线提供提示词、参考素材、时长、分辨率和积分成本控制；当前页面把 Seedance 2.5 标为即将提供，并以 2.0 系列作为可选模型。",
+    "why_it_matters": "它值得关注的不是尚未完全上线的模型宣传，而是把能力来源、当前可用性、积分成本、上传隐私和输出限制放到生成决策附近，尝试减少创作者在高成本视频迭代中的不确定性。",
+    "key_takeaways": [
+      "区分公开模型说明与站点已验证能力",
+      "在提交前展示模型、参数和积分成本边界",
+      "营销声明与实际可用状态冲突时应把可用性置于功能文案之前"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "使用生成式视频制作内容的创作者",
+      "需要多参考素材控制画面的设计师和营销人员"
+    ],
+    "usage_contexts": [
+      "从文字或首尾帧生成短视频",
+      "用图片、视频或音频参考控制生成结果",
+      "比较生成参数、积分消耗与输出限制"
+    ],
+    "jobs_to_be_done": [
+      "在一个工作区中准备、生成并迭代 AI 视频"
+    ],
+    "pain_points": [
+      "视频模型能力、站点可用性和计划限制容易混淆",
+      "高分辨率和长视频尝试会增加迭代成本",
+      "上传参考素材涉及隐私、保留和权利边界"
+    ],
+    "existing_alternatives": [
+      "直接使用模型提供商平台",
+      "组合多个图像、视频和后期编辑工具",
+      "其他第三方 AI 视频聚合站"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "浏览器"
+    ],
+    "core_capabilities": [
+      "文字与图片驱动的视频生成",
+      "多参考素材组织",
+      "分辨率、比例和时长控制",
+      "积分报价与计划选择",
+      "生成结果下载"
+    ],
+    "workflow": [
+      "选择当前可用模型",
+      "输入提示词并按需上传参考素材",
+      "设置分辨率、比例和时长",
+      "查看适用积分成本与限制",
+      "提交生成并检查完整视频",
+      "调整单一变量后继续迭代或下载"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "参考素材会离开本地进入站点与上游处理链路",
+      "页面要求在上传前核对存储、转移、保留和删除说明"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "页面明确声明并非字节跳动、Dreamina 或 CapCut 官方站点",
+      "主动区分模型公开能力与本站已验证的实时能力",
+      "围绕提示词、参考、参数、成本和复核构造完整决策流程"
+    ],
+    "tradeoffs": [
+      "第三方聚合工作区增加供应链与素材传输边界",
+      "更长、更高分辨率和多参考生成会提高失败与积分成本",
+      "主要能力依赖上游模型的实时可用性和条款"
+    ],
+    "limitations": [
+      "页面当前把 Seedance 2.5 标为即将提供，不能视为已经上线",
+      "站点明确不做通用无水印承诺",
+      "缺少公开代码仓库，具体技术实现无法核验",
+      "模型和站点能力可能随供应商与计划变化"
+    ],
+    "comparable_projects": [
+      "Dreamina",
+      "其他 AI 视频生成与聚合工作区"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free_trial",
+      "subscription",
+      "credit_pack"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": [
+      "ai_tools"
+    ],
+    "primary_jtbd": "generate_content",
+    "capability_tags": [
+      "generation",
+      "editing",
+      "publishing"
+    ],
+    "user_tags": [
+      "content_creators",
+      "designers",
+      "marketers"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-seedance-independent",
+      "kind": "source_fact",
+      "statement": "AISeedance25 自称独立第三方平台，与字节跳动、Dreamina 或 CapCut 无隶属或背书关系。",
+      "evidence_ids": [
+        "ev-seedance-boundary"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-seedance-availability",
+      "kind": "source_fact",
+      "statement": "当前生成界面将 Seedance 2.5 标记为即将提供，而不是已上线选项。",
+      "evidence_ids": [
+        "ev-seedance-workspace"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-seedance-claims",
+      "kind": "source_fact",
+      "statement": "页面把 30 秒、4K 和多参考素材描述为公开模型能力，并要求以实时计划和实测输出为准。",
+      "evidence_ids": [
+        "ev-seedance-verification"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-seedance-cost",
+      "kind": "source_fact",
+      "statement": "站点采用订阅和积分方式，并表示生成前会展示适用积分成本。",
+      "evidence_ids": [
+        "ev-seedance-pricing"
+      ],
+      "confidence": 0.98
+    },
+    {
+      "claim_id": "claim-seedance-insight",
+      "kind": "editorial_interpretation",
+      "statement": "对该项目的有效评价必须优先看实时可用性与限制，而不是把上游模型宣传直接当作本站能力。",
+      "evidence_ids": [
+        "ev-seedance-workspace",
+        "ev-seedance-verification"
+      ],
+      "confidence": 0.98
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.88,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "Seedance 2.5 的本站实际开放时间",
+      "无水印导出的实时可用条件",
+      "上传素材的完整供应商处理链",
+      "产品技术栈"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

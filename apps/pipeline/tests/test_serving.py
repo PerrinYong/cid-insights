@@ -3,6 +3,7 @@ import shutil
 from pathlib import Path
 
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.contracts.analysis import AgentRun
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.serving import (
     AnalysisHealthPayload,
@@ -14,10 +15,28 @@ from cid_insights.contracts.serving import (
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 from cid_insights.quality import load_quality_policy
-from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
+from cid_insights.serving import _usage_status, build_serving_bundle, publish_frontend_bundle
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = load_quality_policy(Path("config/quality/defaults.json"))
+
+
+def test_usage_status_distinguishes_missing_partial_and_estimated_telemetry() -> None:
+    agent_run_path = ANALYSIS_BUNDLE_FIXTURE / "agent-run.json"
+    agent_run = AgentRun.model_validate_json(
+        agent_run_path.read_text(encoding="utf-8")
+    )
+
+    assert _usage_status(agent_run) == "unavailable"
+
+    agent_run.usage.token_measurement = "reported"
+    agent_run.usage.total_tokens = 100
+    assert _usage_status(agent_run) == "partial"
+
+    agent_run.usage.cost_measurement = "estimated"
+    agent_run.usage.cost_usd = 0.01
+    agent_run.usage.note = "Estimated with a fixed model price version."
+    assert _usage_status(agent_run) == "estimated"
 
 
 def _source_record(
@@ -145,6 +164,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     assert reports.reports[0].projects[0].project_id == "project-deadbeef"
     assert analysis_health.meta.analyzed_sample_size == 1
     assert analysis_health.recent_runs[0].project_id == "project-deadbeef"
+    assert analysis_health.recent_runs[0].usage_status == "unavailable"
     assert (
         next(
             metric
@@ -152,6 +172,14 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
             if metric.metric_id == "claim_evidence_coverage"
         ).value
         == 1
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "usage_telemetry_coverage"
+        ).value
+        == 0
     )
     assert {project.analysis_status for project in project_index.projects} == {
         "approved",

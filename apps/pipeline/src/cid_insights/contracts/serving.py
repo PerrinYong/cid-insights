@@ -10,6 +10,8 @@ from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.source import ProjectStatus, SourceRecord
 
+UsageStatus = Literal["reported", "estimated", "partial", "unavailable"]
+
 
 class CanonicalProject(ContractModel):
     project_id: str
@@ -172,6 +174,9 @@ class AnalysisRunRecord(ContractModel):
     evidence_coverage: float = Field(ge=0, le=1)
     model: str
     prompt_version: str
+    total_tokens: int | None = Field(default=None, ge=0)
+    cost_usd: float | None = Field(default=None, ge=0)
+    usage_status: UsageStatus
 
 
 class AnalysisHealthPayload(ContractModel):

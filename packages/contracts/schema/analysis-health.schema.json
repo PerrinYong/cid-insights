@@ -116,6 +116,42 @@
         "prompt_version": {
           "title": "Prompt Version",
           "type": "string"
+        },
+        "total_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Tokens"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Usd"
+        },
+        "usage_status": {
+          "enum": [
+            "reported",
+            "estimated",
+            "partial",
+            "unavailable"
+          ],
+          "title": "Usage Status",
+          "type": "string"
         }
       },
       "required": [
@@ -128,7 +164,8 @@
         "evidence_count",
         "evidence_coverage",
         "model",
-        "prompt_version"
+        "prompt_version",
+        "usage_status"
       ],
       "title": "AnalysisRunRecord",
       "type": "object"

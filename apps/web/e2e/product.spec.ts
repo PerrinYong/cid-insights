@@ -55,7 +55,7 @@ test('landscape suppresses low-sample matrix cells instead of overstating eviden
   await page.goto('/landscape')
 
   await expect(page.getByText(/图谱尚未达到发布门槛/)).toBeVisible()
-  await expect(page.getByText(/18 个低样本单元格/)).toBeVisible()
+  await expect(page.getByText(/27 个低样本单元格/)).toBeVisible()
   await expect(page.locator('.matrix-panel')).toHaveCount(0)
 })
 
@@ -67,10 +67,10 @@ test('reports publish a deterministic digest of approved project analyses', asyn
   await expect(
     page.getByRole('heading', { name: '近期完成审核的项目观察' }),
   ).toBeVisible()
-  await expect(page.getByText(/最近完成证据审核的 11 个项目覆盖 6 个主领域/)).toBeVisible()
-  await expect(page.getByText('45 条已绑定证据')).toBeVisible()
+  await expect(page.getByText(/最近完成证据审核的 12 个项目覆盖 7 个主领域/)).toBeVisible()
+  await expect(page.getByText('49 条已绑定证据')).toBeVisible()
   await expect(page.getByText('Waggle', { exact: true })).toBeVisible()
-  await expect(page.getByText('OpenTypeless', { exact: true })).toBeVisible()
+  await expect(page.getByText('Scribix', { exact: true })).toBeVisible()
   await expect(page.getByText('PUBLICATION / PENDING')).toHaveCount(0)
 })
 
@@ -81,13 +81,15 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     page.getByRole('heading', { name: 'Agent 分析生产健康' }),
   ).toBeVisible()
   await expect(page.getByText('正式分析', { exact: true }).locator('..')).toContainText(
-    '11',
+    '16',
   )
   await expect(page.getByText('声明证据覆盖率').locator('..')).toContainText('100%')
   await expect(page.getByText('记录中位耗时').locator('..')).toContainText('7 分钟')
-  await expect(page.getByText('证据记录').locator('..')).toContainText('35')
+  await expect(page.getByText('证据记录').locator('..')).toContainText('52')
+  await expect(page.getByText('用量遥测覆盖率').locator('..')).toContainText('0%')
   await expect(page.getByRole('link', { name: 'OptPulse' })).toBeVisible()
-  await expect(page.getByText('gpt-5.6 · 10')).toBeVisible()
+  await expect(page.getByText('未提供').first()).toBeVisible()
+  await expect(page.getByText('gpt-5.6 · 15')).toBeVisible()
 })
 
 test('core pages have no serious automated accessibility violations', async ({ page }) => {

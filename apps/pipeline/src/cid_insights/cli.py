@@ -131,7 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     resume_review = subparsers.add_parser(
         "resume-review",
-        help="Return one manually reviewed job to deterministic validation",
+        help="Return one manually corrected review or rejected job to validation",
     )
     resume_review.add_argument("--run-directory", type=Path, required=True)
     resume_review.add_argument("--job-id", required=True)

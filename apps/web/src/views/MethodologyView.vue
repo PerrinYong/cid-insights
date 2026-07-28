@@ -61,6 +61,22 @@ function formatCompletedAt(value: string): string {
     timeZone: 'Asia/Shanghai',
   }).format(new Date(value))
 }
+
+function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string {
+  if (run.usage_status === 'unavailable') return '未提供'
+  const tokens =
+    run.total_tokens == null
+      ? 'token 未提供'
+      : `${new Intl.NumberFormat('zh-CN').format(run.total_tokens)} tokens`
+  const cost = run.cost_usd == null ? '费用未提供' : `$${run.cost_usd.toFixed(4)}`
+  const qualifier =
+    run.usage_status === 'estimated'
+      ? '（估算）'
+      : run.usage_status === 'partial'
+        ? '（部分）'
+        : ''
+  return `${tokens} · ${cost}${qualifier}`
+}
 </script>
 
 <template>
@@ -178,6 +194,7 @@ function formatCompletedAt(value: string): string {
                   <th>记录耗时</th>
                   <th>来源</th>
                   <th>声明 / 证据</th>
+                  <th>用量</th>
                 </tr>
               </thead>
               <tbody>
@@ -189,6 +206,7 @@ function formatCompletedAt(value: string): string {
                   <td>{{ formatMetric({ metric_id: 'duration', label: '', value: run.duration_seconds, unit: 'seconds' }) }}</td>
                   <td>{{ run.source_count }}</td>
                   <td>{{ run.claim_count }} / {{ run.evidence_count }}</td>
+                  <td>{{ formatUsage(run) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -336,7 +354,7 @@ function formatCompletedAt(value: string): string {
 
 .health-metrics {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   border-block: 1px solid var(--line);
 }
 

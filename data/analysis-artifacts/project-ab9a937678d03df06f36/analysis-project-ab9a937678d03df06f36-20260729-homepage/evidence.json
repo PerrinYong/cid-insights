@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-ab9a937678d03df06f36",
+  "evidence": [
+    {
+      "evidence_id": "ev-seedance-workspace",
+      "source_type": "official_homepage",
+      "source_url": "https://aiseedance25.app/",
+      "accessed_at": "2026-07-28T20:19:00Z",
+      "supports": [
+        "product_model.workflow",
+        "differentiation.limitations",
+        "claims.claim-seedance-availability"
+      ],
+      "excerpt": "生成界面列出 Seedance 2.0 系列，并将 Seedance 2.5 标记为 Soon。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-seedance-verification",
+      "source_type": "official_homepage",
+      "source_url": "https://aiseedance25.app/",
+      "accessed_at": "2026-07-28T20:19:00Z",
+      "supports": [
+        "editorial.why_it_matters",
+        "claims.claim-seedance-claims"
+      ],
+      "excerpt": "页面区分公开模型说明与本站验证能力，并要求以实时模式、计划和实测输出为准。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-seedance-boundary",
+      "source_type": "official_homepage",
+      "source_url": "https://aiseedance25.app/",
+      "accessed_at": "2026-07-28T20:19:00Z",
+      "supports": [
+        "differentiation.distinctive_points",
+        "claims.claim-seedance-independent"
+      ],
+      "excerpt": "FAQ 明确声明这是独立第三方平台，不受字节跳动、Dreamina 或 CapCut 背书。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-seedance-pricing",
+      "source_type": "official_homepage",
+      "source_url": "https://aiseedance25.app/",
+      "accessed_at": "2026-07-28T20:19:00Z",
+      "supports": [
+        "business_and_technology.pricing_model",
+        "claims.claim-seedance-cost"
+      ],
+      "excerpt": "价格区提供月度订阅与积分额度，并说明生成成本随模型、时长和分辨率变化。",
+      "strength": "explicit"
+    }
+  ]
+}

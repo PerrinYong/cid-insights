@@ -1,0 +1,177 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0bada2993be343805a48-20260729-8d22b0c",
+  "project_id": "project-0bada2993be343805a48",
+  "analyzed_at": "2026-07-28T20:23:00Z",
+  "identity": {
+    "project_name": "str-emoji-hash",
+    "developer_name": "jaychouchannel",
+    "primary_url": "https://github.com/jaychouchannel/str-emoji-hash",
+    "repository_url": "https://github.com/jaychouchannel/str-emoji-hash"
+  },
+  "editorial": {
+    "one_sentence": "面向需要人眼可辨稳定标识的开发者，通过确定性哈希把任意非空字符串转换为固定长度的 emoji 指纹。",
+    "short_summary": "str-emoji-hash 是一个 TypeScript 库和命令行工具，使用 FNV-1a 32 位哈希为字符串生成跨 Node 版本与平台稳定的 emoji 序列，可通过 npm 安装或直接以 npx 调用。",
+    "why_it_matters": "它把机器可比但不易扫读的字符串或散列值转成更容易被人快速辨认的视觉指纹，展示了小型开发者工具如何围绕一个狭窄任务同时提供库与 CLI 两种入口。",
+    "key_takeaways": [
+      "为同一核心算法同时提供库 API 与零安装 CLI 入口",
+      "把确定性和跨平台一致性写成明确的产品契约",
+      "视觉指纹适合辅助辨认，不应被误作安全哈希或唯一性证明"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要在日志、配置或界面中快速辨认字符串的开发者",
+      "构建命令行和 Node.js 工具的开发者"
+    ],
+    "usage_contexts": [
+      "为长字符串生成便于扫读的视觉标识",
+      "在脚本或终端中快速比较输入是否一致"
+    ],
+    "jobs_to_be_done": [
+      "把字符串转换为稳定、可重复的 emoji 指纹"
+    ],
+    "pain_points": [
+      "原始字符串或十六进制散列不易被人快速区分",
+      "临时实现可能在不同平台产生不一致结果"
+    ],
+    "existing_alternatives": [
+      "显示原始字符串",
+      "显示十六进制哈希",
+      "使用随机头像或颜色"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "library",
+      "cli"
+    ],
+    "platforms": [
+      "Node.js"
+    ],
+    "core_capabilities": [
+      "稳定字符串哈希",
+      "emoji 指纹生成",
+      "可配置输出长度"
+    ],
+    "workflow": [
+      "传入一个非空字符串",
+      "选择默认或自定义指纹长度",
+      "通过库 API 或 CLI 得到 emoji 序列"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "offline",
+      "local_first"
+    ],
+    "privacy_characteristics": [
+      "输入在本地进程内处理"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "输出是可扫读的 emoji 序列而不是传统十六进制摘要",
+      "相同算法同时覆盖 npm 库和 npx CLI"
+    ],
+    "tradeoffs": [
+      "emoji 渲染外观会因操作系统和字体而不同",
+      "FNV-1a 32 位不适合密码学安全或强唯一性场景"
+    ],
+    "limitations": [
+      "README 没有给出碰撞概率或安全使用边界",
+      "空字符串会抛出错误"
+    ],
+    "comparable_projects": [
+      "identicon 生成器",
+      "传统哈希摘要工具"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "TypeScript",
+        "category": "language",
+        "evidence_ids": [
+          "ev-emoji-readme"
+        ]
+      },
+      {
+        "name": "FNV-1a 32-bit",
+        "category": "hash_algorithm",
+        "evidence_ids": [
+          "ev-emoji-algorithm"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [],
+    "primary_jtbd": "build_software",
+    "capability_tags": [
+      "generation",
+      "conversion"
+    ],
+    "user_tags": [
+      "developers"
+    ],
+    "technology_tags": [
+      "typescript",
+      "nodejs"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-emoji-deterministic",
+      "kind": "source_fact",
+      "statement": "项目使用 FNV-1a 32 位哈希，使同一输入稳定产生同一 emoji 序列。",
+      "evidence_ids": [
+        "ev-emoji-algorithm"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-emoji-interfaces",
+      "kind": "source_fact",
+      "statement": "项目同时提供 npm 库 API 和可通过 npx 使用的命令行入口。",
+      "evidence_ids": [
+        "ev-emoji-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-emoji-license",
+      "kind": "source_fact",
+      "statement": "仓库以 MIT 许可证公开。",
+      "evidence_ids": [
+        "ev-emoji-license"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-emoji-insight",
+      "kind": "editorial_interpretation",
+      "statement": "其价值主要是降低人眼比较标识的成本，而不是提供密码学安全性。",
+      "evidence_ids": [
+        "ev-emoji-algorithm"
+      ],
+      "confidence": 0.88
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.94,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "实际使用规模",
+      "碰撞率测试结果"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

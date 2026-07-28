@@ -125,6 +125,9 @@ export interface AnalysisRunRecord {
   evidence_coverage: number
   model: string
   prompt_version: string
+  total_tokens: number | null
+  cost_usd: number | null
+  usage_status: 'reported' | 'estimated' | 'partial' | 'unavailable'
 }
 
 export interface AnalysisHealthPayload {

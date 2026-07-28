@@ -1,0 +1,198 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-4aa1a8ec4f4f321a0d00-20260729-13e42b0",
+  "project_id": "project-4aa1a8ec4f4f321a0d00",
+  "analyzed_at": "2026-07-28T20:23:00Z",
+  "identity": {
+    "project_name": "Vibe Roaster",
+    "developer_name": "PinkR1ver",
+    "primary_url": "https://github.com/PinkR1ver/vibe-roast",
+    "repository_url": "https://github.com/PinkR1ver/vibe-roast"
+  },
+  "editorial": {
+    "one_sentence": "面向使用 AI 编程工具的开发者，通过本地解析会话历史生成可检查的编程人格、使用分析、吐槽和分享卡片。",
+    "short_summary": "Vibe Roaster 读取 Codex、Claude Code、Cursor 等本地会话，确定性计算四轴十六型编程人格并展示 token、模型、活动和主题；可选 AI 只负责基于聚合证据写作。",
+    "why_it_matters": "它把娱乐化人格结果建立在可检查的行为轴和聚合证据上，同时把原始提示词、本地路径与可选网络写作隔离，提供了“严肃计算骨架 + 轻内容表达”的产品范例。",
+    "key_takeaways": [
+      "人格分类保持确定性，AI 不得改变核心结果",
+      "网络写作只接收聚合证据，不发送原始提示词",
+      "用 npx 和本地仪表盘降低多来源会话分析的启动成本"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "使用多个 AI 编程 Agent 的开发者",
+      "希望理解个人 AI 编程习惯的开发者"
+    ],
+    "usage_contexts": [
+      "回顾一段时间内的 AI 编程活动",
+      "比较 Agent、模型、主题与工作方式",
+      "生成娱乐化且可分享的人格卡片"
+    ],
+    "jobs_to_be_done": [
+      "从分散的本地 AI 编程历史中理解自己的工作模式"
+    ],
+    "pain_points": [
+      "会话分散在不同工具和本地存储中",
+      "单纯 token 总量不能解释用户如何使用 Agent",
+      "分享型人格结论容易缺少证据"
+    ],
+    "existing_alternatives": [
+      "逐个工具查看历史",
+      "只使用 token 统计工具",
+      "无证据的在线人格测试"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "cli",
+      "web"
+    ],
+    "platforms": [
+      "Node.js",
+      "本地浏览器"
+    ],
+    "core_capabilities": [
+      "多来源本地会话解析",
+      "确定性四轴人格计算",
+      "Agent 与 token 使用分析",
+      "主题与词云提取",
+      "可选 AI 吐槽",
+      "分享卡片导出"
+    ],
+    "workflow": [
+      "通过 npx 启动本地程序",
+      "扫描可读取的本地 Agent 历史",
+      "确定性计算行为分类、四轴和主题",
+      "在 localhost 仪表盘查看证据与趋势",
+      "可选启用本地文案、托管 AI 或自带模型",
+      "导出人格分享卡片"
+    ],
+    "ai_role": "assistive",
+    "delivery_mode": [
+      "local_first",
+      "hybrid"
+    ],
+    "privacy_characteristics": [
+      "确定性画像在本地计算",
+      "可选 AI 只接收聚合 roast evidence",
+      "本地服务器不应暴露到不可信网络"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "核心人格由可检查规则决定，AI 仅负责可选表达",
+      "覆盖多个主流本地 AI 编程历史来源",
+      "同一产品连接个人分析、娱乐表达和分享传播"
+    ],
+    "tradeoffs": [
+      "本地日志格式和权限变化会影响来源覆盖",
+      "人格类型是行为展示，不等于心理、能力或代码质量评估",
+      "可选托管模式会引入网络与账号边界"
+    ],
+    "limitations": [
+      "部分工具的加密、二进制或云端历史无法读取",
+      "Cursor 和部分 Agent 归因属于尽力而为",
+      "本地服务未为公网暴露进行加固"
+    ],
+    "comparable_projects": [
+      "TokenTracker",
+      "AI 编程使用统计仪表盘",
+      "开发者年度回顾产品"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "TypeScript",
+        "category": "language",
+        "evidence_ids": [
+          "ev-vibe-readme"
+        ]
+      },
+      {
+        "name": "Node.js 20+",
+        "category": "runtime",
+        "evidence_ids": [
+          "ev-vibe-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [
+      "ai_tools"
+    ],
+    "primary_jtbd": "analyze_data",
+    "capability_tags": [
+      "analysis",
+      "aggregation",
+      "visualization",
+      "generation",
+      "privacy_protection"
+    ],
+    "user_tags": [
+      "developers"
+    ],
+    "technology_tags": [
+      "typescript",
+      "nodejs"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-vibe-local-profile",
+      "kind": "source_fact",
+      "statement": "人格四轴与十六型结果在本地确定性计算，AI 写作为可选能力。",
+      "evidence_ids": [
+        "ev-vibe-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-vibe-privacy",
+      "kind": "source_fact",
+      "statement": "可选 AI 写作只发送聚合证据，不发送用户原始提示词或本地路径。",
+      "evidence_ids": [
+        "ev-vibe-privacy"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-vibe-sources",
+      "kind": "source_fact",
+      "statement": "项目支持读取 Codex、Claude Code、Cursor 等多种本地 AI 编程历史。",
+      "evidence_ids": [
+        "ev-vibe-sources"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-vibe-boundary",
+      "kind": "editorial_interpretation",
+      "statement": "产品用确定性分析保证核心结果稳定，再用可选 AI 增加表达性。",
+      "evidence_ids": [
+        "ev-vibe-readme",
+        "ev-vibe-privacy"
+      ],
+      "confidence": 0.96
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "实际用户规模",
+      "不同来源解析成功率"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

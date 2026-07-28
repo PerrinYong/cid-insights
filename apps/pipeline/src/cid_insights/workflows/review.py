@@ -44,15 +44,22 @@ def resume_review_job(
     job_id: str,
     reviewer_note: str,
 ) -> Path:
-    """Return one manually edited review item to deterministic validation."""
+    """Return one manually corrected review or rejected item to validation."""
     if not job_id or Path(job_id).name != job_id:
         raise ValueError("job_id must be a single directory name")
     if not reviewer_note.strip():
         raise ValueError("reviewer_note must explain the review resolution")
 
     review_directory = run_directory / "review-queue" / job_id
-    if not review_directory.is_dir():
-        raise FileNotFoundError(f"review job does not exist: {review_directory}")
+    failed_directory = run_directory / "jobs" / "failed" / job_id
+    if review_directory.is_dir():
+        source_directory = review_directory
+    elif failed_directory.is_dir():
+        source_directory = failed_directory
+    else:
+        raise FileNotFoundError(
+            f"review or rejected job does not exist: {job_id}"
+        )
     pending_root = run_directory / "jobs" / "pending"
     state_path = run_directory / "run-state.json"
     run_state = None
@@ -63,7 +70,7 @@ def resume_review_job(
                 "review jobs can only be resumed while the run is review_pending or partial: "
                 f"{run_state.phase.value}"
             )
-    resolution_path = review_directory / "review-resolution.json"
+    resolution_path = source_directory / "review-resolution.json"
     _write_json(
         resolution_path,
         {
@@ -74,7 +81,7 @@ def resume_review_job(
             "resolved_at": datetime.now(timezone.utc).isoformat(),
         },
     )
-    resumed_directory = _move_job(review_directory, pending_root)
+    resumed_directory = _move_job(source_directory, pending_root)
 
     if run_state is not None:
         if run_state.phase is DailyPhase.REVIEW_PENDING:
@@ -95,6 +102,9 @@ def resume_review_job(
         run_state.job_counts["pending"] = len(list(pending_root.iterdir()))
         run_state.job_counts["review_required"] = len(
             list((run_directory / "review-queue").iterdir())
+        )
+        run_state.job_counts["rejected"] = len(
+            list((run_directory / "jobs" / "failed").iterdir())
         )
         _write_json(state_path, run_state.model_dump(mode="json"))
     return resumed_directory
