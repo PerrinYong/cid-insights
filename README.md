@@ -91,6 +91,12 @@ $env:PYTHONPATH = "apps/pipeline/src"
 python -m cid_insights scaffold-run --run-id local-demo
 ```
 
+首次接入现有上游时，先建立增量基线，避免把全部历史记录误排为新增任务：
+
+```powershell
+python -m cid_insights bootstrap-baseline
+```
+
 从真实上游准备一次可审计运行：
 
 ```powershell
@@ -111,6 +117,17 @@ python -m cid_insights process-run --run-directory data/runs/2026-07-29
 python -m cid_insights publish-run --run-directory data/runs/2026-07-29
 ```
 
+历史覆盖采用有界回填，不与每日新增任务混在一起：
+
+```powershell
+python -m cid_insights prepare-backfill `
+  --run-id backfill-2026-07-29-01 `
+  --limit 5
+```
+
+当质量门禁要求人工复核时，维护者修改并确认任务产物后，用 `resume-review`
+记录复核原因并返回确定性校验；不能直接绕过门禁。
+
 `publish-run` 只晋级通过审核的 Analysis Artifact，生成带校验和的不可变 serving
 版本，发布浏览器所需的最小数据集，最后才推进下一次增量比较使用的来源基线。
 
@@ -118,25 +135,30 @@ python -m cid_insights publish-run --run-directory data/runs/2026-07-29
 
 当前已经完成首个真实纵向闭环，但尚未接入：
 
-- 正式 Scheduled task 与批量真实项目研究；
-- 完整 taxonomy、人工复核界面和来源网页缓存；
+- 大规模历史项目研究；
+- 完整 taxonomy、图形化人工复核界面和来源网页缓存；
 - DuckDB / Parquet 持久分析表和大规模历史查询；
 - 周报、月报、专题、分享、导出、SEO 和生产托管。
+
+本地 Codex 自动任务 `cid-insights` 已启用，每天 01:00（Asia/Shanghai）在本仓库
+执行有界生产循环；仓库内的完整提示词和日程配置分别位于
+`automation/prompts/daily-production-cycle.md` 与 `config/schedules/daily.json`。
 
 真实上游准备链路已用 revision `19d37429297097edd466d0674390a9e0bbdac493`
 验证：识别 2,758 条项目项，结构化保留 2,755 条并建立 2,717 个稳定项目身份；
 3 条因没有可用主链接而作为
 明确质量错误保留。相同 revision 再运行时产生 0 个变化和 0 个 Agent 任务。
 
-仓库同时包含首个真实、固定证据版本的项目分析资产：OpenTypeless 分析引用上游
-revision `72ffe85d` 和官方仓库 commit `b0062ac`，已经通过 Schema、项目身份、
-证据引用、来源访问、受控 taxonomy 和质量阈值检查。它用于验证真实项目闭环，
-不代表全量历史项目已经完成 Agent 分析。
+仓库包含 6 个真实、固定证据版本的项目分析资产：OpenTypeless、Waggle、
+PilotDeck、CrewBee、intro3d 和氛寸。它们已经通过 Schema、项目身份、证据引用、
+来源访问、受控 taxonomy 和质量阈值检查；其中 5 条经过真实 review queue、
+人工分类复核和重新校验后发布。这些资产用于验证日常与回填闭环，不代表全量历史
+项目已经完成 Agent 分析。
 
 当前前端读取真实、版本化的上游项目索引与确定性指标；只有通过审核的分析才显示
 项目级洞察。分析覆盖率目前仍很低，页面会明确呈现“待分析”状态，不把上游简介
-包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前只有 1 个审核
-分析，因此不会发布聚合洞察。
+包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前只有 6 个审核
+分析，因此仍不会发布证据不足的聚合洞察。
 
 ## 文档导航
 

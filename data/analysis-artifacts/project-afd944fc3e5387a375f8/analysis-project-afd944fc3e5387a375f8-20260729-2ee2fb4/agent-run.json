@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-01-project-afd944fc3e5387a375f8-historical_backfill",
+  "project_id": "project-afd944fc3e5387a375f8",
+  "source_fingerprint": "993c2a3ec46a35e8359714533ac3b77c00c91fdb53537001ccfb07ee677a2c16",
+  "agent": "codex",
+  "model": "gpt-5.6",
+  "prompt_version": "project-research-2.0",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-28T19:38:00Z",
+  "completed_at": "2026-07-28T19:58:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/PilotDeckAgentLabs/PilotDeck",
+    "https://github.com/PilotDeckAgentLabs/PilotDeck/blob/2ee2fb4ce76525df7943ca4bfe06081b11f2a651/README.md"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  }
+}

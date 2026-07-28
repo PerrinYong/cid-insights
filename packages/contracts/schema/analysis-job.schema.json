@@ -113,7 +113,8 @@
         "status_changed",
         "primary_url_changed",
         "link_unreachable",
-        "manual_review"
+        "manual_review",
+        "historical_backfill"
       ],
       "title": "Reason",
       "type": "string"

@@ -1,7 +1,8 @@
 # 每日内容生产运行手册
 
-> 状态：prepare、确定性审核、晋级、聚合与前端数据发布可运行；正式 Scheduled
-> task 尚未创建。
+> 状态：prepare、确定性审核、恢复、晋级、聚合与前端数据发布可运行；正式
+> Scheduled task 使用 `automation/prompts/daily-production-cycle.md`。本地任务
+> `cid-insights` 已启用，每天 01:00（Asia/Shanghai）执行。
 
 ## 1. 运行边界
 
@@ -35,8 +36,10 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 - 默认沙箱允许读取项目、访问必要的公开网页并写入工作区；
 - 在正式启用前先手动测试提示词，并检查最初几次运行。
 
-建议创建“独立 scheduled task”，而不是依赖长期聊天上下文。提示词使用
-`automation/prompts/daily-project-research.md`，项目选择当前仓库，初期使用隔离 worktree。
+使用“独立 scheduled task”，而不是依赖长期聊天上下文。完整生命周期提示词使用
+`automation/prompts/daily-production-cycle.md`；单项目研究约束仍由
+`config/prompts/project-research-v2.md` 定义。任务选择当前本地仓库，以便在多次运行间
+保留 `data/current` 和未完成运行；开始前必须检查工作树，避免覆盖维护者修改。
 
 参考：[OpenAI Scheduled tasks](https://learn.chatgpt.com/docs/automations.md)。
 
@@ -46,24 +49,41 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 $env:PYTHONPATH = "apps/pipeline/src"
 
 python -m cid_insights export-schemas
+python -m cid_insights bootstrap-baseline
 python -m cid_insights scaffold-run --run-id 2026-07-29
+python -m cid_insights prepare-backfill `
+  --run-id backfill-2026-07-29-01 `
+  --limit 5
 python -m cid_insights prepare-run `
   --run-id 2026-07-29 `
   --sources config/sources/sources.json `
   --baseline data/current/source-snapshot.json
 python -m cid_insights process-run `
   --run-directory data/runs/2026-07-29
+python -m cid_insights resume-review `
+  --run-directory data/runs/2026-07-29 `
+  --job-id <job-id> `
+  --note "<what was reviewed and changed>"
 python -m cid_insights publish-run `
   --run-directory data/runs/2026-07-29
 python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
 ```
 
+首次接入现有上游时，维护者显式运行一次 `bootstrap-baseline`，建立增量比较起点而不产生
+数千个全历史 Agent 任务。已有基线时该命令幂等返回；只有明确接受跳过尚未处理变化时才
+允许使用 `--force`。定时任务发现基线缺失必须停止，不得自行初始化。
+
 `scaffold-run` 只建立幂等目录和初始状态，不伪造来源变化或 Agent 结果。
+`prepare-backfill` 只从当前基线中选择尚无正式分析且未被其他运行排队的项目；
+默认最近优先且限制为 5 条，避免历史回填挤占每日新增研究。
 `prepare-run` 固定上游 revision、保存原始文件、解析来源记录、输出质量问题与变化
 事件，并创建幂等 Analysis Job。首次建立基线时省略 `--baseline`。
 Agent 只写入任务输出目录；`process-run` 由程序执行跨文件关系、证据来源、
 taxonomy、置信度与复核阈值检查，并将任务独立路由到 approved、review required、
 rejected 或 pending。一个任务失败不会阻断其他已完成任务。
+处于 `partial` 的运行可以在下次任务中继续处理；累计完成数量不会因重试被清零。
+复核人员修改 review queue 中的输出后，必须执行 `resume-review` 并记录理由；任务会
+返回 pending，再经过完整确定性校验。该命令不会提供绕过 taxonomy 或证据门禁的批准。
 `publish-run` 晋级 approved 产物，构建不可变 serving，发布浏览器所需数据，并在
 所有发布步骤成功后原子推进 `data/current/source-snapshot.json`。重复执行已完成
 的运行会返回同一发布摘要。存在 pending、rejected 或 review-required 任务时不会

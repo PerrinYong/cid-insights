@@ -60,6 +60,7 @@ class AnalysisJob(ContractModel):
         "primary_url_changed",
         "link_unreachable",
         "manual_review",
+        "historical_backfill",
     ]
     source_record: SourceRecordInput
     research_targets: list[

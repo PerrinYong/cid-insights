@@ -60,6 +60,29 @@ def analysis_input_fingerprint(source_record: SourceRecordInput) -> str:
     return hashlib.sha256(serialized.encode()).hexdigest()
 
 
+def create_analysis_job_for_record(
+    *,
+    run_id: str,
+    run_directory: Path,
+    taxonomy_version: str,
+    record: SourceRecord,
+    reason: str,
+) -> AnalysisJob:
+    job_id = f"{run_id}-{record.project_id}-{reason}"
+    job_source_record = source_record_input(record)
+    return AnalysisJob(
+        job_id=job_id,
+        run_id=run_id,
+        project_id=record.project_id,
+        source_fingerprint=analysis_input_fingerprint(job_source_record),
+        reason=reason,
+        source_record=job_source_record,
+        research_targets=_research_targets(record),
+        taxonomy_version=taxonomy_version,
+        output_directory=(run_directory / "jobs" / "pending" / job_id / "output").as_posix(),
+    )
+
+
 def create_analysis_jobs(
     *,
     run_id: str,
@@ -75,30 +98,19 @@ def create_analysis_jobs(
             triggering_changes_by_project.setdefault(change.project_id, []).append(change)
 
     jobs: list[AnalysisJob] = []
-    for project_id, changes in sorted(triggering_changes_by_project.items()):
+    for _project_id, changes in sorted(triggering_changes_by_project.items()):
         selected_change = min(
             changes,
             key=lambda change: ANALYSIS_REASON_PRIORITY[change.kind],
         )
         record = records_by_id[selected_change.current_source_record_id]
-        job_source_record = source_record_input(record)
         jobs.append(
-            AnalysisJob(
-                job_id=f"{run_id}-{project_id}-{selected_change.kind.value}",
+            create_analysis_job_for_record(
                 run_id=run_id,
-                project_id=project_id,
-                source_fingerprint=analysis_input_fingerprint(job_source_record),
-                reason=selected_change.kind.value,
-                source_record=job_source_record,
-                research_targets=_research_targets(record),
+                run_directory=run_directory,
                 taxonomy_version=taxonomy_version,
-                output_directory=(
-                    run_directory
-                    / "jobs"
-                    / "pending"
-                    / f"{run_id}-{project_id}-{selected_change.kind.value}"
-                    / "output"
-                ).as_posix(),
+                record=record,
+                reason=selected_change.kind.value,
             )
         )
     return jobs

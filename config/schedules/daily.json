@@ -1,6 +1,8 @@
 {
   "version": "1.0",
   "timezone": "Asia/Shanghai",
+  "automation_prompt": "automation/prompts/daily-production-cycle.md",
+  "maximum_research_jobs_per_run": 5,
   "cadence": [
     {
       "at": "01:00",

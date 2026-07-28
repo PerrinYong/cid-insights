@@ -1,0 +1,83 @@
+# Scheduled task: CID Insights daily production cycle
+
+在当前 CID Insights 本地 Git 项目中执行一次无人值守日常生产循环。严格遵守
+`automation/runbooks/daily-cycle.md`、`config/prompts/project-research-v2.md` 和
+公共 JSON Schema。
+
+## 1. 安全预检
+
+1. 确认当前目录是本项目，读取 `git status --short`。
+2. 如果存在本任务开始前遗留的已跟踪未提交修改，立即停止并报告；不得覆盖用户工作。
+3. 设置 `PYTHONPATH=apps/pipeline/src`。
+4. 必须存在且能够解析 `data/current/source-snapshot.json`。如果缺失，停止并提示维护者
+   手动运行 `python -m cid_insights bootstrap-baseline`；定时任务不得自行跳过历史变化。
+5. 不读取、输出或提交凭据；只访问公开项目资料。
+
+## 2. 选择或准备运行
+
+1. 在 `data/runs/*/run-state.json` 中查找最新的未完成运行。
+2. `review_pending` 或包含失败任务的运行需要人工处理：报告具体目录后停止，不猜测批准。
+3. `prepared`、`researching`、`validating` 或 `partial` 运行应从现有状态恢复，不创建重复运行。
+4. 没有未完成运行时，以本地日期 `YYYY-MM-DD` 为 `run_id` 执行：
+
+   ```powershell
+   python -m cid_insights prepare-run `
+     --run-id <run_id> `
+     --sources config/sources/sources.json `
+     --baseline data/current/source-snapshot.json
+   ```
+
+5. 即使本次没有 Analysis Job，也必须继续执行确定性处理和发布，使来源 revision 与运行状态
+   正常推进。
+
+## 3. 研究任务
+
+每次最多处理 5 个 `jobs/pending/*/analysis-job.json`，其余任务留待下次从同一运行恢复。
+
+对每个任务：
+
+1. 只研究该任务指定项目，优先阅读上游原文、官网、官方 GitHub README 和官方文档。
+2. 按 `config/prompts/project-research-v2.md` 生成：
+   `project-analysis.json`、`project-brief.md`、`evidence.json`、`agent-run.json`。
+3. 只写入 Analysis Job 的 `output_directory`。
+4. `agent-run.json.source_fingerprint` 必须逐字复制 Analysis Job 中的值。
+5. 每项事实绑定实际访问的证据；推断和未知信息明确标记。
+6. 运行：
+
+   ```powershell
+   python -m cid_insights validate-bundle --directory <output_directory>
+   ```
+
+7. 一个项目失败不得删除其他项目产物，也不得编造内容补齐。
+
+## 4. 确定性审核与发布
+
+研究阶段结束后始终执行：
+
+```powershell
+python -m cid_insights process-run --run-directory data/runs/<run_id>
+```
+
+重新读取 `run-state.json`：
+
+- `partial` 且只有 pending：本次成功结束，报告剩余数量，下次继续；
+- `review_pending` 或存在 rejected：停止发布，报告准确目录；
+- `aggregating`：执行
+  `python -m cid_insights publish-run --run-directory data/runs/<run_id>`；
+- 其他异常状态：停止并报告，不手工篡改状态。
+
+发布后验证：
+
+1. `publication-summary.json` 存在；
+2. `apps/web/public/data/current.json` 指向的 manifest 及所有 SHA-256、字节数一致；
+3. `python -m pytest -q` 通过；
+4. `git diff --check` 通过。
+
+## 5. Git 边界与报告
+
+- 不修改源码、taxonomy、质量策略、Prompt 或历史分析来“让本次任务通过”。
+- 不提交 `data/runs`、`data/current`、`data/serving`、缓存、依赖或构建产物。
+- 若发布产生了新的正式 Analysis Artifact 或前端 serving 数据，提交这些确定性产物并推送
+  当前分支；若没有已跟踪变化，不创建空提交。
+- 提交信息使用：`data: publish CID Insights daily update YYYY-MM-DD`。
+- 最终报告来源 revision、变化数、完成/待处理/复核/失败数、发布数据版本、测试结果和提交。

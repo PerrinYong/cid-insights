@@ -4,7 +4,12 @@ import subprocess
 from pathlib import Path
 
 from cid_insights.contracts.source import PreparedRunSummary
-from cid_insights.workflows.daily import prepare_daily_run
+from cid_insights.workflows.daily import (
+    BackfillRunSummary,
+    bootstrap_source_baseline,
+    prepare_backfill_run,
+    prepare_daily_run,
+)
 
 FIXTURE_ROOT = Path("tests/fixtures/upstream-sample")
 
@@ -143,3 +148,102 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
 
     assert changed.analysis_job_count == 1
     assert {change["kind"] for change in change_set["changes"]} == {"material_description_changed"}
+
+
+def test_bootstrap_baseline_is_idempotent_and_requires_force_to_replace(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+
+    assert (
+        bootstrap_source_baseline(
+            baseline_path=baseline_path,
+            source_manifest_path=manifest_path,
+            local_repository=repository,
+        )
+        == baseline_path
+    )
+    initial = json.loads(baseline_path.read_text(encoding="utf-8"))
+
+    readme_path = repository / "README.md"
+    readme_path.write_text(
+        readme_path.read_text(encoding="utf-8").replace(
+            "本地文件处理工具",
+            "本地批量文件处理工具",
+        ),
+        encoding="utf-8",
+    )
+    _git(repository, "add", "README.md")
+    _git(repository, "commit", "-m", "change after baseline")
+
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    assert json.loads(baseline_path.read_text(encoding="utf-8")) == initial
+
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+        force=True,
+    )
+    replacement = json.loads(baseline_path.read_text(encoding="utf-8"))
+    assert replacement["source_revision"] != initial["source_revision"]
+
+
+def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    analyzed_project_id = baseline["records"][0]["project_id"]
+    analysis_root = tmp_path / "analysis-artifacts"
+    (analysis_root / analyzed_project_id / "analysis-existing").mkdir(parents=True)
+    runs_root = tmp_path / "runs"
+
+    first_summary_path = prepare_backfill_run(
+        runs_root=runs_root,
+        run_id="backfill-1",
+        baseline_path=baseline_path,
+        analysis_root=analysis_root,
+        taxonomy_version="2026.1",
+        limit=2,
+    )
+    first_summary = BackfillRunSummary.model_validate_json(
+        first_summary_path.read_text(encoding="utf-8")
+    )
+    first_project_ids = {
+        json.loads(job_path.read_text(encoding="utf-8"))["project_id"]
+        for job_path in (runs_root / "backfill-1" / "jobs" / "pending").glob("*/analysis-job.json")
+    }
+
+    second_summary_path = prepare_backfill_run(
+        runs_root=runs_root,
+        run_id="backfill-2",
+        baseline_path=baseline_path,
+        analysis_root=analysis_root,
+        taxonomy_version="2026.1",
+        limit=2,
+    )
+    second_summary = BackfillRunSummary.model_validate_json(
+        second_summary_path.read_text(encoding="utf-8")
+    )
+    second_project_ids = {
+        json.loads(job_path.read_text(encoding="utf-8"))["project_id"]
+        for job_path in (runs_root / "backfill-2" / "jobs" / "pending").glob("*/analysis-job.json")
+    }
+
+    assert first_summary.analysis_job_count == 2
+    assert analyzed_project_id not in first_project_ids
+    assert second_summary.analysis_job_count == 2
+    assert first_project_ids.isdisjoint(second_project_ids)
+    assert second_summary.skipped_queued_count == 2

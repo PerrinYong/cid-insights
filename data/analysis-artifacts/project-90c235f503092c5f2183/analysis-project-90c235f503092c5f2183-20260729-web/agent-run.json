@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-01-project-90c235f503092c5f2183-historical_backfill",
+  "project_id": "project-90c235f503092c5f2183",
+  "source_fingerprint": "4cd4ddb9cd09d9e04a878e37a7d2c8a58c48d4ba328e7058cf382ec2b974d3ed",
+  "agent": "codex",
+  "model": "gpt-5.6",
+  "prompt_version": "project-research-2.0",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-28T19:36:00Z",
+  "completed_at": "2026-07-28T19:46:00Z",
+  "status": "success",
+  "sources_visited": ["https://intro3d.com/zh"],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  }
+}

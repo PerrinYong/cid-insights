@@ -1,19 +1,22 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+import tempfile
+from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
 
 from pydantic import Field
 
-from cid_insights.analysis_jobs import create_analysis_jobs
+from cid_insights.analysis_jobs import create_analysis_job_for_record, create_analysis_jobs
 from cid_insights.changes import detect_project_changes
+from cid_insights.contracts.analysis import AnalysisJob
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.source import (
     IssueSeverity,
     ParsedSourceSnapshot,
     PreparedRunSummary,
+    SourceRecord,
 )
 from cid_insights.source_markdown import parse_upstream_snapshot
 from cid_insights.upstream import capture_upstream_snapshot, load_source_manifest
@@ -86,6 +89,18 @@ class DailyRunState(ContractModel):
         )
 
 
+class BackfillRunSummary(ContractModel):
+    schema_version: str = "1.0"
+    run_id: str
+    source_snapshot_id: str
+    source_revision: str
+    selected_project_count: int = Field(ge=0)
+    remaining_unanalyzed_count: int = Field(ge=0)
+    skipped_queued_count: int = Field(ge=0)
+    analysis_job_count: int = Field(ge=0)
+    parsed_snapshot_path: str
+
+
 def create_daily_run_workspace(runs_root: Path, run_id: str) -> Path:
     run_directory = runs_root / run_id
     for relative_directory in (
@@ -130,6 +145,156 @@ def _load_baseline(path: Path | None) -> ParsedSourceSnapshot | None:
     if path is None:
         return None
     return ParsedSourceSnapshot.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def bootstrap_source_baseline(
+    *,
+    baseline_path: Path,
+    source_manifest_path: Path,
+    repository_url: str | None = None,
+    local_repository: Path | None = None,
+    force: bool = False,
+) -> Path:
+    """Initialize incremental state without creating a full-history Agent backlog."""
+    if baseline_path.is_file() and not force:
+        ParsedSourceSnapshot.model_validate_json(baseline_path.read_text(encoding="utf-8"))
+        return baseline_path
+    if baseline_path.exists() and not baseline_path.is_file():
+        raise ValueError(f"baseline path is not a file: {baseline_path}")
+
+    source_manifest = load_source_manifest(source_manifest_path)
+    with tempfile.TemporaryDirectory(prefix="cid-insights-baseline-") as temporary_root:
+        snapshots_root = Path(temporary_root) / "source-snapshots"
+        source_snapshot = capture_upstream_snapshot(
+            manifest=source_manifest,
+            snapshots_root=snapshots_root,
+            repository_url=repository_url,
+            local_repository=local_repository,
+        )
+        parsed_snapshot = parse_upstream_snapshot(
+            snapshot=source_snapshot,
+            snapshots_root=snapshots_root,
+        )
+
+    baseline_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = baseline_path.with_name(f".{baseline_path.name}.tmp")
+    _write_contract(temporary_path, parsed_snapshot)
+    temporary_path.replace(baseline_path)
+    return baseline_path
+
+
+def _queued_project_ids(runs_root: Path, current_run_id: str) -> set[str]:
+    queued_project_ids: set[str] = set()
+    for job_path in runs_root.glob("*/**/analysis-job.json"):
+        relative_job_path = job_path.relative_to(runs_root)
+        if relative_job_path.parts[0] == current_run_id:
+            continue
+        try:
+            job = AnalysisJob.model_validate_json(job_path.read_text(encoding="utf-8"))
+        except (ValueError, OSError):
+            continue
+        queued_project_ids.add(job.project_id)
+    return queued_project_ids
+
+
+def _representative_record(records: list[SourceRecord]) -> SourceRecord:
+    return min(
+        records,
+        key=lambda record: (
+            record.archived_source,
+            not bool(record.project_description),
+            -(record.collected_on.toordinal() if record.collected_on else 0),
+            record.source_path,
+            record.line_start,
+        ),
+    )
+
+
+def prepare_backfill_run(
+    *,
+    runs_root: Path,
+    run_id: str,
+    baseline_path: Path,
+    analysis_root: Path,
+    taxonomy_version: str,
+    limit: int,
+) -> Path:
+    """Create a bounded, recent-first queue for projects without an analysis asset."""
+    if limit < 1:
+        raise ValueError("backfill limit must be at least 1")
+    run_directory = create_daily_run_workspace(runs_root, run_id)
+    summary_path = run_directory / "backfill-summary.json"
+    if summary_path.is_file():
+        return summary_path
+
+    baseline = _load_baseline(baseline_path)
+    if baseline is None:
+        raise ValueError("backfill requires an initialized source baseline")
+    analyzed_project_ids = {
+        project_directory.name
+        for project_directory in analysis_root.glob("project-*")
+        if project_directory.is_dir()
+    }
+    queued_project_ids = _queued_project_ids(runs_root, run_id)
+    records_by_project: dict[str, list[SourceRecord]] = {}
+    for record in baseline.records:
+        records_by_project.setdefault(record.project_id, []).append(record)
+    representatives = [
+        _representative_record(project_records)
+        for project_id, project_records in records_by_project.items()
+        if project_id not in analyzed_project_ids
+    ]
+    eligible_records = [
+        record for record in representatives if record.project_id not in queued_project_ids
+    ]
+    eligible_records.sort(
+        key=lambda record: (
+            record.collected_on or date.min,
+            record.project_id,
+        ),
+        reverse=True,
+    )
+    selected_records = eligible_records[:limit]
+    jobs = [
+        create_analysis_job_for_record(
+            run_id=run_id,
+            run_directory=run_directory,
+            taxonomy_version=taxonomy_version,
+            record=record,
+            reason="historical_backfill",
+        )
+        for record in selected_records
+    ]
+    parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
+    _write_contract(parsed_snapshot_path, baseline)
+    for job in jobs:
+        job_directory = run_directory / "jobs" / "pending" / job.job_id
+        _write_contract(job_directory / "analysis-job.json", job)
+        (job_directory / "output").mkdir(parents=True, exist_ok=True)
+
+    summary = BackfillRunSummary(
+        run_id=run_id,
+        source_snapshot_id=baseline.source_snapshot_id,
+        source_revision=baseline.source_revision,
+        selected_project_count=len(selected_records),
+        remaining_unanalyzed_count=max(0, len(representatives) - len(selected_records)),
+        skipped_queued_count=len(representatives) - len(eligible_records),
+        analysis_job_count=len(jobs),
+        parsed_snapshot_path=parsed_snapshot_path.as_posix(),
+    )
+    _write_contract(summary_path, summary)
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    run_state.transition(
+        DailyPhase.PREPARED,
+        (
+            f"Queued {len(jobs)} bounded historical analyses; "
+            f"{summary.remaining_unanalyzed_count} remain unqueued."
+        ),
+    )
+    run_state.job_counts["pending"] = len(jobs)
+    _write_contract(state_path, run_state)
+    return summary_path
 
 
 def prepare_daily_run(

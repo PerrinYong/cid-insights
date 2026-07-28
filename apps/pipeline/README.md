@@ -9,9 +9,16 @@ JSON Schema 导出。Codex / ChatGPT 负责研究任务；DuckDB / Parquet 持�
 ```bash
 $env:PYTHONPATH = "apps/pipeline/src"
 python -m cid_insights export-schemas
+python -m cid_insights bootstrap-baseline
 python -m cid_insights scaffold-run --run-id local-demo
+python -m cid_insights prepare-backfill --run-id backfill-local --limit 5
 python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
 python -m cid_insights prepare-run --run-id local-demo
 python -m cid_insights process-run --run-directory data/runs/local-demo
+python -m cid_insights resume-review --run-directory data/runs/local-demo --job-id <job-id> --note "<review decision>"
 python -m cid_insights publish-run --run-directory data/runs/local-demo
 ```
+
+`bootstrap-baseline` 只初始化增量比较起点；`prepare-backfill` 从尚无正式分析的项目中
+按最近收录时间生成有界队列。`resume-review` 保留人工复核理由，再把已编辑任务送回
+同一套 Schema、证据、taxonomy 和置信度校验。

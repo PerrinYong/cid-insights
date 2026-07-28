@@ -12,9 +12,14 @@ from cid_insights.contracts.files import (
 )
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
-from cid_insights.workflows.daily import create_daily_run_workspace, prepare_daily_run
+from cid_insights.workflows.daily import (
+    bootstrap_source_baseline,
+    create_daily_run_workspace,
+    prepare_backfill_run,
+    prepare_daily_run,
+)
 from cid_insights.workflows.publication import publish_daily_run
-from cid_insights.workflows.review import process_analysis_outputs
+from cid_insights.workflows.review import process_analysis_outputs, resume_review_job
 
 
 def _format_validation_error(error: ValidationError | ValueError) -> str:
@@ -61,6 +66,47 @@ def build_parser() -> argparse.ArgumentParser:
     prepare.add_argument("--repository-url")
     prepare.add_argument("--local-repository", type=Path)
 
+    bootstrap = subparsers.add_parser(
+        "bootstrap-baseline",
+        help="Initialize incremental source state without creating full-history Agent jobs",
+    )
+    bootstrap.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    bootstrap.add_argument(
+        "--sources",
+        type=Path,
+        default=Path("config/sources/sources.json"),
+    )
+    bootstrap.add_argument("--repository-url")
+    bootstrap.add_argument("--local-repository", type=Path)
+    bootstrap.add_argument(
+        "--force",
+        action="store_true",
+        help="Replace an existing baseline; may intentionally skip unprocessed changes",
+    )
+
+    backfill = subparsers.add_parser(
+        "prepare-backfill",
+        help="Create a bounded recent-first queue for projects without analysis assets",
+    )
+    backfill.add_argument("--run-id", required=True)
+    backfill.add_argument("--root", type=Path, default=Path("data/runs"))
+    backfill.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    backfill.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    backfill.add_argument("--taxonomy-version", default="2026.1")
+    backfill.add_argument("--limit", type=int, default=5)
+
     validate = subparsers.add_parser(
         "validate-bundle",
         help="Validate one Agent analysis output bundle",
@@ -82,6 +128,14 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/taxonomy/2026.1.json"),
     )
+
+    resume_review = subparsers.add_parser(
+        "resume-review",
+        help="Return one manually reviewed job to deterministic validation",
+    )
+    resume_review.add_argument("--run-directory", type=Path, required=True)
+    resume_review.add_argument("--job-id", required=True)
+    resume_review.add_argument("--note", required=True)
 
     serving = subparsers.add_parser(
         "build-serving",
@@ -189,6 +243,47 @@ def main() -> None:
         print(summary_path)
         return
 
+    if args.command == "bootstrap-baseline":
+        try:
+            baseline_path = bootstrap_source_baseline(
+                baseline_path=args.output,
+                source_manifest_path=args.sources,
+                repository_url=args.repository_url,
+                local_repository=args.local_repository,
+                force=args.force,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(baseline_path)
+        return
+
+    if args.command == "prepare-backfill":
+        try:
+            summary_path = prepare_backfill_run(
+                runs_root=args.root,
+                run_id=args.run_id,
+                baseline_path=args.baseline,
+                analysis_root=args.analysis_root,
+                taxonomy_version=args.taxonomy_version,
+                limit=args.limit,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
     if args.command == "validate-bundle":
         try:
             bundle = load_analysis_bundle(args.directory)
@@ -215,6 +310,19 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(summary_path)
+        return
+
+    if args.command == "resume-review":
+        try:
+            resumed_directory = resume_review_job(
+                run_directory=args.run_directory,
+                job_id=args.job_id,
+                reviewer_note=args.note,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(resumed_directory)
         return
 
     if args.command == "build-serving":

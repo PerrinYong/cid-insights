@@ -19,7 +19,7 @@ from cid_insights.quality import (
     load_taxonomy,
     validate_analysis_job_output,
 )
-from cid_insights.workflows.daily import DailyPhase, DailyRunState
+from cid_insights.workflows.daily import DailyPhase, DailyPhaseEvent, DailyRunState
 
 
 def _write_json(path: Path, value: dict) -> None:
@@ -36,6 +36,68 @@ def _move_job(job_directory: Path, destination_root: Path) -> Path:
         raise FileExistsError(f"job destination already exists: {destination}")
     destination_root.mkdir(parents=True, exist_ok=True)
     return Path(shutil.move(str(job_directory), str(destination)))
+
+
+def resume_review_job(
+    *,
+    run_directory: Path,
+    job_id: str,
+    reviewer_note: str,
+) -> Path:
+    """Return one manually edited review item to deterministic validation."""
+    if not job_id or Path(job_id).name != job_id:
+        raise ValueError("job_id must be a single directory name")
+    if not reviewer_note.strip():
+        raise ValueError("reviewer_note must explain the review resolution")
+
+    review_directory = run_directory / "review-queue" / job_id
+    if not review_directory.is_dir():
+        raise FileNotFoundError(f"review job does not exist: {review_directory}")
+    pending_root = run_directory / "jobs" / "pending"
+    state_path = run_directory / "run-state.json"
+    run_state = None
+    if state_path.is_file():
+        run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+        if run_state.phase not in {DailyPhase.REVIEW_PENDING, DailyPhase.PARTIAL}:
+            raise ValueError(
+                "review jobs can only be resumed while the run is review_pending or partial: "
+                f"{run_state.phase.value}"
+            )
+    resolution_path = review_directory / "review-resolution.json"
+    _write_json(
+        resolution_path,
+        {
+            "schema_version": "1.0",
+            "job_id": job_id,
+            "resolution": "requeue_after_review",
+            "reviewer_note": reviewer_note.strip(),
+            "resolved_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+    resumed_directory = _move_job(review_directory, pending_root)
+
+    if run_state is not None:
+        if run_state.phase is DailyPhase.REVIEW_PENDING:
+            run_state.transition(
+                DailyPhase.PARTIAL,
+                f"{job_id} was manually reviewed and returned for deterministic validation.",
+            )
+        else:
+            run_state.events.append(
+                DailyPhaseEvent(
+                    phase=DailyPhase.PARTIAL,
+                    at=datetime.now(timezone.utc),
+                    summary=(
+                        f"{job_id} was manually reviewed and returned for deterministic validation."
+                    ),
+                )
+            )
+        run_state.job_counts["pending"] = len(list(pending_root.iterdir()))
+        run_state.job_counts["review_required"] = len(
+            list((run_directory / "review-queue").iterdir())
+        )
+        _write_json(state_path, run_state.model_dump(mode="json"))
+    return resumed_directory
 
 
 def _publish_validated_bundle(
@@ -95,10 +157,12 @@ def _update_run_state(
             DailyPhase.RESEARCHING,
             "Agent outputs are available for deterministic validation.",
         )
+    if run_state.phase in {DailyPhase.RESEARCHING, DailyPhase.PARTIAL}:
         run_state.transition(
             DailyPhase.VALIDATING,
             "Completed structural, evidence, taxonomy, and confidence checks.",
         )
+    if run_state.phase is DailyPhase.VALIDATING:
         if review_required_count:
             run_state.transition(
                 DailyPhase.REVIEW_PENDING,
@@ -126,10 +190,6 @@ def process_analysis_outputs(
     policy = load_quality_policy(quality_policy_path)
     taxonomy = load_taxonomy(taxonomy_path)
     pending_root = run_directory / "jobs" / "pending"
-    approved_count = 0
-    review_required_count = 0
-    rejected_count = 0
-    pending_count = 0
 
     for job_directory in sorted(path for path in pending_root.iterdir() if path.is_dir()):
         job_path = job_directory / "analysis-job.json"
@@ -137,7 +197,6 @@ def process_analysis_outputs(
         if not all(
             (output_directory / filename).is_file() for filename in ANALYSIS_BUNDLE_FILENAMES
         ):
-            pending_count += 1
             continue
 
         try:
@@ -161,13 +220,10 @@ def process_analysis_outputs(
                     validated_root=run_directory / "validated",
                 )
                 _move_job(job_directory, run_directory / "jobs" / "completed")
-                approved_count += 1
             elif decision.disposition is ReviewDisposition.REVIEW_REQUIRED:
                 _move_job(job_directory, run_directory / "review-queue")
-                review_required_count += 1
             else:
                 _move_job(job_directory, run_directory / "jobs" / "failed")
-                rejected_count += 1
         except (
             ValidationError,
             ValueError,
@@ -185,8 +241,11 @@ def process_analysis_outputs(
                 },
             )
             _move_job(job_directory, run_directory / "jobs" / "failed")
-            rejected_count += 1
 
+    approved_count = len(list((run_directory / "jobs" / "completed").iterdir()))
+    review_required_count = len(list((run_directory / "review-queue").iterdir()))
+    rejected_count = len(list((run_directory / "jobs" / "failed").iterdir()))
+    pending_count = len(list(pending_root.iterdir()))
     summary = AnalysisProcessingSummary(
         run_id=run_directory.name,
         processed_at=datetime.now(timezone.utc),

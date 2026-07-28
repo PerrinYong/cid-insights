@@ -10,7 +10,7 @@ from cid_insights.quality import (
     load_taxonomy,
     validate_analysis_job_output,
 )
-from cid_insights.workflows.daily import create_daily_run_workspace
+from cid_insights.workflows.daily import DailyPhase, DailyRunState, create_daily_run_workspace
 from cid_insights.workflows.review import process_analysis_outputs
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
@@ -159,3 +159,33 @@ def test_uncontrolled_semantic_tags_cannot_silently_enter_metrics(
         check.check_id == "primary_jtbd_is_controlled" and check.status.value == "failed"
         for check in decision.checks
     )
+
+
+def test_partial_run_resumes_validation_and_preserves_cumulative_counts(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "resume-run")
+    completed_directory = run_directory / "jobs" / "completed" / "previously-approved"
+    completed_directory.mkdir(parents=True)
+    _create_job(run_directory=run_directory, job_id="newly-approved")
+    state_path = run_directory / "run-state.json"
+    state = DailyRunState(run_id="resume-run", phase=DailyPhase.PARTIAL)
+    state_path.write_text(
+        json.dumps(state.model_dump(mode="json"), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    summary_path = process_analysis_outputs(
+        run_directory=run_directory,
+        quality_policy_path=QUALITY_POLICY,
+        taxonomy_path=TAXONOMY,
+    )
+    summary = AnalysisProcessingSummary.model_validate_json(
+        summary_path.read_text(encoding="utf-8")
+    )
+    resumed_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+
+    assert summary.approved_count == 2
+    assert summary.pending_count == 0
+    assert resumed_state.job_counts["approved"] == 2
+    assert resumed_state.phase is DailyPhase.AGGREGATING
