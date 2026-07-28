@@ -83,6 +83,7 @@ class ProjectListItem(ContractModel):
     primary_domain: str | None = None
     primary_jtbd: str | None = None
     user_tags: list[str] = Field(default_factory=list)
+    usage_contexts: list[str] = Field(default_factory=list)
     product_forms: list[str] = Field(default_factory=list)
     ai_role: str | None = None
     delivery_modes: list[str] = Field(default_factory=list)

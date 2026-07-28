@@ -53,6 +53,7 @@ export interface ServingProject {
   primary_domain?: string | null
   primary_jtbd?: string | null
   user_tags: string[]
+  usage_contexts: string[]
   product_forms: string[]
   ai_role?: string | null
   delivery_modes: string[]

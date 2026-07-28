@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { ServingProject } from '@/data/serving'
 import {
   filterProjects,
+  matchingUsageContexts,
   sortProjects,
   type ProjectFilters,
 } from './project-explorer'
@@ -24,6 +25,7 @@ function project(
     primary_domain: 'productivity',
     primary_jtbd: 'manage_tasks',
     user_tags: ['general_users'],
+    usage_contexts: ['during_workday'],
     product_forms: ['web'],
     ai_role: 'none',
     delivery_modes: ['cloud'],
@@ -74,6 +76,26 @@ describe('project explorer', () => {
         technology: 'tauri',
       }).map((item) => item.project_name),
     ).toEqual(['Local tool'])
+  })
+
+  it('searches descriptive usage contexts without treating them as controlled filters', () => {
+    const projects = [
+      project('Birthday gift', {
+        usage_contexts: ['为家人制作生日礼物'],
+      }),
+      project('Task manager'),
+    ]
+
+    expect(
+      filterProjects(projects, {
+        ...defaultFilters,
+        search: '生日礼物',
+      }).map((item) => item.project_name),
+    ).toEqual(['Birthday gift'])
+    expect(matchingUsageContexts(projects[0]!, '生日礼物')).toEqual([
+      '为家人制作生日礼物',
+    ])
+    expect(matchingUsageContexts(projects[0]!, 'Birthday gift')).toEqual([])
   })
 
   it('sorts collection dates deterministically and keeps unknown dates last', () => {

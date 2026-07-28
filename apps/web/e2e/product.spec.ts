@@ -52,7 +52,7 @@ test('chart data is available without hover and exports the published values', a
 
 test('project search reaches approved analysis details', async ({ page }) => {
   await page.goto('/projects')
-  const search = page.getByPlaceholder('搜索项目、开发者、说明或标签…')
+  const search = page.getByRole('searchbox', { name: '搜索项目' })
 
   const accessibleSearchLabel = page.getByText('搜索项目', { exact: true })
   const labelBox = await accessibleSearchLabel.boundingBox()
@@ -99,6 +99,25 @@ test('project combination filters are URL-addressable and deterministic', async 
   expect(csv).toContain('OpenTypeless')
   expect(csv).toContain('whisper-input')
   expect(csv).not.toContain('Fin-Agent')
+})
+
+test('project search reveals descriptive usage-context matches', async ({ page }) => {
+  await page.goto('/projects?q=生日礼物')
+
+  await expect(page.getByRole('searchbox', { name: '搜索项目' })).toHaveValue('生日礼物')
+  await expect(page.locator('.explorer__summary')).toContainText('找到 1 个项目')
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  await expect(page.locator('tbody tr')).toContainText('CelebrateYou')
+  await expect(page.locator('tbody tr')).toContainText('场景：为伴侣、父母、孩子或朋友制作生日礼物')
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出筛选结果 CSV' }).click()
+  const download = await downloadPromise
+  const downloadedPath = await download.path()
+  expect(downloadedPath).not.toBeNull()
+  const csv = await readFile(downloadedPath!, 'utf8')
+  expect(csv).toContain('使用场景')
+  expect(csv).toContain('为伴侣、父母、孩子或朋友制作生日礼物')
 })
 
 test('advanced project filters and sorting remain URL-addressable', async ({ page }) => {

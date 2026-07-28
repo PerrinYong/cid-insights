@@ -50,7 +50,7 @@ from cid_insights.identity_review import (
 from cid_insights.link_health import link_health_snapshot_matches_source
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "2.1"
+SERVING_GENERATOR_VERSION = "2.2"
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -261,6 +261,7 @@ def _project_list_item(project: CanonicalProject) -> ProjectListItem:
         primary_domain=analysis.taxonomy.primary_domain if analysis is not None else None,
         primary_jtbd=analysis.taxonomy.primary_jtbd if analysis is not None else None,
         user_tags=analysis.taxonomy.user_tags if analysis is not None else [],
+        usage_contexts=(analysis.problem_model.usage_contexts if analysis is not None else []),
         product_forms=(analysis.product_model.product_forms if analysis is not None else []),
         ai_role=analysis.product_model.ai_role.value if analysis is not None else None,
         delivery_modes=analysis.product_model.delivery_mode if analysis is not None else [],

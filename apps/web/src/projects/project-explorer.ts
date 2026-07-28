@@ -30,6 +30,7 @@ function searchableProjectText(project: ServingProject): string {
     project.primary_domain,
     project.primary_jtbd,
     ...project.user_tags,
+    ...project.usage_contexts,
     ...project.product_forms,
     ...project.capability_tags,
     ...project.delivery_modes,
@@ -61,6 +62,19 @@ export function filterProjects(
       (!filters.technology || project.technology_tags.includes(filters.technology))
     )
   })
+}
+
+export function matchingUsageContexts(
+  project: ServingProject,
+  search: string,
+): string[] {
+  const normalizedSearch = search.trim().toLocaleLowerCase('zh-CN')
+  if (!normalizedSearch) return []
+  return project.usage_contexts
+    .filter((context) =>
+      context.toLocaleLowerCase('zh-CN').includes(normalizedSearch),
+    )
+    .slice(0, 2)
 }
 
 function compareProjectName(left: ServingProject, right: ServingProject): number {

@@ -237,6 +237,13 @@
           "title": "User Tags",
           "type": "array"
         },
+        "usage_contexts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Usage Contexts",
+          "type": "array"
+        },
         "product_forms": {
           "items": {
             "type": "string"

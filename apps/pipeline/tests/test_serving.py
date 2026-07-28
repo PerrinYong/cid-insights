@@ -276,6 +276,14 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert overview.meta.sample_size == 2
     assert overview.meta.analyzed_sample_size == 1
     assert len(project_index.projects) == 2
+    analyzed_project = next(
+        project for project in project_index.projects if project.analysis_status == "approved"
+    )
+    unanalyzed_project = next(
+        project for project in project_index.projects if project.analysis_status == "not_analyzed"
+    )
+    assert analyzed_project.usage_contexts == ["product_research"]
+    assert unanalyzed_project.usage_contexts == []
     assert len(reports.reports) == 1
     assert reports.reports[0].project_count == 1
     assert reports.reports[0].claim_count == reports.reports[0].supported_claim_count

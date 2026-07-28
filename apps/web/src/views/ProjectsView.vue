@@ -13,6 +13,7 @@ import {
 import {
   availableProjectValues,
   filterProjects,
+  matchingUsageContexts,
   sortProjects,
   type AnalysisFilter,
   type ProjectFilters,
@@ -69,6 +70,7 @@ const projectExportColumns = [
   { key: 'primary_domain', label: '主领域' },
   { key: 'primary_jtbd', label: '主要用户任务' },
   { key: 'target_users', label: '目标用户' },
+  { key: 'usage_contexts', label: '使用场景' },
   { key: 'product_forms', label: '产品形态' },
   { key: 'ai_role', label: 'AI 角色' },
   { key: 'one_sentence', label: '一句话说明' },
@@ -221,7 +223,11 @@ const pageCount = computed(() => Math.max(1, Math.ceil(filteredProjects.value.le
 const visibleProjects = computed(() =>
   orderedProjects.value
     .slice((page.value - 1) * pageSize, page.value * pageSize)
-    .map((project) => ({ project, summary: toProjectSummary(project) })),
+    .map((project) => ({
+      project,
+      summary: toProjectSummary(project),
+      matchedUsageContexts: matchingUsageContexts(project, query.value),
+    })),
 )
 
 function exportFilteredProjects(): void {
@@ -240,6 +246,7 @@ function exportFilteredProjects(): void {
       primary_domain: project.primary_domain,
       primary_jtbd: project.primary_jtbd,
       target_users: project.user_tags.join(' | '),
+      usage_contexts: project.usage_contexts.join(' | '),
       product_forms: project.product_forms.join(' | '),
       ai_role: project.ai_role,
       one_sentence: project.one_sentence,
@@ -273,7 +280,12 @@ function exportFilteredProjects(): void {
         <label class="search">
           <span aria-hidden="true">⌕</span>
           <span class="sr-only">搜索项目</span>
-          <input v-model="query" type="search" placeholder="搜索项目、开发者、说明或标签…" />
+          <input
+            v-model="query"
+            type="search"
+            aria-label="搜索项目"
+            placeholder="搜索项目、开发者、使用场景或标签…"
+          />
         </label>
         <button
           class="button"
@@ -453,11 +465,17 @@ function exportFilteredProjects(): void {
             </tr>
           </thead>
           <tbody>
-            <tr v-for="{ project, summary } in visibleProjects" :key="project.project_id">
+            <tr
+              v-for="{ project, summary, matchedUsageContexts } in visibleProjects"
+              :key="project.project_id"
+            >
               <td>
                 <RouterLink :to="`/projects/${project.project_id}`">
                   <strong>{{ project.project_name }}</strong>
                   <span>{{ project.one_sentence || '上游未提供项目说明。' }}</span>
+                  <small v-if="matchedUsageContexts.length" class="usage-context">
+                    场景：{{ matchedUsageContexts.join(' · ') }}
+                  </small>
                 </RouterLink>
               </td>
               <td>{{ summary.domain }}</td>
@@ -681,7 +699,8 @@ td:first-child {
 }
 
 td:first-child strong,
-td:first-child span {
+td:first-child span,
+td:first-child small {
   display: block;
 }
 
@@ -696,6 +715,13 @@ td:first-child span {
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.usage-context {
+  margin-top: 7px;
+  color: var(--ink-faint);
+  font-size: 11px;
+  line-height: 1.5;
 }
 
 tbody tr:hover {
