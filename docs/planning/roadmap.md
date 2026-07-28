@@ -59,6 +59,9 @@ V1.1 已额外完成 Agent 契约、每日运行状态机、Scheduled task Promp
 
 本阶段不以兼容旧 CLI、中文 CSV 或批次目录为目标。
 
+**当前进度：来源快照、四板面解析、稳定身份、变化检测、质量问题和 Analysis Job
+生成已完成首个真实上游验证；Agent 执行、产物合并、指标与发布契约尚未完成。**
+
 ### 完成定义
 
 - 同一源版本重复运行结果稳定；
@@ -140,4 +143,7 @@ V1.1 已额外完成 Agent 契约、每日运行状态机、Scheduled task Promp
 
 ## 8. 下一步入口
 
-下一轮从首个真实垂直切片开始：来源同步 → 变化检测 → 一个 Analysis Job → 一个真实 Agent Artifact → 校验 → 一个项目详情 serving bundle。功能细节仍使用[实施方案输入模板](implementation-input-template.md)约束范围和验收。
+下一轮从当前已完成的“来源同步 → 变化检测 → Analysis Job”继续：选择一个真实
+任务 → Agent 研究 → Artifact 与证据校验 → canonical 合并 → 一个项目详情 serving
+bundle。功能细节仍使用[实施方案输入模板](implementation-input-template.md)约束
+范围和验收。

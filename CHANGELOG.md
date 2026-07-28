@@ -12,6 +12,11 @@
 - 建立 Codex / ChatGPT Scheduled task 持久提示词和每日运行手册。
 - 建立 `packages/contracts/schema` 作为生成的公共 JSON Schema。
 - 建立合成分析夹具、Pytest 和 GitHub Actions 质量门槛。
+- 实现固定 Git revision 的四板面来源快照、文件 SHA-256 校验和和路径边界检查。
+- 实现上游 Markdown 记录解析、URL 规范化、稳定身份与显式解析质量问题。
+- 实现新增、描述、状态、链接、移动、移除和纯格式变化检测。
+- 实现增量 Analysis Job 生成；相同来源 revision 再运行不产生重复研究任务。
+- 使用真实上游 revision `72ffe85d` 验证 2,755 条项目项中的 2,752 条结构化保留。
 
 ### Web
 
@@ -43,6 +48,5 @@
 
 ### Not included
 
-- 尚未实现真实来源抓取、变化检测和 Analysis Job 自动生成。
 - 尚未创建正式 Scheduled task 或运行真实项目研究。
 - 尚未实现 DuckDB 指标、serving bundle、真实前端数据和生产部署。

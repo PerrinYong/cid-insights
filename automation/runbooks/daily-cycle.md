@@ -1,6 +1,6 @@
 # 每日内容生产运行手册
 
-> 状态：框架已建立；抓取、差异检测、研究任务执行和生产发布细节待后续垂直切片实现。
+> 状态：确定性 prepare 阶段可运行；研究任务执行、聚合和生产发布待后续垂直切片实现。
 
 ## 1. 运行边界
 
@@ -46,10 +46,16 @@ $env:PYTHONPATH = "apps/pipeline/src"
 
 python -m cid_insights export-schemas
 python -m cid_insights scaffold-run --run-id 2026-07-29
+python -m cid_insights prepare-run `
+  --run-id 2026-07-29 `
+  --sources config/sources/sources.json `
+  --baseline data/current/source-snapshot.json
 python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
 ```
 
 `scaffold-run` 只建立幂等目录和初始状态，不伪造来源变化或 Agent 结果。
+`prepare-run` 固定上游 revision、保存原始文件、解析来源记录、输出质量问题与变化
+事件，并创建幂等 Analysis Job。首次建立基线时省略 `--baseline`。
 
 ## 5. 运行目录
 
@@ -57,12 +63,14 @@ python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundl
 data/runs/{run_id}/
 ├── run-state.json
 ├── input/source-snapshots/
+├── parsed/source-snapshot.json
 ├── change-events/
 ├── jobs/
 │   ├── pending/
 │   ├── completed/
 │   └── failed/
 ├── review-queue/
+├── quality/parse-issues.json
 ├── validated/
 ├── metrics/
 ├── serving/

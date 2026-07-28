@@ -44,7 +44,8 @@ Vue 数据产品与日报、周报、月报、专题
 
 ### 数据与 Agent 契约
 
-- `apps/pipeline/`：Pydantic 领域契约、Bundle 校验、每日运行状态机；
+- `apps/pipeline/`：来源快照、Markdown 解析、稳定身份、变化检测、Analysis Job、
+  Pydantic 契约、Bundle 校验和每日运行状态机；
 - `packages/contracts/schema/`：从 Pydantic 导出的 JSON Schema；
 - `config/`：来源、taxonomy、质量门槛、Prompt 与日程；
 - `automation/`：Codex / ChatGPT Scheduled task 提示词和运行手册；
@@ -86,18 +87,34 @@ $env:PYTHONPATH = "apps/pipeline/src"
 python -m cid_insights scaffold-run --run-id local-demo
 ```
 
+从真实上游准备一次可审计运行：
+
+```powershell
+python -m cid_insights prepare-run `
+  --run-id 2026-07-29 `
+  --sources config/sources/sources.json `
+  --baseline data/current/source-snapshot.json
+```
+
+首次建立基线时省略 `--baseline`。程序保存 Git revision、原始文件及 SHA-256，
+解析四个来源板面，输出质量问题与变化事件，并且只为新增或实质变化项目创建
+Analysis Job。`--local-repository` 可用于固定本地 checkout 的复现与测试。
+
 ## 当前边界
 
 本次完成的是框架，不是完整业务实现。尚未接入：
 
-- 全来源抓取、解析和稳定项目身份；
-- 自动变化检测和 Analysis Job 生成；
 - 正式 Scheduled task 与真实项目研究；
 - 完整 taxonomy 和复核工具；
 - DuckDB 指标 SQL、Insight Candidate 和 serving bundle；
 - 真实前端数据、完整筛选、分享、导出与生产部署。
 
-功能细节将在后续迭代按垂直切片完成。当前页面用于验证信息架构、视觉、契约和工程边界，不应被理解为真实发布产品。
+真实上游准备链路已用 revision `72ffe85d6e0dbe7afe4f9777703bf600bf002676`
+验证：识别 2,755 条项目项，结构化保留 2,752 条；3 条因没有可用主链接而作为
+明确质量错误保留。相同 revision 再运行时产生 0 个变化和 0 个 Agent 任务。
+
+功能细节将在后续迭代按垂直切片完成。当前页面用于验证信息架构、视觉、契约和
+工程边界，不应被理解为真实发布产品。
 
 ## 文档导航
 

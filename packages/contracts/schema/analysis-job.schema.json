@@ -9,7 +9,6 @@
           "type": "string"
         },
         "description": {
-          "minLength": 1,
           "title": "Description",
           "type": "string"
         },

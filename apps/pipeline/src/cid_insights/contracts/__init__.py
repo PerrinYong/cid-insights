@@ -13,3 +13,16 @@ __all__ = [
     "EvidenceCollection",
     "ProjectAnalysis",
 ]
+from cid_insights.contracts.source import (
+    ChangeSet,
+    ParsedSourceSnapshot,
+    SourceManifest,
+    UpstreamSnapshot,
+)
+
+__all__ = [
+    "ChangeSet",
+    "ParsedSourceSnapshot",
+    "SourceManifest",
+    "UpstreamSnapshot",
+]

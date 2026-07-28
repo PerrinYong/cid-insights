@@ -39,7 +39,7 @@ class ConfidenceValue(ContractModel):
 
 class SourceRecordInput(ContractModel):
     name: str = Field(min_length=1)
-    description: str = Field(min_length=1)
+    description: str
     developer: str = Field(min_length=1)
     project_url: HttpUrl | None = None
     github_url: HttpUrl | None = None
