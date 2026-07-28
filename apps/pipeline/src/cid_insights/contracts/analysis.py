@@ -1,0 +1,246 @@
+from __future__ import annotations
+
+from datetime import date, datetime
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, HttpUrl, model_validator
+
+from cid_insights.contracts.common import (
+    AIRole,
+    ClaimKind,
+    ConfidenceValue,
+    ContractModel,
+    EvidenceStrength,
+)
+
+
+class SourceRecordInput(ContractModel):
+    name: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    developer: str = Field(min_length=1)
+    project_url: HttpUrl | None = None
+    github_url: HttpUrl | None = None
+    source_board: str
+    collected_on: date | None = None
+
+
+class AnalysisJob(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
+    run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
+    project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
+    reason: Literal[
+        "project_added",
+        "material_description_changed",
+        "status_changed",
+        "primary_url_changed",
+        "link_unreachable",
+        "manual_review",
+    ]
+    source_record: SourceRecordInput
+    research_targets: list[
+        Literal[
+            "upstream_record",
+            "project_homepage",
+            "github_readme",
+            "official_documentation",
+            "app_store",
+            "developer_blog",
+            "repository_metadata",
+        ]
+    ] = Field(min_length=1)
+    required_schema: Literal["project-analysis-2.0"] = "project-analysis-2.0"
+    taxonomy_version: str
+    output_directory: str
+
+
+class ProjectIdentity(ContractModel):
+    project_name: str
+    developer_name: str
+    primary_url: HttpUrl | None = None
+    repository_url: HttpUrl | None = None
+
+
+class EditorialContent(ContractModel):
+    one_sentence: str = Field(min_length=20, max_length=180)
+    short_summary: str = Field(min_length=40, max_length=500)
+    why_it_matters: str = Field(min_length=20, max_length=500)
+    key_takeaways: list[str] = Field(min_length=1, max_length=4)
+
+
+class ProblemModel(ContractModel):
+    target_users: list[str] = Field(min_length=1, max_length=4)
+    usage_contexts: list[str] = Field(min_length=1, max_length=5)
+    jobs_to_be_done: list[str] = Field(min_length=1, max_length=4)
+    pain_points: list[str] = Field(min_length=1, max_length=5)
+    existing_alternatives: list[str] = Field(default_factory=list, max_length=5)
+
+
+class ProductModel(ContractModel):
+    product_forms: list[str] = Field(min_length=1, max_length=4)
+    platforms: list[str] = Field(default_factory=list, max_length=6)
+    core_capabilities: list[str] = Field(min_length=1, max_length=6)
+    workflow: list[str] = Field(min_length=1, max_length=8)
+    ai_role: AIRole
+    delivery_mode: list[str] = Field(default_factory=list, max_length=4)
+    privacy_characteristics: list[str] = Field(default_factory=list, max_length=4)
+
+
+class Differentiation(ContractModel):
+    distinctive_points: list[str] = Field(default_factory=list, max_length=5)
+    tradeoffs: list[str] = Field(default_factory=list, max_length=5)
+    limitations: list[str] = Field(default_factory=list, max_length=5)
+    comparable_projects: list[str] = Field(default_factory=list, max_length=5)
+
+
+class TechnologyFact(ContractModel):
+    name: str
+    category: str
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class TechnologyInference(ContractModel):
+    name: str
+    category: str
+    confidence: ConfidenceValue
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class BusinessAndTechnology(ContractModel):
+    open_source: Literal["yes", "no", "partial", "unknown"]
+    pricing_model: list[str] = Field(default_factory=list, max_length=4)
+    technology_facts: list[TechnologyFact] = Field(default_factory=list)
+    technology_inferences: list[TechnologyInference] = Field(default_factory=list)
+
+
+class TaxonomySelection(ContractModel):
+    primary_domain: str
+    secondary_domains: list[str] = Field(default_factory=list, max_length=2)
+    primary_jtbd: str
+    capability_tags: list[str] = Field(min_length=1, max_length=6)
+    user_tags: list[str] = Field(min_length=1, max_length=4)
+    technology_tags: list[str] = Field(default_factory=list, max_length=8)
+    taxonomy_suggestions: list[str] = Field(default_factory=list, max_length=4)
+
+
+class Claim(ContractModel):
+    claim_id: str = Field(pattern=r"^claim-[a-zA-Z0-9._-]+$")
+    kind: ClaimKind
+    statement: str = Field(min_length=4, max_length=500)
+    evidence_ids: list[str] = Field(default_factory=list)
+    confidence: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def facts_require_evidence(self) -> Claim:
+        if self.kind in {
+            ClaimKind.SOURCE_FACT,
+            ClaimKind.CODE_FACT,
+            ClaimKind.STRUCTURED_EXTRACTION,
+        } and not self.evidence_ids:
+            raise ValueError("fact claims require at least one evidence_id")
+        return self
+
+
+class AnalysisQuality(ContractModel):
+    analysis_confidence: float = Field(ge=0, le=1)
+    evidence_coverage: float = Field(ge=0, le=1)
+    unknown_fields: list[str] = Field(default_factory=list)
+    review_required: bool
+    review_reasons: list[str] = Field(default_factory=list)
+
+
+class ProjectAnalysis(ContractModel):
+    schema_version: Literal["2.0"] = "2.0"
+    analysis_id: str
+    project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
+    analyzed_at: datetime
+    identity: ProjectIdentity
+    editorial: EditorialContent
+    problem_model: ProblemModel
+    product_model: ProductModel
+    differentiation: Differentiation
+    business_and_technology: BusinessAndTechnology
+    taxonomy: TaxonomySelection
+    claims: list[Claim] = Field(min_length=1)
+    quality: AnalysisQuality
+
+
+class EvidenceItem(ContractModel):
+    evidence_id: str = Field(pattern=r"^ev-[a-zA-Z0-9._-]+$")
+    source_type: Literal[
+        "upstream_record",
+        "official_homepage",
+        "official_readme",
+        "official_documentation",
+        "app_store",
+        "developer_blog",
+        "repository_code",
+        "repository_metadata",
+    ]
+    source_url: HttpUrl
+    accessed_at: datetime
+    supports: list[str] = Field(min_length=1)
+    excerpt: str = Field(min_length=1, max_length=500)
+    strength: EvidenceStrength
+
+
+class EvidenceCollection(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    project_id: str
+    evidence: list[EvidenceItem] = Field(min_length=1)
+
+
+class ValidationSummary(ContractModel):
+    json_valid: bool
+    required_fields_complete: bool
+    unsupported_claims: int = Field(ge=0)
+
+
+class AgentRun(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    job_id: str
+    project_id: str
+    agent: Literal["codex", "chatgpt"]
+    model: str
+    prompt_version: str
+    analysis_schema_version: str
+    taxonomy_version: str
+    started_at: datetime
+    completed_at: datetime
+    status: Literal["success", "needs_review", "failed"]
+    sources_visited: list[HttpUrl] = Field(default_factory=list)
+    validation_summary: ValidationSummary
+
+
+class AnalysisBundle(ContractModel):
+    analysis: ProjectAnalysis
+    evidence: EvidenceCollection
+    run: AgentRun
+    brief_path: Path | None = None
+
+    @model_validator(mode="after")
+    def validate_relations(self) -> AnalysisBundle:
+        project_ids = {
+            self.analysis.project_id,
+            self.evidence.project_id,
+            self.run.project_id,
+        }
+        if len(project_ids) != 1:
+            raise ValueError("project_id must match across the analysis bundle")
+
+        evidence_ids = {item.evidence_id for item in self.evidence.evidence}
+        referenced_ids = {
+            evidence_id
+            for claim in self.analysis.claims
+            for evidence_id in claim.evidence_ids
+        }
+        for fact in self.analysis.business_and_technology.technology_facts:
+            referenced_ids.update(fact.evidence_ids)
+        for inference in self.analysis.business_and_technology.technology_inferences:
+            referenced_ids.update(inference.evidence_ids)
+
+        missing = sorted(referenced_ids - evidence_ids)
+        if missing:
+            raise ValueError(f"unresolved evidence references: {', '.join(missing)}")
+        return self

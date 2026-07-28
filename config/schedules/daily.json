@@ -1,0 +1,36 @@
+{
+  "version": "1.0",
+  "timezone": "Asia/Shanghai",
+  "cadence": [
+    {
+      "at": "01:00",
+      "owner": "deterministic_pipeline",
+      "phase": "prepare",
+      "purpose": "同步来源、解析变化并生成 Analysis Job Manifest"
+    },
+    {
+      "at": "01:15",
+      "owner": "codex_scheduled_task",
+      "phase": "research",
+      "purpose": "研究新增或实质变化项目并写入受限输出目录"
+    },
+    {
+      "at": "02:00",
+      "owner": "deterministic_pipeline",
+      "phase": "validate",
+      "purpose": "执行 Schema、证据、身份与 taxonomy 校验"
+    },
+    {
+      "at": "02:15",
+      "owner": "deterministic_pipeline",
+      "phase": "aggregate",
+      "purpose": "合并通过结果并重算受影响指标"
+    },
+    {
+      "at": "02:30",
+      "owner": "deterministic_pipeline",
+      "phase": "publish",
+      "purpose": "生成版本化 serving bundle；生产部署另行启用"
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "version": "2026.1",
+  "status": "draft",
+  "dimensions": {
+    "domain": [
+      "ai_tools",
+      "content_creation",
+      "developer_tools",
+      "education",
+      "productivity",
+      "media_processing",
+      "life_services",
+      "social_entertainment",
+      "game_tools",
+      "marketing_growth",
+      "other",
+      "unknown"
+    ],
+    "target_user": [
+      "general_users",
+      "developers",
+      "content_creators",
+      "students",
+      "designers",
+      "merchants",
+      "marketers",
+      "small_teams",
+      "unknown"
+    ],
+    "product_form": [
+      "web",
+      "desktop",
+      "mobile",
+      "browser_extension",
+      "plugin",
+      "cli",
+      "api",
+      "library",
+      "unknown"
+    ],
+    "ai_role": [
+      "none",
+      "assistive",
+      "core",
+      "agentic",
+      "unknown"
+    ],
+    "delivery_mode": [
+      "cloud",
+      "local_first",
+      "offline",
+      "self_hosted",
+      "hybrid",
+      "unknown"
+    ]
+  },
+  "rules": {
+    "primary_domain_count": 1,
+    "secondary_domain_max": 2,
+    "capability_tags_min": 1,
+    "capability_tags_max": 6,
+    "new_terms_require_review": true
+  }
+}

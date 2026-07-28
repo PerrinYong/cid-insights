@@ -39,8 +39,8 @@
 └──────────────────────┬──────────────────────┘
                        │ facts and inferred insights
 ┌──────────────────────▼──────────────────────┐
-│ Enrichment                                 │
-│ Rules · LLM · Taxonomy · Evidence          │
+│ Agent Research                             │
+│ Job · Public evidence · Analysis Artifact  │
 └──────────────────────┬──────────────────────┘
                        │ normalized changes
 ┌──────────────────────▼──────────────────────┐
@@ -85,12 +85,14 @@
 - 识别新增、修改、移除、移动、状态和链接变化；
 - “来源中移除”和“项目关闭”是不同事件。
 
-### Enrichment
+### Agent research
 
-- 确定性结构化优先；
-- 规则和 LLM 只处理输入发生变化或版本要求重算的项目；
-- 全局缓存键至少包括输入哈希、方法版本、模型版本和标签版本；
-- 每个结果保存证据类型。
+- 程序先生成 Analysis Job，Agent 不扫描全库；
+- Codex / ChatGPT 只处理新增、实质变化和待复核项目；
+- 读取上游记录、官网、官方 GitHub、文档等公开证据；
+- 输出固定 Schema 的项目分析、可读简报、证据和运行记录；
+- 全局幂等键至少包括输入哈希、Prompt、Schema 和标签版本；
+- Agent 只能写入任务输出目录。
 
 ### Quality
 
@@ -134,8 +136,11 @@ created
   → fetching
   → parsed
   → diffed
-  → enriched
+  → prepared
+  → researching
   → validated
+  → review_pending (optional)
+  → aggregated
   → content_ready
   → published
 
@@ -150,9 +155,9 @@ created
 
 不可变源文件和来源元数据。存储为压缩源快照和 manifest。
 
-### 规范层
+### 规范与分析层
 
-开发者、项目、观察、变化、洞察和证据。以 Parquet 数据集为可交换的规范结果，DuckDB 负责构建和查询。
+开发者、项目、观察、变化、Agent 分析、断言和证据。以 JSON 作为 Agent 边界，以 Parquet 作为规范分析数据集，DuckDB 负责构建和查询。
 
 ### 派生层
 
@@ -160,7 +165,7 @@ created
 
 ### 发布层
 
-Next.js 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告和搜索索引。
+Vue/Vite 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告和搜索索引。
 
 禁止前端绕过发布层读取内部 CSV。
 
@@ -203,7 +208,7 @@ Next.js 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告�
 
 ## 8. 前端架构原则
 
-- 使用 Next.js App Router + TypeScript；
+- 使用 Vue 3 Composition API + TypeScript + Vite；
 - 默认生成静态页面和静态发布；
 - 路由按用户任务组织；
 - 数据获取与视图组件分离；
@@ -218,7 +223,7 @@ Next.js 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告�
 首阶段只建设一条主路径：
 
 1. 数据流水线生成不可变发布目录；
-2. Next.js 在构建时读取该目录；
+2. Vue/Vite 在构建时读取该目录；
 3. 输出静态 HTML、CSS、JavaScript 和数据资源；
 4. 发布到静态主机或 CDN；
 5. 以部署版本完成原子切换和回滚。
@@ -231,7 +236,7 @@ Next.js 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告�
 
 - Python 3.12+、uv、Pydantic；
 - DuckDB + Parquet；
-- Next.js App Router + TypeScript；
+- Vue 3 + TypeScript + Vite + Apache ECharts；
 - 静态优先发布；
 - Git-backed 人工审核；
 - GitHub Actions 自动化；
@@ -242,6 +247,6 @@ Next.js 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告�
 - 项目身份规则和人工别名文件的具体 schema；
 - 发布文件分片大小和搜索索引实现；
 - 首次历史回填范围；
-- LLM 模型评估集和默认提供商；
+- Agent 研究评估集、定时任务配置和 Prompt 版本；
 - 静态托管平台和凭据配置；
 - 每项质量规则的真实基线阈值。

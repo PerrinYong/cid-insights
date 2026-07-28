@@ -1,0 +1,38 @@
+@font-face {
+  font-family: 'Source Han Sans CID';
+  src: url('/fonts/SourceHanSansCN-Normal.otf') format('opentype');
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  --font-sans: 'Source Han Sans CID', 'Noto Sans SC', 'PingFang SC', system-ui, sans-serif;
+  --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+
+  --canvas: #f3f1eb;
+  --surface: #fbfaf7;
+  --surface-strong: #ffffff;
+  --surface-muted: #ece9e1;
+  --ink: #17201f;
+  --ink-soft: #4d5a57;
+  --ink-faint: #79837f;
+  --line: #d9d6ce;
+  --line-strong: #bbb9b0;
+
+  --blue: #2359c4;
+  --blue-soft: #e5ecfa;
+  --gold: #a96c13;
+  --gold-soft: #f6ead5;
+  --olive: #66733a;
+  --olive-soft: #e8ebdc;
+  --orange: #b44c24;
+  --orange-soft: #f7e5dc;
+  --pink: #a65370;
+
+  --shadow-soft: 0 12px 34px rgb(37 43 41 / 0.06);
+  --shadow-float: 0 20px 60px rgb(37 43 41 / 0.12);
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --page-width: 1440px;
+}

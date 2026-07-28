@@ -4,7 +4,6 @@ __pycache__/
 *$py.class
 *.so
 .Python
-.github/
 env/
 build/
 develop-eggs/
@@ -53,7 +52,17 @@ data/processed/
 .Trashes
 ehthumbs.db
 Thumbs.db
-data/
+data/*
+!data/.gitkeep
+
+# Frontend
+node_modules/
+apps/web/dist/
+apps/web/coverage/
+*.tsbuildinfo
+
+# Framework runtime
+.cid-runs/
 
 src/config/templates/
 .cursorrules

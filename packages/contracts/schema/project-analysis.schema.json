@@ -1,0 +1,619 @@
+{
+  "$defs": {
+    "AIRole": {
+      "enum": [
+        "none",
+        "assistive",
+        "core",
+        "agentic",
+        "unknown"
+      ],
+      "title": "AIRole",
+      "type": "string"
+    },
+    "AnalysisQuality": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Analysis Confidence",
+          "type": "number"
+        },
+        "evidence_coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Evidence Coverage",
+          "type": "number"
+        },
+        "unknown_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Unknown Fields",
+          "type": "array"
+        },
+        "review_required": {
+          "title": "Review Required",
+          "type": "boolean"
+        },
+        "review_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Review Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "analysis_confidence",
+        "evidence_coverage",
+        "review_required"
+      ],
+      "title": "AnalysisQuality",
+      "type": "object"
+    },
+    "BusinessAndTechnology": {
+      "additionalProperties": false,
+      "properties": {
+        "open_source": {
+          "enum": [
+            "yes",
+            "no",
+            "partial",
+            "unknown"
+          ],
+          "title": "Open Source",
+          "type": "string"
+        },
+        "pricing_model": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Pricing Model",
+          "type": "array"
+        },
+        "technology_facts": {
+          "items": {
+            "$ref": "#/$defs/TechnologyFact"
+          },
+          "title": "Technology Facts",
+          "type": "array"
+        },
+        "technology_inferences": {
+          "items": {
+            "$ref": "#/$defs/TechnologyInference"
+          },
+          "title": "Technology Inferences",
+          "type": "array"
+        }
+      },
+      "required": [
+        "open_source"
+      ],
+      "title": "BusinessAndTechnology",
+      "type": "object"
+    },
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "pattern": "^claim-[a-zA-Z0-9._-]+$",
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ClaimKind"
+        },
+        "statement": {
+          "maxLength": 500,
+          "minLength": 4,
+          "title": "Statement",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence Ids",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        }
+      },
+      "required": [
+        "claim_id",
+        "kind",
+        "statement",
+        "confidence"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "ClaimKind": {
+      "enum": [
+        "source_fact",
+        "code_fact",
+        "structured_extraction",
+        "reasoned_inference",
+        "editorial_interpretation"
+      ],
+      "title": "ClaimKind",
+      "type": "string"
+    },
+    "ConfidenceValue": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Value",
+          "type": "number"
+        },
+        "rationale": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Rationale",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "rationale"
+      ],
+      "title": "ConfidenceValue",
+      "type": "object"
+    },
+    "Differentiation": {
+      "additionalProperties": false,
+      "properties": {
+        "distinctive_points": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Distinctive Points",
+          "type": "array"
+        },
+        "tradeoffs": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Tradeoffs",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Limitations",
+          "type": "array"
+        },
+        "comparable_projects": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Comparable Projects",
+          "type": "array"
+        }
+      },
+      "title": "Differentiation",
+      "type": "object"
+    },
+    "EditorialContent": {
+      "additionalProperties": false,
+      "properties": {
+        "one_sentence": {
+          "maxLength": 180,
+          "minLength": 20,
+          "title": "One Sentence",
+          "type": "string"
+        },
+        "short_summary": {
+          "maxLength": 500,
+          "minLength": 40,
+          "title": "Short Summary",
+          "type": "string"
+        },
+        "why_it_matters": {
+          "maxLength": 500,
+          "minLength": 20,
+          "title": "Why It Matters",
+          "type": "string"
+        },
+        "key_takeaways": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Key Takeaways",
+          "type": "array"
+        }
+      },
+      "required": [
+        "one_sentence",
+        "short_summary",
+        "why_it_matters",
+        "key_takeaways"
+      ],
+      "title": "EditorialContent",
+      "type": "object"
+    },
+    "ProblemModel": {
+      "additionalProperties": false,
+      "properties": {
+        "target_users": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Target Users",
+          "type": "array"
+        },
+        "usage_contexts": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Usage Contexts",
+          "type": "array"
+        },
+        "jobs_to_be_done": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Jobs To Be Done",
+          "type": "array"
+        },
+        "pain_points": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Pain Points",
+          "type": "array"
+        },
+        "existing_alternatives": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Existing Alternatives",
+          "type": "array"
+        }
+      },
+      "required": [
+        "target_users",
+        "usage_contexts",
+        "jobs_to_be_done",
+        "pain_points"
+      ],
+      "title": "ProblemModel",
+      "type": "object"
+    },
+    "ProductModel": {
+      "additionalProperties": false,
+      "properties": {
+        "product_forms": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "Product Forms",
+          "type": "array"
+        },
+        "platforms": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Platforms",
+          "type": "array"
+        },
+        "core_capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Core Capabilities",
+          "type": "array"
+        },
+        "workflow": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Workflow",
+          "type": "array"
+        },
+        "ai_role": {
+          "$ref": "#/$defs/AIRole"
+        },
+        "delivery_mode": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Delivery Mode",
+          "type": "array"
+        },
+        "privacy_characteristics": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Privacy Characteristics",
+          "type": "array"
+        }
+      },
+      "required": [
+        "product_forms",
+        "core_capabilities",
+        "workflow",
+        "ai_role"
+      ],
+      "title": "ProductModel",
+      "type": "object"
+    },
+    "ProjectIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "project_name": {
+          "title": "Project Name",
+          "type": "string"
+        },
+        "developer_name": {
+          "title": "Developer Name",
+          "type": "string"
+        },
+        "primary_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Primary Url"
+        },
+        "repository_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repository Url"
+        }
+      },
+      "required": [
+        "project_name",
+        "developer_name"
+      ],
+      "title": "ProjectIdentity",
+      "type": "object"
+    },
+    "TaxonomySelection": {
+      "additionalProperties": false,
+      "properties": {
+        "primary_domain": {
+          "title": "Primary Domain",
+          "type": "string"
+        },
+        "secondary_domains": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "title": "Secondary Domains",
+          "type": "array"
+        },
+        "primary_jtbd": {
+          "title": "Primary Jtbd",
+          "type": "string"
+        },
+        "capability_tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "minItems": 1,
+          "title": "Capability Tags",
+          "type": "array"
+        },
+        "user_tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "minItems": 1,
+          "title": "User Tags",
+          "type": "array"
+        },
+        "technology_tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Technology Tags",
+          "type": "array"
+        },
+        "taxonomy_suggestions": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Taxonomy Suggestions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "primary_domain",
+        "primary_jtbd",
+        "capability_tags",
+        "user_tags"
+      ],
+      "title": "TaxonomySelection",
+      "type": "object"
+    },
+    "TechnologyFact": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "evidence_ids"
+      ],
+      "title": "TechnologyFact",
+      "type": "object"
+    },
+    "TechnologyInference": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "category": {
+          "title": "Category",
+          "type": "string"
+        },
+        "confidence": {
+          "$ref": "#/$defs/ConfidenceValue"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "confidence",
+        "evidence_ids"
+      ],
+      "title": "TechnologyInference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "2.0",
+      "default": "2.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "analysis_id": {
+      "title": "Analysis Id",
+      "type": "string"
+    },
+    "project_id": {
+      "pattern": "^project-[a-zA-Z0-9._-]+$",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "analyzed_at": {
+      "format": "date-time",
+      "title": "Analyzed At",
+      "type": "string"
+    },
+    "identity": {
+      "$ref": "#/$defs/ProjectIdentity"
+    },
+    "editorial": {
+      "$ref": "#/$defs/EditorialContent"
+    },
+    "problem_model": {
+      "$ref": "#/$defs/ProblemModel"
+    },
+    "product_model": {
+      "$ref": "#/$defs/ProductModel"
+    },
+    "differentiation": {
+      "$ref": "#/$defs/Differentiation"
+    },
+    "business_and_technology": {
+      "$ref": "#/$defs/BusinessAndTechnology"
+    },
+    "taxonomy": {
+      "$ref": "#/$defs/TaxonomySelection"
+    },
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/Claim"
+      },
+      "minItems": 1,
+      "title": "Claims",
+      "type": "array"
+    },
+    "quality": {
+      "$ref": "#/$defs/AnalysisQuality"
+    }
+  },
+  "required": [
+    "analysis_id",
+    "project_id",
+    "analyzed_at",
+    "identity",
+    "editorial",
+    "problem_model",
+    "product_model",
+    "differentiation",
+    "business_and_technology",
+    "taxonomy",
+    "claims",
+    "quality"
+  ],
+  "title": "ProjectAnalysis",
+  "type": "object"
+}

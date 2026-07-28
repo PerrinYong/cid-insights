@@ -13,7 +13,7 @@ CID Insights 的核心数据按日或周期更新，绝大多数用户行为是�
 - DuckDB + Parquet 负责规范数据与分析；
 - Pydantic 定义契约并生成 JSON Schema；
 - 发布层生成版本化 JSON、搜索索引和内容包；
-- Next.js App Router 构建静态页面和交互；
+- Vue 3 + Vite 构建静态页面和交互（Web 技术选择由 ADR-0006 更新）；
 - 初期部署到静态主机/CDN；
 - 不预先建设长期运行的 API 服务和 PostgreSQL。
 
@@ -37,4 +37,4 @@ CID Insights 的核心数据按日或周期更新，绝大多数用户行为是�
 
 ### 纯静态 HTML 生成器
 
-内容页面简单，但项目筛选、数据组件和未来在线升级空间不如 Next.js。
+内容页面简单，但项目筛选、数据组件和未来交互升级空间不足。

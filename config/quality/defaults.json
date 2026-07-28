@@ -1,0 +1,21 @@
+{
+  "version": "1.0",
+  "blocking": {
+    "schema_valid": true,
+    "project_identity_matches": true,
+    "all_claim_evidence_resolves": true,
+    "primary_domain_is_controlled": true
+  },
+  "review_thresholds": {
+    "analysis_confidence_below": 0.72,
+    "evidence_coverage_below": 0.75,
+    "homepage_feature_requires_review": true,
+    "conflicting_official_sources_require_review": true
+  },
+  "trend_guardrails": {
+    "minimum_projects_per_cell": 5,
+    "minimum_periods_for_line_chart": 8,
+    "default_recent_window_days": 90,
+    "default_comparison_window_days": 90
+  }
+}

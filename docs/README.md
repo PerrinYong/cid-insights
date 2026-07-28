@@ -20,6 +20,11 @@
 - [产品范围](product/product-scope.md)：阶段范围、核心能力和非目标。
 - [产品信息架构](product/information-architecture.md)：页面、用户任务和导航关系。
 
+## 设计
+
+- [数据聚合、分析与结果呈现](design/data-aggregation-analysis-presentation.md)：V1.1 Agent、指标、页面和图表总设计。
+- [前端视觉框架](design/frontend-visual-framework.md)：视觉语言、页面骨架、图表与响应式。
+
 ## 数据
 
 - [数据模型](data/data-model.md)：核心实体、字段组和版本原则。
@@ -30,7 +35,7 @@
 
 - [系统架构](engineering/architecture.md)：目标分层、模块职责和数据流。
 - [目标技术栈](engineering/target-stack.md)：从定位重新选择的 Web、数据、发布和质量工具链。
-- [目标仓库结构](engineering/repository-structure.md)：下一阶段目录边界和迁移原则。
+- [目标仓库结构](engineering/repository-structure.md)：当前新目录边界和遗留迁移原则。
 - [开发工作流](engineering/development.md)：环境、分支、配置和变更流程。
 - [测试策略](engineering/testing.md)：测试层次、夹具和发布门槛。
 
@@ -38,6 +43,7 @@
 
 - [内容运营](operations/content-operations.md)：日常、每周、每月内容生产。
 - [发布与可观测性](operations/release-management.md)：批次、发布、回滚和运行记录。
+- [每日运行手册](../automation/runbooks/daily-cycle.md)：Scheduled task、运行阶段、恢复和复核。
 
 ## 规划
 

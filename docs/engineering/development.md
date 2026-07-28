@@ -3,22 +3,26 @@
 ## 1. 目标开发环境
 
 - Python 3.12+
-- uv
-- Node.js 当前 LTS
-- pnpm
+- `pip` 或 `uv`
+- Node.js 24 LTS
+- npm
 
-目标命令入口：
+当前命令入口：
 
-```bash
-uv sync
-pnpm install
+```powershell
+$env:PYTHONPATH = "apps/pipeline/src"
+python -m cid_insights export-schemas
+python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
+pytest
 
-uv run cid --help
-pnpm dev
-pnpm check
+cd apps/web
+npm ci
+npm run test
+npm run build
+npm run dev
 ```
 
-具体脚本在下一轮创建新项目框架时落地。当前遗留原型仍按[遗留操作说明](../manual.md)运行，但不代表目标开发方式。
+旧原型按[遗留操作说明](../manual.md)理解，但不再作为目标开发方式。
 
 ## 2. 配置
 
@@ -72,7 +76,7 @@ pnpm check
 - 契约：Pydantic JSON Schema 与生成的 TypeScript 类型；
 - 根目录提供 `check`、`test`、`build` 等统一脚本；
 - CI 和本地使用相同命令；
-- 依赖通过 `uv.lock` 和 `pnpm-lock.yaml` 固定。
+- Python 锁文件在增加实际数据依赖时由 `uv` 建立；Web 依赖由 `package-lock.json` 固定。
 
 ## 7. 文档同步
 

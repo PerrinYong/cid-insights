@@ -4,24 +4,37 @@
 
 ## Unreleased
 
+### Framework
+
+- 将 V1.1 数据聚合、Agent 分析与结果呈现设计设为实施基线。
+- 建立 `apps/pipeline`，包含 Analysis Job、Project Analysis 2.0、Evidence、Agent Run 和 Bundle 校验。
+- 建立每日运行状态机、幂等运行目录、版本化来源、taxonomy、质量、Prompt 与日程配置。
+- 建立 Codex / ChatGPT Scheduled task 持久提示词和每日运行手册。
+- 建立 `packages/contracts/schema` 作为生成的公共 JSON Schema。
+- 建立合成分析夹具、Pytest 和 GitHub Actions 质量门槛。
+
+### Web
+
+- 建立 Vue 3 + TypeScript + Vite + Apache ECharts 新应用。
+- 实现 Overview、Discover、Projects、Project、Trends、Landscape、Reports 与 Methodology 视觉框架。
+- 建立现代编辑型数据产品令牌、SVG 图表、ARIA 基础、响应式与状态语义。
+- 对所有合成指标和项目显示明确的框架演示数据提示。
+
+### Architecture
+
+- 正式以“Agent 负责理解，程序负责计算”替代 DeepSeek 逐项目批量标签。
+- 将旧 Python / DeepSeek / CSV / Chart.js / Express 原型归档到 `legacy/2025-prototype`。
+- 用 Vue 3、Vite 与 ECharts 替代文档阶段暂定的 Next.js 与 Observable Plot。
+- 保持静态优先、DuckDB + Parquet、Pydantic 与版本化 serving bundle 方向。
+
 ### Documentation
 
-- 以 2026-07-28 V1.0 项目定位为新的产品决策基线。
-- 重建产品、数据、工程、运营和规划文档体系。
-- 明确当前遗留原型与目标产品之间的边界。
-- 定义事实、结构化结果、统计结果、AI 推断和编辑洞察的分层。
-- 定义下一轮功能方案需要提供的输入和验收信息。
-- 明确目标架构不受 2025 年遗留原型约束。
-- 选择 Python 3.12+/uv/Pydantic、DuckDB+Parquet 和 Next.js 静态优先产品架构。
-- 明确旧 Vue、中文 CSV、Express API 和符号链接式批次发布不属于目标方案。
-
-### Changed
-
-- 重写根 README，使其不再把技术原型描述为成熟产品。
-- 增加实际环境变量示例，替代不存在的 `config.json.example` 说明。
+- 新增 V1.1 数据聚合、分析与结果呈现设计。
+- 新增前端视觉框架、ADR-0005 和 ADR-0006。
+- 对齐系统架构、技术栈、数据模型、内容运营、路线图、当前状态与文档导航。
 
 ### Not included
 
-- 本轮不重写数据流水线。
-- 本轮不实现增量更新、质量引擎或新的前端页面。
-- 本轮不改变既有数据和统计口径。
+- 尚未实现真实来源抓取、变化检测和 Analysis Job 自动生成。
+- 尚未创建正式 Scheduled task 或运行真实项目研究。
+- 尚未实现 DuckDB 指标、serving bundle、真实前端数据和生产部署。

@@ -1,0 +1,94 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-demo-20260729",
+  "project_id": "project-demo",
+  "analyzed_at": "2026-07-29T00:30:00Z",
+  "identity": {
+    "project_name": "示例项目",
+    "developer_name": "示例开发者",
+    "primary_url": "https://example.com",
+    "repository_url": "https://github.com/example/example"
+  },
+  "editorial": {
+    "one_sentence": "面向独立开发者，通过结构化项目研究工作流降低生态调研与产品比较的成本。",
+    "short_summary": "这是用于验证 CID Insights 分析契约的合成项目档案，不代表真实项目或真实生态结论。",
+    "why_it_matters": "它验证项目级事实、推断、证据和编辑解释能够在同一个稳定契约中被分别保存。",
+    "key_takeaways": [
+      "先保存证据，再组织解释",
+      "统计由程序计算，不由 Agent 猜测"
+    ]
+  },
+  "problem_model": {
+    "target_users": ["developers"],
+    "usage_contexts": ["product_research"],
+    "jobs_to_be_done": ["compare_projects"],
+    "pain_points": ["information_fragmentation"],
+    "existing_alternatives": ["manual_note_taking"]
+  },
+  "product_model": {
+    "product_forms": ["web"],
+    "platforms": ["modern_browser"],
+    "core_capabilities": ["structured_research", "evidence_linking"],
+    "workflow": ["collect", "analyze", "validate", "publish"],
+    "ai_role": "agentic",
+    "delivery_mode": ["cloud"],
+    "privacy_characteristics": ["public_sources_only"]
+  },
+  "differentiation": {
+    "distinctive_points": ["将分析产物作为可版本化数据资产"],
+    "tradeoffs": ["高质量研究比简单标签生成耗时更长"],
+    "limitations": ["当前内容完全是合成示例"],
+    "comparable_projects": []
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": ["free"],
+    "technology_facts": [
+      {
+        "name": "Vue",
+        "category": "frontend_framework",
+        "evidence_ids": ["ev-002"]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [],
+    "primary_jtbd": "compare_projects",
+    "capability_tags": ["structured_research", "evidence_linking"],
+    "user_tags": ["developers"],
+    "technology_tags": ["vue"],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-001",
+      "kind": "source_fact",
+      "statement": "本示例仅用于验证数据契约。",
+      "evidence_ids": ["ev-001"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-002",
+      "kind": "code_fact",
+      "statement": "视觉框架使用 Vue。",
+      "evidence_ids": ["ev-002"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-003",
+      "kind": "editorial_interpretation",
+      "statement": "证据优先的数据结构有助于降低内容复核成本。",
+      "evidence_ids": ["ev-001"],
+      "confidence": 0.82
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.95,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

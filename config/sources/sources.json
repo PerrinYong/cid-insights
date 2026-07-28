@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "repository": "1c7/chinese-independent-developer",
+  "branch": "master",
+  "sources": [
+    {
+      "id": "consumer",
+      "path": "README.md",
+      "audience": "general",
+      "archived": false
+    },
+    {
+      "id": "programmer",
+      "path": "pages/README-Programmer-Edition.md",
+      "audience": "developer",
+      "archived": false
+    },
+    {
+      "id": "game",
+      "path": "pages/README-Game.md",
+      "audience": "game",
+      "archived": false
+    },
+    {
+      "id": "archive_2018_2020",
+      "path": "pages/README-2018-2020.md",
+      "audience": "general",
+      "archived": true
+    }
+  ]
+}
