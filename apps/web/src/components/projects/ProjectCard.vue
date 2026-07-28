@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import StatusPill from '@/components/data/StatusPill.vue'
-import type { ProjectSummary } from '@/types/product'
+import type { ProjectSummary } from '@/types/presentation'
 
 defineProps<{
   project: ProjectSummary

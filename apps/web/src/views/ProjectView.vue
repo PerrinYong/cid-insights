@@ -4,11 +4,13 @@ import { useRoute } from 'vue-router'
 
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
-import { projects } from '@/data/demo'
+import { projectSummaries } from '@/data/framework-demo'
 
 const route = useRoute()
 const project = computed(
-  () => projects.find((item) => item.id === route.params.id) ?? projects[0],
+  () =>
+    projectSummaries.find((projectSummary) => projectSummary.id === route.params.id) ??
+    projectSummaries[0],
 )
 </script>
 

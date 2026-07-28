@@ -2,14 +2,14 @@ from pathlib import Path
 
 import pytest
 from cid_insights.contracts.analysis import Claim
-from cid_insights.services.contracts import load_bundle
+from cid_insights.contracts.files import load_analysis_bundle
 from pydantic import ValidationError
 
 FIXTURE = Path("tests/fixtures/analysis-bundle")
 
 
 def test_fixture_bundle_is_valid() -> None:
-    bundle = load_bundle(FIXTURE)
+    bundle = load_analysis_bundle(FIXTURE)
 
     assert bundle.analysis.project_id == "project-demo"
     assert bundle.analysis.quality.evidence_coverage == 1

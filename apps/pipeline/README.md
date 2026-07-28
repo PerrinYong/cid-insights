@@ -8,5 +8,3 @@ python -m cid_insights export-schemas
 python -m cid_insights scaffold-run --run-id local-demo
 python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
 ```
-
-旧的 DeepSeek 批处理原型保存在 `legacy/2025-prototype/`，不会被新包导入。

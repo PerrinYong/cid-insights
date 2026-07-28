@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const items = [
+const primaryNavigationItems = [
   { label: '概览', to: '/' },
   { label: '发现', to: '/discover' },
   { label: '项目', to: '/projects' },
@@ -18,8 +18,12 @@ const items = [
       </RouterLink>
 
       <nav class="nav-links" aria-label="主要导航">
-        <RouterLink v-for="item in items" :key="item.to" :to="item.to">
-          {{ item.label }}
+        <RouterLink
+          v-for="navigationItem in primaryNavigationItems"
+          :key="navigationItem.to"
+          :to="navigationItem.to"
+        >
+          {{ navigationItem.label }}
         </RouterLink>
       </nav>
 

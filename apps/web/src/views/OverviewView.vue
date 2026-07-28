@@ -5,14 +5,14 @@ import ChartPanel from '@/components/charts/ChartPanel.vue'
 import MetricCard from '@/components/data/MetricCard.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
-  demoMeta,
-  domainRanking,
-  metrics,
-  monthlyTrend,
-  projects,
-  reports,
+  domainProjectRanking,
+  frameworkDemoMetadata,
+  monthlyProjectTrend,
+  overviewMetrics,
+  projectSummaries,
+  reportSummaries,
   userTaskMatrix,
-} from '@/data/demo'
+} from '@/data/framework-demo'
 
 const axisStyle = {
   axisLine: { lineStyle: { color: '#bbb9b0' } },
@@ -38,7 +38,7 @@ const trendOption: EChartsCoreOption = {
   grid: { top: 58, right: 30, bottom: 42, left: 48 },
   xAxis: {
     type: 'category',
-    data: monthlyTrend.map(([month]) => month),
+    data: monthlyProjectTrend.map(([month]) => month),
     boundaryGap: false,
     ...axisStyle,
   },
@@ -52,7 +52,7 @@ const trendOption: EChartsCoreOption = {
     {
       name: '全部收录',
       type: 'line',
-      data: monthlyTrend.map(([, total]) => total),
+      data: monthlyProjectTrend.map(([, total]) => total),
       showSymbol: false,
       lineStyle: { color: '#2359c4', width: 2.5 },
       itemStyle: { color: '#2359c4' },
@@ -61,7 +61,7 @@ const trendOption: EChartsCoreOption = {
     {
       name: 'AI 为核心',
       type: 'line',
-      data: monthlyTrend.map(([, , ai]) => ai),
+      data: monthlyProjectTrend.map(([, , ai]) => ai),
       showSymbol: false,
       lineStyle: { color: '#a96c13', width: 2, type: 'dashed' },
       itemStyle: { color: '#a96c13' },
@@ -85,13 +85,13 @@ const rankOption: EChartsCoreOption = {
   yAxis: {
     type: 'category',
     inverse: true,
-    data: domainRanking.map(([label]) => label),
+    data: domainProjectRanking.map(([label]) => label),
     ...axisStyle,
   },
   series: [
     {
       type: 'bar',
-      data: domainRanking.map(([, value]) => value),
+      data: domainProjectRanking.map(([, value]) => value),
       barWidth: 14,
       itemStyle: { color: '#2359c4', borderRadius: [0, 3, 3, 0] },
       label: {
@@ -114,8 +114,8 @@ const heatmapOption: EChartsCoreOption = {
   tooltip: {
     position: 'top',
     formatter: (params: unknown) => {
-      const item = params as { data: [number, number, number] }
-      return `${userTaskMatrix.users[item.data[0]]} × ${userTaskMatrix.tasks[item.data[1]]}<br>${item.data[2]} 个项目`
+      const heatmapPoint = params as { data: [number, number, number] }
+      return `${userTaskMatrix.users[heatmapPoint.data[0]]} × ${userTaskMatrix.tasks[heatmapPoint.data[1]]}<br>${heatmapPoint.data[2]} 个项目`
     },
   },
   grid: { top: 28, right: 36, bottom: 70, left: 84 },
@@ -155,7 +155,7 @@ const heatmapOption: EChartsCoreOption = {
 
 <template>
   <div class="page overview">
-    <div class="demo-notice">{{ demoMeta.notice }}</div>
+    <div class="demo-notice">{{ frameworkDemoMetadata.notice }}</div>
 
     <section class="hero">
       <div class="hero__copy">
@@ -185,7 +185,11 @@ const heatmapOption: EChartsCoreOption = {
     </section>
 
     <section aria-label="数据概览" class="metrics-strip">
-      <MetricCard v-for="metric in metrics" :key="metric.label" :metric="metric" />
+      <MetricCard
+        v-for="metric in overviewMetrics"
+        :key="metric.label"
+        :metric="metric"
+      />
     </section>
 
     <section>
@@ -198,7 +202,11 @@ const heatmapOption: EChartsCoreOption = {
         <RouterLink class="text-link" to="/discover">查看全部今日发现 →</RouterLink>
       </div>
       <div class="project-grid">
-        <ProjectCard v-for="project in projects" :key="project.id" :project="project" />
+        <ProjectCard
+          v-for="project in projectSummaries"
+          :key="project.id"
+          :project="project"
+        />
       </div>
     </section>
 
@@ -244,7 +252,7 @@ const heatmapOption: EChartsCoreOption = {
         <RouterLink class="text-link" to="/reports">进入洞察库 →</RouterLink>
       </div>
       <div class="report-list panel">
-        <article v-for="report in reports" :key="report.title">
+        <article v-for="report in reportSummaries" :key="report.title">
           <div class="report-list__meta">
             <span>{{ report.type }}</span>
             <time>{{ report.period }}</time>

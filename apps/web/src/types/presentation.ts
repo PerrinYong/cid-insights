@@ -1,7 +1,7 @@
 export type EvidenceState = 'verified' | 'code' | 'inference' | 'editorial'
 export type AnalysisState = 'verified' | 'review' | 'pending'
 
-export interface Metric {
+export interface OverviewMetric {
   label: string
   value: string
   context: string

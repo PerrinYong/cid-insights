@@ -1,0 +1,47 @@
+import sys
+from pathlib import Path
+
+from cid_insights.cli import main
+
+ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
+
+
+def test_validate_bundle_command_keeps_public_output(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "validate-bundle",
+            "--directory",
+            str(ANALYSIS_BUNDLE_FIXTURE),
+        ],
+    )
+
+    main()
+
+    assert capsys.readouterr().out == "valid bundle: project-demo\n"
+
+
+def test_export_schemas_command_keeps_public_filenames(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    output_directory = tmp_path / "schemas"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["cid-insights", "export-schemas", "--output", str(output_directory)],
+    )
+
+    main()
+
+    assert {path.name for path in output_directory.iterdir()} == {
+        "agent-run.schema.json",
+        "analysis-job.schema.json",
+        "evidence.schema.json",
+        "project-analysis.schema.json",
+    }
+    output_lines = capsys.readouterr().out.splitlines()
+    assert len(output_lines) == 4

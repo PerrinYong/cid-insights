@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { Metric } from '@/types/product'
+import type { OverviewMetric } from '@/types/presentation'
 
 defineProps<{
-  metric: Metric
+  metric: OverviewMetric
 }>()
 </script>
 

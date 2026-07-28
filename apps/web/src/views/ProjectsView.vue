@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import StatusPill from '@/components/data/StatusPill.vue'
-import { demoMeta, projects } from '@/data/demo'
+import { frameworkDemoMetadata, projectSummaries } from '@/data/framework-demo'
 </script>
 
 <template>
@@ -15,7 +15,7 @@ import { demoMeta, projects } from '@/data/demo'
       </div>
     </header>
 
-    <div class="demo-notice">{{ demoMeta.notice }}</div>
+    <div class="demo-notice">{{ frameworkDemoMetadata.notice }}</div>
 
     <section class="explorer panel">
       <div class="explorer__toolbar">
@@ -50,7 +50,7 @@ import { demoMeta, projects } from '@/data/demo'
             </tr>
           </thead>
           <tbody>
-            <tr v-for="project in projects" :key="project.id">
+          <tr v-for="project in projectSummaries" :key="project.id">
               <td>
                 <RouterLink :to="`/projects/${project.id}`">
                   <strong>{{ project.name }}</strong>

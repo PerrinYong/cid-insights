@@ -10,4 +10,4 @@
 - [V1.1 数据聚合、分析与呈现](docs/design/data-aggregation-analysis-presentation.md)
 - [每日运行手册](automation/runbooks/daily-cycle.md)
 
-V1.1 新框架位于 `apps/pipeline` 和 `apps/web`。早期 Python / DeepSeek / Vue 原型已归档到 `legacy/2025-prototype`，不属于目标运行链路。
+V1.1 框架位于 `apps/pipeline` 和 `apps/web`。早期 Python / DeepSeek / Vue 原型已从当前工作树移除，只保留在 Git 历史中。

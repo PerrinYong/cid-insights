@@ -128,6 +128,6 @@
 - 每日状态机合法转换；
 - 运行目录边界；
 - 前端证据状态文本组件测试；
-- CI 中 Schema 漂移、Ruff、Pytest、Vitest 和生产构建。
+- CI 中 Schema 漂移、Ruff lint/format、Pytest、Vitest 和生产构建。
 
 解析、身份、指标和端到端测试将在对应真实垂直切片加入。

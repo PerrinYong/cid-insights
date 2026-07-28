@@ -22,8 +22,6 @@ npm run build
 npm run dev
 ```
 
-旧原型按[遗留操作说明](../manual.md)理解，但不再作为目标开发方式。
-
 ## 2. 配置
 
 - 使用 `.env.example` 说明变量；
@@ -69,14 +67,16 @@ npm run dev
 
 ## 6. 代码质量
 
-统一工具链：
+当前统一工具链：
 
-- Python：Ruff、Pyright、Pytest；
-- Web：ESLint、Prettier、Vitest、Testing Library、Playwright；
+- Python：Ruff lint、Ruff format、Pytest；
+- Web：Vue TypeScript 检查、Vitest、Vite 生产构建；
 - 契约：Pydantic JSON Schema 与生成的 TypeScript 类型；
 - 根目录提供 `check`、`test`、`build` 等统一脚本；
 - CI 和本地使用相同命令；
 - Python 锁文件在增加实际数据依赖时由 `uv` 建立；Web 依赖由 `package-lock.json` 固定。
+
+Pyright、ESLint、Prettier、Testing Library 和 Playwright 只在出现对应真实检查需求时引入，不作为当前已安装能力描述。
 
 ## 7. 文档同步
 

@@ -28,6 +28,8 @@ jobs:
         run: git diff --exit-code -- packages/contracts/schema
       - name: Lint pipeline
         run: ruff check apps/pipeline/src apps/pipeline/tests
+      - name: Check pipeline formatting
+        run: ruff format --check apps/pipeline/src apps/pipeline/tests
       - name: Test pipeline
         run: pytest
 

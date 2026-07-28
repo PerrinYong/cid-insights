@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import ProjectCard from '@/components/projects/ProjectCard.vue'
-import { demoMeta, projects } from '@/data/demo'
+import { frameworkDemoMetadata, projectSummaries } from '@/data/framework-demo'
 </script>
 
 <template>
@@ -20,7 +20,7 @@ import { demoMeta, projects } from '@/data/demo'
       </div>
     </header>
 
-    <div class="demo-notice">{{ demoMeta.notice }}</div>
+    <div class="demo-notice">{{ frameworkDemoMetadata.notice }}</div>
 
     <section class="filter-row" aria-label="发现筛选">
       <button class="filter filter--active" type="button">今日新增 <span>12</span></button>
@@ -31,7 +31,11 @@ import { demoMeta, projects } from '@/data/demo'
     </section>
 
     <section class="project-grid">
-      <ProjectCard v-for="project in projects" :key="project.id" :project="project" />
+      <ProjectCard
+        v-for="project in projectSummaries"
+        :key="project.id"
+        :project="project"
+      />
     </section>
   </div>
 </template>

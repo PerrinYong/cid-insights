@@ -35,7 +35,7 @@
 
 - [系统架构](engineering/architecture.md)：目标分层、模块职责和数据流。
 - [目标技术栈](engineering/target-stack.md)：从定位重新选择的 Web、数据、发布和质量工具链。
-- [目标仓库结构](engineering/repository-structure.md)：当前新目录边界和遗留迁移原则。
+- [目标仓库结构](engineering/repository-structure.md)：当前目录边界和依赖方向。
 - [开发工作流](engineering/development.md)：环境、分支、配置和变更流程。
 - [测试策略](engineering/testing.md)：测试层次、夹具和发布门槛。
 

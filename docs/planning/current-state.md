@@ -8,7 +8,7 @@
 
 仓库已经从“遗留分析原型 + 方案文档”进入“新工程框架可构建”阶段。
 
-新框架不再围绕 DeepSeek、中文 CSV、按步骤脚本和 Chart.js 原型演进。旧实现完整归档到 `legacy/2025-prototype/`，新数据和 Web 应用分别从 `apps/pipeline` 与 `apps/web` 开始。
+新框架不再围绕 DeepSeek、中文 CSV、按步骤脚本和 Chart.js 原型演进。旧实现已从当前工作树移除，需要审计时通过 Git 历史查看。数据和 Web 应用分别位于 `apps/pipeline` 与 `apps/web`。
 
 ## 2. 已建立
 
@@ -40,16 +40,18 @@
 - SVG、ARIA 基础、响应式与 reduced motion；
 - 演示数据显式标注。
 
-## 3. 遗留原型
+## 3. 已清除的遗留内容
 
-`legacy/2025-prototype/` 包含：
+以下内容不再占用当前工程结构：
 
-- Python 获取、正则解析和 CSV；
-- DeepSeek / LLM 项目标签；
-- 批次统计、Matplotlib 和 Markdown 报告；
-- Vue 3 / Chart.js / Express 展示原型。
+- Python / DeepSeek / CSV / Matplotlib 旧流水线；
+- Vue / Chart.js / Express 旧展示原型；
+- 重复字体资产；
+- 无实际规则的编辑器占位配置；
+- 旧原型专用操作说明；
+- 依赖安装目录、构建产物和运行缓存。
 
-新实现不导入这些模块。它们只用于真实解析样本、已知问题和结果差异审计。
+删除不影响当前 CLI、Schema、测试、配置、页面路由或构建。旧原型仍可从 Git 历史恢复，不作为当前兼容目标。
 
 ## 4. 尚未实现
 

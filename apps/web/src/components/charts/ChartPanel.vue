@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import '@/lib/echarts'
+import '@/charts/echarts'
 
 import type { EChartsCoreOption } from 'echarts/core'
 import VChart from 'vue-echarts'

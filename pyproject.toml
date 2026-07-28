@@ -29,7 +29,7 @@ packages = ["apps/pipeline/src/cid_insights"]
 
 [tool.pytest.ini_options]
 pythonpath = ["apps/pipeline/src"]
-testpaths = ["apps/pipeline/tests", "tests/contract"]
+testpaths = ["apps/pipeline/tests"]
 addopts = "-ra"
 
 [tool.ruff]

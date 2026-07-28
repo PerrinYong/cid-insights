@@ -4,21 +4,22 @@ __pycache__/
 *$py.class
 *.so
 .Python
-env/
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
+/build/
+/develop-eggs/
+/dist/
+/downloads/
+/eggs/
+/.eggs/
+/lib/
+/lib64/
+/parts/
+/sdist/
+/var/
 *.egg-info/
 .installed.cfg
 *.egg
+.pytest_cache/
+.ruff_cache/
 
 # Environments
 .env
@@ -41,8 +42,8 @@ logs/
 npm-debug.log*
 
 # Data
-data/raw/
-data/processed/
+data/*
+!data/.gitkeep
 
 # OS specific
 .DS_Store
@@ -52,8 +53,6 @@ data/processed/
 .Trashes
 ehthumbs.db
 Thumbs.db
-data/*
-!data/.gitkeep
 
 # Frontend
 node_modules/
@@ -64,5 +63,4 @@ apps/web/coverage/
 # Framework runtime
 .cid-runs/
 
-src/config/templates/
 .cursorrules

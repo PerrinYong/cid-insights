@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
-import { demoMeta } from '@/data/demo'
+import { frameworkDemoMetadata } from '@/data/framework-demo'
 </script>
 
 <template>
@@ -15,7 +15,7 @@ import { demoMeta } from '@/data/demo'
       </div>
     </header>
 
-    <div class="demo-notice">{{ demoMeta.notice }}</div>
+    <div class="demo-notice">{{ frameworkDemoMetadata.notice }}</div>
 
     <section class="method-grid">
       <article class="method-intro">
@@ -62,7 +62,7 @@ import { demoMeta } from '@/data/demo'
     <section class="version-grid">
       <div>
         <span>数据版本</span>
-        <strong>{{ demoMeta.dataVersion }}</strong>
+            <strong>{{ frameworkDemoMetadata.dataVersion }}</strong>
       </div>
       <div>
         <span>分析 Schema</span>
@@ -74,7 +74,7 @@ import { demoMeta } from '@/data/demo'
       </div>
       <div>
         <span>更新时间</span>
-        <strong>{{ demoMeta.generatedAt }}</strong>
+            <strong>{{ frameworkDemoMetadata.generatedAt }}</strong>
       </div>
     </section>
   </div>

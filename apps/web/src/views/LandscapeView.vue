@@ -2,14 +2,14 @@
 import type { EChartsCoreOption } from 'echarts/core'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
-import { demoMeta, userTaskMatrix } from '@/data/demo'
+import { frameworkDemoMetadata, userTaskMatrix } from '@/data/framework-demo'
 
 const option: EChartsCoreOption = {
   aria: { show: true },
   tooltip: {
     formatter: (params: unknown) => {
-      const item = params as { data: [number, number, number] }
-      return `${userTaskMatrix.users[item.data[0]]} × ${userTaskMatrix.tasks[item.data[1]]}: ${item.data[2]}`
+      const heatmapPoint = params as { data: [number, number, number] }
+      return `${userTaskMatrix.users[heatmapPoint.data[0]]} × ${userTaskMatrix.tasks[heatmapPoint.data[1]]}: ${heatmapPoint.data[2]}`
     },
   },
   grid: { top: 40, right: 70, bottom: 78, left: 100 },
@@ -63,7 +63,7 @@ const option: EChartsCoreOption = {
       </div>
     </header>
 
-    <div class="demo-notice">{{ demoMeta.notice }}</div>
+    <div class="demo-notice">{{ frameworkDemoMetadata.notice }}</div>
 
     <section class="landscape-tabs">
       <button class="landscape-tabs__active" type="button">用户 × 任务</button>

@@ -23,9 +23,17 @@
 ### Architecture
 
 - 正式以“Agent 负责理解，程序负责计算”替代 DeepSeek 逐项目批量标签。
-- 将旧 Python / DeepSeek / CSV / Chart.js / Express 原型归档到 `legacy/2025-prototype`。
+- 从当前工作树移除旧 Python / DeepSeek / CSV / Chart.js / Express 原型，历史仍可通过 Git 追溯。
 - 用 Vue 3、Vite 与 ECharts 替代文档阶段暂定的 Next.js 与 Observable Plot。
 - 保持静态优先、DuckDB + Parquet、Pydantic 与版本化 serving bundle 方向。
+- 将契约模型与契约文件操作收敛到 `cid_insights.contracts`，移除含糊且无独立实现的 `services` 层。
+- 明确前端图表注册、分析状态、演示数据和展示类型的模块名称与归属。
+
+### Maintenance
+
+- 修正过宽的 `lib/` 忽略规则，确保前端必要源码进入版本控制。
+- 删除重复字体、占位编辑器规则以及旧原型操作说明。
+- 清理可重建的依赖目录、构建输出和 Python/测试缓存。
 
 ### Documentation
 

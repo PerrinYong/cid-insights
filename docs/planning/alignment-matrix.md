@@ -7,7 +7,7 @@
 - **已对齐**：已有权威框架文档；
 - **框架已实现**：工程入口、契约或视觉骨架可运行；
 - **待实现**：目标清楚，但当前代码未达到；
-- **原型**：现有代码验证过部分能力。
+- **历史验证**：已删除原型曾验证过部分能力，可从 Git 历史追溯。
 
 | 定位章节 | 仓库承载 | 框架状态 | 功能状态 |
 | --- | --- | --- | --- |
@@ -20,11 +20,11 @@
 | 7. 核心用户任务 | [项目定位](../product/positioning.md#6-核心用户任务)、[信息架构](../product/information-architecture.md) | 已对齐 | 待实现 |
 | 8. 价值主张 | [项目定位](../product/positioning.md#7-核心价值主张) | 已对齐 | 待验证 |
 | 9. 产品边界 | [产品范围](../product/product-scope.md) | 已对齐 | 现有文案待后续清理 |
-| 10. 数据范围与关系 | [数据模型](../data/data-model.md)、[系统架构](../engineering/architecture.md) | 已对齐 | 原型 |
-| 11. 分析维度 | [标签治理](../data/taxonomy-governance.md)、[数据模型](../data/data-model.md) | 已对齐 | 原型，待治理 |
+| 10. 数据范围与关系 | [数据模型](../data/data-model.md)、[系统架构](../engineering/architecture.md) | 已对齐 | 历史验证 |
+| 11. 分析维度 | [标签治理](../data/taxonomy-governance.md)、[数据模型](../data/data-model.md) | 已对齐 | 历史验证，待治理 |
 | 12. 目标产品形态 | [系统架构](../engineering/architecture.md)、[V1.1 设计](../design/data-aggregation-analysis-presentation.md) | 已对齐 | 框架已实现 |
 | 13. 核心产品模块 | [信息架构](../product/information-architecture.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 页面框架已实现 |
-| 14. 当前实现基础 | [当前状态与差距](current-state.md)、[遗留操作说明](../manual.md) | 已对齐 | 原型 |
+| 14. 当前实现基础 | [当前状态与差距](current-state.md) | 已对齐 | 框架已实现 |
 | 15. 下一阶段方向 | [路线图](roadmap.md) | 已对齐 | 进入真实垂直切片 |
 | 16. 日常内容维护 | [内容运营](../operations/content-operations.md)、[运行手册](../../automation/runbooks/daily-cycle.md) | 已对齐 | 运行骨架已实现 |
 | 17. 结果呈现升级 | [V1.1 设计](../design/data-aggregation-analysis-presentation.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 视觉框架已实现 |
@@ -47,7 +47,7 @@
 | 标签定义与迁移 | [标签治理](../data/taxonomy-governance.md) |
 | 模块和数据流 | [系统架构](../engineering/architecture.md) |
 | 目标技术选型 | [目标技术栈](../engineering/target-stack.md)、[ADR 0004](../adr/0004-static-first-data-product.md) |
-| 目录迁移 | [目标仓库结构](../engineering/repository-structure.md) |
+| 目录边界 | [目标仓库结构](../engineering/repository-structure.md) |
 | 自动化验证 | [测试策略](../engineering/testing.md) |
 | 批次、发布和回滚 | [发布管理](../operations/release-management.md) |
 | 下一轮方案 | [实施方案输入模板](implementation-input-template.md) |

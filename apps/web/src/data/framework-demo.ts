@@ -1,14 +1,12 @@
-import type { Metric, ProjectSummary, ReportSummary } from '@/types/product'
+import type { OverviewMetric, ProjectSummary, ReportSummary } from '@/types/presentation'
 
-export const demoMeta = {
-  isDemo: true,
+export const frameworkDemoMetadata = {
   generatedAt: '2026-07-29 02:30 CST',
   dataVersion: 'framework-demo-2026.07.29',
-  sampleSize: 128,
   notice: '当前页面使用框架演示数据，仅用于验证信息层级、交互和视觉，不代表真实生态结论。',
 }
 
-export const metrics: Metric[] = [
+export const overviewMetrics: OverviewMetric[] = [
   { label: '规范项目', value: '1,248', context: '去重后的项目记录', tone: 'ink' },
   { label: '本周新增', value: '28', context: '较前一周 +6', tone: 'blue' },
   { label: '分析覆盖率', value: '94.2%', context: '1,176 / 1,248', tone: 'blue' },
@@ -16,7 +14,7 @@ export const metrics: Metric[] = [
   { label: '待复核', value: '12', context: '3 项阻断发布', tone: 'gold' },
 ]
 
-export const projects: ProjectSummary[] = [
+export const projectSummaries: ProjectSummary[] = [
   {
     id: 'local-agent-desk',
     name: 'Local Agent Desk',
@@ -67,7 +65,7 @@ export const projects: ProjectSummary[] = [
   },
 ]
 
-export const monthlyTrend = [
+export const monthlyProjectTrend = [
   ['2025-08', 56, 12],
   ['2025-09', 61, 14],
   ['2025-10', 58, 15],
@@ -82,7 +80,7 @@ export const monthlyTrend = [
   ['2026-07', 88, 43],
 ]
 
-export const domainRanking = [
+export const domainProjectRanking = [
   ['开发工具', 218],
   ['效率工具', 184],
   ['内容创作', 156],
@@ -123,7 +121,7 @@ export const userTaskMatrix = {
   ],
 }
 
-export const reports: ReportSummary[] = [
+export const reportSummaries: ReportSummary[] = [
   {
     type: '日报',
     title: '7 月 29 日新增项目观察',

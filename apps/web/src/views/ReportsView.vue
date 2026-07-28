@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { demoMeta, reports } from '@/data/demo'
+import { frameworkDemoMetadata, reportSummaries } from '@/data/framework-demo'
 </script>
 
 <template>
@@ -14,7 +14,7 @@ import { demoMeta, reports } from '@/data/demo'
       </div>
     </header>
 
-    <div class="demo-notice">{{ demoMeta.notice }}</div>
+    <div class="demo-notice">{{ frameworkDemoMetadata.notice }}</div>
 
     <section class="featured-report">
       <div class="featured-report__visual">
@@ -44,7 +44,7 @@ import { demoMeta, reports } from '@/data/demo'
         </div>
       </div>
       <div class="report-cards">
-        <article v-for="(report, index) in reports" :key="report.title">
+      <article v-for="(report, index) in reportSummaries" :key="report.title">
           <span class="report-cards__index">0{{ index + 1 }}</span>
           <div class="report-cards__meta">
             <span>{{ report.type }}</span>

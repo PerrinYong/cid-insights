@@ -1,18 +1,40 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from enum import Enum
 from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, HttpUrl, model_validator
 
-from cid_insights.contracts.common import (
-    AIRole,
-    ClaimKind,
-    ConfidenceValue,
-    ContractModel,
-    EvidenceStrength,
-)
+from cid_insights.contracts.base import ContractModel
+
+
+class EvidenceStrength(str, Enum):
+    EXPLICIT = "explicit"
+    STRONG = "strong"
+    SUPPORTING = "supporting"
+
+
+class ClaimKind(str, Enum):
+    SOURCE_FACT = "source_fact"
+    CODE_FACT = "code_fact"
+    STRUCTURED_EXTRACTION = "structured_extraction"
+    REASONED_INFERENCE = "reasoned_inference"
+    EDITORIAL_INTERPRETATION = "editorial_interpretation"
+
+
+class AIRole(str, Enum):
+    NONE = "none"
+    ASSISTIVE = "assistive"
+    CORE = "core"
+    AGENTIC = "agentic"
+    UNKNOWN = "unknown"
+
+
+class ConfidenceValue(ContractModel):
+    value: float = Field(ge=0, le=1)
+    rationale: str = Field(min_length=1, max_length=300)
 
 
 class SourceRecordInput(ContractModel):
@@ -133,11 +155,15 @@ class Claim(ContractModel):
 
     @model_validator(mode="after")
     def facts_require_evidence(self) -> Claim:
-        if self.kind in {
-            ClaimKind.SOURCE_FACT,
-            ClaimKind.CODE_FACT,
-            ClaimKind.STRUCTURED_EXTRACTION,
-        } and not self.evidence_ids:
+        if (
+            self.kind
+            in {
+                ClaimKind.SOURCE_FACT,
+                ClaimKind.CODE_FACT,
+                ClaimKind.STRUCTURED_EXTRACTION,
+            }
+            and not self.evidence_ids
+        ):
             raise ValueError("fact claims require at least one evidence_id")
         return self
 
@@ -229,11 +255,9 @@ class AnalysisBundle(ContractModel):
         if len(project_ids) != 1:
             raise ValueError("project_id must match across the analysis bundle")
 
-        evidence_ids = {item.evidence_id for item in self.evidence.evidence}
+        evidence_ids = {evidence_item.evidence_id for evidence_item in self.evidence.evidence}
         referenced_ids = {
-            evidence_id
-            for claim in self.analysis.claims
-            for evidence_id in claim.evidence_ids
+            evidence_id for claim in self.analysis.claims for evidence_id in claim.evidence_ids
         }
         for fact in self.analysis.business_and_technology.technology_facts:
             referenced_ids.update(fact.evidence_ids)

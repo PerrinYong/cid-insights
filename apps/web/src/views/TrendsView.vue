@@ -2,7 +2,7 @@
 import type { EChartsCoreOption } from 'echarts/core'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
-import { demoMeta, monthlyTrend } from '@/data/demo'
+import { frameworkDemoMetadata, monthlyProjectTrend } from '@/data/framework-demo'
 
 const trendOption: EChartsCoreOption = {
   aria: { show: true },
@@ -11,7 +11,7 @@ const trendOption: EChartsCoreOption = {
   xAxis: {
     type: 'category',
     boundaryGap: false,
-    data: monthlyTrend.map(([month]) => month),
+    data: monthlyProjectTrend.map(([month]) => month),
     axisLine: { lineStyle: { color: '#bbb9b0' } },
     axisTick: { show: false },
     axisLabel: { color: '#79837f', fontSize: 11 },
@@ -26,7 +26,7 @@ const trendOption: EChartsCoreOption = {
   series: [
     {
       type: 'line',
-      data: monthlyTrend.map(([, total]) => total),
+      data: monthlyProjectTrend.map(([, total]) => total),
       showSymbol: false,
       smooth: 0.18,
       lineStyle: { color: '#2359c4', width: 3 },
@@ -91,7 +91,7 @@ const changeOption: EChartsCoreOption = {
       </div>
     </header>
 
-    <div class="demo-notice">{{ demoMeta.notice }}</div>
+    <div class="demo-notice">{{ frameworkDemoMetadata.notice }}</div>
 
     <section class="trend-callout">
       <span class="trend-callout__number">+9<span>pp</span></span>

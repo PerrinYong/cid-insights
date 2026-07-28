@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import type { AnalysisState } from '@/types/product'
-import { analysisStateLabels } from '@/lib/status'
+import { analysisStateLabels } from '@/components/data/analysis-state'
+import type { AnalysisState } from '@/types/presentation'
 
 const props = defineProps<{
   state: AnalysisState
 }>()
-
 </script>
 
 <template>

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from cid_insights.contracts.common import ContractModel
+from cid_insights.contracts.base import ContractModel
 
 
 class DailyPhase(str, Enum):
@@ -23,7 +23,7 @@ class DailyPhase(str, Enum):
     FAILED = "failed"
 
 
-ALLOWED_TRANSITIONS: dict[DailyPhase, set[DailyPhase]] = {
+DAILY_PHASE_TRANSITIONS: dict[DailyPhase, set[DailyPhase]] = {
     DailyPhase.CREATED: {DailyPhase.PREPARED, DailyPhase.FAILED},
     DailyPhase.PREPARED: {DailyPhase.RESEARCHING, DailyPhase.FAILED},
     DailyPhase.RESEARCHING: {
@@ -54,7 +54,7 @@ ALLOWED_TRANSITIONS: dict[DailyPhase, set[DailyPhase]] = {
 }
 
 
-class PhaseEvent(ContractModel):
+class DailyPhaseEvent(ContractModel):
     phase: DailyPhase
     at: datetime
     summary: str
@@ -65,21 +65,21 @@ class DailyRunState(ContractModel):
     run_id: str
     phase: DailyPhase = DailyPhase.CREATED
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    events: list[PhaseEvent] = Field(default_factory=list)
+    events: list[DailyPhaseEvent] = Field(default_factory=list)
     job_counts: dict[str, int] = Field(default_factory=dict)
 
     def transition(self, next_phase: DailyPhase, summary: str) -> None:
-        if next_phase not in ALLOWED_TRANSITIONS[self.phase]:
+        if next_phase not in DAILY_PHASE_TRANSITIONS[self.phase]:
             raise ValueError(f"invalid daily transition: {self.phase} -> {next_phase}")
         self.phase = next_phase
         self.events.append(
-            PhaseEvent(phase=next_phase, at=datetime.now(timezone.utc), summary=summary)
+            DailyPhaseEvent(phase=next_phase, at=datetime.now(timezone.utc), summary=summary)
         )
 
 
-def scaffold_run(root: Path, run_id: str) -> Path:
-    run_directory = root / run_id
-    for relative in (
+def create_daily_run_workspace(runs_root: Path, run_id: str) -> Path:
+    run_directory = runs_root / run_id
+    for relative_directory in (
         "input/source-snapshots",
         "change-events",
         "jobs/pending",
@@ -91,12 +91,12 @@ def scaffold_run(root: Path, run_id: str) -> Path:
         "serving",
         "logs",
     ):
-        (run_directory / relative).mkdir(parents=True, exist_ok=True)
+        (run_directory / relative_directory).mkdir(parents=True, exist_ok=True)
 
-    state = DailyRunState(run_id=run_id)
+    initial_state = DailyRunState(run_id=run_id)
     state_path = run_directory / "run-state.json"
     state_path.write_text(
-        json.dumps(state.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n",
+        json.dumps(initial_state.model_dump(mode="json"), ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     return run_directory

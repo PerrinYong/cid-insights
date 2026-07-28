@@ -6,12 +6,21 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from cid_insights.services.contracts import (
-    export_schemas,
-    format_validation_error,
-    load_bundle,
+from cid_insights.contracts.files import (
+    export_contract_schemas,
+    load_analysis_bundle,
 )
-from cid_insights.workflows.daily import scaffold_run
+from cid_insights.workflows.daily import create_daily_run_workspace
+
+
+def _format_validation_error(error: ValidationError | ValueError) -> str:
+    if isinstance(error, ValidationError):
+        messages = [
+            f"{'.'.join(str(part) for part in detail['loc'])}: {detail['msg']}"
+            for detail in error.errors()
+        ]
+        return "\n".join(messages)
+    return str(error)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -45,19 +54,19 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.command == "export-schemas":
-        for path in export_schemas(args.output):
-            print(path)
+        for schema_path in export_contract_schemas(args.output):
+            print(schema_path)
         return
 
     if args.command == "scaffold-run":
-        print(scaffold_run(args.root, args.run_id))
+        print(create_daily_run_workspace(args.root, args.run_id))
         return
 
     if args.command == "validate-bundle":
         try:
-            bundle = load_bundle(args.directory)
+            bundle = load_analysis_bundle(args.directory)
         except (ValidationError, ValueError, FileNotFoundError) as error:
-            print(format_validation_error(error), file=sys.stderr)
+            print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(f"valid bundle: {bundle.analysis.project_id}")
         return
