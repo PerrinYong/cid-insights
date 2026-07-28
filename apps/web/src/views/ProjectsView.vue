@@ -9,10 +9,15 @@ import {
   loadProjects,
   toProjectSummary,
   type ProjectIndexPayload,
-  type ServingProject,
 } from '@/data/serving'
-
-type AnalysisFilter = 'all' | 'approved' | 'stale' | 'not_analyzed'
+import {
+  availableProjectValues,
+  filterProjects,
+  sortProjects,
+  type AnalysisFilter,
+  type ProjectFilters,
+  type ProjectSort,
+} from '@/projects/project-explorer'
 
 const route = useRoute()
 const router = useRouter()
@@ -31,6 +36,26 @@ const userFilter = ref(typeof route.query.user === 'string' ? route.query.user :
 const jtbdFilter = ref(typeof route.query.jtbd === 'string' ? route.query.jtbd : '')
 const formFilter = ref(typeof route.query.form === 'string' ? route.query.form : '')
 const aiRoleFilter = ref(typeof route.query.ai === 'string' ? route.query.ai : '')
+const statusFilter = ref(typeof route.query.status === 'string' ? route.query.status : '')
+const sourceBoardFilter = ref(
+  typeof route.query.source === 'string' ? route.query.source : '',
+)
+const deliveryModeFilter = ref(
+  typeof route.query.delivery === 'string' ? route.query.delivery : '',
+)
+const capabilityFilter = ref(
+  typeof route.query.capability === 'string' ? route.query.capability : '',
+)
+const technologyFilter = ref(
+  typeof route.query.technology === 'string' ? route.query.technology : '',
+)
+const sort = ref<ProjectSort>(
+  route.query.sort === 'collected_asc' ||
+  route.query.sort === 'name_asc' ||
+  route.query.sort === 'name_desc'
+    ? route.query.sort
+    : 'collected_desc',
+)
 const page = ref(1)
 const pageSize = 50
 const projectExportColumns = [
@@ -66,6 +91,12 @@ watch(
     jtbdFilter,
     formFilter,
     aiRoleFilter,
+    statusFilter,
+    sourceBoardFilter,
+    deliveryModeFilter,
+    capabilityFilter,
+    technologyFilter,
+    sort,
   ],
   () => {
     page.value = 1
@@ -78,80 +109,96 @@ watch(
         ...(jtbdFilter.value ? { jtbd: jtbdFilter.value } : {}),
         ...(formFilter.value ? { form: formFilter.value } : {}),
         ...(aiRoleFilter.value ? { ai: aiRoleFilter.value } : {}),
+        ...(statusFilter.value ? { status: statusFilter.value } : {}),
+        ...(sourceBoardFilter.value ? { source: sourceBoardFilter.value } : {}),
+        ...(deliveryModeFilter.value ? { delivery: deliveryModeFilter.value } : {}),
+        ...(capabilityFilter.value ? { capability: capabilityFilter.value } : {}),
+        ...(technologyFilter.value ? { technology: technologyFilter.value } : {}),
+        ...(sort.value !== 'collected_desc' ? { sort: sort.value } : {}),
       },
     })
   },
 )
 
-function searchableText(project: ServingProject): string {
-  return [
-    project.project_name,
-    project.developer_name,
-    project.one_sentence,
-    project.primary_domain,
-    project.primary_jtbd,
-    ...project.user_tags,
-    ...project.product_forms,
-    ...project.capability_tags,
-    ...project.delivery_modes,
-    ...project.technology_tags,
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .toLocaleLowerCase('zh-CN')
-}
-
 const filteredProjects = computed(() => {
-  const normalizedQuery = query.value.trim().toLocaleLowerCase('zh-CN')
-  return (projectIndex.value?.projects ?? []).filter((project) => {
-    const matchesAnalysis =
-      analysisFilter.value === 'all' || project.analysis_status === analysisFilter.value
-    const matchesQuery = !normalizedQuery || searchableText(project).includes(normalizedQuery)
-    const matchesDomain =
-      !domainFilter.value || project.primary_domain === domainFilter.value
-    const matchesUser = !userFilter.value || project.user_tags.includes(userFilter.value)
-    const matchesJtbd = !jtbdFilter.value || project.primary_jtbd === jtbdFilter.value
-    const matchesForm =
-      !formFilter.value || project.product_forms.includes(formFilter.value)
-    const matchesAiRole = !aiRoleFilter.value || project.ai_role === aiRoleFilter.value
-    return (
-      matchesAnalysis &&
-      matchesQuery &&
-      matchesDomain &&
-      matchesUser &&
-      matchesJtbd &&
-      matchesForm &&
-      matchesAiRole
-    )
-  })
+  const filters: ProjectFilters = {
+    search: query.value,
+    analysis: analysisFilter.value,
+    domain: domainFilter.value,
+    user: userFilter.value,
+    jtbd: jtbdFilter.value,
+    productForm: formFilter.value,
+    aiRole: aiRoleFilter.value,
+    status: statusFilter.value,
+    sourceBoard: sourceBoardFilter.value,
+    deliveryMode: deliveryModeFilter.value,
+    capability: capabilityFilter.value,
+    technology: technologyFilter.value,
+  }
+  return filterProjects(projectIndex.value?.projects ?? [], filters)
 })
-
-function availableValues(
-  selectValues: (project: ServingProject) => Array<string | null | undefined>,
-): string[] {
-  return [
-    ...new Set(
-      (projectIndex.value?.projects ?? [])
-        .flatMap(selectValues)
-        .filter((value): value is string => Boolean(value)),
-    ),
-  ].sort()
-}
+const orderedProjects = computed(() => sortProjects(filteredProjects.value, sort.value))
 
 const domainOptions = computed(() =>
-  availableValues((project) => [project.primary_domain]),
+  availableProjectValues(projectIndex.value?.projects ?? [], (project) => [
+    project.primary_domain,
+  ]),
 )
 const userOptions = computed(() =>
-  availableValues((project) => project.user_tags),
+  availableProjectValues(projectIndex.value?.projects ?? [], (project) => project.user_tags),
 )
 const jtbdOptions = computed(() =>
-  availableValues((project) => [project.primary_jtbd]),
+  availableProjectValues(projectIndex.value?.projects ?? [], (project) => [
+    project.primary_jtbd,
+  ]),
 )
 const formOptions = computed(() =>
-  availableValues((project) => project.product_forms),
+  availableProjectValues(
+    projectIndex.value?.projects ?? [],
+    (project) => project.product_forms,
+  ),
 )
 const aiRoleOptions = computed(() =>
-  availableValues((project) => [project.ai_role]),
+  availableProjectValues(projectIndex.value?.projects ?? [], (project) => [
+    project.ai_role,
+  ]),
+)
+const statusOptions = computed(() =>
+  availableProjectValues(projectIndex.value?.projects ?? [], (project) => [project.status]),
+)
+const sourceBoardOptions = computed(() =>
+  availableProjectValues(
+    projectIndex.value?.projects ?? [],
+    (project) => project.source_boards,
+  ),
+)
+const deliveryModeOptions = computed(() =>
+  availableProjectValues(
+    projectIndex.value?.projects ?? [],
+    (project) => project.delivery_modes,
+  ),
+)
+const capabilityOptions = computed(() =>
+  availableProjectValues(
+    projectIndex.value?.projects ?? [],
+    (project) => project.capability_tags,
+  ),
+)
+const technologyOptions = computed(() =>
+  availableProjectValues(
+    projectIndex.value?.projects ?? [],
+    (project) => project.technology_tags,
+  ),
+)
+const activeAdvancedFilterCount = computed(
+  () =>
+    [
+      statusFilter.value,
+      sourceBoardFilter.value,
+      deliveryModeFilter.value,
+      capabilityFilter.value,
+      technologyFilter.value,
+    ].filter(Boolean).length,
 )
 
 function clearFilters(): void {
@@ -162,11 +209,17 @@ function clearFilters(): void {
   jtbdFilter.value = ''
   formFilter.value = ''
   aiRoleFilter.value = ''
+  statusFilter.value = ''
+  sourceBoardFilter.value = ''
+  deliveryModeFilter.value = ''
+  capabilityFilter.value = ''
+  technologyFilter.value = ''
+  sort.value = 'collected_desc'
 }
 
 const pageCount = computed(() => Math.max(1, Math.ceil(filteredProjects.value.length / pageSize)))
 const visibleProjects = computed(() =>
-  filteredProjects.value
+  orderedProjects.value
     .slice((page.value - 1) * pageSize, page.value * pageSize)
     .map((project) => ({ project, summary: toProjectSummary(project) })),
 )
@@ -176,7 +229,7 @@ function exportFilteredProjects(): void {
   downloadCsv(
     `cid-insights-projects-${dataVersion}.csv`,
     projectExportColumns,
-    filteredProjects.value.map((project) => ({
+    orderedProjects.value.map((project) => ({
       project_id: project.project_id,
       project_name: project.project_name,
       developer_name: project.developer_name,
@@ -303,10 +356,75 @@ function exportFilteredProjects(): void {
         </label>
         <button class="button" type="button" @click="clearFilters">清除筛选</button>
       </div>
+      <details class="advanced-filters" :open="activeAdvancedFilterCount > 0">
+        <summary>
+          <span>更多筛选</span>
+          <strong v-if="activeAdvancedFilterCount">
+            已启用 {{ activeAdvancedFilterCount }} 项
+          </strong>
+          <small v-else>来源、状态、交付方式、能力与技术</small>
+        </summary>
+        <div class="advanced-filters__grid" aria-label="高级组合筛选">
+          <label>
+            <span>项目状态</span>
+            <select v-model="statusFilter">
+              <option value="">全部</option>
+              <option v-for="value in statusOptions" :key="value" :value="value">
+                {{ labelDimensionValue('status', value) }}
+              </option>
+            </select>
+          </label>
+          <label>
+            <span>来源板面</span>
+            <select v-model="sourceBoardFilter">
+              <option value="">全部</option>
+              <option v-for="value in sourceBoardOptions" :key="value" :value="value">
+                {{ labelDimensionValue('source_board', value) }}
+              </option>
+            </select>
+          </label>
+          <label>
+            <span>交付方式</span>
+            <select v-model="deliveryModeFilter">
+              <option value="">全部</option>
+              <option v-for="value in deliveryModeOptions" :key="value" :value="value">
+                {{ labelDimensionValue('delivery_mode', value) }}
+              </option>
+            </select>
+          </label>
+          <label>
+            <span>核心能力</span>
+            <select v-model="capabilityFilter">
+              <option value="">全部</option>
+              <option v-for="value in capabilityOptions" :key="value" :value="value">
+                {{ labelDimensionValue('capability', value) }}
+              </option>
+            </select>
+          </label>
+          <label>
+            <span>明确技术</span>
+            <select v-model="technologyFilter">
+              <option value="">全部</option>
+              <option v-for="value in technologyOptions" :key="value" :value="value">
+                {{ labelDimensionValue('technology', value) }}
+              </option>
+            </select>
+          </label>
+        </div>
+      </details>
 
       <div class="explorer__summary">
         <span>找到 <strong>{{ filteredProjects.length.toLocaleString('zh-CN') }}</strong> 个项目</span>
         <span>第 {{ page }} / {{ pageCount }} 页</span>
+        <label class="sort-control">
+          <span>排序</span>
+          <select v-model="sort">
+            <option value="collected_desc">最近收录</option>
+            <option value="collected_asc">最早收录</option>
+            <option value="name_asc">名称 A–Z</option>
+            <option value="name_desc">名称 Z–A</option>
+          </select>
+        </label>
         <button
           class="export-button"
           type="button"
@@ -391,6 +509,60 @@ function exportFilteredProjects(): void {
   align-self: end;
 }
 
+.advanced-filters {
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.advanced-filters summary {
+  display: flex;
+  min-height: 46px;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 18px;
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.advanced-filters summary::marker {
+  color: var(--blue);
+}
+
+.advanced-filters summary strong {
+  color: var(--blue);
+  font-size: 11px;
+}
+
+.advanced-filters summary small {
+  color: var(--ink-faint);
+}
+
+.advanced-filters__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(120px, 1fr));
+  gap: 10px;
+  padding: 0 18px 16px;
+}
+
+.advanced-filters__grid label {
+  display: grid;
+  gap: 4px;
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
+.advanced-filters__grid select,
+.sort-control select {
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 30px 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  background: var(--surface);
+}
+
 .explorer__toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -432,6 +604,17 @@ function exportFilteredProjects(): void {
   color: var(--ink-faint);
   background: var(--surface-muted);
   font-size: 12px;
+}
+
+.sort-control {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--ink-faint);
+}
+
+.sort-control select {
+  min-height: 32px;
 }
 
 .pagination {
@@ -525,13 +708,22 @@ tbody tr:hover {
 }
 
 @media (max-width: 980px) {
-  .filter-row {
+  .filter-row,
+  .advanced-filters__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 560px) {
   .filter-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .filter-row .button {
+    grid-column: 1 / -1;
+  }
+
+  .advanced-filters__grid {
     grid-template-columns: 1fr;
   }
 

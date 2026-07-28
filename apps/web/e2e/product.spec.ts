@@ -54,6 +54,13 @@ test('project search reaches approved analysis details', async ({ page }) => {
   await page.goto('/projects')
   const search = page.getByPlaceholder('搜索项目、开发者、说明或标签…')
 
+  const accessibleSearchLabel = page.getByText('搜索项目', { exact: true })
+  const labelBox = await accessibleSearchLabel.boundingBox()
+  expect(labelBox?.width).toBeLessThanOrEqual(1)
+  expect(labelBox?.height).toBeLessThanOrEqual(1)
+  expect(
+    await accessibleSearchLabel.evaluate((element) => getComputedStyle(element).clip),
+  ).not.toBe('auto')
   await search.fill('OpenTypeless')
   await expect(page.getByText('OpenTypeless', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: /OpenTypeless/ }).click()
@@ -92,6 +99,32 @@ test('project combination filters are URL-addressable and deterministic', async 
   expect(csv).toContain('OpenTypeless')
   expect(csv).toContain('whisper-input')
   expect(csv).not.toContain('Fin-Agent')
+})
+
+test('advanced project filters and sorting remain URL-addressable', async ({ page }) => {
+  await page.goto(
+    '/projects?analysis=approved&delivery=local_first&technology=tauri&sort=name_asc',
+  )
+
+  await expect(page.getByText('已启用 2 项')).toBeVisible()
+  await expect(page.getByLabel('交付方式')).toHaveValue('local_first')
+  await expect(page.getByLabel('明确技术')).toHaveValue('tauri')
+  await expect(page.locator('.explorer__summary')).toContainText('找到 2 个项目')
+  await expect(page.locator('tbody tr').first()).toContainText('薪跳 PayDance')
+
+  await page.getByLabel('排序').selectOption('collected_asc')
+  await expect(page).toHaveURL(
+    /analysis=approved.*delivery=local_first.*technology=tauri.*sort=collected_asc/,
+  )
+  await expect(page.locator('tbody tr').first()).toContainText('OpenTypeless')
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出筛选结果 CSV' }).click()
+  const download = await downloadPromise
+  const downloadedPath = await download.path()
+  expect(downloadedPath).not.toBeNull()
+  const csv = await readFile(downloadedPath!, 'utf8')
+  expect(csv.indexOf('OpenTypeless')).toBeLessThan(csv.indexOf('薪跳 PayDance'))
 })
 
 test('landscape publishes only matrix cells that meet the sample guardrail', async ({
@@ -216,6 +249,7 @@ test('browser payloads stay within the current static performance budget', async
 test('mobile product pages do not overflow the viewport', async ({ page }) => {
   for (const path of [
     '/',
+    '/projects?analysis=approved&delivery=local_first&technology=tauri',
     '/reports',
     '/methodology',
     '/projects/project-31c289066f0b7a4c2552',
