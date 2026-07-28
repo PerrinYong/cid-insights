@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-b3e18d678605f2976c39",
+  "evidence": [
+    {
+      "evidence_id": "ev-aifast-page",
+      "source_type": "official_documentation",
+      "source_url": "https://docs.aifast.club/model-check/",
+      "accessed_at": "2026-07-28T21:40:00Z",
+      "supports": [
+        "problem_model.usage_contexts",
+        "product_model.core_capabilities",
+        "product_model.workflow",
+        "product_model.privacy_characteristics",
+        "differentiation.distinctive_points",
+        "differentiation.limitations",
+        "claims.claim-aifast-inputs",
+        "claims.claim-aifast-signals",
+        "claims.claim-aifast-boundary",
+        "claims.claim-aifast-privacy",
+        "claims.claim-aifast-insight"
+      ],
+      "excerpt": "官方页面说明输入公开 HTTPS 地址、模型 ID 与临时 Key 后执行协议、元数据、Token、动态题、SSE 和工具调用探针；Key 不落库或缓存，总分只表示兼容度，不能认证模型身份。",
+      "strength": "explicit"
+    }
+  ]
+}

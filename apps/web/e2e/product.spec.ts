@@ -56,7 +56,7 @@ test('landscape suppresses low-sample matrix cells instead of overstating eviden
   await page.goto('/landscape')
 
   await expect(page.getByText(/图谱尚未达到发布门槛/)).toBeVisible()
-  await expect(page.getByText(/31 个低样本单元格/)).toBeVisible()
+  await expect(page.getByText(/36 个低样本单元格/)).toBeVisible()
   await expect(page.locator('.matrix-panel')).toHaveCount(0)
 })
 
@@ -82,15 +82,15 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     page.getByRole('heading', { name: 'Agent 分析生产健康' }),
   ).toBeVisible()
   await expect(page.getByText('正式分析', { exact: true }).locator('..')).toContainText(
-    '21',
+    '26',
   )
   await expect(page.getByText('声明证据覆盖率').locator('..')).toContainText('100%')
-  await expect(page.getByText('记录中位耗时').locator('..')).toContainText('7 分钟')
-  await expect(page.getByText('证据记录').locator('..')).toContainText('61')
+  await expect(page.getByText('记录中位耗时').locator('..')).toContainText('6 分钟')
+  await expect(page.getByText('证据记录').locator('..')).toContainText('74')
   await expect(page.getByText('用量遥测覆盖率').locator('..')).toContainText('0%')
   await expect(page.getByRole('link', { name: 'OptPulse' })).toBeVisible()
   await expect(page.getByText('未提供').first()).toBeVisible()
-  await expect(page.getByText('gpt-5.6 · 20')).toBeVisible()
+  await expect(page.getByText('gpt-5.6 · 25')).toBeVisible()
   await expect(
     page.getByRole('heading', { name: '来源、身份与链接健康' }),
   ).toBeVisible()

@@ -1,0 +1,207 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-fdc2c609077445aff5e1-20260729-8bf339e",
+  "project_id": "project-fdc2c609077445aff5e1",
+  "analyzed_at": "2026-07-28T21:51:00Z",
+  "identity": {
+    "project_name": "cocodot LLM 降智检测",
+    "developer_name": "cocodot2026",
+    "primary_url": "https://probe.cocodot.co/",
+    "repository_url": "https://github.com/cocodot2026/cocodot-llmprobe"
+  },
+  "editorial": {
+    "one_sentence": "面向使用 OpenAI Compatible 接口的开发者，通过网页或本地 CLI 运行身份、延迟、长上下文、能力和特性探针并横向比较服务商。",
+    "short_summary": "cocodot LLM 降智检测包含低门槛网页入口和 MIT 开源的 Python CLI。网页运行六项探针并声明临时 Key 不存储；CLI 进一步支持多平台横评、长上下文召回、TTFT/P95、成功率、可选裁判模型、自定义任务以及 Markdown/JSON 报告。",
+    "why_it_matters": "它把一次性网页筛查与可本地运行、可定制、可横向比较的探针连接起来，让用户可以从“快速怀疑”继续进入更可复现的接口评估。",
+    "key_takeaways": [
+      "为敏感检测同时提供网页低门槛入口和本地 CLI，覆盖不同信任偏好",
+      "允许用户加入真实业务难题，比固定基准更接近自己的接入风险",
+      "公开启发式评分公式和平台利益关系，帮助读者理解结果来源与潜在偏差"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "使用第三方大模型 API 的开发者",
+      "需要比较多个接口的小团队"
+    ],
+    "usage_contexts": [
+      "快速筛查单个中转 API 的异常",
+      "在本地对多个服务商执行相同探针",
+      "用自定义业务题和多时段复测比较稳定性"
+    ],
+    "jobs_to_be_done": [
+      "发现模型接口可能存在的路由、能力和稳定性差异",
+      "以统一报告比较多个 OpenAI Compatible 服务商"
+    ],
+    "pain_points": [
+      "服务商模型声明难以仅凭名称验证",
+      "不同接口的延迟、成功率、上下文和工具能力缺少统一对比",
+      "在线检测需要提交 API Key，部分用户更希望本地运行"
+    ],
+    "existing_alternatives": [
+      "AI快站模型质量检测",
+      "手工基准与业务题对比",
+      "通用 LLM 评测框架"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web",
+      "cli"
+    ],
+    "platforms": [
+      "Web",
+      "Python CLI",
+      "OpenAI Compatible API"
+    ],
+    "core_capabilities": [
+      "模型声明与返回字段检查",
+      "TTFT、P95 和成功率测量",
+      "长上下文召回",
+      "能力题和可选裁判评分",
+      "流式、usage 与函数调用探测",
+      "多平台比较和报告导出"
+    ],
+    "workflow": [
+      "在网页输入接口、Key 和模型运行快速筛查，或在本地安装 CLI",
+      "配置单个或多个平台及相同模型参数",
+      "运行固定探针和可选自定义业务题",
+      "查看延迟、成功率、上下文、能力与特性结果",
+      "导出 Markdown/JSON，并在不同时段重复对比"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "hybrid"
+    ],
+    "privacy_characteristics": [
+      "网页声明 Key 不存储、不写日志且用完即弃",
+      "开源 CLI 可在使用者本地运行",
+      "探针会调用目标 API，并可能产生上游 Token 费用"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "同一项目同时提供网页检测和平台无关的本地 CLI",
+      "支持多平台横评、自定义能力题和可选裁判模型",
+      "公开启发式总分公式、项目作者利益关系和方法源码"
+    ],
+    "tradeoffs": [
+      "可选裁判模型能自动评分开放题，但会引入额外模型偏差和调用成本",
+      "本地 CLI 提高可控性，但要求用户具备 Python 环境和命令行能力"
+    ],
+    "limitations": [
+      "启发式总分用于横向参考，不能单独证明底层模型身份",
+      "身份自报和 model 字段都可能被接口层改写",
+      "网页 Key 处理声明尚未由独立审计验证"
+    ],
+    "comparable_projects": [
+      "AI快站模型质量检测",
+      "LLMmap",
+      "通用 LLM 基准工具"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "Python",
+        "category": "language",
+        "evidence_ids": [
+          "ev-cocodot-readme",
+          "ev-cocodot-requirements"
+        ]
+      },
+      {
+        "name": "OpenAI Python SDK",
+        "category": "api_client",
+        "evidence_ids": [
+          "ev-cocodot-requirements"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "ai_tools",
+    "secondary_domains": [
+      "developer_tools"
+    ],
+    "primary_jtbd": "debug_software",
+    "capability_tags": [
+      "analysis",
+      "debugging",
+      "automation",
+      "publishing"
+    ],
+    "user_tags": [
+      "developers",
+      "small_teams"
+    ],
+    "technology_tags": [
+      "python"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-cocodot-web",
+      "kind": "source_fact",
+      "statement": "网页接受中转 Base URL、API Key 和模型名，运行六项探针，并声明 Key 不存储或写日志。",
+      "evidence_ids": [
+        "ev-cocodot-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-cocodot-cli",
+      "kind": "source_fact",
+      "statement": "开源 CLI 支持单平台体检、多平台横评、自定义能力题以及 Markdown/JSON 报告。",
+      "evidence_ids": [
+        "ev-cocodot-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-cocodot-signals",
+      "kind": "source_fact",
+      "statement": "探针覆盖身份自报、TTFT/P95/成功率、长上下文召回、能力题、流式输出、usage 和函数调用。",
+      "evidence_ids": [
+        "ev-cocodot-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-cocodot-stack",
+      "kind": "code_fact",
+      "statement": "固定提交的 requirements.txt 仅声明 OpenAI Python SDK 依赖。",
+      "evidence_ids": [
+        "ev-cocodot-requirements"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-cocodot-insight",
+      "kind": "editorial_interpretation",
+      "statement": "网页入口与可审查 CLI 的组合，让用户可以按便利性或凭据控制需求选择检测路径。",
+      "evidence_ids": [
+        "ev-cocodot-home",
+        "ev-cocodot-readme"
+      ],
+      "confidence": 0.96
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.97,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "网页检测服务的技术栈",
+      "网页端 Key 处理的独立审计结果",
+      "探针在不同模型家族上的误判率"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}
