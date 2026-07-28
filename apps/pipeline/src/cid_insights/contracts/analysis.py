@@ -241,6 +241,12 @@ class AgentRun(ContractModel):
     sources_visited: list[HttpUrl] = Field(default_factory=list)
     validation_summary: ValidationSummary
 
+    @model_validator(mode="after")
+    def completion_follows_start(self) -> AgentRun:
+        if self.completed_at < self.started_at:
+            raise ValueError("completed_at must not precede started_at")
+        return self
+
 
 class AnalysisBundle(ContractModel):
     analysis: ProjectAnalysis
@@ -257,6 +263,9 @@ class AnalysisBundle(ContractModel):
         }
         if len(project_ids) != 1:
             raise ValueError("project_id must match across the analysis bundle")
+
+        if not self.run.started_at <= self.analysis.analyzed_at <= self.run.completed_at:
+            raise ValueError("analyzed_at must fall within the Agent run interval")
 
         evidence_ids = {evidence_item.evidence_id for evidence_item in self.evidence.evidence}
         referenced_ids = {

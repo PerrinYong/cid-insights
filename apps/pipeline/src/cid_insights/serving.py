@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
+import statistics
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -14,6 +15,9 @@ from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.review import QualityPolicy
 from cid_insights.contracts.serving import (
+    AnalysisHealthMetric,
+    AnalysisHealthPayload,
+    AnalysisRunRecord,
     CanonicalDataset,
     CanonicalProject,
     CountMetric,
@@ -33,7 +37,7 @@ from cid_insights.contracts.serving import (
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 
-CANONICAL_BUILDER_VERSION = "1.5"
+CANONICAL_BUILDER_VERSION = "1.6"
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -178,6 +182,7 @@ def build_canonical_dataset(
                 analysis_status=analysis_status,
                 latest_analysis=(analysis_bundle.analysis if analysis_bundle is not None else None),
                 evidence=(analysis_bundle.evidence if analysis_bundle is not None else None),
+                analysis_run=(analysis_bundle.run if analysis_bundle is not None else None),
             )
         )
 
@@ -451,9 +456,7 @@ def _reports(
     ]
     domain_distribution = _distribution(
         dimension="primary_domain",
-        values=[
-            project.latest_analysis.taxonomy.primary_domain for project in selected_projects
-        ],
+        values=[project.latest_analysis.taxonomy.primary_domain for project in selected_projects],
     )
     ai_role_distribution = _distribution(
         dimension="ai_role",
@@ -462,9 +465,7 @@ def _reports(
         ],
     )
     ai_project_count = sum(
-        item.count
-        for item in ai_role_distribution.items
-        if item.value in {"core", "agentic"}
+        item.count for item in ai_role_distribution.items if item.value in {"core", "agentic"}
     )
     report = ProjectObservationReport(
         report_id=f"recent-analysis-digest-{dataset.data_version}",
@@ -484,17 +485,12 @@ def _reports(
         project_count=len(selected_projects),
         claim_count=len(selected_claims),
         supported_claim_count=supported_claim_count,
-        evidence_coverage=(
-            supported_claim_count / len(selected_claims) if selected_claims else 0
-        ),
+        evidence_coverage=(supported_claim_count / len(selected_claims) if selected_claims else 0),
         domain_distribution=domain_distribution,
         ai_role_distribution=ai_role_distribution,
         projects=[_project_list_item(project) for project in selected_projects],
         limitations=[
-            (
-                "本报告只包含已完成 Agent 分析且通过质量审查的项目，"
-                "未分析项目不进入构成计算。"
-            ),
+            ("本报告只包含已完成 Agent 分析且通过质量审查的项目，未分析项目不进入构成计算。"),
             "收录日期表示项目进入上游列表的日期，不是项目发布日期。",
             "样本构成不用于推断市场规模、增长速度、商业成功或完整生态趋势。",
         ],
@@ -503,6 +499,109 @@ def _reports(
         meta=meta,
         minimum_projects_per_report=guardrails.minimum_projects_per_digest,
         reports=[report],
+    )
+
+
+def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
+    meta = _serving_meta(dataset)
+    analyzed_projects = [
+        project
+        for project in dataset.projects
+        if (
+            project.analysis_status == "approved"
+            and project.latest_analysis is not None
+            and project.evidence is not None
+            and project.analysis_run is not None
+        )
+    ]
+    run_records = [
+        AnalysisRunRecord(
+            project_id=project.project_id,
+            project_name=project.project_name,
+            completed_at=project.analysis_run.completed_at,
+            duration_seconds=max(
+                0,
+                int(
+                    (
+                        project.analysis_run.completed_at - project.analysis_run.started_at
+                    ).total_seconds()
+                ),
+            ),
+            source_count=len({str(source) for source in project.analysis_run.sources_visited}),
+            claim_count=len(project.latest_analysis.claims),
+            evidence_count=len(project.evidence.evidence),
+            evidence_coverage=project.latest_analysis.quality.evidence_coverage,
+            model=project.analysis_run.model,
+            prompt_version=project.analysis_run.prompt_version,
+        )
+        for project in analyzed_projects
+    ]
+    claims = [claim for project in analyzed_projects for claim in project.latest_analysis.claims]
+    supported_claim_count = sum(bool(claim.evidence_ids) for claim in claims)
+    durations = [record.duration_seconds for record in run_records]
+    source_counts = [record.source_count for record in run_records]
+    evidence_counts = [record.evidence_count for record in run_records]
+    return AnalysisHealthPayload(
+        meta=meta,
+        metrics=[
+            AnalysisHealthMetric(
+                metric_id="published_analyses",
+                label="正式分析",
+                value=len(run_records),
+                unit="count",
+                numerator=len(run_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="claim_evidence_coverage",
+                label="声明证据覆盖率",
+                value=supported_claim_count / len(claims) if claims else 0,
+                unit="ratio",
+                numerator=supported_claim_count,
+                denominator=len(claims),
+            ),
+            AnalysisHealthMetric(
+                metric_id="median_analysis_duration",
+                label="记录中位耗时",
+                value=statistics.median(durations) if durations else 0,
+                unit="seconds",
+                numerator=int(statistics.median(durations)) if durations else 0,
+            ),
+            AnalysisHealthMetric(
+                metric_id="median_sources_per_analysis",
+                label="每项中位来源数",
+                value=statistics.median(source_counts) if source_counts else 0,
+                unit="count",
+                numerator=int(statistics.median(source_counts)) if source_counts else 0,
+            ),
+            AnalysisHealthMetric(
+                metric_id="evidence_items",
+                label="证据记录",
+                value=sum(evidence_counts),
+                unit="count",
+                numerator=sum(evidence_counts),
+            ),
+        ],
+        distributions=[
+            _distribution(
+                dimension="agent_model",
+                values=[record.model for record in run_records],
+            ),
+            _distribution(
+                dimension="prompt_version",
+                values=[record.prompt_version for record in run_records],
+            ),
+        ],
+        recent_runs=sorted(
+            run_records,
+            key=lambda record: (record.completed_at, record.project_id),
+            reverse=True,
+        )[:12],
+        limitations=[
+            "仅统计当前发布版本中通过质量审查且输入仍然新鲜的分析资产。",
+            "记录耗时来自 Agent Run 起止时间，包含研究与编辑过程，不等同于模型推理时长或计费时长。",
+            "当前 Agent Run Schema 尚未记录 token 与费用，因此本页不估算成本。",
+            "人工复核修正率需要跨运行 Review Decision 历史，尚未纳入公开 serving 数据。",
+        ],
     )
 
 
@@ -579,6 +678,7 @@ def publish_frontend_bundle(
         Path("projects.json"),
         Path("analytics.json"),
         Path("reports.json"),
+        Path("analysis-health.json"),
         *[
             Path("projects") / f"{project.project_id}.json"
             for project in project_index.projects
@@ -680,6 +780,7 @@ def build_serving_bundle(
         meta = _serving_meta(dataset)
         overview = _overview(dataset)
         reports = _reports(dataset, quality_policy)
+        analysis_health = _analysis_health(dataset)
         analytics = build_analytics_payload(
             dataset=dataset,
             guardrails=quality_policy.trend_guardrails,
@@ -711,6 +812,10 @@ def build_serving_bundle(
         _write_json(
             temporary_directory / "reports.json",
             reports.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "analysis-health.json",
+            analysis_health.model_dump(mode="json"),
         )
         for project in dataset.projects:
             _write_json(

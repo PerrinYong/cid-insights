@@ -5,6 +5,7 @@ from pathlib import Path
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.serving import (
+    AnalysisHealthPayload,
     CurrentServingVersion,
     OverviewPayload,
     ProjectIndexPayload,
@@ -126,6 +127,9 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     reports = ReportsPayload.model_validate_json(
         (manifest_path.parent / "reports.json").read_text(encoding="utf-8")
     )
+    analysis_health = AnalysisHealthPayload.model_validate_json(
+        (manifest_path.parent / "analysis-health.json").read_text(encoding="utf-8")
+    )
     current = CurrentServingVersion.model_validate_json(
         (serving_root / "current.json").read_text(encoding="utf-8")
     )
@@ -139,6 +143,16 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     assert reports.reports[0].claim_count == reports.reports[0].supported_claim_count
     assert reports.reports[0].evidence_coverage == 1
     assert reports.reports[0].projects[0].project_id == "project-deadbeef"
+    assert analysis_health.meta.analyzed_sample_size == 1
+    assert analysis_health.recent_runs[0].project_id == "project-deadbeef"
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "claim_evidence_coverage"
+        ).value
+        == 1
+    )
     assert {project.analysis_status for project in project_index.projects} == {
         "approved",
         "not_analyzed",
@@ -166,6 +180,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     )
 
     assert {file.path for file in browser_manifest.files} == {
+        "analysis-health.json",
         "analytics.json",
         "overview.json",
         "projects.json",
@@ -209,6 +224,9 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     changed_reports = ReportsPayload.model_validate_json(
         (changed_manifest_path.parent / "reports.json").read_text(encoding="utf-8")
     )
+    changed_analysis_health = AnalysisHealthPayload.model_validate_json(
+        (changed_manifest_path.parent / "analysis-health.json").read_text(encoding="utf-8")
+    )
 
     assert changed_manifest_path != manifest_path
     assert (
@@ -222,6 +240,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
     assert changed_analytics.meta.analyzed_sample_size == 0
     assert changed_analytics.association_rules == []
     assert changed_reports.reports == []
+    assert changed_analysis_health.recent_runs == []
 
     changed_public_root = tmp_path / "changed-public-data"
     changed_browser_manifest_path = publish_frontend_bundle(

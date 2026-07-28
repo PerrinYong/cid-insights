@@ -42,7 +42,8 @@
 3. 只写入 Analysis Job 的 `output_directory`。
 4. `agent-run.json.source_fingerprint` 必须逐字复制 Analysis Job 中的值。
 5. 每项事实绑定实际访问的证据；推断和未知信息明确标记。
-6. 运行：
+6. 所有带 `Z` 的时间使用真实 UTC；本地时间必须先转换，不得直接追加 `Z`。
+7. 运行：
 
    ```powershell
    python -m cid_insights validate-bundle --directory <output_directory>

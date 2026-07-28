@@ -5,7 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from cid_insights.contracts.analysis import EvidenceCollection, ProjectAnalysis
+from cid_insights.contracts.analysis import AgentRun, EvidenceCollection, ProjectAnalysis
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.source import ProjectStatus, SourceRecord
@@ -26,6 +26,7 @@ class CanonicalProject(ContractModel):
     analysis_status: Literal["approved", "stale", "not_analyzed"]
     latest_analysis: ProjectAnalysis | None = None
     evidence: EvidenceCollection | None = None
+    analysis_run: AgentRun | None = None
 
 
 class CanonicalDataset(ContractModel):
@@ -149,6 +150,37 @@ class ReportsPayload(ContractModel):
     meta: ServingMeta
     minimum_projects_per_report: int = Field(ge=1)
     reports: list[ProjectObservationReport]
+
+
+class AnalysisHealthMetric(ContractModel):
+    metric_id: str
+    label: str
+    value: int | float
+    unit: Literal["count", "ratio", "seconds"]
+    numerator: int | None = Field(default=None, ge=0)
+    denominator: int | None = Field(default=None, ge=0)
+
+
+class AnalysisRunRecord(ContractModel):
+    project_id: str
+    project_name: str
+    completed_at: datetime
+    duration_seconds: int = Field(ge=0)
+    source_count: int = Field(ge=0)
+    claim_count: int = Field(ge=0)
+    evidence_count: int = Field(ge=0)
+    evidence_coverage: float = Field(ge=0, le=1)
+    model: str
+    prompt_version: str
+
+
+class AnalysisHealthPayload(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    meta: ServingMeta
+    metrics: list[AnalysisHealthMetric]
+    distributions: list[Distribution]
+    recent_runs: list[AnalysisRunRecord]
+    limitations: list[str]
 
 
 class ServingFile(ContractModel):

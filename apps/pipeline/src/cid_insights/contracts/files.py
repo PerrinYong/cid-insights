@@ -13,6 +13,7 @@ from cid_insights.contracts.analysis import (
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.review import AutomatedReviewDecision
 from cid_insights.contracts.serving import (
+    AnalysisHealthPayload,
     OverviewPayload,
     ProjectDetailPayload,
     ProjectIndexPayload,
@@ -41,6 +42,7 @@ PUBLIC_SCHEMA_MODELS = {
     "project-index.schema.json": ProjectIndexPayload,
     "project-detail.schema.json": ProjectDetailPayload,
     "reports.schema.json": ReportsPayload,
+    "analysis-health.schema.json": AnalysisHealthPayload,
     "serving-manifest.schema.json": ServingManifest,
 }
 

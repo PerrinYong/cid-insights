@@ -105,6 +105,37 @@ export interface ReportsPayload {
   reports: ProjectObservationReport[]
 }
 
+export interface AnalysisHealthMetric {
+  metric_id: string
+  label: string
+  value: number
+  unit: 'count' | 'ratio' | 'seconds'
+  numerator?: number | null
+  denominator?: number | null
+}
+
+export interface AnalysisRunRecord {
+  project_id: string
+  project_name: string
+  completed_at: string
+  duration_seconds: number
+  source_count: number
+  claim_count: number
+  evidence_count: number
+  evidence_coverage: number
+  model: string
+  prompt_version: string
+}
+
+export interface AnalysisHealthPayload {
+  schema_version: '1.0'
+  meta: ServingMeta
+  metrics: AnalysisHealthMetric[]
+  distributions: Distribution[]
+  recent_runs: AnalysisRunRecord[]
+  limitations: string[]
+}
+
 export interface EvidenceItem {
   evidence_id: string
   source_type: string
@@ -306,6 +337,7 @@ let overviewPromise: Promise<OverviewPayload> | undefined
 let projectsPromise: Promise<ProjectIndexPayload> | undefined
 let analyticsPromise: Promise<AnalyticsPayload> | undefined
 let reportsPromise: Promise<ReportsPayload> | undefined
+let analysisHealthPromise: Promise<AnalysisHealthPayload> | undefined
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url)
@@ -351,6 +383,13 @@ export async function loadReports(): Promise<ReportsPayload> {
     fetchJson<ReportsPayload>(url),
   )
   return reportsPromise
+}
+
+export async function loadAnalysisHealth(): Promise<AnalysisHealthPayload> {
+  analysisHealthPromise ??= versionedDataUrl('analysis-health.json').then((url) =>
+    fetchJson<AnalysisHealthPayload>(url),
+  )
+  return analysisHealthPromise
 }
 
 export async function loadProject(projectId: string): Promise<ProjectDetailPayload> {

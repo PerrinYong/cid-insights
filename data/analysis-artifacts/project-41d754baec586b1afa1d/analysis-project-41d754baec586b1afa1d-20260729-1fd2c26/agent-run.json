@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-02-project-41d754baec586b1afa1d-historical_backfill",
+  "project_id": "project-41d754baec586b1afa1d",
+  "source_fingerprint": "b04bad8373a9d1354f45997f742bf917cca468039a57b1c0796925c484f14051",
+  "agent": "codex",
+  "model": "gpt-5.6",
+  "prompt_version": "project-research-2.0",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-28T20:18:00Z",
+  "completed_at": "2026-07-28T20:24:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/zhangxuyuan20251443-coder/Chrome-Renamer",
+    "https://github.com/zhangxuyuan20251443-coder/Chrome-Renamer/blob/1fd2c26629ef1dcb469d615e47e622e088ea8133/README.md"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  }
+}

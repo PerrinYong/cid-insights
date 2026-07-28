@@ -11,6 +11,105 @@
       "title": "AIRole",
       "type": "string"
     },
+    "AgentRun": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "enum": [
+            "1.0"
+          ],
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "job_id": {
+          "title": "Job Id",
+          "type": "string"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "source_fingerprint": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Source Fingerprint",
+          "type": "string"
+        },
+        "agent": {
+          "enum": [
+            "codex",
+            "chatgpt"
+          ],
+          "title": "Agent",
+          "type": "string"
+        },
+        "model": {
+          "title": "Model",
+          "type": "string"
+        },
+        "prompt_version": {
+          "title": "Prompt Version",
+          "type": "string"
+        },
+        "analysis_schema_version": {
+          "title": "Analysis Schema Version",
+          "type": "string"
+        },
+        "taxonomy_version": {
+          "title": "Taxonomy Version",
+          "type": "string"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "completed_at": {
+          "format": "date-time",
+          "title": "Completed At",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "success",
+            "needs_review",
+            "failed"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "sources_visited": {
+          "items": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Sources Visited",
+          "type": "array"
+        },
+        "validation_summary": {
+          "$ref": "#/$defs/ValidationSummary"
+        }
+      },
+      "required": [
+        "job_id",
+        "project_id",
+        "source_fingerprint",
+        "agent",
+        "model",
+        "prompt_version",
+        "analysis_schema_version",
+        "taxonomy_version",
+        "started_at",
+        "completed_at",
+        "status",
+        "validation_summary"
+      ],
+      "title": "AgentRun",
+      "type": "object"
+    },
     "AnalysisQuality": {
       "additionalProperties": false,
       "properties": {
@@ -189,6 +288,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/EvidenceCollection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "analysis_run": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AgentRun"
             },
             {
               "type": "null"
@@ -1111,6 +1221,31 @@
         "evidence_ids"
       ],
       "title": "TechnologyInference",
+      "type": "object"
+    },
+    "ValidationSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "json_valid": {
+          "title": "Json Valid",
+          "type": "boolean"
+        },
+        "required_fields_complete": {
+          "title": "Required Fields Complete",
+          "type": "boolean"
+        },
+        "unsupported_claims": {
+          "minimum": 0,
+          "title": "Unsupported Claims",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "json_valid",
+        "required_fields_complete",
+        "unsupported_claims"
+      ],
+      "title": "ValidationSummary",
       "type": "object"
     }
   },

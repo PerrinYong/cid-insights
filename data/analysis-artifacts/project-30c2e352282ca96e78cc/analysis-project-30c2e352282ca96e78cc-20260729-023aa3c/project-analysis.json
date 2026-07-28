@@ -1,0 +1,122 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-30c2e352282ca96e78cc-20260729-023aa3c",
+  "project_id": "project-30c2e352282ca96e78cc",
+  "analyzed_at": "2026-07-28T20:18:00Z",
+  "identity": {
+    "project_name": "独立星选",
+    "developer_name": "pluone",
+    "primary_url": "https://indie-star.pages.dev/",
+    "repository_url": "https://github.com/pluone/indie_star"
+  },
+  "editorial": {
+    "one_sentence": "面向寻找中文独立产品的用户和开发者，通过聚合上游项目并叠加 GitHub Discussions 点赞与评论信号，降低从长列表中发现项目的成本。",
+    "short_summary": "独立星选把三个中文独立开发者项目列表同步为静态站点，并用 giscus 与 GitHub Discussions 承载项目点赞和评论。站点据此提供社区反馈信号，同时以独立 data 分支和自动构建维持内容更新。",
+    "why_it_matters": "它展示了目录产品的一种渐进式增强：不改变上游收录流程，而是在项目详情上增加可追溯的社区反馈，并把源码、生成数据和近实时统计拆成不同更新路径。",
+    "key_takeaways": [
+      "在公开项目目录上叠加可追溯的社区反馈，而不是另建封闭评论系统",
+      "将生成数据放到独立分支，避免污染产品源码历史",
+      "静态快照作为边缘统计失败时的降级结果"
+    ]
+  },
+  "problem_model": {
+    "target_users": ["general_users", "developers"],
+    "usage_contexts": ["discovering_indie_products", "researching_peer_projects"],
+    "jobs_to_be_done": ["find_relevant_indie_projects", "compare_community_interest"],
+    "pain_points": ["long_chronological_lists_are_hard_to_scan", "projects_lack_feedback_context", "source_updates_are_distributed"],
+    "existing_alternatives": ["browse_upstream_markdown", "generic_product_directories", "manual_github_search"]
+  },
+  "product_model": {
+    "product_forms": ["web"],
+    "platforms": ["modern_browser"],
+    "core_capabilities": ["project_aggregation", "community_feedback", "project_filtering", "automated_source_sync"],
+    "workflow": ["sync_upstream_readmes", "merge_discussion_stats", "publish_static_dataset", "browse_projects", "open_project_detail", "react_or_comment"],
+    "ai_role": "none",
+    "delivery_mode": ["cloud"],
+    "privacy_characteristics": ["public_github_discussions_for_feedback"]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "项目事实来自既有开源上游，互动信号来自公开 GitHub Discussions",
+      "静态项目内容与近实时点赞评论使用不同刷新路径",
+      "源码分支与自动生成的数据分支分离"
+    ],
+    "tradeoffs": [
+      "点赞和评论反映站点社区参与，不等同于项目质量或市场成功",
+      "互动体验依赖 GitHub Discussions 与 giscus"
+    ],
+    "limitations": [
+      "公开资料没有披露排序算法对低样本项目的处理方式",
+      "社区反馈可能偏向更早收录或更擅长传播的项目"
+    ],
+    "comparable_projects": ["project_directories", "product_discovery_sites", "community_curation_tools"]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": ["free"],
+    "technology_facts": [
+      {
+        "name": "Next.js 16",
+        "category": "web_framework",
+        "evidence_ids": ["ev-indie-star-tech"]
+      },
+      {
+        "name": "React 19",
+        "category": "frontend_framework",
+        "evidence_ids": ["ev-indie-star-tech"]
+      },
+      {
+        "name": "TypeScript",
+        "category": "programming_language",
+        "evidence_ids": ["ev-indie-star-tech"]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "marketing_growth",
+    "secondary_domains": ["developer_tools"],
+    "primary_jtbd": "search_information",
+    "capability_tags": ["aggregation", "search", "filtering", "synchronization", "collaboration"],
+    "user_tags": ["general_users", "developers"],
+    "technology_tags": ["nextjs", "react", "typescript"],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-indie-star-source",
+      "kind": "source_fact",
+      "statement": "站点内容来自上游 chinese-independent-developer 的三个 README，点赞和评论由 giscus 与 GitHub Discussions 提供。",
+      "evidence_ids": ["ev-indie-star-purpose"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-indie-star-flow",
+      "kind": "code_fact",
+      "statement": "GitHub Actions 定时聚合上游内容与互动统计到 data 分支，Cloudflare Pages 构建时拉取该数据并静态导出站点。",
+      "evidence_ids": ["ev-indie-star-flow"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-indie-star-tech",
+      "kind": "code_fact",
+      "statement": "前端使用 Next.js 16、React 19 和 TypeScript，并以静态导出方式部署。",
+      "evidence_ids": ["ev-indie-star-tech"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-indie-star-insight",
+      "kind": "editorial_interpretation",
+      "statement": "公开互动信号能帮助用户缩小项目探索范围，但不应被解释为产品质量或商业成功排名。",
+      "evidence_ids": ["ev-indie-star-purpose"],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.94,
+    "evidence_coverage": 1.0,
+    "unknown_fields": ["ranking_algorithm", "active_user_count", "feedback_bias_controls"],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

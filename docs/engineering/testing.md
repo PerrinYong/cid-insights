@@ -127,7 +127,10 @@
 - 分析文件跨文件 project ID 和 evidence 引用校验；
 - 每日状态机合法转换；
 - 运行目录边界；
+- Agent Run 时间顺序与分析时间区间；
 - 前端证据状态文本组件测试；
-- CI 中 Schema 漂移、Ruff lint/format、Pytest、Vitest 和生产构建。
+- serving manifest 校验和、项目分析健康与报告契约；
+- Playwright 桌面和移动端关键路径、axe 严重问题、静态载荷预算和页面溢出；
+- CI 中 Schema 漂移、Ruff lint/format、Pytest、Vitest、生产构建和浏览器回归。
 
-解析、身份、指标和端到端测试将在对应真实垂直切片加入。
+后续优先补充来源网页缓存、跨运行复核修正率和周期报告的回归夹具。

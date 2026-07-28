@@ -38,7 +38,7 @@ defineProps<{
 
 .evidence-badge--inference {
   border-style: dashed;
-  color: var(--gold);
+  color: var(--gold-strong);
 }
 
 .evidence-badge--editorial {

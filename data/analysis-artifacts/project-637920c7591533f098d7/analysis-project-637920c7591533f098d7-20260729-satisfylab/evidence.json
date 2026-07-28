@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-637920c7591533f098d7",
+  "evidence": [
+    {
+      "evidence_id": "ev-satisfylab-overview",
+      "source_type": "official_homepage",
+      "source_url": "https://satisfylab.me/zh/",
+      "accessed_at": "2026-07-28T20:32:00Z",
+      "supports": ["claims.claim-satisfylab-purpose", "claims.claim-satisfylab-insight", "problem_model"],
+      "excerpt": "免费体验互动浏览器玩具、视觉 ASMR 和舒缓音效。无需注册、没有排行，随时享受一段轻松解压的小休息。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-satisfylab-toys",
+      "source_type": "official_homepage",
+      "source_url": "https://satisfylab.me/zh/",
+      "accessed_at": "2026-07-28T20:32:00Z",
+      "supports": ["claims.claim-satisfylab-toys", "product_model.core_capabilities"],
+      "excerpt": "精选玩具包括戳泡泡、气泡膜、弹珠撞击和中式台球开球，均提供立即开始入口。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-satisfylab-no-goals",
+      "source_type": "official_homepage",
+      "source_url": "https://satisfylab.me/zh/",
+      "accessed_at": "2026-07-28T20:32:00Z",
+      "supports": ["claims.claim-satisfylab-no-goals", "claims.claim-satisfylab-insight", "differentiation"],
+      "excerpt": "没有打卡，没有排行，只有快乐。页面同时提供“随便来一个”入口。",
+      "strength": "explicit"
+    }
+  ]
+}
