@@ -2,6 +2,7 @@ import json
 import shutil
 from pathlib import Path
 
+import cid_insights.serving as serving_module
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.analysis import AgentRun
 from cid_insights.contracts.metrics import AnalyticsPayload
@@ -72,7 +73,10 @@ def _source_record(
     )
 
 
-def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) -> None:
+def test_serving_bundle_is_versioned_checksummed_and_idempotent(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
     quality_policy = QUALITY_POLICY.model_copy(deep=True)
     quality_policy.publication_guardrails.minimum_projects_per_digest = 1
     parsed_snapshot = ParsedSourceSnapshot(
@@ -286,3 +290,18 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) 
         public_data_root=changed_public_root,
     )
     assert (changed_browser_manifest_path.parent / "projects/project-deadbeef.json").is_file()
+
+    monkeypatch.setattr(serving_module, "SERVING_GENERATOR_VERSION", "next-test-version")
+    next_generator_manifest_path = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+        quality_policy=quality_policy,
+    )
+
+    assert next_generator_manifest_path.parent not in {
+        manifest_path.parent,
+        changed_manifest_path.parent,
+    }
+    assert len([path for path in serving_root.iterdir() if path.is_dir()]) == 3

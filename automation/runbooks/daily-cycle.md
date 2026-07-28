@@ -80,6 +80,9 @@ python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundl
 事件，并创建幂等 Analysis Job。它还读取 `config/quality/link-health.json` 和
 `data/current/link-health.json`，每次最多检查 100 个到期主链接；首次建立基线时
 省略 `--baseline`。
+`prepared-summary.json.confirmed_unreachable_count` 是当前快照的累计确认数，
+`newly_confirmed_unreachable_count` 才是本次运行新增确认数；检查单次限流时必须使用
+后者。
 Agent 只写入任务输出目录；`process-run` 由程序执行跨文件关系、证据来源、
 taxonomy、置信度与复核阈值检查，并将任务独立路由到 approved、review required、
 rejected 或 pending。一个任务失败不会阻断其他已完成任务。

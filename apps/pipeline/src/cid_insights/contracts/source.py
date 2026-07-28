@@ -160,5 +160,6 @@ class PreparedRunSummary(ContractModel):
     analysis_job_count: int = Field(ge=0)
     link_check_count: int = Field(default=0, ge=0)
     confirmed_unreachable_count: int = Field(default=0, ge=0)
+    newly_confirmed_unreachable_count: int = Field(default=0, ge=0)
     parsed_snapshot_path: str
     change_set_path: str

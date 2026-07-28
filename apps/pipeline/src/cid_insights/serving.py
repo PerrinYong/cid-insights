@@ -41,7 +41,8 @@ from cid_insights.contracts.serving import (
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 
-CANONICAL_BUILDER_VERSION = "1.8"
+# Bump whenever deterministic serving payload semantics or presentation metadata change.
+SERVING_GENERATOR_VERSION = "1.9"
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -126,7 +127,7 @@ def _data_version(
     ]
     identity = "\n".join(
         [
-            CANONICAL_BUILDER_VERSION,
+            SERVING_GENERATOR_VERSION,
             parsed_snapshot.source_revision,
             source_records_fingerprint,
             taxonomy_version,
@@ -726,7 +727,7 @@ def _data_health(
             ),
             AnalysisHealthMetric(
                 metric_id="confirmed_unreachable_links",
-                label="连续失败链接",
+                label="已确认失效链接",
                 value=confirmed_unreachable_count,
                 unit="count",
                 numerator=confirmed_unreachable_count,

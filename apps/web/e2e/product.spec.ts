@@ -95,9 +95,9 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     page.getByRole('heading', { name: '来源与链接健康' }),
   ).toBeVisible()
   await expect(page.getByText('来源解析覆盖率').locator('..')).toContainText('99.9%')
-  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('3.7%')
-  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('72%')
-  await expect(page.getByText('连续失败链接').locator('..')).toContainText('0')
+  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('7.4%')
+  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('76%')
+  await expect(page.getByText('已确认失效链接').locator('..')).toContainText('0')
 })
 
 test('core pages have no serious automated accessibility violations', async ({ page }) => {

@@ -199,11 +199,90 @@ def test_prepare_run_performs_bounded_link_checks_without_creating_false_changes
 
     assert summary.link_check_count == 2
     assert summary.confirmed_unreachable_count == 0
+    assert summary.newly_confirmed_unreachable_count == 0
     assert summary.change_count == 0
     assert summary.analysis_job_count == 0
     assert (
         tmp_path / "runs" / "link-health" / "quality" / "link-health" / "snapshot.json"
     ).is_file()
+
+
+def test_prepare_run_distinguishes_new_link_confirmations_from_total(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    link_health_baseline_path = tmp_path / "current" / "link-health.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    policy_path = tmp_path / "link-health-policy.json"
+    policy_path.write_text(
+        json.dumps(
+            {
+                "version": "confirmation-test",
+                "maximum_checks_per_run": 1,
+                "concurrency": 1,
+                "timeout_seconds": 1,
+                "maximum_attempts_per_check": 1,
+                "confirmation_failures": 2,
+                "maximum_new_confirmations_per_run": 1,
+                "healthy_recheck_hours": 1,
+                "confirmed_recheck_hours": 1,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    def failing_probe(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
+        return LinkProbeResult(
+            status="unreachable",
+            status_code=404,
+            response_time_ms=5,
+            error_kind="http_error",
+            error_message="not found",
+        )
+
+    def prepare_with_link_health(run_id: str) -> PreparedRunSummary:
+        summary_path = prepare_daily_run(
+            runs_root=tmp_path / "runs",
+            run_id=run_id,
+            source_manifest_path=manifest_path,
+            taxonomy_version="2026.1",
+            baseline_path=baseline_path,
+            link_health_policy_path=policy_path,
+            link_health_baseline_path=link_health_baseline_path,
+            link_probe=failing_probe,
+            local_repository=repository,
+        )
+        return PreparedRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+
+    def backdate_link_health_snapshot(run_id: str) -> None:
+        snapshot_path = tmp_path / "runs" / run_id / "quality" / "link-health" / "snapshot.json"
+        snapshot = json.loads(snapshot_path.read_text(encoding="utf-8"))
+        for record in snapshot["records"]:
+            record["checked_at"] = "2026-07-27T00:00:00Z"
+        link_health_baseline_path.parent.mkdir(parents=True, exist_ok=True)
+        link_health_baseline_path.write_text(
+            json.dumps(snapshot, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
+    first = prepare_with_link_health("first-failure")
+    assert first.confirmed_unreachable_count == 0
+    assert first.newly_confirmed_unreachable_count == 0
+    backdate_link_health_snapshot("first-failure")
+
+    second = prepare_with_link_health("new-confirmation")
+    assert second.confirmed_unreachable_count == 1
+    assert second.newly_confirmed_unreachable_count == 1
+    backdate_link_health_snapshot("new-confirmation")
+
+    third = prepare_with_link_health("existing-confirmation")
+    assert third.confirmed_unreachable_count == 1
+    assert third.newly_confirmed_unreachable_count == 0
 
 
 def test_bootstrap_baseline_is_idempotent_and_requires_force_to_replace(

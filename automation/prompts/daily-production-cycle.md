@@ -75,7 +75,9 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
 
 1. `publication-summary.json` 存在；
 2. `apps/web/public/data/current.json` 指向的 manifest 及所有 SHA-256、字节数一致；
-3. 若本次生成链接健康快照，确认检查数不超过策略上限，新确认失效数不超过单次上限；
+3. 若本次生成链接健康快照，确认 `link_check_count` 不超过策略上限，
+   `newly_confirmed_unreachable_count` 不超过单次新增确认上限；不要用累计
+   `confirmed_unreachable_count` 代替本次新增数；
 4. `python -m pytest -q` 通过；
 5. `git diff --check` 通过。
 

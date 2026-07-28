@@ -340,6 +340,7 @@ def prepare_daily_run(
     )
     link_check_count = 0
     confirmed_unreachable_count = 0
+    newly_confirmed_unreachable_count = 0
     if link_health_policy_path is not None:
         link_health_policy = load_link_health_policy(link_health_policy_path)
         if link_health_policy.enabled:
@@ -360,6 +361,9 @@ def prepare_daily_run(
             change_set.changes.sort(key=lambda change: (change.project_id, change.kind.value))
             link_check_count = link_health_snapshot.summary.checked_this_run_count
             confirmed_unreachable_count = link_health_snapshot.summary.confirmed_unreachable_count
+            newly_confirmed_unreachable_count = sum(
+                event.kind == "confirmed_unreachable" for event in link_health_snapshot.events
+            )
     change_set_path = run_directory / "change-events" / "change-set.json"
     _write_contract(change_set_path, change_set)
 
@@ -403,6 +407,7 @@ def prepare_daily_run(
         analysis_job_count=len(jobs),
         link_check_count=link_check_count,
         confirmed_unreachable_count=confirmed_unreachable_count,
+        newly_confirmed_unreachable_count=newly_confirmed_unreachable_count,
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),
         change_set_path=change_set_path.as_posix(),
     )
