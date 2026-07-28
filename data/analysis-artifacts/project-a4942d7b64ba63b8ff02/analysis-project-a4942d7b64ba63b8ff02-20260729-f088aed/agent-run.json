@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-08-project-a4942d7b64ba63b8ff02-historical_backfill",
+  "project_id": "project-a4942d7b64ba63b8ff02",
+  "source_fingerprint": "b4ea490b535c58e2587d8cc625b27886262ab95a4ca2096ae4e2fc7a2813947d",
+  "agent": "codex",
+  "model": "gpt-5.6",
+  "prompt_version": "project-research-2.0",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T13:30:00Z",
+  "completed_at": "2026-07-29T13:37:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://fin-agent.chat/",
+    "https://github.com/YUHAI0/fin-agent/blob/f088aede6dc2b8fddb7374483997db6d1cad64e6/README.md",
+    "https://github.com/YUHAI0/fin-agent/blob/f088aede6dc2b8fddb7374483997db6d1cad64e6/requirements.txt"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "cost_measurement": "unavailable",
+    "note": "当前 Codex 任务未提供逐项目 token 与费用遥测。"
+  }
+}

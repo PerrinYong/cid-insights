@@ -6,7 +6,10 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from cid_insights.contracts.analysis import AnalysisBundle, AnalysisJob
-from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.files import (
+    analysis_bundle_sha256,
+    load_analysis_bundle,
+)
 from cid_insights.contracts.review import (
     AutomatedReviewDecision,
     CheckStatus,
@@ -23,13 +26,6 @@ from cid_insights.project_brief import (
     follows_one_sentence_contract,
     normalize_brief_text,
     parse_project_brief,
-)
-
-ANALYSIS_BUNDLE_FILENAMES = (
-    "project-analysis.json",
-    "project-brief.md",
-    "evidence.json",
-    "agent-run.json",
 )
 
 
@@ -436,12 +432,11 @@ def validate_analysis_job_output(
         bundle = load_analysis_bundle(output_directory)
     except (ValidationError, ValueError, FileNotFoundError) as error:
         return _schema_failure_decision(job=job, error=error), None
-    return (
-        review_analysis_bundle(
-            job=job,
-            bundle=bundle,
-            policy=policy,
-            taxonomy=taxonomy,
-        ),
-        bundle,
+    decision = review_analysis_bundle(
+        job=job,
+        bundle=bundle,
+        policy=policy,
+        taxonomy=taxonomy,
     )
+    decision.bundle_sha256 = analysis_bundle_sha256(output_directory)
+    return decision, bundle

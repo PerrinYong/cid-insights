@@ -20,5 +20,6 @@ python -m cid_insights publish-run --run-directory data/runs/local-demo
 ```
 
 `bootstrap-baseline` 只初始化增量比较起点；`prepare-backfill` 从尚无正式分析的项目中
-按最近收录时间生成有界队列。`resume-review` 保留人工复核理由，再把已编辑任务送回
-同一套 Schema、证据、taxonomy 和置信度校验。
+按最近收录时间生成有界队列。`resume-review` 保留首次分流原因、复核前后 Bundle
+指纹、修正状态与人工说明，再把已编辑任务送回同一套 Schema、证据、taxonomy 和
+置信度校验；多轮复核不会覆盖最初审计起点。

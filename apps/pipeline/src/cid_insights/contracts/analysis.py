@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import Field, HttpUrl, model_validator
 
 from cid_insights.contracts.base import ContractModel
+from cid_insights.contracts.review import HumanReviewResolution
 
 
 class EvidenceStrength(str, Enum):
@@ -286,6 +287,7 @@ class AnalysisBundle(ContractModel):
     analysis: ProjectAnalysis
     evidence: EvidenceCollection
     run: AgentRun
+    review_resolution: HumanReviewResolution | None = None
     brief_path: Path | None = None
 
     @model_validator(mode="after")
@@ -295,8 +297,12 @@ class AnalysisBundle(ContractModel):
             self.evidence.project_id,
             self.run.project_id,
         }
+        if self.review_resolution is not None:
+            project_ids.add(self.review_resolution.project_id)
         if len(project_ids) != 1:
             raise ValueError("project_id must match across the analysis bundle")
+        if self.review_resolution is not None and self.review_resolution.job_id != self.run.job_id:
+            raise ValueError("review resolution job_id must match the Agent run")
 
         if not self.run.started_at <= self.analysis.analyzed_at <= self.run.completed_at:
             raise ValueError("analyzed_at must fall within the Agent run interval")

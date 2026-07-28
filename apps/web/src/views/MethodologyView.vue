@@ -82,6 +82,15 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
         : ''
   return `${tokens} · ${cost}${qualifier}`
 }
+
+function formatReviewStatus(
+  status: AnalysisHealthPayload['recent_runs'][number]['review_status'],
+): string {
+  if (status === 'reviewed_corrected') return '已复核 · 有修正'
+  if (status === 'reviewed_unchanged') return '已复核 · 无修改'
+  if (status === 'reviewed_unknown') return '已复核 · 旧记录'
+  return '自动通过'
+}
 </script>
 
 <template>
@@ -201,7 +210,7 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
         </span>
       </div>
 
-      <div class="health-metrics">
+      <div class="health-metrics health-metrics--analysis">
         <article v-for="metric in analysisHealth.metrics" :key="metric.metric_id">
           <span>{{ metric.label }}</span>
           <strong>{{ formatMetric(metric) }}</strong>
@@ -243,6 +252,7 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
                   <th>记录耗时</th>
                   <th>来源</th>
                   <th>声明 / 证据</th>
+                  <th>复核</th>
                   <th>用量</th>
                 </tr>
               </thead>
@@ -255,6 +265,7 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
                   <td>{{ formatMetric({ metric_id: 'duration', label: '', value: run.duration_seconds, unit: 'seconds' }) }}</td>
                   <td>{{ run.source_count }}</td>
                   <td>{{ run.claim_count }} / {{ run.evidence_count }}</td>
+                  <td>{{ formatReviewStatus(run.review_status) }}</td>
                   <td>{{ formatUsage(run) }}</td>
                 </tr>
               </tbody>
@@ -407,6 +418,10 @@ function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string 
   gap: 1px;
   border: 1px solid var(--line);
   background: var(--line);
+}
+
+.health-metrics--analysis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .health-metrics article {

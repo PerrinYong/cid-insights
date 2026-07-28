@@ -260,6 +260,42 @@
       "title": "AnalysisQuality",
       "type": "object"
     },
+    "AnalysisReviewAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "initial_disposition": {
+          "enum": [
+            "review_required",
+            "rejected"
+          ],
+          "title": "Initial Disposition",
+          "type": "string"
+        },
+        "resolved_at": {
+          "format": "date-time",
+          "title": "Resolved At",
+          "type": "string"
+        },
+        "content_changed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Content Changed"
+        }
+      },
+      "required": [
+        "initial_disposition",
+        "resolved_at"
+      ],
+      "title": "AnalysisReviewAudit",
+      "type": "object"
+    },
     "BusinessAndTechnology": {
       "additionalProperties": false,
       "properties": {
@@ -407,6 +443,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/AgentRun"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "review_audit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnalysisReviewAudit"
             },
             {
               "type": "null"

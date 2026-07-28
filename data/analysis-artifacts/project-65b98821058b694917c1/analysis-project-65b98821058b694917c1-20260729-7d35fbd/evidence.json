@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-65b98821058b694917c1",
+  "evidence": [
+    {
+      "evidence_id": "ev-invoice-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/EthanYoQ/Invoice-Downloader/blob/7d35fbd8c0cf7775ae7dea6fc5621a0cfd2474cb/README.md",
+      "accessed_at": "2026-07-29T13:15:00Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "business_and_technology.technology_facts",
+        "claims.claim-invoice-flow",
+        "claims.claim-invoice-privacy",
+        "claims.claim-invoice-insight"
+      ],
+      "excerpt": "README 说明只读 IMAP、四层邮件漏斗、附件与链接票据恢复、OCR/视觉/本地规则、Manual_Check、分类归档、Excel 汇总、DPAPI 凭据存储和外部图片传输边界。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-invoice-requirements",
+      "source_type": "repository_code",
+      "source_url": "https://github.com/EthanYoQ/Invoice-Downloader/blob/7d35fbd8c0cf7775ae7dea6fc5621a0cfd2474cb/requirements.release.txt",
+      "accessed_at": "2026-07-29T13:18:00Z",
+      "supports": [
+        "business_and_technology",
+        "claims.claim-invoice-stack",
+        "claims.claim-invoice-insight"
+      ],
+      "excerpt": "requirements.release.txt 固定 Playwright 1.58、openpyxl 3.1.5、PyMuPDF 1.27.1、pywebview 6.1、Pillow、pyzbar 和 requests 等依赖。",
+      "strength": "explicit"
+    }
+  ]
+}

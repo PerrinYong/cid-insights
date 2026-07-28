@@ -12,6 +12,18 @@ from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.source import ProjectStatus, SourceRecord
 
 UsageStatus = Literal["reported", "estimated", "partial", "unavailable"]
+ReviewStatus = Literal[
+    "not_reviewed",
+    "reviewed_corrected",
+    "reviewed_unchanged",
+    "reviewed_unknown",
+]
+
+
+class AnalysisReviewAudit(ContractModel):
+    initial_disposition: Literal["review_required", "rejected"]
+    resolved_at: datetime
+    content_changed: bool | None = None
 
 
 class CanonicalProject(ContractModel):
@@ -30,6 +42,7 @@ class CanonicalProject(ContractModel):
     latest_analysis: ProjectAnalysis | None = None
     evidence: EvidenceCollection | None = None
     analysis_run: AgentRun | None = None
+    review_audit: AnalysisReviewAudit | None = None
 
 
 class CanonicalDataset(ContractModel):
@@ -179,6 +192,7 @@ class AnalysisRunRecord(ContractModel):
     total_tokens: int | None = Field(default=None, ge=0)
     cost_usd: float | None = Field(default=None, ge=0)
     usage_status: UsageStatus
+    review_status: ReviewStatus
 
 
 class AnalysisHealthPayload(ContractModel):

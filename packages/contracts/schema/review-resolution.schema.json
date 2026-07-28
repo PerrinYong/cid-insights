@@ -1,0 +1,114 @@
+{
+  "$defs": {
+    "ReviewDisposition": {
+      "enum": [
+        "approved",
+        "review_required",
+        "rejected"
+      ],
+      "title": "ReviewDisposition",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "enum": [
+        "1.0"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "resolution": {
+      "const": "requeue_after_review",
+      "default": "requeue_after_review",
+      "enum": [
+        "requeue_after_review"
+      ],
+      "title": "Resolution",
+      "type": "string"
+    },
+    "reviewer_note": {
+      "minLength": 1,
+      "title": "Reviewer Note",
+      "type": "string"
+    },
+    "initial_disposition": {
+      "$ref": "#/$defs/ReviewDisposition"
+    },
+    "initial_reasons": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Initial Reasons",
+      "type": "array"
+    },
+    "initial_bundle_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Initial Bundle Sha256"
+    },
+    "resolved_bundle_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Resolved Bundle Sha256"
+    },
+    "content_changed": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Content Changed"
+    },
+    "resolved_at": {
+      "format": "date-time",
+      "title": "Resolved At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "job_id",
+    "run_id",
+    "project_id",
+    "reviewer_note",
+    "initial_disposition",
+    "resolved_at"
+  ],
+  "title": "HumanReviewResolution",
+  "type": "object"
+}

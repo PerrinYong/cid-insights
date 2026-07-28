@@ -13,7 +13,7 @@ from cid_insights.quality import (
     validate_analysis_job_output,
 )
 from cid_insights.workflows.daily import DailyPhase, DailyRunState, create_daily_run_workspace
-from cid_insights.workflows.review import process_analysis_outputs
+from cid_insights.workflows.review import process_analysis_outputs, resume_review_job
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = Path("config/quality/defaults.json")
@@ -119,6 +119,97 @@ def test_processing_routes_approved_review_rejected_and_pending_jobs(
         / "analysis-project-demo-20260729"
         / "project-analysis.json"
     ).is_file()
+
+
+def test_review_resolution_is_fingerprinted_and_persisted_with_validated_analysis(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "review-audit-run")
+    state_path = run_directory / "run-state.json"
+    state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    state.transition(DailyPhase.PREPARED, "Review audit fixture is ready.")
+    state_path.write_text(state.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    review_output = _create_job(run_directory=run_directory, job_id="review-audit")
+    analysis_path = review_output / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["quality"]["review_required"] = True
+    analysis["quality"]["review_reasons"] = ["Official sources require human reconciliation."]
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    process_analysis_outputs(
+        run_directory=run_directory,
+        quality_policy_path=QUALITY_POLICY,
+        taxonomy_path=TAXONOMY,
+    )
+    review_directory = run_directory / "review-queue" / "review-audit"
+    initial_decision = json.loads(
+        (review_directory / "output/review-decision.json").read_text(encoding="utf-8")
+    )
+    assert initial_decision["bundle_sha256"]
+
+    reviewed_analysis_path = review_directory / "output/project-analysis.json"
+    reviewed_analysis = json.loads(reviewed_analysis_path.read_text(encoding="utf-8"))
+    reviewed_analysis["quality"]["review_required"] = False
+    reviewed_analysis["quality"]["review_reasons"] = []
+    reviewed_analysis["taxonomy"]["taxonomy_suggestions"] = [
+        "Needs governance review before publication."
+    ]
+    reviewed_analysis_path.write_text(
+        json.dumps(reviewed_analysis, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    resume_review_job(
+        run_directory=run_directory,
+        job_id="review-audit",
+        reviewer_note="Reconciled the official sources and cleared the explicit review request.",
+    )
+    process_analysis_outputs(
+        run_directory=run_directory,
+        quality_policy_path=QUALITY_POLICY,
+        taxonomy_path=TAXONOMY,
+    )
+    second_review_directory = run_directory / "review-queue" / "review-audit"
+    first_resolution = json.loads(
+        (second_review_directory / "review-resolution.json").read_text(encoding="utf-8")
+    )
+    second_review_analysis_path = second_review_directory / "output/project-analysis.json"
+    second_review_analysis = json.loads(
+        second_review_analysis_path.read_text(encoding="utf-8")
+    )
+    second_review_analysis["taxonomy"]["taxonomy_suggestions"] = []
+    second_review_analysis_path.write_text(
+        json.dumps(second_review_analysis, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    resume_review_job(
+        run_directory=run_directory,
+        job_id="review-audit",
+        reviewer_note="Governance review declined the proposed taxonomy term.",
+    )
+    process_analysis_outputs(
+        run_directory=run_directory,
+        quality_policy_path=QUALITY_POLICY,
+        taxonomy_path=TAXONOMY,
+    )
+
+    validated_directory = (
+        run_directory / "validated" / "project-demo" / "analysis-project-demo-20260729"
+    )
+    bundle = load_analysis_bundle(validated_directory)
+    assert bundle.review_resolution is not None
+    assert bundle.review_resolution.initial_disposition is ReviewDisposition.REVIEW_REQUIRED
+    assert bundle.review_resolution.content_changed is True
+    assert (
+        bundle.review_resolution.initial_bundle_sha256
+        == first_resolution["initial_bundle_sha256"]
+    )
+    assert (
+        bundle.review_resolution.initial_bundle_sha256
+        != bundle.review_resolution.resolved_bundle_sha256
+    )
 
 
 def test_real_opentypeless_analysis_passes_automated_quality_review() -> None:

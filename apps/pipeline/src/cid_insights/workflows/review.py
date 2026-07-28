@@ -8,12 +8,17 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from cid_insights.contracts.analysis import AnalysisBundle
+from cid_insights.contracts.files import (
+    ANALYSIS_BUNDLE_FILENAMES,
+    analysis_bundle_sha256,
+)
 from cid_insights.contracts.review import (
     AnalysisProcessingSummary,
+    AutomatedReviewDecision,
+    HumanReviewResolution,
     ReviewDisposition,
 )
 from cid_insights.quality import (
-    ANALYSIS_BUNDLE_FILENAMES,
     load_analysis_job,
     load_quality_policy,
     load_taxonomy,
@@ -54,8 +59,10 @@ def resume_review_job(
     failed_directory = run_directory / "jobs" / "failed" / job_id
     if review_directory.is_dir():
         source_directory = review_directory
+        fallback_disposition = ReviewDisposition.REVIEW_REQUIRED
     elif failed_directory.is_dir():
         source_directory = failed_directory
+        fallback_disposition = ReviewDisposition.REJECTED
     else:
         raise FileNotFoundError(f"review or rejected job does not exist: {job_id}")
     pending_root = run_directory / "jobs" / "pending"
@@ -68,16 +75,67 @@ def resume_review_job(
                 "review jobs can only be resumed while the run is review_pending or partial: "
                 f"{run_state.phase.value}"
             )
+    decision_path = source_directory / "output" / "review-decision.json"
+    decision = (
+        AutomatedReviewDecision.model_validate_json(decision_path.read_text(encoding="utf-8"))
+        if decision_path.is_file()
+        else None
+    )
+    job_path = source_directory / "analysis-job.json"
+    job = load_analysis_job(job_path) if job_path.is_file() else None
+    resolved_bundle_sha256 = analysis_bundle_sha256(source_directory / "output")
     resolution_path = source_directory / "review-resolution.json"
+    previous_resolution = (
+        HumanReviewResolution.model_validate_json(
+            resolution_path.read_text(encoding="utf-8")
+        )
+        if resolution_path.is_file()
+        else None
+    )
+    initial_bundle_sha256 = (
+        previous_resolution.initial_bundle_sha256
+        if previous_resolution is not None
+        else decision.bundle_sha256
+        if decision is not None
+        else None
+    )
+    resolution = HumanReviewResolution(
+        job_id=job_id,
+        run_id=decision.run_id if decision is not None else run_directory.name,
+        project_id=(
+            decision.project_id
+            if decision is not None
+            else job.project_id
+            if job is not None
+            else job_id
+        ),
+        reviewer_note=reviewer_note.strip(),
+        initial_disposition=(
+            previous_resolution.initial_disposition
+            if previous_resolution is not None
+            else decision.disposition
+            if decision is not None
+            else fallback_disposition
+        ),
+        initial_reasons=(
+            previous_resolution.initial_reasons
+            if previous_resolution is not None
+            else decision.reasons
+            if decision is not None
+            else []
+        ),
+        initial_bundle_sha256=initial_bundle_sha256,
+        resolved_bundle_sha256=resolved_bundle_sha256,
+        content_changed=(
+            initial_bundle_sha256 != resolved_bundle_sha256
+            if initial_bundle_sha256 is not None and resolved_bundle_sha256 is not None
+            else None
+        ),
+        resolved_at=datetime.now(timezone.utc),
+    )
     _write_json(
         resolution_path,
-        {
-            "schema_version": "1.0",
-            "job_id": job_id,
-            "resolution": "requeue_after_review",
-            "reviewer_note": reviewer_note.strip(),
-            "resolved_at": datetime.now(timezone.utc).isoformat(),
-        },
+        resolution.model_dump(mode="json"),
     )
     resumed_directory = _move_job(source_directory, pending_root)
 
@@ -113,10 +171,15 @@ def _publish_validated_bundle(
     validated_root: Path,
 ) -> Path:
     destination = validated_root / bundle.analysis.project_id / bundle.analysis.analysis_id
+    review_resolution_path = source_directory.parent / "review-resolution.json"
+    source_files = {filename: source_directory / filename for filename in ANALYSIS_BUNDLE_FILENAMES}
+    if review_resolution_path.is_file():
+        source_files["review-resolution.json"] = review_resolution_path
     if destination.exists():
         if all(
-            (destination / filename).read_bytes() == (source_directory / filename).read_bytes()
-            for filename in ANALYSIS_BUNDLE_FILENAMES
+            (destination / filename).is_file()
+            and (destination / filename).read_bytes() == source_path.read_bytes()
+            for filename, source_path in source_files.items()
         ):
             return destination
         raise FileExistsError(f"validated analysis has conflicting content: {destination}")
@@ -125,9 +188,9 @@ def _publish_validated_bundle(
         shutil.rmtree(temporary_destination)
     temporary_destination.mkdir(parents=True, exist_ok=False)
     try:
-        for filename in ANALYSIS_BUNDLE_FILENAMES:
+        for filename, source_path in source_files.items():
             shutil.copy2(
-                source_directory / filename,
+                source_path,
                 temporary_destination / filename,
             )
         destination.parent.mkdir(parents=True, exist_ok=True)

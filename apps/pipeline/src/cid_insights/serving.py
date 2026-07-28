@@ -19,6 +19,7 @@ from cid_insights.contracts.review import QualityPolicy
 from cid_insights.contracts.serving import (
     AnalysisHealthMetric,
     AnalysisHealthPayload,
+    AnalysisReviewAudit,
     AnalysisRunRecord,
     CanonicalDataset,
     CanonicalProject,
@@ -35,6 +36,7 @@ from cid_insights.contracts.serving import (
     ProjectListItem,
     ProjectObservationReport,
     ReportsPayload,
+    ReviewStatus,
     ServingFile,
     ServingManifest,
     ServingMeta,
@@ -48,7 +50,7 @@ from cid_insights.identity_review import (
 from cid_insights.link_health import link_health_snapshot_matches_source
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "2.0"
+SERVING_GENERATOR_VERSION = "2.1"
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -125,6 +127,11 @@ def _data_version(
                     "analysis": bundle.analysis.model_dump(mode="json"),
                     "evidence": bundle.evidence.model_dump(mode="json"),
                     "agent_run": bundle.run.model_dump(mode="json"),
+                    "review_resolution": (
+                        bundle.review_resolution.model_dump(mode="json")
+                        if bundle.review_resolution is not None
+                        else None
+                    ),
                 },
                 ensure_ascii=False,
                 sort_keys=True,
@@ -200,6 +207,17 @@ def build_canonical_dataset(
                 latest_analysis=(analysis_bundle.analysis if analysis_bundle is not None else None),
                 evidence=(analysis_bundle.evidence if analysis_bundle is not None else None),
                 analysis_run=(analysis_bundle.run if analysis_bundle is not None else None),
+                review_audit=(
+                    AnalysisReviewAudit(
+                        initial_disposition=(
+                            analysis_bundle.review_resolution.initial_disposition.value
+                        ),
+                        resolved_at=analysis_bundle.review_resolution.resolved_at,
+                        content_changed=analysis_bundle.review_resolution.content_changed,
+                    )
+                    if analysis_bundle is not None and analysis_bundle.review_resolution is not None
+                    else None
+                ),
             )
         )
 
@@ -536,6 +554,16 @@ def _usage_status(agent_run: AgentRun) -> UsageStatus:
     return "reported"
 
 
+def _review_status(project: CanonicalProject) -> ReviewStatus:
+    if project.review_audit is None:
+        return "not_reviewed"
+    if project.review_audit.content_changed is True:
+        return "reviewed_corrected"
+    if project.review_audit.content_changed is False:
+        return "reviewed_unchanged"
+    return "reviewed_unknown"
+
+
 def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
     meta = _serving_meta(dataset)
     analyzed_projects = [
@@ -570,6 +598,7 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
             total_tokens=project.analysis_run.usage.total_tokens,
             cost_usd=project.analysis_run.usage.cost_usd,
             usage_status=_usage_status(project.analysis_run),
+            review_status=_review_status(project),
         )
         for project in analyzed_projects
     ]
@@ -579,6 +608,14 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
     source_counts = [record.source_count for record in run_records]
     evidence_counts = [record.evidence_count for record in run_records]
     usage_covered_count = sum(record.usage_status != "unavailable" for record in run_records)
+    reviewed_count = sum(record.review_status != "not_reviewed" for record in run_records)
+    comparable_review_count = sum(
+        record.review_status in {"reviewed_corrected", "reviewed_unchanged"}
+        for record in run_records
+    )
+    corrected_review_count = sum(
+        record.review_status == "reviewed_corrected" for record in run_records
+    )
     return AnalysisHealthPayload(
         meta=meta,
         metrics=[
@@ -626,6 +663,26 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
                 numerator=usage_covered_count,
                 denominator=len(run_records),
             ),
+            AnalysisHealthMetric(
+                metric_id="human_review_rate",
+                label="人工复核率",
+                value=reviewed_count / len(run_records) if run_records else 0,
+                unit="ratio",
+                numerator=reviewed_count,
+                denominator=len(run_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="review_correction_rate",
+                label="复核修正率",
+                value=(
+                    corrected_review_count / comparable_review_count
+                    if comparable_review_count
+                    else 0
+                ),
+                unit="ratio",
+                numerator=corrected_review_count,
+                denominator=comparable_review_count,
+            ),
         ],
         distributions=[
             _distribution(
@@ -649,7 +706,14 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
                 "用量遥测只采用宿主报告或带依据的人工估算；不可用时明确留空，"
                 "不根据墙钟耗时反推 token 或费用。"
             ),
-            "人工复核修正率需要跨运行 Review Decision 历史，尚未纳入公开 serving 数据。",
+            (
+                "人工复核率只统计随正式分析资产持久化的 Review Resolution；"
+                "契约上线前完成但未保留审计资产的历史复核不回填猜测值。"
+            ),
+            (
+                "复核修正率的分母只包含具有可比较前后 Bundle 指纹的人工复核；"
+                "旧运行或不完整输出会保留为已复核但无法判断是否修改。"
+            ),
         ],
     )
 

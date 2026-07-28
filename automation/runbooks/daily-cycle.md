@@ -138,6 +138,11 @@ data/runs/{run_id}/
 5. Schema、证据或 taxonomy 校验失败；
 6. Agent 主动标记 `needs_review`。
 
+`resume-review` 会把首次自动分流原因、首次与当前 Agent Bundle 的 SHA-256、是否
+发生内容修正及人工说明写入 `review-resolution.json`。任务如因第二项规则再次进入
+review queue，后续复核仍保留最初审计起点；只有通过确定性校验后，该记录才随正式
+分析晋级。公开前端只展示复核状态，不发布人工备注或内容指纹。
+
 ## 7. 安全与恢复
 
 - Scheduled task 使用最窄可行权限；

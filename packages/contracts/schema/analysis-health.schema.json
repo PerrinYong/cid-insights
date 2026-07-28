@@ -152,6 +152,16 @@
           ],
           "title": "Usage Status",
           "type": "string"
+        },
+        "review_status": {
+          "enum": [
+            "not_reviewed",
+            "reviewed_corrected",
+            "reviewed_unchanged",
+            "reviewed_unknown"
+          ],
+          "title": "Review Status",
+          "type": "string"
         }
       },
       "required": [
@@ -165,7 +175,8 @@
         "evidence_coverage",
         "model",
         "prompt_version",
-        "usage_status"
+        "usage_status",
+        "review_status"
       ],
       "title": "AnalysisRunRecord",
       "type": "object"

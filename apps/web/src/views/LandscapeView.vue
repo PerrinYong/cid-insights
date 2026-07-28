@@ -134,7 +134,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
     <section class="matrix-reading">
       <div>
         <p class="eyebrow">Planned views</p>
-        <h2>达到样本门槛后将开放四类可解释图谱。</h2>
+        <h2>随审核样本增长，逐步开放四类可解释图谱。</h2>
       </div>
       <ul>
         <li>用户 × Job To Be Done</li>

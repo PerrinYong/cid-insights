@@ -128,6 +128,11 @@ export interface AnalysisRunRecord {
   total_tokens: number | null
   cost_usd: number | null
   usage_status: 'reported' | 'estimated' | 'partial' | 'unavailable'
+  review_status:
+    | 'not_reviewed'
+    | 'reviewed_corrected'
+    | 'reviewed_unchanged'
+    | 'reviewed_unknown'
 }
 
 export interface AnalysisHealthPayload {

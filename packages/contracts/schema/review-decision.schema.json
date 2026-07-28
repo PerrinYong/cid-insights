@@ -87,6 +87,19 @@
       },
       "title": "Reasons",
       "type": "array"
+    },
+    "bundle_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Bundle Sha256"
     }
   },
   "required": [

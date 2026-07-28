@@ -1,0 +1,239 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-a4942d7b64ba63b8ff02-20260729-f088aed",
+  "project_id": "project-a4942d7b64ba63b8ff02",
+  "analyzed_at": "2026-07-29T13:36:00Z",
+  "identity": {
+    "project_name": "Fin-Agent",
+    "developer_name": "Limo",
+    "primary_url": "https://fin-agent.chat/",
+    "repository_url": "https://github.com/YUHAI0/fin-agent"
+  },
+  "editorial": {
+    "one_sentence": "面向希望用中文研究 A 股的个人用户，通过 LLM 调用 Tushare 数据工具完成行情查询、财务分析、选股、日线回测、模拟组合和预警。",
+    "short_summary": "Fin-Agent 是 MIT 开源的 Python CLI，并提供 Electron 桌面端。用户配置 Tushare Token 与在线或本地 OpenAI Compatible 模型后，可用自然语言查询行情、宏观与财务数据，筛选股票，运行内置日线策略回测，维护模拟组合并启动邮件预警。",
+    "why_it_matters": "它把自然语言 Agent 与结构化金融数据工具、可扩展回测策略和后台监控组合起来，降低个人用户试验量化研究流程的操作门槛；同时，金融结论、回测假设和模型输出必须与真实投资决策保持明确边界。",
+    "key_takeaways": [
+      "让模型负责理解意图、让确定性工具返回行情和回测结果，比让模型凭记忆回答更可检查",
+      "把回测频率、成交单位、仓位和佣金假设写入公开文档，帮助用户理解结果口径",
+      "在线和本地 OpenAI Compatible 模型并存，让用户可以在成本、能力和隐私之间选择"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望用自然语言研究 A 股的个人用户",
+      "不想编写量化脚本的投资研究学习者"
+    ],
+    "usage_contexts": [
+      "查询股票、指数、宏观和财务数据",
+      "按自然语言条件筛选股票",
+      "对单只股票执行日线策略回测",
+      "维护模拟持仓并设置价格邮件预警"
+    ],
+    "jobs_to_be_done": [
+      "用自然语言调用结构化金融数据和分析工具",
+      "在投入真实资金前试验选股和回测想法",
+      "持续跟踪模拟组合与预警条件"
+    ],
+    "pain_points": [
+      "金融数据接口和技术指标使用门槛较高",
+      "自然语言研究意图需要转换为明确数据参数",
+      "回测结果容易被误解为未来收益保证",
+      "LLM 可能生成过时、错误或过度确定的金融解释"
+    ],
+    "existing_alternatives": [
+      "直接使用 Tushare 与 Python 量化脚本",
+      "券商行情与选股软件",
+      "通用聊天模型",
+      "专业量化回测平台"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "cli",
+      "desktop"
+    ],
+    "platforms": [
+      "Python 3.8+",
+      "Electron desktop",
+      "Tushare Pro",
+      "OpenAI Compatible API"
+    ],
+    "core_capabilities": [
+      "自然语言金融数据查询",
+      "基本面与技术指标分析",
+      "自然语言选股筛选",
+      "日线策略回测",
+      "模拟投资组合",
+      "价格与涨跌幅邮件预警"
+    ],
+    "workflow": [
+      "配置 Tushare Token 和在线或本地模型",
+      "以中文描述查询、筛选、回测或组合任务",
+      "Agent 将意图映射到金融数据与分析工具",
+      "从 Tushare 获取行情、财务或宏观数据",
+      "返回分析、筛选结果或带假设的回测指标",
+      "可记录模拟持仓或启动后台预警 Worker"
+    ],
+    "ai_role": "agentic",
+    "delivery_mode": [
+      "local_first",
+      "hybrid"
+    ],
+    "privacy_characteristics": [
+      "核心 CLI 在用户本地运行并由用户配置数据与模型凭据",
+      "使用商业模型时自然语言请求和相关上下文会发送给模型供应商",
+      "支持 Ollama、LM Studio 等本地 OpenAI Compatible 模型",
+      "Tushare 查询需要向外部金融数据服务发送请求"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "将自然语言选股、技术分析、单标的策略回测、模拟组合和预警放在同一 Agent 中",
+      "公开 23 个回测策略名称及日线、整手、佣金和仓位假设",
+      "既支持多家商业模型，也支持本地 OpenAI Compatible 模型",
+      "核心 Python 包与 Electron 桌面端均公开源码"
+    ],
+    "tradeoffs": [
+      "自然语言降低操作门槛，但增加意图误解析和模型解释偏差",
+      "本地模型改善数据控制，可能牺牲金融语境理解与工具调用稳定性",
+      "内置日线回测便于快速试验，但简化成交、滑点、复权和市场约束会限制外推"
+    ],
+    "limitations": [
+      "项目输出只能作为研究参考，不能视为投资建议或收益保证",
+      "回测基于历史日线和简化成交假设，不代表实盘可实现结果",
+      "官网与 README 使用“投资建议”“潜力标的”等营销表述，未提供清晰的通用风险免责声明",
+      "金融数据的时效、权限和完整性受 Tushare 账户与接口影响",
+      "模型可能产生错误解释，重要数据和结论应回到原始来源复核"
+    ],
+    "comparable_projects": [
+      "Tushare Python 研究脚本",
+      "券商选股与行情客户端",
+      "Backtrader 等量化框架",
+      "通用金融对话助手"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free",
+      "bring_your_own_api_key",
+      "external_service_costs"
+    ],
+    "technology_facts": [
+      {
+        "name": "Python",
+        "category": "language",
+        "evidence_ids": [
+          "ev-fin-requirements"
+        ]
+      },
+      {
+        "name": "Tushare",
+        "category": "financial_data",
+        "evidence_ids": [
+          "ev-fin-home",
+          "ev-fin-readme",
+          "ev-fin-requirements"
+        ]
+      },
+      {
+        "name": "OpenAI Python SDK",
+        "category": "api_client",
+        "evidence_ids": [
+          "ev-fin-requirements"
+        ]
+      },
+      {
+        "name": "pandas",
+        "category": "data_processing",
+        "evidence_ids": [
+          "ev-fin-requirements"
+        ]
+      },
+      {
+        "name": "Electron",
+        "category": "desktop",
+        "evidence_ids": [
+          "ev-fin-home"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "life_services",
+    "secondary_domains": [
+      "ai_tools"
+    ],
+    "primary_jtbd": "analyze_data",
+    "capability_tags": [
+      "search",
+      "filtering",
+      "analysis",
+      "visualization",
+      "monitoring",
+      "automation"
+    ],
+    "user_tags": [
+      "general_users"
+    ],
+    "technology_tags": [
+      "python"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-fin-capabilities",
+      "kind": "source_fact",
+      "statement": "Fin-Agent 支持自然语言查询金融数据、选股、日线策略回测、模拟组合和股价邮件预警。",
+      "evidence_ids": [
+        "ev-fin-home",
+        "ev-fin-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-fin-backtest",
+      "kind": "source_fact",
+      "statement": "README 公开回测的日线频率、整手成交、简单佣金、默认满仓进出等假设，并列出 23 个策略标识。",
+      "evidence_ids": [
+        "ev-fin-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-fin-stack",
+      "kind": "code_fact",
+      "statement": "固定提交的 requirements.txt 声明 Tushare、OpenAI SDK、pandas、NumPy、schedule 和 psutil 等 Python 依赖。",
+      "evidence_ids": [
+        "ev-fin-requirements"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-fin-risk",
+      "kind": "editorial_interpretation",
+      "statement": "自然语言和内置回测降低了金融研究操作成本，但简化假设、数据权限和模型误差使结果不能直接外推到实盘决策。",
+      "evidence_ids": [
+        "ev-fin-home",
+        "ev-fin-readme",
+        "ev-fin-requirements"
+      ],
+      "confidence": 0.98
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "官网 5000+ 标的与 50+ 指标口径的独立验证",
+      "实盘滑点、复权、停牌和涨跌停等约束处理",
+      "用户画像、组合和凭据的完整本地存储方式",
+      "模型工具调用错误的自动检测与复核机制"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from cid_insights.contracts.analysis import (
 from cid_insights.contracts.identity import IdentityReviewReport, ProjectIdentityPolicy
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkHealthSnapshot
 from cid_insights.contracts.metrics import AnalyticsPayload
-from cid_insights.contracts.review import AutomatedReviewDecision
+from cid_insights.contracts.review import AutomatedReviewDecision, HumanReviewResolution
 from cid_insights.contracts.serving import (
     AnalysisHealthPayload,
     DataHealthPayload,
@@ -30,6 +31,13 @@ from cid_insights.contracts.source import (
     UpstreamSnapshot,
 )
 
+ANALYSIS_BUNDLE_FILENAMES = (
+    "project-analysis.json",
+    "project-brief.md",
+    "evidence.json",
+    "agent-run.json",
+)
+
 PUBLIC_SCHEMA_MODELS = {
     "analysis-job.schema.json": AnalysisJob,
     "project-analysis.schema.json": ProjectAnalysis,
@@ -44,6 +52,7 @@ PUBLIC_SCHEMA_MODELS = {
     "link-health-policy.schema.json": LinkHealthPolicy,
     "link-health-snapshot.schema.json": LinkHealthSnapshot,
     "review-decision.schema.json": AutomatedReviewDecision,
+    "review-resolution.schema.json": HumanReviewResolution,
     "overview.schema.json": OverviewPayload,
     "analytics.schema.json": AnalyticsPayload,
     "project-index.schema.json": ProjectIndexPayload,
@@ -53,6 +62,20 @@ PUBLIC_SCHEMA_MODELS = {
     "data-health.schema.json": DataHealthPayload,
     "serving-manifest.schema.json": ServingManifest,
 }
+
+
+def analysis_bundle_sha256(directory: Path) -> str | None:
+    """Hash the exact Agent-owned bundle files when all required files exist."""
+    paths = [directory / filename for filename in ANALYSIS_BUNDLE_FILENAMES]
+    if not all(path.is_file() for path in paths):
+        return None
+    digest = hashlib.sha256()
+    for path in paths:
+        digest.update(path.name.encode("utf-8"))
+        digest.update(b"\0")
+        digest.update(path.read_bytes())
+        digest.update(b"\0")
+    return digest.hexdigest()
 
 
 def export_contract_schemas(destination: Path) -> list[Path]:
@@ -79,9 +102,18 @@ def load_analysis_bundle(directory: Path) -> AnalysisBundle:
     brief_path = directory / "project-brief.md"
     if not brief_path.exists() or not brief_path.read_text(encoding="utf-8").strip():
         raise ValueError("project-brief.md is missing or empty")
+    review_resolution_path = directory / "review-resolution.json"
+    review_resolution = (
+        HumanReviewResolution.model_validate_json(
+            review_resolution_path.read_text(encoding="utf-8")
+        )
+        if review_resolution_path.is_file()
+        else None
+    )
     return AnalysisBundle(
         analysis=analysis,
         evidence=evidence,
         run=run,
+        review_resolution=review_resolution,
         brief_path=brief_path,
     )

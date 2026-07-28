@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-65043dbbf0d97433f3d8",
+  "evidence": [
+    {
+      "evidence_id": "ev-shex-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/yuhai0/shex/blob/433d26bf76720c80aa79acd284462b887f7a3da8/README.md",
+      "accessed_at": "2026-07-29T13:08:00Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "claims.claim-shex-flow",
+        "claims.claim-shex-safety",
+        "claims.claim-shex-insight"
+      ],
+      "excerpt": "README 描述自然语言到命令的生成与执行、多供应商和 OpenAI Compatible 配置、失败重试、中英文与跨平台支持，以及危险命令执行前确认。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-shex-pyproject",
+      "source_type": "repository_code",
+      "source_url": "https://github.com/yuhai0/shex/blob/433d26bf76720c80aa79acd284462b887f7a3da8/pyproject.toml",
+      "accessed_at": "2026-07-29T13:10:00Z",
+      "supports": [
+        "business_and_technology",
+        "product_model.platforms",
+        "claims.claim-shex-stack"
+      ],
+      "excerpt": "pyproject.toml 声明 MIT、Python >=3.8、openai>=1.0.0、python-dotenv>=1.0.0，以及 shex.main:main 命令入口。",
+      "strength": "explicit"
+    }
+  ]
+}

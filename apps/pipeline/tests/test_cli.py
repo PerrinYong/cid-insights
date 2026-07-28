@@ -144,6 +144,7 @@ def test_export_schemas_command_keeps_public_filenames(
         "link-health-policy.schema.json",
         "link-health-snapshot.schema.json",
         "review-decision.schema.json",
+        "review-resolution.schema.json",
         "overview.schema.json",
         "analytics.schema.json",
         "analysis-health.schema.json",

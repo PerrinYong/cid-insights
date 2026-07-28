@@ -222,6 +222,27 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
             json.dumps(artifact, ensure_ascii=False),
             encoding="utf-8",
         )
+    agent_run = json.loads((analysis_directory / "agent-run.json").read_text(encoding="utf-8"))
+    (analysis_directory / "review-resolution.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "job_id": agent_run["job_id"],
+                "run_id": "test-run",
+                "project_id": "project-deadbeef",
+                "resolution": "requeue_after_review",
+                "reviewer_note": "Corrected an explicit review request.",
+                "initial_disposition": "review_required",
+                "initial_reasons": ["Agent requested human review."],
+                "initial_bundle_sha256": "a" * 64,
+                "resolved_bundle_sha256": "b" * 64,
+                "content_changed": True,
+                "resolved_at": "2026-07-29T00:30:00Z",
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
     serving_root = tmp_path / "serving"
 
     manifest_path = build_serving_bundle(
@@ -270,6 +291,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     )
     assert analysis_health.recent_runs[0].project_id == "project-deadbeef"
     assert analysis_health.recent_runs[0].usage_status == "unavailable"
+    assert analysis_health.recent_runs[0].review_status == "reviewed_corrected"
     assert (
         next(
             metric
@@ -285,6 +307,20 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
             if metric.metric_id == "usage_telemetry_coverage"
         ).value
         == 0
+    )
+    assert (
+        next(
+            metric for metric in analysis_health.metrics if metric.metric_id == "human_review_rate"
+        ).value
+        == 1
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "review_correction_rate"
+        ).value
+        == 1
     )
     assert {project.analysis_status for project in project_index.projects} == {
         "approved",

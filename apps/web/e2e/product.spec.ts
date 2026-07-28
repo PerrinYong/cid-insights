@@ -51,14 +51,16 @@ test('project combination filters are URL-addressable and deterministic', async 
   )
 })
 
-test('landscape suppresses low-sample matrix cells instead of overstating evidence', async ({
+test('landscape publishes only matrix cells that meet the sample guardrail', async ({
   page,
 }) => {
   await page.goto('/landscape')
 
-  await expect(page.getByText(/图谱尚未达到发布门槛/)).toBeVisible()
-  await expect(page.getByText(/42 个低样本单元格/)).toBeVisible()
-  await expect(page.locator('.matrix-panel')).toHaveCount(0)
+  await expect(page.getByText('哪些用户任务正在形成项目聚集？')).toBeVisible()
+  await expect(page.getByText(/已展示 2 个单元格/)).toBeVisible()
+  await expect(page.getByText(/抑制 44 个低样本单元格/)).toBeVisible()
+  await expect(page.locator('.matrix-panel')).toBeVisible()
+  await expect(page.getByRole('link', { name: '内容创作者与生成内容：5 个项目' })).toBeVisible()
 })
 
 test('reports publish a deterministic digest of approved project analyses', async ({
@@ -83,15 +85,22 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     page.getByRole('heading', { name: 'Agent 分析生产健康' }),
   ).toBeVisible()
   await expect(page.getByText('正式分析', { exact: true }).locator('..')).toContainText(
-    '36',
+    '41',
   )
   await expect(page.getByText('声明证据覆盖率').locator('..')).toContainText('100%')
   await expect(page.getByText('记录中位耗时').locator('..')).toContainText('6 分钟')
-  await expect(page.getByText('证据记录').locator('..')).toContainText('97')
+  await expect(page.getByText('证据记录').locator('..')).toContainText('109')
   await expect(page.getByText('用量遥测覆盖率').locator('..')).toContainText('0%')
-  await expect(page.getByRole('link', { name: 'Doc2Md' })).toBeVisible()
+  await expect(page.getByText('人工复核率', { exact: true }).locator('..')).toContainText(
+    '2.4%',
+  )
+  await expect(page.getByText('复核修正率', { exact: true }).locator('..')).toContainText(
+    '100%',
+  )
+  await expect(page.getByRole('link', { name: 'Fin-Agent' })).toBeVisible()
+  await expect(page.getByText('已复核 · 有修正')).toBeVisible()
   await expect(page.getByText('未提供').first()).toBeVisible()
-  await expect(page.getByText('gpt-5.6 · 35')).toBeVisible()
+  await expect(page.getByText('gpt-5.6 · 40')).toBeVisible()
   await expect(
     page.getByRole('heading', { name: '来源、身份与链接健康' }),
   ).toBeVisible()
@@ -101,8 +110,8 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(
     page.getByText('来源身份冲突', { exact: true }).locator('..'),
   ).toContainText('24')
-  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('22.1%')
-  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('77.2%')
+  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('25.8%')
+  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('77.1%')
   await expect(page.getByText('已确认失效链接').locator('..')).toContainText('0')
 })
 

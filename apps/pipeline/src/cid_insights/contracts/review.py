@@ -94,6 +94,22 @@ class AutomatedReviewDecision(ContractModel):
     created_at: datetime
     checks: list[QualityCheck] = Field(min_length=1)
     reasons: list[str] = Field(default_factory=list)
+    bundle_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+
+
+class HumanReviewResolution(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    job_id: str
+    run_id: str
+    project_id: str
+    resolution: Literal["requeue_after_review"] = "requeue_after_review"
+    reviewer_note: str = Field(min_length=1)
+    initial_disposition: ReviewDisposition
+    initial_reasons: list[str] = Field(default_factory=list)
+    initial_bundle_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    resolved_bundle_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    content_changed: bool | None = None
+    resolved_at: datetime
 
 
 class AnalysisProcessingSummary(ContractModel):

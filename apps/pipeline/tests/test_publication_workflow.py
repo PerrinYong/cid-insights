@@ -106,6 +106,29 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
                 source_record_input(parsed_snapshot.records[0])
             )
         _write_json(artifact_path, artifact)
+    _write_json(
+        validated_directory / "review-resolution.json",
+        {
+            "schema_version": "1.0",
+            "job_id": "job-demo",
+            "run_id": "run-1",
+            "project_id": "project-deadbeef",
+            "resolution": "requeue_after_review",
+            "reviewer_note": "Corrected an explicit review request.",
+            "initial_disposition": "review_required",
+            "initial_reasons": ["Agent requested human review."],
+            "initial_bundle_sha256": "a" * 64,
+            "resolved_bundle_sha256": "b" * 64,
+            "content_changed": True,
+            "resolved_at": "2026-07-29T00:30:00Z",
+        },
+    )
+    agent_run_path = validated_directory / "agent-run.json"
+    agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
+    review_resolution_path = validated_directory / "review-resolution.json"
+    review_resolution = json.loads(review_resolution_path.read_text(encoding="utf-8"))
+    review_resolution["job_id"] = agent_run["job_id"]
+    _write_json(review_resolution_path, review_resolution)
 
     analysis_root = tmp_path / "analysis-artifacts"
     serving_root = tmp_path / "serving"
@@ -132,6 +155,12 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         / "project-deadbeef"
         / "analysis-project-deadbeef-20260729"
         / "project-analysis.json"
+    ).is_file()
+    assert (
+        analysis_root
+        / "project-deadbeef"
+        / "analysis-project-deadbeef-20260729"
+        / "review-resolution.json"
     ).is_file()
     assert (
         baseline_path.read_bytes() == (run_directory / "parsed/source-snapshot.json").read_bytes()

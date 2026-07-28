@@ -27,13 +27,22 @@ def _write_json(path: Path, value: dict) -> None:
 
 
 def _same_analysis_bundle(source: Path, destination: Path) -> bool:
-    return all(
+    required_files_match = all(
         (source / filename).read_bytes() == (destination / filename).read_bytes()
         for filename in (
             "project-analysis.json",
             "project-brief.md",
             "evidence.json",
             "agent-run.json",
+        )
+    )
+    source_resolution = source / "review-resolution.json"
+    destination_resolution = destination / "review-resolution.json"
+    return required_files_match and (
+        source_resolution.exists() == destination_resolution.exists()
+        and (
+            not source_resolution.exists()
+            or source_resolution.read_bytes() == destination_resolution.read_bytes()
         )
     )
 
