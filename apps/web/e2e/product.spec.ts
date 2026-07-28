@@ -1,0 +1,87 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test } from '@playwright/test'
+
+test('overview renders the real serving snapshot without demo claims', async ({ page }) => {
+  const consoleErrors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+
+  await page.goto('/')
+
+  await expect(page.getByText(/真实上游 revision 72ffe85d/)).toBeVisible()
+  await expect(page.getByText('2,714', { exact: true })).toBeVisible()
+  await expect(page.getByText('OpenTypeless', { exact: true })).toBeVisible()
+  await expect(page.getByText(/框架演示数据/)).toHaveCount(0)
+  await expect(page.locator('.chart-panel')).toHaveCount(2)
+  expect(consoleErrors).toEqual([])
+})
+
+test('project search reaches both approved and pending project states', async ({ page }) => {
+  await page.goto('/projects')
+  const search = page.getByPlaceholder('搜索项目、开发者、说明或标签…')
+
+  await search.fill('OpenTypeless')
+  await expect(page.getByText('OpenTypeless', { exact: true })).toBeVisible()
+  await page.getByRole('link', { name: /OpenTypeless/ }).click()
+  await expect(page.getByRole('heading', { name: 'OpenTypeless' })).toBeVisible()
+  await expect(page.getByText('事实、推断与编辑判断')).toBeVisible()
+  await expect(page.getByText(/Tauri 2、Rust、React 19/)).toBeVisible()
+
+  await page.goto('/projects')
+  await search.fill('OpenFiles')
+  await page.getByRole('link', { name: /OpenFiles/ }).click()
+  await expect(page.getByRole('heading', { name: 'OpenFiles' })).toBeVisible()
+  await expect(page.getByText(/尚未完成证据约束的 Agent 研究/)).toBeVisible()
+})
+
+test('core pages have no serious automated accessibility violations', async ({ page }) => {
+  for (const path of ['/', '/projects', '/projects/project-31c289066f0b7a4c2552']) {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+    const results = await new AxeBuilder({ page }).analyze()
+    expect(
+      results.violations.filter((violation) =>
+        ['serious', 'critical'].includes(violation.impact ?? ''),
+      ),
+      `Accessibility violations on ${path}`,
+    ).toEqual([])
+  }
+})
+
+test('browser payloads stay within the current static performance budget', async ({ page }) => {
+  await page.goto('/projects')
+  await page.waitForLoadState('networkidle')
+  const resources = await page.evaluate(() =>
+    performance.getEntriesByType('resource').map((entry) => {
+      const resource = entry as PerformanceResourceTiming
+      return {
+        name: resource.name,
+        initiatorType: resource.initiatorType,
+        decodedBodySize: resource.decodedBodySize,
+      }
+    }),
+  )
+  const scripts = resources.filter((resource) => resource.initiatorType === 'script')
+  const projectIndex = resources.find((resource) => resource.name.endsWith('/projects.json'))
+
+  expect(Math.max(...scripts.map((resource) => resource.decodedBodySize))).toBeLessThan(
+    650_000,
+  )
+  expect(
+    scripts.reduce((total, resource) => total + resource.decodedBodySize, 0),
+  ).toBeLessThan(850_000)
+  expect(projectIndex?.decodedBodySize).toBeLessThan(2_000_000)
+})
+
+test('mobile overview and analyzed project do not overflow the viewport', async ({ page }) => {
+  for (const path of ['/', '/projects/project-31c289066f0b7a4c2552']) {
+    await page.goto(path)
+    await page.waitForLoadState('networkidle')
+    const dimensions = await page.evaluate(() => ({
+      viewport: window.innerWidth,
+      content: document.documentElement.scrollWidth,
+    }))
+    expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1)
+  }
+})

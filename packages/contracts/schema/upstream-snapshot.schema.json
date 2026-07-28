@@ -1,0 +1,105 @@
+{
+  "$defs": {
+    "SourceFileSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_path": {
+          "title": "Source Path",
+          "type": "string"
+        },
+        "audience": {
+          "title": "Audience",
+          "type": "string"
+        },
+        "archived": {
+          "title": "Archived",
+          "type": "boolean"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "byte_count": {
+          "minimum": 0,
+          "title": "Byte Count",
+          "type": "integer"
+        },
+        "storage_path": {
+          "title": "Storage Path",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "source_path",
+        "audience",
+        "archived",
+        "sha256",
+        "byte_count",
+        "storage_path"
+      ],
+      "title": "SourceFileSnapshot",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "pattern": "^source-[a-f0-9]+$",
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "repository": {
+      "title": "Repository",
+      "type": "string"
+    },
+    "repository_url": {
+      "title": "Repository Url",
+      "type": "string"
+    },
+    "branch": {
+      "title": "Branch",
+      "type": "string"
+    },
+    "revision": {
+      "pattern": "^[a-f0-9]{40}$",
+      "title": "Revision",
+      "type": "string"
+    },
+    "fetched_at": {
+      "format": "date-time",
+      "title": "Fetched At",
+      "type": "string"
+    },
+    "files": {
+      "items": {
+        "$ref": "#/$defs/SourceFileSnapshot"
+      },
+      "minItems": 1,
+      "title": "Files",
+      "type": "array"
+    }
+  },
+  "required": [
+    "snapshot_id",
+    "repository",
+    "repository_url",
+    "branch",
+    "revision",
+    "fetched_at",
+    "files"
+  ],
+  "title": "UpstreamSnapshot",
+  "type": "object"
+}

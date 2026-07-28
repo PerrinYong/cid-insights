@@ -178,7 +178,7 @@ class AnalysisQuality(ContractModel):
 
 class ProjectAnalysis(ContractModel):
     schema_version: Literal["2.0"] = "2.0"
-    analysis_id: str
+    analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
     analyzed_at: datetime
     identity: ProjectIdentity

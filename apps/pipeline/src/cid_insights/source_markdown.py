@@ -27,9 +27,7 @@ DATE_HEADING = re.compile(
     r"(?P<day>\d{1,2})\s*(?:日|号)?\s*添加\s*$"
 )
 DEVELOPER_HEADING = re.compile(r"^####\s+(?P<body>.+?)\s*$")
-PROJECT_BULLET = re.compile(
-    r"^\s*[*+-]\s+:(?P<status>[a-zA-Z0-9_]+):\s*(?P<body>.+?)\s*$"
-)
+PROJECT_BULLET = re.compile(r"^\s*[*+-]\s+:(?P<status>[a-zA-Z0-9_]+):\s*(?P<body>.+?)\s*$")
 LOCATION_SUFFIX = re.compile(
     r"^(?P<name>.*?)(?:\((?P<ascii_location>[^()]*)\)|（(?P<cjk_location>[^（）]*)）)\s*$"
 )
@@ -400,11 +398,7 @@ def _parse_source_file(
             and not raw_line.lstrip().startswith(("#", "-", "*"))
         ):
             next_nonblank = next(
-                (
-                    candidate
-                    for candidate in lines[line_index + 1 :]
-                    if candidate.strip()
-                ),
+                (candidate for candidate in lines[line_index + 1 :] if candidate.strip()),
                 "",
             )
             if PROJECT_BULLET.match(next_nonblank):

@@ -1,0 +1,593 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+from collections import Counter
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from cid_insights.contracts.analysis import AnalysisBundle
+from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.serving import (
+    CanonicalDataset,
+    CanonicalProject,
+    CountMetric,
+    CurrentServingVersion,
+    Distribution,
+    DistributionItem,
+    MonthlyCollectionPoint,
+    OverviewPayload,
+    ProjectDetailPayload,
+    ProjectIndexPayload,
+    ProjectListItem,
+    ServingFile,
+    ServingManifest,
+    ServingMeta,
+)
+from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
+
+CANONICAL_BUILDER_VERSION = "1.2"
+
+
+def _json_bytes(value: dict) -> bytes:
+    return (
+        json.dumps(
+            value,
+            ensure_ascii=False,
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n"
+    ).encode()
+
+
+def _write_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_json_bytes(value))
+
+
+def _record_preference(record: SourceRecord) -> tuple[bool, bool, str, int]:
+    return (
+        record.archived_source,
+        record.project_status.value == "closed",
+        record.source_id,
+        record.line_start,
+    )
+
+
+def _load_latest_analyses(analysis_root: Path) -> dict[str, AnalysisBundle]:
+    analyses_by_project: dict[str, list[AnalysisBundle]] = {}
+    if not analysis_root.exists():
+        return {}
+    for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
+        bundle = load_analysis_bundle(analysis_path.parent)
+        analyses_by_project.setdefault(bundle.analysis.project_id, []).append(bundle)
+    return {
+        project_id: max(
+            project_analyses,
+            key=lambda bundle: (
+                bundle.analysis.analyzed_at,
+                bundle.analysis.analysis_id,
+            ),
+        )
+        for project_id, project_analyses in analyses_by_project.items()
+    }
+
+
+def _data_version(
+    *,
+    parsed_snapshot: ParsedSourceSnapshot,
+    taxonomy_version: str,
+    analyses: dict[str, AnalysisBundle],
+) -> str:
+    source_records_fingerprint = hashlib.sha256(
+        json.dumps(
+            [
+                record.model_dump(mode="json")
+                for record in sorted(
+                    parsed_snapshot.records,
+                    key=lambda record: record.source_record_id,
+                )
+            ],
+            ensure_ascii=False,
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+    analysis_fingerprints = [
+        hashlib.sha256(
+            json.dumps(
+                {
+                    "analysis": bundle.analysis.model_dump(mode="json"),
+                    "evidence": bundle.evidence.model_dump(mode="json"),
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            ).encode()
+        ).hexdigest()
+        for bundle in analyses.values()
+    ]
+    identity = "\n".join(
+        [
+            CANONICAL_BUILDER_VERSION,
+            parsed_snapshot.source_revision,
+            source_records_fingerprint,
+            taxonomy_version,
+            *sorted(analysis_fingerprints),
+        ]
+    )
+    return f"data-{hashlib.sha256(identity.encode()).hexdigest()[:20]}"
+
+
+def build_canonical_dataset(
+    *,
+    parsed_snapshot: ParsedSourceSnapshot,
+    analysis_root: Path,
+    taxonomy_version: str,
+) -> CanonicalDataset:
+    analyses = _load_latest_analyses(analysis_root)
+    grouped_records: dict[str, list[SourceRecord]] = {}
+    for record in parsed_snapshot.records:
+        grouped_records.setdefault(record.project_id, []).append(record)
+
+    projects: list[CanonicalProject] = []
+    for project_id, project_records in sorted(grouped_records.items()):
+        representative = min(project_records, key=_record_preference)
+        collected_dates = [record.collected_on for record in project_records if record.collected_on]
+        analysis_bundle = analyses.get(project_id)
+        projects.append(
+            CanonicalProject(
+                project_id=project_id,
+                project_name=representative.project_name,
+                developer_id=representative.developer_id,
+                developer_name=representative.developer_name,
+                primary_url=representative.project_url,
+                canonical_url=representative.canonical_project_url,
+                status=representative.project_status,
+                first_collected_on=min(collected_dates) if collected_dates else None,
+                last_collected_on=max(collected_dates) if collected_dates else None,
+                source_boards=sorted({record.source_board for record in project_records}),
+                source_records=sorted(
+                    project_records,
+                    key=lambda record: (
+                        record.source_path,
+                        record.line_start,
+                    ),
+                ),
+                latest_analysis=(analysis_bundle.analysis if analysis_bundle is not None else None),
+                evidence=(analysis_bundle.evidence if analysis_bundle is not None else None),
+            )
+        )
+
+    return CanonicalDataset(
+        data_version=_data_version(
+            parsed_snapshot=parsed_snapshot,
+            taxonomy_version=taxonomy_version,
+            analyses=analyses,
+        ),
+        source_snapshot_id=parsed_snapshot.source_snapshot_id,
+        source_revision=parsed_snapshot.source_revision,
+        taxonomy_version=taxonomy_version,
+        generated_at=datetime.now(timezone.utc),
+        projects=projects,
+    )
+
+
+def _project_list_item(project: CanonicalProject) -> ProjectListItem:
+    analysis = project.latest_analysis
+    representative_description = project.source_records[0].project_description
+    return ProjectListItem(
+        project_id=project.project_id,
+        project_name=project.project_name,
+        developer_name=project.developer_name,
+        primary_url=project.primary_url,
+        status=project.status,
+        collected_on=project.last_collected_on,
+        source_boards=project.source_boards,
+        one_sentence=(
+            analysis.editorial.one_sentence if analysis is not None else representative_description
+        ),
+        why_it_matters=analysis.editorial.why_it_matters if analysis is not None else None,
+        analysis_status="approved" if analysis is not None else "not_analyzed",
+        primary_domain=analysis.taxonomy.primary_domain if analysis is not None else None,
+        user_tags=analysis.taxonomy.user_tags if analysis is not None else [],
+        product_forms=(analysis.product_model.product_forms if analysis is not None else []),
+        ai_role=analysis.product_model.ai_role.value if analysis is not None else None,
+        evidence_coverage=(analysis.quality.evidence_coverage if analysis is not None else None),
+        capability_tags=analysis.taxonomy.capability_tags if analysis is not None else [],
+        key_takeaways=analysis.editorial.key_takeaways if analysis is not None else [],
+        evidence_count=len(project.evidence.evidence) if project.evidence is not None else 0,
+        inference_count=(
+            sum(
+                claim.kind.value in {"reasoned_inference", "editorial_interpretation"}
+                for claim in analysis.claims
+            )
+            if analysis is not None
+            else 0
+        ),
+    )
+
+
+def _distribution(
+    *,
+    dimension: str,
+    values: list[str],
+) -> Distribution:
+    counts = Counter(values)
+    sample_size = sum(counts.values())
+    return Distribution(
+        dimension=dimension,
+        sample_size=sample_size,
+        items=[
+            DistributionItem(
+                value=value,
+                label=value,
+                count=count,
+                share=count / sample_size if sample_size else 0,
+            )
+            for value, count in sorted(
+                counts.items(),
+                key=lambda item: (-item[1], item[0]),
+            )
+        ],
+    )
+
+
+def _monthly_collection(projects: list[CanonicalProject]) -> list[MonthlyCollectionPoint]:
+    monthly_counts = Counter(
+        project.first_collected_on.strftime("%Y-%m")
+        for project in projects
+        if project.first_collected_on
+    )
+    return [
+        MonthlyCollectionPoint(month=month, count=count)
+        for month, count in sorted(monthly_counts.items())
+    ]
+
+
+def _serving_meta(dataset: CanonicalDataset) -> ServingMeta:
+    analyzed_count = sum(project.latest_analysis is not None for project in dataset.projects)
+    return ServingMeta(
+        generated_at=dataset.generated_at,
+        source_snapshot_id=dataset.source_snapshot_id,
+        source_revision=dataset.source_revision,
+        data_version=dataset.data_version,
+        taxonomy_version=dataset.taxonomy_version,
+        sample_size=len(dataset.projects),
+        analyzed_sample_size=analyzed_count,
+        limitations=[
+            "收录日期表示项目进入上游列表的日期，不是项目发布日期。",
+            (
+                f"当前只有 {analyzed_count} 个项目具有通过自动质量审查的 Agent 分析；"
+                "领域、用户与 AI 角色分布仅以这些项目为分母。"
+            ),
+            "公开资料不能证明项目收入、用户规模、商业成功或完整技术实现。",
+        ],
+    )
+
+
+def _overview(dataset: CanonicalDataset) -> OverviewPayload:
+    projects = dataset.projects
+    meta = _serving_meta(dataset)
+    project_items = [_project_list_item(project) for project in projects]
+    dates = [
+        project.first_collected_on for project in projects if project.first_collected_on is not None
+    ]
+    latest_date = max(dates) if dates else date.today()
+    recent_cutoff = latest_date - timedelta(days=29)
+    recent_count = sum(
+        project.first_collected_on is not None and project.first_collected_on >= recent_cutoff
+        for project in projects
+    )
+    active_count = sum(project.status.value == "active" for project in projects)
+    analyzed_count = meta.analyzed_sample_size
+    analyzed_projects = [project for project in projects if project.latest_analysis is not None]
+    analyzed_claims = [
+        claim for project in analyzed_projects for claim in project.latest_analysis.claims
+    ]
+    supported_claim_count = sum(bool(claim.evidence_ids) for claim in analyzed_claims)
+    evidence_coverage = supported_claim_count / len(analyzed_claims) if analyzed_claims else 0
+
+    return OverviewPayload(
+        meta=meta,
+        metrics=[
+            CountMetric(
+                metric_id="projects_total",
+                label="项目总数",
+                value=len(projects),
+                numerator=len(projects),
+                unit="count",
+            ),
+            CountMetric(
+                metric_id="developers_total",
+                label="开发者总数",
+                value=len({project.developer_id for project in projects}),
+                numerator=len({project.developer_id for project in projects}),
+                unit="count",
+            ),
+            CountMetric(
+                metric_id="recent_30_days",
+                label="最近 30 天收录",
+                value=recent_count,
+                numerator=recent_count,
+                unit="count",
+            ),
+            CountMetric(
+                metric_id="active_projects",
+                label="活跃项目",
+                value=active_count,
+                numerator=active_count,
+                denominator=len(projects),
+                unit="count",
+            ),
+            CountMetric(
+                metric_id="analysis_coverage",
+                label="分析覆盖率",
+                value=analyzed_count / len(projects) if projects else 0,
+                numerator=analyzed_count,
+                denominator=len(projects),
+                unit="ratio",
+            ),
+            CountMetric(
+                metric_id="evidence_coverage",
+                label="声明证据覆盖率",
+                value=evidence_coverage,
+                numerator=supported_claim_count,
+                denominator=len(analyzed_claims),
+                unit="ratio",
+            ),
+        ],
+        latest_projects=sorted(
+            project_items,
+            key=lambda project: (
+                project.collected_on or date.min,
+                project.project_id,
+            ),
+            reverse=True,
+        )[:12],
+        highlighted_analyses=sorted(
+            [_project_list_item(project) for project in analyzed_projects],
+            key=lambda project: (
+                project.collected_on or date.min,
+                project.project_id,
+            ),
+            reverse=True,
+        )[:6],
+        distributions=[
+            _distribution(
+                dimension="source_board",
+                values=[
+                    source_board for project in projects for source_board in project.source_boards
+                ],
+            ),
+            _distribution(
+                dimension="status",
+                values=[project.status.value for project in projects],
+            ),
+            _distribution(
+                dimension="primary_domain",
+                values=[
+                    project.latest_analysis.taxonomy.primary_domain for project in analyzed_projects
+                ],
+            ),
+            _distribution(
+                dimension="ai_role",
+                values=[
+                    project.latest_analysis.product_model.ai_role.value
+                    for project in analyzed_projects
+                ],
+            ),
+        ],
+        monthly_collection=_monthly_collection(projects),
+    )
+
+
+def _build_manifest(version_directory: Path, data_version: str) -> ServingManifest:
+    files = []
+    for path in sorted(
+        file_path
+        for file_path in version_directory.rglob("*")
+        if file_path.is_file() and file_path.name != "manifest.json"
+    ):
+        raw_bytes = path.read_bytes()
+        files.append(
+            ServingFile(
+                path=path.relative_to(version_directory).as_posix(),
+                sha256=hashlib.sha256(raw_bytes).hexdigest(),
+                byte_count=len(raw_bytes),
+            )
+        )
+    return ServingManifest(
+        data_version=data_version,
+        generated_at=datetime.now(timezone.utc),
+        files=files,
+    )
+
+
+def _validate_serving_manifest(
+    version_directory: Path,
+    manifest: ServingManifest,
+) -> None:
+    for serving_file in manifest.files:
+        file_path = version_directory / serving_file.path
+        if not file_path.is_file():
+            raise FileNotFoundError(f"serving file is missing: {file_path}")
+        raw_bytes = file_path.read_bytes()
+        if len(raw_bytes) != serving_file.byte_count:
+            raise ValueError(f"serving file size mismatch: {file_path}")
+        if hashlib.sha256(raw_bytes).hexdigest() != serving_file.sha256:
+            raise ValueError(f"serving file checksum mismatch: {file_path}")
+
+
+def _write_current_version(
+    *,
+    serving_root: Path,
+    data_version: str,
+) -> None:
+    current_version = CurrentServingVersion(
+        data_version=data_version,
+        manifest_path=f"{data_version}/manifest.json",
+    )
+    current_temporary_path = serving_root / ".current.json.tmp"
+    _write_json(
+        current_temporary_path,
+        current_version.model_dump(mode="json"),
+    )
+    current_temporary_path.replace(serving_root / "current.json")
+
+
+def publish_frontend_bundle(
+    *,
+    serving_manifest_path: Path,
+    public_data_root: Path,
+) -> Path:
+    """Publish only browser-facing payloads from a verified serving bundle."""
+    serving_directory = serving_manifest_path.parent
+    manifest = ServingManifest.model_validate_json(
+        serving_manifest_path.read_text(encoding="utf-8")
+    )
+    _validate_serving_manifest(serving_directory, manifest)
+    project_index = ProjectIndexPayload.model_validate_json(
+        (serving_directory / "projects.json").read_text(encoding="utf-8")
+    )
+    browser_payload_paths = [
+        Path("overview.json"),
+        Path("projects.json"),
+        *[
+            Path("projects") / f"{project.project_id}.json"
+            for project in project_index.projects
+            if project.analysis_status == "approved"
+        ],
+    ]
+
+    version_directory = public_data_root / manifest.data_version
+    published_manifest_path = version_directory / "manifest.json"
+    if published_manifest_path.is_file():
+        published_manifest = ServingManifest.model_validate_json(
+            published_manifest_path.read_text(encoding="utf-8")
+        )
+        _validate_serving_manifest(version_directory, published_manifest)
+        _write_current_version(
+            serving_root=public_data_root,
+            data_version=manifest.data_version,
+        )
+        return published_manifest_path
+    if version_directory.exists():
+        raise FileExistsError(
+            f"frontend data version exists without a valid manifest: {version_directory}"
+        )
+
+    temporary_directory = public_data_root / f".{manifest.data_version}.tmp"
+    if temporary_directory.exists():
+        shutil.rmtree(temporary_directory)
+    temporary_directory.mkdir(parents=True, exist_ok=False)
+    try:
+        for relative_path in browser_payload_paths:
+            source_path = serving_directory / relative_path
+            destination_path = temporary_directory / relative_path
+            destination_path.parent.mkdir(parents=True, exist_ok=True)
+            browser_payload = json.loads(source_path.read_text(encoding="utf-8"))
+            destination_path.write_text(
+                json.dumps(
+                    browser_payload,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                    sort_keys=True,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+        published_manifest = _build_manifest(
+            temporary_directory,
+            manifest.data_version,
+        )
+        _write_json(
+            temporary_directory / "manifest.json",
+            published_manifest.model_dump(mode="json"),
+        )
+        public_data_root.mkdir(parents=True, exist_ok=True)
+        temporary_directory.replace(version_directory)
+    except Exception:
+        shutil.rmtree(temporary_directory, ignore_errors=True)
+        raise
+
+    _write_current_version(
+        serving_root=public_data_root,
+        data_version=manifest.data_version,
+    )
+    return published_manifest_path
+
+
+def build_serving_bundle(
+    *,
+    parsed_snapshot_path: Path,
+    analysis_root: Path,
+    serving_root: Path,
+    taxonomy_version: str,
+) -> Path:
+    parsed_snapshot = ParsedSourceSnapshot.model_validate_json(
+        parsed_snapshot_path.read_text(encoding="utf-8")
+    )
+    dataset = build_canonical_dataset(
+        parsed_snapshot=parsed_snapshot,
+        analysis_root=analysis_root,
+        taxonomy_version=taxonomy_version,
+    )
+    version_directory = serving_root / dataset.data_version
+    manifest_path = version_directory / "manifest.json"
+    if manifest_path.is_file():
+        manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+        _validate_serving_manifest(version_directory, manifest)
+        _write_current_version(
+            serving_root=serving_root,
+            data_version=dataset.data_version,
+        )
+        return manifest_path
+
+    temporary_directory = serving_root / f".{dataset.data_version}.tmp"
+    if temporary_directory.exists():
+        shutil.rmtree(temporary_directory)
+    temporary_directory.mkdir(parents=True, exist_ok=False)
+    try:
+        meta = _serving_meta(dataset)
+        overview = _overview(dataset)
+        project_items = [_project_list_item(project) for project in dataset.projects]
+        _write_json(
+            temporary_directory / "canonical.json",
+            dataset.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "overview.json",
+            overview.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "projects.json",
+            ProjectIndexPayload(
+                meta=meta,
+                projects=project_items,
+            ).model_dump(mode="json"),
+        )
+        for project in dataset.projects:
+            _write_json(
+                temporary_directory / "projects" / f"{project.project_id}.json",
+                ProjectDetailPayload(
+                    meta=meta,
+                    project=project,
+                ).model_dump(mode="json"),
+            )
+        manifest = _build_manifest(temporary_directory, dataset.data_version)
+        _write_json(
+            temporary_directory / "manifest.json",
+            manifest.model_dump(mode="json"),
+        )
+        serving_root.mkdir(parents=True, exist_ok=True)
+        temporary_directory.replace(version_directory)
+    except Exception:
+        shutil.rmtree(temporary_directory, ignore_errors=True)
+        raise
+
+    _write_current_version(
+        serving_root=serving_root,
+        data_version=dataset.data_version,
+    )
+    return manifest_path

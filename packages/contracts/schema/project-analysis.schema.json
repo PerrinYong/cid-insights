@@ -554,6 +554,7 @@
       "type": "string"
     },
     "analysis_id": {
+      "pattern": "^analysis-[a-zA-Z0-9._-]+$",
       "title": "Analysis Id",
       "type": "string"
     },

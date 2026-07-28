@@ -62,7 +62,7 @@ ECharts ARIA 需要显式启用，颜色之外还应使用文字、线型、形�
 
 ### 搜索和表格
 
-框架阶段使用前端 view model。后续：
+当前使用浏览器内项目索引、URL Search Params、分析状态筛选和分页。后续：
 
 - 构建时生成轻量搜索索引；
 - 分析型表格支持组合筛选、排序和可复制 URL；
@@ -81,7 +81,7 @@ Pydantic 是分析契约单一代码来源：
 - 验证 Analysis Job、Project Analysis、Evidence 和 Agent Run；
 - 生成 JSON Schema Draft 2020-12；
 - 校验项目分析 Bundle 的跨文件引用；
-- 后续从 Schema 生成 TypeScript 类型。
+- 前端 TypeScript 类型目前与发布契约进行构建和浏览器回归；后续自动生成。
 
 ### DuckDB + Parquet
 
@@ -116,7 +116,7 @@ Codex / ChatGPT 是日常项目研究者，不是逐行标签 API：
 采用文件与 Git 支持的审核：
 
 - `review-queue/` 保存异常与低置信度项目；
-- 通过结果以不可变分析版本进入 canonical；
+- 通过结果以不可变分析版本进入 `analysis-artifacts/` 并参与 canonical 构建；
 - 人工修订追加记录，不覆盖原始 Agent 结果；
 - 报告引用指标、项目和数据版本；
 - 首阶段不建设管理后台。
@@ -148,8 +148,8 @@ Vite 生成静态 HTML、CSS、JavaScript 和数据资源。发布失败不替�
 
 - Codex / ChatGPT Scheduled task：项目研究；
 - GitHub Actions：代码、Schema、测试和构建质量；
-- 后续确定性调度器：同步、校验、聚合和 publication-ready；
-- 生产部署在真实 serving bundle 就绪后启用。
+- 确定性 CLI：同步、校验、聚合、浏览器数据发布和来源基线推进；
+- 生产托管在正式调度与部署环境确定后启用。
 
 ## 8. 工程质量
 
@@ -165,7 +165,7 @@ Vite 生成静态 HTML、CSS、JavaScript 和数据资源。发布失败不替�
 
 - `vue-tsc`；
 - Vitest + Vue Test Utils；
-- Playwright 与 axe（真实交互垂直切片接入）；
+- Playwright 与 axe；
 - bundle 与 Lighthouse 预算。
 
 ### 契约
@@ -173,7 +173,7 @@ Vite 生成静态 HTML、CSS、JavaScript 和数据资源。发布失败不替�
 - Pydantic 生成 JSON Schema；
 - CI 检查生成文件没有漂移；
 - Agent 输出执行跨文件证据校验；
-- serving bundle 与前端 view model 在后续垂直切片建立契约测试。
+- serving bundle 通过 Pydantic、校验和、前端类型检查和浏览器路径共同验证。
 
 ## 9. 明确不选择
 

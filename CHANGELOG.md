@@ -17,13 +17,22 @@
 - 实现新增、描述、状态、链接、移动、移除和纯格式变化检测。
 - 实现增量 Analysis Job 生成；相同来源 revision 再运行不产生重复研究任务。
 - 使用真实上游 revision `72ffe85d` 验证 2,755 条项目项中的 2,752 条结构化保留。
+- 建立 Agent 输出的证据来源、taxonomy、置信度和版本一致性自动审查。
+- 建立 approved、review required、rejected 与 pending 四路任务分流和失败隔离。
+- 以 OpenTypeless 完成首个真实、固定来源与仓库 commit 的项目分析闭环。
+- 实现基础 canonical 聚合、确定性盘点指标、不可变 serving bundle 与文件校验和。
+- 实现已审核分析晋级、最小浏览器数据发布、原子 current 指针和来源基线推进。
+- 增加发布中断后的幂等恢复验证。
 
 ### Web
 
 - 建立 Vue 3 + TypeScript + Vite + Apache ECharts 新应用。
 - 实现 Overview、Discover、Projects、Project、Trends、Landscape、Reports 与 Methodology 视觉框架。
 - 建立现代编辑型数据产品令牌、SVG 图表、ARIA 基础、响应式与状态语义。
-- 对所有合成指标和项目显示明确的框架演示数据提示。
+- 接入 2,714 个真实上游项目、确定性概览指标和 OpenTypeless 审核分析。
+- 实现项目搜索、分析状态筛选、分页、URL 查询状态与待分析诚实状态。
+- 增加 Playwright 桌面与移动端关键路径、完整 axe、静态载荷预算和页面溢出回归。
+- 加深次级文字颜色以满足浅色与弱化表面的 WCAG AA 对比度。
 
 ### Architecture
 
@@ -32,7 +41,7 @@
 - 用 Vue 3、Vite 与 ECharts 替代文档阶段暂定的 Next.js 与 Observable Plot。
 - 保持静态优先、DuckDB + Parquet、Pydantic 与版本化 serving bundle 方向。
 - 将契约模型与契约文件操作收敛到 `cid_insights.contracts`，移除含糊且无独立实现的 `services` 层。
-- 明确前端图表注册、分析状态、演示数据和展示类型的模块名称与归属。
+- 明确前端图表注册、serving 适配、分析状态和展示类型的模块名称与归属。
 
 ### Maintenance
 
@@ -48,5 +57,5 @@
 
 ### Not included
 
-- 尚未创建正式 Scheduled task 或运行真实项目研究。
-- 尚未实现 DuckDB 指标、serving bundle、真实前端数据和生产部署。
+- 尚未创建正式 Scheduled task、批量项目研究或生产托管。
+- 尚未实现 DuckDB / Parquet 高级指标、Insight Candidate、真实报告和人工复核界面。

@@ -51,3 +51,7 @@ jobs:
         run: npm test
       - name: Build web
         run: npm run build
+      - name: Install browser
+        run: npx playwright install --with-deps chromium
+      - name: Test browser paths and accessibility
+        run: npm run test:e2e

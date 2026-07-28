@@ -138,13 +138,8 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
         baseline_path=initial_baseline,
     )
     change_set = json.loads(
-        (runs_root / "changed" / "change-events" / "change-set.json").read_text(
-            encoding="utf-8"
-        )
+        (runs_root / "changed" / "change-events" / "change-set.json").read_text(encoding="utf-8")
     )
 
     assert changed.analysis_job_count == 1
-    assert {change["kind"] for change in change_set["changes"]} == {
-        "material_description_changed"
-    }
-
+    assert {change["kind"] for change in change_set["changes"]} == {"material_description_changed"}

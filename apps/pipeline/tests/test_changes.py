@@ -83,4 +83,3 @@ def test_url_change_is_matched_by_developer_and_project_name() -> None:
         "primary_url_changed",
     }
     assert changes.changes[0].project_id == previous.project_id
-

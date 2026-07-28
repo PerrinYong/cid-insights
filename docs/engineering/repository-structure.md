@@ -49,13 +49,14 @@
 - `apps/web`：只消费 serving bundle 的产品界面；
 - `apps/web/src/charts`：图表库注册和图表级适配；
 - `apps/web/src/components`：可复用展示组件及其紧邻状态定义；
-- `apps/web/src/data`：当前明确标识的框架演示数据，未来由 serving 适配替换；
+- `apps/web/src/data`：版本化 serving 协议的读取、缓存、标签映射和展示适配；
 - `apps/web/src/types`：展示层共享类型，不充当后端公共协议；
 - `packages/contracts`：机器可验证共享契约；
 - `config`：版本化业务定义；
 - `automation`：Agent Prompt 和运行手册；
 - `tests/fixtures`：合成、可审计样本；
-- `data`：本地与 CI 运行产物，不作为源代码；
+- `data/analysis-artifacts`：通过审查的不可变分析资产，进入版本控制；
+- `data` 其余目录：本地与 CI 可重建运行产物，默认不进入版本控制；
 - 旧原型不保留在当前工作树中；需要审计时使用 Git 历史。
 
 ## 3. 数据目标结构
@@ -77,7 +78,8 @@ data/
 └── runs/
 ```
 
-框架当前只建立 `runs/` 的幂等目录。其余目录在对应垂直切片具备数据契约后创建。
+当前已使用 `analysis-artifacts/`、`serving/`、`current/` 与 `runs/`。Canonical
+数据目前作为 serving 构建中的确定性中间模型；DuckDB / Parquet 分层尚未落地。
 
 ## 4. 依赖原则
 
@@ -85,7 +87,7 @@ data/
 2. 工作流只依赖契约和标准库，不依赖 Web 或未来存储实现；
 3. Web 组件依赖展示类型，不直接依赖 Python 内部模型；
 4. 图表注册只负责 ECharts 模块装配，不包含业务指标；
-5. 演示数据必须通过模块名和界面提示明确标识；
+5. 浏览器只读取已校验 serving 数据；样本不足必须显示限制而不是生成演示结论；
 6. 未出现第二个真实实现前，不引入抽象仓储、插件或通用 service 层；
 7. 不兼容旧 CLI、中文 CSV、DeepSeek 缓存和批次符号链接；
 8. 旧结果不是正确性权威，差异以来源事实和新契约解释。

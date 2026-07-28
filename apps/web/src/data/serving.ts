@@ -1,0 +1,332 @@
+import type { OverviewMetric, ProjectSummary } from '@/types/presentation'
+
+export interface ServingMeta {
+  generated_at: string
+  source_snapshot_id: string
+  source_revision: string
+  data_version: string
+  taxonomy_version: string
+  sample_size: number
+  analyzed_sample_size: number
+  limitations: string[]
+}
+
+export interface CountMetric {
+  metric_id: string
+  label: string
+  value: number
+  numerator: number
+  denominator?: number | null
+  unit: 'count' | 'ratio' | 'days'
+}
+
+export interface DistributionItem {
+  value: string
+  label: string
+  count: number
+  share: number
+}
+
+export interface Distribution {
+  dimension: string
+  sample_size: number
+  items: DistributionItem[]
+}
+
+export interface MonthlyCollectionPoint {
+  month: string
+  count: number
+}
+
+export interface ServingProject {
+  project_id: string
+  project_name: string
+  developer_name: string
+  primary_url: string
+  status: 'active' | 'developing' | 'closed' | 'unknown'
+  collected_on?: string | null
+  source_boards: string[]
+  one_sentence: string
+  why_it_matters?: string | null
+  analysis_status: 'approved' | 'not_analyzed'
+  primary_domain?: string | null
+  user_tags: string[]
+  product_forms: string[]
+  ai_role?: string | null
+  evidence_coverage?: number | null
+  capability_tags: string[]
+  key_takeaways: string[]
+  evidence_count: number
+  inference_count: number
+}
+
+export interface OverviewPayload {
+  schema_version: '1.0'
+  meta: ServingMeta
+  metrics: CountMetric[]
+  latest_projects: ServingProject[]
+  highlighted_analyses: ServingProject[]
+  distributions: Distribution[]
+  monthly_collection: MonthlyCollectionPoint[]
+}
+
+export interface ProjectIndexPayload {
+  schema_version: '1.0'
+  meta: ServingMeta
+  projects: ServingProject[]
+}
+
+export interface EvidenceItem {
+  evidence_id: string
+  source_type: string
+  source_url: string
+  accessed_at: string
+  supports: string[]
+  excerpt: string
+  strength: string
+}
+
+export interface ProjectAnalysis {
+  schema_version: '2.0'
+  analysis_id: string
+  analyzed_at: string
+  identity: {
+    project_name: string
+    developer_name: string
+    primary_url?: string | null
+    repository_url?: string | null
+  }
+  editorial: {
+    one_sentence: string
+    short_summary: string
+    why_it_matters: string
+    key_takeaways: string[]
+  }
+  problem_model: {
+    target_users: string[]
+    usage_contexts: string[]
+    jobs_to_be_done: string[]
+    pain_points: string[]
+    existing_alternatives: string[]
+  }
+  product_model: {
+    product_forms: string[]
+    platforms: string[]
+    core_capabilities: string[]
+    workflow: string[]
+    ai_role: string
+    delivery_mode: string[]
+    privacy_characteristics: string[]
+  }
+  differentiation: {
+    distinctive_points: string[]
+    tradeoffs: string[]
+    limitations: string[]
+    comparable_projects: string[]
+  }
+  business_and_technology: {
+    open_source: string
+    pricing_model: string[]
+    technology_facts: Array<{
+      name: string
+      category: string
+      evidence_ids: string[]
+    }>
+  }
+  taxonomy: {
+    primary_domain: string
+    secondary_domains: string[]
+    primary_jtbd: string
+    capability_tags: string[]
+    user_tags: string[]
+    technology_tags: string[]
+  }
+  claims: Array<{
+    claim_id: string
+    kind: string
+    statement: string
+    evidence_ids: string[]
+    confidence: number
+  }>
+  quality: {
+    analysis_confidence: number
+    evidence_coverage: number
+    unknown_fields: string[]
+    review_required: boolean
+    review_reasons: string[]
+  }
+}
+
+export interface SourceRecord {
+  source_record_id: string
+  source_revision: string
+  source_path: string
+  line_start: number
+  collected_on?: string | null
+  project_description: string
+  raw_markdown: string
+}
+
+export interface ProjectDetailPayload {
+  schema_version: '1.0'
+  meta: ServingMeta
+  project: {
+    project_id: string
+    project_name: string
+    developer_name: string
+    primary_url: string
+    status: ServingProject['status']
+    first_collected_on?: string | null
+    last_collected_on?: string | null
+    source_boards: string[]
+    source_records: SourceRecord[]
+    latest_analysis?: ProjectAnalysis | null
+    evidence?: {
+      project_id: string
+      evidence: EvidenceItem[]
+    } | null
+  }
+}
+
+interface CurrentServingVersion {
+  data_version: string
+  manifest_path: string
+}
+
+const dataRoot = `${import.meta.env.BASE_URL}data`
+let currentVersionPromise: Promise<CurrentServingVersion> | undefined
+let overviewPromise: Promise<OverviewPayload> | undefined
+let projectsPromise: Promise<ProjectIndexPayload> | undefined
+
+async function fetchJson<T>(url: string): Promise<T> {
+  const response = await fetch(url)
+  if (!response.ok) {
+    throw new Error(`数据请求失败（${response.status}）：${url}`)
+  }
+  return (await response.json()) as T
+}
+
+async function loadCurrentVersion(): Promise<CurrentServingVersion> {
+  currentVersionPromise ??= fetchJson<CurrentServingVersion>(`${dataRoot}/current.json`)
+  return currentVersionPromise
+}
+
+async function versionedDataUrl(relativePath: string): Promise<string> {
+  const currentVersion = await loadCurrentVersion()
+  return `${dataRoot}/${currentVersion.data_version}/${relativePath}`
+}
+
+export async function loadOverview(): Promise<OverviewPayload> {
+  overviewPromise ??= versionedDataUrl('overview.json').then((url) =>
+    fetchJson<OverviewPayload>(url),
+  )
+  return overviewPromise
+}
+
+export async function loadProjects(): Promise<ProjectIndexPayload> {
+  projectsPromise ??= versionedDataUrl('projects.json').then((url) =>
+    fetchJson<ProjectIndexPayload>(url),
+  )
+  return projectsPromise
+}
+
+export async function loadProject(projectId: string): Promise<ProjectDetailPayload> {
+  const url = await versionedDataUrl(`projects/${encodeURIComponent(projectId)}.json`)
+  return fetchJson<ProjectDetailPayload>(url)
+}
+
+const domainLabels: Record<string, string> = {
+  ai_tools: 'AI 工具',
+  content_creation: '内容创作',
+  developer_tools: '开发工具',
+  education: '教育学习',
+  productivity: '效率工具',
+  media_processing: '媒体处理',
+  life_services: '生活服务',
+  social_entertainment: '社交娱乐',
+  game_tools: '游戏工具',
+  marketing_growth: '营销增长',
+  other: '其他',
+  unknown: '待判断',
+}
+
+const productFormLabels: Record<string, string> = {
+  web: 'Web',
+  desktop: '桌面端',
+  mobile: '移动端',
+  browser_extension: '浏览器扩展',
+  plugin: '插件',
+  cli: 'CLI',
+  api: 'API',
+  library: '代码库',
+  unknown: '待判断',
+}
+
+const statusLabels: Record<ServingProject['status'], string> = {
+  active: '已上线',
+  developing: '开发中',
+  closed: '已关闭',
+  unknown: '状态未知',
+}
+
+const aiRoleLabels: Record<string, string> = {
+  none: '无',
+  assistive: '辅助',
+  core: '核心',
+  agentic: 'Agentic',
+  unknown: '待判断',
+}
+
+export function toProjectSummary(project: ServingProject): ProjectSummary {
+  return {
+    id: project.project_id,
+    name: project.project_name,
+    summary: project.one_sentence,
+    whyItMatters: project.why_it_matters ?? '该项目尚未完成证据约束的 Agent 分析。',
+    domain: project.primary_domain
+      ? (domainLabels[project.primary_domain] ?? project.primary_domain)
+      : '待分析',
+    form: project.product_forms[0]
+      ? (productFormLabels[project.product_forms[0]] ?? project.product_forms[0])
+      : '待分析',
+    aiRole: project.ai_role ? (aiRoleLabels[project.ai_role] ?? project.ai_role) : '待分析',
+    status: statusLabels[project.status],
+    analysisState: project.analysis_status === 'approved' ? 'verified' : 'pending',
+    collectedOn: project.collected_on ?? '未知',
+    mechanisms: project.capability_tags.slice(0, 4),
+    takeaways: project.key_takeaways,
+    evidenceCount: project.evidence_count,
+    inferenceCount: project.inference_count,
+  }
+}
+
+export function toOverviewMetric(metric: CountMetric): OverviewMetric {
+  const isRatio = metric.unit === 'ratio'
+  return {
+    label: metric.label,
+    value: isRatio
+      ? new Intl.NumberFormat('zh-CN', {
+          style: 'percent',
+          maximumFractionDigits: 1,
+        }).format(metric.value)
+      : new Intl.NumberFormat('zh-CN').format(metric.value),
+    context:
+      metric.denominator != null
+        ? `${new Intl.NumberFormat('zh-CN').format(metric.numerator)} / ${new Intl.NumberFormat('zh-CN').format(metric.denominator)}`
+        : '确定性程序计算',
+    tone:
+      metric.metric_id.includes('coverage')
+        ? metric.value < 0.75
+          ? 'gold'
+          : 'blue'
+        : 'ink',
+  }
+}
+
+export function formatGeneratedAt(value: string): string {
+  return new Intl.DateTimeFormat('zh-CN', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Shanghai',
+  }).format(new Date(value))
+}

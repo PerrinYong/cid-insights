@@ -1,6 +1,19 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
+
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
-import { frameworkDemoMetadata } from '@/data/framework-demo'
+import { formatGeneratedAt, loadOverview, type OverviewPayload } from '@/data/serving'
+
+const overview = ref<OverviewPayload>()
+const loadError = ref('')
+
+onMounted(async () => {
+  try {
+    overview.value = await loadOverview()
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '无法读取数据版本。'
+  }
+})
 </script>
 
 <template>
@@ -15,7 +28,12 @@ import { frameworkDemoMetadata } from '@/data/framework-demo'
       </div>
     </header>
 
-    <div class="demo-notice">{{ frameworkDemoMetadata.notice }}</div>
+    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <div v-else-if="overview" class="data-notice">
+      当前公开样本 n={{ overview.meta.sample_size.toLocaleString('zh-CN') }} ·
+      已审核分析 n={{ overview.meta.analyzed_sample_size }} ·
+      {{ overview.meta.limitations[0] }}
+    </div>
 
     <section class="method-grid">
       <article class="method-intro">
@@ -31,7 +49,7 @@ import { frameworkDemoMetadata } from '@/data/framework-demo'
         <p class="eyebrow">Program computes</p>
         <h2>程序负责校验与计算。</h2>
         <p>
-          Schema、身份、标签和证据通过门槛后，DuckDB 才计算数量、占比、变化、共现与趋势。
+          Schema、身份、标签和证据通过门槛后，确定性程序才计算数量、占比、变化与趋势。
         </p>
       </article>
       <article class="method-intro">
@@ -62,7 +80,7 @@ import { frameworkDemoMetadata } from '@/data/framework-demo'
     <section class="version-grid">
       <div>
         <span>数据版本</span>
-            <strong>{{ frameworkDemoMetadata.dataVersion }}</strong>
+        <strong>{{ overview?.meta.data_version ?? '载入中' }}</strong>
       </div>
       <div>
         <span>分析 Schema</span>
@@ -70,11 +88,13 @@ import { frameworkDemoMetadata } from '@/data/framework-demo'
       </div>
       <div>
         <span>Taxonomy</span>
-        <strong>2026.1</strong>
+        <strong>{{ overview?.meta.taxonomy_version ?? '载入中' }}</strong>
       </div>
       <div>
         <span>更新时间</span>
-            <strong>{{ frameworkDemoMetadata.generatedAt }}</strong>
+        <strong>
+          {{ overview ? formatGeneratedAt(overview.meta.generated_at) : '载入中' }}
+        </strong>
       </div>
     </section>
   </div>

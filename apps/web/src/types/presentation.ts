@@ -24,11 +24,3 @@ export interface ProjectSummary {
   evidenceCount: number
   inferenceCount: number
 }
-
-export interface ReportSummary {
-  type: '日报' | '周报' | '月报' | '专题'
-  title: string
-  description: string
-  period: string
-  status: string
-}

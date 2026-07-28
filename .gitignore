@@ -44,6 +44,8 @@ npm-debug.log*
 # Data
 data/*
 !data/.gitkeep
+!data/analysis-artifacts/
+!data/analysis-artifacts/**
 
 # OS specific
 .DS_Store
@@ -58,6 +60,8 @@ Thumbs.db
 node_modules/
 apps/web/dist/
 apps/web/coverage/
+apps/web/playwright-report/
+apps/web/test-results/
 *.tsbuildinfo
 
 # Framework runtime

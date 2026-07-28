@@ -10,7 +10,10 @@ from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
 )
+from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.daily import create_daily_run_workspace, prepare_daily_run
+from cid_insights.workflows.publication import publish_daily_run
+from cid_insights.workflows.review import process_analysis_outputs
 
 
 def _format_validation_error(error: ValidationError | ValueError) -> str:
@@ -62,6 +65,81 @@ def build_parser() -> argparse.ArgumentParser:
         help="Validate one Agent analysis output bundle",
     )
     validate.add_argument("--directory", type=Path, required=True)
+
+    process = subparsers.add_parser(
+        "process-run",
+        help="Validate completed Agent outputs and route them by review disposition",
+    )
+    process.add_argument("--run-directory", type=Path, required=True)
+    process.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    process.add_argument(
+        "--taxonomy",
+        type=Path,
+        default=Path("config/taxonomy/2026.1.json"),
+    )
+
+    serving = subparsers.add_parser(
+        "build-serving",
+        help="Build an immutable, checksummed frontend serving bundle",
+    )
+    serving.add_argument("--parsed-snapshot", type=Path, required=True)
+    serving.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    serving.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/serving"),
+    )
+    serving.add_argument("--taxonomy-version", default="2026.1")
+
+    frontend_publication = subparsers.add_parser(
+        "publish-web-data",
+        help="Publish verified browser payloads from a serving manifest",
+    )
+    frontend_publication.add_argument(
+        "--serving-manifest",
+        type=Path,
+        required=True,
+    )
+    frontend_publication.add_argument(
+        "--output",
+        type=Path,
+        default=Path("apps/web/public/data"),
+    )
+
+    publication = subparsers.add_parser(
+        "publish-run",
+        help="Promote approved analyses and atomically publish a completed daily run",
+    )
+    publication.add_argument("--run-directory", type=Path, required=True)
+    publication.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    publication.add_argument(
+        "--serving-root",
+        type=Path,
+        default=Path("data/serving"),
+    )
+    publication.add_argument(
+        "--public-data-root",
+        type=Path,
+        default=Path("apps/web/public/data"),
+    )
+    publication.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    publication.add_argument("--taxonomy-version", default="2026.1")
     return parser
 
 
@@ -107,6 +185,84 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(f"valid bundle: {bundle.analysis.project_id}")
+        return
+
+    if args.command == "process-run":
+        try:
+            summary_path = process_analysis_outputs(
+                run_directory=args.run_directory,
+                quality_policy_path=args.quality_policy,
+                taxonomy_path=args.taxonomy,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+            RuntimeError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "build-serving":
+        try:
+            manifest_path = build_serving_bundle(
+                parsed_snapshot_path=args.parsed_snapshot,
+                analysis_root=args.analysis_root,
+                serving_root=args.output,
+                taxonomy_version=args.taxonomy_version,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(manifest_path)
+        return
+
+    if args.command == "publish-web-data":
+        try:
+            manifest_path = publish_frontend_bundle(
+                serving_manifest_path=args.serving_manifest,
+                public_data_root=args.output,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileExistsError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(manifest_path)
+        return
+
+    if args.command == "publish-run":
+        try:
+            summary_path = publish_daily_run(
+                run_directory=args.run_directory,
+                analysis_root=args.analysis_root,
+                serving_root=args.serving_root,
+                public_data_root=args.public_data_root,
+                baseline_path=args.baseline,
+                taxonomy_version=args.taxonomy_version,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileExistsError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
         return
 
     parser.error("unknown command")

@@ -1,23 +1,45 @@
 <script setup lang="ts">
 import type { EChartsCoreOption } from 'echarts/core'
+import { computed, onMounted, ref } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
-import { frameworkDemoMetadata, monthlyProjectTrend } from '@/data/framework-demo'
+import { loadOverview, type OverviewPayload } from '@/data/serving'
 
-const trendOption: EChartsCoreOption = {
-  aria: { show: true },
-  tooltip: { trigger: 'axis' },
+const overview = ref<OverviewPayload>()
+const loadError = ref('')
+const selectedMonths = ref<12 | 24 | 0>(12)
+
+onMounted(async () => {
+  try {
+    overview.value = await loadOverview()
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '无法读取趋势数据。'
+  }
+})
+
+const visiblePoints = computed(() => {
+  const points = overview.value?.monthly_collection ?? []
+  return selectedMonths.value ? points.slice(-selectedMonths.value) : points
+})
+
+const trendOption = computed<EChartsCoreOption>(() => ({
+  aria: {
+    show: true,
+    description: '按上游收录月份展示项目数量；收录日期不等同于项目发布日期。',
+  },
+  tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => `${value} 个项目` },
   grid: { top: 34, right: 34, bottom: 44, left: 50 },
   xAxis: {
     type: 'category',
     boundaryGap: false,
-    data: monthlyProjectTrend.map(([month]) => month),
+    data: visiblePoints.value.map((point) => point.month),
     axisLine: { lineStyle: { color: '#bbb9b0' } },
     axisTick: { show: false },
     axisLabel: { color: '#79837f', fontSize: 11 },
   },
   yAxis: {
     type: 'value',
+    min: 0,
     axisLine: { show: false },
     axisTick: { show: false },
     axisLabel: { color: '#79837f', fontSize: 11 },
@@ -26,52 +48,47 @@ const trendOption: EChartsCoreOption = {
   series: [
     {
       type: 'line',
-      data: monthlyProjectTrend.map(([, total]) => total),
+      data: visiblePoints.value.map((point) => point.count),
       showSymbol: false,
-      smooth: 0.18,
       lineStyle: { color: '#2359c4', width: 3 },
       areaStyle: { color: 'rgba(35,89,196,.08)' },
     },
   ],
-}
+}))
 
-const changeOption: EChartsCoreOption = {
-  aria: { show: true },
-  grid: { top: 18, right: 48, bottom: 35, left: 96 },
-  xAxis: {
-    type: 'value',
-    min: -5,
-    max: 12,
-    axisLine: { lineStyle: { color: '#17201f' } },
-    axisLabel: { formatter: '{value} pp', color: '#79837f' },
-    splitLine: { lineStyle: { color: '#e7e4dc' } },
-  },
-  yAxis: {
-    type: 'category',
-    inverse: true,
-    data: ['本地优先', '桌面工具', 'Agentic', '自托管', '浏览器扩展', '纯生成工具'],
-    axisLine: { show: false },
-    axisTick: { show: false },
-    axisLabel: { color: '#4d5a57' },
-  },
-  series: [
-    {
-      type: 'bar',
-      data: [9, 6, 5, 4, 2, -3],
-      barWidth: 12,
-      itemStyle: {
-        color: (params: { value: number }) => (params.value >= 0 ? '#2359c4' : '#d3c4aa'),
-        borderRadius: 3,
-      },
-      label: {
-        show: true,
-        position: 'right',
-        formatter: ({ value }: { value: number }) => `${Number(value) > 0 ? '+' : ''}${value} pp`,
-        color: '#17201f',
-      },
+const statusOption = computed<EChartsCoreOption>(() => {
+  const distribution = overview.value?.distributions.find(
+    (item) => item.dimension === 'status',
+  )
+  const items = distribution?.items ?? []
+  return {
+    aria: { show: true, description: '按上游状态符号展示项目构成。' },
+    tooltip: { trigger: 'axis' },
+    grid: { top: 20, right: 50, bottom: 35, left: 90 },
+    xAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: '#e7e4dc' } },
+      axisLabel: { color: '#79837f' },
     },
-  ],
-}
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: items.map((item) => item.label),
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: '#4d5a57' },
+    },
+    series: [
+      {
+        type: 'bar',
+        data: items.map((item) => item.count),
+        barWidth: 14,
+        itemStyle: { color: '#2359c4', borderRadius: 3 },
+        label: { show: true, position: 'right', color: '#17201f' },
+      },
+    ],
+  }
+})
 </script>
 
 <template>
@@ -79,26 +96,51 @@ const changeOption: EChartsCoreOption = {
     <header class="page-header">
       <div>
         <p class="eyebrow">Trends</p>
-        <h1 class="page-title">变化比总量更值得解释。</h1>
+        <h1 class="page-title">先准确描述收录变化，再解释产品趋势。</h1>
         <p class="page-lede">
-          趋势页面只展示确定性计算结果，并把每个变化连接回代表项目、时间窗口、样本和限制。
+          当前提供全量收录时间序列与状态构成；语义趋势将在已审核分析样本达到门槛后发布。
         </p>
       </div>
       <div class="period-switch">
-        <button class="period-switch__active" type="button">近 12 个月</button>
-        <button type="button">近 24 个月</button>
-        <button type="button">全部</button>
+        <button
+          :class="{ 'period-switch__active': selectedMonths === 12 }"
+          type="button"
+          @click="selectedMonths = 12"
+        >
+          近 12 个月
+        </button>
+        <button
+          :class="{ 'period-switch__active': selectedMonths === 24 }"
+          type="button"
+          @click="selectedMonths = 24"
+        >
+          近 24 个月
+        </button>
+        <button
+          :class="{ 'period-switch__active': selectedMonths === 0 }"
+          type="button"
+          @click="selectedMonths = 0"
+        >
+          全部
+        </button>
       </div>
     </header>
 
-    <div class="demo-notice">{{ frameworkDemoMetadata.notice }}</div>
+    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <div v-else-if="overview" class="data-notice">
+      样本 n={{ overview.meta.sample_size.toLocaleString('zh-CN') }} ·
+      已审核分析 n={{ overview.meta.analyzed_sample_size }} ·
+      收录日期不是发布日期
+    </div>
 
     <section class="trend-callout">
-      <span class="trend-callout__number">+9<span>pp</span></span>
+      <span class="trend-callout__number">{{ overview?.meta.analyzed_sample_size ?? '—' }}</span>
       <div>
-        <p class="eyebrow">Largest mix shift</p>
-        <h2>本地优先项目的收录占比，在相邻 90 天窗口中变化最明显。</h2>
-        <p>最近窗口 18 / 86；对照窗口 9 / 75。仅反映上游收录样本，不代表市场规模。</p>
+        <p class="eyebrow">Interpretation threshold</p>
+        <h2>语义样本不足，暂不发布“增长最快领域”或“最大占比变化”。</h2>
+        <p>
+          数量曲线来自确定性解析；领域、用户、AI 角色等趋势必须建立在更多通过证据审查的项目分析上。
+        </p>
       </div>
     </section>
 
@@ -106,37 +148,16 @@ const changeOption: EChartsCoreOption = {
       <ChartPanel
         class="span-7"
         title="每月项目收录量"
-        subtitle="按上游收录月份 · 2025-08 至 2026-07 · n=960"
+        :subtitle="`所选时间范围 · 去重项目 n=${overview?.meta.sample_size ?? 0}`"
         :option="trendOption"
       />
       <ChartPanel
         class="span-5"
-        title="主题占比变化"
-        subtitle="最近 90 天 vs 前 90 天 · 百分点变化"
-        :option="changeOption"
+        title="当前项目状态构成"
+        :subtitle="`上游状态符号 · 去重项目 n=${overview?.meta.sample_size ?? 0}`"
+        :option="statusOption"
       />
     </div>
-
-    <section class="evidence-list panel">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Representative evidence</p>
-          <h2>支撑“本地优先”变化的代表项目</h2>
-        </div>
-      </div>
-      <div class="evidence-row">
-        <strong>Local Agent Desk</strong>
-        <span>本地 Agent 工作流</span>
-        <span>5 条已验证证据</span>
-        <RouterLink to="/projects/local-agent-desk">查看分析 →</RouterLink>
-      </div>
-      <div class="evidence-row">
-        <strong>Private Note AI</strong>
-        <span>离线知识处理</span>
-        <span>4 条已验证证据</span>
-        <RouterLink to="/projects/local-agent-desk">查看分析 →</RouterLink>
-      </div>
-    </section>
   </div>
 </template>
 
@@ -169,7 +190,7 @@ const changeOption: EChartsCoreOption = {
   gap: 32px;
   align-items: center;
   padding: 34px;
-  border-top: 3px solid var(--blue);
+  border-top: 3px solid var(--gold);
   background: var(--surface);
 }
 
@@ -177,12 +198,6 @@ const changeOption: EChartsCoreOption = {
   font-family: var(--font-mono);
   font-size: 64px;
   letter-spacing: -0.08em;
-}
-
-.trend-callout__number span {
-  margin-left: 4px;
-  color: var(--ink-faint);
-  font-size: 18px;
 }
 
 .trend-callout h2 {
@@ -195,31 +210,8 @@ const changeOption: EChartsCoreOption = {
   color: var(--ink-soft);
 }
 
-.evidence-list {
-  padding: 22px;
-}
-
-.evidence-row {
-  display: grid;
-  grid-template-columns: minmax(170px, 1fr) 1fr 1fr auto;
-  gap: 18px;
-  padding: 14px 0;
-  border-top: 1px solid var(--line);
-  color: var(--ink-soft);
-  font-size: 13px;
-}
-
-.evidence-row a {
-  color: var(--blue);
-  font-weight: 650;
-}
-
 @media (max-width: 720px) {
   .trend-callout {
-    grid-template-columns: 1fr;
-  }
-
-  .evidence-row {
     grid-template-columns: 1fr;
   }
 }

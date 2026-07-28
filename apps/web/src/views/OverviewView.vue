@@ -1,18 +1,33 @@
 <script setup lang="ts">
 import type { EChartsCoreOption } from 'echarts/core'
+import { computed, onMounted, ref } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
 import MetricCard from '@/components/data/MetricCard.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
-  domainProjectRanking,
-  frameworkDemoMetadata,
-  monthlyProjectTrend,
-  overviewMetrics,
-  projectSummaries,
-  reportSummaries,
-  userTaskMatrix,
-} from '@/data/framework-demo'
+  formatGeneratedAt,
+  loadOverview,
+  toOverviewMetric,
+  toProjectSummary,
+  type OverviewPayload,
+} from '@/data/serving'
+
+const overview = ref<OverviewPayload>()
+const loadError = ref('')
+
+onMounted(async () => {
+  try {
+    overview.value = await loadOverview()
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '无法读取发布数据。'
+  }
+})
+
+const metrics = computed(() => overview.value?.metrics.map(toOverviewMetric) ?? [])
+const highlightedProjects = computed(
+  () => overview.value?.highlighted_analyses.map(toProjectSummary) ?? [],
+)
 
 const axisStyle = {
   axisLine: { lineStyle: { color: '#bbb9b0' } },
@@ -20,224 +35,159 @@ const axisStyle = {
   axisLabel: { color: '#79837f', fontSize: 11 },
 }
 
-const trendOption: EChartsCoreOption = {
-  aria: {
-    show: true,
-    description:
-      '框架演示折线图，显示 2025 年 8 月到 2026 年 7 月项目收录量和其中 AI 核心项目数量。',
-  },
-  animationDuration: 500,
-  tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => `${value} 个项目` },
-  legend: {
-    top: 8,
-    right: 18,
-    textStyle: { color: '#4d5a57', fontSize: 11 },
-    itemWidth: 14,
-    itemHeight: 3,
-  },
-  grid: { top: 58, right: 30, bottom: 42, left: 48 },
-  xAxis: {
-    type: 'category',
-    data: monthlyProjectTrend.map(([month]) => month),
-    boundaryGap: false,
-    ...axisStyle,
-  },
-  yAxis: {
-    type: 'value',
-    min: 0,
-    splitLine: { lineStyle: { color: '#e7e4dc' } },
-    ...axisStyle,
-  },
-  series: [
-    {
-      name: '全部收录',
-      type: 'line',
-      data: monthlyProjectTrend.map(([, total]) => total),
-      showSymbol: false,
-      lineStyle: { color: '#2359c4', width: 2.5 },
-      itemStyle: { color: '#2359c4' },
-      areaStyle: { color: 'rgba(35,89,196,.08)' },
+const trendOption = computed<EChartsCoreOption>(() => {
+  const points = overview.value?.monthly_collection.slice(-24) ?? []
+  return {
+    aria: {
+      show: true,
+      description: '按上游收录月份展示最近二十四个月的项目数量。',
     },
-    {
-      name: 'AI 为核心',
-      type: 'line',
-      data: monthlyProjectTrend.map(([, , ai]) => ai),
-      showSymbol: false,
-      lineStyle: { color: '#a96c13', width: 2, type: 'dashed' },
-      itemStyle: { color: '#a96c13' },
+    tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => `${value} 个项目` },
+    grid: { top: 34, right: 30, bottom: 42, left: 48 },
+    xAxis: {
+      type: 'category',
+      data: points.map((point) => point.month),
+      boundaryGap: false,
+      ...axisStyle,
     },
-  ],
-}
-
-const rankOption: EChartsCoreOption = {
-  aria: {
-    show: true,
-    description: '框架演示水平条形图，按收录项目数量展示六个领域。',
-  },
-  animationDuration: 500,
-  tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-  grid: { top: 24, right: 48, bottom: 34, left: 82 },
-  xAxis: {
-    type: 'value',
-    splitLine: { lineStyle: { color: '#e7e4dc' } },
-    ...axisStyle,
-  },
-  yAxis: {
-    type: 'category',
-    inverse: true,
-    data: domainProjectRanking.map(([label]) => label),
-    ...axisStyle,
-  },
-  series: [
-    {
-      type: 'bar',
-      data: domainProjectRanking.map(([, value]) => value),
-      barWidth: 14,
-      itemStyle: { color: '#2359c4', borderRadius: [0, 3, 3, 0] },
-      label: {
-        show: true,
-        position: 'right',
-        color: '#17201f',
-        fontFamily: 'monospace',
-        fontSize: 11,
+    yAxis: {
+      type: 'value',
+      min: 0,
+      splitLine: { lineStyle: { color: '#e7e4dc' } },
+      ...axisStyle,
+    },
+    series: [
+      {
+        name: '项目收录',
+        type: 'line',
+        data: points.map((point) => point.count),
+        showSymbol: false,
+        lineStyle: { color: '#2359c4', width: 2.5 },
+        itemStyle: { color: '#2359c4' },
+        areaStyle: { color: 'rgba(35,89,196,.08)' },
       },
-    },
-  ],
-}
+    ],
+  }
+})
 
-const heatmapOption: EChartsCoreOption = {
-  aria: {
-    show: true,
-    description: '框架演示热力矩阵，交叉展示五类用户与五种用户任务。',
-  },
-  animationDuration: 500,
-  tooltip: {
-    position: 'top',
-    formatter: (params: unknown) => {
-      const heatmapPoint = params as { data: [number, number, number] }
-      return `${userTaskMatrix.users[heatmapPoint.data[0]]} × ${userTaskMatrix.tasks[heatmapPoint.data[1]]}<br>${heatmapPoint.data[2]} 个项目`
+const sourceBoardOption = computed<EChartsCoreOption>(() => {
+  const distribution = overview.value?.distributions.find(
+    (item) => item.dimension === 'source_board',
+  )
+  const items = distribution?.items ?? []
+  return {
+    aria: { show: true, description: '按来源板面展示去重项目数量。' },
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    grid: { top: 24, right: 48, bottom: 34, left: 92 },
+    xAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: '#e7e4dc' } },
+      ...axisStyle,
     },
-  },
-  grid: { top: 28, right: 36, bottom: 70, left: 84 },
-  xAxis: {
-    type: 'category',
-    data: userTaskMatrix.users,
-    splitArea: { show: true },
-    ...axisStyle,
-  },
-  yAxis: {
-    type: 'category',
-    data: userTaskMatrix.tasks,
-    splitArea: { show: true },
-    ...axisStyle,
-  },
-  visualMap: {
-    min: 0,
-    max: 55,
-    calculable: false,
-    orient: 'horizontal',
-    left: 'center',
-    bottom: 4,
-    inRange: { color: ['#f1efe9', '#c8d6f2', '#2359c4'] },
-    textStyle: { color: '#79837f', fontSize: 10 },
-  },
-  series: [
-    {
-      type: 'heatmap',
-      data: userTaskMatrix.values,
-      label: { show: true, color: '#17201f', fontSize: 10 },
-      itemStyle: { borderColor: '#fbfaf7', borderWidth: 4, borderRadius: 5 },
-      emphasis: { itemStyle: { borderColor: '#17201f', borderWidth: 1 } },
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: items.map((item) => item.label),
+      ...axisStyle,
     },
-  ],
-}
+    series: [
+      {
+        type: 'bar',
+        data: items.map((item) => item.count),
+        barWidth: 14,
+        itemStyle: { color: '#2359c4', borderRadius: [0, 3, 3, 0] },
+        label: {
+          show: true,
+          position: 'right',
+          color: '#17201f',
+          fontFamily: 'monospace',
+          fontSize: 11,
+        },
+      },
+    ],
+  }
+})
 </script>
 
 <template>
   <div class="page overview">
-    <div class="demo-notice">{{ frameworkDemoMetadata.notice }}</div>
+    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <div v-else-if="!overview" class="data-notice" aria-live="polite">正在读取发布数据…</div>
+    <div v-else class="data-notice">
+      真实上游 revision {{ overview.meta.source_revision.slice(0, 8) }} ·
+      {{ overview.meta.sample_size.toLocaleString('zh-CN') }} 个去重项目 ·
+      {{ overview.meta.analyzed_sample_size }} 个已完成证据审查 ·
+      更新于 {{ formatGeneratedAt(overview.meta.generated_at) }}
+    </div>
 
     <section class="hero">
       <div class="hero__copy">
         <p class="eyebrow">Chinese Independent Developer Insights</p>
         <h1>看见项目，也看见<br />项目背后的需求与趋势。</h1>
-        <p>
-          把公开项目资料转化为可追踪、可比较、可用于行动的产品与技术洞察。
-        </p>
+        <p>把公开项目资料转化为可追踪、可比较、可用于行动的产品与技术洞察。</p>
         <div class="hero__actions">
-          <RouterLink class="button button--primary" to="/discover">浏览今日发现</RouterLink>
+          <RouterLink class="button button--primary" to="/discover">浏览已分析项目</RouterLink>
           <RouterLink class="button" to="/methodology">了解数据方法</RouterLink>
         </div>
       </div>
       <aside class="signal">
-        <span class="signal__index">01 / 本期观察</span>
-        <p class="signal__label">值得继续验证的弱信号</p>
-        <h2>本地优先正在从部署选项，变成产品价值主张。</h2>
+        <span class="signal__index">01 / 当前可信边界</span>
+        <p class="signal__label">先建立证据资产，再发布聚合结论</p>
+        <h2>真实数据链路已经接通，生态趋势仍需更多项目分析。</h2>
         <p class="signal__evidence">
-          最近 90 天演示样本中，本地优先项目占比由
-          <strong>12%</strong> 上升至 <strong>21%</strong>。
+          当前 <strong>{{ overview?.meta.analyzed_sample_size ?? 0 }}</strong> 个项目完成
+          Agent 研究与自动质量审查；领域与 AI 分布不会被包装成全量结论。
         </p>
         <div class="signal__footer">
-          <span>18 个项目 · +9 个百分点</span>
-          <RouterLink to="/trends">查看证据 →</RouterLink>
+          <span>Schema 2.0 · Taxonomy {{ overview?.meta.taxonomy_version ?? '—' }}</span>
+          <RouterLink to="/methodology">查看限制 →</RouterLink>
         </div>
       </aside>
     </section>
 
-    <section aria-label="数据概览" class="metrics-strip">
-      <MetricCard
-        v-for="metric in overviewMetrics"
-        :key="metric.label"
-        :metric="metric"
-      />
+    <section v-if="metrics.length" aria-label="数据概览" class="metrics-strip">
+      <MetricCard v-for="metric in metrics" :key="metric.label" :metric="metric" />
     </section>
 
     <section>
       <div class="section-heading">
         <div>
-          <p class="eyebrow">Daily research</p>
-          <h2>今日值得关注的新增项目</h2>
-          <p>先理解单个项目，再把项目连接为可验证的模式。</p>
+          <p class="eyebrow">Agent research</p>
+          <h2>已经完成证据审查的项目</h2>
+          <p>每个项目保留事实、推断、来源、固定仓库版本和未知信息。</p>
         </div>
-        <RouterLink class="text-link" to="/discover">查看全部今日发现 →</RouterLink>
+        <RouterLink class="text-link" to="/discover">查看发现页 →</RouterLink>
       </div>
-      <div class="project-grid">
+      <div v-if="highlightedProjects.length" class="project-grid">
         <ProjectCard
-          v-for="project in projectSummaries"
+          v-for="project in highlightedProjects"
           :key="project.id"
           :project="project"
         />
       </div>
+      <div v-else class="empty-panel panel">尚无通过质量审查的项目分析。</div>
     </section>
 
     <section>
       <div class="section-heading">
         <div>
-          <p class="eyebrow">Movement & structure</p>
-          <h2>最近发生了什么变化</h2>
-          <p>每项变化同时保留数量、占比、对照窗口与项目证据。</p>
+          <p class="eyebrow">Collection structure</p>
+          <h2>上游收录样本的时间与来源结构</h2>
+          <p>这些图只描述收录记录，不等同于项目发布日期或完整市场规模。</p>
         </div>
       </div>
       <div class="chart-grid">
         <ChartPanel
           class="span-7"
-          title="项目收录与 AI 核心项目"
-          subtitle="按月 · 最近 12 个月 · 演示样本 n=960"
+          title="每月项目收录量"
+          :subtitle="`最近 24 个月 · 全量去重项目 n=${overview?.meta.sample_size ?? 0}`"
           :option="trendOption"
         />
         <ChartPanel
           class="span-5"
-          title="当前领域构成"
-          subtitle="去重项目数量 · 排序显示前 6 个领域"
-          :option="rankOption"
-        />
-        <ChartPanel
-          class="span-12"
-          title="用户 × 用户任务"
-          subtitle="已审核的主用户与主 Job To Be Done · 单元格为项目数"
-          :option="heatmapOption"
-          height="390px"
-          note="点击单元格应进入对应项目集合；当前仅实现视觉与数据契约"
+          title="来源板面构成"
+          :subtitle="`按项目来源板面 · 全量去重项目 n=${overview?.meta.sample_size ?? 0}`"
+          :option="sourceBoardOption"
         />
       </div>
     </section>
@@ -245,25 +195,11 @@ const heatmapOption: EChartsCoreOption = {
     <section>
       <div class="section-heading">
         <div>
-          <p class="eyebrow">Editorial insights</p>
-          <h2>最新洞察与报告</h2>
-          <p>统计数字由程序生成，解释由经过证据约束的编辑流程完成。</p>
+          <p class="eyebrow">Insights & reports</p>
+          <h2>聚合洞察尚未达到发布门槛</h2>
+          <p>需要扩大已审核项目样本后，才会生成用户 × 任务图谱、趋势解释与定期报告。</p>
         </div>
-        <RouterLink class="text-link" to="/reports">进入洞察库 →</RouterLink>
-      </div>
-      <div class="report-list panel">
-        <article v-for="report in reportSummaries" :key="report.title">
-          <div class="report-list__meta">
-            <span>{{ report.type }}</span>
-            <time>{{ report.period }}</time>
-          </div>
-          <div>
-            <h3>{{ report.title }}</h3>
-            <p>{{ report.description }}</p>
-          </div>
-          <span class="chip">{{ report.status }}</span>
-          <RouterLink to="/reports" aria-label="查看报告">↗</RouterLink>
-        </article>
+        <RouterLink class="text-link" to="/reports">查看发布门槛 →</RouterLink>
       </div>
     </section>
   </div>
@@ -306,19 +242,16 @@ const heatmapOption: EChartsCoreOption = {
 }
 
 .signal {
-  position: relative;
   padding: 28px;
   border-top: 3px solid var(--blue);
   border-bottom: 1px solid var(--line-strong);
-  background:
-    linear-gradient(135deg, transparent 0 77%, rgb(35 89 196 / 0.06) 77%),
-    var(--surface);
+  background: var(--surface);
   box-shadow: var(--shadow-float);
 }
 
 .signal__index {
   display: block;
-  margin-bottom: 60px;
+  margin-bottom: 54px;
   color: var(--blue);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -365,7 +298,7 @@ const heatmapOption: EChartsCoreOption = {
 
 .metrics-strip {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
@@ -380,44 +313,9 @@ const heatmapOption: EChartsCoreOption = {
   gap: 18px;
 }
 
-.report-list {
-  overflow: hidden;
-}
-
-.report-list article {
-  display: grid;
-  grid-template-columns: 130px minmax(0, 1fr) auto 24px;
-  gap: 22px;
-  align-items: center;
-  min-height: 112px;
-  padding: 20px 22px;
-}
-
-.report-list article + article {
-  border-top: 1px solid var(--line);
-}
-
-.report-list__meta {
-  display: grid;
-  color: var(--ink-faint);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.report-list__meta span {
-  color: var(--blue);
-  font-weight: 700;
-}
-
-.report-list h3 {
-  margin-bottom: 4px;
-  font-size: 17px;
-}
-
-.report-list p {
-  margin-bottom: 0;
+.empty-panel {
+  padding: 28px;
   color: var(--ink-soft);
-  font-size: 13px;
 }
 
 @media (max-width: 1080px) {
@@ -427,10 +325,6 @@ const heatmapOption: EChartsCoreOption = {
 
   .metrics-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .metrics-strip > * {
-    border-bottom: 1px solid var(--line);
   }
 
   .project-grid {
@@ -458,15 +352,6 @@ const heatmapOption: EChartsCoreOption = {
 
   .metrics-strip > * + * {
     border-left: 0;
-  }
-
-  .report-list article {
-    grid-template-columns: 1fr auto;
-  }
-
-  .report-list__meta,
-  .report-list article > div:nth-child(2) {
-    grid-column: 1 / -1;
   }
 }
 </style>

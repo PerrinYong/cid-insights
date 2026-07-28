@@ -10,12 +10,34 @@ from cid_insights.contracts.analysis import (
     EvidenceCollection,
     ProjectAnalysis,
 )
+from cid_insights.contracts.review import AutomatedReviewDecision
+from cid_insights.contracts.serving import (
+    OverviewPayload,
+    ProjectDetailPayload,
+    ProjectIndexPayload,
+    ServingManifest,
+)
+from cid_insights.contracts.source import (
+    ChangeSet,
+    ParsedSourceSnapshot,
+    SourceManifest,
+    UpstreamSnapshot,
+)
 
 PUBLIC_SCHEMA_MODELS = {
     "analysis-job.schema.json": AnalysisJob,
     "project-analysis.schema.json": ProjectAnalysis,
     "evidence.schema.json": EvidenceCollection,
     "agent-run.schema.json": AgentRun,
+    "source-manifest.schema.json": SourceManifest,
+    "upstream-snapshot.schema.json": UpstreamSnapshot,
+    "parsed-source-snapshot.schema.json": ParsedSourceSnapshot,
+    "change-set.schema.json": ChangeSet,
+    "review-decision.schema.json": AutomatedReviewDecision,
+    "overview.schema.json": OverviewPayload,
+    "project-index.schema.json": ProjectIndexPayload,
+    "project-detail.schema.json": ProjectDetailPayload,
+    "serving-manifest.schema.json": ServingManifest,
 }
 
 

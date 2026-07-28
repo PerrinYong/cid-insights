@@ -1,10 +1,16 @@
 # CID Insights Pipeline
 
-这里是 V1.1 的新数据生产骨架。它提供领域契约、每日运行状态机、分析任务目录、Agent 结果校验和 JSON Schema 导出；抓取、解析、研究执行、DuckDB 指标与生产发布留给后续垂直切片实现。
+这里是 V1.1 的确定性数据生产程序。它负责固定上游 revision、解析四个来源板面、
+稳定身份、变化检测、Analysis Job、Agent 结果审查、正式分析晋级、基础指标、
+不可变 serving bundle、浏览器数据发布和 JSON Schema 导出。Codex / ChatGPT
+负责研究任务；DuckDB / Parquet 高级分析仍在后续迭代。
 
 ```bash
 $env:PYTHONPATH = "apps/pipeline/src"
 python -m cid_insights export-schemas
 python -m cid_insights scaffold-run --run-id local-demo
 python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
+python -m cid_insights prepare-run --run-id local-demo
+python -m cid_insights process-run --run-directory data/runs/local-demo
+python -m cid_insights publish-run --run-directory data/runs/local-demo
 ```

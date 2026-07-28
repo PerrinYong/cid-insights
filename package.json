@@ -7,6 +7,7 @@
     "typecheck": "npm --prefix apps/web run typecheck",
     "test": "npm --prefix apps/web run test",
     "test:web": "npm --prefix apps/web run test",
+    "test:e2e": "npm --prefix apps/web run test:e2e",
     "audit:web": "npm --prefix apps/web audit --audit-level=high",
     "check": "npm run typecheck && npm run test:web && npm run build"
   }

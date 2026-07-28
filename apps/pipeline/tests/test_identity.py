@@ -39,4 +39,3 @@ def test_name_only_developers_are_not_merged_across_source_boards() -> None:
     )
 
     assert consumer_id != game_id
-

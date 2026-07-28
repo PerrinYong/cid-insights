@@ -1,0 +1,137 @@
+from __future__ import annotations
+
+from datetime import date, datetime
+from typing import Literal
+
+from pydantic import Field
+
+from cid_insights.contracts.analysis import EvidenceCollection, ProjectAnalysis
+from cid_insights.contracts.base import ContractModel
+from cid_insights.contracts.source import ProjectStatus, SourceRecord
+
+
+class CanonicalProject(ContractModel):
+    project_id: str
+    project_name: str
+    developer_id: str
+    developer_name: str
+    primary_url: str
+    canonical_url: str
+    status: ProjectStatus
+    first_collected_on: date | None = None
+    last_collected_on: date | None = None
+    source_boards: list[str]
+    source_records: list[SourceRecord]
+    latest_analysis: ProjectAnalysis | None = None
+    evidence: EvidenceCollection | None = None
+
+
+class CanonicalDataset(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    data_version: str
+    source_snapshot_id: str
+    source_revision: str
+    taxonomy_version: str
+    generated_at: datetime
+    projects: list[CanonicalProject]
+
+
+class ServingMeta(ContractModel):
+    generated_at: datetime
+    source_snapshot_id: str
+    source_revision: str
+    data_version: str
+    taxonomy_version: str
+    sample_size: int = Field(ge=0)
+    analyzed_sample_size: int = Field(ge=0)
+    limitations: list[str]
+
+
+class ProjectListItem(ContractModel):
+    project_id: str
+    project_name: str
+    developer_name: str
+    primary_url: str
+    status: ProjectStatus
+    collected_on: date | None = None
+    source_boards: list[str]
+    one_sentence: str
+    why_it_matters: str | None = None
+    analysis_status: Literal["approved", "not_analyzed"]
+    primary_domain: str | None = None
+    user_tags: list[str] = Field(default_factory=list)
+    product_forms: list[str] = Field(default_factory=list)
+    ai_role: str | None = None
+    evidence_coverage: float | None = Field(default=None, ge=0, le=1)
+    capability_tags: list[str] = Field(default_factory=list)
+    key_takeaways: list[str] = Field(default_factory=list)
+    evidence_count: int = Field(default=0, ge=0)
+    inference_count: int = Field(default=0, ge=0)
+
+
+class CountMetric(ContractModel):
+    metric_id: str
+    label: str
+    value: int | float
+    numerator: int
+    denominator: int | None = None
+    unit: Literal["count", "ratio", "days"]
+
+
+class DistributionItem(ContractModel):
+    value: str
+    label: str
+    count: int = Field(ge=0)
+    share: float = Field(ge=0, le=1)
+
+
+class Distribution(ContractModel):
+    dimension: str
+    sample_size: int = Field(ge=0)
+    items: list[DistributionItem]
+
+
+class MonthlyCollectionPoint(ContractModel):
+    month: str = Field(pattern=r"^\d{4}-\d{2}$")
+    count: int = Field(ge=0)
+
+
+class OverviewPayload(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    meta: ServingMeta
+    metrics: list[CountMetric]
+    latest_projects: list[ProjectListItem]
+    highlighted_analyses: list[ProjectListItem]
+    distributions: list[Distribution]
+    monthly_collection: list[MonthlyCollectionPoint]
+
+
+class ProjectIndexPayload(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    meta: ServingMeta
+    projects: list[ProjectListItem]
+
+
+class ProjectDetailPayload(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    meta: ServingMeta
+    project: CanonicalProject
+
+
+class ServingFile(ContractModel):
+    path: str
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    byte_count: int = Field(ge=0)
+
+
+class ServingManifest(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    data_version: str
+    generated_at: datetime
+    files: list[ServingFile]
+
+
+class CurrentServingVersion(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    data_version: str
+    manifest_path: str

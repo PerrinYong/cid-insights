@@ -1,0 +1,130 @@
+import json
+import shutil
+from pathlib import Path
+
+from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
+from cid_insights.contracts.review import AnalysisProcessingSummary, ReviewDisposition
+from cid_insights.quality import (
+    load_analysis_job,
+    load_quality_policy,
+    load_taxonomy,
+    validate_analysis_job_output,
+)
+from cid_insights.workflows.daily import create_daily_run_workspace
+from cid_insights.workflows.review import process_analysis_outputs
+
+ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
+QUALITY_POLICY = Path("config/quality/defaults.json")
+TAXONOMY = Path("config/taxonomy/2026.1.json")
+REAL_ANALYSIS_JOB = Path("tests/fixtures/opentypeless-analysis-job.json")
+REAL_ANALYSIS_ARTIFACT = Path(
+    "data/analysis-artifacts/project-31c289066f0b7a4c2552/analysis-opentypeless-20260729-b0062ac"
+)
+
+
+def _create_job(
+    *,
+    run_directory: Path,
+    job_id: str,
+    with_output: bool = True,
+) -> Path:
+    job_directory = run_directory / "jobs" / "pending" / job_id
+    output_directory = job_directory / "output"
+    output_directory.mkdir(parents=True)
+    job = AnalysisJob(
+        job_id=job_id,
+        run_id=run_directory.name,
+        project_id="project-demo",
+        reason="project_added",
+        source_record=SourceRecordInput(
+            name="示例项目",
+            description="用于测试的合成项目",
+            developer="示例开发者",
+            project_url="https://example.com",
+            github_url="https://github.com/example/example",
+            source_board="general",
+            collected_on="2026-07-29",
+        ),
+        research_targets=["upstream_record", "project_homepage", "github_readme"],
+        taxonomy_version="2026.1",
+        output_directory=output_directory.as_posix(),
+    )
+    (job_directory / "analysis-job.json").write_text(
+        json.dumps(job.model_dump(mode="json"), ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    if with_output:
+        for source_path in ANALYSIS_BUNDLE_FIXTURE.iterdir():
+            shutil.copy2(source_path, output_directory / source_path.name)
+        agent_run_path = output_directory / "agent-run.json"
+        agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
+        agent_run["job_id"] = job_id
+        agent_run_path.write_text(
+            json.dumps(agent_run, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    return output_directory
+
+
+def test_processing_routes_approved_review_rejected_and_pending_jobs(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "quality-run")
+    _create_job(run_directory=run_directory, job_id="approved")
+
+    review_output = _create_job(run_directory=run_directory, job_id="review")
+    review_analysis_path = review_output / "project-analysis.json"
+    review_analysis = json.loads(review_analysis_path.read_text(encoding="utf-8"))
+    review_analysis["quality"]["analysis_confidence"] = 0.5
+    review_analysis_path.write_text(
+        json.dumps(review_analysis, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+
+    rejected_output = _create_job(run_directory=run_directory, job_id="rejected")
+    rejected_evidence_path = rejected_output / "evidence.json"
+    rejected_evidence = json.loads(rejected_evidence_path.read_text(encoding="utf-8"))
+    rejected_evidence["project_id"] = "project-other"
+    rejected_evidence_path.write_text(
+        json.dumps(rejected_evidence, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    _create_job(run_directory=run_directory, job_id="pending", with_output=False)
+
+    summary_path = process_analysis_outputs(
+        run_directory=run_directory,
+        quality_policy_path=QUALITY_POLICY,
+        taxonomy_path=TAXONOMY,
+    )
+    summary = AnalysisProcessingSummary.model_validate_json(
+        summary_path.read_text(encoding="utf-8")
+    )
+
+    assert summary.approved_count == 1
+    assert summary.review_required_count == 1
+    assert summary.rejected_count == 1
+    assert summary.pending_count == 1
+    assert (run_directory / "jobs" / "completed" / "approved").is_dir()
+    assert (run_directory / "review-queue" / "review").is_dir()
+    assert (run_directory / "jobs" / "failed" / "rejected").is_dir()
+    assert (run_directory / "jobs" / "pending" / "pending").is_dir()
+    assert (
+        run_directory
+        / "validated"
+        / "project-demo"
+        / "analysis-project-demo-20260729"
+        / "project-analysis.json"
+    ).is_file()
+
+
+def test_real_opentypeless_analysis_passes_automated_quality_review() -> None:
+    decision, bundle = validate_analysis_job_output(
+        job=load_analysis_job(REAL_ANALYSIS_JOB),
+        output_directory=REAL_ANALYSIS_ARTIFACT,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert bundle is not None
+    assert decision.disposition is ReviewDisposition.APPROVED
+    assert decision.reasons == []

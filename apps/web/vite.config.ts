@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from 'node:url'
 
 import vue from '@vitejs/plugin-vue'
-import { defineConfig } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [vue()],
@@ -19,5 +19,8 @@ export default defineConfig({
   build: {
     sourcemap: true,
     chunkSizeWarningLimit: 850,
+  },
+  test: {
+    exclude: ['e2e/**', 'node_modules/**', 'dist/**'],
   },
 })

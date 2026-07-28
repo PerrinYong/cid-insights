@@ -59,8 +59,9 @@ V1.1 已额外完成 Agent 契约、每日运行状态机、Scheduled task Promp
 
 本阶段不以兼容旧 CLI、中文 CSV 或批次目录为目标。
 
-**当前进度：来源快照、四板面解析、稳定身份、变化检测、质量问题和 Analysis Job
-生成已完成首个真实上游验证；Agent 执行、产物合并、指标与发布契约尚未完成。**
+**当前进度：来源快照、四板面解析、稳定身份、变化检测、Analysis Job、Agent
+产物校验与分流、正式晋级、基础指标、不可变 serving bundle 和前端发布已完成首个
+真实闭环；Scheduled task、批量研究与 DuckDB / Parquet 高级分析尚未完成。**
 
 ### 完成定义
 
@@ -79,7 +80,7 @@ V1.1 已额外完成 Agent 契约、每日运行状态机、Scheduled task Promp
 
 ### 候选范围
 
-- 将已建立的 Vue 3 + Vite + ECharts 框架接入 serving bundle；
+- 扩展已接入 serving bundle 的 Vue 3 + Vite + ECharts 产品；
 - 完成设计令牌和基础组件的真实状态；
 - 将首页框架接入真实指标；
 - 项目搜索、组合筛选和排序；
@@ -143,7 +144,7 @@ V1.1 已额外完成 Agent 契约、每日运行状态机、Scheduled task Promp
 
 ## 8. 下一步入口
 
-下一轮从当前已完成的“来源同步 → 变化检测 → Analysis Job”继续：选择一个真实
-任务 → Agent 研究 → Artifact 与证据校验 → canonical 合并 → 一个项目详情 serving
-bundle。功能细节仍使用[实施方案输入模板](implementation-input-template.md)约束
-范围和验收。
+下一轮从已完成的单项目真实闭环继续：正式创建 Scheduled task，按小批量研究新增
+项目，补齐人工复核与网页证据缓存，并以稳定分析覆盖率作为进入周报、月报和高级
+聚合的前置条件。功能细节仍使用[实施方案输入模板](implementation-input-template.md)
+约束范围和验收。

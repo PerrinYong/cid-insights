@@ -1,0 +1,290 @@
+{
+  "$defs": {
+    "IssueSeverity": {
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ],
+      "title": "IssueSeverity",
+      "type": "string"
+    },
+    "ProjectStatus": {
+      "enum": [
+        "active",
+        "developing",
+        "closed",
+        "unknown"
+      ],
+      "title": "ProjectStatus",
+      "type": "string"
+    },
+    "SourceParseIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "issue_id": {
+          "pattern": "^issue-[a-f0-9]+$",
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_path": {
+          "title": "Source Path",
+          "type": "string"
+        },
+        "line_number": {
+          "minimum": 1,
+          "title": "Line Number",
+          "type": "integer"
+        },
+        "severity": {
+          "$ref": "#/$defs/IssueSeverity"
+        },
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "raw_markdown": {
+          "title": "Raw Markdown",
+          "type": "string"
+        }
+      },
+      "required": [
+        "issue_id",
+        "source_id",
+        "source_path",
+        "line_number",
+        "severity",
+        "code",
+        "message",
+        "raw_markdown"
+      ],
+      "title": "SourceParseIssue",
+      "type": "object"
+    },
+    "SourceRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "default": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "source_record_id": {
+          "pattern": "^record-[a-f0-9]+$",
+          "title": "Source Record Id",
+          "type": "string"
+        },
+        "source_snapshot_id": {
+          "title": "Source Snapshot Id",
+          "type": "string"
+        },
+        "source_revision": {
+          "title": "Source Revision",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_path": {
+          "title": "Source Path",
+          "type": "string"
+        },
+        "source_board": {
+          "title": "Source Board",
+          "type": "string"
+        },
+        "archived_source": {
+          "title": "Archived Source",
+          "type": "boolean"
+        },
+        "line_start": {
+          "minimum": 1,
+          "title": "Line Start",
+          "type": "integer"
+        },
+        "line_end": {
+          "minimum": 1,
+          "title": "Line End",
+          "type": "integer"
+        },
+        "collected_on": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collected On"
+        },
+        "developer_id": {
+          "pattern": "^developer-[a-f0-9]+$",
+          "title": "Developer Id",
+          "type": "string"
+        },
+        "developer_name": {
+          "minLength": 1,
+          "title": "Developer Name",
+          "type": "string"
+        },
+        "developer_location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Developer Location"
+        },
+        "developer_github_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Developer Github Url"
+        },
+        "developer_links": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Developer Links",
+          "type": "array"
+        },
+        "project_id": {
+          "pattern": "^project-[a-f0-9]+$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "project_name": {
+          "minLength": 1,
+          "title": "Project Name",
+          "type": "string"
+        },
+        "project_url": {
+          "title": "Project Url",
+          "type": "string"
+        },
+        "canonical_project_url": {
+          "title": "Canonical Project Url",
+          "type": "string"
+        },
+        "project_status": {
+          "$ref": "#/$defs/ProjectStatus"
+        },
+        "project_description": {
+          "title": "Project Description",
+          "type": "string"
+        },
+        "more_information_urls": {
+          "items": {
+            "type": "string"
+          },
+          "title": "More Information Urls",
+          "type": "array"
+        },
+        "raw_markdown": {
+          "title": "Raw Markdown",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_record_id",
+        "source_snapshot_id",
+        "source_revision",
+        "source_id",
+        "source_path",
+        "source_board",
+        "archived_source",
+        "line_start",
+        "line_end",
+        "developer_id",
+        "developer_name",
+        "project_id",
+        "project_name",
+        "project_url",
+        "canonical_project_url",
+        "project_status",
+        "project_description",
+        "raw_markdown"
+      ],
+      "title": "SourceRecord",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_snapshot_id": {
+      "title": "Source Snapshot Id",
+      "type": "string"
+    },
+    "source_revision": {
+      "title": "Source Revision",
+      "type": "string"
+    },
+    "parsed_at": {
+      "format": "date-time",
+      "title": "Parsed At",
+      "type": "string"
+    },
+    "detected_project_entry_count": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Detected Project Entry Count",
+      "type": "integer"
+    },
+    "unparsed_project_entry_count": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Unparsed Project Entry Count",
+      "type": "integer"
+    },
+    "records": {
+      "items": {
+        "$ref": "#/$defs/SourceRecord"
+      },
+      "title": "Records",
+      "type": "array"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/SourceParseIssue"
+      },
+      "title": "Issues",
+      "type": "array"
+    }
+  },
+  "required": [
+    "source_snapshot_id",
+    "source_revision",
+    "parsed_at"
+  ],
+  "title": "ParsedSourceSnapshot",
+  "type": "object"
+}

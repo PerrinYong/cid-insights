@@ -45,7 +45,7 @@ Vue 数据产品与日报、周报、月报、专题
 ### 数据与 Agent 契约
 
 - `apps/pipeline/`：来源快照、Markdown 解析、稳定身份、变化检测、Analysis Job、
-  Pydantic 契约、Bundle 校验和每日运行状态机；
+  Pydantic 契约、证据与 taxonomy 质量审查、四路任务分流和每日运行状态机；
 - `packages/contracts/schema/`：从 Pydantic 导出的 JSON Schema；
 - `config/`：来源、taxonomy、质量门槛、Prompt 与日程；
 - `automation/`：Codex / ChatGPT Scheduled task 提示词和运行手册；
@@ -56,8 +56,10 @@ Vue 数据产品与日报、周报、月报、专题
 - `apps/web/`：Vue 3 + TypeScript + Vite + Apache ECharts；
 - Overview、Discover、Projects、Project、Trends、Landscape、Reports、Methodology；
 - 现代编辑型数据产品视觉令牌；
-- SVG 图表、ARIA 基础、响应式和证据状态；
-- 所有演示数字都有显式“框架演示数据”提示。
+- 版本化真实上游数据、确定性指标和通过审核的项目分析；
+- SVG 图表、ARIA、桌面与移动端响应式和证据状态；
+- 项目搜索、分析状态筛选、分页和可复制 URL 状态；
+- Playwright + axe 的核心路由浏览器回归。
 
 2025 年 Python / DeepSeek / CSV / Chart.js 原型已经从当前工作树移除。需要历史审计时使用 Git 历史；旧分析结果不再是目标主数据源。
 
@@ -100,21 +102,37 @@ python -m cid_insights prepare-run `
 解析四个来源板面，输出质量问题与变化事件，并且只为新增或实质变化项目创建
 Analysis Job。`--local-repository` 可用于固定本地 checkout 的复现与测试。
 
+研究任务完成后执行确定性审核与原子发布：
+
+```powershell
+python -m cid_insights process-run --run-directory data/runs/2026-07-29
+python -m cid_insights publish-run --run-directory data/runs/2026-07-29
+```
+
+`publish-run` 只晋级通过审核的 Analysis Artifact，生成带校验和的不可变 serving
+版本，发布浏览器所需的最小数据集，最后才推进下一次增量比较使用的来源基线。
+
 ## 当前边界
 
-本次完成的是框架，不是完整业务实现。尚未接入：
+当前已经完成首个真实纵向闭环，但尚未接入：
 
-- 正式 Scheduled task 与真实项目研究；
-- 完整 taxonomy 和复核工具；
-- DuckDB 指标 SQL、Insight Candidate 和 serving bundle；
-- 真实前端数据、完整筛选、分享、导出与生产部署。
+- 正式 Scheduled task 与批量真实项目研究；
+- 完整 taxonomy、人工复核界面和来源网页缓存；
+- DuckDB / Parquet 分析层、相似度和 Insight Candidate；
+- 周报、月报、专题、分享、导出、SEO 和生产托管。
 
 真实上游准备链路已用 revision `72ffe85d6e0dbe7afe4f9777703bf600bf002676`
 验证：识别 2,755 条项目项，结构化保留 2,752 条；3 条因没有可用主链接而作为
 明确质量错误保留。相同 revision 再运行时产生 0 个变化和 0 个 Agent 任务。
 
-功能细节将在后续迭代按垂直切片完成。当前页面用于验证信息架构、视觉、契约和
-工程边界，不应被理解为真实发布产品。
+仓库同时包含首个真实、固定证据版本的项目分析资产：OpenTypeless 分析引用上游
+revision `72ffe85d` 和官方仓库 commit `b0062ac`，已经通过 Schema、项目身份、
+证据引用、来源访问、受控 taxonomy 和质量阈值检查。它用于验证真实项目闭环，
+不代表全量历史项目已经完成 Agent 分析。
+
+当前前端读取真实、版本化的上游项目索引与确定性指标；只有通过审核的分析才显示
+项目级洞察。分析覆盖率目前仍很低，页面会明确呈现“待分析”状态，不把上游简介
+包装成完整研究结论。
 
 ## 文档导航
 

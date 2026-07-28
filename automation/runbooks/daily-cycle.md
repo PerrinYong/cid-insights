@@ -1,6 +1,7 @@
 # 每日内容生产运行手册
 
-> 状态：确定性 prepare 阶段可运行；研究任务执行、聚合和生产发布待后续垂直切片实现。
+> 状态：prepare、确定性审核、晋级、聚合与前端数据发布可运行；正式 Scheduled
+> task 尚未创建。
 
 ## 1. 运行边界
 
@@ -50,12 +51,23 @@ python -m cid_insights prepare-run `
   --run-id 2026-07-29 `
   --sources config/sources/sources.json `
   --baseline data/current/source-snapshot.json
+python -m cid_insights process-run `
+  --run-directory data/runs/2026-07-29
+python -m cid_insights publish-run `
+  --run-directory data/runs/2026-07-29
 python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
 ```
 
 `scaffold-run` 只建立幂等目录和初始状态，不伪造来源变化或 Agent 结果。
 `prepare-run` 固定上游 revision、保存原始文件、解析来源记录、输出质量问题与变化
 事件，并创建幂等 Analysis Job。首次建立基线时省略 `--baseline`。
+Agent 只写入任务输出目录；`process-run` 由程序执行跨文件关系、证据来源、
+taxonomy、置信度与复核阈值检查，并将任务独立路由到 approved、review required、
+rejected 或 pending。一个任务失败不会阻断其他已完成任务。
+`publish-run` 晋级 approved 产物，构建不可变 serving，发布浏览器所需数据，并在
+所有发布步骤成功后原子推进 `data/current/source-snapshot.json`。重复执行已完成
+的运行会返回同一发布摘要。存在 pending、rejected 或 review-required 任务时不会
+推进发布和来源基线，必须先解决或做出明确复核决定。
 
 ## 5. 运行目录
 
@@ -77,7 +89,8 @@ data/runs/{run_id}/
 └── logs/
 ```
 
-运行数据默认不进入 Git。通过审核的项目分析随后以不可变版本进入正式数据存储；具体合并机制在后续实现。
+运行数据默认不进入 Git。`publish-run` 将通过审核的项目分析以不可变版本晋级到
+`data/analysis-artifacts/`；同一 analysis ID 内容冲突时拒绝覆盖。
 
 ## 6. 人工复核
 
@@ -96,5 +109,6 @@ data/runs/{run_id}/
 - 凭据只来自环境或平台密钥，不写入任务产物；
 - 同一 `job_id` 重试不得产生第二个逻辑结果；
 - 发布失败不回滚已完成研究，也不替换当前公开版本；
+- 发布失败不推进来源基线；修复后可从同一运行目录重试；
 - 无新增项目时任务成功结束，不生成空洞报告；
 - worktree 定期清理，重要运行结果通过正式合并流程保留。

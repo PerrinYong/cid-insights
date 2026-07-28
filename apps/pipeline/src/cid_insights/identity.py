@@ -93,4 +93,3 @@ def create_developer_id(
         # A display name alone cannot safely identify the same person across boards.
         identity_key = f"{source_id}:{normalize_name(developer_name)}"
     return stable_identifier("developer", "developer-identity-v1", identity_key)
-

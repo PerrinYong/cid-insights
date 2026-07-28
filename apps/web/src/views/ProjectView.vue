@@ -1,114 +1,228 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
-import { projectSummaries } from '@/data/framework-demo'
+import {
+  loadProject,
+  loadProjects,
+  toProjectSummary,
+  type ProjectDetailPayload,
+  type ServingProject,
+} from '@/data/serving'
+import type { EvidenceState } from '@/types/presentation'
 
 const route = useRoute()
-const project = computed(
-  () =>
-    projectSummaries.find((projectSummary) => projectSummary.id === route.params.id) ??
-    projectSummaries[0],
+const projectItem = ref<ServingProject>()
+const detail = ref<ProjectDetailPayload>()
+const loadError = ref('')
+const loading = ref(true)
+
+const summary = computed(() =>
+  projectItem.value ? toProjectSummary(projectItem.value) : undefined,
 )
+const analysis = computed(() => detail.value?.project.latest_analysis)
+const evidence = computed(() => detail.value?.project.evidence?.evidence ?? [])
+
+function evidenceState(kind: string): EvidenceState {
+  if (kind === 'code_fact') return 'code'
+  if (kind === 'reasoned_inference') return 'inference'
+  if (kind === 'editorial_interpretation') return 'editorial'
+  return 'verified'
+}
+
+function evidenceUrl(evidenceIds: string[]): string | undefined {
+  return evidence.value.find((item) => evidenceIds.includes(item.evidence_id))?.source_url
+}
+
+async function loadCurrentProject(): Promise<void> {
+  loading.value = true
+  loadError.value = ''
+  detail.value = undefined
+  const projectId = String(route.params.id)
+  try {
+    const projectIndex = await loadProjects()
+    projectItem.value = projectIndex.projects.find(
+      (project) => project.project_id === projectId,
+    )
+    if (!projectItem.value) {
+      throw new Error('项目不存在于当前发布版本。')
+    }
+    if (projectItem.value.analysis_status === 'approved') {
+      detail.value = await loadProject(projectId)
+    }
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '无法读取项目。'
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(() => route.params.id, loadCurrentProject, { immediate: true })
 </script>
 
 <template>
   <div class="page project-detail">
-    <header class="project-hero">
-      <div>
-        <p class="eyebrow">Project analysis / {{ project.collectedOn }}</p>
-        <h1>{{ project.name }}</h1>
-        <p>{{ project.summary }}</p>
-        <div class="project-hero__meta">
-          <span>{{ project.domain }}</span>
-          <span>{{ project.form }}</span>
-          <span>{{ project.aiRole }}</span>
-          <StatusPill :state="project.analysisState" />
+    <div v-if="loading" class="data-notice" aria-live="polite">正在读取项目与证据…</div>
+    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+
+    <template v-if="projectItem && summary">
+      <header class="project-hero">
+        <div>
+          <p class="eyebrow">Project / {{ projectItem.collected_on ?? '日期未知' }}</p>
+          <h1>{{ projectItem.project_name }}</h1>
+          <p>{{ projectItem.one_sentence || '上游未提供项目说明。' }}</p>
+          <div class="project-hero__meta">
+            <span>{{ projectItem.developer_name }}</span>
+            <span>{{ summary.domain }}</span>
+            <span>{{ summary.form }}</span>
+            <span>{{ summary.aiRole }}</span>
+            <StatusPill :state="summary.analysisState" />
+          </div>
         </div>
+        <div class="project-hero__actions">
+          <a
+            class="button button--primary"
+            :href="projectItem.primary_url"
+            target="_blank"
+            rel="noreferrer"
+          >
+            访问产品 ↗
+          </a>
+          <a
+            v-if="analysis?.identity.repository_url"
+            class="button"
+            :href="analysis.identity.repository_url"
+            target="_blank"
+            rel="noreferrer"
+          >
+            查看源码 ↗
+          </a>
+        </div>
+      </header>
+
+      <section class="project-facts">
+        <div><span>开发者</span><strong>{{ projectItem.developer_name }}</strong></div>
+        <div><span>项目状态</span><strong>{{ summary.status }}</strong></div>
+        <div>
+          <span>分析日期</span>
+          <strong>{{ analysis?.analyzed_at.slice(0, 10) ?? '待分析' }}</strong>
+        </div>
+        <div>
+          <span>证据覆盖率</span>
+          <strong>
+            {{
+              projectItem.evidence_coverage == null
+                ? '待分析'
+                : `${Math.round(projectItem.evidence_coverage * 100)}%`
+            }}
+          </strong>
+        </div>
+      </section>
+
+      <div v-if="analysis" class="project-layout">
+        <article class="project-story">
+          <section>
+            <p class="eyebrow">Problem</p>
+            <h2>它解决什么问题</h2>
+            <ul>
+              <li v-for="painPoint in analysis.problem_model.pain_points" :key="painPoint">
+                {{ painPoint }}
+              </li>
+            </ul>
+          </section>
+          <section>
+            <p class="eyebrow">Users & context</p>
+            <h2>谁会使用它</h2>
+            <ul>
+              <li v-for="targetUser in analysis.problem_model.target_users" :key="targetUser">
+                {{ targetUser }}
+              </li>
+            </ul>
+          </section>
+          <section>
+            <p class="eyebrow">Product mechanism</p>
+            <h2>产品如何完成任务</h2>
+            <ol>
+              <li v-for="(step, index) in analysis.product_model.workflow" :key="step">
+                <span>{{ String(index + 1).padStart(2, '0') }}</span>{{ step }}
+              </li>
+            </ol>
+          </section>
+          <section class="highlight-section">
+            <p class="eyebrow">Why it matters</p>
+            <h2>{{ analysis.editorial.why_it_matters }}</h2>
+          </section>
+          <section>
+            <p class="eyebrow">Reusable patterns</p>
+            <h2>值得独立开发者借鉴</h2>
+            <ul>
+              <li v-for="takeaway in analysis.editorial.key_takeaways" :key="takeaway">
+                {{ takeaway }}
+              </li>
+            </ul>
+          </section>
+          <section>
+            <p class="eyebrow">Tradeoffs & unknowns</p>
+            <h2>权衡、限制与未知信息</h2>
+            <ul>
+              <li
+                v-for="item in [
+                  ...analysis.differentiation.tradeoffs,
+                  ...analysis.differentiation.limitations,
+                  ...analysis.quality.unknown_fields,
+                ]"
+                :key="item"
+              >
+                {{ item }}
+              </li>
+            </ul>
+          </section>
+        </article>
+
+        <aside class="evidence-rail">
+          <section class="panel">
+            <p class="eyebrow">Evidence</p>
+            <h3>事实、推断与编辑判断</h3>
+            <div v-for="claim in analysis.claims" :key="claim.claim_id" class="evidence-item">
+              <EvidenceBadge
+                :state="evidenceState(claim.kind)"
+                :label="`${claim.kind} · ${Math.round(claim.confidence * 100)}%`"
+              />
+              <p>{{ claim.statement }}</p>
+              <a
+                v-if="evidenceUrl(claim.evidence_ids)"
+                :href="evidenceUrl(claim.evidence_ids)"
+                target="_blank"
+                rel="noreferrer"
+              >
+                查看来源 ↗
+              </a>
+            </div>
+          </section>
+
+          <section class="panel evidence-rail__version">
+            <h3>分析版本</h3>
+            <dl>
+              <div><dt>Schema</dt><dd>{{ analysis.schema_version }}</dd></div>
+              <div><dt>Analysis</dt><dd>{{ analysis.analysis_id }}</dd></div>
+              <div><dt>Taxonomy</dt><dd>{{ detail?.meta.taxonomy_version }}</dd></div>
+              <div><dt>审核状态</dt><dd>自动质量审查通过</dd></div>
+            </dl>
+          </section>
+        </aside>
       </div>
-      <div class="project-hero__actions">
-        <button class="button button--primary" type="button">访问产品 ↗</button>
-        <button class="button" type="button">查看源码 ↗</button>
-      </div>
-    </header>
 
-    <section class="project-facts">
-      <div><span>开发者</span><strong>示例开发者</strong></div>
-      <div><span>项目状态</span><strong>{{ project.status }}</strong></div>
-      <div><span>分析日期</span><strong>2026-07-29</strong></div>
-      <div><span>证据覆盖率</span><strong>92%</strong></div>
-    </section>
-
-    <div class="project-layout">
-      <article class="project-story">
-        <section>
-          <p class="eyebrow">Problem</p>
-          <h2>它解决什么问题</h2>
-          <p>
-            知识工作者希望在不把私人文件上传到第三方服务的情况下，自动完成整理、归类与重复处理任务。
-          </p>
-        </section>
-        <section>
-          <p class="eyebrow">Users & context</p>
-          <h2>谁会使用它</h2>
-          <p>需要处理大量本地文件、重视数据边界，同时愿意使用自动化工作流的个人与小团队。</p>
-        </section>
-        <section>
-          <p class="eyebrow">Product mechanism</p>
-          <h2>产品如何完成任务</h2>
-          <ol>
-            <li><span>01</span>用户选择本地目录并描述目标。</li>
-            <li><span>02</span>Agent 把目标拆成可观察的任务队列。</li>
-            <li><span>03</span>每一步都在本地执行，并保留确认与撤销入口。</li>
-          </ol>
-        </section>
-        <section class="highlight-section">
-          <p class="eyebrow">Why it matters</p>
-          <h2>{{ project.whyItMatters }}</h2>
-        </section>
-        <section>
-          <p class="eyebrow">Reusable patterns</p>
-          <h2>值得独立开发者借鉴</h2>
-          <ul>
-            <li v-for="takeaway in project.takeaways" :key="takeaway">{{ takeaway }}</li>
-          </ul>
-        </section>
-      </article>
-
-      <aside class="evidence-rail">
-        <section class="panel">
-          <p class="eyebrow">Evidence</p>
-          <h3>事实与推断</h3>
-          <div class="evidence-item">
-            <EvidenceBadge state="verified" label="已验证事实" />
-            <p>支持 Windows、macOS 和 Linux。</p>
-            <a href="#">官网功能页 ↗</a>
-          </div>
-          <div class="evidence-item">
-            <EvidenceBadge state="code" label="代码证据" />
-            <p>仓库配置显示使用 Tauri 构建桌面端。</p>
-            <a href="#">仓库配置 ↗</a>
-          </div>
-          <div class="evidence-item">
-            <EvidenceBadge state="inference" label="分析推断 · 82%" />
-            <p>主要用户可能是需要批量文件处理的知识工作者。</p>
-            <a href="#">查看依据</a>
-          </div>
-        </section>
-
-        <section class="panel evidence-rail__version">
-          <h3>分析版本</h3>
-          <dl>
-            <div><dt>Schema</dt><dd>2.0</dd></div>
-            <div><dt>Prompt</dt><dd>project-research-2.0</dd></div>
-            <div><dt>Taxonomy</dt><dd>2026.1</dd></div>
-            <div><dt>审核状态</dt><dd>自动校验通过</dd></div>
-          </dl>
-        </section>
-      </aside>
-    </div>
+      <section v-else class="unanalysed panel">
+        <p class="eyebrow">Analysis pending</p>
+        <h2>这个项目尚未完成证据约束的 Agent 研究。</h2>
+        <p>
+          当前只显示上游提供的项目说明。平台不会把未经验证的推断包装成完整项目档案。
+        </p>
+        <blockquote>{{ projectItem.one_sentence || '上游未提供项目说明。' }}</blockquote>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -174,14 +288,9 @@ const project = computed(
 
 .project-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 350px;
+  grid-template-columns: minmax(0, 1fr) 360px;
   gap: 52px;
   align-items: start;
-}
-
-.project-story {
-  display: grid;
-  gap: 0;
 }
 
 .project-story > section {
@@ -194,8 +303,8 @@ const project = computed(
   font-size: 27px;
 }
 
-.project-story > section > p:last-child,
 .project-story li {
+  margin-bottom: 8px;
   color: var(--ink-soft);
   font-size: 16px;
 }
@@ -212,6 +321,7 @@ const project = computed(
   display: grid;
   grid-template-columns: 54px 1fr;
   gap: 14px;
+  margin: 0;
   padding: 18px;
   background: var(--surface);
 }
@@ -260,8 +370,8 @@ const project = computed(
 }
 
 .evidence-rail__version dl > div {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 90px 1fr;
   padding: 8px 0;
   border-top: 1px solid var(--line);
   font-size: 12px;
@@ -272,7 +382,18 @@ const project = computed(
 }
 
 .evidence-rail__version dd {
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
+}
+
+.unanalysed {
+  margin-top: 34px;
+  padding: 34px;
+}
+
+.unanalysed p,
+.unanalysed blockquote {
+  color: var(--ink-soft);
 }
 
 @media (max-width: 900px) {

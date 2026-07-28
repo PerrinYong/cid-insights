@@ -1,0 +1,160 @@
+import json
+import shutil
+from pathlib import Path
+
+from cid_insights.contracts.serving import (
+    CurrentServingVersion,
+    OverviewPayload,
+    ProjectIndexPayload,
+    ServingManifest,
+)
+from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
+from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
+
+ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
+
+
+def _source_record(
+    *,
+    project_id: str,
+    project_name: str,
+    project_url: str,
+    collected_on: str,
+    line_number: int,
+) -> SourceRecord:
+    suffix = project_id.removeprefix("project-")
+    return SourceRecord(
+        source_record_id=f"record-{suffix}",
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        source_id="consumer",
+        source_path="README.md",
+        source_board="general",
+        archived_source=False,
+        line_start=line_number,
+        line_end=line_number,
+        collected_on=collected_on,
+        developer_id=f"developer-{suffix}",
+        developer_name=f"{project_name} Developer",
+        developer_links=[],
+        project_id=project_id,
+        project_name=project_name,
+        project_url=project_url,
+        canonical_project_url=f"{project_url}/",
+        project_status="active",
+        project_description=f"{project_name} source description",
+        more_information_urls=[],
+        raw_markdown=f"* {project_name}",
+    )
+
+
+def test_serving_bundle_is_versioned_checksummed_and_idempotent(tmp_path: Path) -> None:
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=2,
+        records=[
+            _source_record(
+                project_id="project-deadbeef",
+                project_name="示例项目",
+                project_url="https://example.com",
+                collected_on="2026-07-29",
+                line_number=10,
+            ),
+            _source_record(
+                project_id="project-cafebabe",
+                project_name="未分析项目",
+                project_url="https://other.example.com",
+                collected_on="2026-07-01",
+                line_number=20,
+            ),
+        ],
+    )
+    parsed_snapshot_path = tmp_path / "parsed-source-snapshot.json"
+    parsed_snapshot_path.write_text(
+        json.dumps(parsed_snapshot.model_dump(mode="json"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+    analysis_directory = (
+        tmp_path / "analysis-artifacts" / "project-deadbeef" / "analysis-project-deadbeef-20260729"
+    )
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, analysis_directory)
+    analysis_path = analysis_directory / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["project_id"] = "project-deadbeef"
+    analysis["analysis_id"] = "analysis-project-deadbeef-20260729"
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    for filename in ("evidence.json", "agent-run.json"):
+        artifact_path = analysis_directory / filename
+        artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+        artifact["project_id"] = "project-deadbeef"
+        artifact_path.write_text(
+            json.dumps(artifact, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    serving_root = tmp_path / "serving"
+
+    manifest_path = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+    )
+    manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+    overview = OverviewPayload.model_validate_json(
+        (manifest_path.parent / "overview.json").read_text(encoding="utf-8")
+    )
+    project_index = ProjectIndexPayload.model_validate_json(
+        (manifest_path.parent / "projects.json").read_text(encoding="utf-8")
+    )
+    current = CurrentServingVersion.model_validate_json(
+        (serving_root / "current.json").read_text(encoding="utf-8")
+    )
+
+    assert manifest.data_version == current.data_version
+    assert overview.meta.sample_size == 2
+    assert overview.meta.analyzed_sample_size == 1
+    assert len(project_index.projects) == 2
+    assert {project.analysis_status for project in project_index.projects} == {
+        "approved",
+        "not_analyzed",
+    }
+    assert all((manifest_path.parent / file.path).is_file() for file in manifest.files)
+
+    repeated_manifest_path = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+    )
+
+    assert repeated_manifest_path == manifest_path
+    assert len([path for path in serving_root.iterdir() if path.is_dir()]) == 1
+
+    public_data_root = tmp_path / "public-data"
+    browser_manifest_path = publish_frontend_bundle(
+        serving_manifest_path=manifest_path,
+        public_data_root=public_data_root,
+    )
+    browser_manifest = ServingManifest.model_validate_json(
+        browser_manifest_path.read_text(encoding="utf-8")
+    )
+
+    assert {file.path for file in browser_manifest.files} == {
+        "overview.json",
+        "projects.json",
+        "projects/project-deadbeef.json",
+    }
+    assert not (browser_manifest_path.parent / "canonical.json").exists()
+    assert not (browser_manifest_path.parent / "projects/project-cafebabe.json").exists()
+    assert (
+        publish_frontend_bundle(
+            serving_manifest_path=manifest_path,
+            public_data_root=public_data_root,
+        )
+        == browser_manifest_path
+    )

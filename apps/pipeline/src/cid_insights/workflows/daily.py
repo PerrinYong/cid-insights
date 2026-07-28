@@ -199,9 +199,7 @@ def prepare_daily_run(
             else 1
         ),
         issue_count=len(parsed_snapshot.issues),
-        error_count=sum(
-            issue.severity is IssueSeverity.ERROR for issue in parsed_snapshot.issues
-        ),
+        error_count=sum(issue.severity is IssueSeverity.ERROR for issue in parsed_snapshot.issues),
         change_count=len(change_set.changes),
         analysis_job_count=len(jobs),
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),

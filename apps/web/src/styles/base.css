@@ -133,7 +133,7 @@ h3 {
   text-underline-offset: 4px;
 }
 
-.demo-notice {
+.data-notice {
   display: flex;
   gap: 12px;
   align-items: center;
@@ -145,7 +145,7 @@ h3 {
   font-size: 13px;
 }
 
-.demo-notice::before {
+.data-notice::before {
   width: 8px;
   height: 8px;
   border-radius: 50%;

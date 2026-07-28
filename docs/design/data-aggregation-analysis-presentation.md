@@ -305,20 +305,20 @@ Methodology
 
 - 新工程目录；
 - Pydantic 分析契约与 JSON Schema；
-- 分析 Bundle 关系校验；
-- 每日运行状态机和运行目录；
+- 固定 revision 的四板面来源快照、解析、稳定身份和增量变化检测；
+- 增量 Analysis Job、分析 Bundle 关系与证据校验；
+- approved、review、rejected、pending 四路分流；
+- 每日运行状态机、可重试发布和来源基线推进；
 - Agent Prompt 与运行手册；
-- Vue 视觉页面与 ECharts 图表框架；
-- CI 质量门槛；
-- 合成测试夹具与显式演示标识。
+- 基础确定性指标和带校验和的不可变 serving bundle；
+- Vue 真实数据页面、ECharts 图表、搜索、分页与 URL 状态；
+- Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
+- 首个固定官方证据版本的 OpenTypeless 真实分析。
 
 后续实现：
 
-- 全来源抓取和 CommonMark 解析；
-- 项目身份和变化检测；
-- 自动生成 Analysis Job；
 - Scheduled task 的正式启用与实际研究；
 - taxonomy 词表完整治理；
-- DuckDB 指标 SQL；
-- serving bundle 与真实前端数据适配；
-- 生产部署、报告和人工复核闭环。
+- DuckDB / Parquet 高级指标、相似度与 Insight Candidate；
+- 批量历史分析、网页快照缓存和二次语义校验；
+- 生产部署、报告和人工复核界面。
