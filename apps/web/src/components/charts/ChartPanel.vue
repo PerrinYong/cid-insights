@@ -2,21 +2,40 @@
 import '@/charts/echarts'
 
 import type { EChartsCoreOption } from 'echarts/core'
+import { ref } from 'vue'
 import VChart from 'vue-echarts'
 
-withDefaults(
+import {
+  downloadCsv,
+  type CsvColumn,
+  type CsvRow,
+} from '@/data/csv'
+
+const props = withDefaults(
   defineProps<{
     title: string
     subtitle: string
     option: EChartsCoreOption
     height?: string
     note?: string
+    dataColumns?: CsvColumn[]
+    dataRows?: CsvRow[]
+    downloadName?: string
   }>(),
   {
     height: '340px',
     note: '',
+    dataColumns: () => [],
+    dataRows: () => [],
+    downloadName: 'cid-insights-chart.csv',
   },
 )
+
+const dataTableVisible = ref(false)
+
+function downloadChartData(): void {
+  downloadCsv(props.downloadName, props.dataColumns, props.dataRows)
+}
 </script>
 
 <template>
@@ -30,7 +49,36 @@ withDefaults(
     <VChart class="chart" :option="option" :style="{ height }" autoresize />
     <footer class="chart-panel__footer">
       <span>{{ note || '真实发布数据 · 收录日期不等于项目发布日期' }}</span>
+      <div v-if="dataRows.length" class="chart-panel__actions">
+        <button
+          type="button"
+          :aria-expanded="dataTableVisible"
+          @click="dataTableVisible = !dataTableVisible"
+        >
+          {{ dataTableVisible ? '收起数据' : '查看数据' }}
+        </button>
+        <button type="button" @click="downloadChartData">下载 CSV</button>
+      </div>
     </footer>
+    <div v-if="dataTableVisible && dataRows.length" class="chart-panel__data">
+      <table>
+        <caption class="sr-only">{{ title }}数据表</caption>
+        <thead>
+          <tr>
+            <th v-for="column in dataColumns" :key="column.key" scope="col">
+              {{ column.label }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="(row, rowIndex) in dataRows" :key="rowIndex">
+            <td v-for="column in dataColumns" :key="column.key">
+              {{ row[column.key] ?? '—' }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 </template>
 
@@ -74,6 +122,57 @@ withDefaults(
   border-top: 1px solid var(--line);
   color: var(--ink-faint);
   font-size: 11px;
+}
+
+.chart-panel__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 12px;
+}
+
+.chart-panel__actions button {
+  padding: 3px 0;
+  color: var(--blue);
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.chart-panel__data {
+  max-height: 280px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+}
+
+.chart-panel__data table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.chart-panel__data th,
+.chart-panel__data td {
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+  text-align: left;
+  font-size: 11px;
+}
+
+.chart-panel__data th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  color: var(--ink);
+  background: var(--surface);
+  font-weight: 700;
+}
+
+@media (max-width: 560px) {
+  .chart-panel__footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
 }
 
 </style>

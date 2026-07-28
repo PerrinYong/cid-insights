@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import StatusPill from '@/components/data/StatusPill.vue'
+import { downloadCsv } from '@/data/csv'
 import {
   labelDimensionValue,
   loadProjects,
@@ -32,6 +33,21 @@ const formFilter = ref(typeof route.query.form === 'string' ? route.query.form :
 const aiRoleFilter = ref(typeof route.query.ai === 'string' ? route.query.ai : '')
 const page = ref(1)
 const pageSize = 50
+const projectExportColumns = [
+  { key: 'project_id', label: '项目 ID' },
+  { key: 'project_name', label: '项目名称' },
+  { key: 'developer_name', label: '开发者' },
+  { key: 'primary_url', label: '项目地址' },
+  { key: 'status', label: '项目状态' },
+  { key: 'analysis_status', label: '分析状态' },
+  { key: 'collected_on', label: '收录日期' },
+  { key: 'primary_domain', label: '主领域' },
+  { key: 'primary_jtbd', label: '主要用户任务' },
+  { key: 'target_users', label: '目标用户' },
+  { key: 'product_forms', label: '产品形态' },
+  { key: 'ai_role', label: 'AI 角色' },
+  { key: 'one_sentence', label: '一句话说明' },
+]
 
 onMounted(async () => {
   try {
@@ -154,6 +170,29 @@ const visibleProjects = computed(() =>
     .slice((page.value - 1) * pageSize, page.value * pageSize)
     .map((project) => ({ project, summary: toProjectSummary(project) })),
 )
+
+function exportFilteredProjects(): void {
+  const dataVersion = projectIndex.value?.meta.data_version ?? 'current'
+  downloadCsv(
+    `cid-insights-projects-${dataVersion}.csv`,
+    projectExportColumns,
+    filteredProjects.value.map((project) => ({
+      project_id: project.project_id,
+      project_name: project.project_name,
+      developer_name: project.developer_name,
+      primary_url: project.primary_url,
+      status: project.status,
+      analysis_status: project.analysis_status,
+      collected_on: project.collected_on,
+      primary_domain: project.primary_domain,
+      primary_jtbd: project.primary_jtbd,
+      target_users: project.user_tags.join(' | '),
+      product_forms: project.product_forms.join(' | '),
+      ai_role: project.ai_role,
+      one_sentence: project.one_sentence,
+    })),
+  )
+}
 </script>
 
 <template>
@@ -268,6 +307,14 @@ const visibleProjects = computed(() =>
       <div class="explorer__summary">
         <span>找到 <strong>{{ filteredProjects.length.toLocaleString('zh-CN') }}</strong> 个项目</span>
         <span>第 {{ page }} / {{ pageCount }} 页</span>
+        <button
+          class="export-button"
+          type="button"
+          :disabled="!filteredProjects.length"
+          @click="exportFilteredProjects"
+        >
+          导出筛选结果 CSV
+        </button>
         <div class="pagination">
           <button type="button" :disabled="page <= 1" @click="page -= 1">上一页</button>
           <button type="button" :disabled="page >= pageCount" @click="page += 1">下一页</button>
@@ -391,6 +438,20 @@ const visibleProjects = computed(() =>
   display: flex;
   gap: 8px;
   margin-left: auto;
+}
+
+.export-button {
+  padding: 4px 0;
+  color: var(--blue);
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.export-button:disabled {
+  color: var(--ink-faint);
+  cursor: not-allowed;
 }
 
 .pagination button {

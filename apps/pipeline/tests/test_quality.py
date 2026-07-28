@@ -176,9 +176,7 @@ def test_review_resolution_is_fingerprinted_and_persisted_with_validated_analysi
         (second_review_directory / "review-resolution.json").read_text(encoding="utf-8")
     )
     second_review_analysis_path = second_review_directory / "output/project-analysis.json"
-    second_review_analysis = json.loads(
-        second_review_analysis_path.read_text(encoding="utf-8")
-    )
+    second_review_analysis = json.loads(second_review_analysis_path.read_text(encoding="utf-8"))
     second_review_analysis["taxonomy"]["taxonomy_suggestions"] = []
     second_review_analysis_path.write_text(
         json.dumps(second_review_analysis, ensure_ascii=False, indent=2),
@@ -203,8 +201,7 @@ def test_review_resolution_is_fingerprinted_and_persisted_with_validated_analysi
     assert bundle.review_resolution.initial_disposition is ReviewDisposition.REVIEW_REQUIRED
     assert bundle.review_resolution.content_changed is True
     assert (
-        bundle.review_resolution.initial_bundle_sha256
-        == first_resolution["initial_bundle_sha256"]
+        bundle.review_resolution.initial_bundle_sha256 == first_resolution["initial_bundle_sha256"]
     )
     assert (
         bundle.review_resolution.initial_bundle_sha256

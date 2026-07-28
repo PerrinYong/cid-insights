@@ -7,18 +7,30 @@ import MetricCard from '@/components/data/MetricCard.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
   formatGeneratedAt,
+  labelDimensionValue,
+  loadAnalytics,
   loadOverview,
+  loadReports,
   toOverviewMetric,
   toProjectSummary,
+  type AnalyticsPayload,
+  type CrossTabCell,
   type OverviewPayload,
+  type ReportsPayload,
 } from '@/data/serving'
 
 const overview = ref<OverviewPayload>()
+const analytics = ref<AnalyticsPayload>()
+const reports = ref<ReportsPayload>()
 const loadError = ref('')
 
 onMounted(async () => {
   try {
-    overview.value = await loadOverview()
+    ;[overview.value, analytics.value, reports.value] = await Promise.all([
+      loadOverview(),
+      loadAnalytics(),
+      loadReports(),
+    ])
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取发布数据。'
   }
@@ -28,6 +40,37 @@ const metrics = computed(() => overview.value?.metrics.map(toOverviewMetric) ?? 
 const highlightedProjects = computed(
   () => overview.value?.highlighted_analyses.map(toProjectSummary) ?? [],
 )
+const latestReport = computed(() => reports.value?.reports[0])
+const publishedUserTaskCells = computed<CrossTabCell[]>(
+  () =>
+    analytics.value?.matrices
+      .find((matrix) => matrix.matrix_id === 'target_user__primary_jtbd')
+      ?.cells.filter((cell) => cell.eligible_for_insight) ?? [],
+)
+const recentCollectionRows = computed(() =>
+  (overview.value?.monthly_collection.slice(-24) ?? []).map((point) => ({
+    month: point.month,
+    count: point.count,
+  })),
+)
+const sourceBoardDistribution = computed(() =>
+  overview.value?.distributions.find((item) => item.dimension === 'source_board'),
+)
+const sourceBoardRows = computed(() => {
+  return (sourceBoardDistribution.value?.items ?? []).map((item) => ({
+    board: item.label,
+    count: item.count,
+  }))
+})
+
+const collectionColumns = [
+  { key: 'month', label: '收录月份' },
+  { key: 'count', label: '项目数' },
+]
+const sourceBoardColumns = [
+  { key: 'board', label: '来源板面' },
+  { key: 'count', label: '项目数' },
+]
 
 const axisStyle = {
   axisLine: { lineStyle: { color: '#bbb9b0' } },
@@ -133,7 +176,7 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
       <aside class="signal">
         <span class="signal__index">01 / 当前可信边界</span>
         <p class="signal__label">先建立证据资产，再发布聚合结论</p>
-        <h2>真实数据链路已经接通，生态趋势仍需更多项目分析。</h2>
+        <h2>首批聚合观察已经发布，生态趋势仍需更多项目分析。</h2>
         <p class="signal__evidence">
           当前 <strong>{{ overview?.meta.analyzed_sample_size ?? 0 }}</strong> 个项目完成
           Agent 研究与自动质量审查；领域与 AI 分布不会被包装成全量结论。
@@ -182,24 +225,104 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
           title="每月项目收录量"
           :subtitle="`最近 24 个月 · 全量去重项目 n=${overview?.meta.sample_size ?? 0}`"
           :option="trendOption"
+          :data-columns="collectionColumns"
+          :data-rows="recentCollectionRows"
+          :download-name="`cid-insights-monthly-collection-${overview?.meta.data_version ?? 'current'}.csv`"
         />
         <ChartPanel
           class="span-5"
           title="来源板面构成"
-          :subtitle="`按项目来源板面 · 全量去重项目 n=${overview?.meta.sample_size ?? 0}`"
+          :subtitle="`项目—板面归属 n=${sourceBoardDistribution?.sample_size ?? 0} · 项目可跨板面`"
           :option="sourceBoardOption"
+          :data-columns="sourceBoardColumns"
+          :data-rows="sourceBoardRows"
+          :download-name="`cid-insights-source-boards-${overview?.meta.data_version ?? 'current'}.csv`"
+          note="多值构成 · 同一项目可能出现在多个来源板面"
         />
       </div>
     </section>
 
-    <section>
+    <section v-if="publishedUserTaskCells.length || latestReport">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Evidence-qualified insights</p>
+          <h2>已达到门槛的聚合观察</h2>
+          <p>所有数字由正式分析资产确定性计算，并保留项目下钻和样本限制。</p>
+        </div>
+        <RouterLink class="text-link" to="/methodology">查看统计门槛 →</RouterLink>
+      </div>
+      <div class="insight-grid">
+        <article v-if="publishedUserTaskCells.length" class="insight-card panel">
+          <div>
+            <p class="eyebrow">User × Job To Be Done</p>
+            <h3>首批用户任务聚集已经可解释</h3>
+            <p>
+              仅展示达到 n≥{{ analytics?.guardrails.minimum_projects_per_cell }}
+              的组合；其他低样本单元格继续抑制。
+            </p>
+          </div>
+          <ul>
+            <li v-for="cell in publishedUserTaskCells" :key="`${cell.x_value}-${cell.y_value}`">
+              <RouterLink
+                :to="{
+                  path: '/projects',
+                  query: {
+                    user: cell.x_value,
+                    jtbd: cell.y_value,
+                    analysis: 'approved',
+                  },
+                }"
+              >
+                <span>
+                  {{ labelDimensionValue('target_user', cell.x_value) }} ×
+                  {{ labelDimensionValue('primary_jtbd', cell.y_value) }}
+                </span>
+                <strong>{{ cell.count }} 个项目</strong>
+              </RouterLink>
+            </li>
+          </ul>
+          <RouterLink class="text-link" to="/landscape">查看完整图谱 →</RouterLink>
+        </article>
+        <article v-if="latestReport" class="insight-card insight-card--report panel">
+          <div>
+            <p class="eyebrow">Verified project observation</p>
+            <h3>{{ latestReport.title }}</h3>
+            <p>{{ latestReport.summary }}</p>
+          </div>
+          <dl>
+            <div>
+              <dt>审核项目</dt>
+              <dd>{{ latestReport.project_count }}</dd>
+            </div>
+            <div>
+              <dt>证据声明</dt>
+              <dd>{{ latestReport.supported_claim_count }}</dd>
+            </div>
+            <div>
+              <dt>证据覆盖</dt>
+              <dd>
+                {{
+                  new Intl.NumberFormat('zh-CN', {
+                    style: 'percent',
+                    maximumFractionDigits: 0,
+                  }).format(latestReport.evidence_coverage)
+                }}
+              </dd>
+            </div>
+          </dl>
+          <RouterLink class="text-link" to="/reports">阅读项目观察 →</RouterLink>
+        </article>
+      </div>
+    </section>
+
+    <section v-else>
       <div class="section-heading">
         <div>
           <p class="eyebrow">Insights & reports</p>
           <h2>聚合洞察尚未达到发布门槛</h2>
-          <p>需要扩大已审核项目样本后，才会生成用户 × 任务图谱、趋势解释与定期报告。</p>
+          <p>扩大已审核项目样本后，系统会自动生成用户任务图谱与项目观察。</p>
         </div>
-        <RouterLink class="text-link" to="/reports">查看发布门槛 →</RouterLink>
+        <RouterLink class="text-link" to="/methodology">查看发布门槛 →</RouterLink>
       </div>
     </section>
   </div>
@@ -318,6 +441,90 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
   color: var(--ink-soft);
 }
 
+.insight-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.insight-card {
+  display: grid;
+  min-height: 360px;
+  gap: 28px;
+  align-content: space-between;
+  padding: clamp(24px, 4vw, 42px);
+  border-top: 3px solid var(--blue);
+}
+
+.insight-card--report {
+  border-top-color: var(--gold);
+}
+
+.insight-card h3 {
+  max-width: 620px;
+  margin-bottom: 12px;
+  font-size: clamp(28px, 3vw, 42px);
+  line-height: 1.12;
+}
+
+.insight-card p:not(.eyebrow) {
+  color: var(--ink-soft);
+}
+
+.insight-card ul,
+.insight-card dl {
+  margin: 0;
+}
+
+.insight-card ul {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.insight-card li a {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.insight-card li strong {
+  flex: 0 0 auto;
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.insight-card dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--line);
+}
+
+.insight-card dl > div {
+  padding: 18px 0;
+}
+
+.insight-card dl > div + div {
+  padding-left: 18px;
+  border-left: 1px solid var(--line);
+}
+
+.insight-card dt {
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.insight-card dd {
+  margin: 5px 0 0;
+  font-family: var(--font-mono);
+  font-size: 28px;
+}
+
 @media (max-width: 1080px) {
   .hero {
     grid-template-columns: 1fr;
@@ -328,6 +535,10 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
   }
 
   .project-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .insight-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -352,6 +563,10 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
 
   .metrics-strip > * + * {
     border-left: 0;
+  }
+
+  .insight-card {
+    min-height: 0;
   }
 }
 </style>

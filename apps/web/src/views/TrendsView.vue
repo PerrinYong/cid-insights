@@ -31,6 +31,30 @@ const visiblePoints = computed(() => {
   const points = overview.value?.monthly_collection ?? []
   return selectedMonths.value ? points.slice(-selectedMonths.value) : points
 })
+const collectionRows = computed(() =>
+  visiblePoints.value.map((point) => ({
+    month: point.month,
+    count: point.count,
+  })),
+)
+const statusRows = computed(() => {
+  const distribution = overview.value?.distributions.find(
+    (item) => item.dimension === 'status',
+  )
+  return (distribution?.items ?? []).map((item) => ({
+    status: item.label,
+    count: item.count,
+  }))
+})
+
+const collectionColumns = [
+  { key: 'month', label: '收录月份' },
+  { key: 'count', label: '项目数' },
+]
+const statusColumns = [
+  { key: 'status', label: '项目状态' },
+  { key: 'count', label: '项目数' },
+]
 
 const trendOption = computed<EChartsCoreOption>(() => ({
   aria: {
@@ -212,12 +236,18 @@ const statusOption = computed<EChartsCoreOption>(() => {
         title="每月项目收录量"
         :subtitle="`所选时间范围 · 去重项目 n=${overview?.meta.sample_size ?? 0}`"
         :option="trendOption"
+        :data-columns="collectionColumns"
+        :data-rows="collectionRows"
+        :download-name="`cid-insights-collection-trend-${overview?.meta.data_version ?? 'current'}.csv`"
       />
       <ChartPanel
         class="span-5"
         title="当前项目状态构成"
         :subtitle="`上游状态符号 · 去重项目 n=${overview?.meta.sample_size ?? 0}`"
         :option="statusOption"
+        :data-columns="statusColumns"
+        :data-rows="statusRows"
+        :download-name="`cid-insights-project-status-${overview?.meta.data_version ?? 'current'}.csv`"
       />
     </div>
   </div>

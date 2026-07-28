@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises'
+
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
@@ -14,7 +16,38 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   await expect(page.getByText('摸鱼解压玩具', { exact: true })).toBeVisible()
   await expect(page.getByText(/框架演示数据/)).toHaveCount(0)
   await expect(page.locator('.chart-panel')).toHaveCount(2)
+  await expect(page.getByText(/项目—板面归属 n=2718/)).toBeVisible()
+  await expect(page.getByText(/同一项目可能出现在多个来源板面/)).toBeVisible()
+  await expect(page.getByText('已达到门槛的聚合观察')).toBeVisible()
+  await expect(page.getByText('内容创作者 × 生成内容')).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: '近期完成审核的项目观察' }),
+  ).toBeVisible()
+  await expect(page.getByText('聚合洞察尚未达到发布门槛')).toHaveCount(0)
   expect(consoleErrors).toEqual([])
+})
+
+test('chart data is available without hover and exports the published values', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const collectionChart = page
+    .locator('.chart-panel')
+    .filter({ hasText: '每月项目收录量' })
+
+  await collectionChart.getByRole('button', { name: '查看数据' }).click()
+  await expect(collectionChart.getByRole('table')).toBeVisible()
+  await expect(collectionChart.getByRole('columnheader', { name: '收录月份' })).toBeVisible()
+
+  const downloadPromise = page.waitForEvent('download')
+  await collectionChart.getByRole('button', { name: '下载 CSV' }).click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toMatch(/^cid-insights-monthly-collection-data-.+\.csv$/)
+  const downloadedPath = await download.path()
+  expect(downloadedPath).not.toBeNull()
+  const csv = await readFile(downloadedPath!, 'utf8')
+  expect(csv).toContain('收录月份,项目数')
+  expect(csv).toContain('2026-07')
 })
 
 test('project search reaches approved analysis details', async ({ page }) => {
@@ -49,6 +82,16 @@ test('project combination filters are URL-addressable and deterministic', async 
   await expect(page).toHaveURL(
     /user=general_users.*jtbd=voice_input_and_rewrite.*analysis=approved/,
   )
+
+  const downloadPromise = page.waitForEvent('download')
+  await page.getByRole('button', { name: '导出筛选结果 CSV' }).click()
+  const download = await downloadPromise
+  const downloadedPath = await download.path()
+  expect(downloadedPath).not.toBeNull()
+  const csv = await readFile(downloadedPath!, 'utf8')
+  expect(csv).toContain('OpenTypeless')
+  expect(csv).toContain('whisper-input')
+  expect(csv).not.toContain('Fin-Agent')
 })
 
 test('landscape publishes only matrix cells that meet the sample guardrail', async ({
@@ -60,7 +103,15 @@ test('landscape publishes only matrix cells that meet the sample guardrail', asy
   await expect(page.getByText(/已展示 2 个单元格/)).toBeVisible()
   await expect(page.getByText(/抑制 44 个低样本单元格/)).toBeVisible()
   await expect(page.locator('.matrix-panel')).toBeVisible()
-  await expect(page.getByRole('link', { name: '内容创作者与生成内容：5 个项目' })).toBeVisible()
+  const publishedCell = page.getByRole('link', {
+    name: '内容创作者与生成内容：5 个项目',
+  })
+  await expect(publishedCell).toBeVisible()
+  await publishedCell.click()
+  await expect(page).toHaveURL(
+    /user=content_creators.*jtbd=generate_content.*analysis=approved/,
+  )
+  await expect(page.locator('.explorer__summary')).toContainText('找到 5 个项目')
 })
 
 test('reports publish a deterministic digest of approved project analyses', async ({
@@ -110,8 +161,8 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(
     page.getByText('来源身份冲突', { exact: true }).locator('..'),
   ).toContainText('24')
-  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('25.8%')
-  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('77.1%')
+  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('29.5%')
+  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('78.5%')
   await expect(page.getByText('已确认失效链接').locator('..')).toContainText('0')
 })
 

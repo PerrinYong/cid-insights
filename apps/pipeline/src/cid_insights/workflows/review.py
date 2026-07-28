@@ -86,9 +86,7 @@ def resume_review_job(
     resolved_bundle_sha256 = analysis_bundle_sha256(source_directory / "output")
     resolution_path = source_directory / "review-resolution.json"
     previous_resolution = (
-        HumanReviewResolution.model_validate_json(
-            resolution_path.read_text(encoding="utf-8")
-        )
+        HumanReviewResolution.model_validate_json(resolution_path.read_text(encoding="utf-8"))
         if resolution_path.is_file()
         else None
     )

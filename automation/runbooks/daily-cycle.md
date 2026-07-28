@@ -68,6 +68,10 @@ python -m cid_insights resume-review `
 python -m cid_insights publish-run `
   --run-directory data/runs/2026-07-29
 python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
+
+cd apps/web
+npm run build
+npm run test:e2e
 ```
 
 首次接入现有上游时，维护者显式运行一次 `bootstrap-baseline`，建立增量比较起点而不产生
@@ -101,6 +105,9 @@ rejected 或 pending。一个任务失败不会阻断其他已完成任务。
 正式项目 ID 和全部规范 URL 身份指纹兼容的现有健康与身份基线。存在 pending、rejected 或
 review-required 任务时不会
 推进发布和来源基线，必须先解决或做出明确复核决定。
+
+前端 `dist/` 是 `npm run build` 时对 `public/data` 的快照。`publish-run` 成功后必须
+重新构建，再执行浏览器回归或部署；否则本地预览可能仍显示上一 serving 版本。
 
 ## 5. 运行目录
 
