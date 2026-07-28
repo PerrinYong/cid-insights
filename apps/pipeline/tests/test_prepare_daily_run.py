@@ -113,6 +113,9 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     first_job_path = next((runs_root / "initial" / "jobs" / "pending").glob("*/analysis-job.json"))
     first_job = json.loads(first_job_path.read_text(encoding="utf-8"))
     assert first_job["output_directory"].startswith((runs_root / "initial").as_posix())
+    assert first_job["schema_version"] == "1.1"
+    assert first_job["prompt_version"] == "project-research-2.1"
+    assert first_job["evidence_snapshot_requirement"] == "required"
 
     repeated = _prepare(
         runs_root=runs_root,

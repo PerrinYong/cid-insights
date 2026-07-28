@@ -85,6 +85,9 @@ class ReviewDisposition(str, Enum):
     REJECTED = "rejected"
 
 
+ReviewResolutionKind = Literal["requeue_after_review", "metadata_correction"]
+
+
 class AutomatedReviewDecision(ContractModel):
     schema_version: Literal["1.0"] = "1.0"
     job_id: str
@@ -102,7 +105,7 @@ class HumanReviewResolution(ContractModel):
     job_id: str
     run_id: str
     project_id: str
-    resolution: Literal["requeue_after_review"] = "requeue_after_review"
+    resolution: ReviewResolutionKind = "requeue_after_review"
     reviewer_note: str = Field(min_length=1)
     initial_disposition: ReviewDisposition
     initial_reasons: list[str] = Field(default_factory=list)
@@ -110,6 +113,25 @@ class HumanReviewResolution(ContractModel):
     resolved_bundle_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     content_changed: bool | None = None
     resolved_at: datetime
+
+    @model_validator(mode="after")
+    def resolution_matches_initial_disposition(self) -> HumanReviewResolution:
+        if (
+            self.resolution == "requeue_after_review"
+            and self.initial_disposition is ReviewDisposition.APPROVED
+        ):
+            raise ValueError(
+                "requeue_after_review requires an initial review_required or rejected "
+                "disposition"
+            )
+        if (
+            self.resolution == "metadata_correction"
+            and self.initial_disposition is not ReviewDisposition.APPROVED
+        ):
+            raise ValueError(
+                "metadata_correction requires an initial approved disposition"
+            )
+        return self
 
 
 class AnalysisProcessingSummary(ContractModel):

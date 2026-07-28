@@ -63,7 +63,8 @@ Analysis Job Manifest
 Codex / ChatGPT scheduled research
     ↓
 project-analysis.json + project-brief.md
-+ evidence.json + agent-run.json
++ evidence.json + source-snapshots.json
++ source-snapshots/* + agent-run.json
     ↓
 schema / evidence / taxonomy / quality gates
     ↓
@@ -96,10 +97,16 @@ data/analysis-artifacts/{project_id}/{analysis_version}/
 ├── project-analysis.json
 ├── project-brief.md
 ├── evidence.json
+├── source-snapshots.json
+├── source-snapshots/
+│   └── {bounded-source-text}
 └── agent-run.json
 ```
 
 当前代码契约在 `apps/pipeline/src/cid_insights/contracts/analysis.py`，生成的公开 Schema 在 `packages/contracts/schema/`。
+Analysis Job 1.1 要求 Evidence 1.1：每条 Evidence 绑定带 URL、捕获时间、内容路径、
+SHA-256、字节数和截断标记的有界来源快照。程序校验摘录可复现、快照文件边界和
+Agent Run 时间范围；历史 1.0 资产只通过显式兼容路径读取。
 
 ### 关键契约增强
 
@@ -306,7 +313,7 @@ Methodology
 - 新工程目录；
 - Pydantic 分析契约与 JSON Schema；
 - 固定 revision 的四板面来源快照、解析、稳定身份和增量变化检测；
-- 增量 Analysis Job、分析 Bundle 关系与证据校验；
+- 增量 Analysis Job、分析 Bundle 关系、Evidence 1.1 来源快照与摘录复现校验；
 - approved、review、rejected、pending 四路分流；
 - 每日运行状态机、可重试发布和来源基线推进；
 - Agent Prompt 与运行手册；
@@ -315,12 +322,11 @@ Methodology
 - 带校验和的不可变 serving bundle；
 - Vue 真实数据页面、ECharts 图表、组合筛选、分页与 URL 状态；
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
-- 首个固定官方证据版本的 OpenTypeless 真实分析。
+- 42 个固定官方证据版本的真实分析，以及首个来源快照完整闭环。
 
 后续实现：
 
-- Scheduled task 的正式启用与实际研究；
 - taxonomy 词表完整治理；
 - DuckDB / Parquet 持久分析表与跨版本查询；
-- 批量历史分析、网页快照缓存和二次语义校验；
+- 批量历史分析、历史 Evidence 1.0 快照迁移和二次语义校验；
 - 生产部署、报告和人工复核界面。

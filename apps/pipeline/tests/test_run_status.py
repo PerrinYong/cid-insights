@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
 from cid_insights.contracts.files import ANALYSIS_BUNDLE_FILENAMES
 from cid_insights.workflows.daily import DailyPhase, DailyRunState, create_daily_run_workspace
 from cid_insights.workflows.run_status import RunRecoveryAction, inspect_runs
@@ -22,9 +23,38 @@ def _write_state(
     )
 
 
-def _pending_job(run_directory: Path, job_id: str, *, output_complete: bool) -> None:
-    output_directory = run_directory / "jobs" / "pending" / job_id / "output"
+def _pending_job(
+    run_directory: Path,
+    job_id: str,
+    *,
+    output_complete: bool,
+    snapshot_required: bool = False,
+) -> None:
+    job_directory = run_directory / "jobs" / "pending" / job_id
+    output_directory = job_directory / "output"
     output_directory.mkdir(parents=True)
+    job = AnalysisJob(
+        job_id=job_id,
+        run_id=run_directory.name,
+        project_id="project-demo",
+        source_fingerprint="a" * 64,
+        reason="historical_backfill",
+        source_record=SourceRecordInput(
+            name="Demo",
+            description="Run inspection fixture",
+            developer="Example",
+            project_url="https://example.com",
+            source_board="general",
+        ),
+        research_targets=["upstream_record"],
+        evidence_snapshot_requirement="required" if snapshot_required else "optional",
+        taxonomy_version="2026.1",
+        output_directory=output_directory.as_posix(),
+    )
+    (job_directory / "analysis-job.json").write_text(
+        job.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
     if output_complete:
         for filename in ANALYSIS_BUNDLE_FILENAMES:
             (output_directory / filename).write_text("{}\n", encoding="utf-8")
@@ -94,6 +124,26 @@ def test_inspection_detects_state_drift_and_impossible_completion(tmp_path: Path
     assert report.attention_run_count == 1
     assert report.operator_attention_required
     assert not report.safe_to_start_daily_run
+
+
+def test_required_source_snapshot_is_part_of_research_completion(tmp_path: Path) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "snapshot-incomplete")
+    (run_directory / "backfill-summary.json").write_text("{}\n", encoding="utf-8")
+    _pending_job(
+        run_directory,
+        "job-without-snapshot",
+        output_complete=True,
+        snapshot_required=True,
+    )
+    _write_state(run_directory, phase=DailyPhase.PREPARED, job_counts={"pending": 1})
+
+    report = inspect_runs(runs_root=runs_root)
+    inspection = report.runs[0]
+
+    assert inspection.ready_for_validation_count == 0
+    assert inspection.incomplete_research_count == 1
+    assert inspection.recommended_action is RunRecoveryAction.RESEARCH
 
 
 def test_interrupted_processing_is_reconciled_before_manual_review(

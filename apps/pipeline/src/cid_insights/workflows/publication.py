@@ -5,7 +5,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
-from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.files import analysis_bundle_sha256, load_analysis_bundle
 from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.link_health import LinkHealthSnapshot
 from cid_insights.contracts.source import ParsedSourceSnapshot
@@ -27,14 +27,10 @@ def _write_json(path: Path, value: dict) -> None:
 
 
 def _same_analysis_bundle(source: Path, destination: Path) -> bool:
-    required_files_match = all(
-        (source / filename).read_bytes() == (destination / filename).read_bytes()
-        for filename in (
-            "project-analysis.json",
-            "project-brief.md",
-            "evidence.json",
-            "agent-run.json",
-        )
+    source_bundle_sha256 = analysis_bundle_sha256(source)
+    destination_bundle_sha256 = analysis_bundle_sha256(destination)
+    required_files_match = (
+        source_bundle_sha256 is not None and source_bundle_sha256 == destination_bundle_sha256
     )
     source_resolution = source / "review-resolution.json"
     destination_resolution = destination / "review-resolution.json"

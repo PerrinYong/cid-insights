@@ -13,10 +13,11 @@
 4. 研究任务指定的公开来源，只处理该任务对应的项目。
 5. 仅写入 Analysis Job 的 `output_directory`，默认位于
    `data/runs/{run_id}/jobs/pending/{job_id}/output/`。
-6. 为每个任务生成 `project-analysis.json`、`project-brief.md`、
-   `evidence.json` 和 `agent-run.json`。
+6. 为每个任务生成 `project-analysis.json`、`project-brief.md`、Evidence 1.1
+   `evidence.json`、`source-snapshots.json`、其引用的有界 UTF-8 来源文本和
+   `agent-run.json`。
 7. 对每个输出目录运行：
-   `python -m cid_insights validate-bundle --directory <output-directory>`。
+   `python -m cid_insights validate-bundle --directory <output-directory> --job <analysis-job.json>`。
 8. 不移动任务、不批准自己的结果。确定性程序随后运行 `process-run`，负责证据、
    taxonomy 和质量检查，并分流到 completed、review queue 或 failed。
 9. 不修改 taxonomy、canonical、metrics、publications、serving、前端或历史分析。

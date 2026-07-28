@@ -10,7 +10,11 @@ from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
 )
-from cid_insights.quality import check_analysis_content_consistency, load_quality_policy
+from cid_insights.quality import (
+    check_analysis_content_consistency,
+    load_analysis_job,
+    load_quality_policy,
+)
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.daily import (
     bootstrap_source_baseline,
@@ -146,6 +150,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Validate one Agent analysis output bundle",
     )
     validate.add_argument("--directory", type=Path, required=True)
+    validate.add_argument(
+        "--job",
+        type=Path,
+        help="Also verify the bundle against its Analysis Job requirements",
+    )
 
     process = subparsers.add_parser(
         "process-run",
@@ -359,6 +368,36 @@ def main() -> None:
             ]
             if content_issues:
                 raise ValueError("\n".join(content_issues))
+            if args.job is not None:
+                job = load_analysis_job(args.job)
+                job_issues = []
+                if bundle.analysis.project_id != job.project_id:
+                    job_issues.append("bundle project_id differs from the Analysis Job")
+                if bundle.run.job_id != job.job_id:
+                    job_issues.append("Agent Run job_id differs from the Analysis Job")
+                if bundle.run.source_fingerprint != job.source_fingerprint:
+                    job_issues.append("Agent Run source fingerprint differs from the Analysis Job")
+                if bundle.run.prompt_version != job.prompt_version:
+                    job_issues.append("Agent Run Prompt version differs from the Analysis Job")
+                if bundle.run.analysis_schema_version != job.required_schema.removeprefix(
+                    "project-analysis-"
+                ):
+                    job_issues.append("Agent Run analysis schema differs from the Analysis Job")
+                if bundle.run.taxonomy_version != job.taxonomy_version:
+                    job_issues.append("Agent Run taxonomy version differs from the Analysis Job")
+                if job.evidence_snapshot_requirement == "required" and (
+                    bundle.source_snapshots is None
+                    or bundle.evidence.schema_version != "1.1"
+                    or any(
+                        evidence.source_snapshot_id is None for evidence in bundle.evidence.evidence
+                    )
+                ):
+                    job_issues.append(
+                        "Analysis Job requires Evidence 1.1 and source snapshots "
+                        "for every evidence item"
+                    )
+                if job_issues:
+                    raise ValueError("\n".join(job_issues))
         except (ValidationError, ValueError, FileNotFoundError) as error:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error

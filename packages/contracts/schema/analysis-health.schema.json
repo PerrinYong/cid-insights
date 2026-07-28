@@ -158,7 +158,8 @@
             "not_reviewed",
             "reviewed_corrected",
             "reviewed_unchanged",
-            "reviewed_unknown"
+            "reviewed_unknown",
+            "metadata_corrected"
           ],
           "title": "Review Status",
           "type": "string"

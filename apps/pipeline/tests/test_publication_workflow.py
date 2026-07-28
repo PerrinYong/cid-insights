@@ -106,6 +106,10 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
                 source_record_input(parsed_snapshot.records[0])
             )
         _write_json(artifact_path, artifact)
+    source_snapshots_path = validated_directory / "source-snapshots.json"
+    source_snapshots = json.loads(source_snapshots_path.read_text(encoding="utf-8"))
+    source_snapshots["project_id"] = "project-deadbeef"
+    _write_json(source_snapshots_path, source_snapshots)
     _write_json(
         validated_directory / "review-resolution.json",
         {
@@ -161,6 +165,13 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         / "project-deadbeef"
         / "analysis-project-deadbeef-20260729"
         / "review-resolution.json"
+    ).is_file()
+    assert (
+        analysis_root
+        / "project-deadbeef"
+        / "analysis-project-deadbeef-20260729"
+        / "source-snapshots"
+        / "source-example-home.md"
     ).is_file()
     assert (
         baseline_path.read_bytes() == (run_directory / "parsed/source-snapshot.json").read_bytes()

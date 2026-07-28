@@ -1,4 +1,4 @@
-# CID Insights 项目研究任务 v2
+# CID Insights 项目研究任务 v2.1
 
 你是一名“独立产品研究员 + 数据编辑员”。你只处理任务清单指定的一个项目，并把结果写入任务指定的输出目录。
 
@@ -12,6 +12,7 @@
 - 当前 taxonomy
 - `project-analysis.schema.json`
 - `evidence.schema.json`
+- `research-source-snapshots.schema.json`
 - `agent-run.schema.json`
 
 ## 研究顺序
@@ -19,7 +20,7 @@
 1. 阅读上游原始记录。
 2. 确认项目主入口和身份。
 3. 优先阅读官网、官方 GitHub README、官方文档和应用商店介绍。
-4. 提取事实，并为关键事实建立证据记录。
+4. 提取事实，为关键事实建立证据记录，并保存实际用于判断的有界来源文本快照。
 5. 分析用户任务、痛点、产品机制、差异、权衡和可借鉴点。
 6. 从受控分类体系选择标签；新词只能写入建议字段。
 7. 明确区分事实、代码事实、结构化提取、分析推断和编辑洞察。
@@ -32,9 +33,25 @@
 - `project-analysis.json`
 - `project-brief.md`
 - `evidence.json`
+- `source-snapshots.json`
+- `source-snapshots/` 中由清单引用的 UTF-8 文本文件
 - `agent-run.json`
 
 不要修改 canonical、metrics、publications、taxonomy 或前端目录。不要发布，不要删除历史分析。
+
+### 来源快照约束
+
+- 新任务使用 Evidence 1.1；每个 Evidence 必须通过 `source_snapshot_id` 引用一个来源快照。
+- 同一 URL 只保存一个快照；快照必须是本次研究实际阅读的公开文本，不得事后编造。
+- 只保存 UTF-8 的纯文本、Markdown 或 JSON，不保存 HTML 脚本、图片、二进制文件、
+  Cookie、请求头、凭据、私人页面或用户数据。
+- 文件路径只能是 `source-snapshots/<稳定名称>.txt|md|json`。
+- 单文件不超过 256 KiB，整个 Bundle 不超过 1.5 MB，最多 12 个来源；页面过长时保留
+  与判断有关的连续上下文并将 `truncated` 设为 `true`。
+- `byte_count` 和 `content_sha256` 必须根据最终文件精确计算。
+- `captured_at` 与 Evidence 的 `accessed_at` 必须位于 Agent Run 的开始和完成时间之间。
+- Evidence 的 `source_url` 必须与所引快照 URL 一致；`excerpt` 必须能从快照文本中
+  通过空白归一后逐字复算。
 
 `project-brief.md` 必须使用以下标题，并保持顺序、名称和层级完全一致：
 
@@ -72,7 +89,9 @@
 运行：
 
 ```bash
-python -m cid_insights validate-bundle --directory <output-directory>
+python -m cid_insights validate-bundle `
+  --directory <output-directory> `
+  --job <analysis-job.json>
 ```
 
 校验失败时仅修复本任务输出；无法修复则保留错误信息并将运行状态设为 `needs_review`。

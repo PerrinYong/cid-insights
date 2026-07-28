@@ -263,13 +263,16 @@
     "AnalysisReviewAudit": {
       "additionalProperties": false,
       "properties": {
-        "initial_disposition": {
+        "resolution": {
           "enum": [
-            "review_required",
-            "rejected"
+            "requeue_after_review",
+            "metadata_correction"
           ],
-          "title": "Initial Disposition",
+          "title": "Resolution",
           "type": "string"
+        },
+        "initial_disposition": {
+          "$ref": "#/$defs/ReviewDisposition"
         },
         "resolved_at": {
           "format": "date-time",
@@ -290,6 +293,7 @@
         }
       },
       "required": [
+        "resolution",
         "initial_disposition",
         "resolved_at"
       ],
@@ -634,10 +638,10 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "const": "1.0",
-          "default": "1.0",
+          "default": "1.1",
           "enum": [
-            "1.0"
+            "1.0",
+            "1.1"
           ],
           "title": "Schema Version",
           "type": "string"
@@ -690,6 +694,19 @@
           "minLength": 1,
           "title": "Source Url",
           "type": "string"
+        },
+        "source_snapshot_id": {
+          "anyOf": [
+            {
+              "pattern": "^source-[a-zA-Z0-9._-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Snapshot Id"
         },
         "accessed_at": {
           "format": "date-time",
@@ -993,6 +1010,15 @@
         "unknown"
       ],
       "title": "ProjectStatus",
+      "type": "string"
+    },
+    "ReviewDisposition": {
+      "enum": [
+        "approved",
+        "review_required",
+        "rejected"
+      ],
+      "title": "ReviewDisposition",
       "type": "string"
     },
     "ServingMeta": {

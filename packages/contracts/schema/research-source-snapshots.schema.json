@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "ResearchSourceSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "snapshot_id": {
+          "pattern": "^source-[a-zA-Z0-9._-]+$",
+          "title": "Snapshot Id",
+          "type": "string"
+        },
+        "source_url": {
+          "format": "uri",
+          "maxLength": 2083,
+          "minLength": 1,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "content_path": {
+          "pattern": "^source-snapshots/[a-zA-Z0-9._-]+\\.(txt|md|json)$",
+          "title": "Content Path",
+          "type": "string"
+        },
+        "content_format": {
+          "enum": [
+            "plain_text",
+            "markdown",
+            "json"
+          ],
+          "title": "Content Format",
+          "type": "string"
+        },
+        "content_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Content Sha256",
+          "type": "string"
+        },
+        "byte_count": {
+          "maximum": 262144,
+          "minimum": 1,
+          "title": "Byte Count",
+          "type": "integer"
+        },
+        "truncated": {
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "snapshot_id",
+        "source_url",
+        "captured_at",
+        "content_path",
+        "content_format",
+        "content_sha256",
+        "byte_count",
+        "truncated"
+      ],
+      "title": "ResearchSourceSnapshot",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "enum": [
+        "1.0"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "project_id": {
+      "pattern": "^project-[a-zA-Z0-9._-]+$",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "snapshots": {
+      "items": {
+        "$ref": "#/$defs/ResearchSourceSnapshot"
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Snapshots",
+      "type": "array"
+    }
+  },
+  "required": [
+    "project_id",
+    "snapshots"
+  ],
+  "title": "ResearchSourceSnapshotCollection",
+  "type": "object"
+}

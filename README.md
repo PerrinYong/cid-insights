@@ -149,7 +149,7 @@ python -m cid_insights prepare-backfill `
 当前已经完成首个真实纵向闭环，但尚未接入：
 
 - 大规模历史项目研究；
-- 完整 taxonomy、图形化人工复核界面和来源网页缓存；
+- 完整 taxonomy、图形化人工复核界面和历史分析的来源网页快照迁移；
 - DuckDB / Parquet 持久分析表和大规模历史查询；
 - 周报、月报、专题、分享、SEO 和生产托管。
 
@@ -164,7 +164,7 @@ python -m cid_insights prepare-backfill `
 3 条因没有可用主链接而作为
 明确质量错误保留。相同 revision 再运行时产生 0 个变化和 0 个 Agent 任务。
 
-仓库包含 41 个真实、固定证据版本的项目分析资产，包括 OpenTypeless、Waggle、
+仓库包含 42 个真实、固定证据版本的项目分析资产，包括 OpenTypeless、Waggle、
 PilotDeck、CrewBee、intro3d、氛寸、薪跳、独立星选、Chrome Renamer、OptPulse、
 摸鱼解压玩具、str-emoji-hash、Vibe Roaster、AISeedance25、FluxDown 和 Scribix。
 第四批又加入 Site Guard、OpenFiles、算了么、FileTags 与 CelebrateYou。
@@ -176,18 +176,20 @@ cocodot LLM 降智检测。
 第八批加入 agent-xiaohongshu-workbench、shex、Invoice-Downloader、Fin-Agent 与
 moyu-fish；其中 Fin-Agent 因涉及金融决策场景和 taxonomy 建议连续经过内容边界与
 分类治理复核，复核前后 Bundle 指纹与修正结果随正式分析长期保存。
+Evidence 1.1 首个真实资产加入 AI故事书生成器；其上游记录与官网研究文本以有界、
+带 SHA-256 的来源快照随 Bundle 保存，证据摘录必须能在对应快照中复现。
 它们已经通过 Schema、项目身份、证据引用、来源访问、受控 taxonomy 和质量阈值
 检查；这些资产用于验证日常与有界回填闭环，不代表全量历史项目已经完成 Agent
 分析。
 
 当前前端读取真实、版本化的上游项目索引与确定性指标；只有通过审核的分析才显示
 项目级洞察。分析覆盖率目前仍很低，页面会明确呈现“待分析”状态，不把上游简介
-包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前 41 个审核分析
+包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前 42 个审核分析
 使用户 × 任务图谱首次有 2 个单元格达到 n≥5，另外 44 个低样本单元格继续抑制。
 
-报告页已发布首份“近期完成审核的项目观察”：它从 41 个 approved 分析中确定性选择
+报告页已发布首份“近期完成审核的项目观察”：它从 42 个 approved 分析中确定性选择
 最近 12 个，汇总 49 条声明、100% 声明证据覆盖率、主领域和 AI 角色构成，并提供
-项目详情下钻。方法页同时展示正式分析数、记录中位耗时、来源数、109 条证据记录、
+项目详情下钻。方法页同时展示正式分析数、记录中位耗时、来源数、114 条证据记录、
 模型与 Prompt 分布、人工复核率、复核修正率，以及逐运行 token / 费用遥测覆盖率。
 当前宿主没有提供逐项目
 token 与费用，因此覆盖率诚实显示为 0%，不通过模型定价猜测。该报告只描述当前审核

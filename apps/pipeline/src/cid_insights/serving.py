@@ -50,7 +50,7 @@ from cid_insights.identity_review import (
 from cid_insights.link_health import link_health_snapshot_matches_source
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "2.2"
+SERVING_GENERATOR_VERSION = "2.4"
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -209,6 +209,7 @@ def build_canonical_dataset(
                 analysis_run=(analysis_bundle.run if analysis_bundle is not None else None),
                 review_audit=(
                     AnalysisReviewAudit(
+                        resolution=analysis_bundle.review_resolution.resolution,
                         initial_disposition=(
                             analysis_bundle.review_resolution.initial_disposition.value
                         ),
@@ -555,12 +556,14 @@ def _usage_status(agent_run: AgentRun) -> UsageStatus:
     return "reported"
 
 
-def _review_status(project: CanonicalProject) -> ReviewStatus:
-    if project.review_audit is None:
+def _review_status(review_audit: AnalysisReviewAudit | None) -> ReviewStatus:
+    if review_audit is None:
         return "not_reviewed"
-    if project.review_audit.content_changed is True:
+    if review_audit.resolution == "metadata_correction":
+        return "metadata_corrected"
+    if review_audit.content_changed is True:
         return "reviewed_corrected"
-    if project.review_audit.content_changed is False:
+    if review_audit.content_changed is False:
         return "reviewed_unchanged"
     return "reviewed_unknown"
 
@@ -599,7 +602,7 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
             total_tokens=project.analysis_run.usage.total_tokens,
             cost_usd=project.analysis_run.usage.cost_usd,
             usage_status=_usage_status(project.analysis_run),
-            review_status=_review_status(project),
+            review_status=_review_status(project.review_audit),
         )
         for project in analyzed_projects
     ]
@@ -609,7 +612,11 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
     source_counts = [record.source_count for record in run_records]
     evidence_counts = [record.evidence_count for record in run_records]
     usage_covered_count = sum(record.usage_status != "unavailable" for record in run_records)
-    reviewed_count = sum(record.review_status != "not_reviewed" for record in run_records)
+    reviewed_count = sum(
+        record.review_status
+        in {"reviewed_corrected", "reviewed_unchanged", "reviewed_unknown"}
+        for record in run_records
+    )
     comparable_review_count = sum(
         record.review_status in {"reviewed_corrected", "reviewed_unchanged"}
         for record in run_records

@@ -1,8 +1,16 @@
+import json
+import shutil
 from pathlib import Path
 
 import pytest
-from cid_insights.contracts.analysis import AgentRun, AgentUsage, AnalysisBundle, Claim
-from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.analysis import (
+    AgentRun,
+    AgentUsage,
+    AnalysisBundle,
+    Claim,
+    ResearchSourceSnapshot,
+)
+from cid_insights.contracts.files import analysis_bundle_sha256, load_analysis_bundle
 from pydantic import ValidationError
 
 FIXTURE = Path("tests/fixtures/analysis-bundle")
@@ -14,6 +22,9 @@ def test_fixture_bundle_is_valid() -> None:
     assert bundle.analysis.project_id == "project-demo"
     assert bundle.analysis.quality.evidence_coverage == 1
     assert len(bundle.evidence.evidence) == 2
+    assert bundle.source_snapshots is not None
+    assert len(bundle.source_snapshots.snapshots) == 2
+    assert analysis_bundle_sha256(FIXTURE) is not None
 
 
 def test_fact_claim_requires_evidence() -> None:
@@ -77,3 +88,43 @@ def test_agent_usage_does_not_invent_unavailable_measurements() -> None:
 
     assert usage.total_tokens == 1200
     assert usage.cost_usd == 0.08
+
+
+def test_source_snapshot_path_cannot_escape_analysis_bundle() -> None:
+    with pytest.raises(ValidationError):
+        ResearchSourceSnapshot(
+            snapshot_id="source-escape",
+            source_url="https://example.com",
+            captured_at="2026-07-29T00:20:00Z",
+            content_path="../credentials.txt",
+            content_format="plain_text",
+            content_sha256="a" * 64,
+            byte_count=1,
+            truncated=False,
+        )
+
+
+def test_source_snapshot_content_is_covered_by_hash(tmp_path: Path) -> None:
+    bundle_directory = tmp_path / "analysis-bundle"
+    shutil.copytree(FIXTURE, bundle_directory)
+    snapshot_path = bundle_directory / "source-snapshots" / "source-example-repository.txt"
+    snapshot_path.write_text("tampered snapshot\n", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="byte_count|content_sha256"):
+        load_analysis_bundle(bundle_directory)
+    assert analysis_bundle_sha256(bundle_directory) is None
+
+
+def test_evidence_snapshot_reference_must_resolve(tmp_path: Path) -> None:
+    bundle_directory = tmp_path / "analysis-bundle"
+    shutil.copytree(FIXTURE, bundle_directory)
+    evidence_path = bundle_directory / "evidence.json"
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    evidence["evidence"][0]["source_snapshot_id"] = "source-missing"
+    evidence_path.write_text(
+        json.dumps(evidence, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError, match="unresolved source snapshot"):
+        load_analysis_bundle(bundle_directory)

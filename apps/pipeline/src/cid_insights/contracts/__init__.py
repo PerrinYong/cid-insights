@@ -4,15 +4,8 @@ from cid_insights.contracts.analysis import (
     AnalysisJob,
     EvidenceCollection,
     ProjectAnalysis,
+    ResearchSourceSnapshotCollection,
 )
-
-__all__ = [
-    "AgentRun",
-    "AnalysisBundle",
-    "AnalysisJob",
-    "EvidenceCollection",
-    "ProjectAnalysis",
-]
 from cid_insights.contracts.source import (
     ChangeSet,
     ParsedSourceSnapshot,
@@ -21,8 +14,14 @@ from cid_insights.contracts.source import (
 )
 
 __all__ = [
+    "AgentRun",
+    "AnalysisBundle",
+    "AnalysisJob",
     "ChangeSet",
+    "EvidenceCollection",
     "ParsedSourceSnapshot",
+    "ProjectAnalysis",
+    "ResearchSourceSnapshotCollection",
     "SourceManifest",
     "UpstreamSnapshot",
 ]

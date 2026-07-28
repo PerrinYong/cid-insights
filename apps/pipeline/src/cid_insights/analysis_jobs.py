@@ -72,6 +72,7 @@ def create_analysis_job_for_record(
     job_id = f"{run_id}-{record.project_id}-{reason}"
     job_source_record = source_record_input(record)
     return AnalysisJob(
+        schema_version="1.1",
         job_id=job_id,
         run_id=run_id,
         project_id=record.project_id,
@@ -79,6 +80,8 @@ def create_analysis_job_for_record(
         reason=reason,
         source_record=job_source_record,
         research_targets=_research_targets(record),
+        prompt_version="project-research-2.1",
+        evidence_snapshot_requirement="required",
         taxonomy_version=taxonomy_version,
         output_directory=(run_directory / "jobs" / "pending" / job_id / "output").as_posix(),
     )

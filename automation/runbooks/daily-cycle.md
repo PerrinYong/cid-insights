@@ -139,6 +139,11 @@ data/runs/{run_id}/
 运行数据默认不进入 Git。`publish-run` 将通过审核的项目分析以不可变版本晋级到
 `data/analysis-artifacts/`；同一 analysis ID 内容冲突时拒绝覆盖。
 
+新建 Analysis Job 使用契约 1.1 和 Prompt 2.1，并要求 Evidence 1.1 来源快照。
+Agent 输出中的 `source-snapshots.json` 与其引用的有界 UTF-8 文本会参与 Bundle
+SHA-256、自动校验、人工复核指纹和不可变晋级。缺失快照的任务保持“研究未完成”，
+不会被误判为可校验；旧 Analysis Job 1.0 资产继续按显式兼容模式读取。
+
 ## 6. 人工复核
 
 优先处理：

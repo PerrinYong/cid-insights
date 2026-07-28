@@ -67,6 +67,55 @@ def _controlled_values(
     return not unknown_values, unknown_values
 
 
+def _normalize_source_text(value: str) -> str:
+    return " ".join(value.split()).casefold()
+
+
+def _source_snapshot_content_checks(bundle: AnalysisBundle) -> list[QualityCheck]:
+    if bundle.source_snapshots is None:
+        return []
+
+    snapshots_by_id = {
+        snapshot.snapshot_id: snapshot for snapshot in bundle.source_snapshots.snapshots
+    }
+    referenced_snapshot_ids = {
+        evidence.source_snapshot_id
+        for evidence in bundle.evidence.evidence
+        if evidence.source_snapshot_id is not None
+    }
+    checks = [
+        _check(
+            "source_snapshots_are_referenced",
+            set(snapshots_by_id) == referenced_snapshot_ids,
+            "Every research source snapshot is referenced by evidence.",
+            "Research source snapshots and evidence references differ.",
+        )
+    ]
+    if bundle.brief_path is None:
+        return checks
+
+    excerpts_match = True
+    for evidence in bundle.evidence.evidence:
+        if evidence.source_snapshot_id is None:
+            continue
+        snapshot = snapshots_by_id[evidence.source_snapshot_id]
+        snapshot_text = (bundle.brief_path.parent / snapshot.content_path).read_text(
+            encoding="utf-8"
+        )
+        if _normalize_source_text(evidence.excerpt) not in _normalize_source_text(snapshot_text):
+            excerpts_match = False
+            break
+    checks.append(
+        _check(
+            "evidence_excerpts_match_source_snapshots",
+            excerpts_match,
+            "Every evidence excerpt can be reproduced from its source snapshot.",
+            "At least one evidence excerpt is absent from its referenced source snapshot.",
+        )
+    )
+    return checks
+
+
 def check_analysis_content_consistency(bundle: AnalysisBundle) -> list[QualityCheck]:
     checks: list[QualityCheck] = []
     project_brief = (
@@ -129,6 +178,18 @@ def check_analysis_content_consistency(bundle: AnalysisBundle) -> list[QualityCh
             ),
         )
     )
+    checks.append(
+        _check(
+            "evidence_access_times_within_agent_run",
+            all(
+                bundle.run.started_at <= evidence.accessed_at <= bundle.run.completed_at
+                for evidence in bundle.evidence.evidence
+            ),
+            "Every evidence access time falls within the Agent run.",
+            "At least one evidence access time falls outside the Agent run.",
+        )
+    )
+    checks.extend(_source_snapshot_content_checks(bundle))
     return checks
 
 
@@ -170,9 +231,30 @@ def review_analysis_bundle(
             "contract_versions_match_job",
             bundle.run.analysis_schema_version == "2.0"
             and bundle.run.taxonomy_version == job.taxonomy_version
+            and bundle.run.prompt_version == job.prompt_version
             and job.taxonomy_version == taxonomy.version,
-            "Analysis and taxonomy versions match the job.",
-            "Analysis or taxonomy version differs from the job.",
+            "Analysis, Prompt, and taxonomy versions match the job.",
+            "Analysis, Prompt, or taxonomy version differs from the job.",
+        )
+    )
+    snapshots_required = job.evidence_snapshot_requirement == "required"
+    all_evidence_has_snapshot = all(
+        evidence.source_snapshot_id is not None for evidence in bundle.evidence.evidence
+    )
+    checks.append(
+        _check(
+            "required_source_snapshots_present",
+            not snapshots_required
+            or (
+                bundle.source_snapshots is not None
+                and bundle.evidence.schema_version == "1.1"
+                and all_evidence_has_snapshot
+            ),
+            "Required research source snapshots cover every evidence item.",
+            (
+                "Analysis Job requires Evidence 1.1 and a source snapshot reference "
+                "for every evidence item."
+            ),
         )
     )
     referenced_evidence_ids = {

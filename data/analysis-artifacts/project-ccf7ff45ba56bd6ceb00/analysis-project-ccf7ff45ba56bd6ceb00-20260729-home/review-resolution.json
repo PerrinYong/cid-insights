@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-04-project-ccf7ff45ba56bd6ceb00-historical_backfill",
+  "run_id": "backfill-2026-07-29-04",
+  "project_id": "project-ccf7ff45ba56bd6ceb00",
+  "resolution": "metadata_correction",
+  "reviewer_note": "质量规则升级复核：证据访问时间为 21:02 UTC，原完成时间早 1 分 55 秒；将完成时间修正为覆盖实际证据访问的 21:02:05 UTC，不修改项目分析内容。",
+  "initial_disposition": "approved",
+  "initial_reasons": [
+    "Evidence access time fell outside the previously recorded Agent run interval."
+  ],
+  "initial_bundle_sha256": "b1c9fb182a75a211bc865399b9b324a2417fcda0f39919240529a453b1de230c",
+  "resolved_bundle_sha256": "9b4f2f92550c7e1bcbcb4466cd3f6955f5dafb6bf49fe791df6ef61d62c5feb3",
+  "content_changed": true,
+  "resolved_at": "2026-07-28T23:37:11Z"
+}

@@ -34,10 +34,10 @@
       "type": "string"
     },
     "resolution": {
-      "const": "requeue_after_review",
       "default": "requeue_after_review",
       "enum": [
-        "requeue_after_review"
+        "requeue_after_review",
+        "metadata_correction"
       ],
       "title": "Resolution",
       "type": "string"

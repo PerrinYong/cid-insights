@@ -35,6 +35,7 @@ def _create_job(
     output_directory = job_directory / "output"
     output_directory.mkdir(parents=True)
     job = AnalysisJob(
+        schema_version="1.1",
         job_id=job_id,
         run_id=run_directory.name,
         project_id="project-demo",
@@ -50,6 +51,7 @@ def _create_job(
             collected_on="2026-07-29",
         ),
         research_targets=["upstream_record", "project_homepage", "github_readme"],
+        evidence_snapshot_requirement="required",
         taxonomy_version="2026.1",
         output_directory=output_directory.as_posix(),
     )
@@ -58,8 +60,11 @@ def _create_job(
         encoding="utf-8",
     )
     if with_output:
-        for source_path in ANALYSIS_BUNDLE_FIXTURE.iterdir():
-            shutil.copy2(source_path, output_directory / source_path.name)
+        shutil.copytree(
+            ANALYSIS_BUNDLE_FIXTURE,
+            output_directory,
+            dirs_exist_ok=True,
+        )
         agent_run_path = output_directory / "agent-run.json"
         agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
         agent_run["job_id"] = job_id
@@ -345,6 +350,91 @@ def test_reported_evidence_coverage_is_independently_recalculated(
     )
 
 
+def test_evidence_excerpt_must_be_reproducible_from_source_snapshot(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "snapshot-excerpt-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="snapshot-excerpt-check",
+    )
+    evidence_path = output_directory / "evidence.json"
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    evidence["evidence"][0]["excerpt"] = "This text is absent from the captured source."
+    evidence_path.write_text(
+        json.dumps(evidence, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(
+            run_directory / "jobs/pending/snapshot-excerpt-check/analysis-job.json"
+        ),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    assert any(
+        check.check_id == "evidence_excerpts_match_source_snapshots"
+        and check.status.value == "failed"
+        for check in decision.checks
+    )
+
+
+def test_evidence_access_time_must_fall_within_agent_run(tmp_path: Path) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "evidence-time-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="evidence-time-check",
+    )
+    evidence_path = output_directory / "evidence.json"
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    evidence["evidence"][0]["accessed_at"] = "2026-07-29T00:31:00Z"
+    evidence_path.write_text(
+        json.dumps(evidence, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(run_directory / "jobs/pending/evidence-time-check/analysis-job.json"),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    assert any(
+        check.check_id == "evidence_access_times_within_agent_run"
+        and check.status.value == "failed"
+        for check in decision.checks
+    )
+
+
+def test_required_source_snapshot_manifest_keeps_research_incomplete(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "snapshot-required-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="snapshot-required-check",
+    )
+    (output_directory / "source-snapshots.json").unlink()
+
+    summary_path = process_analysis_outputs(
+        run_directory=run_directory,
+        quality_policy_path=QUALITY_POLICY,
+        taxonomy_path=TAXONOMY,
+    )
+    summary = AnalysisProcessingSummary.model_validate_json(
+        summary_path.read_text(encoding="utf-8")
+    )
+
+    assert summary.pending_count == 1
+    assert summary.approved_count == 0
+
+
 def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
     policy = load_quality_policy(QUALITY_POLICY)
     taxonomy = load_taxonomy(TAXONOMY)
@@ -356,6 +446,7 @@ def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
     for artifact_directory in artifact_directories:
         bundle = load_analysis_bundle(artifact_directory)
         job = AnalysisJob(
+            schema_version=("1.1" if bundle.source_snapshots is not None else "1.0"),
             job_id=bundle.run.job_id,
             run_id="content-regression",
             project_id=bundle.analysis.project_id,
@@ -370,7 +461,11 @@ def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
                 source_board="general",
             ),
             research_targets=["upstream_record"],
+            prompt_version=bundle.run.prompt_version,
             taxonomy_version=bundle.run.taxonomy_version,
+            evidence_snapshot_requirement=(
+                "required" if bundle.source_snapshots is not None else "optional"
+            ),
             output_directory=artifact_directory.as_posix(),
         )
 

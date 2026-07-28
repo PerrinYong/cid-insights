@@ -56,7 +56,8 @@
 
 1. 只研究该任务指定项目，优先阅读上游原文、官网、官方 GitHub README 和官方文档。
 2. 按 `config/prompts/project-research-v2.md` 生成：
-   `project-analysis.json`、`project-brief.md`、`evidence.json`、`agent-run.json`。
+   `project-analysis.json`、`project-brief.md`、`evidence.json`、
+   `source-snapshots.json`、受清单约束的 `source-snapshots/` 文本和 `agent-run.json`。
 3. 只写入 Analysis Job 的 `output_directory`。
 4. `agent-run.json.source_fingerprint` 必须逐字复制 Analysis Job 中的值。
 5. 每项事实绑定实际访问的证据；推断和未知信息明确标记。
@@ -66,7 +67,9 @@
 8. 运行：
 
    ```powershell
-   python -m cid_insights validate-bundle --directory <output_directory>
+   python -m cid_insights validate-bundle `
+     --directory <output_directory> `
+     --job <job_directory>/analysis-job.json
    ```
 
 7. 一个项目失败不得删除其他项目产物，也不得编造内容补齐。

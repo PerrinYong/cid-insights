@@ -9,6 +9,7 @@ from cid_insights.contracts.analysis import AgentRun, EvidenceCollection, Projec
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.link_health import LinkHealthEventKind, LinkHealthStatus
 from cid_insights.contracts.metrics import SimilarProject
+from cid_insights.contracts.review import ReviewDisposition, ReviewResolutionKind
 from cid_insights.contracts.source import ProjectStatus, SourceRecord
 
 UsageStatus = Literal["reported", "estimated", "partial", "unavailable"]
@@ -17,11 +18,13 @@ ReviewStatus = Literal[
     "reviewed_corrected",
     "reviewed_unchanged",
     "reviewed_unknown",
+    "metadata_corrected",
 ]
 
 
 class AnalysisReviewAudit(ContractModel):
-    initial_disposition: Literal["review_required", "rejected"]
+    resolution: ReviewResolutionKind
+    initial_disposition: ReviewDisposition
     resolved_at: datetime
     content_changed: bool | None = None
 

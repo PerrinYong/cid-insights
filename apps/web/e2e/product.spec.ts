@@ -105,10 +105,13 @@ test('project search reveals descriptive usage-context matches', async ({ page }
   await page.goto('/projects?q=生日礼物')
 
   await expect(page.getByRole('searchbox', { name: '搜索项目' })).toHaveValue('生日礼物')
-  await expect(page.locator('.explorer__summary')).toContainText('找到 1 个项目')
-  await expect(page.locator('tbody tr')).toHaveCount(1)
-  await expect(page.locator('tbody tr')).toContainText('CelebrateYou')
-  await expect(page.locator('tbody tr')).toContainText('场景：为伴侣、父母、孩子或朋友制作生日礼物')
+  await expect(page.locator('.explorer__summary')).toContainText('找到 2 个项目')
+  await expect(page.locator('tbody tr')).toHaveCount(2)
+  const celebrateYouRow = page.getByRole('row', { name: /CelebrateYou/ })
+  await expect(celebrateYouRow).toContainText('CelebrateYou')
+  await expect(celebrateYouRow).toContainText(
+    '场景：为伴侣、父母、孩子或朋友制作生日礼物',
+  )
 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出筛选结果 CSV' }).click()
@@ -156,14 +159,14 @@ test('landscape publishes only matrix cells that meet the sample guardrail', asy
   await expect(page.getByText(/抑制 44 个低样本单元格/)).toBeVisible()
   await expect(page.locator('.matrix-panel')).toBeVisible()
   const publishedCell = page.getByRole('link', {
-    name: '内容创作者与生成内容：5 个项目',
+    name: '内容创作者与生成内容：6 个项目',
   })
   await expect(publishedCell).toBeVisible()
   await publishedCell.click()
   await expect(page).toHaveURL(
     /user=content_creators.*jtbd=generate_content.*analysis=approved/,
   )
-  await expect(page.locator('.explorer__summary')).toContainText('找到 5 个项目')
+  await expect(page.locator('.explorer__summary')).toContainText('找到 6 个项目')
 })
 
 test('reports publish a deterministic digest of approved project analyses', async ({
@@ -188,11 +191,11 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     page.getByRole('heading', { name: 'Agent 分析生产健康' }),
   ).toBeVisible()
   await expect(page.getByText('正式分析', { exact: true }).locator('..')).toContainText(
-    '41',
+    '42',
   )
   await expect(page.getByText('声明证据覆盖率').locator('..')).toContainText('100%')
   await expect(page.getByText('记录中位耗时').locator('..')).toContainText('6 分钟')
-  await expect(page.getByText('证据记录').locator('..')).toContainText('109')
+  await expect(page.getByText('证据记录').locator('..')).toContainText('114')
   await expect(page.getByText('用量遥测覆盖率').locator('..')).toContainText('0%')
   await expect(page.getByText('人工复核率', { exact: true }).locator('..')).toContainText(
     '2.4%',

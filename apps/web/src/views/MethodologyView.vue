@@ -89,6 +89,7 @@ function formatReviewStatus(
   if (status === 'reviewed_corrected') return '已复核 · 有修正'
   if (status === 'reviewed_unchanged') return '已复核 · 无修改'
   if (status === 'reviewed_unknown') return '已复核 · 旧记录'
+  if (status === 'metadata_corrected') return '元数据已校正'
   return '自动通过'
 }
 </script>

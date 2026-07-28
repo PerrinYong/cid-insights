@@ -6,6 +6,14 @@
 
 ### Framework
 
+- 将 Analysis Job 升级为 1.1：新任务强制 Evidence 1.1 和有界研究来源快照，保留
+  Job/Evidence 1.0 历史兼容读取。
+- 增加研究来源快照清单、路径边界、单文件/总大小、SHA-256、UTF-8、URL、引用、
+  Evidence 摘录复现和 Agent Run 时间范围校验，并把快照纳入 Bundle 指纹与晋级复制。
+- 使用 AI故事书生成器完成首个来源快照真实闭环，使正式分析达到 42 个、192 条有证据
+  声明和 114 条 Evidence；更新确定性指标、图谱和浏览器回归。
+- 区分 review/rejected 后的人工复核与已批准资产元数据校正，避免后者污染人工复核率；
+  Serving 生成器升级至 2.4。
 - 将 V1.1 数据聚合、Agent 分析与结果呈现设计设为实施基线。
 - 建立 `apps/pipeline`，包含 Analysis Job、Project Analysis 2.0、Evidence、Agent Run 和 Bundle 校验。
 - 建立每日运行状态机、幂等运行目录、版本化来源、taxonomy、质量、Prompt 与日程配置。

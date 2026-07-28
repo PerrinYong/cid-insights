@@ -78,10 +78,10 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "default": "1.1",
       "enum": [
-        "1.0"
+        "1.0",
+        "1.1"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -146,6 +146,20 @@
         "project-analysis-2.0"
       ],
       "title": "Required Schema",
+      "type": "string"
+    },
+    "prompt_version": {
+      "default": "project-research-2.0",
+      "title": "Prompt Version",
+      "type": "string"
+    },
+    "evidence_snapshot_requirement": {
+      "default": "optional",
+      "enum": [
+        "optional",
+        "required"
+      ],
+      "title": "Evidence Snapshot Requirement",
       "type": "string"
     },
     "taxonomy_version": {

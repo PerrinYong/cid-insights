@@ -134,6 +134,7 @@ export interface AnalysisRunRecord {
     | 'reviewed_corrected'
     | 'reviewed_unchanged'
     | 'reviewed_unknown'
+    | 'metadata_corrected'
 }
 
 export interface AnalysisHealthPayload {

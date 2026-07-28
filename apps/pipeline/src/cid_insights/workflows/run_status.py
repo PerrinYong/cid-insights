@@ -7,8 +7,9 @@ from typing import Literal
 
 from pydantic import Field, ValidationError
 
+from cid_insights.contracts.analysis import AnalysisJob
 from cid_insights.contracts.base import ContractModel
-from cid_insights.contracts.files import ANALYSIS_BUNDLE_FILENAMES
+from cid_insights.contracts.files import analysis_output_is_complete
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 
 
@@ -85,14 +86,20 @@ def _job_directories(path: Path) -> list[Path]:
     return sorted(entry for entry in path.iterdir() if entry.is_dir())
 
 
+def _job_output_is_ready(job_directory: Path) -> bool:
+    try:
+        job = AnalysisJob.model_validate_json(
+            (job_directory / "analysis-job.json").read_text(encoding="utf-8")
+        )
+    except (ValidationError, ValueError, OSError):
+        return False
+    return analysis_output_is_complete(job_directory / "output", job)
+
+
 def _actual_job_counts(run_directory: Path) -> tuple[dict[str, int], int, int]:
     pending_jobs = _job_directories(run_directory / "jobs" / "pending")
     ready_for_validation_count = sum(
-        all(
-            (job_directory / "output" / filename).is_file()
-            for filename in ANALYSIS_BUNDLE_FILENAMES
-        )
-        for job_directory in pending_jobs
+        _job_output_is_ready(job_directory) for job_directory in pending_jobs
     )
     counts = {
         "pending": len(pending_jobs),

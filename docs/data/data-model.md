@@ -23,6 +23,7 @@ SourceSnapshot
                     ├── AnalysisJob
                     ├── AnalysisArtifact
                     ├── Evidence
+                    ├── ResearchSourceSnapshot
                     ├── AgentRun
                     ├── ReviewDecision
                     └── QualityIssue
@@ -145,8 +146,12 @@ ProcessingBatch
 - 允许研究的来源类型；
 - 输出目录；
 - Analysis Schema 与 taxonomy 版本。
+- Prompt 版本与来源快照要求。
 
 Agent 不负责扫描全库或判断什么项目发生变化。
+
+Analysis Job 1.1 默认要求 Evidence 1.1 和来源快照。1.0 只用于读取历史资产的显式
+兼容路径，新任务不得降级生成缺少快照的 Evidence。
 
 ## 9. AnalysisArtifact
 
@@ -184,15 +189,35 @@ Agent 不负责扫描全库或判断什么项目发生变化。
 | `subject_id` | string | 被支持对象 |
 | `source_url` | string | 公开来源 |
 | `accessed_at` | datetime | 访问时间 |
+| `source_snapshot_id` | string/null | 复现摘录的研究来源快照 |
 | `supports` | array | 支持的字段或断言 |
 | `excerpt` | string | 有界证据摘录 |
 | `strength` | enum | `explicit` / `strong` / `supporting` |
 
-## 11. AgentRun
+## 11. ResearchSourceSnapshot
+
+Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapshot` 不同：前者复现
+某条 Evidence，后者固定每日数据同步输入。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `source_snapshot_id` | string | Bundle 内稳定快照标识 |
+| `source_url` | string | 与 Evidence 对应的公开来源 |
+| `captured_at` | datetime | 捕获时间，必须落在 Agent Run 内 |
+| `content_path` | string | Bundle 内 `source-snapshots/` 下的安全相对路径 |
+| `content_format` | enum | `text` / `markdown` / `json` |
+| `sha256` | string | UTF-8 文件内容校验和 |
+| `byte_count` | integer | 文件字节数，单文件不超过 256 KiB |
+| `truncated` | boolean | 是否因边界限制截断 |
+
+一个 Bundle 最多保存 12 个来源快照，总量不超过 1.5 MiB。程序验证路径边界、文件
+存在、字节数、哈希、UTF-8、Evidence 引用、URL 一致性和摘录可复现性。
+
+## 12. AgentRun
 
 记录 Agent、模型、Prompt、Schema、taxonomy、时间、访问来源、状态和校验摘要。运行记录描述“如何产生”，不等于内容本身已审核。
 
-## 12. ProcessingBatch
+## 13. ProcessingBatch
 
 一次可复现的数据处理过程。
 
@@ -211,7 +236,7 @@ Agent 不负责扫描全库或判断什么项目发生变化。
 | `steps` | array | 步骤、时间和结果 |
 | `known_issues` | array | 已知问题 |
 
-## 13. ChangeSet
+## 14. ChangeSet
 
 批次之间的项目变化。
 
@@ -228,7 +253,7 @@ Agent 不负责扫描全库或判断什么项目发生变化。
 
 “removed”表示在当前来源快照中不可见，不自动等价于项目关闭。
 
-## 14. QualityIssue
+## 15. QualityIssue
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -241,7 +266,7 @@ Agent 不负责扫描全库或判断什么项目发生变化。
 | `status` | enum | `open` / `accepted` / `resolved` / `false_positive` |
 | `message` | string | 说明 |
 
-## 15. MetricSnapshot
+## 16. MetricSnapshot
 
 统计结果必须携带：
 
@@ -258,7 +283,7 @@ Agent 不负责扫描全库或判断什么项目发生变化。
 
 多标签统计中，标签数量之和可能大于项目数量，必须显式说明。
 
-## 16. InsightUnit 与 Publication
+## 17. InsightUnit 与 Publication
 
 周报、月报、专题或编辑洞察。
 
@@ -275,7 +300,7 @@ Agent 不负责扫描全库或判断什么项目发生变化。
 | `project_ids` | array | 代表项目 |
 | `status` | enum | `draft` / `review` / `published` / `archived` |
 
-## 17. 发布数据契约
+## 18. 发布数据契约
 
 前端不应直接依赖内部处理目录或中文 CSV 文件名。目标发布层至少提供：
 
@@ -294,7 +319,7 @@ methodology
 
 每次发布必须先写完整版本，再原子切换“当前版本”，避免前端读取到一半新、一半旧的数据。
 
-## 18. 版本与兼容
+## 19. 版本与兼容
 
 - 破坏字段语义或结构：提升主版本；
 - 新增可选字段：提升次版本；

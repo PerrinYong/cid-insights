@@ -49,7 +49,7 @@ class SourceRecordInput(ContractModel):
 
 
 class AnalysisJob(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.1"
     job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
@@ -76,6 +76,8 @@ class AnalysisJob(ContractModel):
         ]
     ] = Field(min_length=1)
     required_schema: Literal["project-analysis-2.0"] = "project-analysis-2.0"
+    prompt_version: str = "project-research-2.0"
+    evidence_snapshot_requirement: Literal["optional", "required"] = "optional"
     taxonomy_version: str
     output_directory: str
 
@@ -208,6 +210,10 @@ class EvidenceItem(ContractModel):
         "repository_metadata",
     ]
     source_url: HttpUrl
+    source_snapshot_id: str | None = Field(
+        default=None,
+        pattern=r"^source-[a-zA-Z0-9._-]+$",
+    )
     accessed_at: datetime
     supports: list[str] = Field(min_length=1)
     excerpt: str = Field(min_length=1, max_length=500)
@@ -215,9 +221,38 @@ class EvidenceItem(ContractModel):
 
 
 class EvidenceCollection(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.1"
     project_id: str
     evidence: list[EvidenceItem] = Field(min_length=1)
+
+
+class ResearchSourceSnapshot(ContractModel):
+    snapshot_id: str = Field(pattern=r"^source-[a-zA-Z0-9._-]+$")
+    source_url: HttpUrl
+    captured_at: datetime
+    content_path: str = Field(pattern=r"^source-snapshots/[a-zA-Z0-9._-]+\.(txt|md|json)$")
+    content_format: Literal["plain_text", "markdown", "json"]
+    content_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    byte_count: int = Field(ge=1, le=262_144)
+    truncated: bool
+
+
+class ResearchSourceSnapshotCollection(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
+    snapshots: list[ResearchSourceSnapshot] = Field(min_length=1, max_length=12)
+
+    @model_validator(mode="after")
+    def snapshot_identifiers_and_paths_are_unique(
+        self,
+    ) -> ResearchSourceSnapshotCollection:
+        snapshot_ids = [snapshot.snapshot_id for snapshot in self.snapshots]
+        if len(snapshot_ids) != len(set(snapshot_ids)):
+            raise ValueError("snapshot_id must be unique within a source snapshot manifest")
+        content_paths = [snapshot.content_path for snapshot in self.snapshots]
+        if len(content_paths) != len(set(content_paths)):
+            raise ValueError("content_path must be unique within a source snapshot manifest")
+        return self
 
 
 class ValidationSummary(ContractModel):
@@ -287,6 +322,7 @@ class AnalysisBundle(ContractModel):
     analysis: ProjectAnalysis
     evidence: EvidenceCollection
     run: AgentRun
+    source_snapshots: ResearchSourceSnapshotCollection | None = None
     review_resolution: HumanReviewResolution | None = None
     brief_path: Path | None = None
 
@@ -297,6 +333,8 @@ class AnalysisBundle(ContractModel):
             self.evidence.project_id,
             self.run.project_id,
         }
+        if self.source_snapshots is not None:
+            project_ids.add(self.source_snapshots.project_id)
         if self.review_resolution is not None:
             project_ids.add(self.review_resolution.project_id)
         if len(project_ids) != 1:
@@ -307,7 +345,10 @@ class AnalysisBundle(ContractModel):
         if not self.run.started_at <= self.analysis.analyzed_at <= self.run.completed_at:
             raise ValueError("analyzed_at must fall within the Agent run interval")
 
-        evidence_ids = {evidence_item.evidence_id for evidence_item in self.evidence.evidence}
+        evidence_ids = [evidence_item.evidence_id for evidence_item in self.evidence.evidence]
+        if len(evidence_ids) != len(set(evidence_ids)):
+            raise ValueError("evidence_id must be unique within an analysis bundle")
+        resolved_evidence_ids = set(evidence_ids)
         referenced_ids = {
             evidence_id for claim in self.analysis.claims for evidence_id in claim.evidence_ids
         }
@@ -316,7 +357,41 @@ class AnalysisBundle(ContractModel):
         for inference in self.analysis.business_and_technology.technology_inferences:
             referenced_ids.update(inference.evidence_ids)
 
-        missing = sorted(referenced_ids - evidence_ids)
+        missing = sorted(referenced_ids - resolved_evidence_ids)
         if missing:
             raise ValueError(f"unresolved evidence references: {', '.join(missing)}")
+
+        referenced_snapshot_ids = {
+            evidence_item.source_snapshot_id
+            for evidence_item in self.evidence.evidence
+            if evidence_item.source_snapshot_id is not None
+        }
+        if self.source_snapshots is None:
+            if referenced_snapshot_ids:
+                raise ValueError("evidence references source snapshots without a snapshot manifest")
+            return self
+
+        snapshot_ids = [snapshot.snapshot_id for snapshot in self.source_snapshots.snapshots]
+        if len(snapshot_ids) != len(set(snapshot_ids)):
+            raise ValueError("snapshot_id must be unique within an analysis bundle")
+        snapshots_by_id = {
+            snapshot.snapshot_id: snapshot for snapshot in self.source_snapshots.snapshots
+        }
+        unresolved_snapshot_ids = sorted(referenced_snapshot_ids - snapshots_by_id.keys())
+        if unresolved_snapshot_ids:
+            raise ValueError(
+                "unresolved source snapshot references: " + ", ".join(unresolved_snapshot_ids)
+            )
+        for evidence_item in self.evidence.evidence:
+            if evidence_item.source_snapshot_id is None:
+                continue
+            snapshot = snapshots_by_id[evidence_item.source_snapshot_id]
+            if str(snapshot.source_url).rstrip("/") != str(evidence_item.source_url).rstrip("/"):
+                raise ValueError(
+                    f"{evidence_item.evidence_id} source URL differs from its source snapshot"
+                )
+            if not self.run.started_at <= snapshot.captured_at <= self.run.completed_at:
+                raise ValueError(
+                    f"{snapshot.snapshot_id} captured_at must fall within the Agent run"
+                )
         return self

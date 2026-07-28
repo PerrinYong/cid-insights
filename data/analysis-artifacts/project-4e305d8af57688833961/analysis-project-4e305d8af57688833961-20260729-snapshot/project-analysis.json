@@ -1,0 +1,194 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-4e305d8af57688833961-20260729-snapshot",
+  "project_id": "project-4e305d8af57688833961",
+  "analyzed_at": "2026-07-28T23:40:55Z",
+  "identity": {
+    "project_name": "AI故事书生成器",
+    "developer_name": "maowei8888",
+    "primary_url": "https://storybookai.io/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望制作个性化儿童绘本的家长、教师与作者，通过 AI 生成分镜、保持跨页角色一致并输出可编辑 PDF，降低插画故事书制作门槛。",
+    "short_summary": "AI故事书生成器是一款网页端绘本制作工具。用户可以粘贴已有故事或只输入一个想法，确认逐页大纲和画风后生成带一致角色的插画页面，再逐页调整文字与画面并导出可打印 PDF 或分享链接。",
+    "why_it_matters": "它没有把价值停留在单张配图生成，而是围绕跨页角色一致、逐页规划、可编辑输出和打印交付组织完整工作流，展示了独立开发者如何把通用生成能力收敛为一个边界清晰的垂直产品。",
+    "key_takeaways": [
+      "把角色一致性设为核心承诺，直接回应多页生成中最容易破坏成品感的问题。",
+      "先确认逐页大纲再生成插画，为高成本生成步骤增加了可控的中间检查点。",
+      "同时服务礼物、课堂和自出版场景，让同一生成流程承接不同用户任务。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望为孩子制作个性化故事的家长",
+      "需要把课堂主题转成适龄绘本的教师",
+      "有故事文本但缺少插画能力的作者与自出版者"
+    ],
+    "usage_contexts": [
+      "为孩子制作睡前故事或生日礼物绘本",
+      "把分享、诚实或情绪等课堂主题制作成图画书",
+      "将已有故事转成角色跨页一致的自出版儿童书"
+    ],
+    "jobs_to_be_done": [
+      "把一个故事想法转成完整的多页插画绘本",
+      "在没有绘画技能的情况下保持角色跨页一致",
+      "编辑并导出可打印或可分享的成品"
+    ],
+    "pain_points": [
+      "逐页寻找或制作插画成本高",
+      "通用图像生成容易让同一角色在不同页面改变外观",
+      "故事、分镜、插图、排版和导出分散在不同工具中"
+    ],
+    "existing_alternatives": [
+      "自行写作并委托插画师和排版人员",
+      "分别使用文本生成、图像生成和排版工具",
+      "购买无法个性化的现成儿童绘本"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web browser"
+    ],
+    "core_capabilities": [
+      "根据故事或想法生成逐页大纲",
+      "生成跨页角色一致的绘本插画",
+      "通过聊天或可视化编辑器逐页调整",
+      "导出可打印 PDF 或分享链接"
+    ],
+    "workflow": [
+      "粘贴已有故事或输入一个故事想法",
+      "补充年龄、角色和可选照片",
+      "审阅逐页大纲并选择画风",
+      "生成保持角色一致的插画页面",
+      "逐页编辑文字或画面",
+      "导出 PDF 或发送分享链接"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "公开页面允许上传自有照片；具体数据处理和保留方式尚未核验"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "把多角色跨页一致性作为核心产品承诺",
+      "允许保留用户已有故事文本，仅补充插画和页面布局",
+      "将大纲确认、逐页编辑和打印导出串成完整交付流程"
+    ],
+    "tradeoffs": [
+      "多步确认提高可控性，也比一次性生成需要更多用户参与",
+      "跨页一致和印刷适配仍需要用户逐页审阅成品"
+    ],
+    "limitations": [
+      "公开页面未披露底层模型和技术实现",
+      "未在本次研究中验证实际生成质量、速度和 PDF 印刷效果",
+      "上传照片后的数据处理与保留策略需要继续查阅正式隐私条款"
+    ],
+    "comparable_projects": []
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free_trial",
+      "monthly",
+      "yearly",
+      "credits"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": [
+      "education"
+    ],
+    "primary_jtbd": "generate_content",
+    "capability_tags": [
+      "generation",
+      "editing",
+      "publishing"
+    ],
+    "user_tags": [
+      "general_users",
+      "content_creators"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游在 2026-07-23 将该项目记录为已上线的 AI 故事书生成器。",
+      "evidence_ids": [
+        "ev-upstream-record"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-workflow",
+      "kind": "source_fact",
+      "statement": "产品从故事或想法出发，先生成逐页大纲，再选择画风并生成插画页面。",
+      "evidence_ids": [
+        "ev-homepage-workflow"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-consistent-cast",
+      "kind": "source_fact",
+      "statement": "官网把同一角色在多页和多角色故事中的外观一致性作为核心能力。",
+      "evidence_ids": [
+        "ev-homepage-consistency"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-output",
+      "kind": "source_fact",
+      "statement": "用户可以逐页编辑成品，并导出可打印 PDF 或发送分享链接。",
+      "evidence_ids": [
+        "ev-homepage-output"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-audience",
+      "kind": "source_fact",
+      "statement": "官网明确覆盖睡前礼物、课堂教学和自出版系列等使用情境。",
+      "evidence_ids": [
+        "ev-homepage-audience"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-editorial-value",
+      "kind": "editorial_interpretation",
+      "statement": "该产品值得关注之处是把大纲确认、角色一致、逐页编辑和打印交付组合成完整垂直工作流。",
+      "evidence_ids": [
+        "ev-homepage-workflow",
+        "ev-homepage-consistency",
+        "ev-homepage-output"
+      ],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.92,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "底层模型与技术实现",
+      "实际生成质量与速度",
+      "照片数据处理与保留策略",
+      "商业运营数据"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

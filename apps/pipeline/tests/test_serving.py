@@ -9,6 +9,7 @@ from cid_insights.contracts.identity import IdentityReviewReport, IdentityReview
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.serving import (
     AnalysisHealthPayload,
+    AnalysisReviewAudit,
     CurrentServingVersion,
     DataHealthPayload,
     OverviewPayload,
@@ -24,10 +25,26 @@ from cid_insights.contracts.source import (
 )
 from cid_insights.identity_review import project_identity_fingerprint
 from cid_insights.quality import load_quality_policy
-from cid_insights.serving import _usage_status, build_serving_bundle, publish_frontend_bundle
+from cid_insights.serving import (
+    _review_status,
+    _usage_status,
+    build_serving_bundle,
+    publish_frontend_bundle,
+)
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = load_quality_policy(Path("config/quality/defaults.json"))
+
+
+def test_metadata_correction_is_not_counted_as_human_review() -> None:
+    audit = AnalysisReviewAudit(
+        resolution="metadata_correction",
+        initial_disposition="approved",
+        resolved_at="2026-07-29T00:30:00Z",
+        content_changed=True,
+    )
+
+    assert _review_status(audit) == "metadata_corrected"
 
 
 def test_usage_status_distinguishes_missing_partial_and_estimated_telemetry() -> None:
@@ -222,6 +239,13 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
             json.dumps(artifact, ensure_ascii=False),
             encoding="utf-8",
         )
+    source_snapshots_path = analysis_directory / "source-snapshots.json"
+    source_snapshots = json.loads(source_snapshots_path.read_text(encoding="utf-8"))
+    source_snapshots["project_id"] = "project-deadbeef"
+    source_snapshots_path.write_text(
+        json.dumps(source_snapshots, ensure_ascii=False),
+        encoding="utf-8",
+    )
     agent_run = json.loads((analysis_directory / "agent-run.json").read_text(encoding="utf-8"))
     (analysis_directory / "review-resolution.json").write_text(
         json.dumps(

@@ -6,6 +6,7 @@ from pathlib import Path
 import cid_insights.cli as cli_module
 import pytest
 from cid_insights.cli import main
+from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
 from cid_insights.workflows.daily import DailyPhase, DailyRunState, create_daily_run_workspace
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
@@ -118,6 +119,64 @@ def test_validate_bundle_command_rejects_content_drift(
     assert "one-sentence summary differs" in capsys.readouterr().err
 
 
+def test_validate_bundle_command_enforces_analysis_job_snapshot_requirement(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    bundle_directory = tmp_path / "legacy-analysis-bundle"
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, bundle_directory)
+    evidence_path = bundle_directory / "evidence.json"
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+    evidence["schema_version"] = "1.0"
+    for evidence_item in evidence["evidence"]:
+        evidence_item.pop("source_snapshot_id")
+    evidence_path.write_text(
+        json.dumps(evidence, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (bundle_directory / "source-snapshots.json").unlink()
+    shutil.rmtree(bundle_directory / "source-snapshots")
+    job = AnalysisJob(
+        job_id="20260729-project-demo",
+        run_id="test-run",
+        project_id="project-demo",
+        source_fingerprint="a" * 64,
+        reason="historical_backfill",
+        source_record=SourceRecordInput(
+            name="示例项目",
+            description="用于测试的合成项目",
+            developer="示例开发者",
+            project_url="https://example.com",
+            source_board="general",
+        ),
+        research_targets=["upstream_record"],
+        evidence_snapshot_requirement="required",
+        taxonomy_version="2026.1",
+        output_directory=bundle_directory.as_posix(),
+    )
+    job_path = tmp_path / "analysis-job.json"
+    job_path.write_text(job.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "validate-bundle",
+            "--directory",
+            str(bundle_directory),
+            "--job",
+            str(job_path),
+        ],
+    )
+
+    with pytest.raises(SystemExit) as exit_error:
+        main()
+
+    assert exit_error.value.code == 1
+    assert "requires Evidence 1.1 and source snapshots" in capsys.readouterr().err
+
+
 def test_export_schemas_command_keeps_public_filenames(
     monkeypatch,
     capsys,
@@ -154,6 +213,7 @@ def test_export_schemas_command_keeps_public_filenames(
         "project-index.schema.json",
         "project-detail.schema.json",
         "reports.schema.json",
+        "research-source-snapshots.schema.json",
         "serving-manifest.schema.json",
     }
     assert {path.name for path in output_directory.iterdir()} == expected_filenames

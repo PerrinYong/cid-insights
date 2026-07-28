@@ -29,6 +29,19 @@
           "title": "Source Url",
           "type": "string"
         },
+        "source_snapshot_id": {
+          "anyOf": [
+            {
+              "pattern": "^source-[a-zA-Z0-9._-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Snapshot Id"
+        },
         "accessed_at": {
           "format": "date-time",
           "title": "Accessed At",
@@ -77,10 +90,10 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "default": "1.1",
       "enum": [
-        "1.0"
+        "1.0",
+        "1.1"
       ],
       "title": "Schema Version",
       "type": "string"

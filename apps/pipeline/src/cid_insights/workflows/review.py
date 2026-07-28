@@ -9,8 +9,9 @@ from pydantic import ValidationError
 
 from cid_insights.contracts.analysis import AnalysisBundle
 from cid_insights.contracts.files import (
-    ANALYSIS_BUNDLE_FILENAMES,
+    analysis_bundle_relative_paths,
     analysis_bundle_sha256,
+    analysis_output_is_complete,
 )
 from cid_insights.contracts.review import (
     AnalysisProcessingSummary,
@@ -170,14 +171,17 @@ def _publish_validated_bundle(
 ) -> Path:
     destination = validated_root / bundle.analysis.project_id / bundle.analysis.analysis_id
     review_resolution_path = source_directory.parent / "review-resolution.json"
-    source_files = {filename: source_directory / filename for filename in ANALYSIS_BUNDLE_FILENAMES}
+    source_files = {
+        relative_path: source_directory / relative_path
+        for relative_path in analysis_bundle_relative_paths(source_directory)
+    }
     if review_resolution_path.is_file():
-        source_files["review-resolution.json"] = review_resolution_path
+        source_files[Path("review-resolution.json")] = review_resolution_path
     if destination.exists():
         if all(
-            (destination / filename).is_file()
-            and (destination / filename).read_bytes() == source_path.read_bytes()
-            for filename, source_path in source_files.items()
+            (destination / relative_path).is_file()
+            and (destination / relative_path).read_bytes() == source_path.read_bytes()
+            for relative_path, source_path in source_files.items()
         ):
             return destination
         raise FileExistsError(f"validated analysis has conflicting content: {destination}")
@@ -186,10 +190,12 @@ def _publish_validated_bundle(
         shutil.rmtree(temporary_destination)
     temporary_destination.mkdir(parents=True, exist_ok=False)
     try:
-        for filename, source_path in source_files.items():
+        for relative_path, source_path in source_files.items():
+            destination_path = temporary_destination / relative_path
+            destination_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(
                 source_path,
-                temporary_destination / filename,
+                destination_path,
             )
         destination.parent.mkdir(parents=True, exist_ok=True)
         temporary_destination.replace(destination)
@@ -261,13 +267,11 @@ def process_analysis_outputs(
     for job_directory in sorted(path for path in pending_root.iterdir() if path.is_dir()):
         job_path = job_directory / "analysis-job.json"
         output_directory = job_directory / "output"
-        if not all(
-            (output_directory / filename).is_file() for filename in ANALYSIS_BUNDLE_FILENAMES
-        ):
-            continue
 
         try:
             job = load_analysis_job(job_path)
+            if not analysis_output_is_complete(output_directory, job):
+                continue
             decision, bundle = validate_analysis_job_output(
                 job=job,
                 output_directory=output_directory,
