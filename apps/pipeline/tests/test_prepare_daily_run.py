@@ -11,6 +11,8 @@ from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
 from cid_insights.contracts.source import PreparedRunSummary, SourceRecord
 from cid_insights.workflows.daily import (
     BackfillRunSummary,
+    DailyPhase,
+    DailyRunState,
     ManualReviewRunSummary,
     bootstrap_source_baseline,
     prepare_backfill_run,
@@ -202,6 +204,43 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
 
     assert changed.analysis_job_count == 1
     assert {change["kind"] for change in change_set["changes"]} == {"material_description_changed"}
+
+
+def test_prepare_run_rejects_completed_run_id_before_writing(tmp_path: Path) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    run_directory = runs_root / "completed"
+    run_directory.mkdir(parents=True)
+    state = DailyRunState(
+        run_id="completed",
+        phase=DailyPhase.COMPLETED,
+    )
+    state_path = run_directory / "run-state.json"
+    state_path.write_text(state.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    summary_path = run_directory / "prepared-summary.json"
+    summary_path.write_text('{"preserve": true}\n', encoding="utf-8")
+
+    files_before = {
+        path.relative_to(run_directory): path.read_bytes()
+        for path in run_directory.rglob("*")
+        if path.is_file()
+    }
+
+    with pytest.raises(ValueError, match="already completed; use a new run_id"):
+        prepare_daily_run(
+            runs_root=runs_root,
+            run_id="completed",
+            source_manifest_path=manifest_path,
+            taxonomy_version="2026.1",
+            local_repository=repository,
+        )
+
+    files_after = {
+        path.relative_to(run_directory): path.read_bytes()
+        for path in run_directory.rglob("*")
+        if path.is_file()
+    }
+    assert files_after == files_before
 
 
 def test_prepare_run_reports_new_and_resolved_parse_errors_against_baseline(

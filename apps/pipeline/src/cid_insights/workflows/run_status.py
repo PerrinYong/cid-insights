@@ -98,6 +98,15 @@ def _run_kind(run_directory: Path) -> RunKind:
     return RunKind.UNKNOWN
 
 
+def _completed_publication_names(run_kind: RunKind) -> tuple[str, ...]:
+    if run_kind in {RunKind.BACKFILL, RunKind.MANUAL_REVIEW}:
+        return (
+            "maintenance-publication-summary.json",
+            "publication-summary.json",
+        )
+    return ("publication-summary.json",)
+
+
 def _job_directories(path: Path) -> list[Path]:
     if not path.is_dir():
         return []
@@ -363,6 +372,7 @@ def _prepared_source_quality_issues(run_directory: Path) -> list[RunStatusIssue]
 def inspect_run_directory(run_directory: Path) -> RunInspection:
     now = datetime.now(timezone.utc)
     inventory = _run_job_inventory(run_directory, now=now)
+    run_kind = _run_kind(run_directory)
     actual_counts = inventory.counts
     ready_count = inventory.ready_for_validation_count
     incomplete_count = inventory.incomplete_research_count
@@ -377,7 +387,7 @@ def inspect_run_directory(run_directory: Path) -> RunInspection:
         return RunInspection(
             run_id=run_directory.name,
             run_directory=run_directory.as_posix(),
-            run_kind=_run_kind(run_directory),
+            run_kind=run_kind,
             phase=None,
             created_at=None,
             last_event_at=inventory.last_research_event_at,
@@ -444,12 +454,14 @@ def inspect_run_directory(run_directory: Path) -> RunInspection:
                     message="completed run still contains pending, review, or rejected jobs",
                 )
             )
-        if not (run_directory / "publication-summary.json").is_file():
+        publication_names = _completed_publication_names(run_kind)
+        if not any((run_directory / name).is_file() for name in publication_names):
+            expected_names = " or ".join(publication_names)
             issues.append(
                 RunStatusIssue(
                     severity="error",
                     code="completed_without_publication",
-                    message="completed run has no publication-summary.json",
+                    message=f"completed run has no {expected_names}",
                 )
             )
     if run_state.phase is DailyPhase.AGGREGATING and outstanding_count:
@@ -482,7 +494,7 @@ def inspect_run_directory(run_directory: Path) -> RunInspection:
     return RunInspection(
         run_id=run_state.run_id,
         run_directory=run_directory.as_posix(),
-        run_kind=_run_kind(run_directory),
+        run_kind=run_kind,
         phase=run_state.phase,
         created_at=run_state.created_at,
         last_event_at=last_event_at,

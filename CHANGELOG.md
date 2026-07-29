@@ -6,6 +6,14 @@
 
 ### Framework
 
+- 日常准备现在会在任何抓取、链接探测或文件写入前拒绝复用已经完成的 Run ID，并明确要求
+  使用新的运行标识；真实复测确认旧运行的文件哈希保持不变。运行检查同时按运行类型识别
+  发布凭据：日常运行要求 `publication-summary.json`，历史回填和人工复核接受维护发布
+  摘要，不再把已正确发布的维护批次误报为待修复。
+- 完成真实零任务增量运行 `2026-07-29-link-health-17`：上游 revision 保持
+  `a1960bb68f3db20d8111bfee4ad7ac44d4434eef`，未创建重复 Agent Job；按链接健康策略
+  复查 100 个入口后，站点存在或限制自动检查的项目由 2,158 增至 2,162，待复查由 567
+  降至 563，没有确认新的失效链接。结果发布为 `data-797accfb5bb2491945d0`。
 - 完成维护研究批次 `backfill-2026-07-29-03`：使用 Codex / `gpt-5.6-sol`、Prompt 2.1
   与 Evidence 1.1 发布 lencx/ChatGPT、AIInLink、诗雨、AIColoringPages 和 SVG to
   PNG。对历史项目保留关闭与未知边界；其中 SVG to PNG 明确识别为原域名已被其他业务
