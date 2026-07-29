@@ -310,10 +310,13 @@ README 面向第一次进入仓库的人，展示项目定位、当前真实数�
 
 ```powershell
 uv run python -m cid_insights render-readme-summary
+uv run python -m cid_insights render-owner-status
 ```
 
-CI 和 `Verify` 使用 `--check` 检测漂移但不写文件。ChatGPT 不计算或改写区块内数字；
-区块外的定位、设计和运行说明仍由 Owner 维护。
+第二个命令同步 `docs/planning/current-state.md` 中的受控公开数据区块。CI 和 `Verify`
+使用 `--check` 检测漂移但不写文件。ChatGPT 不计算或自由改写这些区块内数字；区块外的
+定位、设计和运行说明仍由 Owner 维护。活动运行、维护队列和剩余覆盖是本地实时状态，
+只通过 `inspect-runs` 与 `inspect-coverage` 查看，不复制到持久文档。
 
 **网页**
 
@@ -373,9 +376,9 @@ Playwright 桌面/移动端/axe 回归。
 
 **Git**
 
-日常生产只提交新的正式 Analysis Artifact、浏览器 Serving 数据和确定性生成的 README
-摘要。`data/runs`、`data/current`、`data/serving`、`data/analytical`、缓存和构建产物不
-提交。推荐提交信息：
+日常生产只提交新的正式 Analysis Artifact、浏览器 Serving 数据，以及确定性生成的
+README 和 Owner 状态摘要。`data/runs`、`data/current`、`data/serving`、
+`data/analytical`、缓存和构建产物不提交。推荐提交信息：
 
 ```text
 data: publish CID Insights daily update YYYY-MM-DD

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import os
-import tempfile
 from pathlib import Path
 from typing import Literal
 
@@ -16,6 +14,7 @@ from cid_insights.contracts.serving import (
     ReportsPayload,
     VersionHistoryPayload,
 )
+from cid_insights.document_blocks import synchronize_marked_block
 from cid_insights.serving import validate_serving_bundle
 
 SUMMARY_START_MARKER = "<!-- cid-insights:summary:start -->"
@@ -57,7 +56,7 @@ def _format_ratio(value: int | float) -> str:
     return f"{float(value):.1%}"
 
 
-def _load_current_payloads(
+def load_current_publication_payloads(
     public_data_root: Path,
 ) -> tuple[
     OverviewPayload,
@@ -142,7 +141,7 @@ def render_readme_summary(public_data_root: Path) -> str:
         analysis_health,
         data_health,
         version_history,
-    ) = _load_current_payloads(public_data_root)
+    ) = load_current_publication_payloads(public_data_root)
 
     projects_total = _overview_metric(overview, "projects_total")
     developers_total = _overview_metric(overview, "developers_total")
@@ -233,49 +232,19 @@ def render_readme_summary(public_data_root: Path) -> str:
     return "\n".join(lines)
 
 
-def _replace_summary_block(readme_text: str, summary_block: str) -> str:
-    if readme_text.count(SUMMARY_START_MARKER) != 1:
-        raise ValueError("README must contain exactly one summary start marker")
-    if readme_text.count(SUMMARY_END_MARKER) != 1:
-        raise ValueError("README must contain exactly one summary end marker")
-    start = readme_text.index(SUMMARY_START_MARKER)
-    end = readme_text.index(SUMMARY_END_MARKER, start) + len(SUMMARY_END_MARKER)
-    return f"{readme_text[:start]}{summary_block}{readme_text[end:]}"
-
-
 def synchronize_readme_summary(
     *,
     public_data_root: Path,
     readme_path: Path,
     check: bool = False,
 ) -> Literal["updated", "unchanged"]:
-    raw_readme = readme_path.read_bytes()
-    newline = "\r\n" if b"\r\n" in raw_readme else "\n"
-    readme_text = raw_readme.decode("utf-8").replace("\r\n", "\n")
-    expected_text = _replace_summary_block(
-        readme_text,
-        render_readme_summary(public_data_root),
+    return synchronize_marked_block(
+        document_path=readme_path,
+        generated_block=render_readme_summary(public_data_root),
+        start_marker=SUMMARY_START_MARKER,
+        end_marker=SUMMARY_END_MARKER,
+        document_label="README",
+        block_label="summary",
+        stale_message=("README data summary is stale; run `cid-insights render-readme-summary`"),
+        check=check,
     )
-    expected_bytes = expected_text.replace("\n", newline).encode("utf-8")
-    if expected_bytes == raw_readme:
-        return "unchanged"
-    if check:
-        raise ValueError("README data summary is stale; run `cid-insights render-readme-summary`")
-
-    temporary_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="wb",
-            prefix=f".{readme_path.name}.",
-            suffix=".tmp",
-            dir=readme_path.parent,
-            delete=False,
-        ) as temporary_file:
-            temporary_file.write(expected_bytes)
-            temporary_path = Path(temporary_file.name)
-        os.chmod(temporary_path, readme_path.stat().st_mode)
-        os.replace(temporary_path, readme_path)
-    finally:
-        if temporary_path is not None and temporary_path.exists():
-            temporary_path.unlink()
-    return "updated"

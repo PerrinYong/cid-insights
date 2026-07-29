@@ -19,6 +19,9 @@ uv run python -m cid_insights prepare-run --run-id local-demo
 uv run python -m cid_insights process-run --run-directory data/runs/local-demo
 uv run python -m cid_insights resume-review --run-directory data/runs/local-demo --job-id <job-id> --note "<review decision>"
 uv run python -m cid_insights publish-run --run-directory data/runs/local-demo
+uv run python -m cid_insights publish-approved --run-directory data/runs/backfill-local
+uv run python -m cid_insights render-readme-summary
+uv run python -m cid_insights render-owner-status
 ```
 
 `bootstrap-baseline` 只初始化增量比较起点；`inspect-coverage` 按当前模型来源策略
@@ -33,4 +36,6 @@ review required 和 rejected 数量，并分别选择日常来源运行与维护
 
 `publish-run` 在浏览器数据和来源基线推进前构建分析快照并执行 SQL 对账；分析快照
 失败时运行保持 `aggregating`。已有 serving 可通过 `build-analytical` 独立重建，
-输出位于 `data/analytical/{data_version}`。
+输出位于 `data/analytical/{data_version}`。`publish-approved` 只用于仍有 pending 的
+人工复核或历史回填运行：它晋级已批准资产并重建公开数据，但不关闭运行或推进来源基线。
+两个 `render-*` 命令分别同步 README 与 Owner 当前状态中的受控生成区块。

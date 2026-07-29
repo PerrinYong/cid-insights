@@ -151,10 +151,11 @@ approved 资产时，可以使用 `publish-approved` 晋级这些资产并重建
 该检查点发布不改变运行状态、不移动来源、链接健康或身份审计基线，pending Job 继续留在
 原运行中；重复执行保持同一数据版本。日常来源运行不使用该入口。
 
-发布成功后执行 `render-readme-summary`。该命令验证浏览器 Serving manifest 和校验和，
-只替换 README 中受标记约束的数据摘要区块；`--check` 用于 CI 和本地验证，不会写文件。
-Scheduled task 与 Owner `Finalize` 入口都执行同一命令，避免 README 和网页出现两套
-手工维护数字。
+发布成功后执行 `render-readme-summary` 和 `render-owner-status`。两个命令都验证浏览器
+Serving manifest 和校验和，只替换各自文档中受标记约束的摘要区块；`--check` 用于 CI
+和本地验证，不会写文件。Scheduled task 与 Owner `Finalize` 入口执行相同命令，避免
+README、Owner 当前状态和网页出现多套手工维护数字。活动运行与覆盖队列仍以
+`inspect-runs`、`inspect-coverage` 的本地实时输出为准，不写入持久化状态摘要。
 
 前端 `dist/` 是 `npm run build` 时对 `public/data` 的快照。`publish-run` 成功后必须
 重新构建，再执行浏览器回归或部署；否则本地预览可能仍显示上一 serving 版本。

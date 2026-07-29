@@ -29,6 +29,8 @@ jobs:
         run: git diff --exit-code -- packages/contracts/schema
       - name: Check README data summary
         run: uv run python -m cid_insights render-readme-summary --check
+      - name: Check Owner status summary
+        run: uv run python -m cid_insights render-owner-status --check
       - name: Lint pipeline
         run: uv run ruff check apps/pipeline/src apps/pipeline/tests
       - name: Check pipeline formatting

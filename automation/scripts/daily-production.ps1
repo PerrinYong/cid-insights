@@ -203,6 +203,10 @@ try {
                     "run", "python", "-m", "cid_insights",
                     "render-readme-summary"
                 )
+                Invoke-Checked "uv" @(
+                    "run", "python", "-m", "cid_insights",
+                    "render-owner-status"
+                )
             }
         }
 
@@ -210,6 +214,10 @@ try {
             Invoke-Checked "uv" @(
                 "run", "python", "-m", "cid_insights",
                 "render-readme-summary", "--check"
+            )
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "render-owner-status", "--check"
             )
             Invoke-Checked "uv" @("run", "ruff", "check", "apps/pipeline/src", "apps/pipeline/tests")
             Invoke-Checked "uv" @("run", "ruff", "format", "--check", "apps/pipeline/src", "apps/pipeline/tests")

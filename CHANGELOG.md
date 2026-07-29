@@ -6,6 +6,9 @@
 
 ### Framework
 
+- Owner 当前状态文档新增由已校验 Serving 确定性生成的受控区块，并由 Finalize、
+  Scheduled task、Verify 与 CI 共同维护；移除活动运行、剩余队列和理论循环数等只能从
+  本地实时状态获得的重复数字，避免下一次无人值守发布因手工文档漂移而失败。
 - 维护批次新增安全检查点发布：人工复核或历史回填运行仍有 pending、但已产生 approved
   资产时，`publish-approved` 会立即晋级已验证 Insight 并重建分析、Serving、网页数据和
   README 摘要，同时保留运行 `partial` 状态、待研究任务和全部来源基线；重复执行保持

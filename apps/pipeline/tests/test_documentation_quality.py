@@ -4,11 +4,7 @@ import re
 from pathlib import Path
 from urllib.parse import unquote
 
-from cid_insights.contracts.serving import (
-    CurrentServingVersion,
-    DataHealthPayload,
-    OverviewPayload,
-)
+from cid_insights.owner_status import synchronize_owner_status
 
 EVERGREEN_DOCUMENTS = (
     Path("docs/engineering/testing.md"),
@@ -46,63 +42,15 @@ def test_evergreen_documents_do_not_copy_volatile_publication_counts() -> None:
     )
 
 
-def _current_publication() -> tuple[
-    CurrentServingVersion,
-    OverviewPayload,
-    DataHealthPayload,
-]:
-    pointer = CurrentServingVersion.model_validate_json(
-        (PUBLIC_DATA_ROOT / "current.json").read_text(encoding="utf-8")
-    )
-    version_directory = PUBLIC_DATA_ROOT / pointer.data_version
-    return (
-        pointer,
-        OverviewPayload.model_validate_json(
-            (version_directory / "overview.json").read_text(encoding="utf-8")
-        ),
-        DataHealthPayload.model_validate_json(
-            (version_directory / "data-health.json").read_text(encoding="utf-8")
-        ),
-    )
-
-
 def test_current_state_tracks_the_verified_publication() -> None:
-    pointer, overview, data_health = _current_publication()
-    current_state = Path("docs/planning/current-state.md").read_text(encoding="utf-8")
-    projects_total = next(
-        metric for metric in overview.metrics if metric.metric_id == "projects_total"
+    assert (
+        synchronize_owner_status(
+            public_data_root=PUBLIC_DATA_ROOT,
+            document_path=Path("docs/planning/current-state.md"),
+            check=True,
+        )
+        == "unchanged"
     )
-    developers_total = next(
-        metric for metric in overview.metrics if metric.metric_id == "developers_total"
-    )
-    analysis_coverage = next(
-        metric for metric in overview.metrics if metric.metric_id == "analysis_coverage"
-    )
-    source_parse_coverage = next(
-        metric for metric in data_health.metrics if metric.metric_id == "source_parse_coverage"
-    )
-    link_check_coverage = next(
-        metric for metric in data_health.metrics if metric.metric_id == "link_check_coverage"
-    )
-    reachable_link_share = next(
-        metric for metric in data_health.metrics if metric.metric_id == "reachable_link_share"
-    )
-
-    expected_fragments = (
-        f"> 当前来源 revision：`{overview.meta.source_revision}`",
-        f"> 当前公开数据版本：`{pointer.data_version}`",
-        f"| 正式项目 | {projects_total.value:,.0f} |",
-        f"| 开发者 | {developers_total.value:,.0f} |",
-        f"| Source Record | {source_parse_coverage.numerator:,} |",
-        f"| 正式分析 | {analysis_coverage.numerator:,} |",
-        (
-            f"| 链接检查覆盖 | {link_check_coverage.numerator:,} / "
-            f"{link_check_coverage.denominator:,} | "
-            f"{reachable_link_share.numerator:,} 个可达 |"
-        ),
-    )
-    missing = [fragment for fragment in expected_fragments if fragment not in current_state]
-    assert not missing, f"current-state.md is stale relative to the publication: {missing}"
 
 
 def test_changelog_does_not_claim_implemented_analytics_are_missing() -> None:

@@ -207,6 +207,44 @@ def test_render_readme_summary_command_routes_paths_and_check_mode(
     assert capsys.readouterr().out == f"verified README summary: {readme_path}\n"
 
 
+def test_render_owner_status_command_routes_paths_and_check_mode(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    captured_arguments = {}
+
+    def fake_synchronize(**arguments):
+        captured_arguments.update(arguments)
+        return "unchanged"
+
+    monkeypatch.setattr(cli_module, "synchronize_owner_status", fake_synchronize)
+    public_data_root = tmp_path / "public-data"
+    document_path = tmp_path / "current-state.md"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "render-owner-status",
+            "--public-data-root",
+            str(public_data_root),
+            "--document",
+            str(document_path),
+            "--check",
+        ],
+    )
+
+    main()
+
+    assert captured_arguments == {
+        "public_data_root": public_data_root,
+        "document_path": document_path,
+        "check": True,
+    }
+    assert capsys.readouterr().out == (f"verified Owner status summary: {document_path}\n")
+
+
 def test_validate_bundle_command_rejects_content_drift(
     monkeypatch,
     capsys,

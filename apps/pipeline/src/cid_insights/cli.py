@@ -12,6 +12,7 @@ from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
 )
+from cid_insights.owner_status import synchronize_owner_status
 from cid_insights.quality import (
     check_analysis_content_consistency,
     load_analysis_job,
@@ -377,6 +378,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="Fail without writing when the generated README summary is stale",
     )
 
+    owner_status = subparsers.add_parser(
+        "render-owner-status",
+        help="Synchronize the bounded Owner status summary from verified web data",
+    )
+    owner_status.add_argument(
+        "--public-data-root",
+        type=Path,
+        default=Path("apps/web/public/data"),
+    )
+    owner_status.add_argument(
+        "--document",
+        type=Path,
+        default=Path("docs/planning/current-state.md"),
+    )
+    owner_status.add_argument(
+        "--check",
+        action="store_true",
+        help="Fail without writing when the generated Owner status summary is stale",
+    )
+
     publication = subparsers.add_parser(
         "publish-run",
         help="Promote approved analyses and atomically publish a completed daily run",
@@ -663,6 +684,25 @@ def main() -> None:
             raise SystemExit(1) from error
         verb = "verified" if args.check else result
         print(f"{verb} README summary: {args.readme}")
+        return
+
+    if args.command == "render-owner-status":
+        try:
+            result = synchronize_owner_status(
+                public_data_root=args.public_data_root,
+                document_path=args.document,
+                check=args.check,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        verb = "verified" if args.check else result
+        print(f"{verb} Owner status summary: {args.document}")
         return
 
     if args.command == "build-analytical":
