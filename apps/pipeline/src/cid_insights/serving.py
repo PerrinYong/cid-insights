@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.analysis_provenance import analysis_run_meets_provenance_policy
 from cid_insights.analytics import build_analytics_payload
 from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
 from cid_insights.contracts.files import load_analysis_bundle
@@ -81,12 +82,20 @@ def _record_preference(record: SourceRecord) -> tuple[bool, bool, str, int]:
     )
 
 
-def _load_latest_analyses(analysis_root: Path) -> dict[str, AnalysisBundle]:
+def _load_latest_analyses(
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+) -> dict[str, AnalysisBundle]:
     analyses_by_project: dict[str, list[AnalysisBundle]] = {}
     if not analysis_root.exists():
         return {}
     for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
         bundle = load_analysis_bundle(analysis_path.parent)
+        if not analysis_run_meets_provenance_policy(
+            bundle.run,
+            quality_policy.analysis_provenance,
+        ):
+            continue
         analyses_by_project.setdefault(bundle.analysis.project_id, []).append(bundle)
     return {
         project_id: max(
@@ -168,7 +177,7 @@ def build_canonical_dataset(
     link_health_snapshot: LinkHealthSnapshot | None = None,
     identity_review: IdentityReviewReport | None = None,
 ) -> CanonicalDataset:
-    analyses = _load_latest_analyses(analysis_root)
+    analyses = _load_latest_analyses(analysis_root, quality_policy)
     grouped_records: dict[str, list[SourceRecord]] = {}
     for record in parsed_snapshot.records:
         grouped_records.setdefault(record.project_id, []).append(record)
@@ -280,6 +289,11 @@ def _project_list_item(project: CanonicalProject) -> ProjectListItem:
             )
             if analysis is not None
             else 0
+        ),
+        analysis_agent=project.analysis_run.agent if project.analysis_run is not None else None,
+        analysis_model=project.analysis_run.model if project.analysis_run is not None else None,
+        analysis_prompt_version=(
+            project.analysis_run.prompt_version if project.analysis_run is not None else None
         ),
     )
 
@@ -1077,6 +1091,37 @@ def _write_current_version(
     current_temporary_path.replace(serving_root / "current.json")
 
 
+def _promote_staged_directory(
+    staged_directory: Path,
+    version_directory: Path,
+) -> None:
+    """Publish a complete, unreferenced version before the current pointer changes."""
+    try:
+        staged_directory.replace(version_directory)
+        return
+    except PermissionError:
+        # Windows file watchers can hold the parent directory open and reject a
+        # directory rename even though individual files remain readable. The
+        # version is still private at this point, so a checked copy preserves
+        # the atomic boundary at the current.json pointer.
+        if version_directory.exists():
+            raise
+
+    version_directory.mkdir(parents=False, exist_ok=False)
+    try:
+        for source_path in staged_directory.iterdir():
+            destination_path = version_directory / source_path.name
+            if source_path.is_dir():
+                shutil.copytree(source_path, destination_path)
+            else:
+                shutil.copy2(source_path, destination_path)
+    except Exception:
+        shutil.rmtree(version_directory, ignore_errors=True)
+        raise
+    else:
+        shutil.rmtree(staged_directory)
+
+
 def publish_frontend_bundle(
     *,
     serving_manifest_path: Path,
@@ -1124,6 +1169,7 @@ def publish_frontend_bundle(
     if temporary_directory.exists():
         shutil.rmtree(temporary_directory)
     temporary_directory.mkdir(parents=True, exist_ok=False)
+    promoted = False
     try:
         for relative_path in browser_payload_paths:
             source_path = serving_directory / relative_path
@@ -1149,9 +1195,13 @@ def publish_frontend_bundle(
             published_manifest.model_dump(mode="json"),
         )
         public_data_root.mkdir(parents=True, exist_ok=True)
-        temporary_directory.replace(version_directory)
+        _promote_staged_directory(temporary_directory, version_directory)
+        promoted = True
+        _validate_serving_manifest(version_directory, published_manifest)
     except Exception:
         shutil.rmtree(temporary_directory, ignore_errors=True)
+        if promoted:
+            shutil.rmtree(version_directory, ignore_errors=True)
         raise
 
     _write_current_version(
@@ -1219,6 +1269,7 @@ def build_serving_bundle(
     if temporary_directory.exists():
         shutil.rmtree(temporary_directory)
     temporary_directory.mkdir(parents=True, exist_ok=False)
+    promoted = False
     try:
         meta = _serving_meta(dataset)
         overview = _overview(dataset)
@@ -1295,9 +1346,13 @@ def build_serving_bundle(
             manifest.model_dump(mode="json"),
         )
         serving_root.mkdir(parents=True, exist_ok=True)
-        temporary_directory.replace(version_directory)
+        _promote_staged_directory(temporary_directory, version_directory)
+        promoted = True
+        _validate_serving_manifest(version_directory, manifest)
     except Exception:
         shutil.rmtree(temporary_directory, ignore_errors=True)
+        if promoted:
+            shutil.rmtree(version_directory, ignore_errors=True)
         raise
 
     _write_current_version(

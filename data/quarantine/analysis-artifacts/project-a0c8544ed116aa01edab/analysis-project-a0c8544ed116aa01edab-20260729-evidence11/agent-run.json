@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.0",
+  "job_id": "2026-07-29-project-a0c8544ed116aa01edab-project_added",
+  "project_id": "project-a0c8544ed116aa01edab",
+  "source_fingerprint": "260426a9a7df9cb2dcfe3ab1ec797ae0b39d309aa63c4465878c99355ad3cb64",
+  "agent": "codex",
+  "model": "gpt-5",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T05:59:30Z",
+  "completed_at": "2026-07-29T06:01:35Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/1c7/chinese-independent-developer/blob/a9658bae599b93af5429bd8dc9506755c23c56f8/pages/README-Programmer-Edition.md#L21-L22",
+    "https://github.com/Python-IDE/PythonIDE-iOS",
+    "https://raw.githubusercontent.com/Python-IDE/PythonIDE-iOS/main/README.md",
+    "https://apps.apple.com/app/id6753987304"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "input_tokens": null,
+    "cached_input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null,
+    "cost_measurement": "unavailable",
+    "cost_usd": null,
+    "note": "The host did not expose per-project token or cost telemetry."
+  }
+}

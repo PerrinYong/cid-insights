@@ -237,6 +237,42 @@
           "minimum": 0,
           "title": "Inference Count",
           "type": "integer"
+        },
+        "analysis_agent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Analysis Agent"
+        },
+        "analysis_model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Analysis Model"
+        },
+        "analysis_prompt_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Analysis Prompt Version"
         }
       },
       "required": [

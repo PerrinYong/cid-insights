@@ -86,8 +86,9 @@ def test_readme_summary_synchronization_is_bounded_idempotent_and_checkable(
         == "unchanged"
     )
 
+    current_data_version = _current_overview().meta.data_version
     readme_path.write_text(
-        updated_readme.replace("2,714 / 1,630", "stale manual numbers"),
+        updated_readme.replace(current_data_version, "stale-data-version"),
         encoding="utf-8",
     )
     with pytest.raises(ValueError, match="README data summary is stale"):

@@ -18,6 +18,8 @@
 7. `data/current/identity-review.json` 在首次身份审计前可以不存在；存在时必须可解析，
    历史回填发布只复用与当前来源和正式身份集合兼容的报告。
 8. 不读取、输出或提交凭据；只访问公开项目资料。
+9. 读取 `config/quality/defaults.json.analysis_provenance`。当前执行 Agent 或宿主提供的
+   模型标识不满足最低门槛时，停止研究并报告；不得调用低版本模型后改写 `model` 字段。
 
 ## 2. 选择或准备运行
 
@@ -64,7 +66,9 @@
 6. 所有带 `Z` 的时间使用真实 UTC；本地时间必须先转换，不得直接追加 `Z`。
 7. 宿主若明确提供 token 与费用，则写入 `agent-run.json.usage`；否则将 token 和
    cost measurement 记为 `unavailable`，不得从耗时猜测用量或费用。
-8. 运行：
+8. `agent-run.json` 必须写入实际执行者、实际 LLM 模型标识和 Prompt / Schema /
+   Taxonomy 版本。模型标识不得写成 `unknown`、通用占位符或人为升级后的名称。
+9. 运行：
 
    ```powershell
    python -m cid_insights validate-bundle `
@@ -72,7 +76,7 @@
      --job <job_directory>/analysis-job.json
    ```
 
-7. 一个项目失败不得删除其他项目产物，也不得编造内容补齐。
+10. 一个项目失败不得删除其他项目产物，也不得编造内容补齐。
 
 ## 4. 确定性审核与发布
 

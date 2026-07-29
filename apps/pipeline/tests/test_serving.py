@@ -27,6 +27,7 @@ from cid_insights.contracts.source import (
 from cid_insights.identity_review import project_identity_fingerprint
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import (
+    _promote_staged_directory,
     _review_status,
     _usage_status,
     build_serving_bundle,
@@ -62,6 +63,38 @@ def test_usage_status_distinguishes_missing_partial_and_estimated_telemetry() ->
     agent_run.usage.cost_usd = 0.01
     agent_run.usage.note = "Estimated with a fixed model price version."
     assert _usage_status(agent_run) == "estimated"
+
+
+def test_staged_version_falls_back_to_copy_when_directory_rename_is_locked(
+    monkeypatch,
+    tmp_path: Path,
+) -> None:
+    staged_directory = tmp_path / ".data-example.tmp"
+    staged_directory.mkdir()
+    (staged_directory / "overview.json").write_text('{"ready":true}\n', encoding="utf-8")
+    nested_directory = staged_directory / "projects"
+    nested_directory.mkdir()
+    (nested_directory / "project-example.json").write_text(
+        '{"project_id":"project-example"}\n',
+        encoding="utf-8",
+    )
+    version_directory = tmp_path / "data-example"
+    original_replace = Path.replace
+
+    def replace_with_locked_directory(source_path: Path, target_path: Path) -> Path:
+        if source_path == staged_directory:
+            raise PermissionError("simulated Windows directory watcher lock")
+        return original_replace(source_path, target_path)
+
+    monkeypatch.setattr(Path, "replace", replace_with_locked_directory)
+
+    _promote_staged_directory(staged_directory, version_directory)
+
+    assert not staged_directory.exists()
+    assert (version_directory / "overview.json").read_text(encoding="utf-8") == ('{"ready":true}\n')
+    assert (version_directory / "projects" / "project-example.json").read_text(
+        encoding="utf-8"
+    ) == '{"project_id":"project-example"}\n'
 
 
 def test_identity_review_is_published_as_data_health_and_versions_output(
@@ -311,7 +344,11 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         project for project in project_index.projects if project.analysis_status == "not_analyzed"
     )
     assert analyzed_project.usage_contexts == ["product_research"]
+    assert analyzed_project.analysis_agent == "codex"
+    assert analyzed_project.analysis_model == "gpt-5.6"
+    assert analyzed_project.analysis_prompt_version == "project-research-2.0"
     assert unanalyzed_project.usage_contexts == []
+    assert unanalyzed_project.analysis_model is None
     assert len(reports.reports) == 1
     assert reports.reports[0].project_count == 1
     assert reports.reports[0].claim_count == reports.reports[0].supported_claim_count

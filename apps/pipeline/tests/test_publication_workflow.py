@@ -10,7 +10,10 @@ from cid_insights.contracts.link_health import LinkHealthSnapshot, LinkHealthSum
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 from cid_insights.identity_review import project_identity_fingerprint
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
-from cid_insights.workflows.publication import publish_daily_run
+from cid_insights.workflows.publication import (
+    _promote_validated_analyses,
+    publish_daily_run,
+)
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 
@@ -20,6 +23,29 @@ def _write_json(path: Path, value: dict) -> None:
     path.write_text(
         json.dumps(value, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
+    )
+
+
+def test_analysis_promotion_count_is_stable_when_publication_retries(tmp_path: Path) -> None:
+    validated_directory = (
+        tmp_path / "validated" / "project-deadbeef" / "analysis-project-deadbeef-20260729"
+    )
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, validated_directory)
+    analysis_root = tmp_path / "analysis-artifacts"
+
+    assert (
+        _promote_validated_analyses(
+            validated_root=tmp_path / "validated",
+            analysis_root=analysis_root,
+        )
+        == 1
+    )
+    assert (
+        _promote_validated_analyses(
+            validated_root=tmp_path / "validated",
+            analysis_root=analysis_root,
+        )
+        == 1
     )
 
 

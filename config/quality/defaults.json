@@ -1,5 +1,5 @@
 {
-  "version": "1.1",
+  "version": "1.2",
   "blocking": {
     "schema_valid": true,
     "project_identity_matches": true,
@@ -22,5 +22,12 @@
   "publication_guardrails": {
     "minimum_projects_per_digest": 5,
     "maximum_projects_per_digest": 12
+  },
+  "analysis_provenance": {
+    "eligible_agents": [
+      "codex",
+      "chatgpt"
+    ],
+    "minimum_model_family": "gpt-5.6"
   }
 }

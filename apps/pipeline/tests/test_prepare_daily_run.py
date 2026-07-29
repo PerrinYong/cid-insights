@@ -9,9 +9,11 @@ from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
 from cid_insights.contracts.source import PreparedRunSummary
 from cid_insights.workflows.daily import (
     BackfillRunSummary,
+    ManualReviewRunSummary,
     bootstrap_source_baseline,
     prepare_backfill_run,
     prepare_daily_run,
+    prepare_manual_review_run,
 )
 
 FIXTURE_ROOT = Path("tests/fixtures/upstream-sample")
@@ -392,6 +394,58 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
     assert second_summary.analysis_job_count == 2
     assert first_project_ids.isdisjoint(second_project_ids)
     assert second_summary.skipped_queued_count == 2
+
+
+def test_manual_review_queue_targets_existing_projects_and_is_idempotent(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    requested_project_ids = sorted({record["project_id"] for record in baseline["records"]})[:2]
+    runs_root = tmp_path / "runs"
+
+    summary_path = prepare_manual_review_run(
+        runs_root=runs_root,
+        run_id="manual-review",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.1",
+        project_ids=[requested_project_ids[1], *requested_project_ids],
+    )
+    repeated_summary_path = prepare_manual_review_run(
+        runs_root=runs_root,
+        run_id="manual-review",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.1",
+        project_ids=requested_project_ids,
+    )
+    summary = ManualReviewRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    jobs = [
+        json.loads(job_path.read_text(encoding="utf-8"))
+        for job_path in (runs_root / "manual-review" / "jobs/pending").glob("*/analysis-job.json")
+    ]
+
+    assert repeated_summary_path == summary_path
+    assert summary.requested_project_ids == requested_project_ids
+    assert summary.selected_project_count == 2
+    assert summary.analysis_job_count == 2
+    assert {job["project_id"] for job in jobs} == set(requested_project_ids)
+    assert {job["reason"] for job in jobs} == {"manual_review"}
+    assert all(job["evidence_snapshot_requirement"] == "required" for job in jobs)
+
+    with pytest.raises(ValueError, match="different projects"):
+        prepare_manual_review_run(
+            runs_root=runs_root,
+            run_id="manual-review",
+            baseline_path=baseline_path,
+            taxonomy_version="2026.1",
+            project_ids=[requested_project_ids[0]],
+        )
 
 
 def test_backfill_queue_can_target_a_collection_date_window(tmp_path: Path) -> None:

@@ -1,6 +1,6 @@
 # 项目 Owner 日常维护与发布手册
 
-> 适用版本：V1.1
+> 适用版本：V1.2
 >
 > 适用环境：Windows、本地 ChatGPT / Codex 桌面应用、Python 3.12、Node.js 24
 >
@@ -29,6 +29,7 @@ README 摘要 + 本地网页预览 + 静态站点或 ECS
 - 只有新增或实质变化才生成 Analysis Job；
 - 已发布且输入未变化的项目复用原 Analysis Artifact；
 - ChatGPT 一次只研究任务清单中指定的项目；
+- 只有 `codex` / `chatgpt` 使用 GPT-5.6 或后续模型生成的 Insight 才能进入正式数据；
 - 聚合程序只重新构建受当前正式资产决定的确定性结果；
 - 失败运行不推进基线，也不替换当前公开版本。
 
@@ -165,6 +166,10 @@ agent-run.json
 - 每次最多处理 5 个任务，剩余任务留在同一运行中下次继续；
 - 每个项目失败彼此隔离；
 - ChatGPT 只能写当前 Job 的 `output/`；
+- `agent-run.json` 必须记录实际 `agent`、LLM `model`、Prompt、Schema、Taxonomy
+  和真实 UTC 时间；模型标识来自执行宿主，不能猜测或留空；
+- 质量策略 `1.2` 的最低模型门槛是 `gpt-5.6`。DeepSeek、GPT-5、未知模型和缺少
+  Agent Run 证明的结果全部作废，不能进入正式聚合；
 - 完成后对单个 Bundle 执行 Schema、证据、快照和 taxonomy 校验。
 
 **如何启动**
@@ -179,11 +184,12 @@ agent-run.json
 
 1. 校验 Agent 产物的 Schema、身份、证据引用、来源快照、taxonomy 和 Markdown/JSON
    一致性；
-2. 将任务分流为 approved、review required、rejected 或 pending；
-3. 只晋级 approved 资产；
-4. 构建 Canonical、Enriched、Metrics 和 Insight Candidate；
-5. 生成 DuckDB / Parquet 分析快照并执行 SQL 对账；
-6. 生成不可变 Serving 版本、浏览器最小数据和原子 current 指针。
+2. 校验执行者和模型是否满足 `config/quality/defaults.json` 的分析来源门槛；
+3. 将任务分流为 approved、review required、rejected 或 pending；
+4. 只晋级 approved 资产；
+5. 构建 Canonical、Enriched、Metrics 和 Insight Candidate；
+6. 生成 DuckDB / Parquet 分析快照并执行 SQL 对账；
+7. 生成不可变 Serving 版本、浏览器最小数据和原子 current 指针。
 
 这里的“编译”是确定性数据编译，不调用 LLM 计算项目数、占比、排序或趋势。
 
@@ -238,6 +244,10 @@ CI 和 `Verify` 使用 `--check` 检测漂移但不写文件。ChatGPT 不计算
 - Reports：审核样本报告；
 - Methodology：数据健康、Agent 生产健康和跨版本数据资产成熟度。
 
+项目卡片显示执行 Agent / 模型；项目详情的“分析版本”同时显示 Agent、LLM 模型、
+Prompt、Schema、Taxonomy 和完成时间。用户不需要读取内部运行目录就能判断结论由哪个
+模型版本生成。
+
 **本地预览**
 
 ```powershell
@@ -267,6 +277,7 @@ GitHub Actions 当前负责代码质量和可选静态部署，不负责本地 C
 - Analysis Job 数、完成数、待处理数和失败数；
 - 当前 source revision 与 data version；
 - 分析覆盖、声明证据覆盖、链接检查覆盖和异常；
+- 所有正式分析的 Agent / 模型标识是否存在且达到 GPT-5.6 门槛；
 - `render-readme-summary --check` 是否确认 README 与当前发布一致；
 - 本地网页的首页、项目详情、趋势和方法页是否正常。
 
@@ -315,6 +326,7 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 | 运行现场 | `data/runs/{run_id}` | 否 |
 | 最近成功增量基线 | `data/current` | 否 |
 | 正式项目分析资产 | `data/analysis-artifacts/{project_id}` | 是 |
+| 作废分析审计记录 | `data/quarantine/analysis-artifacts/{project_id}` | 是 |
 | 完整 Serving | `data/serving/{data_version}` | 否 |
 | DuckDB / Parquet | `data/analytical/{data_version}` | 否 |
 | 浏览器发布数据 | `apps/web/public/data/{data_version}` | 是 |
@@ -331,6 +343,23 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 | 按需 | Owner | Taxonomy、身份冲突、Prompt、质量策略和部署变更 |
 | 有界回填 | 本地 ChatGPT + Owner | 逐批提升历史项目分析覆盖，不挤占每日新增 |
 
+### 历史项目全部覆盖
+
+“所有项目最终至少有一份 GPT-5.6 或后续模型 Insight”是覆盖目标，不等于一次性创建
+数千个任务。每天新增链路优先；空闲容量使用有界回填：
+
+```powershell
+uv run python -m cid_insights prepare-backfill `
+  --run-id backfill-2026-07-29-01 `
+  --limit 5 `
+  --selection-strategy stable_sample
+```
+
+随后让本地 ChatGPT 按同一个 Scheduled task 研究该运行，再执行 `process-run` 和
+`publish-run`。重复运行 `prepare-backfill` 会跳过已有合格正式资产；旧 DeepSeek、
+GPT-5 和隔离资产不计入覆盖，因此会重新入队。每批最多 5 个，直到网页和 README 的
+正式分析覆盖达到项目总数。
+
 ## 8. 当前已实现与明确未实现
 
 已实现：
@@ -338,6 +367,7 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 - 四板面同步、格式化、稳定身份与增量变化检测；
 - 本地 ChatGPT 可执行的 Scheduled task Prompt；
 - 单项目证据化 Analysis Artifact；
+- GPT-5.6 最低模型来源门槛和前端逐项目模型标识；
 - 任务分流、人工复核审计、幂等恢复与原子发布；
 - DuckDB / Parquet、确定性指标、报告、网页和版本历史；
 - 受控 README 数据摘要生成、幂等更新和 CI 漂移检查；

@@ -124,6 +124,17 @@ class BackfillRunSummary(ContractModel):
     parsed_snapshot_path: str
 
 
+class ManualReviewRunSummary(ContractModel):
+    schema_version: str = "1.0"
+    run_id: str
+    source_snapshot_id: str
+    source_revision: str
+    requested_project_ids: list[str] = Field(min_length=1)
+    selected_project_count: int = Field(ge=1)
+    analysis_job_count: int = Field(ge=1)
+    parsed_snapshot_path: str
+
+
 @dataclass(frozen=True)
 class _BackfillCandidate:
     record: SourceRecord
@@ -413,6 +424,93 @@ def prepare_backfill_run(
             f"Queued {len(jobs)} bounded historical analyses; "
             f"{summary.remaining_unanalyzed_count} remain unqueued."
         ),
+    )
+    run_state.job_counts["pending"] = len(jobs)
+    _write_contract(state_path, run_state)
+    return summary_path
+
+
+def prepare_manual_review_run(
+    *,
+    runs_root: Path,
+    run_id: str,
+    baseline_path: Path,
+    taxonomy_version: str,
+    project_ids: list[str],
+) -> Path:
+    """Create an explicit reanalysis queue for projects selected by the owner."""
+    requested_project_ids = sorted(set(project_ids))
+    if not requested_project_ids:
+        raise ValueError("manual review requires at least one project id")
+
+    run_directory = create_daily_run_workspace(runs_root, run_id)
+    summary_path = run_directory / "manual-review-summary.json"
+    if summary_path.is_file():
+        existing_summary = ManualReviewRunSummary.model_validate_json(
+            summary_path.read_text(encoding="utf-8")
+        )
+        if existing_summary.requested_project_ids != requested_project_ids:
+            raise ValueError("manual review run already exists for different projects")
+        return summary_path
+
+    baseline = _load_baseline(baseline_path)
+    if baseline is None:
+        raise ValueError("manual review requires an initialized source baseline")
+    records_by_project: dict[str, list[SourceRecord]] = {}
+    for record in baseline.records:
+        records_by_project.setdefault(record.project_id, []).append(record)
+    missing_project_ids = [
+        project_id for project_id in requested_project_ids if project_id not in records_by_project
+    ]
+    if missing_project_ids:
+        raise ValueError(
+            "manual review projects are absent from the source baseline: "
+            + ", ".join(missing_project_ids)
+        )
+    queued_project_ids = _queued_project_ids(runs_root, run_id)
+    conflicting_project_ids = sorted(set(requested_project_ids) & queued_project_ids)
+    if conflicting_project_ids:
+        raise ValueError(
+            "manual review projects are already queued in another active run: "
+            + ", ".join(conflicting_project_ids)
+        )
+
+    selected_records = [
+        _representative_record(records_by_project[project_id])
+        for project_id in requested_project_ids
+    ]
+    jobs = [
+        create_analysis_job_for_record(
+            run_id=run_id,
+            run_directory=run_directory,
+            taxonomy_version=taxonomy_version,
+            record=record,
+            reason="manual_review",
+        )
+        for record in selected_records
+    ]
+    parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
+    _write_contract(parsed_snapshot_path, baseline)
+    for job in jobs:
+        job_directory = run_directory / "jobs" / "pending" / job.job_id
+        _write_contract(job_directory / "analysis-job.json", job)
+        (job_directory / "output").mkdir(parents=True, exist_ok=True)
+
+    summary = ManualReviewRunSummary(
+        run_id=run_id,
+        source_snapshot_id=baseline.source_snapshot_id,
+        source_revision=baseline.source_revision,
+        requested_project_ids=requested_project_ids,
+        selected_project_count=len(selected_records),
+        analysis_job_count=len(jobs),
+        parsed_snapshot_path=parsed_snapshot_path.as_posix(),
+    )
+    _write_contract(summary_path, summary)
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    run_state.transition(
+        DailyPhase.PREPARED,
+        f"Queued {len(jobs)} owner-selected analyses for manual quality review.",
     )
     run_state.job_counts["pending"] = len(jobs)
     _write_contract(state_path, run_state)

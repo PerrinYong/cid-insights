@@ -23,4 +23,7 @@ export interface ProjectSummary {
   takeaways: string[]
   evidenceCount: number
   inferenceCount: number
+  analysisAgent?: string
+  analysisModel?: string
+  analysisPromptVersion?: string
 }

@@ -46,6 +46,8 @@ data/*
 !data/.gitkeep
 !data/analysis-artifacts/
 !data/analysis-artifacts/**
+!data/quarantine/
+!data/quarantine/**
 
 # OS specific
 .DS_Store

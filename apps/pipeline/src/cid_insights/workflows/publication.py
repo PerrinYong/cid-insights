@@ -57,6 +57,7 @@ def _promote_validated_analyses(
         if destination.exists():
             if not _same_analysis_bundle(source_directory, destination):
                 raise FileExistsError(f"analysis version has conflicting content: {destination}")
+            promoted_count += 1
             continue
 
         temporary_destination = destination.with_name(f".{destination.name}.tmp")

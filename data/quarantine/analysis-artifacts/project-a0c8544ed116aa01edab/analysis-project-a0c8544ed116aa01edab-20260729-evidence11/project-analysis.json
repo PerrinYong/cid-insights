@@ -1,0 +1,260 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-a0c8544ed116aa01edab-20260729-evidence11",
+  "project_id": "project-a0c8544ed116aa01edab",
+  "analyzed_at": "2026-07-29T06:01:10Z",
+  "identity": {
+    "project_name": "PythonIDE",
+    "developer_name": "张文禄",
+    "primary_url": "https://apps.apple.com/app/id6753987304",
+    "repository_url": "https://github.com/Python-IDE/PythonIDE-iOS"
+  },
+  "editorial": {
+    "one_sentence": "面向希望在 iPhone 和 iPad 上完成真实开发工作的 Python 用户，通过本地运行时、Notebook、Agent 和 iOS 原生接口，把编写脚本延伸到调试、自动化与移动工具交付。",
+    "short_summary": "PythonIDE 是面向 iPhone 和 iPad 的移动开发工作台：在设备上运行 Python、编辑 Notebook 和多文件项目，由 Agent 修改并验证代码，再把结果接入 MiniApp、Widget、快捷指令、SSH、Git 与多种 iOS 系统能力。",
+    "why_it_matters": "它没有把移动端 Python 停留在代码练习或临时脚本，而是把运行时、Agent、原生界面、系统自动化和远程开发组织成一条可交付工作流，展示了受限设备上垂直开发环境的产品化路径。",
+    "key_takeaways": [
+      "围绕完整任务链整合编辑、运行、验证和交付，比单独堆叠编辑器功能更容易形成产品差异。",
+      "让 Agent 直接调用运行时和项目工具，可以把 AI 从代码建议扩展为可验证的执行循环。",
+      "把 Python 接入 Widget、快捷指令和原生系统接口，使通用语言能够承载设备特有的高频场景。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望在 iPhone 或 iPad 上运行 Python 的开发者",
+      "学习 Python、数据处理或自动化的学生与实践者",
+      "需要随时连接服务器和维护脚本的独立开发者"
+    ],
+    "usage_contexts": [
+      "离开桌面电脑时编写、运行和调试 Python 项目",
+      "在 iPad 上处理数据并查看 Notebook、图表或结构化输出",
+      "用 Agent 修改项目、运行代码并根据错误继续修复",
+      "把 Python 脚本交付为 MiniApp、Widget 或快捷指令",
+      "通过 SSH、SFTP 和 Git 处理远程开发任务"
+    ],
+    "jobs_to_be_done": [
+      "在 iPhone 或 iPad 上完成可运行的 Python 开发循环",
+      "把脚本接入 iOS 原生界面和系统自动化",
+      "让 Agent 基于真实运行结果修改和验证项目",
+      "在移动设备上管理远程服务器与代码版本"
+    ],
+    "pain_points": [
+      "移动设备通常缺少完整的 Python 运行时和项目级开发工具",
+      "代码编辑、Notebook、远程终端和自动化往往分散在不同应用",
+      "只生成代码的 AI 助手无法确认脚本是否真正运行",
+      "通用 Python 脚本难以直接接入 iOS 原生界面和系统事件"
+    ],
+    "existing_alternatives": [
+      "使用桌面 IDE 或远程桌面",
+      "使用云端 Notebook 和浏览器开发环境",
+      "分别使用移动代码编辑器、SSH 客户端和快捷指令",
+      "只提供本地解释器的移动 Python 工具"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "mobile"
+    ],
+    "platforms": [
+      "iOS 16.2+",
+      "iPadOS 16.2+",
+      "iPhone",
+      "iPad"
+    ],
+    "core_capabilities": [
+      "在设备上编辑并运行多文件 Python 项目",
+      "打开、编辑和运行 Jupyter Notebook",
+      "由 Agent 读取、修改、运行和验证项目",
+      "使用 Python 构建 MiniApp 原生界面",
+      "生成 Widget、快捷指令和其他系统自动化",
+      "通过 SSH、SFTP、Git 和 WebDAV处理远程工作"
+    ],
+    "workflow": [
+      "在移动设备中创建或导入 Python 项目",
+      "编辑代码、Notebook 或项目文件",
+      "使用内置 Python 运行时执行并观察输出",
+      "让 Agent 根据项目、错误和运行结果修改代码",
+      "再次运行并验证修改结果",
+      "将能力接入 MiniApp、Widget、快捷指令或服务器"
+    ],
+    "ai_role": "agentic",
+    "delivery_mode": [
+      "local_first",
+      "hybrid"
+    ],
+    "privacy_characteristics": [
+      "Python 代码可以在设备内置运行时执行",
+      "Agent 支持平台额度、用户 API Key 或兼容服务商，具体模型数据处理边界取决于所选服务"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "把移动端 Python 从编辑与运行扩展到 Agent 修改和结果验证",
+      "将同一项目连接到 Notebook、MiniApp、Widget、快捷指令和 iOS 原生接口",
+      "同时覆盖本地开发和 SSH、SFTP、Git 等远程工作流",
+      "通过桌面编辑器连接真实 iPhone 或 iPad Runtime"
+    ],
+    "tradeoffs": [
+      "移动端一体化提高随时开发能力，但屏幕、输入和系统沙箱仍不同于桌面环境",
+      "预装原生扩展降低安装门槛，但未内置的带原生代码依赖可能无法直接安装",
+      "Agent 可执行真实项目操作，同时需要用户理解所选模型服务和 API Key 的数据边界"
+    ],
+    "limitations": [
+      "完整商业 App 源代码未公开，本次不能独立核验内部实现",
+      "本次未在真实 iPhone 或 iPad 上运行项目、Agent、MiniApp 或远程开发流程",
+      "官方资料未在本次研究中给出完整收费层级和 Agent 额度规则",
+      "具体 AI 服务的隐私、费用和可用性取决于用户选择的模型提供方",
+      "运行要求为 iOS 或 iPadOS 16.2 及以上"
+    ],
+    "comparable_projects": [
+      "移动端 Python IDE",
+      "云端 Notebook",
+      "桌面 IDE 加远程移动 Runtime",
+      "SSH 客户端与系统自动化工具组合"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "partial",
+    "pricing_model": [
+      "unknown"
+    ],
+    "technology_facts": [
+      {
+        "name": "Python 3.14.6",
+        "category": "embedded_runtime",
+        "evidence_ids": [
+          "ev-readme-runtime"
+        ]
+      },
+      {
+        "name": "Jupyter Notebook",
+        "category": "notebook_format",
+        "evidence_ids": [
+          "ev-readme-positioning"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [
+      "ai_tools",
+      "productivity"
+    ],
+    "primary_jtbd": "build_software",
+    "capability_tags": [
+      "editing",
+      "debugging",
+      "automation",
+      "deployment",
+      "analysis"
+    ],
+    "user_tags": [
+      "developers",
+      "students"
+    ],
+    "technology_tags": [
+      "python"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游将 PythonIDE 记录为面向 iPhone 和 iPad、具有本地 Python、Notebook、AI Agent、MiniApp、Widget、SSH 与 Git 能力的开发工作台。",
+      "evidence_ids": [
+        "ev-upstream-record"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-positioning",
+      "kind": "source_fact",
+      "statement": "官方 README 将 PythonIDE 定位为把 Python 脚本连接到 Notebook、AI Agent、MiniApp、桌面开发、Widget、快捷指令、SSH、Git 和 WebDAV 的 iOS 工作流。",
+      "evidence_ids": [
+        "ev-readme-positioning"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-workflow",
+      "kind": "source_fact",
+      "statement": "官方给出的核心流程是编辑代码、本地运行、由 Agent 修改与验证，再接入 MiniApp、Widget、快捷指令或服务器。",
+      "evidence_ids": [
+        "ev-readme-workflow"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-agent",
+      "kind": "source_fact",
+      "statement": "官方说明 Agent 可以读取项目上下文、修改文件、运行代码、观察输出并根据错误继续修复，同时支持平台额度与用户自备 API Key。",
+      "evidence_ids": [
+        "ev-readme-agent"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-native-workflows",
+      "kind": "source_fact",
+      "statement": "官方 README 列出 Widget、Live Activity、App Intents、Siri、快捷指令、SSH、SFTP、服务器监控和 Git 等移动与远程工作能力。",
+      "evidence_ids": [
+        "ev-readme-native-workflows",
+        "ev-readme-remote-development"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-runtime",
+      "kind": "source_fact",
+      "statement": "官方 README 说明应用内置 Python 3.14.6、45 个含原生代码的发行包和 63 个纯 Python 发行包。",
+      "evidence_ids": [
+        "ev-readme-runtime"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-source-boundary",
+      "kind": "source_fact",
+      "statement": "公开 GitHub 仓库承载产品介绍和文档，但完整商业 App 源代码不在该仓库公开。",
+      "evidence_ids": [
+        "ev-readme-source-boundary"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-system-requirement",
+      "kind": "source_fact",
+      "statement": "官方 README 要求 iOS 或 iPadOS 16.2 及以上版本。",
+      "evidence_ids": [
+        "ev-readme-system-requirement"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-editorial-value",
+      "kind": "editorial_interpretation",
+      "statement": "PythonIDE 值得借鉴之处在于把移动端解释器扩展成覆盖编辑、执行、Agent 验证、原生交付和远程维护的完整工作台。",
+      "evidence_ids": [
+        "ev-readme-positioning",
+        "ev-readme-workflow"
+      ],
+      "confidence": 0.96
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "完整商业 App 的内部实现",
+      "全部收费层级与 Agent 额度规则",
+      "不同模型服务的具体隐私与费用边界",
+      "真实设备上的性能与兼容性",
+      "实际用户规模和商业表现"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

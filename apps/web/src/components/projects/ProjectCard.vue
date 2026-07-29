@@ -31,7 +31,12 @@ defineProps<{
       </span>
     </div>
     <footer>
-      <span>{{ project.evidenceCount }} 条事实 · {{ project.inferenceCount }} 条推断</span>
+      <span>
+        {{ project.evidenceCount }} 条事实 · {{ project.inferenceCount }} 条推断
+        <template v-if="project.analysisAgent && project.analysisModel">
+          · {{ project.analysisAgent }} / {{ project.analysisModel }}
+        </template>
+      </span>
       <RouterLink class="text-link" :to="`/projects/${project.id}`">完整分析 →</RouterLink>
     </footer>
   </article>

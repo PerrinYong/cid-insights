@@ -24,6 +24,7 @@ from cid_insights.workflows.daily import (
     create_daily_run_workspace,
     prepare_backfill_run,
     prepare_daily_run,
+    prepare_manual_review_run,
 )
 from cid_insights.workflows.publication import publish_daily_run
 from cid_insights.workflows.review import process_analysis_outputs, resume_review_job
@@ -165,6 +166,25 @@ def build_parser() -> argparse.ArgumentParser:
             "recent_first prioritizes newest records; stable_sample uses project identity "
             "order and prefers one project per developer"
         ),
+    )
+
+    manual_review = subparsers.add_parser(
+        "prepare-review",
+        help="Create an explicit reanalysis queue for owner-selected projects",
+    )
+    manual_review.add_argument("--run-id", required=True)
+    manual_review.add_argument("--root", type=Path, default=Path("data/runs"))
+    manual_review.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    manual_review.add_argument("--taxonomy-version", default="2026.1")
+    manual_review.add_argument(
+        "--project-id",
+        action="append",
+        required=True,
+        dest="project_ids",
     )
 
     validate = subparsers.add_parser(
@@ -407,6 +427,26 @@ def main() -> None:
                 collected_from=args.collected_from,
                 collected_through=args.collected_through,
                 selection_strategy=args.selection_strategy,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "prepare-review":
+        try:
+            summary_path = prepare_manual_review_run(
+                runs_root=args.root,
+                run_id=args.run_id,
+                baseline_path=args.baseline,
+                taxonomy_version=args.taxonomy_version,
+                project_ids=args.project_ids,
             )
         except (
             ValidationError,
