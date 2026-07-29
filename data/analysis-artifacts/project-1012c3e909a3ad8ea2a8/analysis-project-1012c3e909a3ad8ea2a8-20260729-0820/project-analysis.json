@@ -1,0 +1,190 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-1012c3e909a3ad8ea2a8-20260729-0820",
+  "project_id": "project-1012c3e909a3ad8ea2a8",
+  "analyzed_at": "2026-07-29T08:20:30Z",
+  "identity": {
+    "project_name": "youtube-sumup.com",
+    "developer_name": "糖醋陈皮",
+    "primary_url": "https://youtube-sumup.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向观看长篇 YouTube 教育视频的学习者，通过用户编写的文字摘要和视频链接映射，帮助读者先判断内容价值并跳过低价值片段。",
+    "short_summary": "youtube-sumup.com 是一个已经关闭的网页项目，尝试让用户为长篇 YouTube 视频编写文字摘要。开发者希望读者在完整观看前先了解视频内容和重点，从而减少公开课等长视频中的无效观看时间。",
+    "why_it_matters": "它很早就识别了“视频内容难以快速判断”的问题，也暴露了社区型摘要产品的供给冷启动：读者受益依赖有人先总结，而开发者后来明确提到缺少营销、盈利路径和持续投入。",
+    "key_takeaways": [
+      "用与原视频相似的 URL 结构降低从观看页面进入摘要页面的记忆成本",
+      "社区内容产品需要同时设计摘要生产激励和消费价值",
+      "没有持续分发与明确投入理由时，即使问题真实也难形成稳定供给"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "观看长篇 YouTube 教育视频的学习者",
+      "愿意分享视频摘要的内容贡献者"
+    ],
+    "usage_contexts": [
+      "观看公开课或长篇教育视频前",
+      "希望标记视频重点并帮助后续观众时"
+    ],
+    "jobs_to_be_done": [
+      "在投入完整观看时间前快速理解视频内容",
+      "用文字沉淀并分享视频重点"
+    ],
+    "pain_points": [
+      "长视频中可能包含大量与学习目标无关的内容",
+      "读者无法在播放前快速判断哪些片段值得观看",
+      "摘要消费价值依赖持续产生高质量贡献"
+    ],
+    "existing_alternatives": [
+      "倍速或跳跃观看",
+      "YouTube 描述和带时间点评论",
+      "自行做视频笔记"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "modern_browser"
+    ],
+    "core_capabilities": [
+      "视频文字摘要",
+      "原视频与摘要页面映射",
+      "第三方账号登录",
+      "用户贡献内容"
+    ],
+    "workflow": [
+      "把 YouTube 视频地址中的域名替换为 youtube-sumup.com",
+      "通过第三方账号登录",
+      "阅读已有摘要或编写文字总结",
+      "其他读者在观看前参考摘要"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "历史资料只说明使用第三方登录，未披露当时的数据处理细节"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "用替换 YouTube 域名的方式直达同一视频的摘要页",
+      "围绕教育类长视频的观看前决策组织用户贡献摘要"
+    ],
+    "tradeoffs": [
+      "贡献式摘要可以复用个人笔记，但价值依赖持续的内容供给",
+      "独立站承载摘要便于组织内容，却需要额外解决发现和分发"
+    ],
+    "limitations": [
+      "项目已经关闭，原站无法用于核验历史界面",
+      "没有公开用户规模、摘要质量机制或商业数据",
+      "未找到后来公开的项目源码"
+    ],
+    "comparable_projects": [
+      "YouTube 视频描述中的章节目录",
+      "带时间点的 YouTube 评论",
+      "视频笔记与摘要工具"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "unknown"
+    ],
+    "technology_facts": [
+      {
+        "name": "Ruby on Rails, Puma, Nginx and Mina",
+        "category": "web_stack",
+        "evidence_ids": [
+          "ev-youtube-sumup-ruby-china"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "education",
+    "secondary_domains": [
+      "content_creation"
+    ],
+    "primary_jtbd": "organize_knowledge",
+    "capability_tags": [
+      "editing",
+      "aggregation",
+      "publishing"
+    ],
+    "user_tags": [
+      "students",
+      "content_creators",
+      "general_users"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-youtube-sumup-problem",
+      "kind": "source_fact",
+      "statement": "项目希望通过文字摘要减少用户观看长篇 YouTube 教育视频时浪费的时间。",
+      "evidence_ids": [
+        "ev-youtube-sumup-ruby-china"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-youtube-sumup-workflow",
+      "kind": "source_fact",
+      "statement": "用户可以把 YouTube 地址改为 youtube-sumup.com 的对应地址，再使用第三方账号登录并编写文字摘要。",
+      "evidence_ids": [
+        "ev-youtube-sumup-ruby-china"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-youtube-sumup-closed",
+      "kind": "source_fact",
+      "statement": "开发者已明确将项目标记为失败并关闭，服务器和域名到期后不再维护。",
+      "evidence_ids": [
+        "ev-youtube-sumup-developer-blog",
+        "ev-youtube-sumup-ruby-china",
+        "ev-youtube-sumup-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-youtube-sumup-stack",
+      "kind": "source_fact",
+      "statement": "开发者在发布帖中列出的技术组合为 Ruby on Rails、Puma、Nginx 和 Mina。",
+      "evidence_ids": [
+        "ev-youtube-sumup-ruby-china"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-youtube-sumup-supply",
+      "kind": "editorial_interpretation",
+      "statement": "该项目的主要产品风险不是摘要消费价值不足，而是需要先持续获得摘要贡献和外部分发。",
+      "evidence_ids": [
+        "ev-youtube-sumup-ruby-china"
+      ],
+      "confidence": 0.88
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.9,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "历史界面与完整功能",
+      "摘要质量治理机制",
+      "用户规模与使用频率",
+      "项目定价",
+      "源码是否曾在关闭后公开"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

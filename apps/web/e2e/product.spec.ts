@@ -61,6 +61,7 @@ interface PublishedOverview {
 }
 
 interface PublishedMetric {
+  label: string
   metric_id: string
   value: number
 }
@@ -96,6 +97,15 @@ interface PublishedVersionSnapshot {
 interface PublishedVersionHistory {
   current_data_version: string
   versions: PublishedVersionSnapshot[]
+}
+
+interface PublishedReports {
+  reports: Array<{
+    project_count: number
+    summary: string
+    supported_claim_count: number
+    projects: Array<{ project_name: string }>
+  }>
 }
 
 async function loadPublishedPayload<T>(fileName: string): Promise<T> {
@@ -495,15 +505,27 @@ test('trend numbers remain available when representative project lookup fails', 
 test('reports publish a deterministic digest of approved project analyses', async ({
   page,
 }) => {
+  const reports = await loadPublishedPayload<PublishedReports>('reports.json')
+  const report = reports.reports[0]
+  if (!report || report.projects.length < 2) {
+    throw new Error('Published report must include at least two approved projects')
+  }
+
   await page.goto('/reports')
 
   await expect(
     page.getByRole('heading', { name: '近期完成审核的项目观察' }),
   ).toBeVisible()
-  await expect(page.getByText(/最近完成证据审核的 12 个项目覆盖 7 个主领域/)).toBeVisible()
-  await expect(page.getByText('49 条已绑定证据')).toBeVisible()
-  await expect(page.getByText('Waggle', { exact: true })).toBeVisible()
-  await expect(page.getByText('Scribix', { exact: true })).toBeVisible()
+  await expect(page.getByText(report.summary, { exact: true })).toBeVisible()
+  await expect(
+    page.getByText(`${report.supported_claim_count} 条已绑定证据`),
+  ).toBeVisible()
+  await expect(
+    page.getByText(report.projects[0].project_name, { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(report.projects.at(-1)!.project_name, { exact: true }),
+  ).toBeVisible()
   await expect(
     page
       .locator('.project-card__mechanisms .chip')
@@ -566,10 +588,10 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     dataHealth.metrics,
     'unresolved_identity_candidates',
   ).value
-  const sourceIdentityConflicts = requireMetric(
+  const sourceIdentityConflictMetric = requireMetric(
     dataHealth.metrics,
     'source_identity_conflicts',
-  ).value
+  )
   const linkCheckCoverage = requireMetric(
     dataHealth.metrics,
     'link_check_coverage',
@@ -660,8 +682,10 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     String(unresolvedIdentityCandidates),
   )
   await expect(
-    dataHealthSection.getByText('来源身份冲突', { exact: true }).locator('..'),
-  ).toContainText(String(sourceIdentityConflicts))
+    dataHealthSection
+      .getByText(sourceIdentityConflictMetric.label, { exact: true })
+      .locator('..'),
+  ).toContainText(String(sourceIdentityConflictMetric.value))
   await expect(dataHealthSection.getByText('链接检查覆盖率').locator('..')).toContainText(
     formatPercent(linkCheckCoverage),
   )
