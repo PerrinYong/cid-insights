@@ -465,7 +465,16 @@ def _insight_candidates(
                     ],
                     limitations=[
                         "时间窗口使用上游收录日期，不代表项目发布日期。",
-                        ("候选只基于已通过质量审查的项目分析，不能代表完整市场规模。"),
+                        (
+                            "候选只基于已通过质量审查的项目分析：近期覆盖 "
+                            f"{recent_window.analyzed_project_count}/"
+                            f"{recent_window.total_project_count}"
+                            f"（{recent_window.analysis_coverage:.1%}），对照期覆盖 "
+                            f"{comparison_window.analyzed_project_count}/"
+                            f"{comparison_window.total_project_count}"
+                            f"（{comparison_window.analysis_coverage:.1%}）；"
+                            "仍可能受当前研究样本选择影响，不能代表完整市场规模。"
+                        ),
                     ],
                 )
             )

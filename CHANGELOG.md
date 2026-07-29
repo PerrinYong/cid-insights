@@ -6,6 +6,14 @@
 
 ### Framework
 
+- 完成第十三批有名、Photo Animate AI、fluxchat、Wan AI、thesis_paper、Qwen Image、
+  表极客手表应用商店、yizhan.club 与 Seedance 2.0 的 Evidence 1.1 有界研究、三项
+  人工边界复核和确定性发布；正式样本达到 81 个项目、385 条有证据声明和 279 条
+  Evidence，40 个资产具备可复现来源快照。对照窗口达到 24/235（10.2%），与近期
+  57/489（11.7%）共同通过最低覆盖门槛，首次生成 16 条变化候选；每条候选现在直接
+  披露两期实际覆盖率和样本选择限制，公开版本更新为 `data-2564b11d9301f3386274`。
+- 清理前端公开目录中 5 份已不再被 `current.json` 引用的旧生成数据包；历史版本仍可
+  通过 Git 恢复，仓库只保留当前可部署浏览器数据，避免每轮发布线性膨胀。
 - 完成第十二批 LeafResume、Parseword、Octopus、SVGView 与 xinsight智创汇的
   Evidence 1.1 有界研究和确定性发布；正式样本达到 72 个项目、340 条有证据声明和
   239 条 Evidence，31 个资产具备可复现来源快照。对照窗口达到 15/235（6.4%），

@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-2228f35aba653a9709e2",
+  "evidence": [
+    {
+      "evidence_id": "ev-seedance-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1844",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T02:13:00Z",
+      "supports": [
+        "claims.claim-seedance-upstream",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [Seedance 2.0](https://www.seedance2.today/)：创作电影级 AI 视频，支持多个模型的图片视频生成网站",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-seedance-independence",
+      "source_type": "official_homepage",
+      "source_url": "https://www.seedance2.today/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:15:30Z",
+      "supports": [
+        "claims.claim-seedance-independence",
+        "differentiation.limitations"
+      ],
+      "excerpt": "Its own disclaimer says it is an independent platform and is not affiliated with or endorsed by ByteDance or the official Seedance team.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-seedance-workflow",
+      "source_type": "official_homepage",
+      "source_url": "https://www.seedance2.today/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:15:30Z",
+      "supports": [
+        "claims.claim-seedance-workflow",
+        "claims.claim-seedance-editorial",
+        "product_model.core_capabilities",
+        "product_model.workflow"
+      ],
+      "excerpt": "- Text-to-video and image-to-video entry points.\n- Users provide a prompt or reference image, choose generation controls, then generate and download a video.\n- The interface presents 480p and 720p output options and durations from 4 to 15 seconds.\n- The site describes native-audio and reference-control capabilities.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-seedance-multimodel",
+      "source_type": "official_homepage",
+      "source_url": "https://www.seedance2.today/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:15:30Z",
+      "supports": [
+        "claims.claim-seedance-multimodel",
+        "claims.claim-seedance-editorial",
+        "differentiation.distinctive_points"
+      ],
+      "excerpt": "Navigation includes pages branded Seedance, Kling, Nano Banana and Z-Image, so the product presents multiple model-oriented generation entry points rather than a single-model official console.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-seedance-boundary",
+      "source_type": "official_homepage",
+      "source_url": "https://www.seedance2.today/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:15:30Z",
+      "supports": [
+        "claims.claim-seedance-editorial",
+        "differentiation.limitations"
+      ],
+      "excerpt": "Claims about model architecture, physical realism, quality, speed and benchmark leadership are product claims and were not independently verified.",
+      "strength": "supporting"
+    }
+  ]
+}

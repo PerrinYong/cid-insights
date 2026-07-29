@@ -193,6 +193,9 @@ def test_analytics_builds_explainable_matrices_rules_similarity_and_change() -> 
     assert domain_candidate.metrics.share_change == pytest.approx(0.6)
     assert domain_candidate.strength == "weak"
     assert "收录日期" in domain_candidate.limitations[0]
+    assert "近期覆盖 10/10（100.0%）" in domain_candidate.limitations[1]
+    assert "对照期覆盖 10/10（100.0%）" in domain_candidate.limitations[1]
+    assert "研究样本选择" in domain_candidate.limitations[1]
 
 
 def test_analytics_suppresses_small_samples_instead_of_emitting_insights() -> None:

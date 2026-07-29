@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-217d07dc689ed4d21b09",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1686",
+      "captured_at": "2026-07-29T02:13:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "5b3094de440f69d2ccb1f27c3e920ea24ff2ae6a4826f42ae4a6f4d83146a080",
+      "byte_count": 364,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-homepage",
+      "source_url": "https://watchgeek.cn/",
+      "captured_at": "2026-07-29T02:17:30Z",
+      "content_path": "source-snapshots/source-official-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "c393982506b42985032dba6223a0bd7afe06220c1bc9dd119b331095568bfa62",
+      "byte_count": 935,
+      "truncated": true
+    }
+  ]
+}

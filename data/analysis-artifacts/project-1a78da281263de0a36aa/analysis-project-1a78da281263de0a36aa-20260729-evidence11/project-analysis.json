@@ -1,0 +1,184 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-1a78da281263de0a36aa-20260729-evidence11",
+  "project_id": "project-1a78da281263de0a36aa",
+  "analyzed_at": "2026-07-29T02:21:00Z",
+  "identity": {
+    "project_name": "Wan AI",
+    "developer_name": "zongguowu",
+    "primary_url": "https://wanai.dev/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向营销人员和内容创作者，通过文本、起始图像或配音方向生成短视频，并以免费预览连接到高清和长视频付费工作流。",
+    "short_summary": "Wan AI 是一个在线 AI 视频生成器，提供文本转视频、图像转视频和配音相关入口。用户输入 Prompt 或图片，选择工作流后生成、预览并发布到营销、社交、产品展示或叙事场景。",
+    "why_it_matters": "它用两次免卡预览降低高成本生成工具的首次体验风险，再把高清、长片段和高级控制放入付费层，展示了计算密集型创作产品如何设计渐进式试用。",
+    "key_takeaways": [
+      "高成本生成产品可以用受限预览让用户先验证方向，再决定是否升级。",
+      "按营销、产品演示和社交内容组织工作流，比只展示模型版本更接近结果。",
+      "模型标签、质量与速度宣传应与实际生成可验证性分开。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要快速制作营销和产品视频的内容创作者",
+      "制作社交广告与电商素材的营销人员"
+    ],
+    "usage_contexts": [
+      "把文字创意生成短视频",
+      "把产品图或角色图制作成动态素材",
+      "为营销、社交、产品演示和故事内容制作片段"
+    ],
+    "jobs_to_be_done": [
+      "无需传统拍摄和剪辑快速验证视频创意",
+      "从文本或图片生成可预览和发布的短视频"
+    ],
+    "pain_points": [
+      "传统视频制作成本和周期高",
+      "生成工具的付费风险发生在看到结果之前",
+      "不同输入和模型入口难以选择"
+    ],
+    "existing_alternatives": [
+      "传统拍摄与视频剪辑",
+      "通用 AI 视频生成平台",
+      "图像动画工具"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "文本转视频",
+      "图像转视频",
+      "配音相关创作入口",
+      "标准质量免费预览",
+      "高清与长片段付费生成",
+      "生成历史跨设备保存"
+    ],
+    "workflow": [
+      "输入 Prompt 或上传图片",
+      "选择文本、图像或配音相关工作流",
+      "生成并预览结果",
+      "下载或用于营销、社交、产品演示和叙事内容"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "提供无需信用卡的标准质量预览",
+      "同时覆盖文本、图片和配音方向",
+      "按实际视频用途组织示例和入口"
+    ],
+    "tradeoffs": [
+      "免费预览降低试用风险，但质量和生成速度受到限制",
+      "云端生成降低硬件门槛，也引入上传素材和第三方处理边界"
+    ],
+    "limitations": [
+      "模型来源、版本和实际输出质量未独立验证",
+      "官网描述的生成时间与效果可能随负载和输入变化",
+      "上传素材的保留与训练使用政策需查阅完整隐私条款"
+    ],
+    "comparable_projects": [
+      "通用文生视频平台",
+      "图生视频工具",
+      "传统视频制作软件"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free_preview",
+      "subscription"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "media_processing",
+    "secondary_domains": [
+      "content_creation",
+      "ai_tools"
+    ],
+    "primary_jtbd": "process_media",
+    "capability_tags": [
+      "generation",
+      "conversion",
+      "editing",
+      "publishing"
+    ],
+    "user_tags": [
+      "content_creators",
+      "marketers"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-wan-upstream",
+      "kind": "structured_extraction",
+      "statement": "上游将 Wan AI 记录为把文本或图像转换为视频的 AI 生成器。",
+      "evidence_ids": [
+        "ev-wan-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-wan-positioning",
+      "kind": "source_fact",
+      "statement": "官网提供文本转视频、图像转视频和配音创作入口。",
+      "evidence_ids": [
+        "ev-wan-positioning"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-wan-trial",
+      "kind": "source_fact",
+      "statement": "官网提供两次标准质量免卡预览，首个预览无需登录，付费层提供高清和更长片段。",
+      "evidence_ids": [
+        "ev-wan-trial"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-wan-workflow",
+      "kind": "source_fact",
+      "statement": "用户输入文本或图片后选择工作流，生成并检查结果，再用于营销、社交、产品演示或叙事。",
+      "evidence_ids": [
+        "ev-wan-workflow"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-wan-editorial",
+      "kind": "editorial_interpretation",
+      "statement": "Wan AI 的可借鉴点是用有限免费预览降低计算密集型创作工具的首次付费风险。",
+      "evidence_ids": [
+        "ev-wan-trial",
+        "ev-wan-workflow"
+      ],
+      "confidence": 0.95
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.95,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "模型来源和准确版本",
+      "实际输出质量与生成时间",
+      "上传素材保留政策",
+      "完整订阅价格"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}
