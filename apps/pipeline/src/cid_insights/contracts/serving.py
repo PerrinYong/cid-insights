@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from datetime import date, datetime
+from math import isclose
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from cid_insights.contracts.analysis import AgentRun, EvidenceCollection, ProjectAnalysis
 from cid_insights.contracts.base import ContractModel
@@ -28,6 +29,28 @@ ReviewStatus = Literal[
     "reviewed_unknown",
     "metadata_corrected",
 ]
+
+
+def _validate_ratio_components(
+    *,
+    value: int | float,
+    unit: str,
+    numerator: int | None,
+    denominator: int | None,
+) -> None:
+    if unit != "ratio":
+        return
+    if numerator is None or denominator is None:
+        raise ValueError("ratio metrics require numerator and denominator")
+    if numerator > denominator:
+        raise ValueError("ratio metric numerator cannot exceed denominator")
+    if denominator == 0:
+        if float(value) not in {0.0, 1.0}:
+            raise ValueError("empty ratio value must be zero or one")
+        return
+    expected_value = numerator / denominator
+    if not isclose(float(value), expected_value, rel_tol=0, abs_tol=1e-12):
+        raise ValueError("ratio value must reconcile numerator and denominator")
 
 
 class PrimaryLinkHealth(ContractModel):
@@ -121,10 +144,20 @@ class ProjectListItem(ContractModel):
 class CountMetric(ContractModel):
     metric_id: str
     label: str
-    value: int | float
-    numerator: int
-    denominator: int | None = None
+    value: int | float = Field(ge=0)
+    numerator: int = Field(ge=0)
+    denominator: int | None = Field(default=None, ge=0)
     unit: Literal["count", "ratio", "days"]
+
+    @model_validator(mode="after")
+    def ratio_matches_fraction(self) -> CountMetric:
+        _validate_ratio_components(
+            value=self.value,
+            unit=self.unit,
+            numerator=self.numerator,
+            denominator=self.denominator,
+        )
+        return self
 
 
 class DistributionItem(ContractModel):
@@ -196,10 +229,20 @@ class ReportsPayload(ContractModel):
 class AnalysisHealthMetric(ContractModel):
     metric_id: str
     label: str
-    value: int | float
+    value: int | float = Field(ge=0)
     unit: Literal["count", "ratio", "seconds"]
     numerator: int | None = Field(default=None, ge=0)
     denominator: int | None = Field(default=None, ge=0)
+
+    @model_validator(mode="after")
+    def ratio_matches_fraction(self) -> AnalysisHealthMetric:
+        _validate_ratio_components(
+            value=self.value,
+            unit=self.unit,
+            numerator=self.numerator,
+            denominator=self.denominator,
+        )
+        return self
 
 
 class AnalysisRunRecord(ContractModel):

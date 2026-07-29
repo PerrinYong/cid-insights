@@ -3,6 +3,7 @@ import shutil
 from pathlib import Path
 
 import cid_insights.serving as serving_module
+import pytest
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.analysis import AgentRun
 from cid_insights.contracts.identity import IdentityReviewReport, IdentityReviewSummary
@@ -20,8 +21,10 @@ from cid_insights.contracts.research import (
     ResearchRetryAuthorization,
 )
 from cid_insights.contracts.serving import (
+    AnalysisHealthMetric,
     AnalysisHealthPayload,
     AnalysisReviewAudit,
+    CountMetric,
     CurrentServingVersion,
     DataHealthPayload,
     OverviewPayload,
@@ -50,6 +53,86 @@ from cid_insights.serving import (
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = load_quality_policy(Path("config/quality/defaults.json"))
+
+
+@pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
+def test_public_ratio_metrics_reject_values_that_do_not_match_their_fraction(
+    metric_type,
+) -> None:
+    with pytest.raises(ValueError, match="ratio value must reconcile"):
+        metric_type(
+            metric_id="coverage",
+            label="Coverage",
+            value=0.5,
+            unit="ratio",
+            numerator=1,
+            denominator=4,
+        )
+
+
+@pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
+def test_public_ratio_metrics_require_a_valid_fraction(metric_type) -> None:
+    with pytest.raises(ValueError, match="require numerator and denominator"):
+        metric_type(
+            metric_id="coverage",
+            label="Coverage",
+            value=0,
+            unit="ratio",
+            numerator=0,
+        )
+
+    with pytest.raises(ValueError, match="cannot exceed denominator"):
+        metric_type(
+            metric_id="coverage",
+            label="Coverage",
+            value=0,
+            unit="ratio",
+            numerator=2,
+            denominator=1,
+        )
+
+
+@pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
+@pytest.mark.parametrize("empty_value", [0, 1])
+def test_public_ratio_metrics_accept_empty_dataset_conventions(
+    metric_type,
+    empty_value: int,
+) -> None:
+    metric = metric_type(
+        metric_id="coverage",
+        label="Coverage",
+        value=empty_value,
+        unit="ratio",
+        numerator=0,
+        denominator=0,
+    )
+
+    assert metric.value == empty_value
+
+
+@pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
+def test_public_ratio_metrics_reject_ambiguous_empty_values(metric_type) -> None:
+    with pytest.raises(ValueError, match="empty ratio value"):
+        metric_type(
+            metric_id="coverage",
+            label="Coverage",
+            value=0.5,
+            unit="ratio",
+            numerator=0,
+            denominator=0,
+        )
+
+
+@pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
+def test_public_metrics_reject_negative_values(metric_type) -> None:
+    with pytest.raises(ValueError, match="greater than or equal to 0"):
+        metric_type(
+            metric_id="project_count",
+            label="Projects",
+            value=-1,
+            unit="count",
+            numerator=0,
+        )
 
 
 def test_metadata_correction_is_not_counted_as_human_review() -> None:
