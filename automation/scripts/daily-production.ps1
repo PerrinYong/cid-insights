@@ -207,6 +207,9 @@ try {
                     "run", "python", "-m", "cid_insights",
                     "render-owner-status"
                 )
+                Invoke-Checked "npm" @(
+                    "--prefix", "apps/web", "run", "capture:previews"
+                )
             }
         }
 

@@ -108,7 +108,8 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
 - `aggregating`：执行
   `python -m cid_insights publish-run --run-directory data/runs/<run_id>`，成功后执行
   `python -m cid_insights render-readme-summary` 和
-  `python -m cid_insights render-owner-status`；
+  `python -m cid_insights render-owner-status`，再执行
+  `npm --prefix apps/web run capture:previews`；
 - 其他异常状态：停止并报告，不手工篡改状态。
 
 日常运行成功发布后，才允许使用剩余研究额度处理维护队列。日常运行处于 `partial`、
@@ -154,8 +155,8 @@ python -m cid_insights inspect-runs --active-only
      分析、指标与 Serving，同时保留 pending、运行状态和来源基线；
    - 存在 review required、rejected 或 repair issue 时不得部分发布。
    两种维护发布都不得更新来源基线。
-   任一种维护发布成功后执行 `render-readme-summary` 和 `render-owner-status`，再进入
-   发布后验证。
+   任一种维护发布成功后执行 `render-readme-summary`、`render-owner-status` 和
+   `npm --prefix apps/web run capture:previews`，再进入发布后验证。
 6. 已完成运行中的旧任务不再占用队列；当前质量策略不认可的旧模型结论，以及输入指纹不再
    匹配当前规范来源记录的过期分析，都视为未覆盖，必须由符合
    `analysis_provenance` 的实际模型重新研究。
@@ -176,7 +177,9 @@ python -m cid_insights inspect-runs --active-only
 5. `python -m pytest -q` 通过；
 6. `python -m cid_insights render-readme-summary --check` 通过；
 7. `python -m cid_insights render-owner-status --check` 通过；
-8. `git diff --check` 通过。
+8. `npm --prefix apps/web run test:previews` 通过，确认 README 三张预览与当前数据版本、
+   来源 revision、详情样本 Agent / 模型、固定尺寸和 SHA-256 一致；
+9. `git diff --check` 通过。
 
 ## 7. Git 边界与报告
 
@@ -184,7 +187,8 @@ python -m cid_insights inspect-runs --active-only
 - 不提交 `data/runs`、`data/current`、`data/serving`、`data/analytical`、缓存、
   依赖或构建产物。
 - 若发布产生了新的正式 Analysis Artifact 或前端 serving 数据，提交这些确定性产物、
-  README 摘要和 Owner 状态摘要并推送当前分支；若没有已跟踪变化，不创建空提交。
+  README 摘要、Owner 状态摘要、产品预览图片及其清单并推送当前分支；若没有已跟踪变化，
+  不创建空提交。
 - 提交信息使用：`data: publish CID Insights daily update YYYY-MM-DD`。
 - 最终报告来源 revision、日常与维护运行、变化数、完成/待处理/复核/失败数、正式 Insight
   覆盖率、实际 Agent/模型版本、发布数据版本、测试结果和提交。

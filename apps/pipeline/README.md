@@ -22,6 +22,7 @@ uv run python -m cid_insights publish-run --run-directory data/runs/local-demo
 uv run python -m cid_insights publish-approved --run-directory data/runs/backfill-local
 uv run python -m cid_insights render-readme-summary
 uv run python -m cid_insights render-owner-status
+npm --prefix apps/web run capture:previews
 ```
 
 `bootstrap-baseline` 只初始化增量比较起点；`inspect-coverage` 按当前模型来源策略

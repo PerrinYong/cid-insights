@@ -311,12 +311,14 @@ README 面向第一次进入仓库的人，展示项目定位、当前真实数�
 ```powershell
 uv run python -m cid_insights render-readme-summary
 uv run python -m cid_insights render-owner-status
+npm --prefix apps/web run capture:previews
 ```
 
 第二个命令同步 `docs/planning/current-state.md` 中的受控公开数据区块。CI 和 `Verify`
-使用 `--check` 检测漂移但不写文件。ChatGPT 不计算或自由改写这些区块内数字；区块外的
-定位、设计和运行说明仍由 Owner 维护。活动运行、维护队列和剩余覆盖是本地实时状态，
-只通过 `inspect-runs` 与 `inspect-coverage` 查看，不复制到持久文档。
+使用 `--check` 检测摘要漂移，并使用 `test:previews` 检测预览的数据版本、来源、模型、
+尺寸和文件哈希漂移。ChatGPT 不计算或自由改写这些区块内数字；区块外的定位、设计和运行
+说明仍由 Owner 维护。活动运行、维护队列和剩余覆盖是本地实时状态，只通过
+`inspect-runs` 与 `inspect-coverage` 查看，不复制到持久文档。
 
 **网页**
 
@@ -371,8 +373,8 @@ GitHub Actions 当前负责代码质量和可选静态部署，不负责本地 C
 .\automation\scripts\daily-production.ps1 -Phase Verify
 ```
 
-该入口依次运行 Python lint/format check、全部 pytest、Web 单元测试、类型检查、构建和
-Playwright 桌面/移动端/axe 回归。
+该入口依次运行 Python lint/format check、全部 pytest、Web 单元测试、产品预览一致性、
+类型检查、构建和 Playwright 桌面/移动端/axe 回归。
 
 **Git**
 
