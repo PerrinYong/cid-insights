@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -26,6 +27,7 @@ from cid_insights.research_attempts import (
     begin_research_attempt,
     finish_research_attempt,
 )
+from cid_insights.semantic_regression import inspect_semantic_regressions
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.coverage import inspect_analysis_coverage
 from cid_insights.workflows.daily import (
@@ -228,6 +230,26 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/schedules/daily.json"),
         help="Daily operating contract used to calculate the minimum remaining cycles",
+    )
+
+    semantic_regression = subparsers.add_parser(
+        "check-semantic-regression",
+        help="Check curated semantic anchors against current formal analyses",
+    )
+    semantic_regression.add_argument(
+        "--definition",
+        type=Path,
+        default=Path("config/quality/semantic-regression.json"),
+    )
+    semantic_regression.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    semantic_regression.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
     )
 
     prepare = subparsers.add_parser(
@@ -602,6 +624,21 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(report.model_dump_json(indent=2))
+        return
+
+    if args.command == "check-semantic-regression":
+        try:
+            report = inspect_semantic_regressions(
+                regression_path=args.definition,
+                analysis_root=args.analysis_root,
+                quality_policy_path=args.quality_policy,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        if not report["ready"]:
+            raise SystemExit(1)
         return
 
     if args.command == "prepare-run":

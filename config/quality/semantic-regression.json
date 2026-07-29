@@ -1,0 +1,212 @@
+{
+  "schema_version": "1.0",
+  "version": "2026-07-29.1",
+  "purpose": "Curated semantic anchors for representative project analyses. Owner approval is recorded independently from Agent curation.",
+  "cases": [
+    {
+      "project_id": "project-000f8472f029936c58eb",
+      "label": "RSS discovery and subscription product",
+      "review_status": {
+        "curated_by": "codex:gpt-5.6-sol",
+        "curated_at": "2026-07-29",
+        "owner_approval": "pending"
+      },
+      "expected": {
+        "project_name": "芦苇-发现好内容",
+        "primary_domain": "productivity",
+        "primary_jtbd": "search_information",
+        "ai_role": "unknown",
+        "required_claim_kinds": [
+          "source_fact",
+          "editorial_interpretation"
+        ],
+        "minimum_claim_count": 4,
+        "minimum_evidence_coverage": 1.0,
+        "required_editorial_concepts": [
+          "RSS",
+          "信息源"
+        ]
+      }
+    },
+    {
+      "project_id": "project-0019f61b9e3a3333610d",
+      "label": "Local-first knowledge system",
+      "review_status": {
+        "curated_by": "codex:gpt-5.6-sol",
+        "curated_at": "2026-07-29",
+        "owner_approval": "pending"
+      },
+      "expected": {
+        "project_name": "SiYuan",
+        "primary_domain": "productivity",
+        "primary_jtbd": "organize_knowledge",
+        "ai_role": "assistive",
+        "required_claim_kinds": [
+          "source_fact",
+          "editorial_interpretation"
+        ],
+        "minimum_claim_count": 5,
+        "minimum_evidence_coverage": 1.0,
+        "required_editorial_concepts": [
+          "本地",
+          "块"
+        ]
+      }
+    },
+    {
+      "project_id": "project-0030f1a8fdd34ee9b456",
+      "label": "Unavailable historical developer tool",
+      "review_status": {
+        "curated_by": "codex:gpt-5.6-sol",
+        "curated_at": "2026-07-29",
+        "owner_approval": "pending"
+      },
+      "expected": {
+        "project_name": "MoreiTunesConnect_iOS",
+        "primary_domain": "developer_tools",
+        "primary_jtbd": "monitor_systems",
+        "ai_role": "none",
+        "required_claim_kinds": [
+          "source_fact",
+          "structured_extraction",
+          "reasoned_inference",
+          "editorial_interpretation"
+        ],
+        "minimum_claim_count": 4,
+        "minimum_evidence_coverage": 1.0,
+        "required_editorial_concepts": [
+          "历史",
+          "失联"
+        ]
+      }
+    },
+    {
+      "project_id": "project-0041aa9f91c38edfa7d5",
+      "label": "Closed historical AI client",
+      "review_status": {
+        "curated_by": "codex:gpt-5.6-sol",
+        "curated_at": "2026-07-29",
+        "owner_approval": "pending"
+      },
+      "expected": {
+        "project_name": "共鸣 Chat",
+        "primary_domain": "ai_tools",
+        "primary_jtbd": "communicate",
+        "ai_role": "core",
+        "required_claim_kinds": [
+          "source_fact",
+          "structured_extraction",
+          "editorial_interpretation"
+        ],
+        "minimum_claim_count": 5,
+        "minimum_evidence_coverage": 1.0,
+        "required_editorial_concepts": [
+          "下架",
+          "Token"
+        ]
+      }
+    },
+    {
+      "project_id": "project-006a87ee288207993adb",
+      "label": "Browser game with code evidence",
+      "review_status": {
+        "curated_by": "codex:gpt-5.6-sol",
+        "curated_at": "2026-07-29",
+        "owner_approval": "pending"
+      },
+      "expected": {
+        "project_name": "幸运硬币",
+        "primary_domain": "social_entertainment",
+        "primary_jtbd": "entertain",
+        "ai_role": "none",
+        "required_claim_kinds": [
+          "source_fact",
+          "code_fact",
+          "editorial_interpretation"
+        ],
+        "minimum_claim_count": 5,
+        "minimum_evidence_coverage": 1.0,
+        "required_editorial_concepts": [
+          "无需注册",
+          "localStorage"
+        ]
+      }
+    },
+    {
+      "project_id": "project-65b98821058b694917c1",
+      "label": "Local invoice automation",
+      "review_status": {
+        "curated_by": "codex:gpt-5.6-sol",
+        "curated_at": "2026-07-29",
+        "owner_approval": "pending"
+      },
+      "expected": {
+        "project_name": "Invoice-Downloader",
+        "primary_domain": "productivity",
+        "primary_jtbd": "automate_workflow",
+        "ai_role": "core",
+        "required_claim_kinds": [
+          "source_fact",
+          "editorial_interpretation"
+        ],
+        "minimum_claim_count": 5,
+        "minimum_evidence_coverage": 1.0,
+        "required_editorial_concepts": [
+          "发票",
+          "邮箱"
+        ]
+      }
+    },
+    {
+      "project_id": "project-a4942d7b64ba63b8ff02",
+      "label": "Evidence-bound financial research agent",
+      "review_status": {
+        "curated_by": "codex:gpt-5.6-sol",
+        "curated_at": "2026-07-29",
+        "owner_approval": "pending"
+      },
+      "expected": {
+        "project_name": "Fin-Agent",
+        "primary_domain": "ai_tools",
+        "primary_jtbd": "analyze_data",
+        "ai_role": "agentic",
+        "required_claim_kinds": [
+          "source_fact",
+          "editorial_interpretation"
+        ],
+        "minimum_claim_count": 5,
+        "minimum_evidence_coverage": 1.0,
+        "required_editorial_concepts": [
+          "自然语言",
+          "回测"
+        ]
+      }
+    },
+    {
+      "project_id": "project-a71705f0739af3cbff1e",
+      "label": "Remote entertainment command line",
+      "review_status": {
+        "curated_by": "codex:gpt-5.6-sol",
+        "curated_at": "2026-07-29",
+        "owner_approval": "pending"
+      },
+      "expected": {
+        "project_name": "moyu-fish",
+        "primary_domain": "social_entertainment",
+        "primary_jtbd": "search_information",
+        "ai_role": "none",
+        "required_claim_kinds": [
+          "source_fact",
+          "code_fact",
+          "editorial_interpretation"
+        ],
+        "minimum_claim_count": 6,
+        "minimum_evidence_coverage": 1.0,
+        "required_editorial_concepts": [
+          "终端",
+          "Cookie"
+        ]
+      }
+    }
+  ]
+}

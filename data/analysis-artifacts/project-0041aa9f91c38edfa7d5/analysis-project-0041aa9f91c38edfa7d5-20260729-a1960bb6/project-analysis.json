@@ -1,0 +1,179 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0041aa9f91c38edfa7d5-20260729-a1960bb6",
+  "project_id": "project-0041aa9f91c38edfa7d5",
+  "analyzed_at": "2026-07-29T14:21:00Z",
+  "identity": {
+    "project_name": "共鸣 Chat",
+    "developer_name": "fengfeng",
+    "primary_url": "https://apps.apple.com/cn/app/id6476399027",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向不想自行配置模型 API 的普通 iPhone 用户，通过文字、语音、多 GPT 模型和内置 Token 机制提供移动 AI 对话；该应用现已下架。",
+    "short_summary": "共鸣 Chat 曾以 iOS App 形式封装 ChatGPT 对话，支持文字、语音和多种 GPT 模型；上游记录还描述了赠送、签到、任务与购买 Token 的使用机制。开发者在 2024 年称产品希望推广到普通用户。当前 Apple Lookup 已无该应用结果，官网也不可访问，因此这些能力均应按历史状态理解。",
+    "why_it_matters": "它记录了早期独立 AI 客户端的一种典型路径：用移动端交互、多模型入口和游戏化 Token 获取降低普通用户接触模型的门槛；项目下架也说明单纯封装模型接口需要面对平台、成本和长期差异化压力。",
+    "key_takeaways": [
+      "语音与文字双入口可以把模型能力包装成更贴近日常沟通的移动体验",
+      "签到、任务和赠送 Token 曾被用于降低首次体验成本并促进回访",
+      "当核心能力来自第三方模型时，长期产品价值需要超越模型列表和调用转售"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望在 iPhone 上使用 AI 对话的普通用户"
+    ],
+    "usage_contexts": [
+      "通过文字向 GPT 提问",
+      "通过语音与模型对话",
+      "在不同 GPT 模型之间选择"
+    ],
+    "jobs_to_be_done": [
+      "在移动端用文字或语音与通用 AI 模型沟通"
+    ],
+    "pain_points": [
+      "普通用户直接配置模型 API 的门槛较高",
+      "不同模型入口分散",
+      "持续模型调用产生使用成本"
+    ],
+    "existing_alternatives": [
+      "ChatGPT 官方应用",
+      "其他第三方 AI 聊天客户端",
+      "直接调用模型 API"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "mobile"
+    ],
+    "platforms": [
+      "iOS（历史，当前已下架）"
+    ],
+    "core_capabilities": [
+      "文字 AI 对话",
+      "语音 AI 对话",
+      "多模型选择",
+      "Token 余额与获取机制"
+    ],
+    "workflow": [
+      "下载并打开 iOS 应用",
+      "选择 GPT 模型",
+      "通过文字或语音发起对话",
+      "消耗赠送、签到、任务或购买获得的 Token"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "历史版本同时提供文字、语音和多个 GPT 模型",
+      "用下载赠送、每日签到、任务和购买组成 Token 获取机制",
+      "开发者明确希望从功能堆叠转向普通用户市场"
+    ],
+    "tradeoffs": [
+      "多模型和 Token 机制降低试用门槛，但产品价值容易依赖上游模型与调用价格",
+      "语音交互提高便利性，但公开资料没有说明录音和对话数据如何处理"
+    ],
+    "limitations": [
+      "Apple Lookup 当前返回零结果，上游也标记项目关闭",
+      "官网在本次研究时不可访问",
+      "模型列表、Token 比例和奖励机制只代表历史介绍",
+      "未找到隐私、技术栈、许可证或当前运营信息"
+    ],
+    "comparable_projects": [
+      "ChatGPT iOS",
+      "第三方多模型聊天客户端"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free",
+      "usage_based"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "ai_tools",
+    "secondary_domains": [
+      "productivity"
+    ],
+    "primary_jtbd": "communicate",
+    "capability_tags": [
+      "voice_qa",
+      "generation"
+    ],
+    "user_tags": [
+      "general_users"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-resonance-history",
+      "kind": "source_fact",
+      "statement": "上游将共鸣 Chat 记录为支持文字、语音和多种 GPT 模型的 iOS App，并标记为关闭。",
+      "evidence_ids": [
+        "ev-resonance-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-resonance-token",
+      "kind": "source_fact",
+      "statement": "历史介绍称应用通过下载赠送、每日签到、任务和购买提供 Token。",
+      "evidence_ids": [
+        "ev-resonance-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-resonance-audience",
+      "kind": "source_fact",
+      "statement": "开发者在 2024 年公开说明，希望减少功能限制并把产品更多推广给普通用户。",
+      "evidence_ids": [
+        "ev-resonance-v2ex"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-resonance-unavailable",
+      "kind": "structured_extraction",
+      "statement": "Apple Lookup API 在本次研究时返回 resultCount 0，无法取得当前应用元数据。",
+      "evidence_ids": [
+        "ev-resonance-apple"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-resonance-product-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "语音、模型选择与游戏化 Token 获取共同降低了普通用户试用 AI 对话的门槛，但难以单独形成持久差异。",
+      "evidence_ids": [
+        "ev-resonance-upstream",
+        "ev-resonance-v2ex",
+        "ev-resonance-apple"
+      ],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.89,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "当前可用性",
+      "历史具体版本与上线时间",
+      "语音与对话数据处理方式",
+      "技术栈",
+      "许可证",
+      "历史付费价格"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

@@ -6,6 +6,15 @@
 
 ### Framework
 
+- 完成维护研究批次 `backfill-2026-07-29-02`：使用 Codex / `gpt-5.6-sol`、Prompt 2.1
+  与 Evidence 1.1 发布芦苇、SiYuan、MoreiTunesConnect_iOS、共鸣 Chat 和幸运硬币。
+  对下架或失联项目只保留可验证的历史定位与未知项，不把旧产品介绍写成当前能力。正式
+  Insight 提升至 51 / 2,725，240 / 240 条声明有 Evidence，69 / 159 条 Evidence 保存
+  可复核来源快照；当前发布为 `data-f321b0d9e795bdbb030b`。
+- 新增 8 类代表项目的可执行语义回归集和 `check-semantic-regression`：除 Schema、
+  Evidence 和 Taxonomy 校验外，继续约束主领域、主任务、AI 角色、声明类型、最低证据
+  覆盖和关键编辑概念。验证结果分别报告 Agent 筛选与 Owner 人工批准数量；初始样本均
+  明确为待 Owner 批准，不把 Agent 自检冒充人工审核。本地 `Verify` 已纳入该门禁。
 - 完成维护研究批次 `quality-repair-2026-07-29`：使用 Codex / `gpt-5.6-sol`、Prompt
   2.1 与 Evidence 1.1 研究并复核 Invoice-Downloader、Fin-Agent 和 moyu-fish。三项
   Insight 均保存实际 Agent / Model、来源内容快照和 Review Resolution；Invoice-

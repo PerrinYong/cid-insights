@@ -437,6 +437,7 @@ GitHub Actions 当前负责代码质量和可选静态部署，不负责本地 C
 - 当前 source revision 与 data version；
 - 分析覆盖、声明证据覆盖、链接检查覆盖和异常；
 - 所有正式分析的 Agent / 模型标识是否存在且达到 GPT-5.6 门槛；
+- 代表性项目的语义回归是否通过；待 Owner 批准的回归样本是否已经逐项阅读证据；
 - `render-readme-summary --check` 是否确认 README 与当前发布一致；
 - 本地网页的首页、项目详情、趋势和方法页是否正常。
 
@@ -446,8 +447,20 @@ GitHub Actions 当前负责代码质量和可选静态部署，不负责本地 C
 .\automation\scripts\daily-production.ps1 -Phase Verify
 ```
 
-该入口依次运行 Python lint/format check、全部 pytest、Web 单元测试、产品预览一致性、
-类型检查、构建和 Playwright 桌面/移动端/axe 回归。
+该入口先检查 README / Owner 状态与当前发布一致，并执行代表性项目语义回归；随后运行
+Python lint/format check、全部 pytest、Web 单元测试、产品预览一致性、类型检查、构建和
+Playwright 桌面/移动端/axe 回归。
+
+语义回归可单独执行：
+
+```powershell
+uv run python -m cid_insights check-semantic-regression
+```
+
+输出会分别列出 `human_reviewed_count` 与 `agent_curated_count`。Owner 只有在逐项阅读正式
+Analysis Artifact、Evidence 和来源快照后，才把
+`config/quality/semantic-regression.json` 对应样本的 `owner_approval` 改为 `approved`；
+这一步是明确的人类质量基线，不由 Agent 自动代签。
 
 **Git**
 
@@ -554,6 +567,7 @@ uv run python -m cid_insights inspect-coverage
 - 受控 README 数据摘要生成、幂等更新和 CI 漂移检查；
 - 模型策略感知的覆盖巡检、日常与维护双队列选择、剩余额度自动回填；
 - 本地只读 Owner 复核工作台，集中展示真实 review / rejected 队列与恢复命令；
+- 代表性项目语义回归集及 Agent 筛选 / Owner 批准状态分离；
 - 本地预览、完整验证和可选 GitHub Pages 发布框架。
 
 尚未实现：

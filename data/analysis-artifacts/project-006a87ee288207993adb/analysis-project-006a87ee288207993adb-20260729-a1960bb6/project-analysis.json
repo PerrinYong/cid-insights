@@ -1,0 +1,203 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-006a87ee288207993adb-20260729-a1960bb6",
+  "project_id": "project-006a87ee288207993adb",
+  "analyzed_at": "2026-07-29T14:22:00Z",
+  "identity": {
+    "project_name": "幸运硬币",
+    "developer_name": "xiaokaixuan",
+    "primary_url": "https://xiaokaixuan.com/xkx/coin-game/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向想短时放松的网页用户，通过无需注册、打开即玩的像素风硬币收集与养成循环提供低门槛摸鱼体验。",
+    "short_summary": "幸运硬币是一款参考同名 Steam 玩法的免费网页小游戏。页面加载 Phaser 游戏，支持鼠标和触摸；公开脚本显示游戏包含硬币、史莱姆、助手、商店、关卡与分数目标，并使用 localStorage 保存分数、实体和关卡进度。",
+    "why_it_matters": "它展示了轻量独立游戏的有效收敛方式：用零注册网页入口降低尝试成本，用本地持久化保留进度，再以收集、购买和关卡目标形成可重复的短时循环。",
+    "key_takeaways": [
+      "打开即玩和无需注册把首次体验成本降到很低",
+      "localStorage 可以为小型网页游戏提供足够轻量的进度留存",
+      "鼠标与触摸同时支持，使同一网页版本覆盖桌面和移动浏览器"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望在浏览器里短时放松的普通用户"
+    ],
+    "usage_contexts": [
+      "工作或学习间隙短时游玩",
+      "不安装应用、不注册账号直接开始",
+      "之后返回浏览器继续本地进度"
+    ],
+    "jobs_to_be_done": [
+      "用低门槛网页小游戏获得短时娱乐和持续进度感"
+    ],
+    "pain_points": [
+      "安装、注册和教程会抬高休闲小游戏的尝试成本",
+      "一次性网页小游戏缺少进度留存时难以形成回访",
+      "桌面与移动端输入方式不同"
+    ],
+    "existing_alternatives": [
+      "Steam 原作或同类幸运硬币游戏",
+      "其他即开即玩的浏览器小游戏",
+      "移动端休闲游戏"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "桌面浏览器",
+      "移动浏览器"
+    ],
+    "core_capabilities": [
+      "硬币收集与分数增长",
+      "助手和商店养成",
+      "史莱姆与关卡目标",
+      "本地进度保存",
+      "鼠标与触摸输入"
+    ],
+    "workflow": [
+      "打开网页并点击开始游戏",
+      "通过鼠标或触摸参与硬币收集与关卡循环",
+      "用分数购买硬币或助手并应对史莱姆",
+      "浏览器把分数、实体和关卡进度保存到 localStorage",
+      "再次打开页面继续本地进度"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "local_first"
+    ],
+    "privacy_characteristics": [
+      "公开代码显示游戏进度保存在浏览器 localStorage",
+      "上游介绍称无需注册"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "无需安装和注册，直接在个人站点打开游玩",
+      "用本地浏览器存储保持分数、实体与关卡进度",
+      "在轻量点击/收集循环中加入商店、助手、史莱姆和关卡目标"
+    ],
+    "tradeoffs": [
+      "本地存储简单且隐私友好，但清理浏览器数据或更换设备可能丢失进度",
+      "无需账号降低门槛，也意味着缺少天然的跨设备同步"
+    ],
+    "limitations": [
+      "未找到公开许可证，浏览器可读取脚本不等于开源授权",
+      "未验证所有关卡的完成度、平衡性和长期内容量",
+      "未找到独立的隐私政策或版本记录"
+    ],
+    "comparable_projects": [
+      "Steam《幸运硬币》",
+      "浏览器点击与放置类小游戏"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "JavaScript",
+        "category": "language",
+        "evidence_ids": [
+          "ev-lucky-coin-runtime-code",
+          "ev-lucky-coin-state"
+        ]
+      },
+      {
+        "name": "Phaser",
+        "category": "game_framework",
+        "evidence_ids": [
+          "ev-lucky-coin-homepage",
+          "ev-lucky-coin-runtime-code"
+        ]
+      },
+      {
+        "name": "localStorage",
+        "category": "browser_storage",
+        "evidence_ids": [
+          "ev-lucky-coin-state"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "social_entertainment",
+    "secondary_domains": [],
+    "primary_jtbd": "entertain",
+    "capability_tags": [
+      "other"
+    ],
+    "user_tags": [
+      "general_users"
+    ],
+    "technology_tags": [
+      "javascript"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-lucky-coin-entry",
+      "kind": "source_fact",
+      "statement": "上游将幸运硬币描述为参考 Steam 玩法、免费即玩、无需注册的网页小游戏。",
+      "evidence_ids": [
+        "ev-lucky-coin-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-lucky-coin-runtime",
+      "kind": "code_fact",
+      "statement": "官方页面加载 Phaser 和 JavaScript 模块，并提供游戏容器与开始按钮。",
+      "evidence_ids": [
+        "ev-lucky-coin-homepage"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-lucky-coin-input",
+      "kind": "code_fact",
+      "statement": "游戏配置明确启用鼠标和触摸输入。",
+      "evidence_ids": [
+        "ev-lucky-coin-runtime-code"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-lucky-coin-storage",
+      "kind": "code_fact",
+      "statement": "游戏使用 localStorage 保存分数、硬币、助手、史莱姆和关卡状态。",
+      "evidence_ids": [
+        "ev-lucky-coin-state"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-lucky-coin-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "零注册网页入口与本地进度保存结合，使短时尝试和之后回访都不需要账号系统。",
+      "evidence_ids": [
+        "ev-lucky-coin-upstream",
+        "ev-lucky-coin-state"
+      ],
+      "confidence": 0.96
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "开源许可证",
+      "完整关卡与平衡性",
+      "隐私政策",
+      "跨设备进度方案"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

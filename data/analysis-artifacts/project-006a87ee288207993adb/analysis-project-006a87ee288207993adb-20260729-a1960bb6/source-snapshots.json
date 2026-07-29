@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-006a87ee288207993adb",
+  "snapshots": [
+    {
+      "snapshot_id": "source-lucky-coin-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-Game.md#L48",
+      "captured_at": "2026-07-29T14:17:00Z",
+      "content_path": "source-snapshots/source-lucky-coin-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "a4f9a2882624d1cd0a30fc67c2f45d969607e6105b7c4e16f7b2d45791f75e6a",
+      "byte_count": 367,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-lucky-coin-homepage",
+      "source_url": "https://xiaokaixuan.com/xkx/coin-game/",
+      "captured_at": "2026-07-29T14:17:20Z",
+      "content_path": "source-snapshots/source-lucky-coin-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "4e8e826b003cf045ab532dec8f283d6523a51b2dc27edee769914e29061a9328",
+      "byte_count": 372,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-lucky-coin-runtime",
+      "source_url": "https://xiaokaixuan.com/xkx/coin-game/src/core/CoinGame.js",
+      "captured_at": "2026-07-29T14:17:40Z",
+      "content_path": "source-snapshots/source-lucky-coin-runtime.md",
+      "content_format": "markdown",
+      "content_sha256": "d24fd781e4084d7ea49066d26157adaabe76a56e73043bc10aa0c37050648db8",
+      "byte_count": 614,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-lucky-coin-state",
+      "source_url": "https://xiaokaixuan.com/xkx/coin-game/src/managers/GameState.js",
+      "captured_at": "2026-07-29T14:17:50Z",
+      "content_path": "source-snapshots/source-lucky-coin-state.md",
+      "content_format": "markdown",
+      "content_sha256": "f7311d9e36b1547e43b97eb939e44564bf9aef2c7342a0db60bda46d55a24a7a",
+      "byte_count": 530,
+      "truncated": true
+    }
+  ]
+}

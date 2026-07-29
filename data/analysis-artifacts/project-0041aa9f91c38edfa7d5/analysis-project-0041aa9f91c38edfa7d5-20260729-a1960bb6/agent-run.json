@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-02-project-0041aa9f91c38edfa7d5-historical_backfill",
+  "project_id": "project-0041aa9f91c38edfa7d5",
+  "source_fingerprint": "2acff274522d94b874f283945ba57cc267be35abe0719c99461acb14a463512e",
+  "agent": "codex",
+  "model": "gpt-5.6-sol",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T14:13:25Z",
+  "completed_at": "2026-07-29T14:21:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://apps.apple.com/cn/app/id6476399027",
+    "https://itunes.apple.com/lookup?id=6476399027&country=cn",
+    "https://resonanceai.top/",
+    "https://www.v2ex.com/t/1086078",
+    "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L4660"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "cost_measurement": "unavailable",
+    "note": "当前 Codex 桌面任务未提供逐项目 token 与费用遥测。"
+  }
+}
