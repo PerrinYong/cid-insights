@@ -73,6 +73,17 @@ const percentage = new Intl.NumberFormat('zh-CN', {
   maximumFractionDigits: 1,
 })
 
+function trendWindowStatus(window: AnalyticsPayload['trend_windows'][number]): string {
+  if (window.eligible_for_comparison) return '可比较'
+  if (
+    !window.minimum_project_count_met ||
+    !window.minimum_analysis_coverage_met
+  ) {
+    return '样本不足'
+  }
+  return '时间不均衡'
+}
+
 const collectionColumns = [
   { key: 'month', label: '收录月份' },
   { key: 'count', label: '项目数' },
@@ -236,7 +247,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
         <h2 id="trend-coverage-title">语义趋势的时间窗口覆盖</h2>
         <p>
           覆盖率分母是该收录窗口内的全部项目，分子是已通过审核的项目分析。两个窗口都达到门槛后，
-          程序才会生成占比变化候选。
+          且各 30 天分段不存在时间偏置时，程序才会生成占比变化候选。
         </p>
       </header>
       <div class="trend-coverage__grid">
@@ -256,7 +267,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
               class="trend-window__status"
               :class="{ 'trend-window__status--ready': window.eligible_for_comparison }"
             >
-              {{ window.eligible_for_comparison ? '可比较' : '样本不足' }}
+              {{ trendWindowStatus(window) }}
             </span>
           </div>
           <p class="trend-window__period">{{ window.start }}—{{ window.end }}</p>
@@ -273,6 +284,10 @@ const statusOption = computed<EChartsCoreOption>(() => {
             <li>
               覆盖率门槛：
               {{ window.minimum_analysis_coverage_met ? '已达到' : '未达到' }}
+            </li>
+            <li>
+              时间分布门槛：
+              {{ window.temporal_balance_met ? '已达到' : '未达到' }}
             </li>
           </ul>
         </article>

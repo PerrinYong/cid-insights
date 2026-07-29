@@ -6,6 +6,38 @@
 
 ### Framework
 
+- 完成首个 `trend_balanced` 正式维护批次 `backfill-2026-07-30-01`：使用 Codex /
+  `gpt-5.6-sol`、Prompt 2.2 和 Evidence 1.1，在六个 30 天趋势分段中选择 8 个不同
+  开发者项目并全部通过自动校验；正式覆盖增至 87 / 2,725（3.2%），数据版本更新为
+  `data-bf1515e95eaa73ffec5b`。双期时间分布仍未达标，因此程序继续抑制变化候选。
+- 历史 Insight 回填由全局 `stable_sample` 收敛为 `trend_balanced`：程序在近期与对照期
+  的 30 天分段之间轮转补齐欠覆盖样本，同时保留稳定项目顺序和开发者多样性，分段达到
+  门槛后再自动回到全局稳定抽样。Analytics 契约公开各分段覆盖诊断，趋势页公开时间
+  分布门槛状态；只有双期项目数、整体覆盖率和时间分布全部达标时才允许生成变化候选，
+  避免 7 月样本集中掩盖 5—6 月及对照期空白。
+- 完成 8 项目容量试验与维护批次 `backfill-2026-07-29-07`：使用 Codex /
+  `gpt-5.6-sol`、Prompt 2.1 和 Evidence 1.1 发布 Chinese Name Generator、
+  极简翻页时钟、拼豆图纸生成器、JetBrains Maple Mono、Gmeek、记忆碎片、简具 QQ
+  空间相册导出工具和 iMessage AI 助手。8 次研究尝试全部成功，新增 38 / 38 条有
+  Evidence 的声明与 15 / 15 条可复核来源快照，正式 Insight 提升至 79 / 2,725，
+  当前发布为 `data-f4756e608f4507b94fbd`。真实试验的观测中位分析时长约 5.6 分钟，
+  因此统一日程研究额度由 5 提升至 8，使当前历史覆盖的理论完整循环下限由 530 降至
+  331；新增与变化项目仍优先使用同一额度。
+- 真实批次发现 Agent 为 7 / 8 个项目提交了单项目功能或实现名词，导致不必要的
+  Taxonomy 人工复核。产物修订撤回这些未被接受的新词，保留正文和事实细节，并通过
+  `resume-review`、Bundle 哈希和二次确定性校验留痕；项目研究 Prompt 升级到 2.2，
+  将 `taxonomy_suggestions` 明确收敛为“现有词表无法表达、且可跨项目复用的核心概念”
+  才允许使用的例外机制。未被任何入口引用的旧 `daily-project-research.md` 已删除，
+  日常自动任务继续以统一的 `daily-production-cycle.md` 为唯一编排 Prompt。
+- 完成维护研究批次 `backfill-2026-07-29-05`：使用 Codex / `gpt-5.6-sol`、Prompt 2.1
+  与 Evidence 1.1 发布短剧大王、GI Damage Calculator、Slay the Spire Calculator、
+  IP.IM 和 GPT Image 2。5 次研究尝试全部成功，27 / 27 条声明均有 Evidence，11 / 11
+  条 Evidence 均保存经过 SHA-256 校验的来源快照；短剧大王明确保留版权来源和当前服务
+  状态未知边界，GPT Image 2 明确区分 OpenAI 官方模型事实与第三方平台的接入声明。正式
+  Insight 提升至 66 / 2,725，当前发布为 `data-51749452be0d0294ba67`。
+- 运行检查现在会根据运行类型推荐正确的发布命令：日常运行继续使用 `publish-run` 推进
+  成功来源基线，历史回填和人工复核改为使用 `publish-approved` 保持来源基线不变；新增
+  双向回归，避免维护者复制错误命令后才被发布安全护栏拒绝。
 - 完成维护研究批次 `backfill-2026-07-29-04`：使用 Codex / `gpt-5.6-sol`、Prompt 2.1
   与 Evidence 1.1 发布 Self-hosted Server、Nexty.dev、smartimagix、PHP中文站和
   新百词斩助手。5 次研究尝试全部成功，24 / 24 条声明均有 Evidence，15 / 15 条

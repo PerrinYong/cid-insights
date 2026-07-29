@@ -166,11 +166,11 @@ def test_coverage_applies_model_policy_and_active_queue_state(tmp_path: Path) ->
     assert report.active_queued_project_count == 1
     assert report.remaining_unqueued_project_count == 1
     assert report.remaining_project_count == 2
-    assert report.research_budget_per_cycle == 5
+    assert report.research_budget_per_cycle == 8
     assert report.minimum_full_budget_cycle_count == 1
     assert report.duration_sample_count == 1
     assert report.median_analysis_duration_seconds == 900
-    assert report.estimated_minutes_per_configured_cycle == 75
+    assert report.estimated_minutes_per_configured_cycle == 120
     assert report.estimated_total_research_hours_remaining == 0.5
     assert [scenario.target_days for scenario in report.capacity_scenarios] == [
         30,

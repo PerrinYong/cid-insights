@@ -633,6 +633,9 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     project_index = ProjectIndexPayload.model_validate_json(
         (manifest_path.parent / "projects.json").read_text(encoding="utf-8")
     )
+    raw_project_index = json.loads(
+        (manifest_path.parent / "projects.json").read_text(encoding="utf-8")
+    )
     reports = ReportsPayload.model_validate_json(
         (manifest_path.parent / "reports.json").read_text(encoding="utf-8")
     )
@@ -670,6 +673,13 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert analyzed_project.analysis_prompt_version == "project-research-2.0"
     assert unanalyzed_project.usage_contexts == []
     assert unanalyzed_project.analysis_model is None
+    raw_unanalyzed_project = next(
+        project
+        for project in raw_project_index["projects"]
+        if project["analysis_status"] == "not_analyzed"
+    )
+    assert "why_it_matters" not in raw_unanalyzed_project
+    assert "analysis_model" not in raw_unanalyzed_project
     assert len(reports.reports) == 1
     assert reports.reports[0].project_count == 1
     assert reports.reports[0].claim_count == reports.reports[0].supported_claim_count

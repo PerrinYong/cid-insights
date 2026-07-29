@@ -61,7 +61,7 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 # 本地 ChatGPT / Codex 按 Analysis Job 完成研究
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29 -Limit 5
+.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Verify
 .\automation\scripts\daily-production.ps1 -Phase Preview
 ```
@@ -82,7 +82,7 @@ python -m cid_insights inspect-coverage
 python -m cid_insights scaffold-run --run-id 2026-07-29
 python -m cid_insights prepare-backfill `
   --run-id backfill-2026-07-29-01 `
-  --limit 5
+  --limit 8
 python -m cid_insights prepare-run `
   --run-id 2026-07-29 `
   --sources config/sources/sources.json `
@@ -146,7 +146,8 @@ Agent Run 的实际起止时间计算中位耗时和日研究时间，不根据�
 失败、重分析、停机或并行执行，因此只用于 Owner 调整额度，不是完成日期承诺。
 `prepare-backfill` 只从仍缺少合格且输入新鲜的正式 Insight、且未被活动运行排队的项目中
 选择；Scheduled task 的循环研究额度以日程配置为唯一来源，日常新增优先，剩余额度才使用
-`stable_sample` 回填历史。
+日程指定的 `trend_balanced` 补齐历史：先轮转覆盖两个趋势窗口内欠覆盖的 30 天分段，
+达到时间平衡门槛后再自动退回全局稳定抽样。
 `prepare-run` 固定上游 revision、保存原始文件、解析来源记录、生成身份候选审计、
 应用 active 身份决策、输出质量问题与变化事件，并创建幂等 Analysis Job。身份决策
 来自 `config/identity/project-decisions.json`；`merge` 合并 canonical 身份但保留原始
@@ -232,7 +233,9 @@ data/runs/{run_id}/
 `data/analysis-artifacts/`；同一 analysis ID 内容冲突时拒绝覆盖。可重建分析快照
 位于 `data/analytical/`，每个版本同时包含 catalog、Parquet 和校验 manifest。
 
-新建 Analysis Job 使用契约 1.1 和 Prompt 2.1，并要求 Evidence 1.1 来源快照。
+新建 Analysis Job 使用契约 1.1 和 Prompt 2.2，并要求 Evidence 1.1 来源快照。Prompt
+2.2 将 `taxonomy_suggestions` 收敛为例外机制：只有受控词表无法表达可跨项目复用的核心
+概念时才提交建议；具体实现名词和单项目描述不触发 Owner 治理复核。
 Agent 输出中的 `source-snapshots.json` 与其引用的有界 UTF-8 文本会参与 Bundle
 SHA-256、自动校验、人工复核指纹和不可变晋级。缺失快照的任务保持“研究未完成”，
 不会被误判为可校验；旧 Analysis Job 1.0 资产继续按显式兼容模式读取。

@@ -1,0 +1,178 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-06a7b49bb4f84c7a2690-20260730-a1960bb6",
+  "project_id": "project-06a7b49bb4f84c7a2690",
+  "analyzed_at": "2026-07-29T16:32:00Z",
+  "identity": {
+    "project_name": "banana-PPT",
+    "developer_name": "my19940202",
+    "primary_url": "https://ppt.hoduan.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向需要快速制作演示文稿的普通用户和小团队，通过一句话或大纲生成、自然语言编辑与 PPTX/PDF 导出减少内容组织和排版工作。",
+    "short_summary": "banana-PPT 是一个 AI 原生演示文稿 Web 工具。当前官网元数据确认它支持一句话生成、大纲生成、自然语言编辑，以及 PPTX 和 PDF 导出；上游记录进一步称其可完成设计、配图和配色，并基于开源项目 banana-slides，但本次未找到可核验的项目仓库或开源依赖链接。",
+    "why_it_matters": "它把演示文稿从“逐页编辑画布”改造成“先描述意图、再生成结构并持续用自然语言修改”的流程，同时保留可交付文件导出，是 AI 内容生成与既有办公格式衔接的典型案例。",
+    "key_takeaways": [
+      "生成式办公工具需要输出用户能继续编辑和交付的标准文件，而不是只提供预览",
+      "一句话入口适合开始，大纲编辑是保持内容控制的重要中间层",
+      "引用开源底座时应公开准确仓库、许可证与自身修改边界"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要快速制作演示文稿的普通用户",
+      "内容创作者",
+      "学生",
+      "小团队"
+    ],
+    "usage_contexts": [
+      "从主题或一句话生成演示文稿初稿",
+      "先生成大纲再扩展为页面",
+      "用自然语言调整内容和版式",
+      "导出 PPTX 或 PDF 交付"
+    ],
+    "jobs_to_be_done": [
+      "把一个主题快速转成结构完整、可继续编辑和交付的演示文稿"
+    ],
+    "pain_points": [
+      "手工组织大纲和逐页排版耗时",
+      "非设计用户难以统一配色、图片和版式",
+      "纯图片式 AI 幻灯片难以继续编辑"
+    ],
+    "existing_alternatives": [
+      "PowerPoint 或 Keynote 手工制作",
+      "模板化在线演示工具",
+      "通用聊天模型生成大纲后手工排版"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "一句话生成演示文稿",
+      "大纲生成",
+      "自然语言编辑",
+      "自动设计、配图和配色",
+      "导出 PPTX",
+      "导出 PDF"
+    ],
+    "workflow": [
+      "输入主题或一句话需求",
+      "生成或调整内容大纲",
+      "由 AI 生成页面设计与内容",
+      "使用自然语言继续编辑",
+      "导出 PPTX 或 PDF"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "将一句话生成、大纲和自然语言编辑放在连续流程中",
+      "明确支持 PPTX 与 PDF 两种交付格式",
+      "以 AI 原生方式处理内容与视觉，而不是只套固定模板"
+    ],
+    "tradeoffs": [
+      "自动设计提高速度，但品牌规范和精细排版仍可能需要人工调整",
+      "一句话生成降低起步成本，也可能弱化事实核验与论证结构",
+      "云端生成需要上传业务主题或材料"
+    ],
+    "limitations": [
+      "未从公开页面确认定价、额度和协作能力",
+      "未确认 PPTX 导出的元素可编辑粒度",
+      "上游所称 banana-slides 开源底座缺少可核验仓库链接",
+      "未确认输入材料的保留与训练使用政策"
+    ],
+    "comparable_projects": [
+      "AI 演示文稿生成器",
+      "在线 PPT 模板工具",
+      "通用大模型加演示软件工作流"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": [
+      "productivity",
+      "ai_tools"
+    ],
+    "primary_jtbd": "generate_content",
+    "capability_tags": [
+      "generation",
+      "editing",
+      "visualization",
+      "conversion"
+    ],
+    "user_tags": [
+      "general_users",
+      "content_creators",
+      "students",
+      "small_teams"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-banana-ppt-generation",
+      "kind": "source_fact",
+      "statement": "官网元数据将 banana-PPT 描述为支持一句话生成和大纲生成的 AI 原生 PPT 工具。",
+      "evidence_ids": [
+        "ev-banana-ppt-homepage"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-banana-ppt-edit-export",
+      "kind": "source_fact",
+      "statement": "官网元数据明确列出自然语言编辑以及 PPTX 和 PDF 导出。",
+      "evidence_ids": [
+        "ev-banana-ppt-homepage"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-banana-ppt-design",
+      "kind": "source_fact",
+      "statement": "上游记录称产品可由 AI 完成设计、配图和配色。",
+      "evidence_ids": [
+        "ev-banana-ppt-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-banana-ppt-deliverable-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "在生成和自然语言修改后提供标准办公文件导出，使 AI 结果能进入用户现有的交付流程。",
+      "evidence_ids": [
+        "ev-banana-ppt-homepage"
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.86,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "定价与额度",
+      "PPTX 元素可编辑粒度",
+      "banana-slides 的准确仓库与许可证",
+      "输入材料保留政策"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

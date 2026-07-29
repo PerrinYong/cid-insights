@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-05-project-0134d6816ee765d53d3b-historical_backfill",
+  "run_id": "backfill-2026-07-29-05",
+  "project_id": "project-0134d6816ee765d53d3b",
+  "base_max_attempts": 3,
+  "attempt_timeout_minutes": 120,
+  "attempts": [
+    {
+      "attempt_number": 1,
+      "started_at": "2026-07-29T15:20:37.945330Z",
+      "completed_at": "2026-07-29T15:30:01.571893Z",
+      "outcome": "success",
+      "failure_code": null,
+      "failure_message": null,
+      "archived_output_directory": null
+    }
+  ],
+  "retry_authorizations": []
+}

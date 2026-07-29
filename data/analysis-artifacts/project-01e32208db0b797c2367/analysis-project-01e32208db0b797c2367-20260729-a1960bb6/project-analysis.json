@@ -1,0 +1,186 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-01e32208db0b797c2367-20260729-a1960bb6",
+  "project_id": "project-01e32208db0b797c2367",
+  "analyzed_at": "2026-07-29T15:40:00Z",
+  "identity": {
+    "project_name": "疯狂押韵",
+    "developer_name": "Jezemy",
+    "primary_url": "http://www.jezemy.cn/rhyme",
+    "repository_url": "https://github.com/Jezemy/ChineseRhymePhraseSearch"
+  },
+  "editorial": {
+    "one_sentence": "面向中文歌词与文字创作者，通过多音节押韵、声调约束和短语库检索，帮助快速找到更贴近日常发音的押韵表达。",
+    "short_summary": "疯狂押韵是一个中文押韵短语查询项目，支持双押、三押等多音节押韵和声调约束，并以作者的写词经验细化匹配规则。上游已将项目标为关闭；官方 README 也提示网站可能失效、项目短期不再更新，但公开源码仍说明了其规则、数据和自建运行方式。",
+    "why_it_matters": "它展示了垂直检索产品如何用领域经验修正常见规则库，而不是只扩大词表；同时也说明数据质量、查询性能与规则维护会成为此类工具的长期成本。",
+    "key_takeaways": [
+      "用真实创作中的反例校准规则，比照搬通用定义更能改善结果",
+      "多音节和声调约束把宽泛搜索收敛为更可用的创作候选",
+      "公开缺陷与停更状态有助于用户正确评估工具边界"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "中文歌词、说唱或文案创作者"
+    ],
+    "usage_contexts": [
+      "写歌词或押韵文案时寻找候选短语",
+      "需要双押、三押或声调约束时缩小结果范围"
+    ],
+    "jobs_to_be_done": [
+      "根据已有短语快速找到符合发音约束的中文押韵表达"
+    ],
+    "pain_points": [
+      "传统押韵规则与现代口语发音可能不一致",
+      "手工查词难以同时兼顾多音节和声调",
+      "大词库中的冗余结果会增加筛选成本"
+    ],
+    "existing_alternatives": [
+      "通用押韵网站或词典",
+      "依靠个人词汇积累手工联想",
+      "搜索引擎逐词查找"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web",
+      "可自行部署的 Django 项目"
+    ],
+    "core_capabilities": [
+      "中文押韵短语检索",
+      "多音节押韵",
+      "声调匹配约束",
+      "短语库筛选"
+    ],
+    "workflow": [
+      "输入需要押韵的中文短语",
+      "选择或应用多音节与声调约束",
+      "浏览系统返回的押韵短语",
+      "结合创作语境人工筛选候选"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "cloud",
+      "self_hosted"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "以作者写词经验细分现代中文押韵规则",
+      "把双押、三押和声调约束作为明确检索条件"
+    ],
+    "tradeoffs": [
+      "更细规则提高相关性，但需要持续维护发音例外",
+      "30 万以上短语扩大覆盖，也会带来冗余和查询性能问题"
+    ],
+    "limitations": [
+      "上游已将项目标记为关闭，原在线站点当前无法核验",
+      "官方 README 明确记录数据杂乱、查询偏慢和未捕获异常",
+      "部分押韵情况仍未覆盖，项目说明称短期不再更新"
+    ],
+    "comparable_projects": [
+      "中文押韵词典",
+      "歌词创作辅助工具",
+      "通用韵脚搜索网站"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [],
+    "technology_facts": [
+      {
+        "name": "Python",
+        "category": "language",
+        "evidence_ids": [
+          "ev-rhyme-readme"
+        ]
+      },
+      {
+        "name": "Django",
+        "category": "web_framework",
+        "evidence_ids": [
+          "ev-rhyme-readme"
+        ]
+      },
+      {
+        "name": "MySQL",
+        "category": "database",
+        "evidence_ids": [
+          "ev-rhyme-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": [],
+    "primary_jtbd": "search_information",
+    "capability_tags": [
+      "search",
+      "filtering"
+    ],
+    "user_tags": [
+      "content_creators"
+    ],
+    "technology_tags": [
+      "python",
+      "django",
+      "mysql"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-rhyme-status",
+      "kind": "source_fact",
+      "statement": "上游固定版本已将疯狂押韵标记为关闭项目。",
+      "evidence_ids": [
+        "ev-rhyme-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-rhyme-features",
+      "kind": "source_fact",
+      "statement": "官方 README 说明项目支持短语押韵检索、多音节押韵、声调约束和 30 万以上短语。",
+      "evidence_ids": [
+        "ev-rhyme-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-rhyme-technology",
+      "kind": "code_fact",
+      "statement": "官方 README 给出的运行环境包括 Python、Django 和 MySQL。",
+      "evidence_ids": [
+        "ev-rhyme-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-rhyme-boundary",
+      "kind": "source_fact",
+      "statement": "官方 README 记录了数据冗余、查询缓慢、后台异常、规则遗漏和短期停更等限制。",
+      "evidence_ids": [
+        "ev-rhyme-readme"
+      ],
+      "confidence": 1.0
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.9,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "原在线站点当前可访问性",
+      "关闭后的维护计划",
+      "实际用户规模与使用频率"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

@@ -1,0 +1,198 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-03b395c6d3ece9e15dee-20260730-a1960bb6",
+  "project_id": "project-03b395c6d3ece9e15dee",
+  "analyzed_at": "2026-07-29T16:32:00Z",
+  "identity": {
+    "project_name": "WhatsApp Chat Formatter",
+    "developer_name": "xueboyang1985",
+    "primary_url": "https://xueboyang1985.github.io/whatsapp-chat-formatter/",
+    "repository_url": "https://github.com/xueboyang1985/whatsapp-chat-formatter"
+  },
+  "editorial": {
+    "one_sentence": "面向需要整理 WhatsApp 导出记录的普通用户和研究者，通过纯浏览器解析把聊天文本转换为 Markdown、HTML、TXT、CSV 或 JSON。",
+    "short_summary": "WhatsApp Chat Formatter 是一个开源静态 Web 工具，用于把 WhatsApp 导出的聊天记录转换成五种通用格式。官方仓库明确说明处理完全在浏览器中完成、不上传服务器；这种交付方式既减少隐私暴露，也让工具可以用 GitHub Pages 低成本运行。用户仍需自行保护导出文件和生成结果中的敏感对话。",
+    "why_it_matters": "它展示了文件转换类独立产品的克制方案：当任务可以在客户端完成时，不必引入账户、后端和文件上传。隐私承诺由技术架构直接支持，而不只是营销文案。",
+    "key_takeaways": [
+      "能在浏览器完成的敏感文件处理，应优先评估无上传架构",
+      "同时输出人类可读格式和机器可分析格式，可扩大同一解析器的使用场景",
+      "无服务器处理仍需提醒用户妥善管理本地原文件和导出结果"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要归档聊天记录的普通用户",
+      "需要整理对话资料的研究者",
+      "需要把聊天记录导入其他工具的开发者"
+    ],
+    "usage_contexts": [
+      "把 WhatsApp 导出文本转成可阅读文档",
+      "将聊天记录转换为 CSV 或 JSON 做后续分析",
+      "生成 HTML 用于浏览或保存",
+      "在不上传对话的情况下完成格式转换"
+    ],
+    "jobs_to_be_done": [
+      "把 WhatsApp 原始导出记录安全地转换成适合阅读、归档或分析的通用格式"
+    ],
+    "pain_points": [
+      "原始聊天导出文本可读性和结构有限",
+      "不同后续工具需要不同文件格式",
+      "把私人对话上传到转换服务器存在隐私风险"
+    ],
+    "existing_alternatives": [
+      "手工清理聊天文本",
+      "编写脚本解析导出文件",
+      "将文件上传到在线转换服务"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "现代浏览器",
+      "GitHub Pages"
+    ],
+    "core_capabilities": [
+      "解析 WhatsApp 导出聊天",
+      "导出 Markdown",
+      "导出 HTML 与 TXT",
+      "导出 CSV 与 JSON",
+      "浏览器本地处理"
+    ],
+    "workflow": [
+      "从 WhatsApp 导出聊天文本",
+      "在浏览器中打开格式化工具",
+      "选择或载入导出内容",
+      "由客户端解析消息结构",
+      "选择 Markdown、HTML、TXT、CSV 或 JSON 输出",
+      "在本地保存结果"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "local_first",
+      "offline"
+    ],
+    "privacy_characteristics": [
+      "官方仓库声明 100% 浏览器处理且不上传",
+      "用户仍需保护本地导出和生成文件"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "聊天内容在浏览器客户端处理，不需要上传",
+      "同一解析流程输出五种人类或机器可用格式",
+      "开源静态站点无需账户和后端"
+    ],
+    "tradeoffs": [
+      "无服务器架构降低隐私与运营成本，但复杂超大文件受浏览器资源限制",
+      "通用格式便于迁移，但不能保留 WhatsApp 中所有富媒体和平台语义",
+      "本地处理避免网络上传，不会自动保护用户后续分享的结果文件"
+    ],
+    "limitations": [
+      "README 未说明支持的 WhatsApp 语言、日期格式和系统差异",
+      "未确认媒体附件、回复、反应和系统消息的完整保留程度",
+      "未对超大聊天文件性能进行测试",
+      "仓库未标明明确开源许可证"
+    ],
+    "comparable_projects": [
+      "聊天记录转换脚本",
+      "WhatsApp 聊天分析器",
+      "在线文本格式化工具"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "Client-side web application",
+        "category": "architecture",
+        "evidence_ids": [
+          "ev-whatsapp-formatter-readme"
+        ]
+      },
+      {
+        "name": "GitHub Pages",
+        "category": "hosting",
+        "evidence_ids": [
+          "ev-whatsapp-formatter-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [
+      "developer_tools"
+    ],
+    "primary_jtbd": "convert_files",
+    "capability_tags": [
+      "conversion",
+      "extraction",
+      "privacy_protection"
+    ],
+    "user_tags": [
+      "general_users",
+      "developers"
+    ],
+    "technology_tags": [
+      "javascript"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-whatsapp-formats",
+      "kind": "source_fact",
+      "statement": "官方 README 说明工具可将 WhatsApp 导出聊天转换为 Markdown、HTML、TXT、CSV 或 JSON。",
+      "evidence_ids": [
+        "ev-whatsapp-formatter-readme",
+        "ev-whatsapp-formatter-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-whatsapp-client-side",
+      "kind": "source_fact",
+      "statement": "官方仓库将产品描述为完全在浏览器处理且不上传文件。",
+      "evidence_ids": [
+        "ev-whatsapp-formatter-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-whatsapp-open-repo",
+      "kind": "structured_extraction",
+      "statement": "产品代码公开托管在开发者的 GitHub 仓库，并通过 GitHub Pages 提供在线入口。",
+      "evidence_ids": [
+        "ev-whatsapp-formatter-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-whatsapp-architecture-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "对敏感聊天文件采用客户端静态工具，可以同时减少隐私暴露、账户摩擦和后端运营成本。",
+      "evidence_ids": [
+        "ev-whatsapp-formatter-readme"
+      ],
+      "confidence": 0.97
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.94,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "支持的 WhatsApp 导出地区格式",
+      "媒体与特殊消息保留程度",
+      "大文件性能边界",
+      "明确开源许可证"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

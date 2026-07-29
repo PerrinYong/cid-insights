@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-023000e253dea02fe375",
+  "snapshots": [
+    {
+      "snapshot_id": "source-gmeek-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-Programmer-Edition.md#L679",
+      "captured_at": "2026-07-29T15:58:50Z",
+      "content_path": "source-snapshots/source-gmeek-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "c40c566513ea65100b4ab981c67b36f5d9b7a375dcb36e5072546c77b018b825",
+      "byte_count": 275,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-gmeek-readme",
+      "source_url": "https://github.com/Meekdai/Gmeek",
+      "captured_at": "2026-07-29T15:59:00Z",
+      "content_path": "source-snapshots/source-gmeek-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "f4cf35ef7eb3eef12822d2388b2985a219a5bd4da130940e3cee3356cc354fb6",
+      "byte_count": 888,
+      "truncated": true
+    }
+  ]
+}

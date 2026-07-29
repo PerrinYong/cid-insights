@@ -350,11 +350,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     backfill.add_argument(
         "--selection-strategy",
-        choices=("recent_first", "stable_sample"),
+        choices=("recent_first", "stable_sample", "trend_balanced"),
         default="recent_first",
         help=(
             "recent_first prioritizes newest records; stable_sample uses project identity "
-            "order and prefers one project per developer"
+            "order and prefers one project per developer; trend_balanced first fills "
+            "under-covered 30-day trend segments"
         ),
     )
 

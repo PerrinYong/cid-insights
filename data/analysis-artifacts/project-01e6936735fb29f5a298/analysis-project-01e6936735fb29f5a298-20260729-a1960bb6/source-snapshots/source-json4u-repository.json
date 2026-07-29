@@ -1,0 +1,11 @@
+{
+  "full_name": "loggerhead/json4u",
+  "private": false,
+  "archived": false,
+  "default_branch": "main",
+  "license": {
+    "spdx_id": "Apache-2.0"
+  },
+  "language": "TypeScript",
+  "homepage": "https://json4u.com"
+}

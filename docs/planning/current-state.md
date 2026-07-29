@@ -1,7 +1,7 @@
 # 当前状态
 
 > 更新时间：2026-07-29
-> 实施基线：V1.4
+> 实施基线：V1.5
 
 ## 1. 当前结论
 
@@ -33,13 +33,13 @@
 | --- | ---: | --- |
 | 正式项目 / 开发者 | 2,725 / 1,635 | 规范化并完成项目身份去重 |
 | Source Record | 2,762 / 2,763 | 1 条未结构化记录 |
-| 正式分析覆盖 | 61 / 2,725（2.2%） | 只统计质量与输入新鲜度均合格的资产 |
-| 声明证据覆盖 | 288 / 288（100.0%） | 186 条 Evidence |
-| 证据来源快照覆盖 | 96 / 186（51.6%） | 保存并校验当时读取的来源内容 |
+| 正式分析覆盖 | 95 / 2,725（3.5%） | 只统计质量与输入新鲜度均合格的资产 |
+| 声明证据覆盖 | 441 / 441（100.0%） | 265 条 Evidence |
+| 证据来源快照覆盖 | 175 / 265（66.0%） | 保存并校验当时读取的来源内容 |
 | 链接检查覆盖 | 2,725 / 2,725（100.0%） | 2,162 / 2,725 站点存在或限制自动检查；563 待复查 |
 | 达到门槛的变化候选 | 0 | 低覆盖或小样本时由程序抑制 |
 
-数据版本 `data-645fe2523d15ae139477` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.2` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-07-29T15:14:07Z`
+数据版本 `data-d455593e4bc479ba0f3f` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.2` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-07-29T16:58:05Z`
 <!-- cid-insights:owner-status:end -->
 
 README 的“当前公开数据摘要”由当前 Serving 版本确定性生成，是公开数字的首要入口。
@@ -163,7 +163,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - 本地 `Verify` 同时执行 `check-semantic-regression`，防止 Prompt、模型或编辑迭代在
   结构仍合法时悄然改变代表性项目的稳定语义；
 - 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；
-- 每日研究额度由单一日程配置约束，新增优先，剩余容量自动恢复或创建有界回填；
+- 每日研究额度由单一日程配置约束；当前统一额度为 8，新增优先，剩余容量自动恢复或
+  创建有界回填；
 - 运行状态、覆盖状态、恢复建议和发布摘要；
 - 维护批次已批准结果的检查点发布；有 pending 时保留批次，全部解决后收口批次，两个
   阶段都不推进来源基线；
@@ -185,7 +186,7 @@ Owner 入口：
 .\automation\scripts\daily-production.ps1 -Phase Review
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29 -Limit 5
+.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Verify
 .\automation\scripts\daily-production.ps1 -Phase Preview
 ```
@@ -252,11 +253,13 @@ uv run python -m cid_insights prepare-review `
 2. 使用 `inspect-coverage` 的观测耗时和多周期容量情景进行有界吞吐试验；在宿主不能提供
    token / 费用时保持未知，不使用墙钟耗时伪造成本；
 3. 根据试验中的运行时长、失败率和复核率调整 `config/schedules/daily.json` 的统一研究
-   额度，并继续按 `stable_sample` 回填，直到全覆盖；
+   额度，并继续按 `trend_balanced` 补齐欠覆盖趋势分段；达到趋势门槛后自动转为稳定
+   全局抽样，直到全覆盖；
 4. 所有新分析继续强制使用 Evidence 1.1 来源快照，并按公开覆盖指标有界迁移旧 Evidence
    1.0，不能把保留 URL 等同于保存了当时来源内容；
 5. 观察复核率、修正率、分析延迟和单项目成本；
-6. 覆盖达到门槛后重新审阅趋势、报告和首页洞察；
+6. 两个趋势窗口的整体覆盖与 30 天分段时间平衡门槛都达到后，重新审阅趋势、报告和
+   首页洞察；
 7. 决定 GitHub Pages 或 ECS 的正式部署路径。
 
 不能通过降低模型、证据或样本门槛来提高表面覆盖率。

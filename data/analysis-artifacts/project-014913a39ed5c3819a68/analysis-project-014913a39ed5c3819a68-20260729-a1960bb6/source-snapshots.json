@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-014913a39ed5c3819a68",
+  "snapshots": [
+    {
+      "snapshot_id": "source-sts-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-Game.md#L29",
+      "captured_at": "2026-07-29T15:21:00Z",
+      "content_path": "source-snapshots/source-sts-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "6f278aa1a29a24d9eb97b3598a9bf3e3d1705141a899f99b7808b7d6138c15fc",
+      "byte_count": 190,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-sts-homepage",
+      "source_url": "https://sts2-calculator.com/",
+      "captured_at": "2026-07-29T15:22:00Z",
+      "content_path": "source-snapshots/source-sts-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "bd13368034a2eea66298a6dffd983f3080df192d1bb3e4a84f1e1352abb85100",
+      "byte_count": 1313,
+      "truncated": true
+    }
+  ]
+}

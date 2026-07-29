@@ -1,0 +1,206 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-099628561fe191f8e1ce-20260730-a1960bb6",
+  "project_id": "project-099628561fe191f8e1ce",
+  "analyzed_at": "2026-07-29T16:32:00Z",
+  "identity": {
+    "project_name": "trans",
+    "developer_name": "yanglian",
+    "primary_url": "https://github.com/lian-yang/trans",
+    "repository_url": "https://github.com/lian-yang/trans"
+  },
+  "editorial": {
+    "one_sentence": "面向开发者和终端用户，通过兼容 OpenAI API 的轻量 CLI 把参数、文件或管道文本直接翻译成适合继续组合的标准输出。",
+    "short_summary": "trans 是一个 Go 编写的开源终端 AI 翻译工具，支持命令参数、stdin 管道、目标语言、原文对照、流式控制和多种 OpenAI 兼容服务。它针对 Unix 管道约定设计：正常结果写 stdout、错误写 stderr，并根据是否连接终端自动选择流式或批量输出。",
+    "why_it_matters": "它没有把 AI 翻译包装成独立界面，而是遵守终端组合语义，让翻译成为脚本、文档处理和现有开发流程中的一个可替换步骤，体现了小工具如何通过接口纪律获得更大适用范围。",
+    "key_takeaways": [
+      "AI CLI 的价值来自能否稳定接入现有管道，而不只是能调用模型",
+      "终端交互与管道处理需要不同输出策略，自动检测可以减少额外参数",
+      "兼容供应商接口能减少模型绑定，但仍需明确密钥、成本和数据流向"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "开发者",
+      "终端重度用户",
+      "需要批量翻译文本的技术写作者"
+    ],
+    "usage_contexts": [
+      "在终端快速翻译一句文本",
+      "通过管道翻译文件或命令输出",
+      "在脚本中切换目标语言或模型服务",
+      "逐行对照原文与译文"
+    ],
+    "jobs_to_be_done": [
+      "把翻译作为可组合的命令行步骤接入现有文本工作流"
+    ],
+    "pain_points": [
+      "网页翻译需要复制粘贴并中断终端流程",
+      "普通 CLI 若混合日志与结果会破坏管道",
+      "不同 API 供应商配置方式不一致"
+    ],
+    "existing_alternatives": [
+      "网页翻译服务",
+      "直接编写 API 调用脚本",
+      "其他终端翻译命令"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "cli"
+    ],
+    "platforms": [
+      "macOS",
+      "Linux",
+      "支持 Go 构建的平台"
+    ],
+    "core_capabilities": [
+      "参数与 stdin 文本翻译",
+      "目标语言与模型选择",
+      "原文译文对照输出",
+      "终端流式与管道批量自动切换",
+      "OpenAI 兼容供应商配置",
+      "自更新"
+    ],
+    "workflow": [
+      "通过 Homebrew、go install 或源码安装",
+      "配置 API key、base URL 与模型",
+      "传入文字或把文件内容通过 stdin 管道输入",
+      "按需选择目标语言、对照或流式模式",
+      "把标准输出继续交给下一条命令"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "local_first"
+    ],
+    "privacy_characteristics": [
+      "工具在本地运行，但待翻译文本会发送到用户配置的模型 API"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "以干净 stdout 和独立 stderr 保持 Unix 管道可组合性",
+      "根据 TTY 自动切换终端流式与管道批量输出",
+      "不依赖 OpenAI SDK，兼容多个同协议供应商",
+      "提供逐行原文译文对照模式"
+    ],
+    "tradeoffs": [
+      "CLI 适合自动化，但不提供图形化历史和术语管理",
+      "供应商兼容性提高选择自由，同时配置与数据责任由用户承担",
+      "本地命令不等于本地推理，文本仍发送到外部 API"
+    ],
+    "limitations": [
+      "翻译质量和隐私取决于用户配置的模型服务",
+      "README 未说明本地术语表或翻译记忆能力",
+      "缺少图形界面与团队协作功能"
+    ],
+    "comparable_projects": [
+      "终端翻译命令",
+      "OpenAI API 翻译脚本",
+      "网页翻译服务"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "open_source",
+      "bring_your_own_api"
+    ],
+    "technology_facts": [
+      {
+        "name": "Go",
+        "category": "language",
+        "evidence_ids": [
+          "ev-trans-readme"
+        ]
+      },
+      {
+        "name": "OpenAI-compatible API",
+        "category": "model_api",
+        "evidence_ids": [
+          "ev-trans-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [
+      "productivity",
+      "ai_tools"
+    ],
+    "primary_jtbd": "convert_files",
+    "capability_tags": [
+      "translation",
+      "conversion",
+      "automation"
+    ],
+    "user_tags": [
+      "developers",
+      "content_creators"
+    ],
+    "technology_tags": [
+      "go"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-trans-pipe",
+      "kind": "source_fact",
+      "statement": "trans 支持命令参数和 stdin 管道输入，并将正常结果与错误分别写入 stdout 和 stderr。",
+      "evidence_ids": [
+        "ev-trans-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-trans-streaming",
+      "kind": "source_fact",
+      "statement": "工具默认在终端使用流式输出、在管道中使用批量输出，并允许显式覆盖。",
+      "evidence_ids": [
+        "ev-trans-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-trans-compatible-api",
+      "kind": "source_fact",
+      "statement": "工具支持通过 base URL 与模型配置使用 OpenAI 兼容 API。",
+      "evidence_ids": [
+        "ev-trans-readme",
+        "ev-trans-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-trans-go-mit",
+      "kind": "code_fact",
+      "statement": "官方 README 提供 go install 安装方式并将项目标为 MIT License。",
+      "evidence_ids": [
+        "ev-trans-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-trans-composition-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "遵守终端输入输出约定，使 AI 翻译能够成为脚本中的可替换组件，而不是孤立应用。",
+      "evidence_ids": [
+        "ev-trans-readme"
+      ],
+      "confidence": 0.96
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "模型供应商侧的数据保留规则",
+      "术语表与翻译记忆支持"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

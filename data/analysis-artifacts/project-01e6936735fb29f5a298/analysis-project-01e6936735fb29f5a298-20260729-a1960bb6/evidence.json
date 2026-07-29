@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-01e6936735fb29f5a298",
+  "evidence": [
+    {
+      "evidence_id": "ev-json4u-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L4435",
+      "source_snapshot_id": "source-json4u-upstream",
+      "accessed_at": "2026-07-29T15:36:25Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model"
+      ],
+      "excerpt": "JSON 在线可视化与处理工具",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-json4u-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://json4u.cn/",
+      "source_snapshot_id": "source-json4u-homepage",
+      "accessed_at": "2026-07-29T15:37:10Z",
+      "supports": [
+        "editorial",
+        "product_model",
+        "differentiation",
+        "claims.claim-json4u-capabilities",
+        "claims.claim-json4u-closure"
+      ],
+      "excerpt": "json4u.cn 将于 2026 年 7 月 31 日停止服务",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-json4u-readme",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/loggerhead/json4u/master/README.md",
+      "source_snapshot_id": "source-json4u-readme",
+      "accessed_at": "2026-07-29T15:37:30Z",
+      "supports": [
+        "product_model",
+        "differentiation",
+        "claims.claim-json4u-capabilities",
+        "claims.claim-json4u-ai-boundary"
+      ],
+      "excerpt": "Integrating AI to provide certain functions (under research).",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-json4u-repository",
+      "source_type": "repository_metadata",
+      "source_url": "https://api.github.com/repos/loggerhead/json4u",
+      "source_snapshot_id": "source-json4u-repository",
+      "accessed_at": "2026-07-29T15:37:45Z",
+      "supports": [
+        "business_and_technology",
+        "taxonomy.technology_tags",
+        "claims.claim-json4u-repository"
+      ],
+      "excerpt": "\"language\": \"TypeScript\"",
+      "strength": "explicit"
+    }
+  ]
+}

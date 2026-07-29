@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-029999680ce6a54f573f",
+  "evidence": [
+    {
+      "evidence_id": "ev-imessage-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L4911",
+      "source_snapshot_id": "source-imessage-upstream",
+      "accessed_at": "2026-07-29T15:59:40Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "claims.claim-imessage-upstream"
+      ],
+      "excerpt": "无需安装 App，无需翻墙，用苹果设备的 iMessage 直接与原生 ChatGPT 对话",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-imessage-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://stockai.trade/chat",
+      "source_snapshot_id": "source-imessage-homepage",
+      "accessed_at": "2026-07-29T15:59:50Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "business_and_technology.pricing_model",
+        "claims.claim-imessage-current-entry",
+        "claims.claim-imessage-models",
+        "claims.claim-imessage-pricing",
+        "claims.claim-imessage-product-pattern"
+      ],
+      "excerpt": "无需安装或注册，也无需使用VPN，iMessage AI助手让您直接通过苹果设备（iPhone/iPad/Mac）的iMessage与ChatGPT对话聊天。",
+      "strength": "explicit"
+    }
+  ]
+}

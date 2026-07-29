@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-0134d6816ee765d53d3b",
+  "snapshots": [
+    {
+      "snapshot_id": "source-gi-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-Game.md#L38",
+      "captured_at": "2026-07-29T15:21:00Z",
+      "content_path": "source-snapshots/source-gi-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "b64dfe8fd161ad6f4bb0b7eb75f58f41bf2e8310fed1f4e7f709f263044bff18",
+      "byte_count": 239,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-gi-homepage",
+      "source_url": "https://gidamagecalc.com/",
+      "captured_at": "2026-07-29T15:22:00Z",
+      "content_path": "source-snapshots/source-gi-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "6c2796fe7d7a26c1bd4f0877045da5648d15d7024747cfafc447512d5a6ab487",
+      "byte_count": 1057,
+      "truncated": true
+    }
+  ]
+}

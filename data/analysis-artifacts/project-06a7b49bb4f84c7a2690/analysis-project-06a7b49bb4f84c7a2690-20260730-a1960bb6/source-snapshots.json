@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-06a7b49bb4f84c7a2690",
+  "snapshots": [
+    {
+      "snapshot_id": "source-banana-ppt-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1438",
+      "captured_at": "2026-07-29T16:25:40Z",
+      "content_path": "source-snapshots/source-banana-ppt-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "77c18c64e1d4975a52bb1294692519011173cfdcd31531057af9fcc125279750",
+      "byte_count": 406,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-banana-ppt-homepage",
+      "source_url": "http://ppt.hoduan.com/",
+      "captured_at": "2026-07-29T16:26:40Z",
+      "content_path": "source-snapshots/source-banana-ppt-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "d599c95bac901516914025e9de54113f248061b5664a9935cf7ae894d5457e2e",
+      "byte_count": 364,
+      "truncated": true
+    }
+  ]
+}

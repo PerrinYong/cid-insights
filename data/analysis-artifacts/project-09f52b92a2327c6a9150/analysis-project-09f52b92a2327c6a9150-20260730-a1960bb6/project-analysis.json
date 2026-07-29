@@ -1,0 +1,177 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-09f52b92a2327c6a9150-20260730-a1960bb6",
+  "project_id": "project-09f52b92a2327c6a9150",
+  "analyzed_at": "2026-07-29T16:32:00Z",
+  "identity": {
+    "project_name": "Gliss",
+    "developer_name": "jjleng",
+    "primary_url": "https://www.gliss.pro/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向音乐创作者，通过 AI Agent 串联歌曲生成、翻唱、MIDI 编辑、音轨分离和母带处理，减少在多个音乐工具之间切换。",
+    "short_summary": "Gliss 是一款面向音乐制作流程的 Web AI Agent，当前官网将完整歌曲生成、MIDI 创作与编辑、音频元素分离、母带和封面艺术放在同一产品入口。它强调自然语言任务和工作流，而不只是提供单个音频模型；公开页面未说明底层模型、工程格式或生成素材授权的完整条件。",
+    "why_it_matters": "它展示了垂直 Agent 产品的一种清晰路径：围绕创作者从想法到成品的连续工作流组织多个专用能力，并保留独立工具入口服务明确的单项任务。",
+    "key_takeaways": [
+      "按创作阶段组织生成、编辑、分离和母带能力，比按模型名称组织更贴近用户任务",
+      "Agent 主入口与单项工具入口并存，可同时服务探索型和目标明确的用户",
+      "音乐生成产品需要让版权、声音授权和可商用范围随结果一起可见"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "独立音乐人",
+      "音乐制作人与编曲者",
+      "需要歌曲或音频素材的内容创作者"
+    ],
+    "usage_contexts": [
+      "从文字想法生成完整歌曲草案",
+      "编辑旋律、移调或把音频转换为 MIDI",
+      "从混合音频中提取人声或乐器",
+      "为作品完成母带和封面素材"
+    ],
+    "jobs_to_be_done": [
+      "在一个连续工作流中把音乐想法推进到可发布的音频资产"
+    ],
+    "pain_points": [
+      "歌曲生成、分轨、MIDI 和母带通常分散在不同工具",
+      "非专业用户缺少音乐理论和录音棚工作经验",
+      "创作迭代需要在音频与结构化音乐数据之间往返"
+    ],
+    "existing_alternatives": [
+      "分别使用歌曲生成、分轨和母带工具",
+      "数字音频工作站与插件",
+      "委托音乐制作人完成后期"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "完整歌曲与翻唱生成",
+      "MIDI 创建与编辑",
+      "人声和乐器元素分离",
+      "音频母带处理",
+      "封面艺术生成"
+    ],
+    "workflow": [
+      "向 Agent 描述歌曲或音乐任务",
+      "生成歌曲、人声与伴奏草案",
+      "编辑旋律、调性或 MIDI",
+      "按需分离音轨或提取元素",
+      "完成母带和封面素材"
+    ],
+    "ai_role": "agentic",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "覆盖从歌曲想法、MIDI 到母带和封面的跨阶段流程",
+      "用 Agent 工作流连接多项音乐能力",
+      "同时保留分轨、音频转 MIDI、母带等单项工具入口"
+    ],
+    "tradeoffs": [
+      "一体化降低工具切换成本，但专业用户对参数和工程文件的控制需求可能更高",
+      "自然语言操作降低门槛，但复杂音乐意图仍需要可视化编辑和试听迭代"
+    ],
+    "limitations": [
+      "公开首页未说明底层模型与供应商",
+      "未确认是否支持导出完整 DAW 工程或分轨工程",
+      "免版税表述的适用条件需以完整服务条款为准",
+      "没有公开仓库核验处理流程"
+    ],
+    "comparable_projects": [
+      "AI 歌曲生成器",
+      "在线音轨分离工具",
+      "数字音频工作站 AI 插件"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free_entry",
+      "paid_plans"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "media_processing",
+    "secondary_domains": [
+      "content_creation",
+      "ai_tools"
+    ],
+    "primary_jtbd": "process_media",
+    "capability_tags": [
+      "generation",
+      "editing",
+      "extraction",
+      "conversion",
+      "automation"
+    ],
+    "user_tags": [
+      "content_creators"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-gliss-agent-scope",
+      "kind": "source_fact",
+      "statement": "Gliss 将自己描述为覆盖歌曲生成、翻唱、MIDI 编辑、母带与封面艺术的 AI Agent。",
+      "evidence_ids": [
+        "ev-gliss-homepage",
+        "ev-gliss-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-gliss-midi",
+      "kind": "source_fact",
+      "statement": "官网说明产品可编辑旋律、移调并处理 MIDI 创作。",
+      "evidence_ids": [
+        "ev-gliss-homepage"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-gliss-separation",
+      "kind": "source_fact",
+      "statement": "官网提供人声、贝斯等音频元素提取与分离能力。",
+      "evidence_ids": [
+        "ev-gliss-homepage"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-gliss-workflow-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "把多个专用音频能力组织为从想法到母带的工作流，比孤立工具更接近创作者的完整任务。",
+      "evidence_ids": [
+        "ev-gliss-homepage"
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.9,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "底层模型与供应商",
+      "完整定价与额度",
+      "工程文件导出能力",
+      "素材授权与商用条件的完整边界"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

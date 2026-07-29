@@ -1,8 +1,8 @@
 {
-  "version": "1.4",
+  "version": "1.5",
   "timezone": "Asia/Shanghai",
   "automation_prompt": "automation/prompts/daily-production-cycle.md",
-  "research_budget_per_cycle": 5,
+  "research_budget_per_cycle": 8,
   "research_retry_policy": {
     "max_attempts_per_job": 3,
     "attempt_timeout_minutes": 120
@@ -24,7 +24,7 @@
   "automatic_backfill": {
     "enabled": true,
     "run_id_prefix": "backfill",
-    "selection_strategy": "stable_sample",
+    "selection_strategy": "trend_balanced",
     "uses_remaining_research_budget": true
   },
   "cadence": [

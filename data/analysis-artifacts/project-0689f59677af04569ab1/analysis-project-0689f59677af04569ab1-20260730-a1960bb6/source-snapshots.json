@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-0689f59677af04569ab1",
+  "snapshots": [
+    {
+      "snapshot_id": "source-movart-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1565",
+      "captured_at": "2026-07-29T16:25:20Z",
+      "content_path": "source-snapshots/source-movart-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "6d8c75fdf72a7276ac427293e54b19c234d6de8238323ce7427e99af22bb0f88",
+      "byte_count": 465,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-movart-homepage",
+      "source_url": "https://movart.ai/",
+      "captured_at": "2026-07-29T16:26:20Z",
+      "content_path": "source-snapshots/source-movart-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "0d13821608f4e75b6e98d423d589cc3bc899ba7ba785666e8962435118215ef0",
+      "byte_count": 948,
+      "truncated": true
+    }
+  ]
+}

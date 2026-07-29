@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-07-project-029999680ce6a54f573f-historical_backfill",
+  "run_id": "backfill-2026-07-29-07",
+  "project_id": "project-029999680ce6a54f573f",
+  "resolution": "requeue_after_review",
+  "reviewer_note": "Research artifact correction: withdrew a one-project implementation or feature term; the controlled taxonomy already represents the project for cross-project aggregation, and no new taxonomy term was accepted.",
+  "initial_disposition": "review_required",
+  "initial_reasons": [
+    "New taxonomy suggestions require human review."
+  ],
+  "initial_bundle_sha256": "3d186b70f4f74eab85fdf6dc28e2bed1f2df3bfca57f99f108a7cfa8599cfbb2",
+  "resolved_bundle_sha256": "ddd877145a04a263ea7948e2f0bcd016d8335f932457304d85e35b12aa9bdc49",
+  "content_changed": true,
+  "resolved_at": "2026-07-29T16:11:20.966199Z"
+}

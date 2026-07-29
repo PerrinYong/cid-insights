@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-01e6b5fb5ae0b11c4642",
+  "snapshots": [
+    {
+      "snapshot_id": "source-workflow-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L748",
+      "captured_at": "2026-07-29T15:36:30Z",
+      "content_path": "source-snapshots/source-workflow-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "0e521a2025a2d2daf8ceb1b2af320b4df71e7281ad9124554df4170818f59441",
+      "byte_count": 375,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-workflow-homepage",
+      "source_url": "https://ronnie2025.github.io/ai-agent-workbench-starter-pack/template-generator.html",
+      "captured_at": "2026-07-29T15:37:20Z",
+      "content_path": "source-snapshots/source-workflow-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "f60f74309643b272033218e879a4382bc4319ab0204584ac1f4881f08fcaa69f",
+      "byte_count": 719,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-workflow-code",
+      "source_url": "https://raw.githubusercontent.com/Ronnie2025/ai-agent-workbench-starter-pack/master/template-generator.html",
+      "captured_at": "2026-07-29T15:38:00Z",
+      "content_path": "source-snapshots/source-workflow-code.md",
+      "content_format": "markdown",
+      "content_sha256": "4df45ba6200865fefc82b98937434d5a977324bbb8a1e4a85992e2b3009de7da",
+      "byte_count": 955,
+      "truncated": true
+    }
+  ]
+}

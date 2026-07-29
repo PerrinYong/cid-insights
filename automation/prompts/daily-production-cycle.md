@@ -182,7 +182,7 @@ python -m cid_insights inspect-runs --active-only
      --baseline data/current/source-snapshot.json `
      --analysis-root data/analysis-artifacts `
      --quality-policy config/quality/defaults.json `
-     --selection-strategy stable_sample `
+     --selection-strategy trend_balanced `
      --limit <bounded_limit>
    ```
 

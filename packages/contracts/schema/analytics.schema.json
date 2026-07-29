@@ -33,6 +33,11 @@
           "minimum": 0,
           "title": "Minimum Analysis Coverage Per Period",
           "type": "number"
+        },
+        "balance_segment_days": {
+          "minimum": 1,
+          "title": "Balance Segment Days",
+          "type": "integer"
         }
       },
       "required": [
@@ -41,7 +46,8 @@
         "recent_window_days",
         "comparison_window_days",
         "minimum_projects_per_period",
-        "minimum_analysis_coverage_per_period"
+        "minimum_analysis_coverage_per_period",
+        "balance_segment_days"
       ],
       "title": "AnalyticsGuardrails",
       "type": "object"
@@ -453,6 +459,51 @@
       "title": "SimilarProject",
       "type": "object"
     },
+    "TrendCoverageSegment": {
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "format": "date",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "format": "date",
+          "title": "End",
+          "type": "string"
+        },
+        "total_project_count": {
+          "minimum": 0,
+          "title": "Total Project Count",
+          "type": "integer"
+        },
+        "analyzed_project_count": {
+          "minimum": 0,
+          "title": "Analyzed Project Count",
+          "type": "integer"
+        },
+        "analysis_coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Analysis Coverage",
+          "type": "number"
+        },
+        "minimum_analysis_coverage_met": {
+          "title": "Minimum Analysis Coverage Met",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "total_project_count",
+        "analyzed_project_count",
+        "analysis_coverage",
+        "minimum_analysis_coverage_met"
+      ],
+      "title": "TrendCoverageSegment",
+      "type": "object"
+    },
     "TrendWindowCoverage": {
       "additionalProperties": false,
       "properties": {
@@ -498,6 +549,18 @@
           "title": "Minimum Analysis Coverage Met",
           "type": "boolean"
         },
+        "temporal_balance_met": {
+          "title": "Temporal Balance Met",
+          "type": "boolean"
+        },
+        "segments": {
+          "items": {
+            "$ref": "#/$defs/TrendCoverageSegment"
+          },
+          "minItems": 1,
+          "title": "Segments",
+          "type": "array"
+        },
         "eligible_for_comparison": {
           "title": "Eligible For Comparison",
           "type": "boolean"
@@ -512,6 +575,8 @@
         "analysis_coverage",
         "minimum_project_count_met",
         "minimum_analysis_coverage_met",
+        "temporal_balance_met",
+        "segments",
         "eligible_for_comparison"
       ],
       "title": "TrendWindowCoverage",

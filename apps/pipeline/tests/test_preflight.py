@@ -123,6 +123,7 @@ def test_preflight_blocks_uncommitted_changes_before_unattended_work(tmp_path: P
     _initialize_repository(repository_root)
     baseline_path = repository_root / "current/source-snapshot.json"
     _write_source_baseline(baseline_path)
+    (repository_root / "README.md").write_text("changed\n", encoding="utf-8")
     (repository_root / "owner-notes.md").write_text("owner work\n", encoding="utf-8")
 
     report = _inspect(repository_root, baseline_path)
@@ -130,6 +131,7 @@ def test_preflight_blocks_uncommitted_changes_before_unattended_work(tmp_path: P
     assert not report.safe_to_start
     assert not report.worktree_clean
     assert {issue.code for issue in report.issues} == {"worktree_dirty"}
+    assert "README.md" in report.issues[0].message
     assert "owner-notes.md" in report.issues[0].message
 
 

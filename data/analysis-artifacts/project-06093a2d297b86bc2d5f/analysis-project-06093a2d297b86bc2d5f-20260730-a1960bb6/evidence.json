@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-06093a2d297b86bc2d5f",
+  "evidence": [
+    {
+      "evidence_id": "ev-stock-scope-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1245",
+      "source_snapshot_id": "source-stock-scope-upstream",
+      "accessed_at": "2026-07-29T16:26:00Z",
+      "supports": [
+        "identity",
+        "claims.claim-stock-scope-capabilities"
+      ],
+      "excerpt": "在一个平台中，快速看清投资机会、市场宽度、今日强势榜单。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-stock-scope-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/fishisnow/stock-scope",
+      "source_snapshot_id": "source-stock-scope-readme",
+      "accessed_at": "2026-07-29T16:28:00Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "business_and_technology",
+        "claims.claim-stock-scope-capabilities",
+        "claims.claim-stock-scope-stack",
+        "claims.claim-stock-scope-deployment",
+        "claims.claim-stock-scope-research-loop"
+      ],
+      "excerpt": "基于 Next.js 和 Flask 构建，集成行情采集、AI 分析、交易记录管理、市场广度统计与定时简报能力。",
+      "strength": "explicit"
+    }
+  ]
+}

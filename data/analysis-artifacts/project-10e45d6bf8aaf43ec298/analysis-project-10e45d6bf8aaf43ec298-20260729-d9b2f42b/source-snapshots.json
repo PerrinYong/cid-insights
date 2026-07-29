@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-10e45d6bf8aaf43ec298",
+  "snapshots": [
+    {
+      "snapshot_id": "source-10e45d6bf8aaf43ec298-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1746",
+      "captured_at": "2026-07-29T16:55:39Z",
+      "content_path": "source-snapshots/source-10e45d6bf8aaf43ec298-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "a0444eb7e9d25dc0fef0958277af231d3d7b4407f7128bac4774bbc4b829ac19",
+      "byte_count": 502,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-10e45d6bf8aaf43ec298-home",
+      "source_url": "https://www.ainanobanana2.pro/",
+      "captured_at": "2026-07-29T16:55:39Z",
+      "content_path": "source-snapshots/source-10e45d6bf8aaf43ec298-home.md",
+      "content_format": "markdown",
+      "content_sha256": "b7a81efbaf8776b4df25ffbb21ad1a8c9a19685a862562a3a3a3c5c3db05e175",
+      "byte_count": 396,
+      "truncated": false
+    }
+  ]
+}

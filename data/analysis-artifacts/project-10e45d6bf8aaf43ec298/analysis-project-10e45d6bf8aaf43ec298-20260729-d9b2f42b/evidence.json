@@ -1,0 +1,35 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-10e45d6bf8aaf43ec298",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1746",
+      "source_snapshot_id": "source-10e45d6bf8aaf43ec298-upstream",
+      "accessed_at": "2026-07-29T16:55:39Z",
+      "supports": [
+        "identity",
+        "product_model",
+        "claims.claim-upstream",
+        "claims.claim-boundary"
+      ],
+      "excerpt": "上游记录将 nano banana2 描述为 AI 图片生成工具，称其支持 Nano Banana 系列模型，并给出项目主入口。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-home",
+      "source_type": "official_homepage",
+      "source_url": "https://www.ainanobanana2.pro/",
+      "source_snapshot_id": "source-10e45d6bf8aaf43ec298-home",
+      "accessed_at": "2026-07-29T16:55:39Z",
+      "supports": [
+        "differentiation.limitations",
+        "claims.claim-unavailable",
+        "claims.claim-boundary"
+      ],
+      "excerpt": "The deployment could not be found on Vercel. DEPLOYMENT_NOT_FOUND",
+      "strength": "explicit"
+    }
+  ]
+}

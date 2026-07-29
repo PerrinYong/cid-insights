@@ -19,6 +19,10 @@ $configuredResearchBudget = [int]$dailySchedule.research_budget_per_cycle
 if ($configuredResearchBudget -lt 1) {
     throw "config/schedules/daily.json must define a positive research_budget_per_cycle."
 }
+$backfillSelectionStrategy = [string]$dailySchedule.automatic_backfill.selection_strategy
+if ($backfillSelectionStrategy -notin @("recent_first", "stable_sample", "trend_balanced")) {
+    throw "config/schedules/daily.json defines an unsupported automatic backfill selection strategy."
+}
 $effectiveResearchLimit = if ($PSBoundParameters.ContainsKey("Limit")) {
     $Limit
 }
@@ -212,7 +216,7 @@ try {
                 "--baseline", "data/current/source-snapshot.json",
                 "--analysis-root", "data/analysis-artifacts",
                 "--quality-policy", "config/quality/defaults.json",
-                "--selection-strategy", "stable_sample",
+                "--selection-strategy", $backfillSelectionStrategy,
                 "--limit", $boundedLimit.ToString()
             )
         }

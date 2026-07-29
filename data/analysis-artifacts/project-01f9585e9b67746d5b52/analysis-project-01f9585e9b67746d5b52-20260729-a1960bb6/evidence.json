@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-01f9585e9b67746d5b52",
+  "evidence": [
+    {
+      "evidence_id": "ev-chinese-name-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L3918",
+      "source_snapshot_id": "source-chinese-name-upstream",
+      "accessed_at": "2026-07-29T15:57:00Z",
+      "supports": [
+        "identity",
+        "business_and_technology",
+        "claims.claim-chinese-name-upstream-model",
+        "claims.claim-chinese-name-current-model-unknown"
+      ],
+      "excerpt": "给外国人起中文名，基于 DeepSeek V3",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-chinese-name-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://chinese-name-generator.com/",
+      "source_snapshot_id": "source-chinese-name-homepage",
+      "accessed_at": "2026-07-29T15:57:20Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "business_and_technology.pricing_model",
+        "claims.claim-chinese-name-current-process",
+        "claims.claim-chinese-name-quality-dimensions",
+        "claims.claim-chinese-name-current-model-unknown",
+        "claims.claim-chinese-name-product-pattern"
+      ],
+      "excerpt": "A native-literate model proposes three names. Each is checked against phonetics, tone harmony, and classical usage.",
+      "strength": "explicit"
+    }
+  ]
+}

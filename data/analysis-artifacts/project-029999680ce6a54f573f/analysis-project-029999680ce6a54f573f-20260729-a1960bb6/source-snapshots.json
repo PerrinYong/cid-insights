@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-029999680ce6a54f573f",
+  "snapshots": [
+    {
+      "snapshot_id": "source-imessage-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L4911",
+      "captured_at": "2026-07-29T15:59:40Z",
+      "content_path": "source-snapshots/source-imessage-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "9615c858895eeaa308fa4db62914139a23ed5bab140e1061a7d63ecb1fd1b894",
+      "byte_count": 284,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-imessage-homepage",
+      "source_url": "https://stockai.trade/chat",
+      "captured_at": "2026-07-29T15:59:50Z",
+      "content_path": "source-snapshots/source-imessage-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "3a198809ba831b09ae72aa213d3c1b7f68d5847b13fd7303c331a6d2e91efbf7",
+      "byte_count": 1005,
+      "truncated": true
+    }
+  ]
+}

@@ -122,11 +122,29 @@ def test_inspection_distinguishes_research_validation_review_and_publication(
     assert by_run_id["backfill-ready"].ready_for_validation_count == 1
     assert by_run_id["backfill-review"].recommended_action is RunRecoveryAction.REVIEW
     assert by_run_id["backfill-publish"].recommended_action is RunRecoveryAction.PUBLISH
+    assert by_run_id["backfill-publish"].recommended_command == (
+        f'python -m cid_insights publish-approved --run-directory "{publication_run.as_posix()}"'
+    )
     assert report.selected_active_run_id == "2026-07-29"
     assert report.selected_maintenance_run_id is not None
     assert report.selected_maintenance_run_kind is RunKind.BACKFILL
     assert not report.safe_to_start_daily_run
     assert not report.operator_attention_required
+
+
+def test_daily_publication_recommends_source_advancing_command(tmp_path: Path) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "daily-publish")
+    (run_directory / "prepared-summary.json").write_text("{}\n", encoding="utf-8")
+    _write_state(run_directory, phase=DailyPhase.AGGREGATING)
+
+    inspection = inspect_runs(runs_root=runs_root).runs[0]
+
+    assert inspection.run_kind is RunKind.DAILY
+    assert inspection.recommended_action is RunRecoveryAction.PUBLISH
+    assert inspection.recommended_command == (
+        f'python -m cid_insights publish-run --run-directory "{run_directory.as_posix()}"'
+    )
 
 
 def test_inspection_detects_state_drift_and_impossible_completion(tmp_path: Path) -> None:

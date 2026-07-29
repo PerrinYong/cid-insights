@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-0227db0f0611432597a4",
+  "snapshots": [
+    {
+      "snapshot_id": "source-jetbrains-maple-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L3962",
+      "captured_at": "2026-07-29T15:58:25Z",
+      "content_path": "source-snapshots/source-jetbrains-maple-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "8507cbeb63640a6ca836b6f77a89536d3468b1dbfe871151b3f24d48966bc6b5",
+      "byte_count": 335,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-jetbrains-maple-readme",
+      "source_url": "https://github.com/SpaceTimee/Fusion-JetBrainsMapleMono",
+      "captured_at": "2026-07-29T15:58:40Z",
+      "content_path": "source-snapshots/source-jetbrains-maple-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "a67563f5d7c25caa8c3061a3feee882b4634506d9f2a93d09268cc12913f4c6b",
+      "byte_count": 880,
+      "truncated": true
+    }
+  ]
+}

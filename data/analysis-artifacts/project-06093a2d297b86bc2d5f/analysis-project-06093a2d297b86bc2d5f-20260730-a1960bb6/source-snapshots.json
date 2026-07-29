@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-06093a2d297b86bc2d5f",
+  "snapshots": [
+    {
+      "snapshot_id": "source-stock-scope-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1245",
+      "captured_at": "2026-07-29T16:26:00Z",
+      "content_path": "source-snapshots/source-stock-scope-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "9f73a5d5af8eba914648a13d48c57203e866597f915377bf27781173af29dbd4",
+      "byte_count": 265,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-stock-scope-readme",
+      "source_url": "https://github.com/fishisnow/stock-scope",
+      "captured_at": "2026-07-29T16:28:00Z",
+      "content_path": "source-snapshots/source-stock-scope-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "eae9db91802d54ee76807030f16bef315724db2f50b0c756a5978ecbf014e314",
+      "byte_count": 854,
+      "truncated": true
+    }
+  ]
+}

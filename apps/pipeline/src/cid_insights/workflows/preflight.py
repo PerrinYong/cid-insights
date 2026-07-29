@@ -59,7 +59,7 @@ def _git_output(repository_root: Path, *arguments: str) -> str:
         text=True,
         encoding="utf-8",
     )
-    return completed.stdout.strip()
+    return completed.stdout.rstrip()
 
 
 def _validate_required_file(

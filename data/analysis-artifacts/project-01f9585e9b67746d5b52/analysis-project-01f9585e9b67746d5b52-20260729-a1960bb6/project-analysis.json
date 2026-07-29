@@ -1,0 +1,178 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-01f9585e9b67746d5b52-20260729-a1960bb6",
+  "project_id": "project-01f9585e9b67746d5b52",
+  "analyzed_at": "2026-07-29T16:00:00Z",
+  "identity": {
+    "project_name": "Chinese Name Generator",
+    "developer_name": "Jeremyym",
+    "primary_url": "https://chinese-name-generator.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望获得自然中文姓名的非中文母语者，通过 AI 综合个人信息、含义偏好、声调与字形生成候选姓名并解释每个汉字。",
+    "short_summary": "Chinese Name Generator 让用户填写英文名、职业、期望气质等信息，再生成三个中文姓名候选，并提供拼音、逐字含义和文化解释。当前官网强调从含义出发，同时检查声调和字形；上游记录曾写明基于 DeepSeek V3，但当前官网只称“native-literate model”，因此具体模型不作为当前已确认事实。",
+    "why_it_matters": "它把“音译一个外国名字”重新定义为需要兼顾含义、读音、书写与文化解释的完整命名任务，展示了垂直 AI 产品如何用结构化输入和可解释结果提高用户信任。",
+    "key_takeaways": [
+      "先收集用户希望名字承载的意义，再生成候选，比直接音译更贴近真实任务",
+      "把读音、字形和逐字解释一并交付，让用户能够理解并比较结果",
+      "底层模型版本缺少当前官方确认时，应保留历史来源与当前来源的时间差"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望获得中文姓名的非中文母语者",
+      "需要为中文学习、旅行、社交或工作选择姓名的人"
+    ],
+    "usage_contexts": [
+      "为中文学习或跨文化交流选择中文姓名",
+      "比较多个姓名候选的含义、读音与字形",
+      "理解一个中文姓名中每个汉字的来源和寓意"
+    ],
+    "jobs_to_be_done": [
+      "根据个人特征和期望含义获得自然、可解释的中文姓名"
+    ],
+    "pain_points": [
+      "简单音译容易产生不自然或语义不合适的汉字组合",
+      "非中文母语者难以独立判断声调、字形和文化含义",
+      "仅给出名字而不解释选择依据会降低信任"
+    ],
+    "existing_alternatives": [
+      "按英文读音进行机械音译",
+      "请中文母语者人工起名",
+      "使用只返回随机汉字组合的姓名生成器"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "采集英文名、职业、气质和风格偏好",
+      "生成三个中文姓名候选",
+      "检查含义、声调和字形",
+      "提供拼音与逐字文化解释"
+    ],
+    "workflow": [
+      "填写英文名、职业、期望气质和风格",
+      "由模型生成三个中文姓名候选",
+      "阅读拼音、逐字含义和文化解释",
+      "比较并选择适合自己的名字"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "从用户希望名字表达的含义出发，而不是只做发音映射",
+      "同时考虑声调和字形，并交付逐字解释",
+      "用三个候选支持比较，而不是只返回单一答案"
+    ],
+    "tradeoffs": [
+      "结构化问答提高相关性，但仍不能替代母语者对具体语境的判断",
+      "可解释页面降低黑箱感，但解释仍由模型生成，需要审慎核验"
+    ],
+    "limitations": [
+      "当前官网没有确认底层模型供应商或具体版本",
+      "上游所写 DeepSeek V3 是 2025 年收录时的信息，不能证明当前仍在使用",
+      "没有公开仓库可核验姓名生成、过滤与文化校验规则",
+      "官网营销性自然度声明没有独立验证"
+    ],
+    "comparable_projects": [
+      "中文姓名音译工具",
+      "随机中文姓名生成器",
+      "人工跨文化命名服务"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free_tier"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "ai_tools",
+    "secondary_domains": [
+      "life_services",
+      "education"
+    ],
+    "primary_jtbd": "generate_content",
+    "capability_tags": [
+      "generation"
+    ],
+    "user_tags": [
+      "general_users",
+      "students"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-chinese-name-current-process",
+      "kind": "source_fact",
+      "statement": "当前官网让用户提供英文名、职业和期望气质，再生成三个中文姓名候选并提供逐字解释。",
+      "evidence_ids": [
+        "ev-chinese-name-homepage"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-chinese-name-quality-dimensions",
+      "kind": "source_fact",
+      "statement": "官网将含义、声调和字形列为姓名生成与检查的核心维度。",
+      "evidence_ids": [
+        "ev-chinese-name-homepage"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-chinese-name-upstream-model",
+      "kind": "source_fact",
+      "statement": "上游 2025 年收录记录将项目描述为基于 DeepSeek V3。",
+      "evidence_ids": [
+        "ev-chinese-name-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-chinese-name-current-model-unknown",
+      "kind": "structured_extraction",
+      "statement": "当前官网只写“native-literate model”而未确认 DeepSeek V3，因此现用模型无法从公开资料一致确认。",
+      "evidence_ids": [
+        "ev-chinese-name-homepage",
+        "ev-chinese-name-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-chinese-name-product-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "结构化采集个人偏好并解释候选依据，使垂直 AI 生成从一次输出变成可比较、可理解的决策过程。",
+      "evidence_ids": [
+        "ev-chinese-name-homepage"
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.9,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "当前底层模型与版本",
+      "姓名文化校验规则",
+      "隐私与输入保留策略",
+      "生成结果的母语者审核机制"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

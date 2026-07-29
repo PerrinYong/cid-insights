@@ -1,6 +1,6 @@
 import copy
 import json
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -258,4 +258,41 @@ def test_analytics_requires_period_coverage_before_emitting_change_candidates() 
     assert all(
         not window.minimum_analysis_coverage_met and not window.eligible_for_comparison
         for window in analytics.trend_windows
+    )
+
+
+def test_analytics_requires_balanced_time_segments_before_emitting_change_candidates() -> None:
+    projects: list[CanonicalProject] = []
+    index = 0
+    for window_start in (date(2025, 12, 2), date(2026, 3, 2)):
+        for offset in (0, 31, 61, 80):
+            for _ in range(5):
+                project = _project(
+                    index=index,
+                    collected_on=window_start + timedelta(days=offset),
+                    domain="ai_tools",
+                    ai_role="core",
+                )
+                if offset < 61:
+                    project = project.model_copy(
+                        update={"analysis_status": "not_analyzed", "latest_analysis": None}
+                    )
+                projects.append(project)
+                index += 1
+
+    analytics = build_analytics_payload(
+        dataset=_dataset(projects),
+        guardrails=GUARDRAILS,
+        limitations=["test limitation"],
+    )
+
+    assert analytics.insight_candidates == []
+    assert all(window.minimum_project_count_met for window in analytics.trend_windows)
+    assert all(window.minimum_analysis_coverage_met for window in analytics.trend_windows)
+    assert all(not window.temporal_balance_met for window in analytics.trend_windows)
+    assert all(not window.eligible_for_comparison for window in analytics.trend_windows)
+    assert any(
+        not segment.minimum_analysis_coverage_met
+        for window in analytics.trend_windows
+        for segment in window.segments
     )

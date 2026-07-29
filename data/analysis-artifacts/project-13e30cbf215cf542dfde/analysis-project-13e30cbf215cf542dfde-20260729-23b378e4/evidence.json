@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-13e30cbf215cf542dfde",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1641",
+      "source_snapshot_id": "source-13e30cbf215cf542dfde-upstream",
+      "accessed_at": "2026-07-29T16:55:39Z",
+      "supports": [
+        "identity",
+        "claims"
+      ],
+      "excerpt": "上游记录将 Parseword 描述为每日文字游戏集合，并给出项目主入口。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-home",
+      "source_type": "official_homepage",
+      "source_url": "https://parseword.net/",
+      "source_snapshot_id": "source-13e30cbf215cf542dfde-home",
+      "accessed_at": "2026-07-29T16:55:39Z",
+      "supports": [
+        "product_model",
+        "differentiation",
+        "claims.claim-games",
+        "claims.claim-practice",
+        "claims.claim-unknowns",
+        "claims.claim-insight"
+      ],
+      "excerpt": "官网在同一入口提供猜词、语义挑战、分组和迷你填字等每日文字游戏，并提供历史题、练习、随机题和不剧透结果分享。",
+      "strength": "explicit"
+    }
+  ]
+}

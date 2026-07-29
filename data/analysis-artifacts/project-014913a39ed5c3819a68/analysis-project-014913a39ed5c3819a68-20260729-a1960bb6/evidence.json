@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-014913a39ed5c3819a68",
+  "evidence": [
+    {
+      "evidence_id": "ev-sts-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-Game.md#L29",
+      "source_snapshot_id": "source-sts-upstream",
+      "accessed_at": "2026-07-29T15:21:00Z",
+      "supports": [
+        "identity",
+        "claims.claim-sts-upstream"
+      ],
+      "excerpt": "Stream 游戏 Slay the Spire 2 工具网站",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-sts-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://sts2-calculator.com/",
+      "source_snapshot_id": "source-sts-homepage",
+      "accessed_at": "2026-07-29T15:22:00Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "claims.claim-sts-suite",
+        "claims.claim-sts-decision",
+        "claims.claim-sts-maintenance",
+        "claims.claim-sts-boundary",
+        "claims.claim-sts-pattern"
+      ],
+      "excerpt": "The suite covers combat math, route planning, deck checks, co-op, and progress tracking.",
+      "strength": "explicit"
+    }
+  ]
+}
