@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import statistics
 from collections import Counter, defaultdict
@@ -54,6 +55,7 @@ from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
 SERVING_GENERATOR_VERSION = "2.7"
+FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -1114,6 +1116,28 @@ def _promote_staged_directory(
         shutil.rmtree(staged_directory)
 
 
+def _prune_obsolete_frontend_versions(
+    *,
+    public_data_root: Path,
+    current_data_version: str,
+) -> None:
+    for candidate in public_data_root.iterdir():
+        if (
+            candidate.name == current_data_version
+            or not FRONTEND_DATA_VERSION_PATTERN.fullmatch(candidate.name)
+            or not candidate.is_dir()
+            or candidate.is_symlink()
+        ):
+            continue
+        try:
+            shutil.rmtree(candidate)
+        except PermissionError:
+            # A local preview may still hold an obsolete directory open on
+            # Windows. The current pointer is already valid, so retry cleanup
+            # on the next idempotent publication instead of failing the release.
+            continue
+
+
 def publish_frontend_bundle(
     *,
     serving_manifest_path: Path,
@@ -1150,6 +1174,10 @@ def publish_frontend_bundle(
         _write_current_version(
             serving_root=public_data_root,
             data_version=manifest.data_version,
+        )
+        _prune_obsolete_frontend_versions(
+            public_data_root=public_data_root,
+            current_data_version=manifest.data_version,
         )
         return published_manifest_path
     if version_directory.exists():
@@ -1199,6 +1227,10 @@ def publish_frontend_bundle(
     _write_current_version(
         serving_root=public_data_root,
         data_version=manifest.data_version,
+    )
+    _prune_obsolete_frontend_versions(
+        public_data_root=public_data_root,
+        current_data_version=manifest.data_version,
     )
     return published_manifest_path
 

@@ -159,6 +159,8 @@ README、Owner 当前状态和网页出现多套手工维护数字。活动运�
 
 前端 `dist/` 是 `npm run build` 时对 `public/data` 的快照。`publish-run` 成功后必须
 重新构建，再执行浏览器回归或部署；否则本地预览可能仍显示上一 serving 版本。
+浏览器发布只在新版本校验完成并原子更新 `current.json` 后清理旧的版本目录；紧凑的
+`version-history.json` 和 Git 历史保留审计与回滚信息，不依赖旧目录常驻工作树。
 
 ## 5. 运行目录
 

@@ -27,6 +27,7 @@ from cid_insights.contracts.source import (
 from cid_insights.identity_review import project_identity_fingerprint
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import (
+    FRONTEND_DATA_VERSION_PATTERN,
     _promote_staged_directory,
     _review_status,
     _usage_status,
@@ -444,6 +445,11 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     }
     assert not (browser_manifest_path.parent / "canonical.json").exists()
     assert not (browser_manifest_path.parent / "projects/project-cafebabe.json").exists()
+    obsolete_version_directory = public_data_root / f"data-{'a' * 20}"
+    obsolete_version_directory.mkdir()
+    (obsolete_version_directory / "stale.json").write_text("{}", encoding="utf-8")
+    protected_directory = public_data_root / "data-owner-assets"
+    protected_directory.mkdir()
     assert (
         publish_frontend_bundle(
             serving_manifest_path=manifest_path,
@@ -451,6 +457,27 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         )
         == browser_manifest_path
     )
+    assert not obsolete_version_directory.exists()
+    assert protected_directory.is_dir()
+    locked_version_directory = public_data_root / f"data-{'b' * 20}"
+    locked_version_directory.mkdir()
+    real_rmtree = serving_module.shutil.rmtree
+
+    def reject_locked_version(path, *arguments, **options):
+        if Path(path) == locked_version_directory:
+            raise PermissionError("simulated local preview lock")
+        return real_rmtree(path, *arguments, **options)
+
+    monkeypatch.setattr(serving_module.shutil, "rmtree", reject_locked_version)
+    assert (
+        publish_frontend_bundle(
+            serving_manifest_path=manifest_path,
+            public_data_root=public_data_root,
+        )
+        == browser_manifest_path
+    )
+    assert locked_version_directory.is_dir()
+    monkeypatch.setattr(serving_module.shutil, "rmtree", real_rmtree)
 
     changed_snapshot = parsed_snapshot.model_copy(deep=True)
     changed_snapshot.source_snapshot_id = "source-bbbbbbbbbbbbbbbb"
@@ -508,12 +535,13 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         0,
     ]
 
-    changed_public_root = tmp_path / "changed-public-data"
     changed_browser_manifest_path = publish_frontend_bundle(
         serving_manifest_path=changed_manifest_path,
-        public_data_root=changed_public_root,
+        public_data_root=public_data_root,
     )
     assert (changed_browser_manifest_path.parent / "projects/project-deadbeef.json").is_file()
+    assert not browser_manifest_path.parent.exists()
+    assert protected_directory.is_dir()
 
     monkeypatch.setattr(serving_module, "SERVING_GENERATOR_VERSION", "next-test-version")
     next_generator_manifest_path = build_serving_bundle(
@@ -534,3 +562,17 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     )
     assert len(next_version_history.versions) == 3
     assert next_version_history.current_data_version == next_generator_manifest_path.parent.name
+
+
+def test_repository_public_data_keeps_only_the_current_deployable_bundle() -> None:
+    public_data_root = Path("apps/web/public/data")
+    current = CurrentServingVersion.model_validate_json(
+        (public_data_root / "current.json").read_text(encoding="utf-8")
+    )
+    retained_versions = {
+        directory.name
+        for directory in public_data_root.iterdir()
+        if directory.is_dir() and FRONTEND_DATA_VERSION_PATTERN.fullmatch(directory.name)
+    }
+
+    assert retained_versions == {current.data_version}

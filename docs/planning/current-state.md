@@ -99,6 +99,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - DuckDB + Parquet Analytical Snapshot；
 - SQL 对账、文件清单和 SHA-256；
 - 不可变 Serving 版本和原子 `current.json`；
+- 浏览器公开目录在指针切换后只保留当前可部署数据包，紧凑历史留在当前包与 Git 中；
 - Windows 文件观察器阻止目录 rename 时的校验后复制回退；
 - README 受控数据摘要和漂移检查；
 - 版本历史只解释数据资产成熟度，不冒充生态趋势。
