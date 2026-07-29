@@ -110,9 +110,12 @@ review required 和 rejected 数量，识别 pending 输出是否已经形成完
 新建日常运行后必须再次巡检，因为身份裁决失配等问题只能在固定本次来源 revision 后判定；
 Owner `Prepare` 脚本和 Scheduled task 都在任何 Agent 研究前执行这道运行后门禁。
 `inspect-coverage` 依据当前质量策略中的 Agent、最低模型版本和当前规范来源输入，计算
-合格正式分析、不合格资产、过期分析、活动队列和未排队项目。`prepare-backfill` 只从仍
-缺少合格且输入新鲜的正式 Insight、且未被活动运行排队的项目中选择；Scheduled task 每个
-循环最多研究 5 个项目，日常新增优先，剩余额度才使用 `stable_sample` 回填历史。
+合格正式分析、不合格资产、过期分析、活动队列和未排队项目。它同时读取
+`config/schedules/daily.json`，返回统一研究额度、尚待研究总数和按当前额度计算的理论最少
+完整循环数。该循环数假设每轮额度全部成功用于研究，未计入未来新增、复核、失败和停机，
+因此只用于容量规划，不是完成日期承诺。`prepare-backfill` 只从仍缺少合格且输入新鲜的
+正式 Insight、且未被活动运行排队的项目中选择；Scheduled task 的循环研究额度以日程配置
+为唯一来源，日常新增优先，剩余额度才使用 `stable_sample` 回填历史。
 `prepare-run` 固定上游 revision、保存原始文件、解析来源记录、生成身份候选审计、
 应用 active 身份决策、输出质量问题与变化事件，并创建幂等 Analysis Job。身份决策
 来自 `config/identity/project-decisions.json`；`merge` 合并 canonical 身份但保留原始

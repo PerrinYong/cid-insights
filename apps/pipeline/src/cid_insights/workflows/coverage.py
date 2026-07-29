@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from math import ceil
 from pathlib import Path
 from typing import Literal
 
@@ -17,7 +18,7 @@ from cid_insights.source_records import representative_source_records
 
 
 class AnalysisCoverageStatus(ContractModel):
-    schema_version: Literal["1.1"] = "1.1"
+    schema_version: Literal["1.2"] = "1.2"
     generated_at: datetime
     source_snapshot_id: str
     source_revision: str
@@ -32,8 +33,34 @@ class AnalysisCoverageStatus(ContractModel):
     stale_formal_project_count: int = Field(ge=0)
     active_queued_project_count: int = Field(ge=0)
     remaining_unqueued_project_count: int = Field(ge=0)
+    remaining_project_count: int = Field(ge=0)
+    research_budget_per_cycle: int = Field(gt=0)
+    minimum_full_budget_cycle_count: int = Field(ge=0)
     analysis_coverage: float = Field(ge=0, le=1)
     coverage_complete: bool
+
+
+def load_research_budget(schedule_path: Path) -> int:
+    try:
+        schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
+        research_budget = schedule["research_budget_per_cycle"]
+    except (KeyError, TypeError) as error:
+        raise ValueError(
+            f"daily schedule is missing research_budget_per_cycle: {schedule_path}"
+        ) from error
+    if isinstance(research_budget, bool) or not isinstance(research_budget, int):
+        raise ValueError("research_budget_per_cycle must be an integer")
+    if research_budget <= 0:
+        raise ValueError("research_budget_per_cycle must be greater than zero")
+    return research_budget
+
+
+def minimum_full_budget_cycles(*, remaining_project_count: int, research_budget: int) -> int:
+    if remaining_project_count < 0:
+        raise ValueError("remaining_project_count must not be negative")
+    if research_budget <= 0:
+        raise ValueError("research_budget must be greater than zero")
+    return ceil(remaining_project_count / research_budget)
 
 
 def formal_analysis_project_ids(analysis_root: Path) -> set[str]:
@@ -113,6 +140,7 @@ def inspect_analysis_coverage(
     analysis_root: Path,
     runs_root: Path,
     quality_policy_path: Path,
+    schedule_path: Path,
 ) -> AnalysisCoverageStatus:
     baseline = ParsedSourceSnapshot.model_validate_json(baseline_path.read_text(encoding="utf-8"))
     policy = load_quality_policy(quality_policy_path)
@@ -127,6 +155,8 @@ def inspect_analysis_coverage(
     stale_project_ids = provenance_eligible_project_ids - eligible_project_ids
     queued_project_ids = (active_queued_project_ids(runs_root) & project_ids) - eligible_project_ids
     remaining_project_ids = project_ids - eligible_project_ids - queued_project_ids
+    research_budget = load_research_budget(schedule_path)
+    remaining_project_count = len(queued_project_ids) + len(remaining_project_ids)
 
     return AnalysisCoverageStatus(
         generated_at=datetime.now(timezone.utc),
@@ -143,6 +173,12 @@ def inspect_analysis_coverage(
         stale_formal_project_count=len(stale_project_ids),
         active_queued_project_count=len(queued_project_ids),
         remaining_unqueued_project_count=len(remaining_project_ids),
+        remaining_project_count=remaining_project_count,
+        research_budget_per_cycle=research_budget,
+        minimum_full_budget_cycle_count=minimum_full_budget_cycles(
+            remaining_project_count=remaining_project_count,
+            research_budget=research_budget,
+        ),
         analysis_coverage=(len(eligible_project_ids) / len(project_ids) if project_ids else 1),
         coverage_complete=project_ids <= eligible_project_ids,
     )

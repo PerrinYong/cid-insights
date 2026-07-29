@@ -63,9 +63,11 @@
 
 ## 3. 统一研究额度
 
-本次循环最多研究 5 个项目，日常新增或变化项目优先使用该额度。记录
-`remaining_research_budget = 5 - 本次已研究项目数`，不得分别为日常和历史回填各使用 5 个
-额度。
+先读取 `config/schedules/daily.json.research_budget_per_cycle`。该正整数是本次循环唯一的
+研究额度；缺失、类型错误或小于 1 时停止，不得使用提示词中的隐含默认值。日常新增或变化
+项目优先使用该额度。记录
+`remaining_research_budget = research_budget_per_cycle - 本次已研究项目数`，不得分别为
+日常和历史回填重复计算额度。
 
 对每个研究任务：
 

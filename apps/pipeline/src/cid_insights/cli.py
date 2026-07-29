@@ -92,6 +92,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/quality/defaults.json"),
     )
+    inspect_coverage.add_argument(
+        "--schedule",
+        type=Path,
+        default=Path("config/schedules/daily.json"),
+        help="Daily operating contract used to calculate the minimum remaining cycles",
+    )
 
     prepare = subparsers.add_parser(
         "prepare-run",
@@ -405,6 +411,7 @@ def main() -> None:
                 analysis_root=args.analysis_root,
                 runs_root=args.runs_root,
                 quality_policy_path=args.quality_policy,
+                schedule_path=args.schedule,
             )
         except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
             print(_format_validation_error(error), file=sys.stderr)

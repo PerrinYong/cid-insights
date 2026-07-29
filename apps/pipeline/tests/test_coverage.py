@@ -2,6 +2,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.analysis import (
     AgentRun,
@@ -12,11 +13,14 @@ from cid_insights.contracts.source import ParsedSourceSnapshot, ProjectStatus, S
 from cid_insights.workflows.coverage import (
     active_queued_project_ids,
     inspect_analysis_coverage,
+    load_research_budget,
+    minimum_full_budget_cycles,
 )
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY_PATH = Path(__file__).resolve().parents[3] / "config" / "quality" / "defaults.json"
+DAILY_SCHEDULE_PATH = Path(__file__).resolve().parents[3] / "config" / "schedules" / "daily.json"
 
 
 def _write_baseline(path: Path) -> ParsedSourceSnapshot:
@@ -148,6 +152,7 @@ def test_coverage_applies_model_policy_and_active_queue_state(tmp_path: Path) ->
         analysis_root=analysis_root,
         runs_root=runs_root,
         quality_policy_path=QUALITY_POLICY_PATH,
+        schedule_path=DAILY_SCHEDULE_PATH,
     )
 
     assert report.project_count == 3
@@ -158,6 +163,9 @@ def test_coverage_applies_model_policy_and_active_queue_state(tmp_path: Path) ->
     assert report.stale_formal_project_count == 0
     assert report.active_queued_project_count == 1
     assert report.remaining_unqueued_project_count == 1
+    assert report.remaining_project_count == 2
+    assert report.research_budget_per_cycle == 5
+    assert report.minimum_full_budget_cycle_count == 1
     assert report.analysis_coverage == 1 / 3
     assert not report.coverage_complete
 
@@ -180,6 +188,7 @@ def test_coverage_excludes_the_latest_analysis_when_its_input_is_stale(
         analysis_root=analysis_root,
         runs_root=tmp_path / "runs",
         quality_policy_path=QUALITY_POLICY_PATH,
+        schedule_path=DAILY_SCHEDULE_PATH,
     )
 
     assert report.provenance_eligible_formal_project_count == 1
@@ -187,6 +196,24 @@ def test_coverage_excludes_the_latest_analysis_when_its_input_is_stale(
     assert report.ineligible_formal_project_count == 0
     assert report.stale_formal_project_count == 1
     assert report.remaining_unqueued_project_count == 3
+
+
+def test_minimum_full_budget_cycles_rounds_up_and_handles_complete_coverage() -> None:
+    assert minimum_full_budget_cycles(remaining_project_count=0, research_budget=5) == 0
+    assert minimum_full_budget_cycles(remaining_project_count=10, research_budget=5) == 2
+    assert minimum_full_budget_cycles(remaining_project_count=11, research_budget=5) == 3
+
+
+def test_research_budget_rejects_missing_or_non_positive_values(tmp_path: Path) -> None:
+    schedule_path = tmp_path / "daily.json"
+    schedule_path.write_text('{"research_budget_per_cycle": 0}', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="greater than zero"):
+        load_research_budget(schedule_path)
+
+    schedule_path.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="missing"):
+        load_research_budget(schedule_path)
 
 
 def test_completed_run_jobs_do_not_reserve_projects(tmp_path: Path) -> None:

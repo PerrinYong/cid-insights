@@ -6,13 +6,25 @@ param(
 
     [string]$RunId = (Get-Date -Format "yyyy-MM-dd"),
 
-    [ValidateRange(1, 5)]
-    [int]$Limit = 5
+    [ValidateRange(1, 100)]
+    [int]$Limit
 )
 
 $ErrorActionPreference = "Stop"
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $previousLocation = Get-Location
+$dailySchedulePath = Join-Path $repositoryRoot "config\schedules\daily.json"
+$dailySchedule = Get-Content -LiteralPath $dailySchedulePath -Raw | ConvertFrom-Json
+$configuredResearchBudget = [int]$dailySchedule.research_budget_per_cycle
+if ($configuredResearchBudget -lt 1) {
+    throw "config/schedules/daily.json must define a positive research_budget_per_cycle."
+}
+$effectiveResearchLimit = if ($PSBoundParameters.ContainsKey("Limit")) {
+    $Limit
+}
+else {
+    $configuredResearchBudget
+}
 
 function Invoke-Checked {
     param(
@@ -113,7 +125,7 @@ try {
             }
 
             $boundedLimit = [Math]::Min(
-                $Limit,
+                $effectiveResearchLimit,
                 [int]$coverage.remaining_unqueued_project_count
             )
             $backfillRunId = if ($RunId.StartsWith("backfill-")) {

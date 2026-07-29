@@ -251,7 +251,7 @@ agent-run.json
 1. `inspect-runs --active-only` 分别选择日常运行和维护运行；
 2. 人工复核运行优先于普通回填，同类运行优先恢复最早未完成者；
 3. `inspect-coverage` 按当前质量策略和最新来源输入计算正式覆盖、旧模型无效资产、过期
-   分析、活动队列与未排队项目；
+   分析、活动队列与未排队项目，并按日程中的统一研究额度计算理论最少完整循环数；
 4. 只有没有未完成维护运行且仍有未覆盖项目时，按 `stable_sample` 创建有界回填；
 5. 已完成运行中的旧 Job 不再占用队列；DeepSeek、GPT-5、其他不满足当前模型门槛的资产，
    以及输入指纹不再匹配当前项目记录的过期分析，都视为未覆盖；
@@ -264,16 +264,22 @@ agent-run.json
 ```powershell
 .\automation\scripts\daily-production.ps1 `
   -Phase Backfill `
-  -RunId 2026-07-29 `
-  -Limit 5
+  -RunId 2026-07-29
 ```
 
-该入口会先检查日常与维护运行，再按当前模型策略计算剩余覆盖，不会创建重复队列。检查完整
-覆盖状态：
+默认额度来自 `config/schedules/daily.json.research_budget_per_cycle`。Owner 需要做一次
+有界容量试验时可以显式传入 `-Limit`，但这不会修改日程配置或后续自动任务。该入口会先
+检查日常与维护运行，再按当前模型策略计算剩余覆盖，不会创建重复队列。检查完整覆盖状态：
 
 ```powershell
 uv run python -m cid_insights inspect-coverage
 ```
+
+输出中的 `remaining_project_count` 包括已经排队和尚未排队、但仍缺少合格正式 Insight 的
+项目；`minimum_full_budget_cycle_count` 是按当前每轮研究额度向上取整的理论下限。它假设
+每轮额度全部成功用于研究，不考虑未来新增、人工复核、失败重试、停机或日常任务挤占，不能
+当作完成日期承诺。Owner 应在最初几轮根据实际耗时、复核率和单项目成本调整日程预算，而
+不是在 Prompt、脚本和文档中分别修改固定数字。
 
 ### Step 4：README 与网页呈现
 

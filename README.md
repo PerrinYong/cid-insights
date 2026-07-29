@@ -84,9 +84,8 @@ CID Insights 将项目事实、研究证据和确定性统计连接起来，使�
 - **Trends / Landscape**：可下钻到代表项目的趋势与用户 × 任务图谱；
 - **Reports / Methodology**：洞察报告、分析口径、模型来源与已知限制。
 
-当前网页处于公开发布前的本地产品验证阶段。维护者可以按照
-[日常运行手册](docs/operations/owner-daily-workflow.md)启动本地预览；后续可部署为静态站点
-或发布到独立服务器。
+当前网页处于公开发布前的产品验证阶段。预览图展示的是当前真实数据版本和已经通过质量
+校验的 Insight；随着历史覆盖增加，趋势、图谱和报告会逐步形成更有代表性的结果。
 
 ## 可信边界
 
@@ -100,10 +99,8 @@ CID Insights 将项目事实、研究证据和确定性统计连接起来，使�
 ## 继续了解
 
 - [项目定位](docs/product/positioning.md)
-- [数据聚合、分析与结果呈现设计](docs/design/data-aggregation-analysis-presentation.md)
 - [数据来源、证据与质量方法](docs/data/provenance-and-quality.md)
-- [项目 Owner 日常运行手册](docs/operations/owner-daily-workflow.md)
-- [文档导航](docs/README.md)
+- [完整文档导航](docs/README.md)
 
 本项目以长期、稳定、可追溯的数据积累为目标。欢迎通过 Issue 反馈数据错误、项目身份问题、
 失效链接和分析疑问。
