@@ -129,6 +129,39 @@
       "title": "LinkHealthEventSummary",
       "type": "object"
     },
+    "ProjectLinkHealthSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "not_checked",
+            "reachable",
+            "restricted",
+            "pending_recheck",
+            "confirmed_unreachable",
+            "unsafe"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "title": "Checked At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "status",
+        "checked_at"
+      ],
+      "title": "ProjectLinkHealthSummary",
+      "type": "object"
+    },
     "ServingMeta": {
       "additionalProperties": false,
       "properties": {
@@ -218,6 +251,13 @@
         "$ref": "#/$defs/AnalysisHealthMetric"
       },
       "title": "Metrics",
+      "type": "array"
+    },
+    "project_links": {
+      "items": {
+        "$ref": "#/$defs/ProjectLinkHealthSummary"
+      },
+      "title": "Project Links",
       "type": "array"
     },
     "recent_link_events": {

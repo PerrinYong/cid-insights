@@ -44,6 +44,7 @@ interface PublishedProjectIndex {
     collected_on?: string | null
     analysis_agent?: string | null
     analysis_model?: string | null
+    primary_url: string
   }>
 }
 
@@ -98,6 +99,17 @@ interface PublishedAnalysisHealth {
 
 interface PublishedDataHealth {
   metrics: PublishedMetric[]
+  project_links: Array<{
+    project_id: string
+    status:
+      | 'not_checked'
+      | 'reachable'
+      | 'restricted'
+      | 'pending_recheck'
+      | 'confirmed_unreachable'
+      | 'unsafe'
+    checked_at: string
+  }>
 }
 
 interface PublishedVersionSnapshot {
@@ -405,6 +417,57 @@ test('project search reaches approved analysis details', async ({ page }) => {
     approvedProject.analysis_model!,
   )
   await expect(page.getByText(/source_fact/)).toHaveCount(0)
+})
+
+test('project details expose the published primary-link health state', async ({ page }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
+  const reachableLink = dataHealth.project_links.find((item) => item.status === 'reachable')
+  const reachableProject = projectIndex.projects.find(
+    (project) => project.project_id === reachableLink?.project_id,
+  )
+  if (!reachableProject) throw new Error('Published data needs one checked reachable project')
+
+  await page.goto(`/projects/${reachableProject.project_id}`)
+
+  await expect(page.getByText('已检查可达', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '访问产品' })).toHaveAttribute(
+    'href',
+    reachableProject.primary_url,
+  )
+})
+
+test('unsafe primary links are visible as evidence but cannot be opened', async ({ page }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
+  const project = projectIndex.projects.find(
+    (candidate) => candidate.analysis_status === 'not_analyzed',
+  )
+  if (!project) throw new Error('Published data needs one project without an analysis detail')
+  const unsafeDataHealth = {
+    ...dataHealth,
+    project_links: [
+      ...dataHealth.project_links.filter((item) => item.project_id !== project.project_id),
+      {
+        project_id: project.project_id,
+        status: 'unsafe' as const,
+        checked_at: '2026-07-29T00:00:00Z',
+      },
+    ],
+  }
+
+  await page.route('**/data-health.json', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(unsafeDataHealth),
+    })
+  })
+  await page.goto(`/projects/${project.project_id}`)
+
+  await expect(page.getByRole('button', { name: '已阻止不安全地址' })).toBeDisabled()
+  await expect(page.getByText('安全策略禁止打开', { exact: true })).toBeVisible()
+  await expect(page.locator(`a[href="${project.primary_url}"]`)).toHaveCount(0)
 })
 
 test('project details do not expose legacy machine identifiers to readers', async ({

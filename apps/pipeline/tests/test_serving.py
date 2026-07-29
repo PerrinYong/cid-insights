@@ -40,6 +40,7 @@ from cid_insights.identity_review import project_identity_fingerprint
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import (
     FRONTEND_DATA_VERSION_PATTERN,
+    _primary_link_health,
     _promote_staged_directory,
     _review_status,
     _usage_status,
@@ -60,6 +61,29 @@ def test_metadata_correction_is_not_counted_as_human_review() -> None:
     )
 
     assert _review_status(audit) == "metadata_corrected"
+
+
+def test_primary_link_health_preserves_confirmation_and_safety_semantics() -> None:
+    assert _primary_link_health(None).status == "not_checked"
+    provisional = ProjectLinkHealth(
+        project_id="project-deadbeef",
+        url="https://example.com",
+        status="unreachable",
+        checked_at="2026-07-29T00:00:00Z",
+        response_time_ms=10,
+        error_kind="timeout",
+        consecutive_failures=1,
+    )
+    confirmed = provisional.model_copy(
+        update={"consecutive_failures": 3, "confirmed_unreachable": True}
+    )
+    unsafe = provisional.model_copy(
+        update={"status": "unsafe", "confirmed_unreachable": False, "error_kind": "private_host"}
+    )
+
+    assert _primary_link_health(provisional).status == "pending_recheck"
+    assert _primary_link_health(confirmed).status == "confirmed_unreachable"
+    assert _primary_link_health(unsafe).status == "unsafe"
 
 
 def test_usage_status_distinguishes_missing_partial_and_estimated_telemetry() -> None:
@@ -457,7 +481,12 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert reports.reports[0].projects[0].project_id == "project-deadbeef"
     assert analysis_health.meta.analyzed_sample_size == 1
     assert "research_attempts" not in project_detail["project"]
+    assert project_detail["project"]["primary_link_health"]["status"] == "reachable"
     assert data_health.link_health_snapshot_id == link_health_snapshot.snapshot_id
+    assert {item.project_id: item.status for item in data_health.project_links} == {
+        "project-cafebabe": "pending_recheck",
+        "project-deadbeef": "reachable",
+    }
     data_health_metrics = {metric.metric_id: metric for metric in data_health.metrics}
     assert data_health_metrics["provisional_unreachable_links"].value == 1
     assert data_health_metrics["provisional_unreachable_links"].denominator == 2

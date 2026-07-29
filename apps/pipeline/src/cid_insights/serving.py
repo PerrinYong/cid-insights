@@ -14,7 +14,7 @@ from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record
 from cid_insights.analytics import build_analytics_payload
 from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
 from cid_insights.contracts.identity import IdentityReviewReport
-from cid_insights.contracts.link_health import LinkHealthSnapshot
+from cid_insights.contracts.link_health import LinkHealthSnapshot, ProjectLinkHealth
 from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.research import ResearchAttemptOutcome
 from cid_insights.contracts.review import QualityPolicy
@@ -33,8 +33,10 @@ from cid_insights.contracts.serving import (
     LinkHealthEventSummary,
     MonthlyCollectionPoint,
     OverviewPayload,
+    PrimaryLinkHealth,
     ProjectDetailPayload,
     ProjectIndexPayload,
+    ProjectLinkHealthSummary,
     ProjectListItem,
     ProjectObservationReport,
     ReportsPayload,
@@ -55,7 +57,7 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "2.8"
+SERVING_GENERATOR_VERSION = "3.1"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
 
 
@@ -150,6 +152,11 @@ def build_canonical_dataset(
     identity_review: IdentityReviewReport | None = None,
 ) -> CanonicalDataset:
     analyses = load_latest_eligible_analysis_bundles(analysis_root, quality_policy)
+    link_health_by_project = (
+        {record.project_id: record for record in link_health_snapshot.records}
+        if link_health_snapshot is not None
+        else {}
+    )
     grouped_records: dict[str, list[SourceRecord]] = {}
     for record in parsed_snapshot.records:
         grouped_records.setdefault(record.project_id, []).append(record)
@@ -176,6 +183,7 @@ def build_canonical_dataset(
                 primary_url=representative.project_url,
                 canonical_url=representative.canonical_project_url,
                 status=representative.project_status,
+                primary_link_health=_primary_link_health(link_health_by_project.get(project_id)),
                 first_collected_on=min(collected_dates) if collected_dates else None,
                 last_collected_on=max(collected_dates) if collected_dates else None,
                 source_boards=sorted({record.source_board for record in project_records}),
@@ -267,6 +275,26 @@ def _project_list_item(project: CanonicalProject) -> ProjectListItem:
         analysis_prompt_version=(
             project.analysis_run.prompt_version if project.analysis_run is not None else None
         ),
+    )
+
+
+def _primary_link_health(record: ProjectLinkHealth | None) -> PrimaryLinkHealth:
+    if record is None:
+        return PrimaryLinkHealth()
+    if record.status == "healthy":
+        status = "reachable"
+    elif record.status == "restricted":
+        status = "restricted"
+    elif record.status == "unsafe":
+        status = "unsafe"
+    elif record.confirmed_unreachable:
+        status = "confirmed_unreachable"
+    else:
+        status = "pending_recheck"
+    return PrimaryLinkHealth(
+        status=status,
+        checked_at=record.checked_at,
+        status_code=record.status_code,
     )
 
 
@@ -966,6 +994,17 @@ def _data_health(
                 numerator=unsafe_count,
                 denominator=checked_count,
             ),
+        ],
+        project_links=[
+            ProjectLinkHealthSummary(
+                project_id=record.project_id,
+                status=_primary_link_health(record).status,
+                checked_at=record.checked_at,
+            )
+            for record in sorted(
+                link_health_snapshot.records if link_health_snapshot is not None else [],
+                key=lambda item: item.project_id,
+            )
         ],
         recent_link_events=recent_events,
         limitations=[

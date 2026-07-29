@@ -13,6 +13,14 @@ from cid_insights.contracts.review import ReviewDisposition, ReviewResolutionKin
 from cid_insights.contracts.source import ProjectStatus, SourceRecord
 
 UsageStatus = Literal["reported", "estimated", "partial", "unavailable"]
+PrimaryLinkHealthStatus = Literal[
+    "not_checked",
+    "reachable",
+    "restricted",
+    "pending_recheck",
+    "confirmed_unreachable",
+    "unsafe",
+]
 ReviewStatus = Literal[
     "not_reviewed",
     "reviewed_corrected",
@@ -20,6 +28,12 @@ ReviewStatus = Literal[
     "reviewed_unknown",
     "metadata_corrected",
 ]
+
+
+class PrimaryLinkHealth(ContractModel):
+    status: PrimaryLinkHealthStatus = "not_checked"
+    checked_at: datetime | None = None
+    status_code: int | None = Field(default=None, ge=100, le=599)
 
 
 class AnalysisReviewAudit(ContractModel):
@@ -37,6 +51,7 @@ class CanonicalProject(ContractModel):
     primary_url: str
     canonical_url: str
     status: ProjectStatus
+    primary_link_health: PrimaryLinkHealth = Field(default_factory=PrimaryLinkHealth)
     first_collected_on: date | None = None
     last_collected_on: date | None = None
     source_boards: list[str]
@@ -227,11 +242,18 @@ class LinkHealthEventSummary(ContractModel):
     consecutive_failures: int = Field(ge=0)
 
 
+class ProjectLinkHealthSummary(ContractModel):
+    project_id: str
+    status: PrimaryLinkHealthStatus
+    checked_at: datetime
+
+
 class DataHealthPayload(ContractModel):
     schema_version: Literal["1.0"] = "1.0"
     meta: ServingMeta
     link_health_snapshot_id: str | None = None
     metrics: list[AnalysisHealthMetric]
+    project_links: list[ProjectLinkHealthSummary] = Field(default_factory=list)
     recent_link_events: list[LinkHealthEventSummary]
     limitations: list[str]
 

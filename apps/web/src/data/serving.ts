@@ -22,6 +22,18 @@ export interface CountMetric {
   unit: 'count' | 'ratio' | 'days'
 }
 
+export interface PrimaryLinkHealth {
+  status:
+    | 'not_checked'
+    | 'reachable'
+    | 'restricted'
+    | 'pending_recheck'
+    | 'confirmed_unreachable'
+    | 'unsafe'
+  checked_at?: string | null
+  status_code?: number | null
+}
+
 export interface DistributionItem {
   value: string
   label: string
@@ -171,6 +183,11 @@ export interface DataHealthPayload {
   meta: ServingMeta
   link_health_snapshot_id?: string | null
   metrics: AnalysisHealthMetric[]
+  project_links: Array<{
+    project_id: string
+    status: PrimaryLinkHealth['status']
+    checked_at: string
+  }>
   recent_link_events: LinkHealthEventSummary[]
   limitations: string[]
 }
@@ -298,6 +315,7 @@ export interface ProjectDetailPayload {
     developer_name: string
     primary_url: string
     status: ServingProject['status']
+    primary_link_health: PrimaryLinkHealth
     first_collected_on?: string | null
     last_collected_on?: string | null
     source_boards: string[]
