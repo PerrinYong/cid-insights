@@ -3,9 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
-  formatGeneratedAt,
   loadOverview,
   toProjectSummary,
   type OverviewPayload,
@@ -52,10 +52,7 @@ onMounted(loadPageData)
       @retry="loadPageData"
     />
     <DataLoadingNotice v-else-if="!overview" message="正在读取已审核项目…" />
-    <div v-else class="data-notice">
-      数据版本 {{ overview.meta.data_version }} ·
-      更新于 {{ formatGeneratedAt(overview.meta.generated_at) }}
-    </div>
+    <DataScopeNotice v-else :meta="overview.meta" />
 
     <section v-if="overview && analyzedProjects.length" class="project-grid">
       <ProjectCard

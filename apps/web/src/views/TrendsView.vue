@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 import ChartPanel from '@/components/charts/ChartPanel.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import InsightCandidateGroups from '@/components/trends/InsightCandidateGroups.vue'
 import {
   loadAnalytics,
@@ -192,11 +193,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
       @retry="loadPageData"
     />
     <DataLoadingNotice v-else-if="!dataReady" message="正在读取趋势与比较窗口…" />
-    <div v-else-if="overview" class="data-notice">
-      样本 n={{ overview.meta.sample_size.toLocaleString('zh-CN') }} ·
-      已审核分析 n={{ overview.meta.analyzed_sample_size }} ·
-      收录日期不是发布日期
-    </div>
+    <DataScopeNotice v-else-if="overview" :meta="overview.meta" />
 
     <section
       v-if="dataReady && !analytics?.insight_candidates.length"

@@ -59,6 +59,8 @@ interface PublishedProjectDetail {
 
 interface PublishedOverview {
   meta: {
+    analyzed_sample_size: number
+    limitations: string[]
     source_revision: string
     sample_size: number
   }
@@ -158,12 +160,18 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
 
   await expect(page).toHaveTitle('CID Insights · 中国独立开发者洞察')
   await expect(
-    page.getByText(new RegExp(`真实上游 revision ${overview.meta.source_revision.slice(0, 8)}`)),
+    page.getByText(
+      new RegExp(
+        `项目目录\\s*${new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size)}\\s*个`,
+      ),
+    ),
   ).toBeVisible()
   await expect(
-    page.getByText(new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size), {
-      exact: true,
-    }),
+    page
+      .getByLabel('数据概览')
+      .getByText(new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size), {
+        exact: true,
+      }),
   ).toBeVisible()
   await expect(page.getByText(visibleProject, { exact: true }).first()).toBeVisible()
   await expect(page.getByText(/框架演示数据/)).toHaveCount(0)
@@ -190,6 +198,48 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
     await expect(page.getByText('聚合洞察尚未达到发布门槛')).toBeVisible()
   }
   expect(consoleErrors).toEqual([])
+})
+
+test('data pages expose the catalog and reviewed semantic sample as distinct scopes', async ({
+  page,
+}) => {
+  const overview = await loadPublishedPayload<PublishedOverview>('overview.json')
+  const expectedCatalogSize = new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size)
+  const expectedAnalyzedSize = new Intl.NumberFormat('zh-CN').format(
+    overview.meta.analyzed_sample_size,
+  )
+  const expectedCoverage = new Intl.NumberFormat('zh-CN', {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  }).format(overview.meta.analyzed_sample_size / overview.meta.sample_size)
+
+  for (const path of ['/', '/discover', '/projects', '/trends', '/landscape', '/reports']) {
+    await page.goto(path)
+    const scopeNotice = page.getByRole('complementary', {
+      name: '当前数据范围与限制',
+    })
+    await expect(scopeNotice).toContainText(`项目目录 ${expectedCatalogSize} 个`)
+    await expect(scopeNotice).toContainText(
+      `已审核语义样本 ${expectedAnalyzedSize} 个（${expectedCoverage}）`,
+    )
+  }
+
+  await page.goto('/')
+  const scopeNotice = page.getByRole('complementary', {
+    name: '当前数据范围与限制',
+  })
+  await scopeNotice.getByText('查看口径与限制', { exact: true }).click()
+  for (const limitation of overview.meta.limitations) {
+    await expect(scopeNotice.getByText(limitation, { exact: true })).toBeVisible()
+  }
+  await expect(
+    scopeNotice.getByText(
+      new RegExp(`上游 revision ${overview.meta.source_revision.slice(0, 8)}`),
+    ),
+  ).toBeVisible()
+  await expect(
+    scopeNotice.getByRole('link', { name: '查看完整方法与数据健康' }),
+  ).toHaveAttribute('href', '/methodology')
 })
 
 test('data pages distinguish loading from empty or insufficient samples', async ({ page }) => {
@@ -265,7 +315,9 @@ test('a transient serving failure can be retried without reloading the page', as
 
   await expect(page.getByTestId('data-loading')).toBeVisible()
   await expect(errorNotice).toHaveCount(0)
-  await expect(page.getByText(/数据版本 data-/)).toBeVisible()
+  await expect(
+    page.getByRole('complementary', { name: '当前数据范围与限制' }),
+  ).toBeVisible()
   await expect(page).toHaveURL(/\/discover$/)
   expect(pointerRequestCount).toBe(2)
 })

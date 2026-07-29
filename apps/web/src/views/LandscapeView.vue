@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import {
   loadAnalytics,
   loadOverview,
@@ -72,11 +73,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
       @retry="loadPageData"
     />
     <DataLoadingNotice v-else-if="!dataReady" message="正在读取图谱与样本门槛…" />
-    <div v-else-if="overview" class="data-notice">
-      当前已审核分析 n={{ overview.meta.analyzed_sample_size }} ·
-      最低发布门槛为每个可解释单元格
-      {{ analytics?.guardrails.minimum_projects_per_cell ?? 5 }} 个项目
-    </div>
+    <DataScopeNotice v-else-if="overview" :meta="overview.meta" />
 
     <section v-if="dataReady && !eligibleCells.length" class="landscape-empty panel">
       <span class="landscape-empty__index">MATRIX / PENDING</span>

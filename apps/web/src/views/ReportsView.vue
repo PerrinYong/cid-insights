@@ -3,9 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
-  formatGeneratedAt,
   loadReports,
   toProjectSummary,
   type ReportsPayload,
@@ -61,12 +61,7 @@ function formatPercent(value: number): string {
       @retry="loadPageData"
     />
     <DataLoadingNotice v-else-if="!payload" message="正在读取审核报告…" />
-    <div v-else class="data-notice">
-      数据版本 {{ payload.meta.data_version }} · 已审核分析 n={{
-        payload.meta.analyzed_sample_size
-      }}
-      · 更新于 {{ formatGeneratedAt(payload.meta.generated_at) }}
-    </div>
+    <DataScopeNotice v-else :meta="payload.meta" />
 
     <template v-if="report">
       <section class="report-hero panel">

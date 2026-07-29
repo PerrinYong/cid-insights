@@ -5,10 +5,10 @@ import { computed, onMounted, ref } from 'vue'
 import ChartPanel from '@/components/charts/ChartPanel.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import MetricCard from '@/components/data/MetricCard.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
-  formatGeneratedAt,
   loadAnalytics,
   loadOverview,
   loadReports,
@@ -168,12 +168,7 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
       @retry="loadPageData"
     />
     <DataLoadingNotice v-else-if="!overview" message="正在读取发布数据…" />
-    <div v-else class="data-notice">
-      真实上游 revision {{ overview.meta.source_revision.slice(0, 8) }} ·
-      {{ overview.meta.sample_size.toLocaleString('zh-CN') }} 个去重项目 ·
-      {{ overview.meta.analyzed_sample_size }} 个已完成证据审查 ·
-      更新于 {{ formatGeneratedAt(overview.meta.generated_at) }}
-    </div>
+    <DataScopeNotice v-else :meta="overview.meta" />
 
     <section class="hero">
       <div class="hero__copy">

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
 import { downloadCsv } from '@/data/csv'
 import { loadProjects, toProjectSummary, type ProjectIndexPayload } from '@/data/serving'
@@ -275,11 +276,7 @@ function exportFilteredProjects(): void {
       @retry="loadPageData"
     />
     <DataLoadingNotice v-else-if="!projectIndex" message="正在读取项目索引…" />
-    <div v-else class="data-notice">
-      {{ projectIndex.meta.sample_size.toLocaleString('zh-CN') }} 个去重项目 ·
-      {{ projectIndex.meta.analyzed_sample_size }} 个已完成分析 ·
-      revision {{ projectIndex.meta.source_revision.slice(0, 8) }}
-    </div>
+    <DataScopeNotice v-else :meta="projectIndex.meta" />
 
     <section class="explorer panel">
       <div class="explorer__toolbar">
