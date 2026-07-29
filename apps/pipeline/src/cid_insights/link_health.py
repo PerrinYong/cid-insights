@@ -33,6 +33,7 @@ from cid_insights.contracts.source import (
 )
 from cid_insights.identity import stable_identifier
 from cid_insights.identity_review import project_identity_fingerprint
+from cid_insights.source_records import representative_source_records
 
 LinkProbe = Callable[[str, LinkHealthPolicy], LinkProbeResult]
 SYNTHETIC_PUBLIC_DNS_NETWORKS = (ipaddress.ip_network("198.18.0.0/15"),)
@@ -52,24 +53,6 @@ def load_link_health_snapshot(path: Path | None) -> LinkHealthSnapshot | None:
     return LinkHealthSnapshot.model_validate_json(path.read_text(encoding="utf-8"))
 
 
-def _representative_records(snapshot: ParsedSourceSnapshot) -> dict[str, SourceRecord]:
-    records_by_project: dict[str, list[SourceRecord]] = {}
-    for record in snapshot.records:
-        records_by_project.setdefault(record.project_id, []).append(record)
-    return {
-        project_id: min(
-            records,
-            key=lambda record: (
-                record.archived_source,
-                record.project_status.value == "closed",
-                record.source_id,
-                record.line_start,
-            ),
-        )
-        for project_id, records in records_by_project.items()
-    }
-
-
 def link_health_snapshot_matches_source(
     *,
     snapshot: LinkHealthSnapshot,
@@ -80,7 +63,7 @@ def link_health_snapshot_matches_source(
         or snapshot.source_revision != parsed_snapshot.source_revision
     ):
         return False
-    current_records = _representative_records(parsed_snapshot)
+    current_records = representative_source_records(parsed_snapshot)
     if (
         snapshot.project_identity_fingerprint != project_identity_fingerprint(parsed_snapshot)
         or snapshot.summary.total_project_count != len(current_records)
@@ -361,7 +344,7 @@ def build_link_health_snapshot(
     now: datetime | None = None,
 ) -> LinkHealthSnapshot:
     checked_at = now or datetime.now(timezone.utc)
-    current_source_records = _representative_records(parsed_snapshot)
+    current_source_records = representative_source_records(parsed_snapshot)
     previous_records = {
         record.project_id: record
         for record in (previous_snapshot.records if previous_snapshot else [])
@@ -479,7 +462,7 @@ def link_health_project_changes(
     snapshot: LinkHealthSnapshot,
     parsed_snapshot: ParsedSourceSnapshot,
 ) -> list[ProjectChange]:
-    current_records = _representative_records(parsed_snapshot)
+    current_records = representative_source_records(parsed_snapshot)
     changes: list[ProjectChange] = []
     for event in snapshot.events:
         source_record = current_records.get(event.project_id)

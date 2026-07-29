@@ -1,13 +1,14 @@
 import json
 import shutil
 import subprocess
-from datetime import date, datetime, timezone
+from datetime import date
 from pathlib import Path
 
 import pytest
-from cid_insights.contracts.analysis import AgentRun, ValidationSummary
+from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.contracts.analysis import AgentRun
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
-from cid_insights.contracts.source import PreparedRunSummary
+from cid_insights.contracts.source import PreparedRunSummary, SourceRecord
 from cid_insights.workflows.daily import (
     BackfillRunSummary,
     ManualReviewRunSummary,
@@ -18,37 +19,40 @@ from cid_insights.workflows.daily import (
 )
 
 FIXTURE_ROOT = Path("tests/fixtures/upstream-sample")
+ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY_PATH = Path(__file__).resolve().parents[3] / "config" / "quality" / "defaults.json"
 
 
 def _write_analysis_run(
     analysis_root: Path,
-    project_id: str,
+    record: SourceRecord,
     *,
     model: str = "gpt-5.6",
+    source_fingerprint: str | None = None,
 ) -> None:
-    run_directory = analysis_root / project_id / "analysis-existing"
-    run_directory.mkdir(parents=True)
-    completed_at = datetime.now(timezone.utc)
-    run = AgentRun(
-        job_id="job-existing",
-        project_id=project_id,
-        source_fingerprint="a" * 64,
-        agent="codex",
-        model=model,
-        prompt_version="project-research-2.0",
-        analysis_schema_version="2.0",
-        taxonomy_version="2026.1",
-        started_at=completed_at,
-        completed_at=completed_at,
-        status="success",
-        validation_summary=ValidationSummary(
-            json_valid=True,
-            required_fields_complete=True,
-            unsupported_claims=0,
-        ),
+    run_directory = analysis_root / record.project_id / "analysis-existing"
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, run_directory)
+    for filename in (
+        "project-analysis.json",
+        "evidence.json",
+        "source-snapshots.json",
+        "agent-run.json",
+    ):
+        path = run_directory / filename
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                "project-demo",
+                record.project_id,
+            ),
+            encoding="utf-8",
+        )
+    run_path = run_directory / "agent-run.json"
+    run = AgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
+    run.model = model
+    run.source_fingerprint = source_fingerprint or analysis_input_fingerprint(
+        source_record_input(record)
     )
-    (run_directory / "agent-run.json").write_text(
+    run_path.write_text(
         run.model_dump_json(indent=2) + "\n",
         encoding="utf-8",
     )
@@ -382,9 +386,10 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
         local_repository=repository,
     )
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-    analyzed_project_id = baseline["records"][0]["project_id"]
+    analyzed_record = SourceRecord.model_validate(baseline["records"][0])
+    analyzed_project_id = analyzed_record.project_id
     analysis_root = tmp_path / "analysis-artifacts"
-    _write_analysis_run(analysis_root, analyzed_project_id)
+    _write_analysis_run(analysis_root, analyzed_record)
     runs_root = tmp_path / "runs"
 
     first_summary_path = prepare_backfill_run(
@@ -444,9 +449,10 @@ def test_backfill_reselects_formal_analysis_below_the_model_policy(
         local_repository=repository,
     )
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-    ineligible_project_id = baseline["records"][0]["project_id"]
+    ineligible_record = SourceRecord.model_validate(baseline["records"][0])
+    ineligible_project_id = ineligible_record.project_id
     analysis_root = tmp_path / "analysis-artifacts"
-    _write_analysis_run(analysis_root, ineligible_project_id, model="gpt-5")
+    _write_analysis_run(analysis_root, ineligible_record, model="gpt-5")
 
     prepare_backfill_run(
         runs_root=tmp_path / "runs",
@@ -466,6 +472,45 @@ def test_backfill_reselects_formal_analysis_below_the_model_policy(
     }
 
     assert ineligible_project_id in selected_project_ids
+
+
+def test_backfill_reselects_formal_analysis_with_stale_source_input(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    stale_record = SourceRecord.model_validate(baseline["records"][0])
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(
+        analysis_root,
+        stale_record,
+        source_fingerprint="f" * 64,
+    )
+
+    prepare_backfill_run(
+        runs_root=tmp_path / "runs",
+        run_id="replace-stale-analysis",
+        baseline_path=baseline_path,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        taxonomy_version="2026.1",
+        limit=10,
+        selection_strategy="stable_sample",
+    )
+    selected_project_ids = {
+        json.loads(job_path.read_text(encoding="utf-8"))["project_id"]
+        for job_path in (tmp_path / "runs" / "replace-stale-analysis" / "jobs" / "pending").glob(
+            "*/analysis-job.json"
+        )
+    }
+
+    assert stale_record.project_id in selected_project_ids
 
 
 def test_manual_review_queue_targets_existing_projects_and_is_idempotent(

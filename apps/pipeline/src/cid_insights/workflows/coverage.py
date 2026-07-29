@@ -7,15 +7,17 @@ from typing import Literal
 
 from pydantic import Field, ValidationError
 
-from cid_insights.analysis_provenance import analysis_run_meets_provenance_policy
-from cid_insights.contracts.analysis import AgentRun, AnalysisJob
+from cid_insights.analysis_catalog import load_latest_eligible_analysis_bundles
+from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.contracts.analysis import AnalysisBundle, AnalysisJob
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.source import ParsedSourceSnapshot
 from cid_insights.quality import load_quality_policy
+from cid_insights.source_records import representative_source_records
 
 
 class AnalysisCoverageStatus(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.1"] = "1.1"
     generated_at: datetime
     source_snapshot_id: str
     source_revision: str
@@ -24,8 +26,10 @@ class AnalysisCoverageStatus(ContractModel):
     minimum_model_family: str
     project_count: int = Field(ge=0)
     formal_analysis_project_count: int = Field(ge=0)
+    provenance_eligible_formal_project_count: int = Field(ge=0)
     eligible_analyzed_project_count: int = Field(ge=0)
     ineligible_formal_project_count: int = Field(ge=0)
+    stale_formal_project_count: int = Field(ge=0)
     active_queued_project_count: int = Field(ge=0)
     remaining_unqueued_project_count: int = Field(ge=0)
     analysis_coverage: float = Field(ge=0, le=1)
@@ -42,24 +46,30 @@ def formal_analysis_project_ids(analysis_root: Path) -> set[str]:
     }
 
 
-def eligible_analysis_project_ids(
-    analysis_root: Path,
+def _current_analysis_project_ids(
+    parsed_snapshot: ParsedSourceSnapshot,
     *,
+    analyses: dict[str, AnalysisBundle],
+) -> set[str]:
+    representative_records = representative_source_records(parsed_snapshot)
+    return {
+        project_id
+        for project_id, bundle in analyses.items()
+        if project_id in representative_records
+        and bundle.run.source_fingerprint
+        == analysis_input_fingerprint(source_record_input(representative_records[project_id]))
+    }
+
+
+def current_analysis_project_ids(
+    parsed_snapshot: ParsedSourceSnapshot,
+    *,
+    analysis_root: Path,
     quality_policy_path: Path,
 ) -> set[str]:
     policy = load_quality_policy(quality_policy_path)
-    eligible_project_ids: set[str] = set()
-    if not analysis_root.is_dir():
-        return eligible_project_ids
-
-    for run_path in analysis_root.glob("project-*/analysis-*/agent-run.json"):
-        try:
-            run = AgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
-        except (ValidationError, ValueError, OSError):
-            continue
-        if analysis_run_meets_provenance_policy(run, policy.analysis_provenance):
-            eligible_project_ids.add(run_path.parents[1].name)
-    return eligible_project_ids
+    analyses = load_latest_eligible_analysis_bundles(analysis_root, policy)
+    return _current_analysis_project_ids(parsed_snapshot, analyses=analyses)
 
 
 def active_queued_project_ids(
@@ -108,13 +118,13 @@ def inspect_analysis_coverage(
     policy = load_quality_policy(quality_policy_path)
     project_ids = {record.project_id for record in baseline.records}
     formal_project_ids = formal_analysis_project_ids(analysis_root) & project_ids
-    eligible_project_ids = (
-        eligible_analysis_project_ids(
-            analysis_root,
-            quality_policy_path=quality_policy_path,
-        )
-        & project_ids
+    eligible_analyses = load_latest_eligible_analysis_bundles(analysis_root, policy)
+    provenance_eligible_project_ids = set(eligible_analyses) & project_ids
+    eligible_project_ids = _current_analysis_project_ids(
+        baseline,
+        analyses=eligible_analyses,
     )
+    stale_project_ids = provenance_eligible_project_ids - eligible_project_ids
     queued_project_ids = (active_queued_project_ids(runs_root) & project_ids) - eligible_project_ids
     remaining_project_ids = project_ids - eligible_project_ids - queued_project_ids
 
@@ -127,8 +137,10 @@ def inspect_analysis_coverage(
         minimum_model_family=policy.analysis_provenance.minimum_model_family,
         project_count=len(project_ids),
         formal_analysis_project_count=len(formal_project_ids),
+        provenance_eligible_formal_project_count=len(provenance_eligible_project_ids),
         eligible_analyzed_project_count=len(eligible_project_ids),
-        ineligible_formal_project_count=len(formal_project_ids - eligible_project_ids),
+        ineligible_formal_project_count=len(formal_project_ids - provenance_eligible_project_ids),
+        stale_formal_project_count=len(stale_project_ids),
         active_queued_project_count=len(queued_project_ids),
         remaining_unqueued_project_count=len(remaining_project_ids),
         analysis_coverage=(len(eligible_project_ids) / len(project_ids) if project_ids else 1),

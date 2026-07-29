@@ -1,11 +1,12 @@
+import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.analysis import (
     AgentRun,
     AnalysisJob,
     SourceRecordInput,
-    ValidationSummary,
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, ProjectStatus, SourceRecord
 from cid_insights.workflows.coverage import (
@@ -14,10 +15,11 @@ from cid_insights.workflows.coverage import (
 )
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 
+ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY_PATH = Path(__file__).resolve().parents[3] / "config" / "quality" / "defaults.json"
 
 
-def _write_baseline(path: Path) -> None:
+def _write_baseline(path: Path) -> ParsedSourceSnapshot:
     now = datetime.now(timezone.utc)
     records = [
         SourceRecord(
@@ -51,36 +53,39 @@ def _write_baseline(path: Path) -> None:
     )
     path.parent.mkdir(parents=True)
     path.write_text(snapshot.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    return snapshot
 
 
-def _write_agent_run(
+def _write_analysis_bundle(
     analysis_root: Path,
-    project_id: str,
+    record: SourceRecord,
     *,
     model: str,
+    source_fingerprint: str | None = None,
 ) -> None:
-    now = datetime.now(timezone.utc)
-    run = AgentRun(
-        job_id=f"job-{project_id}",
-        project_id=project_id,
-        source_fingerprint="a" * 64,
-        agent="codex",
-        model=model,
-        prompt_version="project-research-2.0",
-        analysis_schema_version="2.0",
-        taxonomy_version="2026.1",
-        started_at=now,
-        completed_at=now,
-        status="success",
-        validation_summary=ValidationSummary(
-            json_valid=True,
-            required_fields_complete=True,
-            unsupported_claims=0,
-        ),
+    run_directory = analysis_root / record.project_id / "analysis-existing"
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, run_directory)
+    for filename in (
+        "project-analysis.json",
+        "evidence.json",
+        "source-snapshots.json",
+        "agent-run.json",
+    ):
+        path = run_directory / filename
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                "project-demo",
+                record.project_id,
+            ),
+            encoding="utf-8",
+        )
+    run_path = run_directory / "agent-run.json"
+    run = AgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
+    run.model = model
+    run.source_fingerprint = source_fingerprint or analysis_input_fingerprint(
+        source_record_input(record)
     )
-    run_directory = analysis_root / project_id / "analysis-existing"
-    run_directory.mkdir(parents=True)
-    (run_directory / "agent-run.json").write_text(
+    run_path.write_text(
         run.model_dump_json(indent=2) + "\n",
         encoding="utf-8",
     )
@@ -128,9 +133,9 @@ def test_coverage_applies_model_policy_and_active_queue_state(tmp_path: Path) ->
     baseline_path = tmp_path / "current" / "source-snapshot.json"
     analysis_root = tmp_path / "analysis-artifacts"
     runs_root = tmp_path / "runs"
-    _write_baseline(baseline_path)
-    _write_agent_run(analysis_root, "project-01", model="gpt-5.6")
-    _write_agent_run(analysis_root, "project-02", model="gpt-5")
+    baseline = _write_baseline(baseline_path)
+    _write_analysis_bundle(analysis_root, baseline.records[0], model="gpt-5.6")
+    _write_analysis_bundle(analysis_root, baseline.records[1], model="gpt-5")
     _write_queued_job(
         runs_root,
         "active-backfill",
@@ -147,12 +152,41 @@ def test_coverage_applies_model_policy_and_active_queue_state(tmp_path: Path) ->
 
     assert report.project_count == 3
     assert report.formal_analysis_project_count == 2
+    assert report.provenance_eligible_formal_project_count == 1
     assert report.eligible_analyzed_project_count == 1
     assert report.ineligible_formal_project_count == 1
+    assert report.stale_formal_project_count == 0
     assert report.active_queued_project_count == 1
     assert report.remaining_unqueued_project_count == 1
     assert report.analysis_coverage == 1 / 3
     assert not report.coverage_complete
+
+
+def test_coverage_excludes_the_latest_analysis_when_its_input_is_stale(
+    tmp_path: Path,
+) -> None:
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    analysis_root = tmp_path / "analysis-artifacts"
+    baseline = _write_baseline(baseline_path)
+    _write_analysis_bundle(
+        analysis_root,
+        baseline.records[0],
+        model="gpt-5.6",
+        source_fingerprint="f" * 64,
+    )
+
+    report = inspect_analysis_coverage(
+        baseline_path=baseline_path,
+        analysis_root=analysis_root,
+        runs_root=tmp_path / "runs",
+        quality_policy_path=QUALITY_POLICY_PATH,
+    )
+
+    assert report.provenance_eligible_formal_project_count == 1
+    assert report.eligible_analyzed_project_count == 0
+    assert report.ineligible_formal_project_count == 0
+    assert report.stale_formal_project_count == 1
+    assert report.remaining_unqueued_project_count == 3
 
 
 def test_completed_run_jobs_do_not_reserve_projects(tmp_path: Path) -> None:

@@ -8,11 +8,10 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from cid_insights.analysis_catalog import load_latest_eligible_analysis_bundles
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
-from cid_insights.analysis_provenance import analysis_run_meets_provenance_policy
 from cid_insights.analytics import build_analytics_payload
 from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
-from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.link_health import LinkHealthSnapshot
 from cid_insights.contracts.metrics import SimilarProject
@@ -51,6 +50,7 @@ from cid_insights.identity_review import (
     identity_review_matches_source,
 )
 from cid_insights.link_health import link_health_snapshot_matches_source
+from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
 SERVING_GENERATOR_VERSION = "2.7"
@@ -71,42 +71,6 @@ def _json_bytes(value: dict) -> bytes:
 def _write_json(path: Path, value: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(_json_bytes(value))
-
-
-def _record_preference(record: SourceRecord) -> tuple[bool, bool, str, int]:
-    return (
-        record.archived_source,
-        record.project_status.value == "closed",
-        record.source_id,
-        record.line_start,
-    )
-
-
-def _load_latest_analyses(
-    analysis_root: Path,
-    quality_policy: QualityPolicy,
-) -> dict[str, AnalysisBundle]:
-    analyses_by_project: dict[str, list[AnalysisBundle]] = {}
-    if not analysis_root.exists():
-        return {}
-    for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
-        bundle = load_analysis_bundle(analysis_path.parent)
-        if not analysis_run_meets_provenance_policy(
-            bundle.run,
-            quality_policy.analysis_provenance,
-        ):
-            continue
-        analyses_by_project.setdefault(bundle.analysis.project_id, []).append(bundle)
-    return {
-        project_id: max(
-            project_analyses,
-            key=lambda bundle: (
-                bundle.analysis.analyzed_at,
-                bundle.analysis.analysis_id,
-            ),
-        )
-        for project_id, project_analyses in analyses_by_project.items()
-    }
 
 
 def _data_version(
@@ -177,14 +141,14 @@ def build_canonical_dataset(
     link_health_snapshot: LinkHealthSnapshot | None = None,
     identity_review: IdentityReviewReport | None = None,
 ) -> CanonicalDataset:
-    analyses = _load_latest_analyses(analysis_root, quality_policy)
+    analyses = load_latest_eligible_analysis_bundles(analysis_root, quality_policy)
     grouped_records: dict[str, list[SourceRecord]] = {}
     for record in parsed_snapshot.records:
         grouped_records.setdefault(record.project_id, []).append(record)
 
     projects: list[CanonicalProject] = []
     for project_id, project_records in sorted(grouped_records.items()):
-        representative = min(project_records, key=_record_preference)
+        representative = representative_source_record(project_records)
         collected_dates = [record.collected_on for record in project_records if record.collected_on]
         analysis_bundle = analyses.get(project_id)
         analysis_status = "not_analyzed"

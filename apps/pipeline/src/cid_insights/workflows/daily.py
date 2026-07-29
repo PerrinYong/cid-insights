@@ -33,10 +33,11 @@ from cid_insights.link_health import (
     probe_project_url,
 )
 from cid_insights.source_markdown import parse_upstream_snapshot
+from cid_insights.source_records import representative_source_record
 from cid_insights.upstream import capture_upstream_snapshot, load_source_manifest
 from cid_insights.workflows.coverage import (
     active_queued_project_ids,
-    eligible_analysis_project_ids,
+    current_analysis_project_ids,
 )
 
 
@@ -243,23 +244,10 @@ def bootstrap_source_baseline(
     return baseline_path
 
 
-def _representative_record(records: list[SourceRecord]) -> SourceRecord:
-    return min(
-        records,
-        key=lambda record: (
-            record.archived_source,
-            not bool(record.project_description),
-            -(record.collected_on.toordinal() if record.collected_on else 0),
-            record.source_path,
-            record.line_start,
-        ),
-    )
-
-
 def _backfill_candidate(records: list[SourceRecord]) -> _BackfillCandidate:
     collected_dates = [record.collected_on for record in records if record.collected_on is not None]
     return _BackfillCandidate(
-        record=_representative_record(records),
+        record=representative_source_record(records),
         first_collected_on=min(collected_dates, default=None),
     )
 
@@ -306,8 +294,9 @@ def prepare_backfill_run(
     baseline = _load_baseline(baseline_path)
     if baseline is None:
         raise ValueError("backfill requires an initialized source baseline")
-    analyzed_project_ids = eligible_analysis_project_ids(
-        analysis_root,
+    analyzed_project_ids = current_analysis_project_ids(
+        baseline,
+        analysis_root=analysis_root,
         quality_policy_path=quality_policy_path,
     )
     queued_project_ids = active_queued_project_ids(
@@ -471,7 +460,7 @@ def prepare_manual_review_run(
         )
 
     selected_records = [
-        _representative_record(records_by_project[project_id])
+        representative_source_record(records_by_project[project_id])
         for project_id in requested_project_ids
     ]
     jobs = [

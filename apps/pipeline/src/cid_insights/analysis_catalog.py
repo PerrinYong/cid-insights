@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from cid_insights.analysis_provenance import analysis_run_meets_provenance_policy
+from cid_insights.contracts.analysis import AnalysisBundle
+from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.review import QualityPolicy
+
+
+def load_latest_eligible_analysis_bundles(
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+) -> dict[str, AnalysisBundle]:
+    """Load the latest formally published bundle allowed by model provenance policy."""
+    analyses_by_project: dict[str, list[AnalysisBundle]] = {}
+    if not analysis_root.exists():
+        return {}
+
+    for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
+        bundle = load_analysis_bundle(analysis_path.parent)
+        if not analysis_run_meets_provenance_policy(
+            bundle.run,
+            quality_policy.analysis_provenance,
+        ):
+            continue
+        analyses_by_project.setdefault(bundle.analysis.project_id, []).append(bundle)
+
+    return {
+        project_id: max(
+            project_analyses,
+            key=lambda bundle: (
+                bundle.analysis.analyzed_at,
+                bundle.analysis.analysis_id,
+            ),
+        )
+        for project_id, project_analyses in analyses_by_project.items()
+    }
