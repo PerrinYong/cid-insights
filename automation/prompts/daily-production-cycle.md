@@ -191,4 +191,5 @@ python -m cid_insights inspect-runs --active-only
   不创建空提交。
 - 提交信息使用：`data: publish CID Insights daily update YYYY-MM-DD`。
 - 最终报告来源 revision、日常与维护运行、变化数、完成/待处理/复核/失败数、正式 Insight
-  覆盖率、实际 Agent/模型版本、发布数据版本、测试结果和提交。
+  覆盖率、当前额度下的最少循环数、观测中位耗时与容量情景、实际 Agent/模型版本、发布
+  数据版本、测试结果和提交。容量数字来自 `inspect-coverage`，不得由 Agent 自行估算。

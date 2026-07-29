@@ -87,7 +87,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - approved、review required、rejected、pending 四路分流；
 - `prepare-review` Owner 定向复核；
 - `prepare-backfill` 有界历史回填；
-- `inspect-coverage` 按当前模型来源策略计算合格、失效、排队与剩余覆盖；
+- `inspect-coverage` 按当前模型来源策略计算合格、失效、排队与剩余覆盖，并以正式
+  Agent Run 的观测耗时生成当前额度及 30 / 90 / 180 / 365 天容量情景；
 - 变化检测、Agent Job、回填、链接健康和 Serving 共享同一项目代表记录规则；
 - 幂等恢复和单项目失败隔离。
 
@@ -186,9 +187,10 @@ uv run python -m cid_insights prepare-review `
 ### 重要但不阻塞
 
 - 正式 Insight 覆盖仍低，当前精确覆盖见上方自动生成区块；
-- 排队、未排队待研究数量和理论最少循环数由 `inspect-coverage` 实时计算，不在本文复制；
-- 日程额度已经成为单一配置源，`inspect-coverage` 会持续输出剩余项目和理论最少循环数；
-  该数字暴露容量问题，但不构成完成日期承诺；
+- 排队、未排队待研究数量、观测耗时和容量情景由 `inspect-coverage` 实时计算，不在本文
+  复制；
+- 日程额度和容量规划周期已经成为单一配置源；容量情景暴露当前吞吐与目标周期的差距，
+  但不计入未来新增、复核、失败或停机，也不构成完成日期承诺；
 - 当前覆盖不足以支持可靠双期趋势，因此变化候选为 0；
 - 仍有大量项目链接尚未完成连续健康检查；
 - 人工复核仍通过文件与 CLI，没有图形化队列。
@@ -204,10 +206,10 @@ uv run python -m cid_insights prepare-review `
 ## 8. 下一阶段优先级
 
 1. 每日保持新增和实质变化项目零积压；
-2. 在前几次 Scheduled task 真实运行中记录单项目耗时、复核率和成本，形成可承担的回填
-   吞吐目标；不得把 `inspect-coverage` 的理论下限当作可接受的默认完成计划；
-3. 调整 `config/schedules/daily.json` 中的统一研究额度，并继续按 `stable_sample` 回填，
-   直到全覆盖；
+2. 使用 `inspect-coverage` 的观测耗时和多周期容量情景进行有界吞吐试验；在宿主不能提供
+   token / 费用时保持未知，不使用墙钟耗时伪造成本；
+3. 根据试验中的运行时长、失败率和复核率调整 `config/schedules/daily.json` 的统一研究
+   额度，并继续按 `stable_sample` 回填，直到全覆盖；
 4. 优先把新分析升级为 Evidence 1.1 来源快照；
 5. 观察复核率、修正率、分析延迟和单项目成本；
 6. 覆盖达到门槛后重新审阅趋势、报告和首页洞察；

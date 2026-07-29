@@ -46,11 +46,12 @@ def test_local_automation_matches_daily_schedule_and_model_policy() -> None:
     local_automation = schedule["local_automation"]
     prepare_phase = next(item for item in schedule["cadence"] if item["phase"] == "prepare")
 
-    assert schedule["version"] == "1.2"
+    assert schedule["version"] == "1.3"
     assert local_automation["automation_id"] == "cid-insights"
     assert local_automation["execution_environment"] == "local"
     assert local_automation["at"] == prepare_phase["at"]
     assert schedule["research_budget_per_cycle"] == 5
+    assert schedule["coverage_planning_horizons_days"] == [30, 90, 180, 365]
     assert model_meets_minimum_family(
         local_automation["configured_model"],
         provenance_policy.minimum_model_family,

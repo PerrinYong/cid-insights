@@ -26,8 +26,9 @@ npm --prefix apps/web run capture:previews
 ```
 
 `bootstrap-baseline` 只初始化增量比较起点；`inspect-coverage` 按当前模型来源策略
-计算合格分析、失效正式资产、活动队列和未排队项目；`prepare-backfill` 只从仍需正式
-Insight 且未处于活动队列的项目中生成有界任务。`resume-review` 保留首次分流原因、复核前后 Bundle
+计算合格分析、失效正式资产、活动队列和未排队项目，并以正式 Agent Run 的观测耗时生成
+当前额度和多周期容量情景；`prepare-backfill` 只从仍需正式 Insight 且未处于活动队列的
+项目中生成有界任务。`resume-review` 保留首次分流原因、复核前后 Bundle
 指纹、修正状态与人工说明，再把已编辑任务送回同一套 Schema、证据、taxonomy 和
 置信度校验；多轮复核不会覆盖最初审计起点。
 
