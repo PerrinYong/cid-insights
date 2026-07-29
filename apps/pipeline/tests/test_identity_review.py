@@ -280,6 +280,8 @@ def test_identity_report_counts_source_url_conflicts() -> None:
     assert report.summary.source_identity_conflict_count == 1
     assert report.summary.unresolved_source_identity_conflict_count == 1
     assert report.source_identity_conflicts[0].decision_id is None
+    assert report.source_identity_conflicts[0].records[0].source_path == "README.md"
+    assert report.source_identity_conflicts[0].records[0].line_start == 1
 
 
 def test_source_identity_decision_separates_distinct_projects_that_share_url() -> None:

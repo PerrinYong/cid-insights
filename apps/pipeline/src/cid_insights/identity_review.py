@@ -168,6 +168,9 @@ def _candidate_record(record: SourceRecord) -> IdentityCandidateRecord:
         developer_name=record.developer_name,
         canonical_project_url=record.canonical_project_url,
         source_id=record.source_id,
+        source_path=record.source_path,
+        line_start=record.line_start,
+        line_end=record.line_end,
         collected_on=record.collected_on,
         project_description=record.project_description,
     )

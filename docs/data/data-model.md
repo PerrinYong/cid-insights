@@ -141,6 +141,11 @@ active 裁决控制；`keep_separate` 必须实际产生至少两个项目身份
 与项目全部规范 URL 计算的 `resolved_identity_fingerprint`，供历史回填、链接健康
 快照和 Serving 发布进行精确身份集合兼容性校验。
 
+冲突记录同时保留来源文件、起止行、收录日期、项目描述和 Source Record ID。Owner 可以
+直接从报告定位固定 revision 中的原始条目，不需要依赖易漂移的当前行号或只看汇总数字。
+身份决策集合发生变化时必须提升 `policy_version`；已准备运行继续使用其冻结的身份报告，
+新的策略从下一次重新准备或新日常运行开始生效。
+
 ## 7. ProjectObservation
 
 某个来源快照中看到的项目事实。

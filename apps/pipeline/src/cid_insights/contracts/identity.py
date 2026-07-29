@@ -159,6 +159,9 @@ class IdentityCandidateRecord(ContractModel):
     developer_name: str
     canonical_project_url: str
     source_id: str
+    source_path: str = ""
+    line_start: int | None = Field(default=None, ge=1)
+    line_end: int | None = Field(default=None, ge=1)
     collected_on: date | None = None
     project_description: str = ""
 
