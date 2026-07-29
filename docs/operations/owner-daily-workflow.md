@@ -154,6 +154,9 @@ CLI 中，PowerShell 只提供 Owner 入口，不复制解析和变化逻辑。�
 `data/runs/{run_id}/quality/parse-issues.json`，确认新增错误是否意味着项目记录没有
 进入结构化数据。该问题会显式提醒 Owner，但在其余 Analysis Job 完整时不自动阻塞
 ChatGPT 研究；这样可隔离单条上游异常，同时不让已知历史错误掩盖新的格式回归。
+上游条目存在、但 Markdown 项目链接为空时，程序以 `missing_project_url` 警告保留原文，
+并把它计入“未结构化项目项”；这不是解析器格式回归，也不会通过开发者主页或猜测 URL
+制造项目身份。Owner 应优先推动上游补充可验证入口，补齐前不为该条目创建 Insight 任务。
 
 `quality/identity/review.json` 会列出每一组同 URL 身份冲突及其完整来源记录。指标中的
 “已识别冲突”是审计总量，“待裁决冲突”才是 Owner 的处理队列。确认是域名易主、多个

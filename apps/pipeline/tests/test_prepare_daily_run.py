@@ -150,7 +150,7 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     )
     initial_baseline = runs_root / "initial" / "parsed" / "source-snapshot.json"
 
-    assert initial.detected_project_entry_count == 7
+    assert initial.detected_project_entry_count == 8
     assert initial.record_count == 6
     assert initial.analysis_job_count == 6
     assert initial.baseline_error_count is None

@@ -516,9 +516,9 @@ def _parse_source_file(
                 )
             )
 
+        project_links = _find_project_links(project_match.group("body"))
+        raw_project_url = project_links[0].url if project_links else ""
         try:
-            project_links = _find_project_links(project_match.group("body"))
-            raw_project_url = project_links[0].url if project_links else ""
             repaired_project_url, _ = _coerce_public_url(raw_project_url)
             occurrence_key = (
                 developer.developer_id,
@@ -537,13 +537,22 @@ def _parse_source_file(
                 occurrence=occurrence,
             )
         except ValueError as error:
+            missing_project_url = bool(project_links) and not raw_project_url.strip()
             issues.append(
                 _issue(
                     source_file=source_file,
                     line_number=line_number,
-                    severity=IssueSeverity.ERROR,
-                    code="invalid_project_entry",
-                    message=str(error),
+                    severity=(
+                        IssueSeverity.WARNING if missing_project_url else IssueSeverity.ERROR
+                    ),
+                    code=(
+                        "missing_project_url" if missing_project_url else "invalid_project_entry"
+                    ),
+                    message=(
+                        "project entry was not structured because the upstream project URL is empty"
+                        if missing_project_url
+                        else str(error)
+                    ),
                     raw_markdown="\n".join(project_lines),
                 )
             )

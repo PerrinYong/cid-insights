@@ -82,6 +82,20 @@ def test_parser_reports_unsupported_project_shapes_instead_of_silently_dropping(
     assert "unlinked-project.example" in invalid_entries[0].raw_markdown
 
 
+def test_parser_classifies_empty_project_urls_as_source_quality_gaps(
+    tmp_path: Path,
+) -> None:
+    snapshot, snapshots_root = _fixture_snapshot(tmp_path)
+
+    parsed = parse_upstream_snapshot(snapshot=snapshot, snapshots_root=snapshots_root)
+
+    missing_url = next(issue for issue in parsed.issues if issue.code == "missing_project_url")
+    assert missing_url.severity is IssueSeverity.WARNING
+    assert "Key Master" in missing_url.raw_markdown
+    assert parsed.detected_project_entry_count == len(parsed.records) + 2
+    assert parsed.unparsed_project_entry_count == 2
+
+
 def test_parser_warns_when_a_retained_project_has_no_developer_heading(
     tmp_path: Path,
 ) -> None:
