@@ -1,4 +1,5 @@
-import { mkdir, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -44,6 +45,15 @@ async function capture(page, fileName) {
     path: path.join(outputDirectory, fileName),
     animations: 'disabled',
   })
+}
+
+async function describePreviewFile(fileName) {
+  const content = await readFile(path.join(outputDirectory, fileName))
+  return {
+    file_name: fileName,
+    byte_count: content.byteLength,
+    sha256: createHash('sha256').update(content).digest('hex'),
+  }
 }
 
 const overview = await readPublishedJson('overview.json')
@@ -118,6 +128,36 @@ try {
     })
   })
 }
+
+const previewFiles = await Promise.all(
+  ['overview.png', 'projects.png', 'project-detail.png'].map(describePreviewFile),
+)
+await writeFile(
+  path.join(outputDirectory, 'manifest.json'),
+  `${JSON.stringify(
+    {
+      schema_version: '1.0',
+      data_version: overview.meta.data_version,
+      source_revision: overview.meta.source_revision,
+      data_generated_at: overview.meta.generated_at,
+      viewport: {
+        width: 1440,
+        height: 900,
+        device_scale_factor: 1,
+      },
+      preview_project: {
+        project_id: previewProject.project_id,
+        project_name: previewProject.project_name,
+        analysis_agent: previewProject.analysis_agent,
+        analysis_model: previewProject.analysis_model,
+      },
+      files: previewFiles,
+    },
+    null,
+    2,
+  )}\n`,
+  'utf8',
+)
 
 console.log(
   `Captured product previews from ${overview.meta.data_version} using ${previewProject.project_name}.`,

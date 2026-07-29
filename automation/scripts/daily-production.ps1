@@ -223,6 +223,7 @@ try {
             Invoke-Checked "uv" @("run", "ruff", "format", "--check", "apps/pipeline/src", "apps/pipeline/tests")
             Invoke-Checked "uv" @("run", "pytest", "-q")
             Invoke-Checked "npm" @("--prefix", "apps/web", "test")
+            Invoke-Checked "npm" @("--prefix", "apps/web", "run", "test:previews")
             Invoke-Checked "npm" @("--prefix", "apps/web", "run", "typecheck")
             Invoke-Checked "npm" @("--prefix", "apps/web", "run", "build")
             Invoke-Checked "npm" @("--prefix", "apps/web", "run", "test:e2e")

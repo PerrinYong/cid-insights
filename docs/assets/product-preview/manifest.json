@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "data_version": "data-e1d4403d6cc66cb2bb4e",
+  "source_revision": "d642cee1e40d5573ada07f4d6b3cf0e0a10049a6",
+  "data_generated_at": "2026-07-29T09:02:42.720880Z",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "device_scale_factor": 1
+  },
+  "preview_project": {
+    "project_id": "project-65043dbbf0d97433f3d8",
+    "project_name": "shex",
+    "analysis_agent": "codex",
+    "analysis_model": "gpt-5.6-sol"
+  },
+  "files": [
+    {
+      "file_name": "overview.png",
+      "byte_count": 146903,
+      "sha256": "d9d7bc1f0180b91882bf776545e22005203c4fc4f64567ac462e3a9312976b73"
+    },
+    {
+      "file_name": "projects.png",
+      "byte_count": 156374,
+      "sha256": "aa95a6854ffe8a02e55a62d4b922a3f58f4fb327fc8ec469b0cdf6066fa2b601"
+    },
+    {
+      "file_name": "project-detail.png",
+      "byte_count": 127941,
+      "sha256": "9332ba81c3824a3504341cc64d3e14b7e2eb000839240b3a0523cf50940bc45f"
+    }
+  ]
+}
