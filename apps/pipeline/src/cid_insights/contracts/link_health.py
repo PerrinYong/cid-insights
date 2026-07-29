@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from math import isclose
 from typing import Literal
 
 from pydantic import Field, model_validator
@@ -120,3 +121,80 @@ class LinkHealthSnapshot(ContractModel):
     records: list[ProjectLinkHealth] = Field(default_factory=list)
     events: list[LinkHealthEvent] = Field(default_factory=list)
     summary: LinkHealthSummary
+
+    @model_validator(mode="after")
+    def summary_matches_records(self) -> LinkHealthSnapshot:
+        project_ids = [record.project_id for record in self.records]
+        if len(project_ids) != len(set(project_ids)):
+            raise ValueError("link health records require unique project IDs")
+
+        record_count = len(self.records)
+        if self.summary.checked_project_count != record_count:
+            raise ValueError("checked project count must match link health records")
+        if self.summary.total_project_count < record_count:
+            raise ValueError("total project count cannot be less than checked records")
+        if self.summary.checked_this_run_count > record_count:
+            raise ValueError("checked this run count cannot exceed checked project count")
+
+        expected_reachable_count = sum(
+            record.status in {"healthy", "restricted"} for record in self.records
+        )
+        expected_failing_count = sum(record.status == "unreachable" for record in self.records)
+        expected_confirmed_count = sum(record.confirmed_unreachable for record in self.records)
+        expected_unsafe_count = sum(record.status == "unsafe" for record in self.records)
+        count_checks = (
+            (
+                "reachable project count",
+                self.summary.reachable_project_count,
+                expected_reachable_count,
+            ),
+            (
+                "failing project count",
+                self.summary.failing_project_count,
+                expected_failing_count,
+            ),
+            (
+                "confirmed unreachable count",
+                self.summary.confirmed_unreachable_count,
+                expected_confirmed_count,
+            ),
+            (
+                "unsafe URL count",
+                self.summary.unsafe_url_count,
+                expected_unsafe_count,
+            ),
+        )
+        for label, actual_count, expected_count in count_checks:
+            if actual_count != expected_count:
+                raise ValueError(f"{label} must match link health records")
+
+        if self.summary.total_project_count:
+            expected_coverage = record_count / self.summary.total_project_count
+            if not isclose(
+                self.summary.check_coverage,
+                expected_coverage,
+                rel_tol=0,
+                abs_tol=1e-12,
+            ):
+                raise ValueError("check coverage must reconcile checked and total project counts")
+        elif self.summary.check_coverage not in {0, 1}:
+            # Link health 1.0 used both conventional values for an empty 0/0 dataset.
+            raise ValueError("empty link health coverage must be zero or one")
+
+        reachable_denominator = expected_reachable_count + expected_failing_count
+        expected_reachable_share = (
+            expected_reachable_count / reachable_denominator if reachable_denominator else None
+        )
+        if expected_reachable_share is None:
+            if self.summary.reachable_share is not None:
+                raise ValueError(
+                    "reachable share must be absent when no reachable or failing links exist"
+                )
+        elif self.summary.reachable_share is None or not isclose(
+            self.summary.reachable_share,
+            expected_reachable_share,
+            rel_tol=0,
+            abs_tol=1e-12,
+        ):
+            raise ValueError("reachable share must reconcile reachable and failing project counts")
+        return self

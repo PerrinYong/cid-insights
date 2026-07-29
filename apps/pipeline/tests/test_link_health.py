@@ -4,7 +4,11 @@ from datetime import datetime, timedelta, timezone
 
 import cid_insights.link_health as link_health
 import pytest
-from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
+from cid_insights.contracts.link_health import (
+    LinkHealthPolicy,
+    LinkHealthSnapshot,
+    LinkProbeResult,
+)
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 from cid_insights.link_health import (
     build_link_health_snapshot,
@@ -66,6 +70,69 @@ def _policy(**updates) -> LinkHealthPolicy:
     }
     values.update(updates)
     return LinkHealthPolicy.model_validate(values)
+
+
+def _reconciled_link_health_snapshot() -> LinkHealthSnapshot:
+    return LinkHealthSnapshot.model_validate(
+        {
+            "snapshot_id": "link-health-aaaaaaaaaaaaaaaa",
+            "source_snapshot_id": "source-aaaaaaaaaaaaaaaa",
+            "source_revision": "a" * 40,
+            "policy_version": "test",
+            "generated_at": "2026-07-29T00:00:00Z",
+            "records": [
+                {
+                    "project_id": "project-aaaaaaaa",
+                    "url": "https://a.example/",
+                    "status": "healthy",
+                    "checked_at": "2026-07-29T00:00:00Z",
+                    "status_code": 200,
+                    "response_time_ms": 1,
+                    "consecutive_failures": 0,
+                },
+                {
+                    "project_id": "project-bbbbbbbb",
+                    "url": "https://b.example/",
+                    "status": "restricted",
+                    "checked_at": "2026-07-29T00:00:00Z",
+                    "status_code": 403,
+                    "response_time_ms": 1,
+                    "consecutive_failures": 0,
+                },
+                {
+                    "project_id": "project-cccccccc",
+                    "url": "https://c.example/",
+                    "status": "unreachable",
+                    "checked_at": "2026-07-29T00:00:00Z",
+                    "response_time_ms": 1,
+                    "error_kind": "timeout",
+                    "consecutive_failures": 1,
+                },
+                {
+                    "project_id": "project-dddddddd",
+                    "url": "http://127.0.0.1/",
+                    "status": "unsafe",
+                    "checked_at": "2026-07-29T00:00:00Z",
+                    "response_time_ms": 0,
+                    "error_kind": "unsafe_url",
+                    "consecutive_failures": 0,
+                },
+            ],
+            "events": [],
+            "summary": {
+                "total_project_count": 4,
+                "checked_project_count": 4,
+                "checked_this_run_count": 4,
+                "reachable_project_count": 2,
+                "failing_project_count": 1,
+                "confirmed_unreachable_count": 0,
+                "provisional_unreachable_count": 1,
+                "unsafe_url_count": 1,
+                "check_coverage": 1,
+                "reachable_share": 2 / 3,
+            },
+        }
+    )
 
 
 def test_link_failure_requires_two_runs_and_recovery_creates_an_event() -> None:
@@ -224,6 +291,73 @@ def test_summary_rejects_unreconciled_failure_counts() -> None:
             check_coverage=1,
             reachable_share=0.25,
         )
+
+
+@pytest.mark.parametrize(
+    ("summary_updates", "expected_error"),
+    [
+        ({"checked_project_count": 3}, "checked project count"),
+        ({"total_project_count": 3}, "total project count"),
+        ({"checked_this_run_count": 5}, "checked this run count"),
+        ({"reachable_project_count": 1}, "reachable project count"),
+        (
+            {
+                "failing_project_count": 2,
+                "provisional_unreachable_count": 2,
+            },
+            "failing project count",
+        ),
+        (
+            {
+                "confirmed_unreachable_count": 1,
+                "provisional_unreachable_count": 0,
+            },
+            "confirmed unreachable count",
+        ),
+        ({"unsafe_url_count": 0}, "unsafe URL count"),
+        ({"check_coverage": 0.75}, "check coverage"),
+        ({"reachable_share": 0.5}, "reachable share"),
+    ],
+)
+def test_snapshot_rejects_summary_values_that_do_not_match_records(
+    summary_updates: dict[str, int | float],
+    expected_error: str,
+) -> None:
+    payload = _reconciled_link_health_snapshot().model_dump(mode="json")
+    payload["summary"].update(summary_updates)
+
+    with pytest.raises(ValueError, match=expected_error):
+        LinkHealthSnapshot.model_validate(payload)
+
+
+def test_snapshot_rejects_duplicate_project_records() -> None:
+    payload = _reconciled_link_health_snapshot().model_dump(mode="json")
+    payload["records"][3]["project_id"] = payload["records"][0]["project_id"]
+
+    with pytest.raises(ValueError, match="unique project IDs"):
+        LinkHealthSnapshot.model_validate(payload)
+
+
+@pytest.mark.parametrize("check_coverage", [0, 1])
+def test_empty_snapshot_accepts_link_health_1_0_coverage_conventions(
+    check_coverage: int,
+) -> None:
+    payload = _reconciled_link_health_snapshot().model_dump(mode="json")
+    payload["records"] = []
+    payload["summary"] = {
+        "total_project_count": 0,
+        "checked_project_count": 0,
+        "checked_this_run_count": 0,
+        "reachable_project_count": 0,
+        "failing_project_count": 0,
+        "confirmed_unreachable_count": 0,
+        "provisional_unreachable_count": 0,
+        "unsafe_url_count": 0,
+        "check_coverage": check_coverage,
+        "reachable_share": None,
+    }
+
+    LinkHealthSnapshot.model_validate(payload)
 
 
 def test_probe_rejects_private_network_targets_without_requesting_them() -> None:
