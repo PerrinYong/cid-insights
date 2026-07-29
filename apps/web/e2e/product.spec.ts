@@ -1108,7 +1108,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     formatPercent(linkCheckCoverage),
   )
   await expect(
-    dataHealthSection.getByText('已检查链接可达率').locator('..'),
+    dataHealthSection.getByText('站点存在率（含限制自动检查）').locator('..'),
   ).toContainText(formatPercent(reachableLinkShare))
   await expect(dataHealthSection.getByText('已确认失效链接').locator('..')).toContainText(
     String(confirmedUnreachableLinks),

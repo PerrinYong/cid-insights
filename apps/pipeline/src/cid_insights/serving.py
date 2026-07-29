@@ -966,7 +966,7 @@ def _data_health(
             ),
             AnalysisHealthMetric(
                 metric_id="reachable_link_share",
-                label="已检查链接可达率",
+                label="站点存在率（含限制自动检查）",
                 value=(reachable_count / reachable_denominator if reachable_denominator else 0),
                 unit="ratio",
                 numerator=reachable_count,

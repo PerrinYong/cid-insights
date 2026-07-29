@@ -105,7 +105,8 @@ def render_owner_status(public_data_root: Path) -> str:
         (
             f"| 链接检查覆盖 | {_count(checked_links)} / {_count(link_total)}"
             f"（{_ratio(link_check_coverage.value)}） | "
-            f"{_count(reachable_links)} / {_count(checked_link_denominator)} 可达；"
+            f"{_count(reachable_links)} / {_count(checked_link_denominator)} "
+            "站点存在或限制自动检查；"
             f"{_count(provisional_unreachable_links.value)} 待复查 |"
         ),
         (

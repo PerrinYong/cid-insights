@@ -218,7 +218,7 @@ def render_readme_summary(public_data_root: Path) -> str:
             f"| 链接检查覆盖 | {_format_count(checked_links)} / "
             f"{_format_count(link_total)}（{_format_ratio(link_check_coverage.value)}） | "
             f"已检查链接中 {_format_count(reachable_links)} / "
-            f"{_format_count(checked_link_denominator)} 可达"
+            f"{_format_count(checked_link_denominator)} 站点存在或限制自动检查"
             f"（{_format_ratio(reachable_link_share.value)}）；"
             f"{_format_count(provisional_unreachable_links.value)} 待复查 |"
         ),

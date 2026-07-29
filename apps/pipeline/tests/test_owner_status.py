@@ -64,6 +64,7 @@ def test_owner_status_is_derived_from_the_verified_publication() -> None:
         in status
     )
     assert f"{provisional_unreachable_links.value:,.0f} 待复查" in status
+    assert "站点存在或限制自动检查" in status
     assert "inspect-runs" in status
 
 

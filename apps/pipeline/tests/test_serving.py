@@ -490,6 +490,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         "project-deadbeef": "reachable",
     }
     data_health_metrics = {metric.metric_id: metric for metric in data_health.metrics}
+    assert data_health_metrics["reachable_link_share"].label == "站点存在率（含限制自动检查）"
     assert data_health_metrics["provisional_unreachable_links"].value == 1
     assert data_health_metrics["provisional_unreachable_links"].denominator == 2
     assert version_history.current_data_version == manifest.data_version
