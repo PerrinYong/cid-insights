@@ -47,6 +47,16 @@ interface PublishedProjectIndex {
   }>
 }
 
+interface PublishedProjectDetail {
+  project: {
+    latest_analysis?: {
+      problem_model: {
+        pain_points: string[]
+      }
+    } | null
+  }
+}
+
 interface PublishedOverview {
   meta: {
     source_revision: string
@@ -263,6 +273,44 @@ test('project search reaches approved analysis details', async ({ page }) => {
     approvedProject.analysis_model!,
   )
   await expect(page.getByText(/source_fact/)).toHaveCount(0)
+})
+
+test('project details do not expose legacy machine identifiers to readers', async ({
+  page,
+}) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  let legacyProject:
+    | {
+        projectId: string
+        machineIdentifier: string
+      }
+    | undefined
+
+  for (const project of projectIndex.projects.filter(
+    (candidate) => candidate.analysis_status === 'approved',
+  )) {
+    const detail = await loadPublishedPayload<PublishedProjectDetail>(
+      `projects/${project.project_id}.json`,
+    )
+    const machineIdentifier =
+      detail.project.latest_analysis?.problem_model.pain_points.find((painPoint) =>
+        /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/i.test(painPoint),
+      )
+    if (machineIdentifier) {
+      legacyProject = { projectId: project.project_id, machineIdentifier }
+      break
+    }
+  }
+
+  test.skip(!legacyProject, 'Current published analyses contain no legacy identifiers.')
+  await page.goto(`/projects/${legacyProject!.projectId}`)
+
+  await expect(
+    page.getByText(legacyProject!.machineIdentifier, { exact: true }),
+  ).toHaveCount(0)
+  const words = legacyProject!.machineIdentifier.replaceAll('_', ' ')
+  const readableText = `${words.charAt(0).toUpperCase()}${words.slice(1)}`
+  await expect(page.getByText(readableText, { exact: true })).toBeVisible()
 })
 
 test('project combination filters are URL-addressable and deterministic', async ({

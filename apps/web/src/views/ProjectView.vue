@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
+import { formatReaderText, formatTargetUser } from '@/content/reader-text'
 import {
   loadProject,
   loadProjects,
@@ -156,7 +157,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             <h2>它解决什么问题</h2>
             <ul>
               <li v-for="painPoint in analysis.problem_model.pain_points" :key="painPoint">
-                {{ painPoint }}
+                {{ formatReaderText(painPoint) }}
               </li>
             </ul>
           </section>
@@ -182,7 +183,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             <h2>谁会使用它</h2>
             <ul>
               <li v-for="targetUser in analysis.problem_model.target_users" :key="targetUser">
-                {{ targetUser }}
+                {{ formatTargetUser(targetUser) }}
               </li>
             </ul>
           </section>
@@ -191,7 +192,8 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             <h2>产品如何完成任务</h2>
             <ol>
               <li v-for="(step, index) in analysis.product_model.workflow" :key="step">
-                <span>{{ String(index + 1).padStart(2, '0') }}</span>{{ step }}
+                <span>{{ String(index + 1).padStart(2, '0') }}</span>
+                {{ formatReaderText(step) }}
               </li>
             </ol>
           </section>
@@ -220,7 +222,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 ]"
                 :key="item"
               >
-                {{ item }}
+                {{ formatReaderText(item) }}
               </li>
             </ul>
           </section>

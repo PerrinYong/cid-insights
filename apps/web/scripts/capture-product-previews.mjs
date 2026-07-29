@@ -1,0 +1,124 @@
+import { mkdir, readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { chromium } from '@playwright/test'
+import { preview } from 'vite'
+
+const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
+const webRoot = path.resolve(scriptDirectory, '..')
+const repositoryRoot = path.resolve(webRoot, '..', '..')
+const publicDataRoot = path.join(webRoot, 'public', 'data')
+const outputDirectory = path.join(
+  repositoryRoot,
+  'docs',
+  'assets',
+  'product-preview',
+)
+const host = '127.0.0.1'
+const port = 4173
+const baseUrl = `http://${host}:${port}`
+
+async function readPublishedJson(relativePath) {
+  const pointer = JSON.parse(
+    await readFile(path.join(publicDataRoot, 'current.json'), 'utf8'),
+  )
+  return JSON.parse(
+    await readFile(
+      path.join(publicDataRoot, pointer.data_version, relativePath),
+      'utf8',
+    ),
+  )
+}
+
+async function waitForStablePage(page, route, readySelector) {
+  await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle' })
+  await page.locator(readySelector).first().waitFor({ state: 'visible' })
+  await page.evaluate(async () => {
+    await document.fonts.ready
+  })
+}
+
+async function capture(page, fileName) {
+  await page.screenshot({
+    path: path.join(outputDirectory, fileName),
+    animations: 'disabled',
+  })
+}
+
+const overview = await readPublishedJson('overview.json')
+const projects = await readPublishedJson('projects.json')
+const analysisHealth = await readPublishedJson('analysis-health.json')
+const mostRecentApprovedProjectId = analysisHealth.recent_runs?.find((run) =>
+  projects.projects.some(
+    (project) =>
+      project.project_id === run.project_id &&
+      project.analysis_status === 'approved',
+  ),
+)?.project_id
+const previewProject =
+  projects.projects.find(
+    (project) => project.project_id === mostRecentApprovedProjectId,
+  ) ??
+  overview.highlighted_analyses?.find(
+    (project) => project.analysis_status === 'approved',
+  ) ??
+  projects.projects.find((project) => project.analysis_status === 'approved')
+
+if (!previewProject) {
+  throw new Error(
+    'Cannot capture the project detail preview without an approved project analysis.',
+  )
+}
+
+await mkdir(outputDirectory, { recursive: true })
+
+const previewServer = await preview({
+  root: webRoot,
+  logLevel: 'error',
+  preview: {
+    host,
+    port,
+    strictPort: true,
+  },
+})
+const browser = await chromium.launch()
+
+try {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 },
+    deviceScaleFactor: 1,
+    locale: 'zh-CN',
+    timezoneId: 'Asia/Shanghai',
+  })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+
+  await waitForStablePage(page, '/', '.metric-card')
+  await capture(page, 'overview.png')
+
+  await waitForStablePage(
+    page,
+    '/projects?analysis=approved',
+    '.explorer__summary',
+  )
+  await capture(page, 'projects.png')
+
+  await waitForStablePage(
+    page,
+    `/projects/${encodeURIComponent(previewProject.project_id)}`,
+    '.project-hero',
+  )
+  await capture(page, 'project-detail.png')
+} finally {
+  await browser.close()
+  await new Promise((resolve, reject) => {
+    previewServer.httpServer.close((error) => {
+      if (error) reject(error)
+      else resolve()
+    })
+  })
+}
+
+console.log(
+  `Captured product previews from ${overview.meta.data_version} using ${previewProject.project_name}.`,
+)
