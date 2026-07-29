@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-01338611b82c1253c98e",
+  "evidence": [
+    {
+      "evidence_id": "ev-short-drama-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L4147",
+      "source_snapshot_id": "source-short-drama-upstream",
+      "accessed_at": "2026-07-29T15:21:00Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "product_model",
+        "business_and_technology.pricing_model",
+        "claims.claim-short-drama-offering",
+        "claims.claim-short-drama-request",
+        "claims.claim-short-drama-api"
+      ],
+      "excerpt": "本应用完全免费！即可尽情观看海量短剧。如寻觅无果？别担心！只需轻松留言告知您心仪的短剧名称，我们会尽快为您找到资源",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-short-drama-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://www.inav.site/v",
+      "source_snapshot_id": "source-short-drama-homepage",
+      "accessed_at": "2026-07-29T15:22:00Z",
+      "supports": [
+        "identity",
+        "differentiation.limitations",
+        "claims.claim-short-drama-current-boundary"
+      ],
+      "excerpt": "叫我短剧大王",
+      "strength": "explicit"
+    }
+  ]
+}

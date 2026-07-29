@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-01338611b82c1253c98e",
+  "snapshots": [
+    {
+      "snapshot_id": "source-short-drama-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L4147",
+      "captured_at": "2026-07-29T15:21:00Z",
+      "content_path": "source-snapshots/source-short-drama-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "d3ddf6d79fdfb4f45f02b714fcedcb1f4b7a0dc66cbcebc2384a6476e7fe0af1",
+      "byte_count": 420,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-short-drama-homepage",
+      "source_url": "https://www.inav.site/v",
+      "captured_at": "2026-07-29T15:22:00Z",
+      "content_path": "source-snapshots/source-short-drama-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "4da41bad5dc593bc34d99dbc8dd5d26c15c642598bf3e3ae5fe186cfd406297e",
+      "byte_count": 297,
+      "truncated": false
+    }
+  ]
+}

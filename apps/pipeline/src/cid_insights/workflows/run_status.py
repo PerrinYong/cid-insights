@@ -303,6 +303,7 @@ def _recommended_command(
     *,
     run_id: str,
     run_directory: Path,
+    run_kind: RunKind,
     action: RunRecoveryAction,
 ) -> str | None:
     run_path = run_directory.as_posix()
@@ -314,6 +315,8 @@ def _recommended_command(
     if action is RunRecoveryAction.PROCESS:
         return f'python -m cid_insights process-run --run-directory "{run_path}"'
     if action is RunRecoveryAction.PUBLISH:
+        if run_kind in {RunKind.BACKFILL, RunKind.MANUAL_REVIEW}:
+            return f'python -m cid_insights publish-approved --run-directory "{run_path}"'
         return f'python -m cid_insights publish-run --run-directory "{run_path}"'
     return None
 
@@ -515,6 +518,7 @@ def inspect_run_directory(run_directory: Path) -> RunInspection:
         recommended_command=_recommended_command(
             run_id=run_state.run_id,
             run_directory=run_directory,
+            run_kind=run_kind,
             action=action,
         ),
         issues=issues,

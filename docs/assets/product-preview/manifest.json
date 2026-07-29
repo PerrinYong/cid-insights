@@ -1,34 +1,34 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-645fe2523d15ae139477",
+  "data_version": "data-51749452be0d0294ba67",
   "source_revision": "a1960bb68f3db20d8111bfee4ad7ac44d4434eef",
-  "data_generated_at": "2026-07-29T15:14:07.631919Z",
+  "data_generated_at": "2026-07-29T15:30:18.243866Z",
   "viewport": {
     "width": 1440,
     "height": 900,
     "device_scale_factor": 1
   },
   "preview_project": {
-    "project_id": "project-010b2bd3b14ffc3e6149",
-    "project_name": "Nexty.dev",
+    "project_id": "project-01d6e97c65d268fbe690",
+    "project_name": "GPT Image 2",
     "analysis_agent": "codex",
     "analysis_model": "gpt-5.6-sol"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 143743,
-      "sha256": "0b05f8e837a15d24e568290f2630f17ed748bfc80e5c09e4bd117deeeb40e989"
+      "byte_count": 144783,
+      "sha256": "f43560c4432293af0e95d83f46466248b342082555705128839153f8e32c468c"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 157318,
-      "sha256": "e2ae310f1fe45666f37ce15c9c7bb52045b715065e828a1ab0c88559ff3e5a9e"
+      "byte_count": 157683,
+      "sha256": "894a757d83e5275f3e79a53a0f4968d7efa84a86903f6dbc5f5cb1935a6a2c1e"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 131155,
-      "sha256": "872f2e6841b7f1ed6409015840aabfa7616981bce2f46551110c3a6226a0e66b"
+      "byte_count": 128471,
+      "sha256": "aa6740b83233225dc9ec3d2fe59ff596934ac66b787165ef261b2c16a6202ca1"
     }
   ]
 }

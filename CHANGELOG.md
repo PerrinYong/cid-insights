@@ -6,6 +6,15 @@
 
 ### Framework
 
+- 完成维护研究批次 `backfill-2026-07-29-05`：使用 Codex / `gpt-5.6-sol`、Prompt 2.1
+  与 Evidence 1.1 发布短剧大王、GI Damage Calculator、Slay the Spire Calculator、
+  IP.IM 和 GPT Image 2。5 次研究尝试全部成功，27 / 27 条声明均有 Evidence，11 / 11
+  条 Evidence 均保存经过 SHA-256 校验的来源快照；短剧大王明确保留版权来源和当前服务
+  状态未知边界，GPT Image 2 明确区分 OpenAI 官方模型事实与第三方平台的接入声明。正式
+  Insight 提升至 66 / 2,725，当前发布为 `data-51749452be0d0294ba67`。
+- 运行检查现在会根据运行类型推荐正确的发布命令：日常运行继续使用 `publish-run` 推进
+  成功来源基线，历史回填和人工复核改为使用 `publish-approved` 保持来源基线不变；新增
+  双向回归，避免维护者复制错误命令后才被发布安全护栏拒绝。
 - 完成维护研究批次 `backfill-2026-07-29-04`：使用 Codex / `gpt-5.6-sol`、Prompt 2.1
   与 Evidence 1.1 发布 Self-hosted Server、Nexty.dev、smartimagix、PHP中文站和
   新百词斩助手。5 次研究尝试全部成功，24 / 24 条声明均有 Evidence，15 / 15 条
