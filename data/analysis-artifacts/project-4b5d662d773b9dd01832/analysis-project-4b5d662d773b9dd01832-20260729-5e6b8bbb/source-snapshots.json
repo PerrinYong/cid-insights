@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-4b5d662d773b9dd01832",
+  "snapshots": [
+    {
+      "snapshot_id": "source-4b5d662d773b9dd01832-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L115",
+      "captured_at": "2026-07-29T17:16:00Z",
+      "content_path": "source-snapshots/source-4b5d662d773b9dd01832-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "72b3482db0b1f322415c8eb9624cb5fc09f3ad478bbc7628e80bb5554205d7ce",
+      "byte_count": 505,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-4b5d662d773b9dd01832-readme",
+      "source_url": "https://github.com/can4hou6joeng4/Semaphore",
+      "captured_at": "2026-07-29T17:16:00Z",
+      "content_path": "source-snapshots/source-4b5d662d773b9dd01832-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "068304d325fb4a8ea654ba824f3346355f7f023b6b2c682394de8adefbc528e5",
+      "byte_count": 1052,
+      "truncated": true
+    }
+  ]
+}

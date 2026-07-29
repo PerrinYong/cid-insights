@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-0764e89972d8ce8c1f28",
+  "snapshots": [
+    {
+      "snapshot_id": "source-0764e89972d8ce8c1f28-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L103",
+      "captured_at": "2026-07-29T17:16:00Z",
+      "content_path": "source-snapshots/source-0764e89972d8ce8c1f28-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "9f96faf040b4635af2af2ae1a191fcc5d79763613cd7b47e25f99937285cf80d",
+      "byte_count": 334,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-0764e89972d8ce8c1f28-home",
+      "source_url": "https://supergeo.info/",
+      "captured_at": "2026-07-29T17:16:00Z",
+      "content_path": "source-snapshots/source-0764e89972d8ce8c1f28-home.md",
+      "content_format": "markdown",
+      "content_sha256": "847c1900f152bed999326b83a8a24e5a6c83110a1472f1df05cdba1e67629d69",
+      "byte_count": 892,
+      "truncated": true
+    }
+  ]
+}

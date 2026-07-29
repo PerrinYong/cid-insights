@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-4e305d8af57688833961",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L89",
+      "source_snapshot_id": "source-4e305d8af57688833961-upstream",
+      "accessed_at": "2026-07-29T17:16:00Z",
+      "supports": [
+        "identity"
+      ],
+      "excerpt": "AI 生成故事书",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-home",
+      "source_type": "official_homepage",
+      "source_url": "https://storybookai.io/",
+      "source_snapshot_id": "source-4e305d8af57688833961-home",
+      "accessed_at": "2026-07-29T17:16:00Z",
+      "supports": [
+        "product_model",
+        "differentiation",
+        "claims.claim-flow",
+        "claims.claim-cast",
+        "claims.claim-personalize",
+        "claims.claim-insight",
+        "claims.claim-safety"
+      ],
+      "excerpt": "It can begin with a new idea or an existing story, generate an outline, illustrate every page and keep one consistent cast across the book.",
+      "strength": "explicit"
+    }
+  ]
+}
