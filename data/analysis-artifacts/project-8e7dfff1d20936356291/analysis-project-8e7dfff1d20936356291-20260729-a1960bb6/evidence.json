@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-8e7dfff1d20936356291",
+  "evidence": [
+    {
+      "evidence_id": "ev-flux3-video-availability",
+      "source_type": "official_homepage",
+      "source_url": "https://flux3-video.online/",
+      "source_snapshot_id": "source-flux3-video-homepage",
+      "accessed_at": "2026-07-29T13:42:20Z",
+      "supports": [
+        "editorial",
+        "product_model.ai_role",
+        "differentiation",
+        "claims.claim-flux3-video-availability"
+      ],
+      "excerpt": "FLUX 3 Video appears in the selector with a Coming soon label. Until access opens, users can generate video with live Seedance 2.0, HappyHorse, or Kling models.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-flux3-video-controls",
+      "source_type": "official_homepage",
+      "source_url": "https://flux3-video.online/",
+      "source_snapshot_id": "source-flux3-video-homepage",
+      "accessed_at": "2026-07-29T13:42:20Z",
+      "supports": [
+        "problem_model",
+        "product_model",
+        "claims.claim-flux3-video-controls"
+      ],
+      "excerpt": "The current workspace supports text-to-video controls, model selection, aspect ratio, duration, resolution, synchronized-audio selection, and a credit estimate.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-flux3-video-workflow",
+      "source_type": "official_homepage",
+      "source_url": "https://flux3-video.online/",
+      "source_snapshot_id": "source-flux3-video-homepage",
+      "accessed_at": "2026-07-29T13:42:20Z",
+      "supports": [
+        "product_model.workflow",
+        "differentiation",
+        "claims.claim-flux3-video-workflow",
+        "claims.claim-flux3-video-product-design"
+      ],
+      "excerpt": "Increase duration, resolution, or model tier only after the core shot works.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-flux3-video-pricing",
+      "source_type": "official_homepage",
+      "source_url": "https://flux3-video.online/",
+      "source_snapshot_id": "source-flux3-video-homepage",
+      "accessed_at": "2026-07-29T13:42:20Z",
+      "supports": [
+        "business_and_technology.pricing_model",
+        "claims.claim-flux3-video-pricing"
+      ],
+      "excerpt": "Account: $0 forever, with credits purchased separately and no subscription required.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-flux3-video-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L135",
+      "source_snapshot_id": "source-flux3-video-upstream",
+      "accessed_at": "2026-07-29T13:42:25Z",
+      "supports": [
+        "identity",
+        "claims.claim-flux3-video-controls"
+      ],
+      "excerpt": "AI 视频生成工作台，支持文字或图片生成视频、参考图及镜头、动作和声音提示，并清晰标注模型可用状态",
+      "strength": "explicit"
+    }
+  ]
+}

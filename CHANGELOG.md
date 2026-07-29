@@ -6,9 +6,18 @@
 
 ### Framework
 
+- 完成真实日常增量运行 `2026-07-29-link-policy-11`：固定上游 revision
+  `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` 后，使用 Codex / `gpt-5.6-sol`、
+  Prompt 2.1 与 Evidence 1.1 研究并发布 FLUX 3 AI Image Generator、FLUX 3 Video
+  Generator 和小游戏大集合。3 次研究尝试全部成功，每条 Evidence 均保存本次实际读取的
+  来源内容；小游戏项目提出的非必要新标签由 Owner 复核后收敛到现有受控 Taxonomy，并通过
+  `resume-review` 留痕。当前公开数据为 2,725 个项目、43 份正式 Insight、201 / 201 条
+  声明有证据、28 / 118 条 Evidence 具备内容快照；新增来源任务已清零，结果发布为
+  `data-b5ed299ec71e26c8d115`。
 - 分析健康现在把“声明有 Evidence 支持”与“Evidence 已保存当时来源内容”拆成两个
-  可复算指标：当前 188 / 188 条声明均有证据，但 104 条 Evidence 中只有 14 条
-  （13.5%）绑定了经过 SHA-256 校验的来源快照。方法页同时逐项显示最近 Agent Run 的
+  可复算指标：功能上线的数据版本 `data-8257b5427128a041f18f` 中，188 / 188 条声明
+  均有证据，但 104 条 Evidence 中只有 14 条（13.5%）绑定了经过 SHA-256 校验的来源
+  快照。方法页同时逐项显示最近 Agent Run 的
   快照证据数，并从当前版本起把覆盖率写入版本历史；旧 Evidence 1.0 不再因为保留 URL
   就被误解为具有内容级复核能力。Serving 数据版本指纹也纳入来源快照清单；快照捕获时间、
   内容哈希或截断状态改变时会生成新版本，不会静默复用原数据版本。

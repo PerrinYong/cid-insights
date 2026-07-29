@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-8e7dfff1d20936356291",
+  "snapshots": [
+    {
+      "snapshot_id": "source-flux3-video-homepage",
+      "source_url": "https://flux3-video.online/",
+      "captured_at": "2026-07-29T13:42:20Z",
+      "content_path": "source-snapshots/source-flux3-video-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "fcebeca0de5797a9427b111895d9ea44e328969ff723005a85cc8dff10105cf2",
+      "byte_count": 1732,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-flux3-video-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L135",
+      "captured_at": "2026-07-29T13:42:25Z",
+      "content_path": "source-snapshots/source-flux3-video-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "38a78ec125a51186b4877d907e9266415b0c4f51fd6d930706656e49e3bc03d8",
+      "byte_count": 360,
+      "truncated": false
+    }
+  ]
+}

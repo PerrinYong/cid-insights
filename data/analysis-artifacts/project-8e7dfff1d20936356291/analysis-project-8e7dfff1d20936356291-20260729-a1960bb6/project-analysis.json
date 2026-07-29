@@ -1,0 +1,193 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-8e7dfff1d20936356291-20260729-a1960bb6",
+  "project_id": "project-8e7dfff1d20936356291",
+  "analyzed_at": "2026-07-29T13:42:50Z",
+  "identity": {
+    "project_name": "FLUX 3 Video Generator",
+    "developer_name": "weidacn",
+    "primary_url": "https://flux3-video.online/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向制作短视频、广告镜头和动态创意的内容创作者与营销人员，通过在线多模型视频生成、参考输入和按时间顺序编排动作、镜头与声音，降低从创意说明到可评估镜头的试验成本。",
+    "short_summary": "FLUX 3 Video Generator 是一个在线 AI 视频工作台，提供文字或图片生成视频、模型、比例、时长、分辨率和同步音频等控制。页面把 FLUX 3 Video 明确标记为 Coming soon，当前实际生成由 Seedance、HappyHorse 和 Kling 等模型承担。",
+    "why_it_matters": "它把视频提示从关键词集合改写为有时间顺序的镜头说明，并要求先验证核心动作再提高时长、分辨率或模型档位；同时明确区分未来模型和当前端点，形成更可控的生成决策。",
+    "key_takeaways": [
+      "视频生成提示应围绕从首帧到末帧的可见变化组织",
+      "动作、镜头、光线和声音按时间排序，比堆叠风格词更容易控制结果",
+      "先验证短镜头再提高时长和模型档位，可以降低昂贵试错",
+      "未来模型与当前可用端点必须在产品界面中明确分开"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "制作短视频或动态内容的内容创作者",
+      "制作广告镜头与活动素材的营销人员",
+      "进行镜头概念验证的设计师"
+    ],
+    "usage_contexts": [
+      "从文字说明快速生成一个短镜头时",
+      "让静态参考图产生动作、镜头运动和声音时",
+      "比较不同时长、分辨率和模型档位时"
+    ],
+    "jobs_to_be_done": [
+      "把创意说明转化为带动作和声音的短视频",
+      "用参考图或关键帧约束镜头方向",
+      "在扩大制作成本前验证核心镜头是否成立"
+    ],
+    "pain_points": [
+      "视频生成同时涉及主体动作、镜头、光线、节奏和声音，提示容易失去时序",
+      "宣传中的未来模型和当前实际可用模型容易被混为一谈",
+      "直接使用高时长或高档模型会放大失败成本",
+      "不同模型对输入形式、分辨率和声音的支持不一致"
+    ],
+    "existing_alternatives": [
+      "分别访问单一视频模型的官方生成界面",
+      "使用通用多模型视频生成平台",
+      "在剪辑软件中手工组合图像、动画、对白和音效"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "文字生成视频",
+      "图片和参考输入驱动的视频生成",
+      "模型、比例、时长与分辨率控制",
+      "同步音频与声音方向",
+      "模型可用状态和积分成本提示"
+    ],
+    "workflow": [
+      "描述从首帧到末帧发生的一件可见事件",
+      "按时间顺序写出主体动作、镜头移动、光线变化和声音提示",
+      "选择当前可用的 Seedance、HappyHorse 或 Kling 模型",
+      "设定比例、时长、分辨率和是否生成同步音频",
+      "查看积分成本并生成镜头",
+      "核心动作成立后再提高时长、分辨率或模型档位"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "把主体动作、镜头、光线和声音组织为按时间推进的镜头说明",
+      "在同一选择器中明确区分 FLUX 3 Video 的 Coming soon 状态和当前可用模型",
+      "强调先验证短镜头，再扩大时长、分辨率或模型成本"
+    ],
+    "tradeoffs": [
+      "多模型入口减少站点切换，但用户仍需理解各模型的能力边界和积分成本",
+      "同步声音方向提高完整性，也增加提示设计和结果评估复杂度",
+      "云端生成便于直接使用，但输入保留和处理边界取决于站点政策"
+    ],
+    "limitations": [
+      "FLUX 3 Video 当前仍标记为 Coming soon，不能视为已经开放的生成端点",
+      "未发现可核验的源码、实现技术栈或开源许可信息",
+      "页面所述最长 20 秒和原生音频等 FLUX 3 能力属于待开放模型说明",
+      "当前模型的输出质量、失败退款、隐私处理和长期可靠性尚未独立验证"
+    ],
+    "comparable_projects": [
+      "Seedance、Kling 等单模型生成界面",
+      "多模型 AI 视频生成平台",
+      "传统视频剪辑与动态设计工具"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "pay_as_you_go",
+      "subscription",
+      "one_time_credit_pack"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": [
+      "media_processing",
+      "ai_tools"
+    ],
+    "primary_jtbd": "generate_content",
+    "capability_tags": [
+      "generation",
+      "editing"
+    ],
+    "user_tags": [
+      "content_creators",
+      "designers",
+      "marketers"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-flux3-video-availability",
+      "kind": "source_fact",
+      "statement": "页面将 FLUX 3 Video 标记为 Coming soon，当前可用的视频生成替代模型包括 Seedance 2.0、HappyHorse 和 Kling。",
+      "evidence_ids": [
+        "ev-flux3-video-availability"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-flux3-video-controls",
+      "kind": "source_fact",
+      "statement": "工作台提供文字或图片输入、模型、宽高比、时长、分辨率、同步音频和积分成本等生成控制。",
+      "evidence_ids": [
+        "ev-flux3-video-controls",
+        "ev-flux3-video-upstream"
+      ],
+      "confidence": 0.98
+    },
+    {
+      "claim_id": "claim-flux3-video-workflow",
+      "kind": "source_fact",
+      "statement": "页面建议先描述一个可见事件，再按时间顺序编排动作、镜头、光线和声音，核心镜头成立后才提高制作规格。",
+      "evidence_ids": [
+        "ev-flux3-video-workflow"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-flux3-video-pricing",
+      "kind": "source_fact",
+      "statement": "页面提供按需购买积分、月度订阅和一次性积分包。",
+      "evidence_ids": [
+        "ev-flux3-video-pricing"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-flux3-video-product-design",
+      "kind": "editorial_interpretation",
+      "statement": "将镜头说明结构化为时间顺序并推迟高规格生成，有助于把昂贵的随机试验变成可复盘的创作流程。",
+      "evidence_ids": [
+        "ev-flux3-video-workflow"
+      ],
+      "confidence": 0.95
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.94,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "实现技术栈",
+      "开源许可",
+      "输入与生成结果的保留政策",
+      "实际用户规模",
+      "长期服务可靠性",
+      "FLUX 3 Video 正式开放时间"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}
