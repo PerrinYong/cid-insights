@@ -1209,6 +1209,10 @@ test('methodology exposes deterministic Agent production health', async ({ page 
       exact: true,
     }),
   ).toBeVisible()
+  await expect(page.getByRole('region', { name: '数据版本历史表格' })).toHaveAttribute(
+    'tabindex',
+    '0',
+  )
   await expect(page.getByLabel('基线版本')).toHaveValue(
     baselineVersion.data_version,
   )

@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-011b17f0b4ebf4407e51",
+  "snapshots": [
+    {
+      "snapshot_id": "source-smartimagix-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L3151",
+      "captured_at": "2026-07-29T15:01:40Z",
+      "content_path": "source-snapshots/source-smartimagix-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "88f6c2b2ddb1abd54e9f2a3559e99e821c28d58b355be5112c23bd2fd5d5ea8e",
+      "byte_count": 140,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-smartimagix-homepage",
+      "source_url": "https://smartimagix.cloud/",
+      "captured_at": "2026-07-29T15:06:20Z",
+      "content_path": "source-snapshots/source-smartimagix-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "87ae5a4f12579a0d71026eba9afe58bf5daeb5175610e97daae47158c22ef1f5",
+      "byte_count": 98,
+      "truncated": true
+    }
+  ]
+}

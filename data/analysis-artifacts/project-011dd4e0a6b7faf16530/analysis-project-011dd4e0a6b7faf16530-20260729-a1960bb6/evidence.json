@@ -1,0 +1,76 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-011dd4e0a6b7faf16530",
+  "evidence": [
+    {
+      "evidence_id": "ev-words-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L4997",
+      "source_snapshot_id": "source-words-upstream",
+      "accessed_at": "2026-07-29T15:02:20Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "claims.claim-words-positioning",
+        "claims.claim-words-platform",
+        "claims.claim-words-pattern"
+      ],
+      "excerpt": "支持取词翻译、收藏单词等操作（可同步至百词斩 App）",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-words-usage",
+      "source_type": "official_documentation",
+      "source_url": "https://100-words.pages.dev/usage/",
+      "source_snapshot_id": "source-words-usage",
+      "accessed_at": "2026-07-29T15:07:00Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "claims.claim-words-workflow",
+        "claims.claim-words-pattern"
+      ],
+      "excerpt": "点击星形图标可收藏（取消收藏）单词。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-words-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://100-words.pages.dev/",
+      "source_snapshot_id": "source-words-homepage",
+      "accessed_at": "2026-07-29T15:07:10Z",
+      "supports": [
+        "editorial",
+        "product_model.platforms",
+        "product_model.core_capabilities",
+        "claims.claim-words-positioning",
+        "claims.claim-words-platform",
+        "claims.claim-words-pattern"
+      ],
+      "excerpt": "Chrome Edge Firefox",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-words-store",
+      "source_type": "app_store",
+      "source_url": "https://chromewebstore.google.com/detail/新百词斩助手/jehicjpkeefodocfpinehggbcpbcfemn",
+      "source_snapshot_id": "source-words-store",
+      "accessed_at": "2026-07-29T15:07:20Z",
+      "supports": [
+        "identity",
+        "product_model.platforms",
+        "product_model.privacy_characteristics",
+        "differentiation",
+        "claims.claim-words-positioning",
+        "claims.claim-words-platform",
+        "claims.claim-words-privacy",
+        "claims.claim-words-pattern"
+      ],
+      "excerpt": "新百词斩助手，支持取词翻译、收藏单词等操作（可同步至百词斩APP中）",
+      "strength": "explicit"
+    }
+  ]
+}

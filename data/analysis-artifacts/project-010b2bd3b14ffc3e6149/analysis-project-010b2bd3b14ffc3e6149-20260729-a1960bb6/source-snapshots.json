@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-010b2bd3b14ffc3e6149",
+  "snapshots": [
+    {
+      "snapshot_id": "source-nexty-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-Programmer-Edition.md#L465",
+      "captured_at": "2026-07-29T15:01:20Z",
+      "content_path": "source-snapshots/source-nexty-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "0822d73764b6d98e128af78fd8a8bccc3ef55cfc647a31f9d32368c4d899ff85",
+      "byte_count": 291,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-nexty-docs",
+      "source_url": "https://nexty.dev/zh/docs/introduction",
+      "captured_at": "2026-07-29T15:06:00Z",
+      "content_path": "source-snapshots/source-nexty-docs.md",
+      "content_format": "markdown",
+      "content_sha256": "066f381a9f08777a69b8c90e78230735278ae1e48ef6b95539ab4d3b35c8d9e1",
+      "byte_count": 1036,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-nexty-homepage",
+      "source_url": "https://nexty.dev/",
+      "captured_at": "2026-07-29T15:12:30Z",
+      "content_path": "source-snapshots/source-nexty-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "dd67f2540eccc85c35c3fe5051bf8335ed6324f0719b17fc79a661e162095e28",
+      "byte_count": 548,
+      "truncated": true
+    }
+  ]
+}

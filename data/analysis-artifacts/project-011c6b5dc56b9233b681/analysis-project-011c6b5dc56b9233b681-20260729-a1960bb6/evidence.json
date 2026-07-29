@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-011c6b5dc56b9233b681",
+  "evidence": [
+    {
+      "evidence_id": "ev-p2hp-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-2018-2020.md#L77",
+      "source_snapshot_id": "source-p2hp-upstream",
+      "accessed_at": "2026-07-29T15:02:00Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "differentiation",
+        "claims.claim-p2hp-history",
+        "claims.claim-p2hp-users",
+        "claims.claim-p2hp-pattern"
+      ],
+      "excerpt": "PHP教程, PHP中文手册, PHP开发工具, PHP框架文档大全",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-p2hp-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://www.p2hp.com/",
+      "source_snapshot_id": "source-p2hp-homepage",
+      "accessed_at": "2026-07-29T15:06:40Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "claims.claim-p2hp-current",
+        "claims.claim-p2hp-resources",
+        "claims.claim-p2hp-users",
+        "claims.claim-p2hp-pattern"
+      ],
+      "excerpt": "PHP官网中国镜像、PHP 源码、PHP中文手册、PHP教程、PHP 下载、Windows PHP。",
+      "strength": "explicit"
+    }
+  ]
+}

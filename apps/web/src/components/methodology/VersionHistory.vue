@@ -207,7 +207,12 @@ function formatDelta(metric: (typeof comparisonMetrics)[number]): string {
       </div>
     </div>
 
-    <div class="version-ledger panel">
+    <div
+      class="version-ledger panel"
+      role="region"
+      aria-label="数据版本历史表格"
+      tabindex="0"
+    >
       <table>
         <thead>
           <tr>

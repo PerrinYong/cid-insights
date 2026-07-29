@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-011dd4e0a6b7faf16530",
+  "snapshots": [
+    {
+      "snapshot_id": "source-words-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L4997",
+      "captured_at": "2026-07-29T15:02:20Z",
+      "content_path": "source-snapshots/source-words-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "ebd2f08d1e8e02ee61352b7bd165bb672d6b908984cc6f64b59cfa14338cf7dc",
+      "byte_count": 232,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-words-usage",
+      "source_url": "https://100-words.pages.dev/usage/",
+      "captured_at": "2026-07-29T15:07:00Z",
+      "content_path": "source-snapshots/source-words-usage.md",
+      "content_format": "markdown",
+      "content_sha256": "2b5e8bc18cc4b83d77a8440a8d98c13ea6c828816b5a6f98b48875dd3b66c035",
+      "byte_count": 1016,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-words-homepage",
+      "source_url": "https://100-words.pages.dev/",
+      "captured_at": "2026-07-29T15:07:10Z",
+      "content_path": "source-snapshots/source-words-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "397c93e3c007872bf8754d97930fb5adc9d4ec831cba9a96a0b4582b1f30e409",
+      "byte_count": 261,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-words-store",
+      "source_url": "https://chromewebstore.google.com/detail/新百词斩助手/jehicjpkeefodocfpinehggbcpbcfemn",
+      "captured_at": "2026-07-29T15:07:20Z",
+      "content_path": "source-snapshots/source-words-store.md",
+      "content_format": "markdown",
+      "content_sha256": "57e1fbd40e2d8cb343e8cd7f50f84272a7072d6ac9eb8b688c7f0d4cbb9565c7",
+      "byte_count": 840,
+      "truncated": true
+    }
+  ]
+}

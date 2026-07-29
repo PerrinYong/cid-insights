@@ -1,0 +1,192 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-011dd4e0a6b7faf16530-20260729-a1960bb6",
+  "project_id": "project-011dd4e0a6b7faf16530",
+  "analyzed_at": "2026-07-29T15:10:50Z",
+  "identity": {
+    "project_name": "新百词斩助手",
+    "developer_name": "Honwhy Wang",
+    "primary_url": "https://100-words.pages.dev/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向在网页阅读中积累英语词汇的学习者，通过浏览器划词翻译、单词搜索和百词斩词库同步把查词与收藏合并进阅读流程。",
+    "short_summary": "新百词斩助手是一款浏览器扩展，支持网页划词翻译、搜索单词、查看词形与例句等详情，并可登录后把收藏同步到指定的百词斩单词本。官方站点提供 Chrome、Edge 和 Firefox 入口；商店披露扩展会处理网站内容，因此其便利性需要与页面访问权限和第三方账号同步边界一起理解。",
+    "why_it_matters": "它没有另做一套背词系统，而是连接网页阅读与已有百词斩学习习惯，把“遇到生词—理解—收藏—复习”串成连续工作流。这种围绕用户现有主系统做辅助层的产品思路，能以较小范围提供明确价值。",
+    "key_takeaways": [
+      "把工具放到用户遇到问题的页面上下文中",
+      "连接既有学习系统比要求用户迁移全部数据更容易采用",
+      "涉及全站内容读取和第三方账号时应把权限与同步边界前置说明"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "在网页中阅读英语内容的学习者",
+      "已经使用百词斩管理词汇的用户"
+    ],
+    "usage_contexts": [
+      "浏览网页时遇到不熟悉的英语单词",
+      "搜索单词并查看释义、例句和相关信息",
+      "把网页中发现的单词加入百词斩单词本",
+      "管理和复习已收藏词汇"
+    ],
+    "jobs_to_be_done": [
+      "在不中断网页阅读的情况下理解并收藏生词"
+    ],
+    "pain_points": [
+      "从网页切换到独立词典会打断阅读",
+      "查词结果与后续背词工具之间需要重复录入",
+      "不同页面遇到的单词难以集中管理"
+    ],
+    "existing_alternatives": [
+      "浏览器自带翻译",
+      "Google Translate 等划词扩展",
+      "独立词典网站或应用",
+      "手工把生词录入百词斩"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "browser_extension"
+    ],
+    "platforms": [
+      "Chrome",
+      "Edge",
+      "Firefox"
+    ],
+    "core_capabilities": [
+      "网页划词翻译",
+      "单词搜索与详情展示",
+      "单词收藏和取消收藏",
+      "百词斩单词本同步与管理",
+      "翻译触发方式和详情内容配置"
+    ],
+    "workflow": [
+      "使用手机验证码登录并选择百词斩单词本",
+      "在网页中划词或从扩展入口搜索单词",
+      "查看翻译、例句和相关词汇信息",
+      "点击星标收藏或取消收藏",
+      "在选项页刷新、排序和管理词库"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "hybrid"
+    ],
+    "privacy_characteristics": [
+      "扩展商店披露会处理网站内容",
+      "同步功能需要手机号验证码登录第三方学习账号",
+      "商店声明数据不会在许可用途之外出售或转移"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "把网页划词结果直接连接到百词斩单词本",
+      "同时支持页面内划词、扩展内搜索和词库管理",
+      "允许配置翻译触发方式与详情内容"
+    ],
+    "tradeoffs": [
+      "全站页面上下文访问带来便利，也扩大了需要信任的权限范围",
+      "依赖百词斩账号和接口，第三方变化可能影响同步",
+      "围绕单一背词生态优化会限制对其他学习系统的通用性"
+    ],
+    "limitations": [
+      "未找到公开源码，无法核验扩展实现与请求边界",
+      "无法确认与百词斩的官方合作或授权关系",
+      "无法确认同步接口长期稳定性",
+      "商店隐私声明来自开发者自报，本次未进行独立网络流量审计"
+    ],
+    "comparable_projects": [
+      "Google Translate 浏览器扩展",
+      "沉浸式翻译与划词词典",
+      "其他单词收藏扩展"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "education",
+    "secondary_domains": [
+      "productivity"
+    ],
+    "primary_jtbd": "learn_skill",
+    "capability_tags": [
+      "translation",
+      "search",
+      "synchronization"
+    ],
+    "user_tags": [
+      "students",
+      "general_users"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-words-positioning",
+      "kind": "source_fact",
+      "statement": "新百词斩助手被公开描述为支持取词翻译、收藏单词并同步至百词斩 App 的浏览器扩展。",
+      "evidence_ids": [
+        "ev-words-upstream",
+        "ev-words-store"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-words-workflow",
+      "kind": "source_fact",
+      "statement": "使用手册说明用户可登录、选择单词本、划词或搜索，并通过星标收藏或取消收藏。",
+      "evidence_ids": [
+        "ev-words-usage"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-words-platform",
+      "kind": "structured_extraction",
+      "statement": "官方首页提供 Chrome、Edge 和 Firefox 三个平台入口。",
+      "evidence_ids": [
+        "ev-words-homepage"
+      ],
+      "confidence": 0.96
+    },
+    {
+      "claim_id": "claim-words-privacy",
+      "kind": "source_fact",
+      "statement": "Chrome 商店披露该扩展处理网站内容，并声明不会在许可用途之外出售或转移数据。",
+      "evidence_ids": [
+        "ev-words-store"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-words-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "该扩展通过连接网页阅读与既有百词斩词库，减少了查词后重复录入的中断和成本。",
+      "evidence_ids": [
+        "ev-words-upstream",
+        "ev-words-homepage",
+        "ev-words-usage",
+        "ev-words-store"
+      ],
+      "confidence": 0.95
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.94,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "开源状态与技术栈",
+      "与百词斩的合作或授权关系",
+      "同步接口长期稳定性",
+      "实际网络请求与数据保留行为",
+      "商业模式"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}
