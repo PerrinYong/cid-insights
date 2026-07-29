@@ -3,6 +3,7 @@ import { labelDimensionValue } from '@/taxonomy/labels'
 
 export interface ServingMeta {
   generated_at: string
+  source_snapshot_generated_at?: string | null
   source_snapshot_id: string
   source_revision: string
   data_version: string

@@ -71,12 +71,14 @@ class CanonicalDataset(ContractModel):
     taxonomy_version: str
     quality_policy_version: str
     link_health_snapshot_id: str | None = None
+    source_snapshot_generated_at: datetime
     generated_at: datetime
     projects: list[CanonicalProject]
 
 
 class ServingMeta(ContractModel):
     generated_at: datetime
+    source_snapshot_generated_at: datetime | None = None
     source_snapshot_id: str
     source_revision: str
     data_version: str

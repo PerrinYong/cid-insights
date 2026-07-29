@@ -461,6 +461,8 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert manifest.data_version == current.data_version
     assert overview.meta.sample_size == 2
     assert overview.meta.analyzed_sample_size == 1
+    assert overview.meta.source_snapshot_generated_at == parsed_snapshot.parsed_at
+    assert overview.meta.generated_at >= overview.meta.source_snapshot_generated_at
     assert len(project_index.projects) == 2
     analyzed_project = next(
         project for project in project_index.projects if project.analysis_status == "approved"

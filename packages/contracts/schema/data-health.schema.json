@@ -170,6 +170,19 @@
           "title": "Generated At",
           "type": "string"
         },
+        "source_snapshot_generated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Snapshot Generated At"
+        },
         "source_snapshot_id": {
           "title": "Source Snapshot Id",
           "type": "string"

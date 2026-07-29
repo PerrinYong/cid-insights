@@ -57,7 +57,7 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "3.1"
+SERVING_GENERATOR_VERSION = "3.2"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
 
 
@@ -229,6 +229,7 @@ def build_canonical_dataset(
         link_health_snapshot_id=(
             link_health_snapshot.snapshot_id if link_health_snapshot else None
         ),
+        source_snapshot_generated_at=parsed_snapshot.parsed_at,
         generated_at=datetime.now(timezone.utc),
         projects=projects,
     )
@@ -339,6 +340,7 @@ def _serving_meta(dataset: CanonicalDataset) -> ServingMeta:
     analyzed_count = sum(project.analysis_status == "approved" for project in dataset.projects)
     return ServingMeta(
         generated_at=dataset.generated_at,
+        source_snapshot_generated_at=dataset.source_snapshot_generated_at,
         source_snapshot_id=dataset.source_snapshot_id,
         source_revision=dataset.source_revision,
         data_version=dataset.data_version,

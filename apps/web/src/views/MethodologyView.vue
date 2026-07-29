@@ -352,7 +352,17 @@ function formatAttemptHistory(run: AnalysisHealthPayload['recent_runs'][number])
         <strong>{{ overview?.meta.taxonomy_version ?? '载入中' }}</strong>
       </div>
       <div>
-        <span>更新时间</span>
+        <span>来源快照</span>
+        <strong>
+          {{
+            overview?.meta.source_snapshot_generated_at
+              ? formatGeneratedAt(overview.meta.source_snapshot_generated_at)
+              : '未记录'
+          }}
+        </strong>
+      </div>
+      <div>
+        <span>结果生成</span>
         <strong>
           {{ overview ? formatGeneratedAt(overview.meta.generated_at) : '载入中' }}
         </strong>
@@ -432,7 +442,7 @@ function formatAttemptHistory(run: AnalysisHealthPayload['recent_runs'][number])
 
 .version-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 1px;
   background: var(--line);
 }

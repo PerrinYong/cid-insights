@@ -64,6 +64,8 @@ def test_readme_summary_is_derived_from_the_verified_publication() -> None:
     assert f"`{overview.meta.data_version}`" in summary
     assert f"{provisional_unreachable_links.value:,.0f} 待复查" in summary
     assert "所有数字均可由公开数据复算，不是由 ChatGPT 估算" in summary
+    assert "来源快照 `" in summary
+    assert "结果生成 `" in summary
 
 
 def test_readme_summary_synchronization_is_bounded_idempotent_and_checkable(

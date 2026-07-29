@@ -61,7 +61,9 @@ interface PublishedProjectDetail {
 interface PublishedOverview {
   meta: {
     analyzed_sample_size: number
+    generated_at: string
     limitations: string[]
+    source_snapshot_generated_at?: string | null
     source_revision: string
     sample_size: number
   }
@@ -234,6 +236,8 @@ test('data pages expose the catalog and reviewed semantic sample as distinct sco
     await expect(scopeNotice).toContainText(
       `已审核语义样本 ${expectedAnalyzedSize} 个（${expectedCoverage}）`,
     )
+    await expect(scopeNotice).toContainText('来源快照')
+    await expect(scopeNotice).toContainText('结果生成')
   }
 
   await page.goto('/')

@@ -31,7 +31,16 @@ const analysisCoverage = computed(() => {
         个（{{ analysisCoverage }}）
       </span>
       <span aria-hidden="true">·</span>
-      <span>更新于 {{ formatGeneratedAt(meta.generated_at) }}</span>
+      <span>
+        来源快照
+        {{
+          meta.source_snapshot_generated_at
+            ? formatGeneratedAt(meta.source_snapshot_generated_at)
+            : '时间未记录'
+        }}
+      </span>
+      <span aria-hidden="true">·</span>
+      <span>结果生成 {{ formatGeneratedAt(meta.generated_at) }}</span>
     </div>
     <details class="data-scope__details">
       <summary>查看口径与限制</summary>
