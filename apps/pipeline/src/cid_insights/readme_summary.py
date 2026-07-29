@@ -172,7 +172,10 @@ def render_readme_summary(public_data_root: Path) -> str:
         SUMMARY_START_MARKER,
         "## 当前公开数据摘要",
         "",
-        ("> 本区块由当前已校验 Serving 版本确定性生成；数字来自程序计算，不由 ChatGPT 自由撰写。"),
+        (
+            "> 本区块随当前已校验的数据版本自动更新；所有数字均可由公开数据复算，"
+            "不是由 ChatGPT 估算。"
+        ),
         "",
         "| 指标 | 当前结果 | 口径 |",
         "| --- | ---: | --- |",

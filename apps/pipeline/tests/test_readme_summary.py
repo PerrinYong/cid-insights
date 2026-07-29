@@ -44,7 +44,7 @@ def test_readme_summary_is_derived_from_the_verified_publication() -> None:
         f"{analysis_coverage.denominator:,}（{analysis_coverage.value:.1%}） |"
     ) in summary
     assert f"`{overview.meta.data_version}`" in summary
-    assert "不由 ChatGPT 自由撰写" in summary
+    assert "所有数字均可由公开数据复算，不是由 ChatGPT 估算" in summary
 
 
 def test_readme_summary_synchronization_is_bounded_idempotent_and_checkable(
