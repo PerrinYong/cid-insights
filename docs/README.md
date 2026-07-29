@@ -28,6 +28,7 @@
 ## 数据
 
 - [数据模型](data/data-model.md)：核心实体、字段组和版本原则。
+- [DuckDB / Parquet 分析快照](data/analytical-snapshot.md)：持久分析层、关系表、SQL 对账与查询方式。
 - [来源、推断与质量规范](data/provenance-and-quality.md)：证据类型、质量门槛和发布要求。
 - [标签治理](data/taxonomy-governance.md)：标签定义、版本和迁移流程。
 

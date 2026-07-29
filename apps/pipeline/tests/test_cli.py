@@ -32,6 +32,7 @@ def test_prepare_and_publish_commands_route_identity_paths_to_correct_workflows(
     monkeypatch.setattr(cli_module, "publish_daily_run", fake_publish)
     identity_policy_path = tmp_path / "project-decisions.json"
     identity_review_path = tmp_path / "identity-review.json"
+    analytical_root = tmp_path / "analytical"
 
     monkeypatch.setattr(
         sys,
@@ -59,6 +60,8 @@ def test_prepare_and_publish_commands_route_identity_paths_to_correct_workflows(
             str(tmp_path / "run"),
             "--identity-review-baseline",
             str(identity_review_path),
+            "--analytical-root",
+            str(analytical_root),
         ],
     )
     main()
@@ -66,6 +69,7 @@ def test_prepare_and_publish_commands_route_identity_paths_to_correct_workflows(
     assert prepare_arguments["identity_policy_path"] == identity_policy_path
     assert "identity_review_baseline_path" not in prepare_arguments
     assert publish_arguments["identity_review_baseline_path"] == identity_review_path
+    assert publish_arguments["analytical_root"] == analytical_root
 
 
 def test_validate_bundle_command_keeps_public_output(monkeypatch, capsys) -> None:
@@ -83,6 +87,44 @@ def test_validate_bundle_command_keeps_public_output(monkeypatch, capsys) -> Non
     main()
 
     assert capsys.readouterr().out == "valid bundle: project-demo\n"
+
+
+def test_build_analytical_command_routes_versioned_paths(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    captured_arguments = {}
+
+    def fake_build(**arguments):
+        captured_arguments.update(arguments)
+        return tmp_path / "analytical/data-test/manifest.json"
+
+    monkeypatch.setattr(cli_module, "build_analytical_snapshot", fake_build)
+    serving_manifest = tmp_path / "serving/data-test/manifest.json"
+    output_root = tmp_path / "analytical"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "build-analytical",
+            "--serving-manifest",
+            str(serving_manifest),
+            "--output",
+            str(output_root),
+        ],
+    )
+
+    main()
+
+    assert captured_arguments == {
+        "serving_manifest_path": serving_manifest,
+        "output_root": output_root,
+    }
+    assert Path(capsys.readouterr().out.strip()) == (
+        tmp_path / "analytical/data-test/manifest.json"
+    )
 
 
 def test_validate_bundle_command_rejects_content_drift(
@@ -215,6 +257,7 @@ def test_export_schemas_command_keeps_public_filenames(
         "reports.schema.json",
         "research-source-snapshots.schema.json",
         "serving-manifest.schema.json",
+        "analytical-snapshot-manifest.schema.json",
     }
     assert {path.name for path in output_directory.iterdir()} == expected_filenames
     output_lines = capsys.readouterr().out.splitlines()

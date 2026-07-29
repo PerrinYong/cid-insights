@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from cid_insights.analytical_snapshot import build_analytical_snapshot
 from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
@@ -204,6 +205,17 @@ def build_parser() -> argparse.ArgumentParser:
     serving.add_argument("--link-health-snapshot", type=Path)
     serving.add_argument("--identity-review", type=Path)
 
+    analytical = subparsers.add_parser(
+        "build-analytical",
+        help="Build an immutable DuckDB and Parquet analytical snapshot",
+    )
+    analytical.add_argument("--serving-manifest", type=Path, required=True)
+    analytical.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/analytical"),
+    )
+
     frontend_publication = subparsers.add_parser(
         "publish-web-data",
         help="Publish verified browser payloads from a serving manifest",
@@ -238,6 +250,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--public-data-root",
         type=Path,
         default=Path("apps/web/public/data"),
+    )
+    publication.add_argument(
+        "--analytical-root",
+        type=Path,
+        default=Path("data/analytical"),
     )
     publication.add_argument(
         "--baseline",
@@ -476,6 +493,24 @@ def main() -> None:
         print(manifest_path)
         return
 
+    if args.command == "build-analytical":
+        try:
+            manifest_path = build_analytical_snapshot(
+                serving_manifest_path=args.serving_manifest,
+                output_root=args.output,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileExistsError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(manifest_path)
+        return
+
     if args.command == "publish-run":
         try:
             summary_path = publish_daily_run(
@@ -483,6 +518,7 @@ def main() -> None:
                 analysis_root=args.analysis_root,
                 serving_root=args.serving_root,
                 public_data_root=args.public_data_root,
+                analytical_root=args.analytical_root,
                 baseline_path=args.baseline,
                 link_health_baseline_path=args.link_health_baseline,
                 identity_review_baseline_path=args.identity_review_baseline,

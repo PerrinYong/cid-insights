@@ -46,7 +46,7 @@ Vue 数据产品与日报、周报、月报、专题
 
 - `apps/pipeline/`：来源快照、Markdown 解析、可撤销身份决策、变化检测、Analysis Job、
   有界链接健康检查、Pydantic 契约、证据与 taxonomy 质量审查、四路任务分流、
-  确定性分析、每日运行状态机和恢复巡检；
+  确定性分析、DuckDB / Parquet 分析快照、每日运行状态机和恢复巡检；
 - `packages/contracts/schema/`：从 Pydantic 导出的 JSON Schema；
 - `config/`：来源、taxonomy、质量门槛、Prompt 与日程；
 - `automation/`：Codex / ChatGPT Scheduled task 提示词和运行手册；
@@ -78,10 +78,10 @@ Vue 数据产品与日报、周报、月报、专题
 目标 Python 为 3.12+，Node.js 为 24 LTS。
 
 ```powershell
-$env:PYTHONPATH = "apps/pipeline/src"
-python -m cid_insights export-schemas
-python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
-pytest
+uv sync --extra dev --locked
+uv run python -m cid_insights export-schemas
+uv run python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
+uv run pytest
 ```
 
 ```powershell
@@ -142,7 +142,18 @@ python -m cid_insights prepare-backfill `
 `resume-review` 记录复核原因并返回确定性校验；不能直接绕过门禁。
 
 `publish-run` 只晋级通过审核的 Analysis Artifact，生成带校验和的不可变 serving
-版本，发布浏览器所需的最小数据集，最后才推进下一次增量比较使用的来源基线。
+版本与 `data/analytical/{data_version}` DuckDB / Parquet 快照，执行 SQL 对账后发布
+浏览器所需的最小数据集，最后才推进下一次增量比较使用的来源基线。维护者也可以
+对已有 serving 单独执行：
+
+```powershell
+py -3.12 -m cid_insights build-analytical `
+  --serving-manifest data/serving/<data_version>/manifest.json
+```
+
+分析快照包含可直接查询的 `catalog.duckdb`、Canonical / Enriched / Metrics Parquet
+关系和逐文件校验和；详细表结构与查询方式见
+[分析快照说明](docs/data/analytical-snapshot.md)。
 
 ## 当前边界
 
@@ -150,7 +161,7 @@ python -m cid_insights prepare-backfill `
 
 - 大规模历史项目研究；
 - 完整 taxonomy、图形化人工复核界面和历史分析的来源网页快照迁移；
-- DuckDB / Parquet 持久分析表和大规模历史查询；
+- 跨多个数据版本的预置比较查询和更多指标 SQL 化；
 - 周报、月报、专题、分享、SEO 和生产托管。
 
 本地 Codex 自动任务 `cid-insights` 已启用，每天 01:00（Asia/Shanghai）在本仓库

@@ -1,0 +1,141 @@
+# DuckDB / Parquet 分析快照
+
+> 当前契约：Analytical Snapshot 1.0
+>
+> 适用范围：本地、CI 和离线发布流程
+>
+> 事实来源：通过校验的 serving bundle 与正式 Analysis Artifact
+
+## 1. 目的
+
+分析快照为每个 `data_version` 保存可重复查询的数据层，使维护者可以：
+
+- 用 SQL 对账页面、报告和正式分析资产；
+- 查询 Canonical、Enriched 与 Metrics 明细；
+- 保留可跨工具读取的 Parquet；
+- 在不启动 Web 应用的情况下研究数据；
+- 在发布前阻断项目数、声明、证据、矩阵或报告不一致。
+
+它不是新的事实来源。原始 Source Record 和通过审核的 Analysis Artifact 仍是可重建
+输入；DuckDB 文件与 Parquet 都可以删除并从同一 serving 版本重新生成。
+
+## 2. 目录
+
+```text
+data/analytical/
+├── current.json
+└── {data_version}/
+    ├── manifest.json
+    ├── catalog.duckdb
+    ├── canonical/
+    │   ├── canonical_projects.parquet
+    │   ├── canonical_developers.parquet
+    │   └── canonical_source_records.parquet
+    ├── enriched/
+    │   ├── enriched_project_analyses.parquet
+    │   ├── enriched_project_dimensions.parquet
+    │   ├── enriched_claims.parquet
+    │   └── enriched_evidence.parquet
+    └── metrics/
+        ├── metric_snapshots.parquet
+        ├── distribution_items.parquet
+        ├── matrix_cells.parquet
+        ├── association_rules.parquet
+        ├── similar_projects.parquet
+        ├── insight_candidates.parquet
+        ├── publications.parquet
+        └── publication_projects.parquet
+```
+
+`manifest.json` 记录 DuckDB 版本、每张关系表的层次、行数、Parquet 路径、字节数和
+SHA-256，同时保存全部 SQL 对账结果。`current.json` 只在完整快照验证后切换。
+
+## 3. 构建
+
+安装 Python 3.12 和项目依赖：
+
+```powershell
+uv sync --extra dev --locked
+```
+
+日常发布会自动构建：
+
+```powershell
+uv run python -m cid_insights publish-run `
+  --run-directory data/runs/<run_id>
+```
+
+也可以从已有、校验和完整的 serving 版本单独重建：
+
+```powershell
+uv run python -m cid_insights build-analytical `
+  --serving-manifest data/serving/<data_version>/manifest.json `
+  --output data/analytical
+```
+
+同一数据版本重复执行时只验证并复用既有快照。版本目录存在但 manifest 缺失、文件被
+修改、行数不一致或对账失败时，程序拒绝复用，不会静默覆盖。
+
+## 4. 查询
+
+直接查询 catalog：
+
+```python
+import duckdb
+
+with duckdb.connect(
+    "data/analytical/<data_version>/catalog.duckdb",
+    read_only=True,
+) as connection:
+    rows = connection.execute(
+        """
+        SELECT primary_domain, count(*) AS projects
+        FROM enriched_project_analyses
+        WHERE analysis_status = 'approved'
+        GROUP BY 1
+        ORDER BY 2 DESC, 1
+        """
+    ).fetchall()
+```
+
+Parquet 可以独立读取：
+
+```sql
+SELECT *
+FROM read_parquet(
+  'data/analytical/<data_version>/metrics/matrix_cells.parquet'
+)
+WHERE eligible_for_insight;
+```
+
+分析查询必须显式过滤 `analysis_status = 'approved'`，除非任务本身是在审计 stale
+分析。`first_collected_on` 是上游收录日期，不是项目发布日期。
+
+## 5. 发布对账
+
+Analytical Snapshot 1.0 在每次构建时从不同发布对象交叉验证：
+
+1. 项目数；
+2. 开发者数；
+3. 通过审核的分析数；
+4. 声明总数；
+5. 有证据声明数；
+6. Evidence 数；
+7. 矩阵单元总数；
+8. 达到样本门槛的矩阵单元数；
+9. Publication 数；
+10. Publication 项目数。
+
+任一检查失败都会使 `build-analytical` 失败。`publish-run` 将保持
+`aggregating`，不会发布新的浏览器指针，也不会推进来源、链接健康或身份复核基线。
+
+## 6. 当前边界
+
+- 现有确定性 Python 领域逻辑仍负责构造 Analytics Payload；DuckDB 负责规范化持久化、
+  查询和独立 SQL 对账。
+- 这避免在同一迭代中重写已验证的矩阵、关联和相似度算法。后续只有在 SQL 版本具备
+  等价回归证据后，才逐项迁移计算职责。
+- 快照按数据版本不可变，但尚未提供预置的跨版本差异视图；维护者可以直接
+  `ATTACH` 多个 catalog 或读取多个 Parquet 版本。
+- `data/analytical` 是可重建运行产物，不进入 Git；正式 Analysis Artifact 和浏览器
+  serving 数据仍按照仓库发布策略管理。

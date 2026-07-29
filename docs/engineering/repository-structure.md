@@ -70,17 +70,22 @@ data/
 ├── analysis-jobs/
 ├── analysis-artifacts/
 ├── review-queue/
-├── canonical/
-├── enriched/
-├── metrics/
+├── analytical/
+│   └── {data_version}/
+│       ├── canonical/
+│       ├── enriched/
+│       ├── metrics/
+│       └── catalog.duckdb
 ├── insights/
 ├── publications/
 ├── serving/
 └── runs/
 ```
 
-当前已使用 `analysis-artifacts/`、`serving/`、`current/` 与 `runs/`。Canonical
-数据目前作为 serving 构建中的确定性中间模型；DuckDB / Parquet 分层尚未落地。
+当前已使用 `analysis-artifacts/`、`analytical/`、`serving/`、`current/` 与
+`runs/`。`analytical/{data_version}` 以一个原子版本目录同时保存 Canonical、
+Enriched 与 Metrics Parquet、可查询 DuckDB catalog 和对账 manifest，避免三个顶层
+目录分别切换造成跨层版本不一致。该目录可由正式资产与 serving 重建，不进入 Git。
 
 ## 4. 依赖原则
 

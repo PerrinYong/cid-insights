@@ -45,8 +45,8 @@
           "type": "integer"
         },
         "share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Share",
           "type": "number"
         }
@@ -201,8 +201,8 @@
         "evidence_coverage": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
+              "maximum": 1,
+              "minimum": 0,
               "type": "number"
             },
             {
@@ -262,9 +262,6 @@
         "report_type": {
           "const": "recent_analysis_digest",
           "default": "recent_analysis_digest",
-          "enum": [
-            "recent_analysis_digest"
-          ],
           "title": "Report Type",
           "type": "string"
         },
@@ -322,8 +319,8 @@
           "type": "integer"
         },
         "evidence_coverage": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Evidence Coverage",
           "type": "number"
         },
@@ -441,9 +438,6 @@
     "schema_version": {
       "const": "1.0",
       "default": "1.0",
-      "enum": [
-        "1.0"
-      ],
       "title": "Schema Version",
       "type": "string"
     },

@@ -17,9 +17,6 @@
         "schema_version": {
           "const": "1.0",
           "default": "1.0",
-          "enum": [
-            "1.0"
-          ],
           "title": "Schema Version",
           "type": "string"
         },
@@ -191,7 +188,7 @@
         "cost_usd": {
           "anyOf": [
             {
-              "minimum": 0.0,
+              "minimum": 0,
               "type": "number"
             },
             {
@@ -222,14 +219,14 @@
       "additionalProperties": false,
       "properties": {
         "analysis_confidence": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Analysis Confidence",
           "type": "number"
         },
         "evidence_coverage": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Evidence Coverage",
           "type": "number"
         },
@@ -506,8 +503,8 @@
           "type": "array"
         },
         "confidence": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Confidence",
           "type": "number"
         }
@@ -536,8 +533,8 @@
       "additionalProperties": false,
       "properties": {
         "value": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Value",
           "type": "number"
         },
@@ -882,9 +879,6 @@
         "schema_version": {
           "const": "2.0",
           "default": "2.0",
-          "enum": [
-            "2.0"
-          ],
           "title": "Schema Version",
           "type": "string"
         },
@@ -1093,8 +1087,8 @@
           "type": "string"
         },
         "score": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Score",
           "type": "number"
         },
@@ -1122,9 +1116,6 @@
         "schema_version": {
           "const": "1.0",
           "default": "1.0",
-          "enum": [
-            "1.0"
-          ],
           "title": "Schema Version",
           "type": "string"
         },
@@ -1435,9 +1426,6 @@
     "schema_version": {
       "const": "1.0",
       "default": "1.0",
-      "enum": [
-        "1.0"
-      ],
       "title": "Schema Version",
       "type": "string"
     },

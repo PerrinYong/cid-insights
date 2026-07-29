@@ -10,10 +10,11 @@
 当前命令入口：
 
 ```powershell
-$env:PYTHONPATH = "apps/pipeline/src"
-python -m cid_insights export-schemas
-python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
-pytest
+uv sync --extra dev --locked
+uv run python -m cid_insights export-schemas
+uv run python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
+uv run ruff check apps/pipeline/src apps/pipeline/tests
+uv run pytest
 
 cd apps/web
 npm ci
@@ -74,7 +75,10 @@ npm run dev
 - 契约：Pydantic JSON Schema 与生成的 TypeScript 类型；
 - 根目录提供 `check`、`test`、`build` 等统一脚本；
 - CI 和本地使用相同命令；
-- Python 锁文件在增加实际数据依赖时由 `uv` 建立；Web 依赖由 `package-lock.json` 固定。
+- Python 依赖由 `pyproject.toml` 声明、`uv.lock` 固定，CI 使用 `--locked`
+  拒绝未同步的依赖解析；Web 依赖由 `package-lock.json` 固定。
+- `pip install -e ".[dev]"` 仍可用于临时开发环境，但正式 CI 和调度环境应消费
+  `uv.lock`，确保契约生成与 DuckDB/Parquet 行为可复现。
 
 Pyright、ESLint、Prettier、Testing Library 和 Playwright 只在出现对应真实检查需求时引入，不作为当前已安装能力描述。
 

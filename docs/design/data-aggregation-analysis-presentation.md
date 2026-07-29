@@ -318,6 +318,8 @@ Methodology
 - 每日运行状态机、可重试发布和来源基线推进；
 - Agent Prompt 与运行手册；
 - 基础指标、交叉矩阵、关联规则、可解释相似度和洞察候选；
+- 15 张 Canonical / Enriched / Metrics DuckDB + Parquet 关系表、不可变分析快照和
+  跨项目、开发者、声明、证据、矩阵与报告的 SQL 对账；
 - 分析输入指纹、过期分析状态和质量策略版本；
 - 带校验和的不可变 serving bundle；
 - Vue 真实数据页面、ECharts 图表、组合筛选、分页与 URL 状态；
@@ -327,6 +329,6 @@ Methodology
 后续实现：
 
 - taxonomy 词表完整治理；
-- DuckDB / Parquet 持久分析表与跨版本查询；
+- 跨版本预置查询与更多指标的 SQL 双算迁移；
 - 批量历史分析、历史 Evidence 1.0 快照迁移和二次语义校验；
 - 生产部署、报告和人工复核界面。

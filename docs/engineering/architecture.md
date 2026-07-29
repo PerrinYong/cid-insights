@@ -162,11 +162,14 @@ created
 
 ### 规范与分析层
 
-开发者、项目、观察、变化、Agent 分析、断言和证据。以 JSON 作为 Agent 边界，以 Parquet 作为规范分析数据集，DuckDB 负责构建和查询。
+开发者、项目、观察、变化、Agent 分析、断言和证据。以 JSON 作为 Agent 边界，每个
+数据版本生成 Canonical / Enriched Parquet 和可查询 DuckDB catalog。
 
 ### 派生层
 
-指标、趋势、报告草稿和质量结果。由 DuckDB SQL 和版本化领域逻辑产生。
+指标、趋势、报告草稿和质量结果。当前由版本化 Python 领域逻辑生成 Metrics
+Parquet，并由 DuckDB SQL 独立对账关键数量；具备等价回归证据后再逐项迁移计算，
+不同时维护两套未经验证的口径。
 
 ### 发布层
 

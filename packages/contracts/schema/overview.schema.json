@@ -103,8 +103,8 @@
           "type": "integer"
         },
         "share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Share",
           "type": "number"
         }
@@ -280,8 +280,8 @@
         "evidence_coverage": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
+              "maximum": 1,
+              "minimum": 0,
               "type": "number"
             },
             {
@@ -407,9 +407,6 @@
     "schema_version": {
       "const": "1.0",
       "default": "1.0",
-      "enum": [
-        "1.0"
-      ],
       "title": "Schema Version",
       "type": "string"
     },

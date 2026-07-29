@@ -124,19 +124,19 @@
           "type": "integer"
         },
         "support": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Support",
           "type": "number"
         },
         "confidence": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Confidence",
           "type": "number"
         },
         "lift": {
-          "minimum": 0.0,
+          "minimum": 0,
           "title": "Lift",
           "type": "number"
         },
@@ -180,8 +180,8 @@
           "type": "integer"
         },
         "share_of_x": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Share Of X",
           "type": "number"
         },
@@ -268,9 +268,6 @@
         },
         "insight_type": {
           "const": "share_change",
-          "enum": [
-            "share_change"
-          ],
           "title": "Insight Type",
           "type": "string"
         },
@@ -379,14 +376,14 @@
           "type": "integer"
         },
         "recent_share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Recent Share",
           "type": "number"
         },
         "previous_share": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Previous Share",
           "type": "number"
         },
@@ -395,8 +392,8 @@
           "type": "integer"
         },
         "share_change": {
-          "maximum": 1.0,
-          "minimum": -1.0,
+          "maximum": 1,
+          "minimum": -1,
           "title": "Share Change",
           "type": "number"
         }
@@ -426,8 +423,8 @@
           "type": "string"
         },
         "score": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Score",
           "type": "number"
         },
@@ -455,9 +452,6 @@
     "schema_version": {
       "const": "1.0",
       "default": "1.0",
-      "enum": [
-        "1.0"
-      ],
       "title": "Schema Version",
       "type": "string"
     },

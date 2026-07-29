@@ -5,6 +5,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cid_insights.analytical_snapshot import build_analytical_snapshot
 from cid_insights.contracts.files import analysis_bundle_sha256, load_analysis_bundle
 from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.link_health import LinkHealthSnapshot
@@ -166,6 +167,7 @@ def publish_daily_run(
     quality_policy_path: Path,
     link_health_baseline_path: Path | None = None,
     identity_review_baseline_path: Path | None = None,
+    analytical_root: Path | None = None,
 ) -> Path:
     """Promote one validated run and atomically advance all public pointers."""
     summary_path = run_directory / "publication-summary.json"
@@ -206,6 +208,12 @@ def publish_daily_run(
         link_health_snapshot_path=effective_link_health_path,
         identity_review_path=effective_identity_review_path,
     )
+    analytical_manifest_path = build_analytical_snapshot(
+        serving_manifest_path=serving_manifest_path,
+        output_root=(
+            analytical_root if analytical_root is not None else serving_root.parent / "analytical"
+        ),
+    )
     frontend_manifest_path = publish_frontend_bundle(
         serving_manifest_path=serving_manifest_path,
         public_data_root=public_data_root,
@@ -228,7 +236,7 @@ def publish_daily_run(
     run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
     run_state.transition(
         DailyPhase.PUBLICATION_READY,
-        "Checksummed serving and browser payloads were published atomically.",
+        "Checksummed analytical, serving, and browser payloads were published.",
     )
     run_state.transition(
         DailyPhase.COMPLETED,
@@ -241,6 +249,7 @@ def publish_daily_run(
         "published_at": datetime.now(timezone.utc).isoformat(),
         "promoted_analysis_count": promoted_analysis_count,
         "serving_manifest_path": serving_manifest_path.as_posix(),
+        "analytical_manifest_path": analytical_manifest_path.as_posix(),
         "frontend_manifest_path": frontend_manifest_path.as_posix(),
         "baseline_path": baseline_path.as_posix(),
         "link_health_baseline_path": (

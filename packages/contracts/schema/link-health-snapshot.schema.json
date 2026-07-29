@@ -116,16 +116,16 @@
           "type": "integer"
         },
         "check_coverage": {
-          "maximum": 1.0,
-          "minimum": 0.0,
+          "maximum": 1,
+          "minimum": 0,
           "title": "Check Coverage",
           "type": "number"
         },
         "reachable_share": {
           "anyOf": [
             {
-              "maximum": 1.0,
-              "minimum": 0.0,
+              "maximum": 1,
+              "minimum": 0,
               "type": "number"
             },
             {
@@ -259,9 +259,6 @@
     "schema_version": {
       "const": "1.0",
       "default": "1.0",
-      "enum": [
-        "1.0"
-      ],
       "title": "Schema Version",
       "type": "string"
     },

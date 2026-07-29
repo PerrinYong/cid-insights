@@ -1,0 +1,173 @@
+{
+  "$defs": {
+    "AnalyticalCatalogFile": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "byte_count": {
+          "minimum": 0,
+          "title": "Byte Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "byte_count"
+      ],
+      "title": "AnalyticalCatalogFile",
+      "type": "object"
+    },
+    "AnalyticalReconciliation": {
+      "additionalProperties": false,
+      "properties": {
+        "check_id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Check Id",
+          "type": "string"
+        },
+        "expected": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Expected"
+        },
+        "actual": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Actual"
+        },
+        "passed": {
+          "title": "Passed",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "check_id",
+        "expected",
+        "actual",
+        "passed"
+      ],
+      "title": "AnalyticalReconciliation",
+      "type": "object"
+    },
+    "AnalyticalRelation": {
+      "additionalProperties": false,
+      "properties": {
+        "layer": {
+          "enum": [
+            "canonical",
+            "enriched",
+            "metrics"
+          ],
+          "title": "Layer",
+          "type": "string"
+        },
+        "relation_name": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Relation Name",
+          "type": "string"
+        },
+        "parquet_path": {
+          "title": "Parquet Path",
+          "type": "string"
+        },
+        "row_count": {
+          "minimum": 0,
+          "title": "Row Count",
+          "type": "integer"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "byte_count": {
+          "minimum": 0,
+          "title": "Byte Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "layer",
+        "relation_name",
+        "parquet_path",
+        "row_count",
+        "sha256",
+        "byte_count"
+      ],
+      "title": "AnalyticalRelation",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "data_version": {
+      "title": "Data Version",
+      "type": "string"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "duckdb_version": {
+      "title": "Duckdb Version",
+      "type": "string"
+    },
+    "catalog": {
+      "$ref": "#/$defs/AnalyticalCatalogFile"
+    },
+    "relations": {
+      "items": {
+        "$ref": "#/$defs/AnalyticalRelation"
+      },
+      "minItems": 1,
+      "title": "Relations",
+      "type": "array"
+    },
+    "reconciliations": {
+      "items": {
+        "$ref": "#/$defs/AnalyticalReconciliation"
+      },
+      "minItems": 1,
+      "title": "Reconciliations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "data_version",
+    "generated_at",
+    "duckdb_version",
+    "catalog",
+    "relations",
+    "reconciliations"
+  ],
+  "title": "AnalyticalSnapshotManifest",
+  "type": "object"
+}

@@ -12,6 +12,7 @@ from cid_insights.contracts.analysis import (
     ProjectAnalysis,
     ResearchSourceSnapshotCollection,
 )
+from cid_insights.contracts.analytical import AnalyticalSnapshotManifest
 from cid_insights.contracts.identity import IdentityReviewReport, ProjectIdentityPolicy
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkHealthSnapshot
 from cid_insights.contracts.metrics import AnalyticsPayload
@@ -65,6 +66,7 @@ PUBLIC_SCHEMA_MODELS = {
     "analysis-health.schema.json": AnalysisHealthPayload,
     "data-health.schema.json": DataHealthPayload,
     "serving-manifest.schema.json": ServingManifest,
+    "analytical-snapshot-manifest.schema.json": AnalyticalSnapshotManifest,
 }
 
 

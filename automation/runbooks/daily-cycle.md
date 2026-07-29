@@ -8,7 +8,8 @@
 
 日常流程由两种执行者协作：
 
-- 确定性程序：准备任务、校验、合并、统计、生成 serving bundle；
+- 确定性程序：准备任务、校验、合并、统计、生成 DuckDB / Parquet 分析快照与
+  serving bundle；
 - Codex / ChatGPT 定时任务：研究任务清单中的新增或实质变化项目。
 
 Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、不计算全局指标、不发布网站。
@@ -20,7 +21,7 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 | 01:00 | prepare | 程序 | 保留最近成功来源版本 |
 | 01:15 | research | Codex / ChatGPT Scheduled | 单项目失败隔离 |
 | 02:00 | validate | 程序 | 失败项进入 review queue |
-| 02:15 | aggregate | 程序 | 不合并未通过产物 |
+| 02:15 | aggregate | 程序 | 聚合、持久化并 SQL 对账，不合并未通过产物 |
 | 02:30 | publication-ready | 程序 | 不影响当前公开版本 |
 | 工作日白天 | review | 人工 | 只处理异常和重点案例 |
 
@@ -102,8 +103,10 @@ rejected 或 pending。一个任务失败不会阻断其他已完成任务。
 处于 `partial` 的运行可以在下次任务中继续处理；累计完成数量不会因重试被清零。
 复核人员修改 review queue 中的输出后，必须执行 `resume-review` 并记录理由；任务会
 返回 pending，再经过完整确定性校验。该命令不会提供绕过 taxonomy 或证据门禁的批准。
-`publish-run` 晋级 approved 产物，构建不可变 serving，发布浏览器所需数据，并在
-所有发布步骤成功后原子推进 `data/current/source-snapshot.json`。重复执行已完成
+`publish-run` 晋级 approved 产物，构建不可变 serving 与
+`data/analytical/{data_version}` DuckDB / Parquet 快照，完成 SQL 对账后发布浏览器
+所需数据，并在所有发布步骤成功后原子推进 `data/current/source-snapshot.json`。
+分析快照失败时运行保持 `aggregating`，浏览器指针和各项基线均不推进。重复执行已完成
 的运行会返回同一发布摘要。存在本次链接健康快照时同时推进
 `data/current/link-health.json`，日常身份审计同时推进
 `data/current/identity-review.json`；没有新快照的历史回填只会复用与来源 revision、
@@ -137,7 +140,8 @@ data/runs/{run_id}/
 ```
 
 运行数据默认不进入 Git。`publish-run` 将通过审核的项目分析以不可变版本晋级到
-`data/analysis-artifacts/`；同一 analysis ID 内容冲突时拒绝覆盖。
+`data/analysis-artifacts/`；同一 analysis ID 内容冲突时拒绝覆盖。可重建分析快照
+位于 `data/analytical/`，每个版本同时包含 catalog、Parquet 和校验 manifest。
 
 新建 Analysis Job 使用契约 1.1 和 Prompt 2.1，并要求 Evidence 1.1 来源快照。
 Agent 输出中的 `source-snapshots.json` 与其引用的有界 UTF-8 文本会参与 Bundle

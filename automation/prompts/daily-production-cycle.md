@@ -105,7 +105,8 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
 ## 5. Git 边界与报告
 
 - 不修改源码、taxonomy、质量策略、Prompt 或历史分析来“让本次任务通过”。
-- 不提交 `data/runs`、`data/current`、`data/serving`、缓存、依赖或构建产物。
+- 不提交 `data/runs`、`data/current`、`data/serving`、`data/analytical`、缓存、
+  依赖或构建产物。
 - 若发布产生了新的正式 Analysis Artifact 或前端 serving 数据，提交这些确定性产物并推送
   当前分支；若没有已跟踪变化，不创建空提交。
 - 提交信息使用：`data: publish CID Insights daily update YYYY-MM-DD`。

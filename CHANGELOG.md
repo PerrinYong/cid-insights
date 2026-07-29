@@ -6,6 +6,10 @@
 
 ### Framework
 
+- 建立 Analytical Snapshot 1.0：每个 serving 数据版本生成 15 张 Canonical /
+  Enriched / Metrics Parquet、可直接查询的 DuckDB catalog、逐文件 SHA-256 和原子
+  current 指针；10 项 SQL 对账失败会阻断浏览器发布与来源基线推进。真实
+  `data-21816ab36c4cc96da187` 快照共 12,128 行并通过重复构建验证。
 - 完成诗经阅读、Voor AI、TomlJump、diffMaster 与 CodeScope 的 Evidence 1.1
   有界研究和 taxonomy 人工治理复核，使正式分析达到 52 个、248 条有证据声明和
   169 条 Evidence；当前 11 个 Evidence 1.1 资产均保存可复现的来源快照，公开版本

@@ -93,9 +93,11 @@ Pydantic 是分析契约单一代码来源：
 DuckDB 可直接、高效读取 Parquet：
 [DuckDB Parquet Overview](https://duckdb.org/docs/stable/data/parquet/overview)。
 
-当前数据规模下，已先用纯 Python 实现版本化、确定性的交叉矩阵、关联规则、相似度
-和洞察候选，以减少框架期依赖并便于契约测试。DuckDB / Parquet 在需要持久分析表、
-跨版本历史查询或 SQL 级复算时接入，不改变现有 Analytics Payload 契约。
+当前数据规模下，版本化、确定性的交叉矩阵、关联规则、相似度和洞察候选仍由经过
+契约测试的 Python 领域逻辑生成。发布流程已将 Canonical、Enriched 和 Metrics
+规范化为 15 张 DuckDB / Parquet 关系表，并从 SQL 独立对账项目、开发者、分析、
+声明、证据、矩阵和报告数量，不改变现有 Analytics Payload 契约。跨版本预置查询及
+更多指标的 SQL 等价迁移将在具有双算回归证据后逐项进行。
 
 ## 4. Agent 研究
 
@@ -163,7 +165,7 @@ Vite 生成静态 HTML、CSS、JavaScript 和数据资源。发布失败不替�
 - Pyright（后续接入）；
 - Pytest；
 - Pydantic contract tests；
-- DuckDB SQL reconciliation（后续接入）。
+- DuckDB SQL reconciliation：项目、开发者、分析、声明、证据、矩阵与报告发布门槛。
 
 ### Web
 

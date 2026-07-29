@@ -26,8 +26,8 @@
     },
     "timeout_seconds": {
       "default": 8,
-      "exclusiveMinimum": 0.0,
-      "maximum": 30.0,
+      "exclusiveMinimum": 0,
+      "maximum": 30,
       "title": "Timeout Seconds",
       "type": "number"
     },
@@ -40,8 +40,8 @@
     },
     "retry_backoff_seconds": {
       "default": 0.2,
-      "maximum": 5.0,
-      "minimum": 0.0,
+      "maximum": 5,
+      "minimum": 0,
       "title": "Retry Backoff Seconds",
       "type": "number"
     },

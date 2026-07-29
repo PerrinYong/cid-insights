@@ -613,8 +613,7 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
     evidence_counts = [record.evidence_count for record in run_records]
     usage_covered_count = sum(record.usage_status != "unavailable" for record in run_records)
     reviewed_count = sum(
-        record.review_status
-        in {"reviewed_corrected", "reviewed_unchanged", "reviewed_unknown"}
+        record.review_status in {"reviewed_corrected", "reviewed_unchanged", "reviewed_unknown"}
         for record in run_records
     )
     comparable_review_count = sum(
@@ -919,6 +918,13 @@ def _validate_serving_manifest(
             raise ValueError(f"serving file checksum mismatch: {file_path}")
 
 
+def validate_serving_bundle(manifest_path: Path) -> ServingManifest:
+    """Load a serving manifest only after every declared file is verified."""
+    manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+    _validate_serving_manifest(manifest_path.parent, manifest)
+    return manifest
+
+
 def _write_current_version(
     *,
     serving_root: Path,
@@ -943,10 +949,7 @@ def publish_frontend_bundle(
 ) -> Path:
     """Publish only browser-facing payloads from a verified serving bundle."""
     serving_directory = serving_manifest_path.parent
-    manifest = ServingManifest.model_validate_json(
-        serving_manifest_path.read_text(encoding="utf-8")
-    )
-    _validate_serving_manifest(serving_directory, manifest)
+    manifest = validate_serving_bundle(serving_manifest_path)
     project_index = ProjectIndexPayload.model_validate_json(
         (serving_directory / "projects.json").read_text(encoding="utf-8")
     )

@@ -142,9 +142,6 @@
     "required_schema": {
       "const": "project-analysis-2.0",
       "default": "project-analysis-2.0",
-      "enum": [
-        "project-analysis-2.0"
-      ],
       "title": "Required Schema",
       "type": "string"
     },

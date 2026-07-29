@@ -2,6 +2,7 @@ import json
 import shutil
 from pathlib import Path
 
+import cid_insights.workflows.publication as publication_module
 import pytest
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.identity import IdentityReviewReport, IdentityReviewSummary
@@ -136,6 +137,7 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
 
     analysis_root = tmp_path / "analysis-artifacts"
     serving_root = tmp_path / "serving"
+    analytical_root = tmp_path / "analytical"
     public_data_root = tmp_path / "public-data"
     baseline_path = tmp_path / "current/source-snapshot.json"
     link_health_baseline_path = tmp_path / "current/link-health.json"
@@ -143,6 +145,7 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         run_directory=run_directory,
         analysis_root=analysis_root,
         serving_root=serving_root,
+        analytical_root=analytical_root,
         public_data_root=public_data_root,
         baseline_path=baseline_path,
         link_health_baseline_path=link_health_baseline_path,
@@ -183,11 +186,18 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         == link_health_snapshot.snapshot_id
     )
     assert (public_data_root / "current.json").is_file()
+    assert (analytical_root / "current.json").is_file()
+    publication_summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    analytical_current = json.loads((analytical_root / "current.json").read_text(encoding="utf-8"))
+    assert Path(publication_summary["analytical_manifest_path"]) == (
+        analytical_root / analytical_current["manifest_path"]
+    )
 
     repeated_summary_path = publish_daily_run(
         run_directory=run_directory,
         analysis_root=analysis_root,
         serving_root=serving_root,
+        analytical_root=analytical_root,
         public_data_root=public_data_root,
         baseline_path=baseline_path,
         link_health_baseline_path=link_health_baseline_path,
@@ -214,6 +224,61 @@ def test_publish_run_does_not_advance_an_incomplete_run(tmp_path: Path) -> None:
         )
 
     assert not (tmp_path / "current/source-snapshot.json").exists()
+
+
+def test_publish_run_does_not_advance_when_analytical_snapshot_fails(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    run_directory = tmp_path / "runs" / "analytical-failure"
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=0,
+        records=[],
+    )
+    _write_json(
+        run_directory / "parsed/source-snapshot.json",
+        parsed_snapshot.model_dump(mode="json"),
+    )
+    _write_json(
+        run_directory / "run-state.json",
+        DailyRunState(
+            run_id="analytical-failure",
+            phase=DailyPhase.AGGREGATING,
+        ).model_dump(mode="json"),
+    )
+
+    def fail_analytical_snapshot(**_arguments):
+        raise ValueError("forced analytical reconciliation failure")
+
+    monkeypatch.setattr(
+        publication_module,
+        "build_analytical_snapshot",
+        fail_analytical_snapshot,
+    )
+    baseline_path = tmp_path / "current/source-snapshot.json"
+    public_data_root = tmp_path / "public-data"
+
+    with pytest.raises(ValueError, match="forced analytical reconciliation"):
+        publish_daily_run(
+            run_directory=run_directory,
+            analysis_root=tmp_path / "analysis-artifacts",
+            serving_root=tmp_path / "serving",
+            analytical_root=tmp_path / "analytical",
+            public_data_root=public_data_root,
+            baseline_path=baseline_path,
+            taxonomy_version="2026.1",
+            quality_policy_path=Path("config/quality/defaults.json"),
+        )
+
+    persisted_state = DailyRunState.model_validate_json(
+        (run_directory / "run-state.json").read_text(encoding="utf-8")
+    )
+    assert persisted_state.phase is DailyPhase.AGGREGATING
+    assert not baseline_path.exists()
+    assert not (public_data_root / "current.json").exists()
 
 
 def test_publish_run_reuses_compatible_link_health_baseline(

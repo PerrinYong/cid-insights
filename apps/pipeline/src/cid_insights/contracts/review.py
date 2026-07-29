@@ -121,16 +121,13 @@ class HumanReviewResolution(ContractModel):
             and self.initial_disposition is ReviewDisposition.APPROVED
         ):
             raise ValueError(
-                "requeue_after_review requires an initial review_required or rejected "
-                "disposition"
+                "requeue_after_review requires an initial review_required or rejected disposition"
             )
         if (
             self.resolution == "metadata_correction"
             and self.initial_disposition is not ReviewDisposition.APPROVED
         ):
-            raise ValueError(
-                "metadata_correction requires an initial approved disposition"
-            )
+            raise ValueError("metadata_correction requires an initial approved disposition")
         return self
 
 
