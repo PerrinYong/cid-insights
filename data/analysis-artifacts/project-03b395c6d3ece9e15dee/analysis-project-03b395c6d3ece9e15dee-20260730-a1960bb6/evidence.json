@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-03b395c6d3ece9e15dee",
+  "evidence": [
+    {
+      "evidence_id": "ev-whatsapp-formatter-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1028",
+      "source_snapshot_id": "source-whatsapp-formatter-upstream",
+      "accessed_at": "2026-07-29T16:26:10Z",
+      "supports": [
+        "identity",
+        "claims.claim-whatsapp-formats"
+      ],
+      "excerpt": "WhatsApp 聊天记录格式化为 Markdown/HTML/CSV/JSON",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-whatsapp-formatter-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/xueboyang1985/whatsapp-chat-formatter",
+      "source_snapshot_id": "source-whatsapp-formatter-readme",
+      "accessed_at": "2026-07-29T16:28:10Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "business_and_technology",
+        "claims.claim-whatsapp-formats",
+        "claims.claim-whatsapp-client-side",
+        "claims.claim-whatsapp-open-repo",
+        "claims.claim-whatsapp-architecture-pattern"
+      ],
+      "excerpt": "WhatsApp Chat Formatter exports chats to Markdown, HTML, TXT, CSV, or JSON. It is 100% browser-based with no upload.",
+      "strength": "explicit"
+    }
+  ]
+}

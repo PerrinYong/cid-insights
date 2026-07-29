@@ -29,6 +29,7 @@ class TrendGuardrails(ContractModel):
     default_recent_window_days: int = Field(ge=1)
     default_comparison_window_days: int = Field(ge=1)
     minimum_analysis_coverage_per_period: float = Field(default=0.1, ge=0, le=1)
+    balance_segment_days: int = Field(default=30, ge=1)
 
 
 class PublicationGuardrails(ContractModel):

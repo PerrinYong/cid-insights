@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-09f52b92a2327c6a9150",
+  "snapshots": [
+    {
+      "snapshot_id": "source-gliss-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1810",
+      "captured_at": "2026-07-29T16:25:10Z",
+      "content_path": "source-snapshots/source-gliss-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "7434a7d4a7e19e39058a75ff84f28098f9c6252ea72631082702cf221f40f005",
+      "byte_count": 327,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-gliss-homepage",
+      "source_url": "https://www.gliss.pro/",
+      "captured_at": "2026-07-29T16:26:10Z",
+      "content_path": "source-snapshots/source-gliss-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "3459f36de10666ccbdbafc5c091c843c7404b9cc93e2a93f7c1cde425553eb8b",
+      "byte_count": 713,
+      "truncated": true
+    }
+  ]
+}

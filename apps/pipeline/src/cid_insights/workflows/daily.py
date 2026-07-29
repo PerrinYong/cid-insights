@@ -2,11 +2,9 @@ from __future__ import annotations
 
 import json
 import tempfile
-from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Literal
 
 from pydantic import Field
 
@@ -32,9 +30,15 @@ from cid_insights.link_health import (
     load_link_health_snapshot,
     probe_project_url,
 )
+from cid_insights.quality import load_quality_policy
 from cid_insights.source_markdown import parse_upstream_snapshot
 from cid_insights.source_records import representative_source_record
 from cid_insights.upstream import capture_upstream_snapshot, load_source_manifest
+from cid_insights.workflows.backfill_selection import (
+    BackfillCandidate,
+    BackfillSelectionStrategy,
+    select_backfill_candidates,
+)
 from cid_insights.workflows.coverage import (
     active_queued_project_ids,
     current_analysis_project_ids,
@@ -109,13 +113,13 @@ class DailyRunState(ContractModel):
 
 
 class BackfillRunSummary(ContractModel):
-    schema_version: str = "1.1"
+    schema_version: str = "1.2"
     run_id: str
     source_snapshot_id: str
     source_revision: str
     collected_from: date | None = None
     collected_through: date | None = None
-    selection_strategy: Literal["recent_first", "stable_sample"]
+    selection_strategy: BackfillSelectionStrategy
     requested_limit: int = Field(ge=1)
     candidate_project_count: int = Field(ge=0)
     selected_project_count: int = Field(ge=0)
@@ -137,13 +141,6 @@ class ManualReviewRunSummary(ContractModel):
     selected_project_count: int = Field(ge=1)
     analysis_job_count: int = Field(ge=1)
     parsed_snapshot_path: str
-
-
-@dataclass(frozen=True)
-class _BackfillCandidate:
-    record: SourceRecord
-    first_collected_on: date | None
-
 
 def create_daily_run_workspace(runs_root: Path, run_id: str) -> Path:
     run_directory = runs_root / run_id
@@ -261,9 +258,9 @@ def bootstrap_source_baseline(
     return baseline_path
 
 
-def _backfill_candidate(records: list[SourceRecord]) -> _BackfillCandidate:
+def _backfill_candidate(records: list[SourceRecord]) -> BackfillCandidate:
     collected_dates = [record.collected_on for record in records if record.collected_on is not None]
-    return _BackfillCandidate(
+    return BackfillCandidate(
         record=representative_source_record(records),
         first_collected_on=min(collected_dates, default=None),
     )
@@ -280,12 +277,12 @@ def prepare_backfill_run(
     limit: int,
     collected_from: date | None = None,
     collected_through: date | None = None,
-    selection_strategy: Literal["recent_first", "stable_sample"] = "recent_first",
+    selection_strategy: BackfillSelectionStrategy = "recent_first",
 ) -> Path:
     """Create a bounded queue for unanalyzed projects, optionally within a date window."""
     if limit < 1:
         raise ValueError("backfill limit must be at least 1")
-    if selection_strategy not in {"recent_first", "stable_sample"}:
+    if selection_strategy not in {"recent_first", "stable_sample", "trend_balanced"}:
         raise ValueError(f"unsupported backfill selection strategy: {selection_strategy}")
     if (
         collected_from is not None
@@ -323,10 +320,14 @@ def prepare_backfill_run(
     records_by_project: dict[str, list[SourceRecord]] = {}
     for record in baseline.records:
         records_by_project.setdefault(record.project_id, []).append(record)
-    candidates = [
+    all_projects = [
         _backfill_candidate(project_records)
-        for project_id, project_records in records_by_project.items()
-        if project_id not in analyzed_project_ids
+        for project_records in records_by_project.values()
+    ]
+    candidates = [
+        candidate
+        for candidate in all_projects
+        if candidate.record.project_id not in analyzed_project_ids
     ]
     window_candidates = [
         candidate
@@ -341,40 +342,15 @@ def prepare_backfill_run(
         for candidate in window_candidates
         if candidate.record.project_id not in queued_project_ids
     ]
-    if selection_strategy == "recent_first":
-        eligible_candidates.sort(
-            key=lambda candidate: (
-                candidate.first_collected_on or date.min,
-                candidate.record.project_id,
-            ),
-            reverse=True,
-        )
-        selected_candidates = eligible_candidates[:limit]
-    else:
-        stable_candidates = sorted(
-            eligible_candidates,
-            key=lambda candidate: candidate.record.project_id,
-        )
-        selected_candidates = []
-        selected_project_ids: set[str] = set()
-        selected_developer_ids: set[str] = set()
-        for candidate in stable_candidates:
-            record = candidate.record
-            developer_key = record.developer_id or f"unknown:{record.project_id}"
-            if developer_key in selected_developer_ids:
-                continue
-            selected_candidates.append(candidate)
-            selected_project_ids.add(record.project_id)
-            selected_developer_ids.add(developer_key)
-            if len(selected_candidates) == limit:
-                break
-        if len(selected_candidates) < limit:
-            selected_candidates.extend(
-                candidate
-                for candidate in stable_candidates
-                if candidate.record.project_id not in selected_project_ids
-            )
-            selected_candidates = selected_candidates[:limit]
+    selected_candidates = select_backfill_candidates(
+        eligible_candidates=eligible_candidates,
+        all_projects=all_projects,
+        analyzed_project_ids=analyzed_project_ids,
+        queued_project_ids=queued_project_ids,
+        selection_strategy=selection_strategy,
+        guardrails=load_quality_policy(quality_policy_path).trend_guardrails,
+        limit=limit,
+    )
     selected_records = [candidate.record for candidate in selected_candidates]
     jobs = [
         create_analysis_job_for_record(

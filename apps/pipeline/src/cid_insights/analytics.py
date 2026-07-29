@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 from collections import Counter, defaultdict
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import date
 
 from cid_insights.contracts.metrics import (
     AnalyticsGuardrails,
@@ -15,10 +15,12 @@ from cid_insights.contracts.metrics import (
     InsightCandidate,
     InsightPeriodMetrics,
     SimilarProject,
+    TrendCoverageSegment,
     TrendWindowCoverage,
 )
 from cid_insights.contracts.review import TrendGuardrails
 from cid_insights.contracts.serving import CanonicalDataset, CanonicalProject
+from cid_insights.trend_windows import build_trend_periods
 
 DimensionValues = Callable[[CanonicalProject], set[str]]
 
@@ -325,24 +327,62 @@ def _trend_window_coverage(
     ]
     if not collection_dates:
         return []
-    recent_end = max(collection_dates)
-    recent_start = recent_end - timedelta(days=guardrails.default_recent_window_days - 1)
-    comparison_end = recent_start - timedelta(days=1)
-    comparison_start = comparison_end - timedelta(
-        days=guardrails.default_comparison_window_days - 1
+    window_periods, segment_periods = build_trend_periods(
+        latest_collection_date=max(collection_dates),
+        guardrails=guardrails,
     )
     minimum_project_count = guardrails.minimum_projects_per_cell * 2
     windows: list[TrendWindowCoverage] = []
-    for window, start, end in (
-        ("recent", recent_start, recent_end),
-        ("comparison", comparison_start, comparison_end),
-    ):
+    for period in window_periods:
+        window = period.window
+        start = period.start
+        end = period.end
         total_count = len(_period_projects(dataset.projects, start=start, end=end))
         analyzed_count = len(_period_projects(analyzed_projects, start=start, end=end))
         analysis_coverage = analyzed_count / total_count if total_count else 0
         minimum_project_count_met = analyzed_count >= minimum_project_count
         minimum_analysis_coverage_met = (
             analysis_coverage >= guardrails.minimum_analysis_coverage_per_period
+        )
+        segments = []
+        for segment_period in (
+            segment for segment in segment_periods if segment.window == window
+        ):
+            segment_total_count = len(
+                _period_projects(
+                    dataset.projects,
+                    start=segment_period.start,
+                    end=segment_period.end,
+                )
+            )
+            segment_analyzed_count = len(
+                _period_projects(
+                    analyzed_projects,
+                    start=segment_period.start,
+                    end=segment_period.end,
+                )
+            )
+            segment_coverage = (
+                segment_analyzed_count / segment_total_count
+                if segment_total_count
+                else 0
+            )
+            segments.append(
+                TrendCoverageSegment(
+                    start=segment_period.start,
+                    end=segment_period.end,
+                    total_project_count=segment_total_count,
+                    analyzed_project_count=segment_analyzed_count,
+                    analysis_coverage=segment_coverage,
+                    minimum_analysis_coverage_met=(
+                        segment_total_count == 0
+                        or segment_coverage
+                        >= guardrails.minimum_analysis_coverage_per_period
+                    ),
+                )
+            )
+        temporal_balance_met = all(
+            segment.minimum_analysis_coverage_met for segment in segments
         )
         windows.append(
             TrendWindowCoverage(
@@ -354,8 +394,12 @@ def _trend_window_coverage(
                 analysis_coverage=analysis_coverage,
                 minimum_project_count_met=minimum_project_count_met,
                 minimum_analysis_coverage_met=minimum_analysis_coverage_met,
+                temporal_balance_met=temporal_balance_met,
+                segments=segments,
                 eligible_for_comparison=(
-                    minimum_project_count_met and minimum_analysis_coverage_met
+                    minimum_project_count_met
+                    and minimum_analysis_coverage_met
+                    and temporal_balance_met
                 ),
             )
         )
@@ -530,6 +574,7 @@ def build_analytics_payload(
             comparison_window_days=guardrails.default_comparison_window_days,
             minimum_projects_per_period=guardrails.minimum_projects_per_cell * 2,
             minimum_analysis_coverage_per_period=(guardrails.minimum_analysis_coverage_per_period),
+            balance_segment_days=guardrails.balance_segment_days,
         ),
         trend_windows=trend_windows,
         matrices=matrices,

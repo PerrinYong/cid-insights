@@ -146,7 +146,8 @@ Agent Run 的实际起止时间计算中位耗时和日研究时间，不根据�
 失败、重分析、停机或并行执行，因此只用于 Owner 调整额度，不是完成日期承诺。
 `prepare-backfill` 只从仍缺少合格且输入新鲜的正式 Insight、且未被活动运行排队的项目中
 选择；Scheduled task 的循环研究额度以日程配置为唯一来源，日常新增优先，剩余额度才使用
-`stable_sample` 回填历史。
+日程指定的 `trend_balanced` 补齐历史：先轮转覆盖两个趋势窗口内欠覆盖的 30 天分段，
+达到时间平衡门槛后再自动退回全局稳定抽样。
 `prepare-run` 固定上游 revision、保存原始文件、解析来源记录、生成身份候选审计、
 应用 active 身份决策、输出质量问题与变化事件，并创建幂等 Analysis Job。身份决策
 来自 `config/identity/project-decisions.json`；`merge` 合并 canonical 身份但保留原始

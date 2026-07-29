@@ -24,7 +24,7 @@
   "automatic_backfill": {
     "enabled": true,
     "run_id_prefix": "backfill",
-    "selection_strategy": "stable_sample",
+    "selection_strategy": "trend_balanced",
     "uses_remaining_research_budget": true
   },
   "cadence": [

@@ -6,6 +6,15 @@
 
 ### Framework
 
+- 完成首个 `trend_balanced` 正式维护批次 `backfill-2026-07-30-01`：使用 Codex /
+  `gpt-5.6-sol`、Prompt 2.2 和 Evidence 1.1，在六个 30 天趋势分段中选择 8 个不同
+  开发者项目并全部通过自动校验；正式覆盖增至 87 / 2,725（3.2%），数据版本更新为
+  `data-bf1515e95eaa73ffec5b`。双期时间分布仍未达标，因此程序继续抑制变化候选。
+- 历史 Insight 回填由全局 `stable_sample` 收敛为 `trend_balanced`：程序在近期与对照期
+  的 30 天分段之间轮转补齐欠覆盖样本，同时保留稳定项目顺序和开发者多样性，分段达到
+  门槛后再自动回到全局稳定抽样。Analytics 契约公开各分段覆盖诊断，趋势页公开时间
+  分布门槛状态；只有双期项目数、整体覆盖率和时间分布全部达标时才允许生成变化候选，
+  避免 7 月样本集中掩盖 5—6 月及对照期空白。
 - 完成 8 项目容量试验与维护批次 `backfill-2026-07-29-07`：使用 Codex /
   `gpt-5.6-sol`、Prompt 2.1 和 Evidence 1.1 发布 Chinese Name Generator、
   极简翻页时钟、拼豆图纸生成器、JetBrains Maple Mono、Gmeek、记忆碎片、简具 QQ

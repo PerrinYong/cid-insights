@@ -419,6 +419,15 @@ export interface TrendWindowCoverage {
   analysis_coverage: number
   minimum_project_count_met: boolean
   minimum_analysis_coverage_met: boolean
+  temporal_balance_met: boolean
+  segments: Array<{
+    start: string
+    end: string
+    total_project_count: number
+    analyzed_project_count: number
+    analysis_coverage: number
+    minimum_analysis_coverage_met: boolean
+  }>
   eligible_for_comparison: boolean
 }
 
@@ -432,6 +441,7 @@ export interface AnalyticsPayload {
     comparison_window_days: number
     minimum_projects_per_period: number
     minimum_analysis_coverage_per_period: number
+    balance_segment_days: number
   }
   trend_windows: TrendWindowCoverage[]
   matrices: CrossTabulation[]

@@ -1,0 +1,223 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-06093a2d297b86bc2d5f-20260730-a1960bb6",
+  "project_id": "project-06093a2d297b86bc2d5f",
+  "analyzed_at": "2026-07-29T16:32:00Z",
+  "identity": {
+    "project_name": "Stock Scope",
+    "developer_name": "fishisnow",
+    "primary_url": "https://invest.fishisnow.xyz/",
+    "repository_url": "https://github.com/fishisnow/stock-scope"
+  },
+  "editorial": {
+    "one_sentence": "面向自行研究股票的投资者，通过行情采集、市场宽度、机会发现、AI 分析、交易记录与定时简报集中完成市场观察和复盘。",
+    "short_summary": "Stock Scope 是一个开源全栈股票研究与市场跟踪项目，官方 README 将行情采集、AI 分析、市场宽度、投资机会、交易记录和定时简报组合在同一系统，并支持中英文、本地开发与 Docker 部署。它提供研究工作台而非经过验证的投资建议；数据时效、模型结论和收益相关输出都需要用户独立核验。",
+    "why_it_matters": "它展示了垂直数据产品如何把采集、分析、记录和简报组成闭环，而不是只做一次问答。对独立开发者而言，真正的产品资产在持续数据管线、可复盘记录和部署能力，而不只是接入一个金融问答模型。",
+    "key_takeaways": [
+      "金融研究工具应把市场全貌、个股分析和个人复盘分成清晰层次",
+      "定时采集与简报让一次性查询变成持续工作流",
+      "AI 输出必须附数据时间、来源和非投资建议边界"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "自行进行股票研究的个人投资者",
+      "需要市场宽度与机会筛选的研究者",
+      "希望部署自有研究工作台的开发者"
+    ],
+    "usage_contexts": [
+      "查看市场宽度和行业统计",
+      "发现并研究股票机会",
+      "导入交易记录并复盘收益",
+      "接收定时市场简报",
+      "在本地或服务器部署研究系统"
+    ],
+    "jobs_to_be_done": [
+      "把分散的市场数据、分析、交易记录和每日观察集中到一个可持续运行的研究工作台"
+    ],
+    "pain_points": [
+      "行情、市场宽度、个股研究和交易记录分散",
+      "每日重复采集和整理市场信息耗时",
+      "AI 分析若脱离数据时间和来源容易产生误导"
+    ],
+    "existing_alternatives": [
+      "券商行情与研究终端",
+      "电子表格加多个财经网站",
+      "通用 AI 金融问答工具"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web",
+      "Docker"
+    ],
+    "core_capabilities": [
+      "行情采集",
+      "AI 股票分析与机会发现",
+      "市场宽度和行业统计",
+      "交易记录与收益汇总",
+      "定时市场简报",
+      "中英文界面"
+    ],
+    "workflow": [
+      "配置行情、数据库和模型服务",
+      "定时采集市场数据",
+      "浏览市场宽度与机会列表",
+      "进入个股分析或 AI 研究",
+      "导入交易记录并查看收益",
+      "生成定时市场简报"
+    ],
+    "ai_role": "assistive",
+    "delivery_mode": [
+      "self_hosted"
+    ],
+    "privacy_characteristics": [
+      "可自行部署，但实际数据流向取决于所配置的行情、数据库与模型服务"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "把市场宽度、AI 分析、交易记录和定时简报放在同一系统",
+      "开源提供前后端、定时任务和 Docker 部署脚本",
+      "支持本地前后端分离与单容器生产模式",
+      "支持中英文路由"
+    ],
+    "tradeoffs": [
+      "一体化减少工具切换，但部署和密钥配置门槛高于普通 SaaS",
+      "可自托管提高控制力，仍依赖外部行情、数据库和模型服务",
+      "AI 能提高研究效率，但不能替代数据核验和投资判断"
+    ],
+    "limitations": [
+      "本次研究无法访问部署中的主站，产品行为主要由官方 README 证明",
+      "未验证行情覆盖、延迟、完整性和复权口径",
+      "AI 分析可能出错，不构成投资建议",
+      "部署需要配置多项第三方服务和密钥",
+      "未评估交易记录与财务数据的安全实现"
+    ],
+    "comparable_projects": [
+      "个人股票研究工作台",
+      "市场宽度仪表盘",
+      "AI 股票分析工具",
+      "自托管投资记录系统"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "open_source",
+      "self_hosted"
+    ],
+    "technology_facts": [
+      {
+        "name": "Next.js",
+        "category": "frontend_framework",
+        "evidence_ids": [
+          "ev-stock-scope-readme"
+        ]
+      },
+      {
+        "name": "TypeScript",
+        "category": "language",
+        "evidence_ids": [
+          "ev-stock-scope-readme"
+        ]
+      },
+      {
+        "name": "Python and Flask",
+        "category": "backend",
+        "evidence_ids": [
+          "ev-stock-scope-readme"
+        ]
+      },
+      {
+        "name": "Docker",
+        "category": "deployment",
+        "evidence_ids": [
+          "ev-stock-scope-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "life_services",
+    "secondary_domains": [
+      "ai_tools",
+      "productivity"
+    ],
+    "primary_jtbd": "analyze_data",
+    "capability_tags": [
+      "aggregation",
+      "analysis",
+      "visualization",
+      "monitoring",
+      "automation"
+    ],
+    "user_tags": [
+      "general_users",
+      "developers"
+    ],
+    "technology_tags": [
+      "typescript",
+      "python",
+      "react",
+      "nextjs",
+      "docker"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-stock-scope-capabilities",
+      "kind": "source_fact",
+      "statement": "官方 README 列出 AI 股票分析、市场宽度、交易记录、行情采集和定时简报能力。",
+      "evidence_ids": [
+        "ev-stock-scope-readme",
+        "ev-stock-scope-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-stock-scope-stack",
+      "kind": "code_fact",
+      "statement": "官方 README 记录前端使用 Next.js、React 和 TypeScript，后端使用 Python 与 Flask。",
+      "evidence_ids": [
+        "ev-stock-scope-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-stock-scope-deployment",
+      "kind": "code_fact",
+      "statement": "项目支持本地前后端分离开发，以及由 Flask 托管静态前端和 API 的 Docker 单容器部署。",
+      "evidence_ids": [
+        "ev-stock-scope-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-stock-scope-research-loop",
+      "kind": "editorial_interpretation",
+      "statement": "把持续采集、市场观察、个股分析和交易复盘放在同一系统，可形成比一次问答更完整的研究闭环。",
+      "evidence_ids": [
+        "ev-stock-scope-readme"
+      ],
+      "confidence": 0.95
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.93,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "生产站当前可用状态",
+      "行情覆盖、延迟与复权口径",
+      "AI 分析评估方法",
+      "交易与财务数据安全审计"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

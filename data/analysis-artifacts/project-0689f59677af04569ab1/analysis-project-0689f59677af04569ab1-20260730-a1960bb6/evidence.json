@@ -1,0 +1,39 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-0689f59677af04569ab1",
+  "evidence": [
+    {
+      "evidence_id": "ev-movart-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1565",
+      "source_snapshot_id": "source-movart-upstream",
+      "accessed_at": "2026-07-29T16:25:20Z",
+      "supports": [
+        "identity",
+        "claims.claim-movart-aggregation-pattern"
+      ],
+      "excerpt": "AI 驱动的视频生成与动态艺术创作平台。支持将静态图片、文本提示转化为高质量动态视频。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-movart-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://movart.ai/",
+      "source_snapshot_id": "source-movart-homepage",
+      "accessed_at": "2026-07-29T16:26:20Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "claims.claim-movart-multimodel",
+        "claims.claim-movart-workflow",
+        "claims.claim-movart-iteration",
+        "claims.claim-movart-aggregation-pattern"
+      ],
+      "excerpt": "1. Prompt or Upload: Type what you imagine or drop a reference image. 2. Pick Your Model: Choose a model for the prompt. 3. Download Your Video: Download, share, or refine with another prompt.",
+      "strength": "explicit"
+    }
+  ]
+}

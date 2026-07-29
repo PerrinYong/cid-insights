@@ -15,6 +15,16 @@ class AnalyticsGuardrails(ContractModel):
     comparison_window_days: int = Field(ge=1)
     minimum_projects_per_period: int = Field(ge=1)
     minimum_analysis_coverage_per_period: float = Field(ge=0, le=1)
+    balance_segment_days: int = Field(ge=1)
+
+
+class TrendCoverageSegment(ContractModel):
+    start: date
+    end: date
+    total_project_count: int = Field(ge=0)
+    analyzed_project_count: int = Field(ge=0)
+    analysis_coverage: float = Field(ge=0, le=1)
+    minimum_analysis_coverage_met: bool
 
 
 class TrendWindowCoverage(ContractModel):
@@ -26,6 +36,8 @@ class TrendWindowCoverage(ContractModel):
     analysis_coverage: float = Field(ge=0, le=1)
     minimum_project_count_met: bool
     minimum_analysis_coverage_met: bool
+    temporal_balance_met: bool
+    segments: list[TrendCoverageSegment] = Field(min_length=1)
     eligible_for_comparison: bool
 
 

@@ -833,6 +833,21 @@ test('trend candidates compare both windows and link to representative projects'
   await page.goto('/trends')
 
   await expect(page).toHaveTitle('项目收录趋势 · CID Insights')
+  const trendWindowCards = page.locator('.trend-window')
+  await expect(trendWindowCards).toHaveCount(analytics.trend_windows.length)
+  for (const [index, window] of analytics.trend_windows.entries()) {
+    const expectedStatus = window.eligible_for_comparison
+      ? '可比较'
+      : !window.minimum_project_count_met ||
+          !window.minimum_analysis_coverage_met
+        ? '样本不足'
+        : '时间不均衡'
+    const card = trendWindowCards.nth(index)
+    await expect(card.locator('.trend-window__status')).toHaveText(expectedStatus)
+    await expect(card).toContainText(
+      `时间分布门槛： ${window.temporal_balance_met ? '已达到' : '未达到'}`,
+    )
+  }
   if (!candidate) {
     await expect(
       page.getByRole('heading', {
