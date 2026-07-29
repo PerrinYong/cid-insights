@@ -302,6 +302,10 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
               <div><dt>Agent</dt><dd>{{ detail?.project.analysis_run?.agent ?? '未知' }}</dd></div>
               <div><dt>LLM 模型</dt><dd>{{ detail?.project.analysis_run?.model ?? '未知' }}</dd></div>
               <div>
+                <dt>推理强度</dt>
+                <dd>{{ detail?.project.analysis_run?.reasoning_effort ?? '历史运行未记录' }}</dd>
+              </div>
+              <div>
                 <dt>Prompt</dt>
                 <dd>{{ detail?.project.analysis_run?.prompt_version ?? '未知' }}</dd>
               </div>

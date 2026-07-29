@@ -242,7 +242,9 @@ Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapsh
 
 ## 12. AgentRun
 
-记录 Agent、模型、Prompt、Schema、taxonomy、时间、访问来源、状态和校验摘要。运行记录描述“如何产生”，不等于内容本身已审核。
+记录 Agent、模型、推理强度、Prompt、Schema、taxonomy、时间、访问来源、状态和校验
+摘要。Agent Run 1.1 要求 `reasoning_effort`；旧 1.0 资产没有该字段时保持未记录，不做
+猜测性回填。运行记录描述“如何产生”，不等于内容本身已审核。
 
 ## 13. ProcessingBatch
 

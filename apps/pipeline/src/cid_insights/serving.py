@@ -58,7 +58,7 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "3.8"
+SERVING_GENERATOR_VERSION = "3.9"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
 UNSTRUCTURED_SOURCE_ISSUE_CODES = frozenset(
     {
@@ -649,6 +649,7 @@ def _analysis_health(
                 ),
                 evidence_coverage=project.latest_analysis.quality.evidence_coverage,
                 model=project.analysis_run.model,
+                reasoning_effort=project.analysis_run.reasoning_effort,
                 prompt_version=project.analysis_run.prompt_version,
                 attempt_history_available=attempt_ledger is not None,
                 attempt_count=len(attempts),
@@ -811,6 +812,10 @@ def _analysis_health(
             _distribution(
                 dimension="agent_model",
                 values=[record.model for record in run_records],
+            ),
+            _distribution(
+                dimension="reasoning_effort",
+                values=[record.reasoning_effort or "unrecorded" for record in run_records],
             ),
             _distribution(
                 dimension="prompt_version",

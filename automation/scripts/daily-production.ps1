@@ -1,13 +1,15 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Preflight", "Inspect", "Review", "Prepare", "Backfill", "Finalize", "Verify", "Preview")]
+    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Finalize", "Compile", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$RunId = (Get-Date -Format "yyyy-MM-dd"),
 
     [ValidateRange(1, 100)]
-    [int]$Limit
+    [int]$Limit,
+
+    [switch]$ExecuteAgent
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,6 +30,9 @@ $effectiveResearchLimit = if ($PSBoundParameters.ContainsKey("Limit")) {
 }
 else {
     $configuredResearchBudget
+}
+if ($ExecuteAgent -and $Phase -ne "Research") {
+    throw "-ExecuteAgent is only valid with -Phase Research."
 }
 
 function Invoke-Checked {
@@ -59,6 +64,39 @@ function Read-AnalysisCoverage {
         throw "Unable to inspect formal Insight coverage."
     }
     return $coverageJson | ConvertFrom-Json
+}
+
+function Invoke-CodexResearch {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$HandoffPath
+    )
+
+    $codexCommand = Get-Command "codex" -CommandType Application -ErrorAction SilentlyContinue
+    if ($null -eq $codexCommand) {
+        throw "Codex CLI is unavailable. Install or expose 'codex', then retry; the generated manual handoff remains at $HandoffPath."
+    }
+
+    $agentSummaryPath = Join-Path $repositoryRoot "data\owner\agent-last-message.md"
+    $codexArguments = @(
+        "exec",
+        "--cd", $repositoryRoot,
+        "--model", "gpt-5.6-sol",
+        "--config", 'model_reasoning_effort="medium"',
+        "--config", 'approval_policy="never"',
+        "--config", 'web_search="live"',
+        "--sandbox", "workspace-write",
+        "--output-last-message", $agentSummaryPath,
+        "-"
+    )
+
+    Get-Content -LiteralPath $HandoffPath -Raw | & $codexCommand.Source @codexArguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "Codex research failed with exit code $LASTEXITCODE. Inspect the terminal output and retry the same run; do not create a replacement run."
+    }
+
+    Write-Host "Codex research finished. Agent summary: $agentSummaryPath"
+    Write-Host "Run Finalize separately so deterministic validation and publication remain an explicit owner action."
 }
 
 function Assert-GeneratedContractsCurrent {
@@ -133,6 +171,58 @@ try {
             )
         }
 
+        "Status" {
+            $coverage = Read-AnalysisCoverage
+            $publicPointerPath = Join-Path $repositoryRoot "apps\web\public\data\current.json"
+            if (-not (Test-Path -LiteralPath $publicPointerPath -PathType Leaf)) {
+                throw "Published web data is missing. Run the Compile phase first."
+            }
+
+            $publicPointer = Get-Content -LiteralPath $publicPointerPath -Raw | ConvertFrom-Json
+            $projectsPath = Join-Path (
+                Join-Path $repositoryRoot "apps\web\public\data"
+            ) "$($publicPointer.data_version)\projects.json"
+            if (-not (Test-Path -LiteralPath $projectsPath -PathType Leaf)) {
+                throw "Published project index is missing: $projectsPath"
+            }
+
+            $projectIndex = Get-Content -LiteralPath $projectsPath -Raw | ConvertFrom-Json
+            $approvedProjectCount = @(
+                $projectIndex.projects |
+                    Where-Object { $_.analysis_status -eq "approved" }
+            ).Count
+            if (
+                $projectIndex.projects.Count -ne [int]$coverage.project_count -or
+                $approvedProjectCount -ne [int]$coverage.eligible_analyzed_project_count
+            ) {
+                throw "Published project status does not match the current formal coverage inspection."
+            }
+
+            $ownerDirectory = Join-Path $repositoryRoot "data\owner"
+            New-Item -ItemType Directory -Path $ownerDirectory -Force | Out-Null
+            $inventoryPath = Join-Path $ownerDirectory "analysis-progress.csv"
+            $projectIndex.projects |
+                Sort-Object analysis_status, collected_on, project_id |
+                Select-Object `
+                    project_id,
+                    project_name,
+                    developer_name,
+                    analysis_status,
+                    analysis_agent,
+                    analysis_model,
+                    analysis_prompt_version,
+                    collected_on,
+                    status,
+                    primary_url,
+                    @{Name = "source_boards"; Expression = { $_.source_boards -join "|" }} |
+                Export-Csv -LiteralPath $inventoryPath -NoTypeInformation -Encoding utf8
+
+            Write-Output ($coverage | ConvertTo-Json -Depth 8)
+            Write-Host "Exact project inventory: $inventoryPath"
+            Write-Host "Approved Insight: $approvedProjectCount / $($projectIndex.projects.Count)"
+            Write-Host "Pending Insight: $($projectIndex.projects.Count - $approvedProjectCount)"
+        }
+
         "Review" {
             Invoke-Checked "uv" @(
                 "run", "python", "-m", "cid_insights",
@@ -176,6 +266,44 @@ try {
             ) {
                 $issueCodes = @($preparedRun.issues | ForEach-Object { $_.code }) -join ", "
                 throw "Prepared run '$RunId' requires operator attention: $issueCodes"
+            }
+        }
+
+        "Research" {
+            $runDirectory = Join-Path $repositoryRoot "data\runs\$RunId"
+            if (-not (Test-Path -LiteralPath $runDirectory -PathType Container)) {
+                throw "Run directory does not exist: $runDirectory"
+            }
+            $pendingDirectory = Join-Path $runDirectory "jobs\pending"
+            $pendingJobs = @(
+                Get-ChildItem -LiteralPath $pendingDirectory -Directory -ErrorAction SilentlyContinue
+            )
+            if ($pendingJobs.Count -eq 0) {
+                throw "Run '$RunId' has no pending Insight jobs."
+            }
+
+            $templatePath = Join-Path (
+                $repositoryRoot
+            ) "automation\prompts\manual-insight-cycle.md"
+            $ownerDirectory = Join-Path $repositoryRoot "data\owner"
+            New-Item -ItemType Directory -Path $ownerDirectory -Force | Out-Null
+            $handoffPath = Join-Path $ownerDirectory "manual-insight-request.md"
+            $handoff = Get-Content -LiteralPath $templatePath -Raw
+            $handoff = $handoff.Replace("{{RUN_ID}}", $RunId)
+            $handoff = $handoff.Replace(
+                "{{RESEARCH_LIMIT}}",
+                [Math]::Min($effectiveResearchLimit, $pendingJobs.Count).ToString()
+            )
+            Set-Content -LiteralPath $handoffPath -Value $handoff -Encoding utf8
+
+            Write-Host "Manual ChatGPT handoff: $handoffPath"
+            Write-Host "Configured Agent: gpt-5.6-sol / medium"
+            Write-Host "The Agent will only research pending jobs; run Finalize separately afterward."
+            if ($ExecuteAgent) {
+                Invoke-CodexResearch -HandoffPath $handoffPath
+            }
+            else {
+                Write-Host "Run this phase again with -ExecuteAgent to invoke 'codex exec', or execute the handoff in ChatGPT Desktop."
             }
         }
 
@@ -319,6 +447,62 @@ try {
                     "--prefix", "apps/web", "run", "capture:previews"
                 )
             }
+        }
+
+        "Compile" {
+            $baselinePath = Join-Path $repositoryRoot "data\current\source-snapshot.json"
+            if (-not (Test-Path -LiteralPath $baselinePath -PathType Leaf)) {
+                throw "Incremental baseline is missing. Bootstrap or complete a daily run first."
+            }
+
+            $servingArguments = @(
+                "run", "python", "-m", "cid_insights",
+                "build-serving",
+                "--parsed-snapshot", "data/current/source-snapshot.json",
+                "--analysis-root", "data/analysis-artifacts",
+                "--output", "data/serving",
+                "--taxonomy-version", "2026.1",
+                "--quality-policy", "config/quality/defaults.json"
+            )
+            if (Test-Path -LiteralPath "data/current/link-health.json" -PathType Leaf) {
+                $servingArguments += @(
+                    "--link-health-snapshot", "data/current/link-health.json"
+                )
+            }
+            if (Test-Path -LiteralPath "data/current/identity-review.json" -PathType Leaf) {
+                $servingArguments += @(
+                    "--identity-review", "data/current/identity-review.json"
+                )
+            }
+            Invoke-Checked "uv" $servingArguments
+
+            $servingPointer = Get-Content -LiteralPath "data/serving/current.json" -Raw |
+                ConvertFrom-Json
+            $servingManifestPath = "data/serving/$($servingPointer.manifest_path)"
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "build-analytical",
+                "--serving-manifest", $servingManifestPath,
+                "--output", "data/analytical"
+            )
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "publish-web-data",
+                "--serving-manifest", $servingManifestPath,
+                "--output", "apps/web/public/data"
+            )
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "render-readme-summary"
+            )
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "render-owner-status"
+            )
+            Invoke-Checked "npm" @(
+                "--prefix", "apps/web", "run", "capture:previews"
+            )
+            Write-Host "Compiled formal analyses to $servingManifestPath, DuckDB/Parquet, and browser data."
         }
 
         "Verify" {

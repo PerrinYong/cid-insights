@@ -345,9 +345,7 @@ def _trend_window_coverage(
             analysis_coverage >= guardrails.minimum_analysis_coverage_per_period
         )
         segments = []
-        for segment_period in (
-            segment for segment in segment_periods if segment.window == window
-        ):
+        for segment_period in (segment for segment in segment_periods if segment.window == window):
             segment_total_count = len(
                 _period_projects(
                     dataset.projects,
@@ -363,9 +361,7 @@ def _trend_window_coverage(
                 )
             )
             segment_coverage = (
-                segment_analyzed_count / segment_total_count
-                if segment_total_count
-                else 0
+                segment_analyzed_count / segment_total_count if segment_total_count else 0
             )
             segments.append(
                 TrendCoverageSegment(
@@ -376,14 +372,11 @@ def _trend_window_coverage(
                     analysis_coverage=segment_coverage,
                     minimum_analysis_coverage_met=(
                         segment_total_count == 0
-                        or segment_coverage
-                        >= guardrails.minimum_analysis_coverage_per_period
+                        or segment_coverage >= guardrails.minimum_analysis_coverage_per_period
                     ),
                 )
             )
-        temporal_balance_met = all(
-            segment.minimum_analysis_coverage_met for segment in segments
-        )
+        temporal_balance_met = all(segment.minimum_analysis_coverage_met for segment in segments)
         windows.append(
             TrendWindowCoverage(
                 window=window,

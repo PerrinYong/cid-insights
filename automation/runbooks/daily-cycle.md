@@ -3,7 +3,7 @@
 > 状态：prepare、确定性审核、恢复、晋级、聚合与前端数据发布可运行；正式
 > Scheduled task 使用 `automation/prompts/daily-production-cycle.md`。本地任务
 > `cid-insights` 已启用，每天 01:00（Asia/Shanghai）使用 `gpt-5.6-sol`、
-> `high` 推理强度执行，只通知失败运行。
+> `medium` 推理强度执行，只通知失败运行。
 
 ## 1. 运行边界
 
@@ -57,11 +57,15 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 ```powershell
 .\automation\scripts\daily-production.ps1 -Phase Preflight
 .\automation\scripts\daily-production.ps1 -Phase Inspect
+.\automation\scripts\daily-production.ps1 -Phase Status
 .\automation\scripts\daily-production.ps1 -Phase Review
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
-# 本地 ChatGPT / Codex 按 Analysis Job 完成研究
+.\automation\scripts\daily-production.ps1 -Phase Research -RunId 2026-07-29 -ExecuteAgent
+# 若当前宿主不能调用 Codex CLI，则省略 -ExecuteAgent，并在
+# gpt-5.6-sol / medium 的 ChatGPT Desktop 中执行生成的交接文件。
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29
+.\automation\scripts\daily-production.ps1 -Phase Compile
 .\automation\scripts\daily-production.ps1 -Phase Verify
 .\automation\scripts\daily-production.ps1 -Phase Preview
 ```
@@ -135,6 +139,13 @@ Model 与执行恢复命令，不写回任务、不读取或公开 Evidence 摘�
 Owner `Finalize` 在调用 `process-run` 前再次读取该报告：`wait` 表示 Agent 仍可能写入
 任务目录，因此脚本直接返回，不并发读取或移动输出；`review` 和 `repair` 也在任何处理
 写入前阻断。
+`Status` 将当前质量策略下的正式覆盖与当前 Web 项目索引对账，并生成本地
+`data/owner/analysis-progress.csv`。`Research` 从版本化研究 Prompt 生成只针对指定
+运行的本地交接文件；传入 `-ExecuteAgent` 时，它通过 Codex CLI 固定
+`gpt-5.6-sol` / `medium`、工作区写入沙箱和实时 Web 检索执行研究。省略该参数时只生成
+供 ChatGPT Desktop 执行的交接文件。两种模式都不执行发布。`Compile` 从当前来源基线和正式
+Analysis Artifact 重建 Serving、DuckDB / Parquet 和 Web JSON，适用于不需要晋级运行
+产物的数据重编译。
 新建日常运行后必须再次巡检，因为身份裁决失配等问题只能在固定本次来源 revision 后判定；
 Owner `Prepare` 脚本和 Scheduled task 都在任何 Agent 研究前执行这道运行后门禁。
 `inspect-coverage` 依据当前质量策略中的 Agent、最低模型版本和当前规范来源输入，计算

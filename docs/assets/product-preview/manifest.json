@@ -1,34 +1,34 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-36a5aac4e3324689da58",
+  "data_version": "data-084e5f521de0c3be1a0b",
   "source_revision": "a1960bb68f3db20d8111bfee4ad7ac44d4434eef",
-  "data_generated_at": "2026-07-29T17:28:53.325935Z",
+  "data_generated_at": "2026-07-29T17:56:48.152974Z",
   "viewport": {
     "width": 1440,
     "height": 900,
     "device_scale_factor": 1
   },
   "preview_project": {
-    "project_id": "project-ee5d6fb0f692d4c08666",
-    "project_name": "Palworld Breeding Calculator",
+    "project_id": "project-217d07dc689ed4d21b09",
+    "project_name": "表极客手表应用商店",
     "analysis_agent": "codex",
     "analysis_model": "gpt-5.6-sol"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 143199,
-      "sha256": "0287081448852b2272ac3544287db566e4015b84f77ffa0d604e1d659eed1a53"
+      "byte_count": 142373,
+      "sha256": "d0ae543c41d7cfc39d453ba910b19f418c029e881f5a17751f11422f46a7c747"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 158045,
-      "sha256": "077b3d2587f715b5187091e56766b236ca563b9862f7f1b11c99c4f943df62e6"
+      "byte_count": 157455,
+      "sha256": "51c7cdeb3c2b53a4853070fd8aa92e359e6f2dc6e4ff68d82469188328dde7ac"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 129008,
-      "sha256": "fc5540c128ad18e537e91c02deec66a2456a22e0e69d2fb17eaa8aa1e018f8d2"
+      "byte_count": 128945,
+      "sha256": "78154f883c97448056df18e3d97eb153ca4b3380c54c222c9a02ab2854616356"
     }
   ]
 }

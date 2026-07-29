@@ -536,10 +536,7 @@ def _prepare_maintenance_quality_guard_test(
     (run_directory / "jobs/completed/job-approved").mkdir(parents=True)
     shutil.copytree(
         ANALYSIS_BUNDLE_FIXTURE,
-        run_directory
-        / "validated"
-        / "project-deadbeef"
-        / "analysis-project-deadbeef-20260729",
+        run_directory / "validated" / "project-deadbeef" / "analysis-project-deadbeef-20260729",
     )
     parsed_snapshot = ParsedSourceSnapshot(
         source_snapshot_id="source-aaaaaaaaaaaaaaaa",
@@ -556,8 +553,8 @@ def _prepare_maintenance_quality_guard_test(
 def test_maintenance_publication_rejects_missing_link_health_baseline(
     tmp_path: Path,
 ) -> None:
-    run_directory, baseline_path, _parsed_snapshot = (
-        _prepare_maintenance_quality_guard_test(tmp_path=tmp_path)
+    run_directory, baseline_path, _parsed_snapshot = _prepare_maintenance_quality_guard_test(
+        tmp_path=tmp_path
     )
     analysis_root = tmp_path / "analysis-artifacts"
     public_data_root = tmp_path / "public-data"
@@ -582,8 +579,8 @@ def test_maintenance_publication_rejects_missing_link_health_baseline(
 def test_maintenance_publication_rejects_missing_identity_review_baseline(
     tmp_path: Path,
 ) -> None:
-    run_directory, baseline_path, parsed_snapshot = (
-        _prepare_maintenance_quality_guard_test(tmp_path=tmp_path)
+    run_directory, baseline_path, parsed_snapshot = _prepare_maintenance_quality_guard_test(
+        tmp_path=tmp_path
     )
     link_health_path, identity_review_path = _write_quality_baselines(
         root=tmp_path / "current",

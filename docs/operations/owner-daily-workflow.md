@@ -46,6 +46,26 @@ README 摘要 + 本地网页预览 + 静态站点或 ECS
 
 > ChatGPT 负责理解，程序负责计算，Owner 负责例外与发布责任，产品负责呈现。
 
+### 当前推荐的手动交付路径
+
+本阶段不以历史覆盖率为验收目标。Owner 手动驱动一批真实数据时，优先使用：
+
+```powershell
+.\automation\scripts\daily-production.ps1 -Phase Status
+.\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-30
+.\automation\scripts\daily-production.ps1 -Phase Research -RunId 2026-07-30 -ExecuteAgent
+.\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-30
+.\automation\scripts\daily-production.ps1 -Phase Verify
+.\automation\scripts\daily-production.ps1 -Phase Preview
+```
+
+`Research -ExecuteAgent` 先生成受当前运行约束的本地 Agent 交接文件，再通过官方
+`codex exec` 非交互入口固定 `gpt-5.6-sol` / `medium` 执行。省略 `-ExecuteAgent` 时
+只生成 `data/owner/manual-insight-request.md`，供当前宿主不能调用 Codex CLI 时在
+ChatGPT Desktop 中执行。PowerShell 不模拟 LLM，两种模式都由真实 Agent 研究。
+`Finalize` 完成程序审核、晋级、聚合和全部数据编译。若只需从已有正式资产重建
+Serving、DuckDB / Parquet 和 Web JSON，执行 `-Phase Compile`。
+
 ## 3. 一次性准备
 
 在仓库根目录执行：
@@ -72,7 +92,7 @@ uv run python -m cid_insights bootstrap-baseline
 - 任务 ID：`cid-insights`，状态为 `ACTIVE`；
 - 执行环境：本地项目，目录选择本仓库；
 - 运行时间：每天 01:00（Asia/Shanghai）；
-- 执行模型：`gpt-5.6-sol`，推理强度 `high`；
+- 执行模型：`gpt-5.6-sol`，推理强度 `medium`；
 - 通知策略：只通知失败运行；
 - Prompt 使用
   [`automation/prompts/daily-production-cycle.md`](../../automation/prompts/daily-production-cycle.md)；
@@ -225,8 +245,10 @@ agent-run.json
 - 通过校验的尝试账本会随正式分析资产持久化并参与 Bundle 指纹；方法页只公开安全聚合
   指标，失败摘要和归档输出仍留在 Owner 审计边界内；
 - ChatGPT 只能写当前 Job 的 `output/`；
-- `agent-run.json` 必须记录实际 `agent`、LLM `model`、Prompt、Schema、Taxonomy
-  和真实 UTC 时间；模型标识来自执行宿主，不能猜测或留空；
+- 新产物使用 Agent Run 1.1；`agent-run.json` 必须记录实际 `agent`、LLM `model`、
+  `reasoning_effort`、Prompt、Schema、Taxonomy 和真实 UTC 时间；当前标准任务配置是
+  `gpt-5.6-sol` + `medium`，但运行证明仍必须来自执行宿主，不能猜测或留空；
+- 旧 Agent Run 1.0 未记录推理强度时保持“未记录”，不得事后补成 `medium`；
 - 质量策略 `1.2` 的最低模型门槛是 `gpt-5.6`。DeepSeek、GPT-5、未知模型和缺少
   Agent Run 证明的结果全部作废，不能进入正式聚合；
 - 完成后对单个 Bundle 执行 Schema、证据、快照和 taxonomy 校验。

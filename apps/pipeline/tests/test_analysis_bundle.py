@@ -57,6 +57,27 @@ def test_agent_run_rejects_reverse_chronology() -> None:
         )
 
 
+def test_agent_run_1_1_requires_reasoning_effort_without_rewriting_legacy_runs() -> None:
+    legacy_run = load_analysis_bundle(FIXTURE).run
+    assert legacy_run.schema_version == "1.0"
+    assert legacy_run.reasoning_effort is None
+
+    upgraded_run = {
+        **legacy_run.model_dump(mode="json"),
+        "schema_version": "1.1",
+    }
+    with pytest.raises(ValidationError, match="requires reasoning_effort"):
+        AgentRun.model_validate(upgraded_run)
+
+    validated_run = AgentRun.model_validate(
+        {
+            **upgraded_run,
+            "reasoning_effort": "medium",
+        }
+    )
+    assert validated_run.reasoning_effort == "medium"
+
+
 def test_bundle_requires_analysis_time_inside_run() -> None:
     valid_bundle = load_analysis_bundle(FIXTURE)
 

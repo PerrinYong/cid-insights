@@ -714,6 +714,15 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert analysis_health.recent_runs[0].project_id == "project-deadbeef"
     assert analysis_health.recent_runs[0].evidence_count == 2
     assert analysis_health.recent_runs[0].snapshot_evidence_count == 2
+    assert analysis_health.recent_runs[0].reasoning_effort is None
+    reasoning_distribution = next(
+        distribution
+        for distribution in analysis_health.distributions
+        if distribution.dimension == "reasoning_effort"
+    )
+    assert [(item.value, item.count) for item in reasoning_distribution.items] == [
+        ("unrecorded", 1)
+    ]
     assert analysis_health.recent_runs[0].attempt_history_available is True
     assert analysis_health.recent_runs[0].attempt_count == 2
     assert analysis_health.recent_runs[0].interrupted_attempt_count == 1

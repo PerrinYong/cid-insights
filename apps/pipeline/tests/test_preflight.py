@@ -61,7 +61,7 @@ def _write_local_automation(
                 ('prompt = "Read and execute automation/prompts/daily-production-cycle.md."'),
                 f"rrule = {json.dumps(rrule)}",
                 f"model = {json.dumps(model)}",
-                'reasoning_effort = "high"',
+                'reasoning_effort = "medium"',
                 'notification_policy = "failed_runs_only"',
                 'execution_environment = "local"',
                 'target = { type = "project", project_id = "test-project" }',

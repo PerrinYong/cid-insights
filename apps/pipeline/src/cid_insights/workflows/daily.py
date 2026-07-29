@@ -142,6 +142,7 @@ class ManualReviewRunSummary(ContractModel):
     analysis_job_count: int = Field(ge=1)
     parsed_snapshot_path: str
 
+
 def create_daily_run_workspace(runs_root: Path, run_id: str) -> Path:
     run_directory = runs_root / run_id
     for relative_directory in (
@@ -321,8 +322,7 @@ def prepare_backfill_run(
     for record in baseline.records:
         records_by_project.setdefault(record.project_id, []).append(record)
     all_projects = [
-        _backfill_candidate(project_records)
-        for project_records in records_by_project.values()
+        _backfill_candidate(project_records) for project_records in records_by_project.values()
     ]
     candidates = [
         candidate

@@ -143,6 +143,7 @@ export interface AnalysisRunRecord {
   snapshot_evidence_count?: number | null
   evidence_coverage: number
   model: string
+  reasoning_effort?: string | null
   prompt_version: string
   attempt_history_available?: boolean
   attempt_count?: number
@@ -161,7 +162,7 @@ export interface AnalysisRunRecord {
 }
 
 export interface AnalysisHealthPayload {
-  schema_version: '1.0' | '1.1' | '1.2'
+  schema_version: '1.0' | '1.1' | '1.2' | '1.3'
   meta: ServingMeta
   metrics: AnalysisHealthMetric[]
   distributions: Distribution[]
@@ -342,12 +343,22 @@ export interface ProjectDetailPayload {
       evidence: EvidenceItem[]
     } | null
     analysis_run?: {
-      schema_version: '1.0'
+      schema_version: '1.0' | '1.1'
       job_id: string
       project_id: string
       source_fingerprint: string
       agent: 'codex' | 'chatgpt'
       model: string
+      reasoning_effort?:
+        | 'none'
+        | 'minimal'
+        | 'low'
+        | 'medium'
+        | 'high'
+        | 'xhigh'
+        | 'max'
+        | 'ultra'
+        | null
       prompt_version: string
       analysis_schema_version: string
       taxonomy_version: string

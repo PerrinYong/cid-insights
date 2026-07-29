@@ -145,6 +145,12 @@ function formatEvidenceSnapshots(
   return `${run.snapshot_evidence_count} / ${run.evidence_count}`
 }
 
+function analysisContextLabel(dimension: string): string {
+  if (dimension === 'agent_model') return 'Agent model'
+  if (dimension === 'reasoning_effort') return '推理强度'
+  return 'Prompt'
+}
+
 function sourceEntryUrl(
   entry: NonNullable<DataHealthPayload['unstructured_source_entries']>[number],
 ): string {
@@ -363,7 +369,7 @@ function sourceEntryReason(
             :key="distribution.dimension"
             class="health-context__group"
           >
-            <span>{{ distribution.dimension === 'agent_model' ? 'Agent model' : 'Prompt' }}</span>
+            <span>{{ analysisContextLabel(distribution.dimension) }}</span>
             <div>
               <span v-for="item in distribution.items" :key="item.value" class="chip">
                 {{ item.value }} · {{ item.count }}
@@ -383,6 +389,7 @@ function sourceEntryReason(
                 <tr>
                   <th>项目</th>
                   <th>完成</th>
+                  <th>模型 / 推理</th>
                   <th>记录耗时</th>
                   <th>研究尝试</th>
                   <th>来源</th>
@@ -398,6 +405,7 @@ function sourceEntryReason(
                     <RouterLink :to="`/projects/${run.project_id}`">{{ run.project_name }}</RouterLink>
                   </td>
                   <td>{{ formatCompletedAt(run.completed_at) }}</td>
+                  <td>{{ run.model }} / {{ run.reasoning_effort ?? '未记录' }}</td>
                   <td>{{ formatMetric({ metric_id: 'duration', label: '', value: run.duration_seconds, unit: 'seconds' }) }}</td>
                   <td>{{ formatAttemptHistory(run) }}</td>
                   <td>{{ run.source_count }}</td>

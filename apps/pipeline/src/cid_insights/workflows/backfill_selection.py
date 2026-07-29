@@ -53,11 +53,7 @@ def _segment_for_date(
     if collected_on is None:
         return None
     return next(
-        (
-            segment
-            for segment in segments
-            if segment.start <= collected_on <= segment.end
-        ),
+        (segment for segment in segments if segment.start <= collected_on <= segment.end),
         None,
     )
 
@@ -125,8 +121,7 @@ def select_backfill_candidates(
 
     minimum_coverage = guardrails.minimum_analysis_coverage_per_period
     segment_targets = {
-        segment: ceil(total_counts[segment] * minimum_coverage)
-        for segment in segments
+        segment: ceil(total_counts[segment] * minimum_coverage) for segment in segments
     }
     minimum_projects_per_window = guardrails.minimum_projects_per_cell * 2
     window_targets = {
@@ -159,11 +154,7 @@ def select_backfill_candidates(
             eligible_segments,
             key=lambda item: (
                 0 if occupied_counts[item] < segment_targets[item] else 1,
-                (
-                    occupied_counts[item] / segment_targets[item]
-                    if segment_targets[item]
-                    else 1
-                ),
+                (occupied_counts[item] / segment_targets[item] if segment_targets[item] else 1),
                 (
                     window_occupied_counts[item.window] / window_targets[item.window]
                     if window_targets[item.window]
@@ -177,10 +168,7 @@ def select_backfill_candidates(
             (
                 index
                 for index, candidate in enumerate(candidates)
-                if (
-                    candidate.record.developer_id
-                    or f"unknown:{candidate.record.project_id}"
-                )
+                if (candidate.record.developer_id or f"unknown:{candidate.record.project_id}")
                 not in selected_developer_ids
             ),
             0,

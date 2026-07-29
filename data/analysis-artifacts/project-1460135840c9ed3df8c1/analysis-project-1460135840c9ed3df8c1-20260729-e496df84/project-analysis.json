@@ -1,0 +1,255 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-1460135840c9ed3df8c1-20260729-e496df84",
+  "project_id": "project-1460135840c9ed3df8c1",
+  "analyzed_at": "2026-07-29T17:36:20Z",
+  "identity": {
+    "project_name": "Octopus",
+    "developer_name": "Rvelamen",
+    "primary_url": "https://github.com/Rvelamen/Octopus",
+    "repository_url": "https://github.com/Rvelamen/Octopus"
+  },
+  "editorial": {
+    "one_sentence": "面向希望在本地统一运行多个 AI 工作流的用户，通过桌面应用、可视化流程、隔离子 Agent、技能与 MCP、知识库和多渠道连接执行持续任务。",
+    "short_summary": "Octopus 是开源桌面 AI Agent 框架：用户可用拖拽节点构建工作流，创建隔离工作区的 SubAgent，连接 Markdown Skills、插件和 MCP，安排可恢复定时任务，并通过桌面与消息渠道交互。它还整合知识库、记忆、运行追踪和 Token 成本监控，核心数据默认保存在本地工作区。",
+    "why_it_matters": "它把 Agent 的模型、工具、记忆、工作流、渠道和成本放进同一桌面运行环境，说明通用 Agent 产品的难点已经从聊天界面转向权限、状态、可观察性和长期运行。",
+    "key_takeaways": [
+      "可视化工作流需要节点测试、版本恢复和运行追踪，不能只提供拖拽画布",
+      "SubAgent 的价值来自隔离工作区、独立配置和明确分派，不只是并发对话",
+      "通用 Agent 框架必须把工具权限、模型凭据、预算和跨渠道身份作为核心产品能力"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望在本地运行 AI 助手的普通用户",
+      "构建自动化工作流的开发者",
+      "需要跨渠道 Agent 的个人和小团队"
+    ],
+    "usage_contexts": [
+      "用可视化节点编排 AI 与工具流程",
+      "创建具有独立记忆和工具的子 Agent",
+      "定时执行任务并把结果发送到消息渠道",
+      "让 Agent 查询文档、笔记和长期记忆",
+      "监控不同模型和子 Agent 的 Token 成本"
+    ],
+    "jobs_to_be_done": [
+      "在一个本地桌面环境组织多个 Agent 和工具",
+      "让任务跨会话、重启和渠道持续执行",
+      "观察工作流步骤、成本、记忆和失败位置"
+    ],
+    "pain_points": [
+      "Agent 工具、提示、模型和记忆散落在多个配置中",
+      "多步骤任务失败后难以定位和恢复",
+      "不同消息渠道和桌面应用需要重复集成",
+      "模型与子 Agent 成本缺少统一可见性"
+    ],
+    "existing_alternatives": [
+      "云端 Agent 自动化平台",
+      "命令行 Agent 框架",
+      "Node-RED 或 Dify 等可视化流程",
+      "分别配置的聊天机器人和定时脚本"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "desktop"
+    ],
+    "platforms": [
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
+    "core_capabilities": [
+      "24 类节点的可视化工作流",
+      "隔离工作区 SubAgent",
+      "Markdown Skills、插件与 MCP",
+      "知识库、笔记、图谱和记忆",
+      "跨桌面与消息渠道",
+      "定时任务和 Token 成本监控"
+    ],
+    "workflow": [
+      "在桌面应用配置模型提供商、工具权限和预算",
+      "创建工作区、Agent 或可视化流程",
+      "连接 Skills、插件、MCP 和文档知识",
+      "直接运行或设置定时任务与消息渠道",
+      "通过运行追踪、历史、记忆和成本图表复核结果"
+    ],
+    "ai_role": "agentic",
+    "delivery_mode": [
+      "local_first"
+    ],
+    "privacy_characteristics": [
+      "README 声明工作区数据、本地 SQLite、配置和历史保存在本地",
+      "模型 API、MCP、浏览器和消息渠道仍会按配置连接外部服务",
+      "本地保存不自动等于最小权限，工具与渠道凭据需要用户治理"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "桌面端同时覆盖可视化流程、SubAgent、知识库、渠道和成本",
+      "工作流提供节点测试、版本管理和逐步追踪",
+      "计划任务执行真实 Agent 工作并在重启后恢复",
+      "扩展系统同时支持 Markdown Skill、插件、Worker 和 MCP"
+    ],
+    "tradeoffs": [
+      "一体化减少系统拼接，却显著扩大配置和安全表面积",
+      "本地优先提高数据控制，也把升级、备份和凭据保护交给用户",
+      "大量内置能力降低初始集成成本，但会提高产品理解和质量保障难度"
+    ],
+    "limitations": [
+      "Shell、文件、浏览器和多渠道工具具有高权限，需要逐项最小化授权",
+      "第三方 Skill、插件、MCP 和模型端点会引入供应链与数据外发风险",
+      "跨平台、消息渠道和文档格式的实际稳定性未在本次研究中验证",
+      "“数据留在本地”不包括用户主动配置的云端模型和外部渠道"
+    ],
+    "comparable_projects": [
+      "Dify",
+      "n8n AI 工作流",
+      "OpenClaw 类本地 Agent",
+      "自建脚本加消息机器人"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free",
+      "open_source",
+      "byok"
+    ],
+    "technology_facts": [
+      {
+        "name": "React",
+        "category": "frontend_framework",
+        "evidence_ids": [
+          "ev-readme"
+        ]
+      },
+      {
+        "name": "Python",
+        "category": "programming_language",
+        "evidence_ids": [
+          "ev-readme"
+        ]
+      },
+      {
+        "name": "FastAPI",
+        "category": "backend_framework",
+        "evidence_ids": [
+          "ev-readme"
+        ]
+      },
+      {
+        "name": "SQLite",
+        "category": "database",
+        "evidence_ids": [
+          "ev-readme"
+        ]
+      },
+      {
+        "name": "Electron",
+        "category": "desktop_framework",
+        "evidence_ids": [
+          "ev-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "ai_tools",
+    "secondary_domains": [
+      "productivity",
+      "developer_tools"
+    ],
+    "primary_jtbd": "automate_workflow",
+    "capability_tags": [
+      "automation",
+      "collaboration",
+      "visualization",
+      "monitoring",
+      "aggregation",
+      "deployment"
+    ],
+    "user_tags": [
+      "general_users",
+      "developers",
+      "small_teams"
+    ],
+    "technology_tags": [
+      "react",
+      "python",
+      "fastapi",
+      "sqlite",
+      "electron"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-workflow",
+      "kind": "source_fact",
+      "statement": "Octopus 提供包含 24 类节点、节点测试、版本管理和逐步运行追踪的可视化 AI 工作流。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-agents",
+      "kind": "source_fact",
+      "statement": "用户可以创建具有独立工作区、配置和记忆的 SubAgent，并通过定时任务执行真实操作。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-ecosystem",
+      "kind": "source_fact",
+      "statement": "扩展系统支持 Markdown Skills、插件、Worker 和 MCP，并可连接多个桌面与消息渠道。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-local",
+      "kind": "source_fact",
+      "statement": "README 描述本地 SQLite、工作区数据、配置和历史，并提供模型与 Token 成本监控。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-open",
+      "kind": "source_fact",
+      "statement": "公开仓库使用 MIT License，技术栈包括 React、Python、FastAPI、SQLite 和 Electron。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-insight",
+      "kind": "editorial_interpretation",
+      "statement": "该产品显示通用 Agent 框架的核心竞争已经从聊天转向权限、状态恢复、可观察性和长期运行。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 0.97
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.98,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "各操作系统和消息渠道的实际稳定性",
+      "第三方扩展的审核与签名机制",
+      "模型与渠道数据的完整隐私策略",
+      "长期工作区迁移和灾难恢复方案"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

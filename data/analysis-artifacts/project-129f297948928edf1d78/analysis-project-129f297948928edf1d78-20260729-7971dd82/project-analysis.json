@@ -1,0 +1,199 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-129f297948928edf1d78-20260729-7971dd82",
+  "project_id": "project-129f297948928edf1d78",
+  "analyzed_at": "2026-07-29T17:36:20Z",
+  "identity": {
+    "project_name": "LeafResume",
+    "developer_name": "sherlockouo",
+    "primary_url": "https://leaf-resume.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向求职者和学生，通过结构化简历编辑、SMART/STAR 表达、AI 润色、实时排版、导出与在线评审完成从内容到投递文件的工作流。",
+    "short_summary": "LeafResume 是在线简历生成与优化工具，围绕 HR 初筛、SMART/STAR 表达和结果量化组织内容，提供 AI 润色、模板与实时预览、PDF/PNG 导出、在线分享和评论协作。官网当前明确提供免费方案；上游开发者介绍曾提到低价 Pro，但现价未独立核验。",
+    "why_it_matters": "它没有把 AI 简历产品只做成一句话改写，而是把内容规则、编辑、视觉预览、文件交付和他人评审连接起来，覆盖了真正完成一份简历所需的多个步骤。",
+    "key_takeaways": [
+      "把 AI 建议嵌入结构化编辑器，比生成一份不可持续维护的完整文档更适合反复修改",
+      "简历产品的结果是可投递文件，预览、导出和无水印策略与内容生成同样重要",
+      "在线评论把个人工具扩展为同学、导师或职业顾问参与的轻协作流程"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "准备校招或社招的求职者",
+      "准备考研复试的学生",
+      "需要他人评审简历的用户"
+    ],
+    "usage_contexts": [
+      "从零编写结构化简历",
+      "按照 SMART 或 STAR 重写项目经历",
+      "切换模板并实时检查排版",
+      "分享给同学、导师或顾问评论",
+      "导出 PDF 或 PNG 投递"
+    ],
+    "jobs_to_be_done": [
+      "把经历写成重点清晰、结果量化的简历",
+      "在内容和视觉排版之间快速迭代",
+      "收集他人反馈并生成可投递文件"
+    ],
+    "pain_points": [
+      "不知道如何把经历转化为可读的成果描述",
+      "文字修改和版式调整分散在不同工具",
+      "通用 AI 文案容易模板化或失去个人事实",
+      "评审意见通常散落在聊天或批注文档中"
+    ],
+    "existing_alternatives": [
+      "Word 或在线文档模板",
+      "通用 AI 对话工具润色",
+      "传统在线简历生成器",
+      "邮件或聊天中的手工评审"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "结构化简历编辑",
+      "SMART/STAR 表达辅助",
+      "AI 内容润色",
+      "模板与实时预览",
+      "PDF/PNG 导出",
+      "在线分享与评论"
+    ],
+    "workflow": [
+      "选择模板并填写结构化经历",
+      "按 HR 初筛、SMART/STAR 和结果量化规则修改内容",
+      "使用 AI 对选定内容进行润色",
+      "实时检查布局和主题",
+      "分享给他人评论或直接导出 PDF/PNG"
+    ],
+    "ai_role": "assistive",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "简历通常包含身份、教育和工作经历等个人信息",
+      "在线分享链接和评论权限需要用户谨慎管理",
+      "本次没有核验 AI 润色内容的模型提供商、保留期限或训练用途"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "用 HR 初筛和 SMART/STAR 规则组织写作提示",
+      "将 AI 润色放在结构化编辑与实时预览中",
+      "同时提供文件导出和在线评论协作",
+      "官方结构化元数据明确列出免费方案"
+    ],
+    "tradeoffs": [
+      "写作框架提高表达清晰度，也可能让不同用户的简历趋同",
+      "AI 润色节省时间，但可能夸大成果或改变事实，需要逐句核对",
+      "在线分享便于评审，也增加个人信息暴露风险"
+    ],
+    "limitations": [
+      "AI 输出不能替代对经历真实性和岗位匹配度的人工判断",
+      "模板和 HR 初筛规则不能保证获得面试",
+      "当前官网快照未独立确认上游所述 Pro 价格与完整权益",
+      "个人简历与分享链接的数据保留和访问控制本次未核验"
+    ],
+    "comparable_projects": [
+      "Word 简历模板",
+      "Canva 简历模板",
+      "通用 AI 简历润色",
+      "其他在线简历生成器"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "freemium"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [
+      "content_creation",
+      "ai_tools"
+    ],
+    "primary_jtbd": "edit_content",
+    "capability_tags": [
+      "editing",
+      "generation",
+      "conversion",
+      "publishing",
+      "collaboration"
+    ],
+    "user_tags": [
+      "general_users",
+      "students"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-writing",
+      "kind": "source_fact",
+      "statement": "LeafResume 围绕 HR 初筛、SMART/STAR 表达、结果量化和 AI 简历优化提供在线编辑流程。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-output",
+      "kind": "source_fact",
+      "statement": "官方功能列表包含模板、实时预览、PDF/PNG 导出、在线分享和评论协作。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-free",
+      "kind": "source_fact",
+      "statement": "官网结构化元数据明确列出价格为 0 元的免费方案。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-pro-history",
+      "kind": "source_fact",
+      "statement": "上游开发者提交说明曾提到低价 Pro 全功能，但当前官网快照没有独立确认其现价。",
+      "evidence_ids": [
+        "ev-upstream",
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-insight",
+      "kind": "editorial_interpretation",
+      "statement": "把 AI 润色嵌入内容规则、排版、导出和评审流程，比单独生成简历文本更接近用户的完整任务。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 0.98
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.97,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "当前 Pro 价格和完整权益",
+      "AI 模型提供商与数据保留规则",
+      "分享链接的权限和失效机制",
+      "导出模板在 ATS 中的实际兼容性"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

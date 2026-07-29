@@ -6,6 +6,20 @@
 
 ### Framework
 
+- 收敛第一阶段 Owner 交付入口：`daily-production.ps1` 统一提供 `Status`、`Prepare`、
+  `Research`、`Finalize`、`Compile`、`Verify` 和 `Preview`，其中
+  `Research -ExecuteAgent` 通过官方 `codex exec` 固定使用 `gpt-5.6-sol` /
+  `medium`、工作区写入沙箱和实时检索；不能调用 CLI 的宿主仍可执行同一脚本生成的
+  有界 ChatGPT Desktop 交接文件。新增第一阶段交付文档和 88 / 100 成熟度审计，明确
+  历史覆盖率是内容进度而非系统交付门槛。
+- Agent Run 升级至 1.1，新产物必须记录实际推理强度；Serving 分析健康契约升级至
+  1.3，在项目详情和方法页公开模型、推理强度及其分布。Agent Run 1.0 保持兼容，其
+  缺失推理强度明确显示为“历史运行未记录”，不事后猜测。当前标准配置已统一为
+  `gpt-5.6-sol` / `medium`。
+- 完成 Z3r0、ChatCrystal、ChartMini、Pokecut、LeafResume、Octopus、
+  xinsight智创汇和表极客手表应用商店的有界研究与确定性发布；正式 Insight 达到
+  111 / 2,725（4.1%），521 / 521 条声明具有 Evidence，正式浏览器数据更新为
+  `data-084e5f521de0c3be1a0b`。
 - 完成首个 `trend_balanced` 正式维护批次 `backfill-2026-07-30-01`：使用 Codex /
   `gpt-5.6-sol`、Prompt 2.2 和 Evidence 1.1，在六个 30 天趋势分段中选择 8 个不同
   开发者项目并全部通过自动校验；正式覆盖增至 87 / 2,725（3.2%），数据版本更新为

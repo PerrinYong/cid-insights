@@ -256,6 +256,7 @@ class AnalysisRunRecord(ContractModel):
     snapshot_evidence_count: int | None = Field(default=None, ge=0)
     evidence_coverage: float = Field(ge=0, le=1)
     model: str
+    reasoning_effort: str | None = None
     prompt_version: str
     attempt_history_available: bool = False
     attempt_count: int = Field(default=0, ge=0)
@@ -269,7 +270,7 @@ class AnalysisRunRecord(ContractModel):
 
 
 class AnalysisHealthPayload(ContractModel):
-    schema_version: Literal["1.0", "1.1", "1.2"] = "1.2"
+    schema_version: Literal["1.0", "1.1", "1.2", "1.3"] = "1.3"
     meta: ServingMeta
     metrics: list[AnalysisHealthMetric]
     distributions: list[Distribution]

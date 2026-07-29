@@ -17,12 +17,17 @@
   → README 摘要与产品网页
 ```
 
-当前重点不是继续扩展宽泛标签，而是：
+**当前系统框架已经达到第一阶段可交付状态。** 本阶段完成标准是上述流程可由 Owner
+通过脚本重复驱动、失败可恢复、结果可校验并能编译到 Web 产品；不是全部历史项目完成
+Insight。完整交付判断和命令见
+[第一阶段系统交付与操作入口](../operations/stage-one-delivery.md)。
 
-1. 让所有历史项目逐批获得 GPT-5.6 或后续模型的证据化 Insight；
-2. 保持每日新增优先、由日程配置统一约束研究额度的增量节奏；
-3. 提升分析覆盖后，再恢复满足双期覆盖门槛的趋势结论；
-4. 完成生产部署、复核界面和持续运营。
+当前重点不是继续扩展宽泛标签或为本次交付追求覆盖率，而是：
+
+1. 由 Owner 按需驱动新增、变化或指定历史项目的 GPT-5.6+ 证据化 Insight；
+2. 使用 `Status` 明确已分析与未分析项目，覆盖积压不阻塞系统交付；
+3. 使用 `Finalize` 或 `Compile` 生成确定性分析、DuckDB / Parquet 和 Web JSON；
+4. 下一阶段决定静态站点或 ECS、长期数据存储和前后端边界。
 
 ## 2. 当前公开数据
 
@@ -33,13 +38,13 @@
 | --- | ---: | --- |
 | 正式项目 / 开发者 | 2,725 / 1,635 | 规范化并完成项目身份去重 |
 | Source Record | 2,762 / 2,763 | 1 条未结构化记录 |
-| 正式分析覆盖 | 103 / 2,725（3.8%） | 只统计质量与输入新鲜度均合格的资产 |
-| 声明证据覆盖 | 479 / 479（100.0%） | 282 条 Evidence |
-| 证据来源快照覆盖 | 192 / 282（68.1%） | 保存并校验当时读取的来源内容 |
+| 正式分析覆盖 | 111 / 2,725（4.1%） | 只统计质量与输入新鲜度均合格的资产 |
+| 声明证据覆盖 | 521 / 521（100.0%） | 299 条 Evidence |
+| 证据来源快照覆盖 | 209 / 299（69.9%） | 保存并校验当时读取的来源内容 |
 | 链接检查覆盖 | 2,725 / 2,725（100.0%） | 2,162 / 2,725 站点存在或限制自动检查；563 待复查 |
 | 达到门槛的变化候选 | 0 | 低覆盖或小样本时由程序抑制 |
 
-数据版本 `data-36a5aac4e3324689da58` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.2` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-07-29T17:28:53Z`
+数据版本 `data-084e5f521de0c3be1a0b` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.2` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-07-29T17:56:48Z`
 <!-- cid-insights:owner-status:end -->
 
 README 的“当前公开数据摘要”由当前 Serving 版本确定性生成，是公开数字的首要入口。
@@ -82,7 +87,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 ### Agent 生产
 
 - Analysis Job 1.1；
-- Project Analysis 2.0、Evidence 1.1、Agent Run 1.0；
+- Project Analysis 2.0、Evidence 1.1、Agent Run 1.1；旧 Agent Run 1.0 保持只读兼容；
 - 有界研究来源快照和 SHA-256；
 - 固定项目 Brief；
 - 事实、代码事实、推断和编辑洞察分离；
@@ -133,7 +138,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### 日常运行
 
-- 本地 Codex 自动任务 `cid-insights` 已启用，使用 `gpt-5.6-sol`、`high` 推理强度，
+- 本地 Codex 自动任务 `cid-insights` 已启用，使用 `gpt-5.6-sol`、`medium` 推理强度，
   Asia/Shanghai 每天 01:00 执行，只通知失败运行；
 - `inspect-production-readiness` 在任何无人值守写入前确定性验证仓库、完整 Git 工作区、
   来源基线、关键配置、链接健康 / 身份审计兼容性，以及实际 Codex Desktop automation
@@ -183,10 +188,13 @@ Owner 入口：
 ```powershell
 .\automation\scripts\daily-production.ps1 -Phase Preflight
 .\automation\scripts\daily-production.ps1 -Phase Inspect
+.\automation\scripts\daily-production.ps1 -Phase Status
 .\automation\scripts\daily-production.ps1 -Phase Review
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
+.\automation\scripts\daily-production.ps1 -Phase Research -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29
+.\automation\scripts\daily-production.ps1 -Phase Compile
 .\automation\scripts\daily-production.ps1 -Phase Verify
 .\automation\scripts\daily-production.ps1 -Phase Preview
 ```

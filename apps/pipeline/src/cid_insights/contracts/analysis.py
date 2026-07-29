@@ -296,12 +296,25 @@ class AgentUsage(ContractModel):
 
 
 class AgentRun(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.1"
     job_id: str
     project_id: str
     source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
     agent: Literal["codex", "chatgpt"]
     model: str = Field(min_length=1)
+    reasoning_effort: (
+        Literal[
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "ultra",
+        ]
+        | None
+    ) = None
     prompt_version: str = Field(min_length=1)
     analysis_schema_version: str = Field(min_length=1)
     taxonomy_version: str = Field(min_length=1)
@@ -316,6 +329,8 @@ class AgentRun(ContractModel):
     def completion_follows_start(self) -> AgentRun:
         if self.completed_at < self.started_at:
             raise ValueError("completed_at must not precede started_at")
+        if self.schema_version == "1.1" and self.reasoning_effort is None:
+            raise ValueError("Agent Run 1.1 requires reasoning_effort")
         return self
 
 
