@@ -67,6 +67,13 @@ def render_owner_status(public_data_root: Path) -> str:
         "provisional_unreachable_links",
     )
     generated_at = overview.meta.generated_at.isoformat(timespec="seconds").replace("+00:00", "Z")
+    source_snapshot_generated_at = (
+        overview.meta.source_snapshot_generated_at.isoformat(timespec="seconds").replace(
+            "+00:00", "Z"
+        )
+        if overview.meta.source_snapshot_generated_at is not None
+        else "未记录"
+    )
 
     lines = [
         OWNER_STATUS_START_MARKER,
@@ -111,7 +118,8 @@ def render_owner_status(public_data_root: Path) -> str:
             f"来源 revision `{overview.meta.source_revision}` · "
             f"Taxonomy `{overview.meta.taxonomy_version}` · "
             f"质量策略 `{overview.meta.quality_policy_version}` · "
-            f"生成时间 `{generated_at}`"
+            f"来源快照 `{source_snapshot_generated_at}` · "
+            f"结果生成 `{generated_at}`"
         ),
         OWNER_STATUS_END_MARKER,
     ]

@@ -86,6 +86,12 @@ function formatDate(value: string): string {
   }).format(new Date(value))
 }
 
+function formatSourceSnapshot(version: ServingVersionSnapshot): string {
+  return version.source_snapshot_generated_at
+    ? formatDate(version.source_snapshot_generated_at)
+    : '未记录'
+}
+
 function formatValue(
   snapshot: ServingVersionSnapshot,
   metric: (typeof comparisonMetrics)[number],
@@ -136,6 +142,7 @@ function formatDelta(metric: (typeof comparisonMetrics)[number]): string {
               :key="version.data_version"
               :value="version.data_version"
             >
+              来源 {{ formatSourceSnapshot(version) }} · 结果
               {{ formatDate(version.generated_at) }} · {{ shortVersion(version) }}
             </option>
           </select>
@@ -149,6 +156,7 @@ function formatDelta(metric: (typeof comparisonMetrics)[number]): string {
               :key="version.data_version"
               :value="version.data_version"
             >
+              来源 {{ formatSourceSnapshot(version) }} · 结果
               {{ formatDate(version.generated_at) }} · {{ shortVersion(version) }}
             </option>
           </select>
@@ -193,7 +201,8 @@ function formatDelta(metric: (typeof comparisonMetrics)[number]): string {
       <table>
         <thead>
           <tr>
-            <th scope="col">发布时间</th>
+            <th scope="col">来源快照</th>
+            <th scope="col">结果生成</th>
             <th scope="col">数据版本</th>
             <th scope="col">正式分析</th>
             <th scope="col">声明 / 证据</th>
@@ -203,6 +212,7 @@ function formatDelta(metric: (typeof comparisonMetrics)[number]): string {
         </thead>
         <tbody>
           <tr v-for="version in newestVersionsFirst" :key="version.data_version">
+            <td>{{ formatSourceSnapshot(version) }}</td>
             <td>{{ formatDate(version.generated_at) }}</td>
             <td>
               <code>{{ shortVersion(version) }}</code>
@@ -341,7 +351,7 @@ function formatDelta(metric: (typeof comparisonMetrics)[number]): string {
   padding: 8px 0;
 }
 
-.version-ledger td:nth-child(2) span {
+.version-ledger td:nth-child(3) span {
   margin-left: 7px;
   padding: 2px 5px;
   border-radius: 3px;

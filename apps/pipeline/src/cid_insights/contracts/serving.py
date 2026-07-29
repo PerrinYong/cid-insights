@@ -263,6 +263,7 @@ class DataHealthPayload(ContractModel):
 class ServingVersionSnapshot(ContractModel):
     data_version: str
     generated_at: datetime
+    source_snapshot_generated_at: datetime | None = None
     source_revision: str
     taxonomy_version: str
     quality_policy_version: str

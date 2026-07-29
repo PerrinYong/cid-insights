@@ -54,6 +54,15 @@ def test_owner_status_is_derived_from_the_verified_publication() -> None:
     ) in status
     assert overview.meta.source_revision in status
     assert overview.meta.data_version in status
+    assert "来源快照" in status
+    assert "结果生成" in status
+    assert (
+        overview.meta.source_snapshot_generated_at is not None
+        and overview.meta.source_snapshot_generated_at.isoformat(timespec="seconds").replace(
+            "+00:00", "Z"
+        )
+        in status
+    )
     assert f"{provisional_unreachable_links.value:,.0f} 待复查" in status
     assert "inspect-runs" in status
 

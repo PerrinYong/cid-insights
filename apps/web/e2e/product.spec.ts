@@ -116,6 +116,8 @@ interface PublishedDataHealth {
 
 interface PublishedVersionSnapshot {
   data_version: string
+  generated_at: string
+  source_snapshot_generated_at?: string | null
   source_revision: string
   taxonomy_version: string
   quality_policy_version: string
@@ -1016,6 +1018,22 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   )
   await expect(page.getByLabel('目标版本')).toHaveValue(
     targetVersion.data_version,
+  )
+  const currentVersionRow = page
+    .locator('.version-ledger')
+    .getByRole('row')
+    .filter({ hasText: targetVersion.data_version.replace(/^data-/, '').slice(0, 8) })
+  await expect(currentVersionRow).toContainText('当前')
+  await expect(currentVersionRow).toContainText(
+    targetVersion.source_snapshot_generated_at
+      ? new Intl.DateTimeFormat('zh-CN', {
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'Asia/Shanghai',
+        }).format(new Date(targetVersion.source_snapshot_generated_at))
+      : '未记录',
   )
   const analysisComparisonRow = page
     .locator('.version-comparison')

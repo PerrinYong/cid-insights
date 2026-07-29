@@ -498,6 +498,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert version_history.versions[0].analyzed_project_count == 1
     assert version_history.versions[0].analysis_coverage == 0.5
     assert version_history.versions[0].claim_count == 3
+    assert version_history.versions[0].source_snapshot_generated_at == parsed_snapshot.parsed_at
     assert (
         next(
             metric for metric in data_health.metrics if metric.metric_id == "source_parse_coverage"
@@ -743,3 +744,31 @@ def test_repository_public_data_keeps_only_the_current_deployable_bundle() -> No
     }
 
     assert retained_versions == {current.data_version}
+
+
+def test_version_history_accepts_legacy_snapshots_without_source_time() -> None:
+    history = VersionHistoryPayload.model_validate(
+        {
+            "current_data_version": "data-legacy",
+            "versions": [
+                {
+                    "data_version": "data-legacy",
+                    "generated_at": "2026-07-28T00:00:00Z",
+                    "source_revision": "a" * 40,
+                    "taxonomy_version": "2026.1",
+                    "quality_policy_version": "1.1",
+                    "project_count": 10,
+                    "analyzed_project_count": 2,
+                    "analysis_coverage": 0.2,
+                    "claim_count": 4,
+                    "evidence_count": 3,
+                    "claim_evidence_coverage": 1.0,
+                    "human_review_rate": 0.0,
+                    "link_check_coverage": 0.5,
+                }
+            ],
+            "limitations": [],
+        }
+    )
+
+    assert history.versions[0].source_snapshot_generated_at is None

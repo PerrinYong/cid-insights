@@ -57,7 +57,7 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "3.2"
+SERVING_GENERATOR_VERSION = "3.3"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
 
 
@@ -1102,6 +1102,7 @@ def _version_snapshot(
     return ServingVersionSnapshot(
         data_version=overview.meta.data_version,
         generated_at=overview.meta.generated_at,
+        source_snapshot_generated_at=overview.meta.source_snapshot_generated_at,
         source_revision=overview.meta.source_revision,
         taxonomy_version=overview.meta.taxonomy_version,
         quality_policy_version=overview.meta.quality_policy_version,
@@ -1191,6 +1192,10 @@ def _version_history(
             (
                 "分析覆盖、声明、证据或链接检查的变化可能来自历史回填、质量规则、"
                 "来源更新或生成器升级；必须结合版本元数据解释。"
+            ),
+            (
+                "来源快照表示上游数据被解析的时间，结果生成表示该版本完成构建的时间；"
+                "契约上线前的历史版本可能未记录来源快照。"
             ),
             ("只有来源 revision、Taxonomy 和质量策略一致的版本才适合进行同口径差异比较。"),
         ],

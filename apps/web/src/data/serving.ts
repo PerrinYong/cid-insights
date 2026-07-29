@@ -196,6 +196,7 @@ export interface DataHealthPayload {
 export interface ServingVersionSnapshot {
   data_version: string
   generated_at: string
+  source_snapshot_generated_at?: string | null
   source_revision: string
   taxonomy_version: string
   quality_policy_version: string
