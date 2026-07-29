@@ -28,6 +28,7 @@ const dataHealth = ref<DataHealthPayload>()
 const detail = ref<ProjectDetailPayload>()
 const loadError = ref('')
 const loading = ref(true)
+let latestProjectLoadSequence = 0
 
 const summary = computed(() =>
   projectItem.value ? toProjectSummary(projectItem.value) : undefined,
@@ -73,6 +74,7 @@ function evidenceUrl(evidenceIds: string[]): string | undefined {
 }
 
 async function loadCurrentProject(): Promise<void> {
+  const loadSequence = ++latestProjectLoadSequence
   loading.value = true
   loadError.value = ''
   projectItem.value = undefined
@@ -83,6 +85,7 @@ async function loadCurrentProject(): Promise<void> {
       loadProjects(),
       loadDataHealth(),
     ])
+    if (loadSequence !== latestProjectLoadSequence) return
     projectIndex.value = loadedProjectIndex
     dataHealth.value = loadedDataHealth
     projectItem.value = projectIndex.value.projects.find(
@@ -92,12 +95,17 @@ async function loadCurrentProject(): Promise<void> {
       throw new Error('项目不存在于当前发布版本。')
     }
     if (projectItem.value.analysis_status !== 'not_analyzed') {
-      detail.value = await loadProject(projectId)
+      const loadedDetail = await loadProject(projectId)
+      if (loadSequence !== latestProjectLoadSequence) return
+      detail.value = loadedDetail
     }
   } catch (error) {
+    if (loadSequence !== latestProjectLoadSequence) return
     loadError.value = error instanceof Error ? error.message : '无法读取项目。'
   } finally {
-    loading.value = false
+    if (loadSequence === latestProjectLoadSequence) {
+      loading.value = false
+    }
   }
 }
 

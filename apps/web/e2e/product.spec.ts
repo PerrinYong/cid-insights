@@ -53,6 +53,9 @@ interface PublishedProjectDetail {
     project_id: string
     project_name: string
     latest_analysis?: {
+      editorial: {
+        why_it_matters: string
+      }
       problem_model: {
         pain_points: string[]
       }
@@ -438,6 +441,8 @@ test('project route changes never retain the previous project while loading', as
     | {
         source: PublishedProjectIndex['projects'][number]
         target: PublishedProjectIndex['projects'][number]
+        sourceDetail: PublishedProjectDetail
+        targetDetail: PublishedProjectDetail
       }
     | undefined
 
@@ -455,8 +460,23 @@ test('project route changes never retain the previous project while loading', as
         ),
     )
     if (target) {
-      navigationPair = { source, target }
-      break
+      const targetDetail = await loadPublishedPayload<PublishedProjectDetail>(
+        `projects/${target.project_id}.json`,
+      )
+      if (
+        detail.project.latest_analysis?.editorial.why_it_matters &&
+        targetDetail.project.latest_analysis?.editorial.why_it_matters &&
+        detail.project.latest_analysis.editorial.why_it_matters !==
+          targetDetail.project.latest_analysis.editorial.why_it_matters
+      ) {
+        navigationPair = {
+          source,
+          target,
+          sourceDetail: detail,
+          targetDetail,
+        }
+        break
+      }
     }
   }
   if (!navigationPair) {
@@ -487,10 +507,39 @@ test('project route changes never retain the previous project while loading', as
     page.getByRole('heading', { name: navigationPair.source.project_name }),
   ).toHaveCount(0)
 
-  releaseTargetRequest?.()
+  await page.goBack()
   await expect(
-    page.getByRole('heading', { name: navigationPair.target.project_name }),
+    page.getByRole('heading', { name: navigationPair.source.project_name }),
   ).toBeVisible()
+  await expect(
+    page.getByText(
+      navigationPair.sourceDetail.project.latest_analysis!.editorial.why_it_matters,
+    ),
+  ).toBeVisible()
+
+  const targetResponseFinished = page
+    .waitForResponse(
+      (response) =>
+        response.url().endsWith(`/projects/${navigationPair.target.project_id}.json`) &&
+        response.ok(),
+    )
+    .then((response) => response.finished())
+  releaseTargetRequest?.()
+  await targetResponseFinished
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      }),
+  )
+  await expect(
+    page.getByRole('heading', { name: navigationPair.source.project_name }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(
+      navigationPair.targetDetail.project.latest_analysis!.editorial.why_it_matters,
+    ),
+  ).toHaveCount(0)
 })
 
 test('project details expose the published primary-link health state', async ({ page }) => {
