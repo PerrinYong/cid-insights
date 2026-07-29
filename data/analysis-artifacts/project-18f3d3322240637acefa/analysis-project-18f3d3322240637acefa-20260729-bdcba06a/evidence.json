@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-18f3d3322240637acefa",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1624",
+      "source_snapshot_id": "source-18f3d3322240637acefa-upstream",
+      "accessed_at": "2026-07-29T16:55:39Z",
+      "supports": [
+        "identity",
+        "claims"
+      ],
+      "excerpt": "上游记录将 Photo Animate AI 描述为把照片转为动态视频的 AI 工具，并给出项目主入口。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-home",
+      "source_type": "official_homepage",
+      "source_url": "https://photoanimate.org/",
+      "source_snapshot_id": "source-18f3d3322240637acefa-home",
+      "accessed_at": "2026-07-29T16:55:39Z",
+      "supports": [
+        "product_model",
+        "differentiation",
+        "business_and_technology.pricing_model",
+        "claims.claim-input",
+        "claims.claim-controls",
+        "claims.claim-model",
+        "claims.claim-boundary",
+        "claims.claim-insight"
+      ],
+      "excerpt": "官网允许上传一到两张 JPG、PNG、WebP 或 HEIC 图片，每个文件上限 24MB；用户可输入动作提示或选择模板，并设置 5、10 或 12 秒、480p 至 1080p 和多种画幅。",
+      "strength": "explicit"
+    }
+  ]
+}

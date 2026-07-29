@@ -1,0 +1,215 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0939a7d7aa7764e3b06b-20260729-1a64860f",
+  "project_id": "project-0939a7d7aa7764e3b06b",
+  "analyzed_at": "2026-07-29T16:55:39Z",
+  "identity": {
+    "project_name": "BiliTV",
+    "developer_name": "asdf17128",
+    "primary_url": "https://github.com/asdf17128/bili-webos",
+    "repository_url": "https://github.com/asdf17128/bili-webos"
+  },
+  "editorial": {
+    "one_sentence": "面向 LG webOS 电视用户，通过开源电视端应用直接播放哔哩哔哩视频、番剧和直播，并适配遥控器、弹幕与高画质。",
+    "short_summary": "BiliTV 是非官方、MIT 开源的 LG webOS 哔哩哔哩客户端，采用 React、Vite、Shaka Player 和 webOS JavaScript Service，直接在电视上运行，无需外部服务器或电脑。它支持搜索、番剧、直播、弹幕、字幕以及 DASH 4K/8K、HDR 和 Dolby Vision，并明确提示中国大陆以外可能存在地区访问限制。",
+    "why_it_matters": "它展示了独立开发者如何针对被主流客户端忽略的设备平台，围绕遥控器交互、电视播放能力和本地运行约束构建垂直客户端。",
+    "key_takeaways": [
+      "从设备平台缺口切入，可以用明确的硬件与交互约束形成差异化",
+      "直接在电视运行并避免外部服务器，降低部署复杂度和额外数据转发",
+      "非官方客户端应明确平台关系、地区限制和第三方翻译请求等边界"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "使用 LG webOS 电视的哔哩哔哩用户",
+      "希望在电视上获得弹幕和高画质体验的普通用户"
+    ],
+    "usage_contexts": [
+      "使用遥控器在电视上搜索和播放视频",
+      "观看番剧、直播、弹幕与字幕",
+      "通过 Homebrew 安装非官方客户端"
+    ],
+    "jobs_to_be_done": [
+      "在 LG webOS 电视上直接使用适配大屏与遥控器的哔哩哔哩客户端",
+      "播放高画质 DASH 内容并保留弹幕体验"
+    ],
+    "pain_points": [
+      "LG webOS 缺少适配良好的官方客户端",
+      "浏览器页面不适合遥控器和电视播放",
+      "部分方案需要额外服务器或电脑"
+    ],
+    "existing_alternatives": [
+      "电视浏览器访问哔哩哔哩",
+      "投屏",
+      "外接电视盒子",
+      "其他非官方电视客户端"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "LG webOS TV"
+    ],
+    "core_capabilities": [
+      "视频、番剧和直播浏览",
+      "搜索与遥控器导航",
+      "DASH 4K/8K 与 HDR 播放",
+      "弹幕和字幕",
+      "Homebrew 安装"
+    ],
+    "workflow": [
+      "通过 Homebrew 或开发者方式安装应用",
+      "在电视端登录或浏览内容",
+      "使用遥控器搜索并选择视频、番剧或直播",
+      "在播放器中控制画质、弹幕和字幕"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "local_first"
+    ],
+    "privacy_characteristics": [
+      "应用直接在电视运行，不要求外部服务器或电脑",
+      "更新检查访问 GitHub Releases",
+      "非中文翻译会把文本发送到 Google Translate 端点"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "专门面向 LG webOS 和遥控器交互",
+      "直接在电视运行并支持 DASH 高画质、弹幕和字幕",
+      "公开源码和技术限制"
+    ],
+    "tradeoffs": [
+      "针对单一电视平台优化体验，但安装门槛高于官方商店应用",
+      "内置翻译改善非中文使用，但会产生第三方文本请求"
+    ],
+    "limitations": [
+      "项目是非官方客户端，与哔哩哔哩无隶属关系",
+      "中国大陆以外可能因地区限制无法正常访问",
+      "WebOS、上游接口或内容策略变化可能影响可用性"
+    ],
+    "comparable_projects": [
+      "电视浏览器",
+      "投屏方案",
+      "其他开源电视客户端"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "React 18",
+        "category": "frontend_framework",
+        "evidence_ids": [
+          "ev-readme"
+        ]
+      },
+      {
+        "name": "Vite 6",
+        "category": "build_tool",
+        "evidence_ids": [
+          "ev-readme"
+        ]
+      },
+      {
+        "name": "Shaka Player",
+        "category": "media_player",
+        "evidence_ids": [
+          "ev-readme"
+        ]
+      },
+      {
+        "name": "Node.js / webOS JavaScript Service",
+        "category": "runtime",
+        "evidence_ids": [
+          "ev-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "social_entertainment",
+    "secondary_domains": [
+      "media_processing"
+    ],
+    "primary_jtbd": "entertain",
+    "capability_tags": [
+      "aggregation",
+      "search",
+      "filtering",
+      "translation"
+    ],
+    "user_tags": [
+      "general_users"
+    ],
+    "technology_tags": [
+      "javascript",
+      "react",
+      "nodejs"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-platform",
+      "kind": "source_fact",
+      "statement": "README 将项目描述为免费开源的 LG webOS 哔哩哔哩客户端，可直接在电视运行且无需外部服务器或电脑。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-media",
+      "kind": "source_fact",
+      "statement": "项目支持搜索、番剧、直播、弹幕、字幕以及 DASH 4K/8K、HDR 和 Dolby Vision。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-stack",
+      "kind": "code_fact",
+      "statement": "README 明确列出 React 18、Vite 6、Shaka Player 和 Node.js/webOS JavaScript Service。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-limits",
+      "kind": "source_fact",
+      "statement": "README 说明项目非官方，中国大陆以外可能受地区限制，翻译功能会请求 Google Translate 端点。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-insight",
+      "kind": "editorial_interpretation",
+      "statement": "设备平台缺口、遥控器交互和高画质播放能力共同构成了这个垂直客户端的产品边界。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 0.97
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.98,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "不同 LG webOS 型号的完整兼容矩阵",
+      "上游接口变化对长期可用性的影响"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

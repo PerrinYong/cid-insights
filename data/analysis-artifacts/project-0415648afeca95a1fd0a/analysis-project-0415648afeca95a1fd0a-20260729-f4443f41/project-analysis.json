@@ -1,0 +1,171 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0415648afeca95a1fd0a-20260729-f4443f41",
+  "project_id": "project-0415648afeca95a1fd0a",
+  "analyzed_at": "2026-07-29T16:55:39Z",
+  "identity": {
+    "project_name": "My Lover Online",
+    "developer_name": "Eason",
+    "primary_url": "https://my-lover.online/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望创建个性化虚拟陪伴角色的普通用户，通过照片、角色设定、持续对话和生成内容提供 AI 陪伴体验。",
+    "short_summary": "My Lover Online 允许用户创建父母、伴侣、宠物或朋友等虚拟角色，上传照片并通过持续聊天、相册和动态内容形成陪伴体验；订阅覆盖聊天，图片与视频等生成能力使用额度。产品涉及亲密关系、逝者照片和记忆材料，使用时需要特别关注隐私、同意与情绪边界。",
+    "why_it_matters": "它展示了 AI 陪伴产品如何把角色创建、长期记忆、聊天与多媒体生成组合成持续关系体验，也提醒独立开发者必须把情绪安全和敏感资料治理作为核心产品约束。",
+    "key_takeaways": [
+      "围绕不同关系类型提供角色入口，比通用聊天框更容易建立使用情境",
+      "聊天订阅与多媒体生成额度分离，使高成本能力具备独立成本边界",
+      "处理逝者、亲密关系和私人照片时，隐私、同意和非治疗性边界必须前置"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望获得个性化虚拟陪伴的普通用户",
+      "希望保存或表达关系记忆的用户"
+    ],
+    "usage_contexts": [
+      "创建具有特定关系身份的虚拟角色",
+      "通过持续聊天和生成内容获得陪伴",
+      "整理角色照片与动态"
+    ],
+    "jobs_to_be_done": [
+      "创建并持续互动一个个性化虚拟陪伴角色",
+      "以照片和对话组织关系记忆"
+    ],
+    "pain_points": [
+      "通用聊天缺少稳定的关系设定与记忆",
+      "照片、对话和生成内容分散",
+      "涉及逝者或离别关系时情绪与隐私风险较高"
+    ],
+    "existing_alternatives": [
+      "通用 AI 聊天产品",
+      "角色扮演聊天应用",
+      "私人相册和纪念页面"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "虚拟角色创建与关系设定",
+      "持续聊天与记忆",
+      "照片相册和动态",
+      "图片、自拍与视频生成"
+    ],
+    "workflow": [
+      "选择父母、伴侣、宠物或朋友等关系类型",
+      "上传照片并设置角色信息",
+      "通过聊天持续互动",
+      "使用相册、动态或生成内容扩展角色体验"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "会处理用户上传的照片、角色设定和对话等敏感资料",
+      "隐私政策说明了虚拟陪伴和图像生成所涉及的数据类别"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "以关系类型而不是空白聊天框组织角色创建",
+      "将聊天、记忆、相册、动态和多媒体生成放在同一陪伴档案中"
+    ],
+    "tradeoffs": [
+      "持续记忆提高连贯性，也增加敏感关系资料的治理责任",
+      "生成图片和视频扩展表达能力，但使用独立额度"
+    ],
+    "limitations": [
+      "虚拟角色是生成式模拟，不能等同于真实人物或关系恢复",
+      "公开页面不足以验证记忆准确性、数据保留周期和安全审计",
+      "不应将该产品视为心理治疗或危机支持"
+    ],
+    "comparable_projects": [
+      "通用 AI 伴侣应用",
+      "角色扮演聊天产品",
+      "数字纪念页面"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "subscription",
+      "credit_based"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "social_entertainment",
+    "secondary_domains": [
+      "ai_tools",
+      "life_services"
+    ],
+    "primary_jtbd": "communicate",
+    "capability_tags": [
+      "generation",
+      "aggregation"
+    ],
+    "user_tags": [
+      "general_users"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-experience",
+      "kind": "source_fact",
+      "statement": "官网提供父母、伴侣、宠物和朋友等虚拟关系入口，并把照片、聊天、相册与动态组织为陪伴体验。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-pricing",
+      "kind": "source_fact",
+      "statement": "定价页将无限聊天包含在订阅中，图片、自拍、视频和换装等生成能力消耗额度。",
+      "evidence_ids": [
+        "ev-pricing"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-privacy",
+      "kind": "source_fact",
+      "statement": "隐私政策说明服务会处理虚拟陪伴和图像生成所需的个人资料。",
+      "evidence_ids": [
+        "ev-privacy"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-insight",
+      "kind": "editorial_interpretation",
+      "statement": "关系入口与持续内容组合能够降低角色创建成本，但也把情绪安全和敏感资料治理提升为核心产品责任。",
+      "evidence_ids": [
+        "ev-home",
+        "ev-privacy"
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.93,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "模型和应用技术栈",
+      "记忆准确性与数据保留周期",
+      "独立安全或隐私审计"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

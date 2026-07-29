@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-18f3d3322240637acefa",
+  "snapshots": [
+    {
+      "snapshot_id": "source-18f3d3322240637acefa-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1624",
+      "captured_at": "2026-07-29T16:55:39Z",
+      "content_path": "source-snapshots/source-18f3d3322240637acefa-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "509323cec0d3bf5772e8c908c617b45a05ea09fc621333e9f757e2a4fdb254dd",
+      "byte_count": 434,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-18f3d3322240637acefa-home",
+      "source_url": "https://photoanimate.org/",
+      "captured_at": "2026-07-29T16:55:39Z",
+      "content_path": "source-snapshots/source-18f3d3322240637acefa-home.md",
+      "content_format": "markdown",
+      "content_sha256": "e4a8d31b43cc354ca918a7a42b77582f4269f08d173036368b63b08475867231",
+      "byte_count": 603,
+      "truncated": false
+    }
+  ]
+}

@@ -1,0 +1,181 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-18f3d3322240637acefa-20260729-bdcba06a",
+  "project_id": "project-18f3d3322240637acefa",
+  "analyzed_at": "2026-07-29T16:55:39Z",
+  "identity": {
+    "project_name": "Photo Animate AI",
+    "developer_name": "damotiansheng",
+    "primary_url": "https://photoanimate.org/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望让静态照片产生运动的普通用户和创作者，通过上传图片、描述动作并选择时长与清晰度生成短视频。",
+    "short_summary": "Photo Animate AI 是网页端照片动画工具，支持上传一到两张 JPG、PNG、WebP 或 HEIC 图片，输入动作提示或选择舞蹈、老照片等模板，再设置 5、10 或 12 秒、480p 至 1080p 和不同比例生成视频。页面标注使用 Seedance V1 Pro Fast，并以额度计费；人物照片和纪念场景需要注意同意、隐私与合成内容边界。",
+    "why_it_matters": "它把底层图生视频能力包装成上传、动作描述、模板和输出参数明确的任务流程，展示了模型产品通过具体场景降低提示和参数门槛的方式。",
+    "key_takeaways": [
+      "先提供动作模板，再允许自由提示，可以同时服务新手和有明确构思的用户",
+      "时长、分辨率、画幅与额度直接对应生成成本和交付预期",
+      "涉及人物、家庭和纪念照片时，应明确授权、隐私与合成内容标识"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望制作家庭或纪念短片的普通用户",
+      "需要快速生成动态素材的内容创作者"
+    ],
+    "usage_contexts": [
+      "让老照片或家庭照片产生轻微运动",
+      "把人物或角色图片制作成舞蹈等短视频",
+      "为社交内容生成不同比例的视频素材"
+    ],
+    "jobs_to_be_done": [
+      "将一到两张静态图片转换为指定动作的短视频",
+      "快速控制生成视频的时长、画幅和清晰度"
+    ],
+    "pain_points": [
+      "传统照片动画需要剪辑或动画技能",
+      "自由提示难以描述常见动作",
+      "生成成本、格式和输出参数需要在提交前明确"
+    ],
+    "existing_alternatives": [
+      "通用图生视频平台",
+      "视频剪辑与关键帧动画",
+      "照片模板应用"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "一到两张图片上传",
+      "文本动作提示",
+      "舞蹈和老照片等模板",
+      "时长、分辨率和画幅控制",
+      "视频生成与下载"
+    ],
+    "workflow": [
+      "上传一到两张受支持格式的图片",
+      "输入动作描述或选择模板",
+      "设置时长、分辨率和画幅",
+      "消耗额度生成并下载视频"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "生成需要上传人物或其他图片素材",
+      "公开页面只给出一般性隐私提示，本次未确认具体保留和训练使用规则"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "围绕照片动画提供模板化动作与自由提示两种入口",
+      "把图片数量、格式、时长、清晰度、画幅和额度集中在同一生成表单"
+    ],
+    "tradeoffs": [
+      "模板降低操作门槛，但可能产生相似化结果",
+      "更高分辨率和更长时长提高输出质量，也增加额度成本"
+    ],
+    "limitations": [
+      "生成运动是合成结果，不能作为真实历史影像或人物行为证据",
+      "涉及他人肖像、逝者和家庭照片时需要考虑授权与情绪影响",
+      "公开资料不足以确认上传素材的保留周期和训练使用规则"
+    ],
+    "comparable_projects": [
+      "通用图生视频平台",
+      "老照片动画工具",
+      "模板化短视频应用"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "credit_based"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "media_processing",
+    "secondary_domains": [
+      "content_creation",
+      "ai_tools"
+    ],
+    "primary_jtbd": "process_media",
+    "capability_tags": [
+      "generation",
+      "editing",
+      "conversion"
+    ],
+    "user_tags": [
+      "general_users",
+      "content_creators"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-input",
+      "kind": "source_fact",
+      "statement": "官网允许上传一到两张 JPG、PNG、WebP 或 HEIC 图片，单个文件上限为 24MB。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-controls",
+      "kind": "source_fact",
+      "statement": "用户可以输入动作提示或选择模板，并设置 5、10 或 12 秒、480p 至 1080p 和多种画幅。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-model",
+      "kind": "source_fact",
+      "statement": "生成表单标注使用 Seedance V1 Pro Fast，并显示任务消耗两个额度。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-boundary",
+      "kind": "editorial_interpretation",
+      "statement": "照片动画降低了制作门槛，但输出属于合成内容，人物授权、隐私和纪念场景的情绪边界不可省略。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 0.96
+    },
+    {
+      "claim_id": "claim-insight",
+      "kind": "editorial_interpretation",
+      "statement": "模板、自由提示和明确输出参数把通用图生视频模型收敛为可直接完成的照片动画任务。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 0.97
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "上传素材保留周期和训练使用规则",
+      "底层模型调用关系",
+      "生成任务平均耗时和失败率"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

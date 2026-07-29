@@ -1,0 +1,175 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0ba17e357cce06df3b8c-20260729-01c84f8d",
+  "project_id": "project-0ba17e357cce06df3b8c",
+  "analyzed_at": "2026-07-29T16:55:39Z",
+  "identity": {
+    "project_name": "热点智读",
+    "developer_name": "anyfly8",
+    "primary_url": "https://ainsight.aiext.co/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望快速理解新闻背景和影响的读者，通过 AI 将每日热点组织成来源、逻辑、趋势与时间尺度分明的专题报告。",
+    "short_summary": "热点智读是按日期发布的热点深度分析网站，围绕国内、经济、金融、宏观、军事、科技等主题提供报告。样例报告把新闻材料拆成今日导读、来源、逻辑推演、背景以及短中长期影响，帮助读者从事件列表进入结构化理解；AI 生成分析仍需结合原始来源核验。",
+    "why_it_matters": "它把“新闻聚合”进一步产品化为固定的解释结构，说明独立内容产品可以通过稳定的信息架构和时间尺度提升 AI 摘要的可读性与可复核性。",
+    "key_takeaways": [
+      "用固定栏目区分来源、逻辑和不同时间尺度，避免只输出一段泛化摘要",
+      "按日期保留历史报告，让一次性内容逐步形成可回看资产",
+      "宏观和金融分析必须保留来源、错误可能性与非投资建议边界"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望节省新闻梳理时间的普通读者",
+      "需要观察宏观和科技议题的内容工作者"
+    ],
+    "usage_contexts": [
+      "快速了解当日重点事件的背景和逻辑",
+      "按主题查看短中长期影响",
+      "回看历史日期的专题报告"
+    ],
+    "jobs_to_be_done": [
+      "把分散新闻整理成可快速阅读的结构化解释",
+      "从事件事实继续理解背景、逻辑和可能影响"
+    ],
+    "pain_points": [
+      "热点信息分散且重复",
+      "简短新闻摘要缺少背景与逻辑链",
+      "读者难以区分事实、推演和不同时间尺度"
+    ],
+    "existing_alternatives": [
+      "新闻聚合应用",
+      "媒体评论文章",
+      "通用 AI 新闻摘要",
+      "人工研究简报"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "热点聚合",
+      "专题分类",
+      "结构化逻辑分析",
+      "短中长期趋势分层",
+      "历史报告浏览"
+    ],
+    "workflow": [
+      "选择日期或主题报告",
+      "先阅读今日导读和新闻来源",
+      "查看逻辑推演与背景",
+      "按短期、中期和长期部分继续阅读"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "主要消费公开报告内容",
+      "公开页面不足以确认访问日志、账号或个性化数据处理规则"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "不是只聚合标题，而是用固定结构解释来源、逻辑与时间尺度",
+      "按日期和主题保留报告档案"
+    ],
+    "tradeoffs": [
+      "结构化推演提高阅读效率，但 AI 解释可能把不确定关系表达得过于连贯",
+      "覆盖多个主题增加广度，也提高事实核验成本"
+    ],
+    "limitations": [
+      "AI 分析可能出现事实、因果或预测错误，必须回到来源核验",
+      "宏观和金融内容不构成投资建议",
+      "当前公开首页展示的期数只是访问时点快照，不能代表长期发布稳定性"
+    ],
+    "comparable_projects": [
+      "新闻聚合应用",
+      "AI 研究简报",
+      "人工宏观评论"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "unknown"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [
+      "ai_tools",
+      "content_creation"
+    ],
+    "primary_jtbd": "search_information",
+    "capability_tags": [
+      "aggregation",
+      "analysis",
+      "structured_research",
+      "publishing"
+    ],
+    "user_tags": [
+      "general_users",
+      "content_creators"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-archive",
+      "kind": "source_fact",
+      "statement": "首页按日期展示国内、经济、金融、宏观、军事、科技等主题报告，并提供历史期数入口。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-structure",
+      "kind": "source_fact",
+      "statement": "宏观样例报告包含今日导读、来源、逻辑推演、背景和短中长期影响等固定结构。",
+      "evidence_ids": [
+        "ev-sample"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-risk",
+      "kind": "editorial_interpretation",
+      "statement": "固定解释结构提升可读性，但不能替代对原始来源和预测不确定性的核验。",
+      "evidence_ids": [
+        "ev-sample"
+      ],
+      "confidence": 0.96
+    },
+    {
+      "claim_id": "claim-insight",
+      "kind": "editorial_interpretation",
+      "statement": "把来源、逻辑和时间尺度分开呈现，是将 AI 摘要转化为可阅读研究产品的关键设计。",
+      "evidence_ids": [
+        "ev-home",
+        "ev-sample"
+      ],
+      "confidence": 0.95
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.95,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "报告生成模型和编辑审核机制",
+      "完整来源覆盖与纠错流程",
+      "长期发布频率和商业模式"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

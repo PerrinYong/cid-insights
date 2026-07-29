@@ -1,0 +1,183 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-07300febaf880718e02f-20260729-110bb8ba",
+  "project_id": "project-07300febaf880718e02f",
+  "analyzed_at": "2026-07-29T16:55:39Z",
+  "identity": {
+    "project_name": "seedance2",
+    "developer_name": "rain",
+    "primary_url": "https://seedances2.org/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向视频创作者和设计师，通过文本、图片或视频参考生成带同步音频的短视频，并提供画幅、帧和清晰度控制。",
+    "short_summary": "seedance2 是 SeedX 品牌下的网页生成平台，提供文本生视频、图片生视频和参考视频等入口，并支持首尾帧、画幅、时长、音频及清晰度相关选项。页面以额度和订阅套餐承载生成成本；公开资料不足以证明该站点与字节跳动或 Seedance 官方存在隶属关系。",
+    "why_it_matters": "它体现了第三方模型接入产品从单一提示词生成，转向多模态参考、首尾帧、音频和后处理的一体化创作工作流。",
+    "key_takeaways": [
+      "将文本、图片、视频和首尾帧放进同一生成流程，降低跨工具切换成本",
+      "用额度对应生成成本，并通过套餐分层控制使用规模",
+      "第三方模型入口必须清楚说明服务主体与官方模型提供方的关系"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "短视频创作者",
+      "需要快速制作动态素材的设计师和营销人员"
+    ],
+    "usage_contexts": [
+      "从文本构思生成短视频",
+      "让静态图片产生指定运动",
+      "使用参考视频或首尾帧控制结果"
+    ],
+    "jobs_to_be_done": [
+      "用多种参考输入生成可发布的视频素材",
+      "在一个界面控制视频画幅、时长与音频"
+    ],
+    "pain_points": [
+      "单一文本提示难以稳定控制画面",
+      "视频、音频和后处理常分散在多个工具",
+      "生成成本和等待时间需要可见边界"
+    ],
+    "existing_alternatives": [
+      "其他 AI 视频生成平台",
+      "图像生成后再用剪辑软件制作",
+      "传统动画与视频编辑工具"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "文本、图片和视频参考生成",
+      "首尾帧和画幅控制",
+      "同步音频生成",
+      "视频放大与后处理"
+    ],
+    "workflow": [
+      "选择文本、图片或视频模式",
+      "上传参考素材并描述运动或场景",
+      "设置画幅、时长、质量等参数",
+      "消耗额度生成并下载结果"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "创作流程需要上传提示词、图片或视频素材",
+      "公开页面不足以确认素材保留和模型训练使用规则"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "在同一网页入口组合多模态参考、首尾帧与同步音频",
+      "更新记录公开列出模型接入和创作能力变化"
+    ],
+    "tradeoffs": [
+      "更丰富的控制项提高创作可控性，也增加参数理解成本",
+      "云端额度简化接入，但用户需要上传创作素材"
+    ],
+    "limitations": [
+      "网站以 SeedX 品牌运营，公开资料不能证明其为字节跳动或 Seedance 官方站点",
+      "生成质量、队列时延和版权合规需由用户按实际素材验证",
+      "素材保留与训练使用规则尚未从本次公开资料确认"
+    ],
+    "comparable_projects": [
+      "通用 AI 视频生成平台",
+      "图片转视频工具",
+      "在线视频编辑器"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "subscription",
+      "credit_based"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "media_processing",
+    "secondary_domains": [
+      "content_creation",
+      "ai_tools"
+    ],
+    "primary_jtbd": "generate_content",
+    "capability_tags": [
+      "generation",
+      "editing",
+      "conversion"
+    ],
+    "user_tags": [
+      "content_creators",
+      "designers",
+      "marketers"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-workflow",
+      "kind": "source_fact",
+      "statement": "官网提供文本、图片和视频参考生成入口，并展示同步音频、首尾帧、画幅和质量等控制项。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-updates",
+      "kind": "source_fact",
+      "statement": "更新页记录了 Seedance 2 接入、草图转视频和视频放大等能力变化。",
+      "evidence_ids": [
+        "ev-updates"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-pricing",
+      "kind": "source_fact",
+      "statement": "网站以额度和订阅套餐组织视频生成服务。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-affiliation",
+      "kind": "reasoned_inference",
+      "statement": "该站点以 SeedX 品牌提供第三方模型访问，现有公开证据不足以认定其为 Seedance 官方站点。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 0.95
+    },
+    {
+      "claim_id": "claim-insight",
+      "kind": "editorial_interpretation",
+      "statement": "多模态参考与同步音频的一体化入口，使独立产品可以围绕模型能力建立更完整的创作流程，而不只是暴露一次生成调用。",
+      "evidence_ids": [
+        "ev-home",
+        "ev-updates"
+      ],
+      "confidence": 0.93
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.92,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "与底层模型提供方的商业关系",
+      "素材保留和训练使用规则",
+      "实际生成质量与队列时延"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

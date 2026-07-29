@@ -1,0 +1,181 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-07564ae070b99fc7c807-20260729-8f3713c1",
+  "project_id": "project-07564ae070b99fc7c807",
+  "analyzed_at": "2026-07-29T16:55:39Z",
+  "identity": {
+    "project_name": "LaunchAlways",
+    "developer_name": "gg896877825-star",
+    "primary_url": "https://launchalways.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向独立开发者和小团队，通过整合 SEO 审计、外链提交、网站图标生成与邮箱验证提供多站点增长工作台。",
+    "short_summary": "LaunchAlways 将网站项目管理、SEO 检查、自动外链提交、图标生成和邮箱验证 API 放在一个网页工作区中，服务同时维护多个产品的独立开发者和小团队。免费与付费套餐用项目数、审计次数、邮箱验证量和 AI 额度分层，隐私政策说明会处理项目 URL、提示词、输出及使用日志。",
+    "why_it_matters": "它不是只做单点 SEO 工具，而是围绕独立开发者发布后反复发生的增长和运营任务组织工作台，体现了以用户工作周期而不是单项功能定义产品边界的方式。",
+    "key_takeaways": [
+      "围绕多站点运营者组合高频小任务，比孤立工具更容易形成持续使用",
+      "免费层用项目数和各能力配额让价值可试用，也为成本建立边界",
+      "面向开发者的增长工具应明确项目数据、提示词和验证 API 的使用限制"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "同时维护多个网站的独立开发者",
+      "需要轻量增长工具的小团队",
+      "技术型营销人员"
+    ],
+    "usage_contexts": [
+      "产品上线前后检查 SEO 问题",
+      "为网站提交外链和生成品牌图标",
+      "在注册或线索流程中验证邮箱"
+    ],
+    "jobs_to_be_done": [
+      "在一个工作区完成多个网站的基础增长与发布后检查",
+      "以 API 或界面减少重复运营工作"
+    ],
+    "pain_points": [
+      "多个小产品需要重复使用分散的增长工具",
+      "SEO 检查和外链提交容易遗漏",
+      "邮箱验证和图标制作需要额外服务"
+    ],
+    "existing_alternatives": [
+      "独立 SEO 审计工具",
+      "外链目录人工提交",
+      "专用邮箱验证 API",
+      "图标生成器"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web",
+      "api"
+    ],
+    "platforms": [
+      "Web",
+      "Email Verification API"
+    ],
+    "core_capabilities": [
+      "SEO 审计",
+      "自动外链提交",
+      "网站图标生成",
+      "邮箱验证 API",
+      "多项目工作区"
+    ],
+    "workflow": [
+      "创建账户并添加网站项目",
+      "运行 SEO 审计并查看问题",
+      "选择外链、图标或邮箱验证能力",
+      "按项目持续复查和管理使用额度"
+    ],
+    "ai_role": "assistive",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "会处理账户信息、项目 URL、提示词、图标输出和使用日志",
+      "支付由 Stripe 等服务商处理"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "将多个独立产品的 SEO、发布和辅助运营任务聚合进同一工作区",
+      "同时提供界面型能力和邮箱验证 API"
+    ],
+    "tradeoffs": [
+      "一体化降低工具切换，但每项能力的深度可能不及专用平台",
+      "自动外链提交节省时间，但目录质量和适配性仍需人工判断"
+    ],
+    "limitations": [
+      "公开页面不足以验证各外链目录的长期质量和收录效果",
+      "SEO 审计结果不能保证搜索排名",
+      "邮箱验证能力受条款中的合规用途限制"
+    ],
+    "comparable_projects": [
+      "专用 SEO 审计平台",
+      "产品发布目录服务",
+      "邮箱验证 API"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "freemium",
+      "subscription"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "marketing_growth",
+    "secondary_domains": [
+      "developer_tools",
+      "productivity"
+    ],
+    "primary_jtbd": "market_product",
+    "capability_tags": [
+      "analysis",
+      "automation",
+      "generation",
+      "publishing"
+    ],
+    "user_tags": [
+      "developers",
+      "marketers",
+      "small_teams"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-suite",
+      "kind": "source_fact",
+      "statement": "官网将 SEO 审计、自动外链提交、网站图标生成和邮箱验证 API 组织在同一开发者工作区。",
+      "evidence_ids": [
+        "ev-home",
+        "ev-seo"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-pricing",
+      "kind": "source_fact",
+      "statement": "免费层允许两个项目，并以邮箱验证量、SEO 审计次数和 AI 额度等配额区分套餐。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-privacy",
+      "kind": "source_fact",
+      "statement": "隐私政策说明服务会处理项目 URL、提示词、图标输出和使用日志，支付由第三方处理。",
+      "evidence_ids": [
+        "ev-privacy"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-insight",
+      "kind": "editorial_interpretation",
+      "statement": "围绕多产品维护周期聚合若干高频小任务，比按单个工具类别组织更贴近独立开发者的持续工作流。",
+      "evidence_ids": [
+        "ev-home",
+        "ev-seo"
+      ],
+      "confidence": 0.95
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "各外链目录的长期收录质量",
+      "核心应用技术栈",
+      "SEO 审计对排名的实际影响"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}
