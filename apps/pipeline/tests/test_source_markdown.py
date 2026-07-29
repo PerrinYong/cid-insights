@@ -114,3 +114,43 @@ def test_parser_warns_when_a_retained_project_has_no_developer_heading(
         and candidate.code == "missing_developer_attribution"
         for candidate in parsed.issues
     )
+
+
+def test_parser_recovers_explicit_bare_domains_without_accepting_reserved_hosts(
+    tmp_path: Path,
+) -> None:
+    snapshot, snapshots_root = _fixture_snapshot(tmp_path)
+    archive_path = snapshots_root / snapshot.snapshot_id / "files" / "pages" / "README-2018-2020.md"
+    archive_markdown = archive_path.read_text(encoding="utf-8")
+    archive_path.write_text(
+        archive_markdown.replace(
+            "- :white_check_mark: [Archive Example](https://example.com/archive)：历史项目示例",
+            "\n".join(
+                [
+                    "- :white_check_mark: [Archive Example](https://example.com/archive)：历史项目示例",
+                    "* :x: youtube-sumup.com：总结 Youtube 视频内容",
+                    "* :x: 月可(onereco.com)：写短总结推荐好文",
+                    "* :x: intranet.local：不是公开项目入口",
+                ]
+            ),
+            1,
+        ),
+        encoding="utf-8",
+    )
+
+    parsed = parse_upstream_snapshot(snapshot=snapshot, snapshots_root=snapshots_root)
+
+    youtube = next(
+        record for record in parsed.records if record.project_name == "youtube-sumup.com"
+    )
+    onereco = next(record for record in parsed.records if record.project_name == "月可")
+    assert youtube.project_url == "https://youtube-sumup.com"
+    assert youtube.project_description == "总结 Youtube 视频内容"
+    assert onereco.project_url == "https://onereco.com"
+    assert onereco.project_description == "写短总结推荐好文"
+    assert sum(issue.code == "inferred_url_scheme" for issue in parsed.issues) == 2
+
+    invalid_entries = [issue for issue in parsed.issues if issue.code == "invalid_project_entry"]
+    assert len(invalid_entries) == 2
+    assert any("unlinked-project.example" in issue.raw_markdown for issue in invalid_entries)
+    assert any("intranet.local" in issue.raw_markdown for issue in invalid_entries)

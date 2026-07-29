@@ -6,6 +6,9 @@
 
 ### Framework
 
+- 来源解析新增受限裸域名恢复：`youtube-sumup.com` 和 `月可(onereco.com)` 这类具有明确
+  公开域名但缺少 Markdown 链接的历史记录会补全 `https://`、保留归一化 warning 并
+  进入正式数据；`.example` 等保留后缀和空链接继续拒绝，避免以项目名猜测入口。
 - 修正来源解析质量语义：缺少开发者标题但已由明确 `Unknown developer` 身份完整保留的
   项目改记为 warning，不再污染真正表示记录丢失或上下文无效的 `error_count`；无有效
   URL 等未结构化条目仍保持 error，并新增保留行为和严重级别回归。
