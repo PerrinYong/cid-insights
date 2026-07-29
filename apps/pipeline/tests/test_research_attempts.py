@@ -1,0 +1,312 @@
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
+from cid_insights.contracts.files import ANALYSIS_BUNDLE_FILENAMES
+from cid_insights.research_attempts import (
+    ResearchAttemptOutcome,
+    authorize_additional_research_attempts,
+    begin_research_attempt,
+    finish_research_attempt,
+    load_research_attempt_ledger,
+    research_output_is_ready_for_processing,
+)
+
+
+def _job_directory(tmp_path: Path) -> Path:
+    job_directory = tmp_path / "runs" / "daily" / "jobs" / "pending" / "job-demo"
+    output_directory = job_directory / "output"
+    output_directory.mkdir(parents=True)
+    job = AnalysisJob(
+        job_id="job-demo",
+        run_id="daily",
+        project_id="project-demo",
+        source_fingerprint="a" * 64,
+        reason="project_added",
+        source_record=SourceRecordInput(
+            name="Demo",
+            description="Research attempt fixture",
+            developer="Example",
+            project_url="https://example.com",
+            source_board="general",
+        ),
+        research_targets=["upstream_record"],
+        taxonomy_version="2026.1",
+        output_directory=output_directory.as_posix(),
+    )
+    (job_directory / "analysis-job.json").write_text(
+        job.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return job_directory
+
+
+def _schedule(tmp_path: Path) -> Path:
+    schedule_path = tmp_path / "daily.json"
+    schedule_path.write_text(
+        json.dumps(
+            {
+                "research_retry_policy": {
+                    "max_attempts_per_job": 3,
+                    "attempt_timeout_minutes": 120,
+                }
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return schedule_path
+
+
+def _write_complete_output(job_directory: Path) -> None:
+    for filename in ANALYSIS_BUNDLE_FILENAMES:
+        content = "# Demo\n" if filename.endswith(".md") else "{}\n"
+        (job_directory / "output" / filename).write_text(content, encoding="utf-8")
+
+
+def test_begin_is_idempotent_while_an_attempt_is_active(tmp_path: Path) -> None:
+    job_directory = _job_directory(tmp_path)
+    schedule_path = _schedule(tmp_path)
+    started_at = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    first = begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at,
+    )
+    repeated = begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at + timedelta(minutes=5),
+    )
+
+    assert first.started_new_attempt
+    assert first.attempt_number == 1
+    assert not repeated.started_new_attempt
+    assert repeated.attempt_number == 1
+    assert load_research_attempt_ledger(job_directory).attempts[0].started_at == started_at
+
+
+def test_failed_attempt_output_is_archived_before_retry(tmp_path: Path) -> None:
+    job_directory = _job_directory(tmp_path)
+    schedule_path = _schedule(tmp_path)
+    started_at = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at,
+    )
+    partial_output = job_directory / "output" / "project-analysis.json"
+    partial_output.write_text('{"partial": true}\n', encoding="utf-8")
+    finish_research_attempt(
+        job_directory=job_directory,
+        outcome="failed",
+        failure_code="source_unavailable",
+        failure_message="The required official source could not be accessed.",
+        now=started_at + timedelta(minutes=10),
+    )
+
+    retry = begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at + timedelta(minutes=20),
+    )
+    ledger = load_research_attempt_ledger(job_directory)
+
+    assert retry.attempt_number == 2
+    assert not partial_output.exists()
+    assert (
+        job_directory / "attempt-history" / "attempt-001-output" / "project-analysis.json"
+    ).is_file()
+    assert ledger.attempts[0].archived_output_directory == ("attempt-history/attempt-001-output")
+
+
+def test_retry_limit_requires_explicit_additional_authorization(tmp_path: Path) -> None:
+    job_directory = _job_directory(tmp_path)
+    schedule_path = _schedule(tmp_path)
+    started_at = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    for index in range(3):
+        begin_research_attempt(
+            job_directory=job_directory,
+            schedule_path=schedule_path,
+            now=started_at + timedelta(minutes=index * 20),
+        )
+        finish_research_attempt(
+            job_directory=job_directory,
+            outcome="failed",
+            failure_code="research_failed",
+            failure_message=f"Research attempt {index + 1} failed safely.",
+            now=started_at + timedelta(minutes=index * 20 + 10),
+        )
+
+    with pytest.raises(ValueError, match="research retry limit reached"):
+        begin_research_attempt(
+            job_directory=job_directory,
+            schedule_path=schedule_path,
+            now=started_at + timedelta(hours=2),
+        )
+
+    authorize_additional_research_attempts(
+        job_directory=job_directory,
+        additional_attempts=1,
+        note="Owner approved one diagnostic retry after reviewing all failures.",
+        now=started_at + timedelta(hours=2, minutes=1),
+    )
+    authorized_retry = begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at + timedelta(hours=2, minutes=2),
+    )
+
+    assert authorized_retry.attempt_number == 4
+    assert authorized_retry.allowed_attempt_count == 4
+
+
+def test_additional_attempt_cannot_be_pre_authorized(tmp_path: Path) -> None:
+    job_directory = _job_directory(tmp_path)
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=_schedule(tmp_path),
+    )
+
+    with pytest.raises(ValueError, match="only be authorized after"):
+        authorize_additional_research_attempts(
+            job_directory=job_directory,
+            additional_attempts=1,
+            note="This authorization is intentionally premature.",
+        )
+
+
+def test_stale_attempt_is_interrupted_and_replaced(tmp_path: Path) -> None:
+    job_directory = _job_directory(tmp_path)
+    schedule_path = _schedule(tmp_path)
+    started_at = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at,
+    )
+    (job_directory / "output" / "notes.md").write_text("partial\n", encoding="utf-8")
+
+    replacement = begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at + timedelta(minutes=121),
+    )
+    ledger = load_research_attempt_ledger(job_directory)
+
+    assert replacement.started_new_attempt
+    assert replacement.attempt_number == 2
+    assert ledger.attempts[0].outcome is ResearchAttemptOutcome.INTERRUPTED
+    assert ledger.attempts[0].failure_code == "attempt_timeout"
+    assert ledger.attempts[1].outcome is ResearchAttemptOutcome.IN_PROGRESS
+    assert (job_directory / "attempt-history" / "attempt-001-output" / "notes.md").is_file()
+
+
+def test_stale_final_attempt_is_persisted_before_retry_limit_error(
+    tmp_path: Path,
+) -> None:
+    job_directory = _job_directory(tmp_path)
+    schedule_path = _schedule(tmp_path)
+    started_at = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    for index in range(2):
+        begin_research_attempt(
+            job_directory=job_directory,
+            schedule_path=schedule_path,
+            now=started_at + timedelta(minutes=index * 20),
+        )
+        finish_research_attempt(
+            job_directory=job_directory,
+            outcome="failed",
+            failure_code="research_failed",
+            failure_message=f"Research attempt {index + 1} failed safely.",
+            now=started_at + timedelta(minutes=index * 20 + 10),
+        )
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at + timedelta(minutes=40),
+    )
+
+    with pytest.raises(ValueError, match="research retry limit reached"):
+        begin_research_attempt(
+            job_directory=job_directory,
+            schedule_path=schedule_path,
+            now=started_at + timedelta(minutes=161),
+        )
+
+    ledger = load_research_attempt_ledger(job_directory)
+    assert ledger.retry_limit_reached
+    assert ledger.attempts[-1].outcome is ResearchAttemptOutcome.INTERRUPTED
+    assert ledger.attempts[-1].completed_at == started_at + timedelta(minutes=161)
+
+
+def test_success_requires_complete_output_and_is_idempotent(tmp_path: Path) -> None:
+    job_directory = _job_directory(tmp_path)
+    schedule_path = _schedule(tmp_path)
+    started_at = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at,
+    )
+    with pytest.raises(ValueError, match="requires a complete analysis output"):
+        finish_research_attempt(
+            job_directory=job_directory,
+            outcome="success",
+            now=started_at + timedelta(minutes=10),
+        )
+
+    _write_complete_output(job_directory)
+    first_path = finish_research_attempt(
+        job_directory=job_directory,
+        outcome="success",
+        now=started_at + timedelta(minutes=20),
+    )
+    repeated_path = finish_research_attempt(
+        job_directory=job_directory,
+        outcome="success",
+        now=started_at + timedelta(minutes=30),
+    )
+
+    assert first_path == repeated_path
+    assert load_research_attempt_ledger(job_directory).succeeded
+
+
+def test_complete_output_recovers_an_unfinished_success_transition(
+    tmp_path: Path,
+) -> None:
+    job_directory = _job_directory(tmp_path)
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=_schedule(tmp_path),
+    )
+    _write_complete_output(job_directory)
+
+    assert research_output_is_ready_for_processing(job_directory)
+
+    assert load_research_attempt_ledger(job_directory).succeeded
+
+
+def test_failed_attempt_output_is_not_ready_for_processing(tmp_path: Path) -> None:
+    job_directory = _job_directory(tmp_path)
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=_schedule(tmp_path),
+    )
+    _write_complete_output(job_directory)
+    finish_research_attempt(
+        job_directory=job_directory,
+        outcome="failed",
+        failure_code="quality_failure",
+        failure_message="The completed files did not pass the Agent's own quality check.",
+    )
+
+    assert not research_output_is_ready_for_processing(job_directory)

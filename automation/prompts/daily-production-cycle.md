@@ -43,6 +43,7 @@
 3. `selected_active_run_id` 只表示未完成的日常来源运行。非空时，严格按照该运行的
    `recommended_action` 恢复：
    - `research`：继续该目录中尚未完成的 pending 任务；
+   - `wait`：已有未超时的研究尝试仍在执行；不得并发研究或重复消耗额度，报告后停止；
    - `process` 或 `publish`：执行报告给出的 `recommended_command`；
    - `review` 或 `repair`：停止并交给维护者；
    - 不创建重复运行。
@@ -74,19 +75,30 @@
 
 对每个研究任务：
 
-1. 只研究该任务指定项目，优先阅读上游原文、官网、官方 GitHub README 和官方文档。
-2. 按 `config/prompts/project-research-v2.md` 生成：
+1. 在访问外部资料或写入输出前，先执行：
+
+   ```powershell
+   python -m cid_insights begin-research-attempt `
+     --job-directory <job_directory>
+   ```
+
+   只有返回 `started_new_attempt=true` 才能开始研究，并立即消耗本循环一个研究额度。
+   返回 `false` 表示同一任务已有未超时尝试，必须跳过，不得并发研究。命令因
+   `research retry limit reached` 失败时，报告 `research-attempts.json` 后停止该任务；
+   不得删除账本、改写次数或自行授权额外尝试。
+2. 只研究该任务指定项目，优先阅读上游原文、官网、官方 GitHub README 和官方文档。
+3. 按 `config/prompts/project-research-v2.md` 生成：
    `project-analysis.json`、`project-brief.md`、`evidence.json`、
    `source-snapshots.json`、受清单约束的 `source-snapshots/` 文本和 `agent-run.json`。
-3. 只写入 Analysis Job 的 `output_directory`。
-4. `agent-run.json.source_fingerprint` 必须逐字复制 Analysis Job 中的值。
-5. 每项事实绑定实际访问的证据；推断和未知信息明确标记。
-6. 所有带 `Z` 的时间使用真实 UTC；本地时间必须先转换，不得直接追加 `Z`。
-7. 宿主若明确提供 token 与费用，则写入 `agent-run.json.usage`；否则将 token 和
+4. 只写入 Analysis Job 的 `output_directory`。
+5. `agent-run.json.source_fingerprint` 必须逐字复制 Analysis Job 中的值。
+6. 每项事实绑定实际访问的证据；推断和未知信息明确标记。
+7. 所有带 `Z` 的时间使用真实 UTC；本地时间必须先转换，不得直接追加 `Z`。
+8. 宿主若明确提供 token 与费用，则写入 `agent-run.json.usage`；否则将 token 和
    cost measurement 记为 `unavailable`，不得从耗时猜测用量或费用。
-8. `agent-run.json` 必须写入实际执行者、实际 LLM 模型标识和 Prompt / Schema /
+9. `agent-run.json` 必须写入实际执行者、实际 LLM 模型标识和 Prompt / Schema /
    Taxonomy 版本。模型标识不得写成 `unknown`、通用占位符或人为升级后的名称。
-9. 运行：
+10. 运行：
 
    ```powershell
    python -m cid_insights validate-bundle `
@@ -94,7 +106,29 @@
      --job <job_directory>/analysis-job.json
    ```
 
-10. 一个项目失败不得删除其他项目产物，也不得编造内容补齐。
+11. 校验通过后立即执行：
+
+    ```powershell
+    python -m cid_insights finish-research-attempt `
+      --job-directory <job_directory> `
+      --outcome success
+    ```
+
+12. 研究或校验明确失败且当前任务仍可执行命令时，执行：
+
+    ```powershell
+    python -m cid_insights finish-research-attempt `
+      --job-directory <job_directory> `
+      --outcome failed `
+      --failure-code <controlled_failure_code> `
+      --message "<safe concise reason>"
+    ```
+
+    不把凭据、页面全文或堆栈写入失败说明。宿主意外中断时由 120 分钟超时规则在下次
+    `begin-research-attempt` 中关闭旧尝试并保存其部分输出。
+13. 一个项目失败不得删除其他项目产物，也不得编造内容补齐。每个任务默认最多尝试
+    `config/schedules/daily.json.research_retry_policy.max_attempts_per_job` 次；只有 Owner
+    审阅失败历史后可用 `authorize-research-retry` 明确增加次数。
 
 ## 4. 完成日常运行
 
@@ -130,6 +164,7 @@ python -m cid_insights inspect-runs --active-only
 2. `selected_maintenance_run_id` 非空时，优先恢复该运行。`manual_review` 优先于
    `backfill`，同类运行优先恢复最早未完成者：
    - `research`：在剩余额度内继续 pending 任务；
+   - `wait`：已有研究尝试仍在执行，停止维护阶段，不并发启动；
    - `process` 或 `publish`：执行报告给出的确定性命令；这两步不消耗研究额度；
    - `review` 或 `repair`：报告给维护者，不得绕过或另建重复回填。
 3. 没有未完成维护运行时执行：

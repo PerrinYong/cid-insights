@@ -1,7 +1,10 @@
+import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
 from cid_insights.contracts.files import ANALYSIS_BUNDLE_FILENAMES
+from cid_insights.research_attempts import begin_research_attempt, finish_research_attempt
 from cid_insights.workflows.daily import DailyPhase, DailyRunState, create_daily_run_workspace
 from cid_insights.workflows.run_status import RunKind, RunRecoveryAction, inspect_runs
 
@@ -29,7 +32,7 @@ def _pending_job(
     *,
     output_complete: bool,
     snapshot_required: bool = False,
-) -> None:
+) -> Path:
     job_directory = run_directory / "jobs" / "pending" / job_id
     output_directory = job_directory / "output"
     output_directory.mkdir(parents=True)
@@ -58,6 +61,24 @@ def _pending_job(
     if output_complete:
         for filename in ANALYSIS_BUNDLE_FILENAMES:
             (output_directory / filename).write_text("{}\n", encoding="utf-8")
+    return job_directory
+
+
+def _retry_schedule(tmp_path: Path) -> Path:
+    schedule_path = tmp_path / "daily.json"
+    schedule_path.write_text(
+        json.dumps(
+            {
+                "research_retry_policy": {
+                    "max_attempts_per_job": 3,
+                    "attempt_timeout_minutes": 120,
+                }
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return schedule_path
 
 
 def test_inspection_distinguishes_research_validation_review_and_publication(
@@ -297,6 +318,97 @@ def test_inspection_reports_invalid_state_without_crashing(tmp_path: Path) -> No
 
     assert report.runs[0].recommended_action is RunRecoveryAction.REPAIR
     assert report.runs[0].issues[0].code == "invalid_run_state"
+
+
+def test_inspection_waits_for_an_active_research_attempt(tmp_path: Path) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "active-research")
+    (run_directory / "prepared-summary.json").write_text("{}\n", encoding="utf-8")
+    job_directory = _pending_job(
+        run_directory,
+        "job-active",
+        output_complete=False,
+    )
+    _write_state(run_directory, phase=DailyPhase.PREPARED, job_counts={"pending": 1})
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=_retry_schedule(tmp_path),
+        now=datetime.now(timezone.utc),
+    )
+
+    inspection = inspect_runs(runs_root=runs_root).runs[0]
+
+    assert inspection.recommended_action is RunRecoveryAction.WAIT
+    assert inspection.research_attempt_count == 1
+    assert inspection.active_research_attempt_count == 1
+    assert inspection.stale_research_attempt_count == 0
+
+
+def test_inspection_requires_repair_after_research_retries_are_exhausted(
+    tmp_path: Path,
+) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "exhausted-research")
+    (run_directory / "prepared-summary.json").write_text("{}\n", encoding="utf-8")
+    job_directory = _pending_job(
+        run_directory,
+        "job-exhausted",
+        output_complete=False,
+    )
+    _write_state(run_directory, phase=DailyPhase.PREPARED, job_counts={"pending": 1})
+    schedule_path = _retry_schedule(tmp_path)
+    started_at = datetime(2026, 7, 29, tzinfo=timezone.utc)
+    for index in range(3):
+        begin_research_attempt(
+            job_directory=job_directory,
+            schedule_path=schedule_path,
+            now=started_at + timedelta(minutes=index * 20),
+        )
+        finish_research_attempt(
+            job_directory=job_directory,
+            outcome="failed",
+            failure_code="research_failed",
+            failure_message=f"Research attempt {index + 1} failed safely.",
+            now=started_at + timedelta(minutes=index * 20 + 10),
+        )
+
+    inspection = inspect_runs(runs_root=runs_root).runs[0]
+
+    assert inspection.recommended_action is RunRecoveryAction.REPAIR
+    assert inspection.research_attempt_count == 3
+    assert inspection.failed_research_attempt_count == 3
+    assert inspection.retry_exhausted_count == 1
+    assert "research_retry_limit_reached" in {issue.code for issue in inspection.issues}
+
+
+def test_failed_attempt_files_are_not_ready_for_validation(tmp_path: Path) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "failed-research-output")
+    (run_directory / "prepared-summary.json").write_text("{}\n", encoding="utf-8")
+    job_directory = _pending_job(
+        run_directory,
+        "job-failed-output",
+        output_complete=False,
+    )
+    _write_state(run_directory, phase=DailyPhase.PREPARED, job_counts={"pending": 1})
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=_retry_schedule(tmp_path),
+    )
+    for filename in ANALYSIS_BUNDLE_FILENAMES:
+        (job_directory / "output" / filename).write_text("{}\n", encoding="utf-8")
+    finish_research_attempt(
+        job_directory=job_directory,
+        outcome="failed",
+        failure_code="quality_failure",
+        failure_message="The completed files did not pass the Agent's own quality check.",
+    )
+
+    inspection = inspect_runs(runs_root=runs_root).runs[0]
+
+    assert inspection.ready_for_validation_count == 0
+    assert inspection.incomplete_research_count == 1
+    assert inspection.recommended_action is RunRecoveryAction.RESEARCH
 
 
 def test_empty_run_root_is_safe_for_a_new_daily_run(tmp_path: Path) -> None:

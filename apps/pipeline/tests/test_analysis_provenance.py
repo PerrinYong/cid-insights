@@ -46,7 +46,7 @@ def test_local_automation_matches_daily_schedule_and_model_policy() -> None:
     local_automation = schedule["local_automation"]
     prepare_phase = next(item for item in schedule["cadence"] if item["phase"] == "prepare")
 
-    assert schedule["version"] == "1.3"
+    assert schedule["version"] == "1.4"
     assert local_automation["automation_id"] == "cid-insights"
     assert local_automation["execution_environment"] == "local"
     assert local_automation["at"] == prepare_phase["at"]

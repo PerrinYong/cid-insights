@@ -86,6 +86,11 @@ python -m cid_insights prepare-run `
   --sources config/sources/sources.json `
   --identity-decisions config/identity/project-decisions.json `
   --baseline data/current/source-snapshot.json
+python -m cid_insights begin-research-attempt `
+  --job-directory data/runs/2026-07-29/jobs/pending/<job-id>
+python -m cid_insights finish-research-attempt `
+  --job-directory data/runs/2026-07-29/jobs/pending/<job-id> `
+  --outcome success
 python -m cid_insights process-run `
   --run-directory data/runs/2026-07-29
 python -m cid_insights resume-review `
@@ -116,8 +121,10 @@ commit、阻断所有未提交且未被 Git 忽略的变化，解析增量基线
 `safe_to_start=false` 和非零退出返回，不得由 Agent 自行忽略或重建状态。
 `inspect-runs` 是所有自动恢复之前的只读门禁。它从任务目录重新计算 pending、approved、
 review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并分别返回
-日常来源运行与维护运行。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数
-漂移都会显式进入问题列表；历史 backfill 与日常来源同步分开判断。
+日常来源运行与维护运行。它也读取每个 pending Job 的研究尝试账本：未超时的 active
+尝试返回 `wait`，超时尝试返回 `research` 并在重新开始时记为 interrupted，达到重试上限
+则返回 `repair`。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数漂移都会
+显式进入问题列表；历史 backfill 与日常来源同步分开判断。
 新建日常运行后必须再次巡检，因为身份裁决失配等问题只能在固定本次来源 revision 后判定；
 Owner `Prepare` 脚本和 Scheduled task 都在任何 Agent 研究前执行这道运行后门禁。
 `inspect-coverage` 依据当前质量策略中的 Agent、最低模型版本和当前规范来源输入，计算
@@ -146,6 +153,13 @@ Agent Run 的实际起止时间计算中位耗时和日研究时间，不根据�
 Agent 只写入任务输出目录；`process-run` 由程序执行跨文件关系、证据来源、
 taxonomy、置信度与复核阈值检查，并将任务独立路由到 approved、review required、
 rejected 或 pending。一个任务失败不会阻断其他已完成任务。
+Agent 在研究前必须执行 `begin-research-attempt`。默认策略是每个 Job 最多 3 次、
+单次 120 分钟；失败和超时都有结构化记录，重试前的部分输出移动到
+`attempt-history/attempt-NNN-output`，不被静默覆盖。成功校验后执行
+`finish-research-attempt --outcome success`；明确失败时用受控错误码和安全摘要结束尝试。
+达到上限后，只有 Owner 审阅账本和归档输出，才能执行
+`authorize-research-retry --additional-attempts 1 --note "<reason>"`。不能删除账本或调高
+配置来绕过已有 Job 的上限。
 处于 `partial` 的运行可以在下次任务中继续处理；累计完成数量不会因重试被清零。
 复核人员修改 review queue 中的输出后，必须执行 `resume-review` 并记录理由；任务会
 返回 pending，再经过完整确定性校验。该命令不会提供绕过 taxonomy 或证据门禁的批准。
@@ -237,7 +251,8 @@ review queue，后续复核仍保留最初审计起点；只有通过确定性�
   `run-state.json` 来跳过异常；
 - `stale_source_identity_decisions` 必须由 Owner 依据当前来源重新裁决；无人值守任务
   不研究、不发布，也不让旧裁决部分生效；
-- 同一 `job_id` 重试不得产生第二个逻辑结果；
+- 同一 `job_id` 重试不得产生第二个逻辑结果；研究尝试默认最多 3 次，超过 120 分钟的
+  active 尝试才会自动中断，达到上限必须由 Owner 显式授权；
 - 发布失败不回滚已完成研究，也不替换当前公开版本；
 - 发布失败不推进来源基线；修复后可从同一运行目录重试；
 - 无新增项目时任务成功结束，不生成空洞报告；

@@ -25,6 +25,7 @@ from cid_insights.quality import (
     load_taxonomy,
     validate_analysis_job_output,
 )
+from cid_insights.research_attempts import research_output_is_ready_for_processing
 from cid_insights.workflows.daily import DailyPhase, DailyPhaseEvent, DailyRunState
 
 
@@ -271,6 +272,8 @@ def process_analysis_outputs(
         try:
             job = load_analysis_job(job_path)
             if not analysis_output_is_complete(output_directory, job):
+                continue
+            if not research_output_is_ready_for_processing(job_directory):
                 continue
             decision, bundle = validate_analysis_job_output(
                 job=job,

@@ -16,6 +16,7 @@ from cid_insights.contracts.analytical import AnalyticalSnapshotManifest
 from cid_insights.contracts.identity import IdentityReviewReport, ProjectIdentityPolicy
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkHealthSnapshot
 from cid_insights.contracts.metrics import AnalyticsPayload
+from cid_insights.contracts.research import ResearchAttemptLedger
 from cid_insights.contracts.review import AutomatedReviewDecision, HumanReviewResolution
 from cid_insights.contracts.serving import (
     AnalysisHealthPayload,
@@ -48,6 +49,7 @@ PUBLIC_SCHEMA_MODELS = {
     "project-analysis.schema.json": ProjectAnalysis,
     "evidence.schema.json": EvidenceCollection,
     "research-source-snapshots.schema.json": ResearchSourceSnapshotCollection,
+    "research-attempts.schema.json": ResearchAttemptLedger,
     "agent-run.schema.json": AgentRun,
     "source-manifest.schema.json": SourceManifest,
     "upstream-snapshot.schema.json": UpstreamSnapshot,

@@ -22,6 +22,7 @@ from cid_insights.link_health import (
     load_link_health_snapshot,
 )
 from cid_insights.quality import load_quality_policy, load_taxonomy
+from cid_insights.research_attempts import load_research_retry_policy
 from cid_insights.upstream import load_source_manifest
 from cid_insights.workflows.coverage import load_research_capacity_settings
 
@@ -106,7 +107,7 @@ def inspect_production_readiness(
 ) -> ProductionReadinessReport:
     resolved_root = repository_root.resolve()
     issues: list[ProductionReadinessIssue] = []
-    required_check_count = 10
+    required_check_count = 11
     passed_check_count = 0
     git_commit: str | None = None
     worktree_clean = False
@@ -190,6 +191,7 @@ def inspect_production_readiness(
         (link_health_policy_path, "link_health_policy", load_link_health_policy),
         (taxonomy_path, "taxonomy", load_taxonomy),
         (schedule_path, "daily_schedule", load_research_capacity_settings),
+        (schedule_path, "research_retry_policy", load_research_retry_policy),
     ]
     for path, check_code, loader in required_inputs:
         if (

@@ -15,6 +15,8 @@ uv run python -m cid_insights inspect-runs --active-only
 uv run python -m cid_insights inspect-coverage
 uv run python -m cid_insights scaffold-run --run-id local-demo
 uv run python -m cid_insights prepare-backfill --run-id backfill-local --limit 5
+uv run python -m cid_insights begin-research-attempt --job-directory data/runs/local-demo/jobs/pending/<job-id>
+uv run python -m cid_insights finish-research-attempt --job-directory data/runs/local-demo/jobs/pending/<job-id> --outcome success
 uv run python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
 uv run python -m cid_insights prepare-run --run-id local-demo
 uv run python -m cid_insights process-run --run-directory data/runs/local-demo
@@ -41,7 +43,15 @@ npm --prefix apps/web run capture:previews
 
 `inspect-runs` 输出机器可读 JSON，使用磁盘上的任务目录重新计算 pending、approved、
 review required 和 rejected 数量，并分别选择日常来源运行与维护运行。Scheduled task
-必须先读取该报告；`operator_attention_required=true` 时不得自行越过人工复核或修复门槛。
+必须先读取该报告；它同时汇总研究尝试、失败、active、超时和重试耗尽状态。
+`operator_attention_required=true` 时不得自行越过人工复核或修复门槛。
+
+`begin-research-attempt` 为一个 Analysis Job 建立幂等、有上限的研究尝试；未超时的
+active 尝试不会重复开始，超时尝试会记为 interrupted，重试前的部分输出会保存到
+`attempt-history`。默认上限和超时来自 `config/schedules/daily.json`，当前为 3 次和
+120 分钟。达到上限只能由 Owner 审阅后使用 `authorize-research-retry` 留痕增加次数。
+`process-run` 在发现完整 Bundle 时会补记仍为 active 的尝试为成功，避免 Agent 在最后
+一步中断后形成无法恢复的假 active 状态。
 
 `publish-run` 在浏览器数据和来源基线推进前构建分析快照并执行 SQL 对账；分析快照
 失败时运行保持 `aggregating`。已有 serving 可通过 `build-analytical` 独立重建，

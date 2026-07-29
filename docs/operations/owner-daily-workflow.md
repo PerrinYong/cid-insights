@@ -205,7 +205,10 @@ agent-run.json
   [`config/prompts/project-research-v2.md`](../../config/prompts/project-research-v2.md)；
 - 每个日常循环最多研究 5 个项目；新增与变化项目先使用额度，剩余额度才用于人工复核或
   历史回填；
-- 每个项目失败彼此隔离；
+- 每次真正开始的研究尝试消耗一个循环额度；重复检查仍在执行的尝试不重复计费；
+- 每个项目失败彼此隔离，默认最多尝试 3 次，单次超过 120 分钟后才按中断处理；
+- 每次尝试保存在 Job 的 `research-attempts.json`；重试前的部分输出移动到
+  `attempt-history/attempt-NNN-output`，不会覆盖失败现场；
 - ChatGPT 只能写当前 Job 的 `output/`；
 - `agent-run.json` 必须记录实际 `agent`、LLM `model`、Prompt、Schema、Taxonomy
   和真实 UTC 时间；模型标识来自执行宿主，不能猜测或留空；
@@ -218,6 +221,31 @@ agent-run.json
 正常情况由本地 Scheduled task 自动启动。手动调试时，在 ChatGPT / Codex 中打开本仓库，
 提交 `automation/prompts/daily-production-cycle.md` 的完整内容。不要用普通 Python
 脚本假装完成这一步，也不要恢复旧的批量 DeepSeek API 调用。
+
+Agent 对单个 Job 开始和结束研究时使用：
+
+```powershell
+uv run python -m cid_insights begin-research-attempt `
+  --job-directory data/runs/<run_id>/jobs/pending/<job_id>
+
+uv run python -m cid_insights finish-research-attempt `
+  --job-directory data/runs/<run_id>/jobs/pending/<job_id> `
+  --outcome success
+```
+
+如果 `begin-research-attempt` 返回 `started_new_attempt=false`，表示同一尝试仍在运行，
+不得开启并发研究。明确失败时使用 `--outcome failed --failure-code <code>
+--message "<safe reason>"` 结束尝试。达到 3 次上限后，Owner 先查看
+`research-attempts.json` 和 `attempt-history`，确认故障原因已经改变，再显式授权：
+
+```powershell
+uv run python -m cid_insights authorize-research-retry `
+  --job-directory data/runs/<run_id>/jobs/pending/<job_id> `
+  --additional-attempts 1 `
+  --note "<why another attempt is justified>"
+```
+
+该授权会留下时间、次数和理由；不要删除账本、复制 Job 或直接改写 JSON。
 
 ### Step 3：程序校验、编译和生成分析结果
 
@@ -423,10 +451,12 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 | `selected_active_run_id` | 优先恢复日常来源运行 |
 | `selected_maintenance_run_id` | 日常完成后恢复人工复核或历史回填 |
 | `research` | 让本地 ChatGPT 继续同一运行 |
+| `wait` | 已有未超时研究尝试在执行；不并发启动、不重复消耗额度 |
 | `process` | 执行 `Finalize` |
 | `review` | 阅读 `review-queue`，修订后 `resume-review` |
 | `publish` | `Finalize` 会自动发布 |
 | `repair` | 停止自动化，按 `issues` 修复状态或文件 |
+| `research_retry_limit_reached` | 审阅尝试账本和归档输出；只有故障原因改变后才显式授权一次重试 |
 | `new_source_parse_errors` | 检查本次新增解析错误及缺失记录；其余研究任务可以继续 |
 | `stale_source_identity_decisions` | 旧裁决与当前完整冲突组不匹配；重新复核身份策略后重建运行 |
 | 维护运行 `partial` 且有 approved | `Finalize` 增量发布 approved，保留 pending 和来源基线 |

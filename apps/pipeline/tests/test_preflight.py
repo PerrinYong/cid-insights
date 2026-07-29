@@ -113,7 +113,7 @@ def test_preflight_accepts_a_clean_repository_with_valid_inputs(tmp_path: Path) 
     assert report.local_automation_model == "gpt-5.6-sol"
     assert report.local_automation_recurrence is not None
     assert report.git_commit
-    assert report.passed_check_count == report.required_check_count == 22
+    assert report.passed_check_count == report.required_check_count == 23
     assert not report.issues
 
 

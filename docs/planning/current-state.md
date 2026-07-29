@@ -87,6 +87,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - approved、review required、rejected、pending 四路分流；
 - `prepare-review` Owner 定向复核；
 - `prepare-backfill` 有界历史回填；
+- 单 Job 研究尝试账本：默认最多 3 次、120 分钟超时、active 幂等等待、失败现场归档和
+  Owner 留痕授权额外尝试；
 - `inspect-coverage` 按当前模型来源策略计算合格、失效、排队与剩余覆盖，并以正式
   Agent Run 的观测耗时生成当前额度及 30 / 90 / 180 / 365 天容量情景；
 - 变化检测、Agent Job、回填、链接健康和 Serving 共享同一项目代表记录规则；
@@ -126,7 +128,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
   与版本化日程在启用状态、时间、模型、推理强度、通知、执行环境、项目绑定、目录和 Prompt
   上的一致性，失败时非零退出；
 - 未完成日常与维护运行由 `inspect-runs --active-only` 确定性选择和恢复，不在持久文档中
-  复制易漂移的本地队列数量；
+  复制易漂移的本地队列数量；巡检同时区分 active、超时、失败和重试耗尽的研究任务，
+  分别返回 `wait`、`research` 或 `repair`；
 - `Preflight → Inspect → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
   Owner 入口；
 - 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；

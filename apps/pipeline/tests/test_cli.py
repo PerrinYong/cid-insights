@@ -374,6 +374,7 @@ def test_export_schemas_command_keeps_public_filenames(
         "project-index.schema.json",
         "project-detail.schema.json",
         "reports.schema.json",
+        "research-attempts.schema.json",
         "research-source-snapshots.schema.json",
         "serving-manifest.schema.json",
         "analytical-snapshot-manifest.schema.json",

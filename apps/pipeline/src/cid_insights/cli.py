@@ -20,6 +20,11 @@ from cid_insights.quality import (
     load_quality_policy,
 )
 from cid_insights.readme_summary import synchronize_readme_summary
+from cid_insights.research_attempts import (
+    authorize_additional_research_attempts,
+    begin_research_attempt,
+    finish_research_attempt,
+)
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.coverage import inspect_analysis_coverage
 from cid_insights.workflows.daily import (
@@ -334,6 +339,34 @@ def build_parser() -> argparse.ArgumentParser:
         dest="project_ids",
     )
 
+    begin_attempt = subparsers.add_parser(
+        "begin-research-attempt",
+        help="Open or resume the bounded research attempt for one Analysis Job",
+    )
+    begin_attempt.add_argument("--job-directory", type=Path, required=True)
+    begin_attempt.add_argument(
+        "--schedule",
+        type=Path,
+        default=Path("config/schedules/daily.json"),
+    )
+
+    finish_attempt = subparsers.add_parser(
+        "finish-research-attempt",
+        help="Record the success or failure of one bounded research attempt",
+    )
+    finish_attempt.add_argument("--job-directory", type=Path, required=True)
+    finish_attempt.add_argument("--outcome", choices=("success", "failed"), required=True)
+    finish_attempt.add_argument("--failure-code")
+    finish_attempt.add_argument("--message")
+
+    authorize_retry = subparsers.add_parser(
+        "authorize-research-retry",
+        help="Owner-authorize additional research attempts with an audit note",
+    )
+    authorize_retry.add_argument("--job-directory", type=Path, required=True)
+    authorize_retry.add_argument("--additional-attempts", type=int, default=1)
+    authorize_retry.add_argument("--note", required=True)
+
     validate = subparsers.add_parser(
         "validate-bundle",
         help="Validate one Agent analysis output bundle",
@@ -637,6 +670,45 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(summary_path)
+        return
+
+    if args.command == "begin-research-attempt":
+        try:
+            result = begin_research_attempt(
+                job_directory=args.job_directory,
+                schedule_path=args.schedule,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(result.model_dump_json(indent=2))
+        return
+
+    if args.command == "finish-research-attempt":
+        try:
+            ledger_path = finish_research_attempt(
+                job_directory=args.job_directory,
+                outcome=args.outcome,
+                failure_code=args.failure_code,
+                failure_message=args.message,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(ledger_path)
+        return
+
+    if args.command == "authorize-research-retry":
+        try:
+            ledger_path = authorize_additional_research_attempts(
+                job_directory=args.job_directory,
+                additional_attempts=args.additional_attempts,
+                note=args.note,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(ledger_path)
         return
 
     if args.command == "validate-bundle":
