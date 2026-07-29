@@ -15,7 +15,9 @@
 2. `safe_to_start=false` 或命令非零退出时，逐项报告 `issues` 后立即停止。不得覆盖任何
    未提交且未被 Git 忽略的修改，不得自行初始化缺失基线，也不得静默重建损坏或与来源不兼容的链接健康、
    身份审计状态。该命令同时校验仓库根、当前 Git commit、来源基线、来源清单、身份策略、
-   链接健康策略、质量策略、Taxonomy 与日程配置。
+   链接健康策略、质量策略、Taxonomy、日程配置，以及 Codex Desktop 实际
+   `automation.toml` 的启用状态、时间、模型、推理强度、通知、执行环境、项目目录和 Prompt
+   引用，以及它必须绑定到具体 Codex 项目。`local_automation_aligned` 必须为 `true`。
 3. `data/current/link-health.json` 和 `data/current/identity-review.json` 在各自首次运行前
    可以不存在；存在时必须与当前来源基线兼容。
 4. 不读取、输出或提交凭据；只访问公开项目资料。

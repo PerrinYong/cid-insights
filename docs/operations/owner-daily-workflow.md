@@ -104,7 +104,10 @@ ChatGPT 网页端的任务不能直接使用本机文件夹；本项目的日常
 `inspect-production-readiness` 先验证当前目录确实是仓库根、工作区没有未提交且未被 Git
 忽略的修改、
 增量来源基线存在，以及来源、身份、链接健康、质量、Taxonomy 和日程配置能够解析。已有
-链接健康与身份审计状态还必须与当前来源基线兼容。它只读检查，不会静默重建损坏状态。
+链接健康与身份审计状态还必须与当前来源基线兼容。它还会从日程声明定位 Codex Desktop
+实际 `automation.toml`，核对任务已启用、每天 01:00、实际模型满足 GPT-5.6 门槛、推理
+强度、通知策略、本地执行环境、具体 Codex 项目、唯一项目目录和仓库 Prompt 引用。它只读
+检查，不会静默修复任务配置或重建损坏状态。
 
 随后 `inspect-runs` 对照 `run-state.json` 和真实任务目录，重新计算 pending、approved、
 review required 与 rejected 数量。它不会修改任何运行。

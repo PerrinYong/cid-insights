@@ -122,7 +122,9 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - 本地 Codex 自动任务 `cid-insights` 已启用，使用 `gpt-5.6-sol`、`high` 推理强度，
   Asia/Shanghai 每天 01:00 执行，只通知失败运行；
 - `inspect-production-readiness` 在任何无人值守写入前确定性验证仓库、完整 Git 工作区、
-  来源基线、关键配置以及链接健康 / 身份审计兼容性，失败时非零退出；
+  来源基线、关键配置、链接健康 / 身份审计兼容性，以及实际 Codex Desktop automation
+  与版本化日程在启用状态、时间、模型、推理强度、通知、执行环境、项目绑定、目录和 Prompt
+  上的一致性，失败时非零退出；
 - 未完成日常与维护运行由 `inspect-runs --active-only` 确定性选择和恢复，不在持久文档中
   复制易漂移的本地队列数量；
 - `Preflight → Inspect → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
@@ -134,9 +136,10 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - GitHub Actions 负责质量与可选 Pages，不承担本地 ChatGPT 研究；
 - ECS 仍是后续部署选项。
 
-桌面应用保存真正的触发器；`config/schedules/daily.json` 保存可版本化的期望契约。当前两者
-已对齐。任何时间、模型或 Prompt 变更都需要同时复核两处，研究结果仍以每个
-`agent-run.json` 记录的实际模型为准。
+桌面应用保存真正的触发器；`config/schedules/daily.json` 保存可版本化的期望契约。
+`inspect-production-readiness` 当前已确定性证明两者对齐；任何时间、模型、目录或 Prompt
+变更只要尚未同步就会阻断生产。研究结果仍以每个 `agent-run.json` 记录的实际模型为准，
+不能用任务配置冒充运行证明。
 
 ## 5. 当前运行方法
 

@@ -8,6 +8,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from cid_insights.analytical_snapshot import build_analytical_snapshot
+from cid_insights.automation_contract import default_local_automation_path
 from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
@@ -167,6 +168,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--schedule",
         type=Path,
         default=Path("config/schedules/daily.json"),
+    )
+    inspect_readiness.add_argument(
+        "--local-automation",
+        type=Path,
+        help=(
+            "Codex Desktop automation.toml; defaults to the automation id "
+            "declared by the daily schedule"
+        ),
     )
 
     inspect_coverage = subparsers.add_parser(
@@ -494,6 +503,16 @@ def main() -> None:
         return
 
     if args.command == "inspect-production-readiness":
+        if args.local_automation is not None:
+            local_automation_path = args.local_automation
+        else:
+            try:
+                local_automation_path = default_local_automation_path(args.schedule)
+            except (OSError, TypeError, ValueError):
+                # The readiness inspector will report the malformed schedule itself.
+                local_automation_path = (
+                    Path.home() / ".codex" / "automations" / "cid-insights" / "automation.toml"
+                )
         report = inspect_production_readiness(
             repository_root=args.repository_root,
             baseline_path=args.baseline,
@@ -505,6 +524,7 @@ def main() -> None:
             quality_policy_path=args.quality_policy,
             taxonomy_path=args.taxonomy,
             schedule_path=args.schedule,
+            local_automation_path=local_automation_path,
         )
         print(report.model_dump_json(indent=2))
         if not report.safe_to_start:

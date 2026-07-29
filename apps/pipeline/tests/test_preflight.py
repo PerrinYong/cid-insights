@@ -1,3 +1,4 @@
+import json
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -43,7 +44,44 @@ def _write_source_baseline(path: Path) -> None:
     path.write_text(snapshot.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
 
-def _inspect(repository_root: Path, baseline_path: Path):
+def _write_local_automation(
+    path: Path,
+    *,
+    repository_root: Path,
+    model: str = "gpt-5.6-sol",
+    rrule: str = "RRULE:FREQ=WEEKLY;BYHOUR=1;BYMINUTE=0;BYDAY=SU,MO,TU,WE,TH,FR,SA",
+) -> None:
+    path.write_text(
+        "\n".join(
+            [
+                "version = 1",
+                'id = "cid-insights"',
+                'kind = "cron"',
+                'status = "ACTIVE"',
+                ('prompt = "Read and execute automation/prompts/daily-production-cycle.md."'),
+                f"rrule = {json.dumps(rrule)}",
+                f"model = {json.dumps(model)}",
+                'reasoning_effort = "high"',
+                'notification_policy = "failed_runs_only"',
+                'execution_environment = "local"',
+                'target = { type = "project", project_id = "test-project" }',
+                f"cwds = [{json.dumps(str(repository_root.resolve()))}]",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+
+
+def _inspect(
+    repository_root: Path,
+    baseline_path: Path,
+    *,
+    automation_path: Path | None = None,
+):
+    if automation_path is None:
+        automation_path = repository_root.parent / f"{repository_root.name}-automation.toml"
+        _write_local_automation(automation_path, repository_root=repository_root)
     return inspect_production_readiness(
         repository_root=repository_root,
         baseline_path=baseline_path,
@@ -55,6 +93,7 @@ def _inspect(repository_root: Path, baseline_path: Path):
         quality_policy_path=PROJECT_ROOT / "config/quality/defaults.json",
         taxonomy_path=PROJECT_ROOT / "config/taxonomy/2026.1.json",
         schedule_path=PROJECT_ROOT / "config/schedules/daily.json",
+        local_automation_path=automation_path,
     )
 
 
@@ -69,8 +108,12 @@ def test_preflight_accepts_a_clean_repository_with_valid_inputs(tmp_path: Path) 
 
     assert report.safe_to_start
     assert report.worktree_clean
+    assert report.local_automation_aligned
+    assert report.local_automation_id == "cid-insights"
+    assert report.local_automation_model == "gpt-5.6-sol"
+    assert report.local_automation_recurrence is not None
     assert report.git_commit
-    assert report.passed_check_count == report.required_check_count == 10
+    assert report.passed_check_count == report.required_check_count == 22
     assert not report.issues
 
 
@@ -106,3 +149,76 @@ def test_preflight_reports_an_invalid_source_baseline_without_mutating_it(
     assert not report.safe_to_start
     assert "source_baseline_invalid" in {issue.code for issue in report.issues}
     assert baseline_path.read_bytes() == original_bytes
+
+
+def test_preflight_blocks_local_automation_contract_drift(tmp_path: Path) -> None:
+    repository_root = tmp_path / "repository"
+    repository_root.mkdir()
+    _initialize_repository(repository_root)
+    baseline_path = repository_root / "current/source-snapshot.json"
+    _write_source_baseline(baseline_path)
+    automation_path = tmp_path / "automation.toml"
+    _write_local_automation(
+        automation_path,
+        repository_root=repository_root,
+        model="gpt-5.5-sol",
+        rrule="RRULE:FREQ=DAILY;INTERVAL=2;BYHOUR=1;BYMINUTE=0",
+    )
+
+    report = _inspect(
+        repository_root,
+        baseline_path,
+        automation_path=automation_path,
+    )
+
+    assert not report.safe_to_start
+    assert report.local_automation_aligned is False
+    assert {issue.code for issue in report.issues} == {
+        "automation_model_below_quality_floor",
+        "automation_model_mismatch",
+        "automation_recurrence_mismatch",
+    }
+
+
+def test_preflight_blocks_a_missing_local_automation(tmp_path: Path) -> None:
+    repository_root = tmp_path / "repository"
+    repository_root.mkdir()
+    _initialize_repository(repository_root)
+    baseline_path = repository_root / "current/source-snapshot.json"
+    _write_source_baseline(baseline_path)
+
+    report = _inspect(
+        repository_root,
+        baseline_path,
+        automation_path=tmp_path / "missing-automation.toml",
+    )
+
+    assert not report.safe_to_start
+    assert report.local_automation_aligned is False
+    assert {issue.code for issue in report.issues} == {"local_automation_missing"}
+
+
+def test_preflight_blocks_a_non_project_automation_target(tmp_path: Path) -> None:
+    repository_root = tmp_path / "repository"
+    repository_root.mkdir()
+    _initialize_repository(repository_root)
+    baseline_path = repository_root / "current/source-snapshot.json"
+    _write_source_baseline(baseline_path)
+    automation_path = tmp_path / "automation.toml"
+    _write_local_automation(automation_path, repository_root=repository_root)
+    automation_path.write_text(
+        automation_path.read_text(encoding="utf-8").replace(
+            'target = { type = "project", project_id = "test-project" }',
+            'target = { type = "global" }',
+        ),
+        encoding="utf-8",
+    )
+
+    report = _inspect(
+        repository_root,
+        baseline_path,
+        automation_path=automation_path,
+    )
+
+    assert not report.safe_to_start
+    assert {issue.code for issue in report.issues} == {"automation_target_invalid"}

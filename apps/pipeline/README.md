@@ -34,8 +34,10 @@ npm --prefix apps/web run capture:previews
 置信度校验；多轮复核不会覆盖最初审计起点。
 
 `inspect-production-readiness` 在任何无人值守写入前验证仓库根、完整 Git 工作区、来源
-基线、关键配置以及链接健康 / 身份审计状态兼容性；失败时输出机器可读 `issues` 并非零
-退出，不会修改或重建状态。
+基线、关键配置、链接健康 / 身份审计状态兼容性，以及 Codex Desktop 实际
+`automation.toml` 与版本化日程在模型、时间、状态、执行目录和 Prompt 等关键字段上的
+一致性，并要求任务绑定具体 Codex 项目；失败时输出机器可读 `issues` 并非零退出，不会
+修改任务或重建状态。
 
 `inspect-runs` 输出机器可读 JSON，使用磁盘上的任务目录重新计算 pending、approved、
 review required 和 rejected 数量，并分别选择日常来源运行与维护运行。Scheduled task

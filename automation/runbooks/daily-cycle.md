@@ -27,9 +27,10 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 | 工作日白天 | review | 人工 | 只处理异常和重点案例 |
 
 实际定时配置见 `config/schedules/daily.json`。
-该文件保存期望运行契约，桌面应用保存真正触发器；调整时间、模型或 Prompt 时必须同步
-检查两处。每个 `agent-run.json` 必须写入执行宿主在该次运行中报告的实际模型，不能用
-配置值替代运行证明。
+该文件保存期望运行契约，桌面应用保存真正触发器；`inspect-production-readiness` 会把
+实际 `automation.toml` 与该契约确定性对账。调整时间、模型、目录或 Prompt 后，两处未
+同步时下一轮会停止。每个 `agent-run.json` 仍必须写入执行宿主在该次运行中报告的实际
+模型，不能用配置值替代运行证明。
 
 ## 3. Codex / ChatGPT 定时任务
 
@@ -109,8 +110,10 @@ npm run test:e2e
 `scaffold-run` 只建立幂等目录和初始状态，不伪造来源变化或 Agent 结果。
 `inspect-production-readiness` 是任何无人值守写入前的只读门禁：它验证仓库根和当前
 commit、阻断所有未提交且未被 Git 忽略的变化，解析增量基线与全部关键生产配置，并检查已有链接健康和
-身份审计状态是否仍与来源基线兼容。任何失败都以 `safe_to_start=false` 和非零退出返回，
-不得由 Agent 自行忽略或重建状态。
+身份审计状态是否仍与来源基线兼容；同时从日程里的 automation id 定位本机
+`automation.toml`，核对 ACTIVE 状态、每日时间、实际配置模型及 GPT-5.6 门槛、推理强度、
+通知、执行环境、具体 Codex 项目、唯一仓库目录和 Prompt 引用。任何失败都以
+`safe_to_start=false` 和非零退出返回，不得由 Agent 自行忽略或重建状态。
 `inspect-runs` 是所有自动恢复之前的只读门禁。它从任务目录重新计算 pending、approved、
 review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并分别返回
 日常来源运行与维护运行。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数

@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from cid_insights.automation_contract import inspect_local_automation_contract
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.source import ParsedSourceSnapshot
@@ -32,11 +33,16 @@ class ProductionReadinessIssue(ContractModel):
 
 
 class ProductionReadinessReport(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.1"] = "1.1"
     generated_at: datetime
     repository_root: str
     git_commit: str | None
     worktree_clean: bool
+    local_automation_path: str | None
+    local_automation_aligned: bool | None
+    local_automation_id: str | None
+    local_automation_model: str | None
+    local_automation_recurrence: str | None
     required_check_count: int = Field(ge=0)
     passed_check_count: int = Field(ge=0)
     safe_to_start: bool
@@ -96,6 +102,7 @@ def inspect_production_readiness(
     quality_policy_path: Path,
     taxonomy_path: Path,
     schedule_path: Path,
+    local_automation_path: Path | None = None,
 ) -> ProductionReadinessReport:
     resolved_root = repository_root.resolve()
     issues: list[ProductionReadinessIssue] = []
@@ -103,6 +110,10 @@ def inspect_production_readiness(
     passed_check_count = 0
     git_commit: str | None = None
     worktree_clean = False
+    local_automation_aligned: bool | None = None
+    local_automation_id: str | None = None
+    local_automation_model: str | None = None
+    local_automation_recurrence: str | None = None
 
     try:
         detected_root = Path(_git_output(resolved_root, "rev-parse", "--show-toplevel")).resolve()
@@ -164,11 +175,19 @@ def inspect_production_readiness(
     if baseline is not None:
         passed_check_count += 1
 
+    quality_policy = _validate_required_file(
+        path=quality_policy_path,
+        check_code="quality_policy",
+        loader=load_quality_policy,
+        issues=issues,
+    )
+    if quality_policy is not None:
+        passed_check_count += 1
+
     required_inputs: list[tuple[Path, str, Callable[[Path], object]]] = [
         (source_manifest_path, "source_manifest", load_source_manifest),
         (identity_policy_path, "identity_policy", load_project_identity_policy),
         (link_health_policy_path, "link_health_policy", load_link_health_policy),
-        (quality_policy_path, "quality_policy", load_quality_policy),
         (taxonomy_path, "taxonomy", load_taxonomy),
         (schedule_path, "daily_schedule", load_research_capacity_settings),
     ]
@@ -183,6 +202,51 @@ def inspect_production_readiness(
             is not None
         ):
             passed_check_count += 1
+
+    if local_automation_path is not None:
+        required_check_count += 12
+        if quality_policy is None:
+            local_automation_aligned = False
+            issues.append(
+                ProductionReadinessIssue(
+                    code="local_automation_contract_unverifiable",
+                    message=(
+                        "Codex local automation cannot be verified because the quality "
+                        "policy is invalid."
+                    ),
+                    path=local_automation_path.as_posix(),
+                )
+            )
+        else:
+            try:
+                automation_contract = inspect_local_automation_contract(
+                    repository_root=resolved_root,
+                    schedule_path=schedule_path,
+                    automation_path=local_automation_path,
+                    quality_policy=quality_policy,
+                )
+                passed_check_count += automation_contract.passed_check_count
+                local_automation_aligned = automation_contract.aligned
+                local_automation_id = automation_contract.automation_id
+                local_automation_model = automation_contract.model
+                local_automation_recurrence = automation_contract.recurrence
+                issues.extend(
+                    ProductionReadinessIssue(
+                        code=issue.code,
+                        message=issue.message,
+                        path=local_automation_path.as_posix(),
+                    )
+                    for issue in automation_contract.issues
+                )
+            except (OSError, TypeError, ValueError) as error:
+                local_automation_aligned = False
+                issues.append(
+                    ProductionReadinessIssue(
+                        code="local_automation_invalid",
+                        message=str(error),
+                        path=local_automation_path.as_posix(),
+                    )
+                )
 
     compatibility_checks_passed = True
     if link_health_snapshot_path.is_file():
@@ -249,6 +313,15 @@ def inspect_production_readiness(
         repository_root=resolved_root.as_posix(),
         git_commit=git_commit,
         worktree_clean=worktree_clean,
+        local_automation_path=(
+            local_automation_path.resolve().as_posix()
+            if local_automation_path is not None
+            else None
+        ),
+        local_automation_aligned=local_automation_aligned,
+        local_automation_id=local_automation_id,
+        local_automation_model=local_automation_model,
+        local_automation_recurrence=local_automation_recurrence,
         required_check_count=required_check_count,
         passed_check_count=passed_check_count,
         safe_to_start=not issues,

@@ -6,6 +6,10 @@
 
 ### Framework
 
+- 将 Codex Desktop 实际 `automation.toml` 纳入生产 Preflight：确定性核对任务 ID、
+  ACTIVE 状态、每日时间、模型及 GPT-5.6 最低门槛、推理强度、通知策略、本地执行环境、
+  具体 Codex 项目、唯一仓库目录和版本化 Prompt 引用；仓库日程与真正触发器漂移时不再
+  依赖人工发现。
 - 新增只读 `inspect-production-readiness` 门禁和 Owner `Preflight` 入口：Scheduled task
   在任何同步、研究或发布前确定性验证仓库根、当前 commit、完整 Git 工作区、来源基线、关键
   配置，以及链接健康 / 身份审计状态与来源的兼容性；失败时输出机器可读问题并非零退出，
