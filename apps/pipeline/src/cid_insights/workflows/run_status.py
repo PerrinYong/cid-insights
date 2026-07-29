@@ -55,6 +55,9 @@ class RunInspection(ContractModel):
     incomplete_research_count: int = Field(ge=0)
     research_attempt_count: int = Field(ge=0)
     failed_research_attempt_count: int = Field(ge=0)
+    interrupted_research_attempt_count: int = Field(ge=0)
+    retried_research_job_count: int = Field(ge=0)
+    retry_authorization_count: int = Field(ge=0)
     active_research_attempt_count: int = Field(ge=0)
     stale_research_attempt_count: int = Field(ge=0)
     retry_exhausted_count: int = Field(ge=0)
@@ -68,7 +71,7 @@ class RunInspection(ContractModel):
 
 
 class RunInspectionReport(ContractModel):
-    schema_version: Literal["1.2"] = "1.2"
+    schema_version: Literal["1.3"] = "1.3"
     generated_at: datetime
     runs_root: str
     run_count: int = Field(ge=0)
@@ -118,6 +121,9 @@ class _RunJobInventory:
     incomplete_research_count: int
     research_attempt_count: int
     failed_research_attempt_count: int
+    interrupted_research_attempt_count: int
+    retried_research_job_count: int
+    retry_authorization_count: int
     active_research_attempt_count: int
     stale_research_attempt_count: int
     retry_exhausted_count: int
@@ -131,23 +137,35 @@ def _run_job_inventory(
     now: datetime,
 ) -> _RunJobInventory:
     pending_jobs = _job_directories(run_directory / "jobs" / "pending")
+    completed_jobs = _job_directories(run_directory / "jobs" / "completed")
+    review_jobs = _job_directories(run_directory / "review-queue")
+    rejected_jobs = _job_directories(run_directory / "jobs" / "failed")
     ready_for_validation_count = 0
     counts = {
         "pending": len(pending_jobs),
-        "approved": len(_job_directories(run_directory / "jobs" / "completed")),
-        "review_required": len(_job_directories(run_directory / "review-queue")),
-        "rejected": len(_job_directories(run_directory / "jobs" / "failed")),
+        "approved": len(completed_jobs),
+        "review_required": len(review_jobs),
+        "rejected": len(rejected_jobs),
     }
     research_attempt_count = 0
     failed_research_attempt_count = 0
+    interrupted_research_attempt_count = 0
+    retried_research_job_count = 0
+    retry_authorization_count = 0
     active_research_attempt_count = 0
     stale_research_attempt_count = 0
     retry_exhausted_count = 0
     last_research_event_at: datetime | None = None
     issues: list[RunStatusIssue] = []
 
-    for job_directory in pending_jobs:
-        output_is_ready = _job_output_is_ready(job_directory)
+    job_locations = [
+        *((job_directory, True) for job_directory in pending_jobs),
+        *((job_directory, False) for job_directory in completed_jobs),
+        *((job_directory, False) for job_directory in review_jobs),
+        *((job_directory, False) for job_directory in rejected_jobs),
+    ]
+    for job_directory, is_pending in job_locations:
+        output_is_ready = _job_output_is_ready(job_directory) if is_pending else False
         try:
             ledger = load_research_attempt_ledger(job_directory)
         except (ValidationError, ValueError, OSError) as error:
@@ -162,28 +180,41 @@ def _run_job_inventory(
             )
             continue
         if ledger is None:
-            ready_for_validation_count += output_is_ready
+            if is_pending:
+                ready_for_validation_count += output_is_ready
             continue
 
-        if output_is_ready and (ledger.succeeded or ledger.has_active_attempt):
+        if is_pending and output_is_ready and (ledger.succeeded or ledger.has_active_attempt):
             ready_for_validation_count += 1
         research_attempt_count += len(ledger.attempts)
         failed_research_attempt_count += sum(
-            attempt.outcome
-            in {
-                ResearchAttemptOutcome.FAILED,
-                ResearchAttemptOutcome.INTERRUPTED,
-            }
-            for attempt in ledger.attempts
+            attempt.outcome is ResearchAttemptOutcome.FAILED for attempt in ledger.attempts
         )
+        interrupted_research_attempt_count += sum(
+            attempt.outcome is ResearchAttemptOutcome.INTERRUPTED for attempt in ledger.attempts
+        )
+        retried_research_job_count += len(ledger.attempts) > 1
+        retry_authorization_count += len(ledger.retry_authorizations)
         if ledger.has_active_attempt:
-            active_research_attempt_count += 1
-            active_attempt = ledger.attempts[-1]
-            if (
-                now - active_attempt.started_at
-            ).total_seconds() > ledger.attempt_timeout_minutes * 60:
-                stale_research_attempt_count += 1
-        if ledger.retry_limit_reached:
+            if not is_pending:
+                issues.append(
+                    RunStatusIssue(
+                        severity="error",
+                        code="active_research_attempt_outside_pending",
+                        message=(
+                            f"{job_directory.name} has an active research attempt "
+                            "outside jobs/pending"
+                        ),
+                    )
+                )
+            else:
+                active_research_attempt_count += 1
+                active_attempt = ledger.attempts[-1]
+                if (
+                    now - active_attempt.started_at
+                ).total_seconds() > ledger.attempt_timeout_minutes * 60:
+                    stale_research_attempt_count += 1
+        if is_pending and ledger.retry_limit_reached:
             retry_exhausted_count += 1
             issues.append(
                 RunStatusIssue(
@@ -207,6 +238,9 @@ def _run_job_inventory(
         incomplete_research_count=len(pending_jobs) - ready_for_validation_count,
         research_attempt_count=research_attempt_count,
         failed_research_attempt_count=failed_research_attempt_count,
+        interrupted_research_attempt_count=interrupted_research_attempt_count,
+        retried_research_job_count=retried_research_job_count,
+        retry_authorization_count=retry_authorization_count,
         active_research_attempt_count=active_research_attempt_count,
         stale_research_attempt_count=stale_research_attempt_count,
         retry_exhausted_count=retry_exhausted_count,
@@ -354,6 +388,9 @@ def inspect_run_directory(run_directory: Path) -> RunInspection:
             incomplete_research_count=incomplete_count,
             research_attempt_count=inventory.research_attempt_count,
             failed_research_attempt_count=inventory.failed_research_attempt_count,
+            interrupted_research_attempt_count=(inventory.interrupted_research_attempt_count),
+            retried_research_job_count=inventory.retried_research_job_count,
+            retry_authorization_count=inventory.retry_authorization_count,
             active_research_attempt_count=inventory.active_research_attempt_count,
             stale_research_attempt_count=inventory.stale_research_attempt_count,
             retry_exhausted_count=inventory.retry_exhausted_count,
@@ -456,6 +493,9 @@ def inspect_run_directory(run_directory: Path) -> RunInspection:
         incomplete_research_count=incomplete_count,
         research_attempt_count=inventory.research_attempt_count,
         failed_research_attempt_count=inventory.failed_research_attempt_count,
+        interrupted_research_attempt_count=inventory.interrupted_research_attempt_count,
+        retried_research_job_count=inventory.retried_research_job_count,
+        retry_authorization_count=inventory.retry_authorization_count,
         active_research_attempt_count=inventory.active_research_attempt_count,
         stale_research_attempt_count=inventory.stale_research_attempt_count,
         retry_exhausted_count=inventory.retry_exhausted_count,

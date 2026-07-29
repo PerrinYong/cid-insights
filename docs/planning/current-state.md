@@ -130,6 +130,11 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - 未完成日常与维护运行由 `inspect-runs --active-only` 确定性选择和恢复，不在持久文档中
   复制易漂移的本地队列数量；巡检同时区分 active、超时、失败和重试耗尽的研究任务，
   分别返回 `wait`、`research` 或 `repair`；
+- 完整运行巡检跨 pending、completed、review queue 和 rejected 保存尝试、失败、中断、
+  发生重试的 Job 与 Owner 授权统计；正式资产的模型、Prompt、耗时、证据、用量和人工修正
+  由 `analysis-health.json` 提供；
+- 新正式分析会把成功的研究尝试账本纳入不可变 Bundle 和 SHA-256；方法页公开尝试历史
+  覆盖率、未成功尝试率、重试分析占比与 Owner 追加授权，契约上线前资产保持“未知”而非零；
 - Owner `Finalize` 在任何处理写入前巡检目标运行，`wait`、`review` 和 `repair` 不会与
   Agent 并发读取、移动或发布任务输出；
 - `Preflight → Inspect → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`

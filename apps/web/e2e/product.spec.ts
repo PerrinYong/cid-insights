@@ -89,6 +89,7 @@ interface PublishedAnalysisHealth {
     project_name: string
     model: string
     review_status: string
+    attempt_history_available?: boolean
   }>
 }
 
@@ -712,6 +713,9 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     await expect(
       analysisHealthSection.getByText('已复核 · 有修正').first(),
     ).toBeVisible()
+  }
+  if (analysisHealth.recent_runs.some((run) => run.attempt_history_available !== true)) {
+    await expect(analysisHealthSection.getByText('未记录').first()).toBeVisible()
   }
   await expect(analysisHealthSection.getByText('未提供').first()).toBeVisible()
   await expect(

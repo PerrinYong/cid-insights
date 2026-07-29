@@ -130,6 +130,11 @@ export interface AnalysisRunRecord {
   evidence_coverage: number
   model: string
   prompt_version: string
+  attempt_history_available?: boolean
+  attempt_count?: number
+  failed_attempt_count?: number
+  interrupted_attempt_count?: number
+  retry_authorization_count?: number
   total_tokens: number | null
   cost_usd: number | null
   usage_status: 'reported' | 'estimated' | 'partial' | 'unavailable'
@@ -142,7 +147,7 @@ export interface AnalysisRunRecord {
 }
 
 export interface AnalysisHealthPayload {
-  schema_version: '1.0'
+  schema_version: '1.0' | '1.1'
   meta: ServingMeta
   metrics: AnalysisHealthMetric[]
   distributions: Distribution[]

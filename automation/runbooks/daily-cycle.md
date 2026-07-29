@@ -121,10 +121,11 @@ commit、阻断所有未提交且未被 Git 忽略的变化，解析增量基线
 `safe_to_start=false` 和非零退出返回，不得由 Agent 自行忽略或重建状态。
 `inspect-runs` 是所有自动恢复之前的只读门禁。它从任务目录重新计算 pending、approved、
 review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并分别返回
-日常来源运行与维护运行。它也读取每个 pending Job 的研究尝试账本：未超时的 active
-尝试返回 `wait`，超时尝试返回 `research` 并在重新开始时记为 interrupted，达到重试上限
-则返回 `repair`。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数漂移都会
-显式进入问题列表；历史 backfill 与日常来源同步分开判断。
+日常来源运行与维护运行。它读取 pending Job 的 active、超时和重试耗尽状态以决定
+`wait`、`research` 或 `repair`；同时跨 pending、completed、review queue 和 rejected
+目录累计总尝试、明确失败、中断、发生重试的 Job 和 Owner 授权次数，使任务移动后仍保留
+生产审计。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数漂移都会显式
+进入问题列表；历史 backfill 与日常来源同步分开判断。
 Owner `Finalize` 在调用 `process-run` 前再次读取该报告：`wait` 表示 Agent 仍可能写入
 任务目录，因此脚本直接返回，不并发读取或移动输出；`review` 和 `repair` 也在任何处理
 写入前阻断。
@@ -163,6 +164,10 @@ Agent 在研究前必须执行 `begin-research-attempt`。默认策略是每个 
 达到上限后，只有 Owner 审阅账本和归档输出，才能执行
 `authorize-research-retry --additional-attempts 1 --note "<reason>"`。不能删除账本或调高
 配置来绕过已有 Job 的上限。
+通过校验后，`research-attempts.json` 与 Agent Run、Evidence 和分析正文一同晋级为正式
+Analysis Artifact，并参与 Bundle SHA-256。方法页只公开尝试次数、失败 / 中断和 Owner
+授权的聚合结果，不公开失败消息或归档输出；2026-07-29 前没有账本的资产保持“未知”，
+不得回填为零。
 处于 `partial` 的运行可以在下次任务中继续处理；累计完成数量不会因重试被清零。
 复核人员修改 review queue 中的输出后，必须执行 `resume-review` 并记录理由；任务会
 返回 pending，再经过完整确定性校验。该命令不会提供绕过 taxonomy 或证据门禁的批准。

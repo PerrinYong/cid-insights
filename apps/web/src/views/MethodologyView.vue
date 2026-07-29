@@ -103,6 +103,16 @@ function formatReviewStatus(
   if (status === 'metadata_corrected') return '元数据已校正'
   return '自动通过'
 }
+
+function formatAttemptHistory(run: AnalysisHealthPayload['recent_runs'][number]): string {
+  if (run.attempt_history_available !== true) return '未记录'
+
+  const parts = [`${run.attempt_count ?? 0} 次`]
+  if (run.failed_attempt_count) parts.push(`失败 ${run.failed_attempt_count}`)
+  if (run.interrupted_attempt_count) parts.push(`中断 ${run.interrupted_attempt_count}`)
+  if (run.retry_authorization_count) parts.push(`授权 ${run.retry_authorization_count}`)
+  return parts.join(' · ')
+}
 </script>
 
 <template>
@@ -262,6 +272,7 @@ function formatReviewStatus(
                   <th>项目</th>
                   <th>完成</th>
                   <th>记录耗时</th>
+                  <th>研究尝试</th>
                   <th>来源</th>
                   <th>声明 / 证据</th>
                   <th>复核</th>
@@ -275,6 +286,7 @@ function formatReviewStatus(
                   </td>
                   <td>{{ formatCompletedAt(run.completed_at) }}</td>
                   <td>{{ formatMetric({ metric_id: 'duration', label: '', value: run.duration_seconds, unit: 'seconds' }) }}</td>
+                  <td>{{ formatAttemptHistory(run) }}</td>
                   <td>{{ run.source_count }}</td>
                   <td>{{ run.claim_count }} / {{ run.evidence_count }}</td>
                   <td>{{ formatReviewStatus(run.review_status) }}</td>

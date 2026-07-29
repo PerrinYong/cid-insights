@@ -7,6 +7,13 @@ from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record
 from cid_insights.contracts.analysis import AgentRun
 from cid_insights.contracts.identity import IdentityReviewReport, IdentityReviewSummary
 from cid_insights.contracts.metrics import AnalyticsPayload
+from cid_insights.contracts.research import (
+    RESEARCH_ATTEMPT_LEDGER_FILENAME,
+    ResearchAttempt,
+    ResearchAttemptLedger,
+    ResearchAttemptOutcome,
+    ResearchRetryAuthorization,
+)
 from cid_insights.contracts.serving import (
     AnalysisHealthPayload,
     AnalysisReviewAudit,
@@ -307,6 +314,40 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         ),
         encoding="utf-8",
     )
+    research_attempts = ResearchAttemptLedger(
+        job_id=agent_run["job_id"],
+        run_id="test-run",
+        project_id="project-deadbeef",
+        base_max_attempts=1,
+        attempt_timeout_minutes=120,
+        attempts=[
+            ResearchAttempt(
+                attempt_number=1,
+                started_at="2026-07-29T00:15:00Z",
+                completed_at="2026-07-29T00:20:00Z",
+                outcome=ResearchAttemptOutcome.INTERRUPTED,
+                failure_code="attempt_timeout",
+                failure_message="The research attempt exceeded its time budget.",
+            ),
+            ResearchAttempt(
+                attempt_number=2,
+                started_at="2026-07-29T00:21:00Z",
+                completed_at="2026-07-29T00:30:00Z",
+                outcome=ResearchAttemptOutcome.SUCCESS,
+            ),
+        ],
+        retry_authorizations=[
+            ResearchRetryAuthorization(
+                authorized_at="2026-07-29T00:20:30Z",
+                additional_attempts=1,
+                note="Owner authorized one additional bounded attempt.",
+            )
+        ],
+    )
+    (analysis_directory / RESEARCH_ATTEMPT_LEDGER_FILENAME).write_text(
+        research_attempts.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
     serving_root = tmp_path / "serving"
 
     manifest_path = build_serving_bundle(
@@ -328,6 +369,9 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     )
     analysis_health = AnalysisHealthPayload.model_validate_json(
         (manifest_path.parent / "analysis-health.json").read_text(encoding="utf-8")
+    )
+    project_detail = json.loads(
+        (manifest_path.parent / "projects/project-deadbeef.json").read_text(encoding="utf-8")
     )
     data_health = DataHealthPayload.model_validate_json(
         (manifest_path.parent / "data-health.json").read_text(encoding="utf-8")
@@ -361,6 +405,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert reports.reports[0].evidence_coverage == 1
     assert reports.reports[0].projects[0].project_id == "project-deadbeef"
     assert analysis_health.meta.analyzed_sample_size == 1
+    assert "research_attempts" not in project_detail["project"]
     assert data_health.link_health_snapshot_id is None
     assert version_history.current_data_version == manifest.data_version
     assert len(version_history.versions) == 1
@@ -375,6 +420,10 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         == 1
     )
     assert analysis_health.recent_runs[0].project_id == "project-deadbeef"
+    assert analysis_health.recent_runs[0].attempt_history_available is True
+    assert analysis_health.recent_runs[0].attempt_count == 2
+    assert analysis_health.recent_runs[0].interrupted_attempt_count == 1
+    assert analysis_health.recent_runs[0].retry_authorization_count == 1
     assert analysis_health.recent_runs[0].usage_status == "unavailable"
     assert analysis_health.recent_runs[0].review_status == "reviewed_corrected"
     assert (
@@ -392,6 +441,38 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
             if metric.metric_id == "usage_telemetry_coverage"
         ).value
         == 0
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "attempt_history_coverage"
+        ).value
+        == 1
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "unsuccessful_attempt_rate"
+        ).value
+        == 0.5
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "retried_analysis_rate"
+        ).value
+        == 1
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "retry_authorizations"
+        ).value
+        == 1
     )
     assert (
         next(

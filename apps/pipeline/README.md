@@ -43,7 +43,9 @@ npm --prefix apps/web run capture:previews
 
 `inspect-runs` 输出机器可读 JSON，使用磁盘上的任务目录重新计算 pending、approved、
 review required 和 rejected 数量，并分别选择日常来源运行与维护运行。Scheduled task
-必须先读取该报告；它同时汇总研究尝试、失败、active、超时和重试耗尽状态。
+必须先读取该报告；它以 pending 状态决定恢复动作，并跨所有任务终态保留研究尝试、失败、
+中断、发生重试的 Job 和 Owner 授权统计。去掉 `--active-only` 可以审计已完成运行，不会
+因为 Job 已移动到 completed、review queue 或 rejected 而丢失尝试历史。
 `operator_attention_required=true` 时不得自行越过人工复核或修复门槛。
 
 `begin-research-attempt` 为一个 Analysis Job 建立幂等、有上限的研究尝试；未超时的
@@ -51,7 +53,9 @@ active 尝试不会重复开始，超时尝试会记为 interrupted，重试前�
 `attempt-history`。默认上限和超时来自 `config/schedules/daily.json`，当前为 3 次和
 120 分钟。达到上限只能由 Owner 审阅后使用 `authorize-research-retry` 留痕增加次数。
 `process-run` 在发现完整 Bundle 时会补记仍为 active 的尝试为成功，避免 Agent 在最后
-一步中断后形成无法恢复的假 active 状态。
+一步中断后形成无法恢复的假 active 状态。通过校验的 `research-attempts.json` 会随正式
+Analysis Artifact 持久化并参与 Bundle 指纹；契约上线前没有账本的历史资产保持兼容，但
+其失败、超时和重试历史明确视为未知。
 
 `publish-run` 在浏览器数据和来源基线推进前构建分析快照并执行 SQL 对账；分析快照
 失败时运行保持 `aggregating`。已有 serving 可通过 `build-analytical` 独立重建，

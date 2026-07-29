@@ -110,7 +110,9 @@ ChatGPT 网页端的任务不能直接使用本机文件夹；本项目的日常
 检查，不会静默修复任务配置或重建损坏状态。
 
 随后 `inspect-runs` 对照 `run-state.json` 和真实任务目录，重新计算 pending、approved、
-review required 与 rejected 数量。它不会修改任何运行。
+review required 与 rejected 数量。恢复动作只由 pending 任务决定，但研究生命周期统计会
+继续读取 completed、review queue 和 rejected 中的账本，因此总尝试、失败、中断、发生
+重试的 Job 和 Owner 授权不会在任务移动后消失。它不会修改任何运行。
 
 **如何启动**
 
@@ -209,12 +211,17 @@ agent-run.json
 - 每个项目失败彼此隔离，默认最多尝试 3 次，单次超过 120 分钟后才按中断处理；
 - 每次尝试保存在 Job 的 `research-attempts.json`；重试前的部分输出移动到
   `attempt-history/attempt-NNN-output`，不会覆盖失败现场；
+- 通过校验的尝试账本会随正式分析资产持久化并参与 Bundle 指纹；方法页只公开安全聚合
+  指标，失败摘要和归档输出仍留在 Owner 审计边界内；
 - ChatGPT 只能写当前 Job 的 `output/`；
 - `agent-run.json` 必须记录实际 `agent`、LLM `model`、Prompt、Schema、Taxonomy
   和真实 UTC 时间；模型标识来自执行宿主，不能猜测或留空；
 - 质量策略 `1.2` 的最低模型门槛是 `gpt-5.6`。DeepSeek、GPT-5、未知模型和缺少
   Agent Run 证明的结果全部作废，不能进入正式聚合；
 - 完成后对单个 Bundle 执行 Schema、证据、快照和 taxonomy 校验。
+
+契约从 2026-07-29 起保存正式分析的尝试历史。更早的资产没有账本时仍可读取，但其失败、
+超时和重试历史显示为“未记录”，不得解释为“零失败”。
 
 **如何启动**
 
@@ -447,6 +454,18 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 把 `apps/web/public/data` 当作长期对象存储或依赖旧目录做线上回滚。
 
 ## 5. 运行状态速查
+
+查看当前恢复队列使用 `inspect-runs --active-only`；审计最近完成运行的研究尝试和失败历史
+时去掉 `--active-only`：
+
+```powershell
+uv run python -m cid_insights inspect-runs --limit 20
+```
+
+每个运行同时报告 `research_attempt_count`、`failed_research_attempt_count`、
+`interrupted_research_attempt_count`、`retried_research_job_count` 和
+`retry_authorization_count`。这些是执行生命周期指标；正式成功资产的模型、Prompt、耗时、
+证据、用量遥测和人工修正仍由网页方法页的 `analysis-health.json` 提供。
 
 | 状态 / 建议动作 | Owner 应做什么 |
 | --- | --- |

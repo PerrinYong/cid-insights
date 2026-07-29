@@ -13,6 +13,12 @@
 - Owner `Finalize` 现在先巡检目标运行，再执行任何确定性写入；`wait`、`review` 或
   `repair` 会在 `process-run` 前停止，避免维护者与仍在写 Analysis Bundle 的本地 Agent
   并发读取、移动或发布同一任务目录。
+- `inspect-runs` 的研究生产指标不再局限于 pending：completed、review queue 和 rejected
+  中的尝试账本也计入总尝试、明确失败、中断、发生重试的 Job 和 Owner 授权次数；恢复动作
+  仍只受 pending 状态影响，兼顾运行安全与历史可观测性。
+- 通过校验的研究尝试账本现在随正式 Analysis Artifact 持久化并参与 Bundle 指纹；
+  `analysis-health.json` 和方法页公开尝试历史覆盖率、未成功尝试率、重试占比与 Owner
+  授权聚合，历史无账本资产保持“未记录”，不把未知错误表示为零。
 - 将 Codex Desktop 实际 `automation.toml` 纳入生产 Preflight：确定性核对任务 ID、
   ACTIVE 状态、每日时间、模型及 GPT-5.6 最低门槛、推理强度、通知策略、本地执行环境、
   具体 Codex 项目、唯一仓库目录和版本化 Prompt 引用；仓库日程与真正触发器漂移时不再

@@ -7,6 +7,8 @@ from pydantic import AwareDatetime, Field, model_validator
 
 from cid_insights.contracts.base import ContractModel
 
+RESEARCH_ATTEMPT_LEDGER_FILENAME = "research-attempts.json"
+
 
 class ResearchAttemptOutcome(str, Enum):
     IN_PROGRESS = "in_progress"

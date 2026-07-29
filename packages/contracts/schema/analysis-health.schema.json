@@ -117,6 +117,35 @@
           "title": "Prompt Version",
           "type": "string"
         },
+        "attempt_history_available": {
+          "default": false,
+          "title": "Attempt History Available",
+          "type": "boolean"
+        },
+        "attempt_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Attempt Count",
+          "type": "integer"
+        },
+        "failed_attempt_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Failed Attempt Count",
+          "type": "integer"
+        },
+        "interrupted_attempt_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Interrupted Attempt Count",
+          "type": "integer"
+        },
+        "retry_authorization_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Retry Authorization Count",
+          "type": "integer"
+        },
         "total_tokens": {
           "anyOf": [
             {
@@ -306,8 +335,11 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "default": "1.1",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },

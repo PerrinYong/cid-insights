@@ -1,5 +1,6 @@
 import json
 import shutil
+from datetime import datetime, timezone
 from pathlib import Path
 
 from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
@@ -12,12 +13,14 @@ from cid_insights.quality import (
     review_analysis_bundle,
     validate_analysis_job_output,
 )
+from cid_insights.research_attempts import begin_research_attempt, finish_research_attempt
 from cid_insights.workflows.daily import DailyPhase, DailyRunState, create_daily_run_workspace
 from cid_insights.workflows.review import process_analysis_outputs, resume_review_job
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = Path("config/quality/defaults.json")
 TAXONOMY = Path("config/taxonomy/2026.1.json")
+DAILY_SCHEDULE = Path("config/schedules/daily.json")
 REAL_ANALYSIS_JOB = Path("tests/fixtures/opentypeless-analysis-job.json")
 LEGACY_ANALYSIS_ARTIFACT = Path(
     "data/quarantine/analysis-artifacts/"
@@ -125,6 +128,38 @@ def test_processing_routes_approved_review_rejected_and_pending_jobs(
         / "analysis-project-demo-20260729"
         / "project-analysis.json"
     ).is_file()
+
+
+def test_processing_persists_successful_research_attempt_history(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "attempt-audit-run")
+    _create_job(run_directory=run_directory, job_id="attempt-audit")
+    job_directory = run_directory / "jobs" / "pending" / "attempt-audit"
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=DAILY_SCHEDULE,
+        now=datetime(2026, 7, 29, 0, 15, tzinfo=timezone.utc),
+    )
+    finish_research_attempt(
+        job_directory=job_directory,
+        outcome="success",
+        now=datetime(2026, 7, 29, 0, 30, tzinfo=timezone.utc),
+    )
+
+    process_analysis_outputs(
+        run_directory=run_directory,
+        quality_policy_path=QUALITY_POLICY,
+        taxonomy_path=TAXONOMY,
+    )
+
+    validated_directory = (
+        run_directory / "validated" / "project-demo" / "analysis-project-demo-20260729"
+    )
+    bundle = load_analysis_bundle(validated_directory)
+    assert bundle.research_attempts is not None
+    assert bundle.research_attempts.succeeded
+    assert len(bundle.research_attempts.attempts) == 1
 
 
 def test_review_resolution_is_fingerprinted_and_persisted_with_validated_analysis(

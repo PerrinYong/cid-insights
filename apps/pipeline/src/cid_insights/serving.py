@@ -16,6 +16,7 @@ from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
 from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.link_health import LinkHealthSnapshot
 from cid_insights.contracts.metrics import SimilarProject
+from cid_insights.contracts.research import ResearchAttemptOutcome
 from cid_insights.contracts.review import QualityPolicy
 from cid_insights.contracts.serving import (
     AnalysisHealthMetric,
@@ -54,7 +55,7 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "2.7"
+SERVING_GENERATOR_VERSION = "2.8"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
 
 
@@ -104,6 +105,11 @@ def _data_version(
                     "analysis": bundle.analysis.model_dump(mode="json"),
                     "evidence": bundle.evidence.model_dump(mode="json"),
                     "agent_run": bundle.run.model_dump(mode="json"),
+                    "research_attempts": (
+                        bundle.research_attempts.model_dump(mode="json")
+                        if bundle.research_attempts is not None
+                        else None
+                    ),
                     "review_resolution": (
                         bundle.review_resolution.model_dump(mode="json")
                         if bundle.review_resolution is not None
@@ -550,8 +556,17 @@ def _review_status(review_audit: AnalysisReviewAudit | None) -> ReviewStatus:
     return "reviewed_unknown"
 
 
-def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
+def _analysis_health(
+    dataset: CanonicalDataset,
+    *,
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+) -> AnalysisHealthPayload:
     meta = _serving_meta(dataset)
+    analysis_bundles = load_latest_eligible_analysis_bundles(
+        analysis_root,
+        quality_policy,
+    )
     analyzed_projects = [
         project
         for project in dataset.projects
@@ -562,38 +577,62 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
             and project.analysis_run is not None
         )
     ]
-    run_records = [
-        AnalysisRunRecord(
-            project_id=project.project_id,
-            project_name=project.project_name,
-            completed_at=project.analysis_run.completed_at,
-            duration_seconds=max(
-                0,
-                int(
-                    (
-                        project.analysis_run.completed_at - project.analysis_run.started_at
-                    ).total_seconds()
+    run_records: list[AnalysisRunRecord] = []
+    for project in analyzed_projects:
+        attempt_ledger = analysis_bundles[project.project_id].research_attempts
+        attempts = attempt_ledger.attempts if attempt_ledger is not None else []
+        run_records.append(
+            AnalysisRunRecord(
+                project_id=project.project_id,
+                project_name=project.project_name,
+                completed_at=project.analysis_run.completed_at,
+                duration_seconds=max(
+                    0,
+                    int(
+                        (
+                            project.analysis_run.completed_at - project.analysis_run.started_at
+                        ).total_seconds()
+                    ),
                 ),
-            ),
-            source_count=len({str(source) for source in project.analysis_run.sources_visited}),
-            claim_count=len(project.latest_analysis.claims),
-            evidence_count=len(project.evidence.evidence),
-            evidence_coverage=project.latest_analysis.quality.evidence_coverage,
-            model=project.analysis_run.model,
-            prompt_version=project.analysis_run.prompt_version,
-            total_tokens=project.analysis_run.usage.total_tokens,
-            cost_usd=project.analysis_run.usage.cost_usd,
-            usage_status=_usage_status(project.analysis_run),
-            review_status=_review_status(project.review_audit),
+                source_count=len({str(source) for source in project.analysis_run.sources_visited}),
+                claim_count=len(project.latest_analysis.claims),
+                evidence_count=len(project.evidence.evidence),
+                evidence_coverage=project.latest_analysis.quality.evidence_coverage,
+                model=project.analysis_run.model,
+                prompt_version=project.analysis_run.prompt_version,
+                attempt_history_available=attempt_ledger is not None,
+                attempt_count=len(attempts),
+                failed_attempt_count=sum(
+                    attempt.outcome is ResearchAttemptOutcome.FAILED for attempt in attempts
+                ),
+                interrupted_attempt_count=sum(
+                    attempt.outcome is ResearchAttemptOutcome.INTERRUPTED for attempt in attempts
+                ),
+                retry_authorization_count=(
+                    len(attempt_ledger.retry_authorizations) if attempt_ledger is not None else 0
+                ),
+                total_tokens=project.analysis_run.usage.total_tokens,
+                cost_usd=project.analysis_run.usage.cost_usd,
+                usage_status=_usage_status(project.analysis_run),
+                review_status=_review_status(project.review_audit),
+            )
         )
-        for project in analyzed_projects
-    ]
     claims = [claim for project in analyzed_projects for claim in project.latest_analysis.claims]
     supported_claim_count = sum(bool(claim.evidence_ids) for claim in claims)
     durations = [record.duration_seconds for record in run_records]
     source_counts = [record.source_count for record in run_records]
     evidence_counts = [record.evidence_count for record in run_records]
     usage_covered_count = sum(record.usage_status != "unavailable" for record in run_records)
+    attempt_history_records = [record for record in run_records if record.attempt_history_available]
+    attempt_count = sum(record.attempt_count for record in attempt_history_records)
+    unsuccessful_attempt_count = sum(
+        record.failed_attempt_count + record.interrupted_attempt_count
+        for record in attempt_history_records
+    )
+    retried_analysis_count = sum(record.attempt_count > 1 for record in attempt_history_records)
+    retry_authorization_count = sum(
+        record.retry_authorization_count for record in attempt_history_records
+    )
     reviewed_count = sum(
         record.review_status in {"reviewed_corrected", "reviewed_unchanged", "reviewed_unknown"}
         for record in run_records
@@ -653,6 +692,41 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
                 denominator=len(run_records),
             ),
             AnalysisHealthMetric(
+                metric_id="attempt_history_coverage",
+                label="研究尝试历史覆盖率",
+                value=(len(attempt_history_records) / len(run_records) if run_records else 0),
+                unit="ratio",
+                numerator=len(attempt_history_records),
+                denominator=len(run_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="unsuccessful_attempt_rate",
+                label="未成功研究尝试率",
+                value=(unsuccessful_attempt_count / attempt_count if attempt_count else 0),
+                unit="ratio",
+                numerator=unsuccessful_attempt_count,
+                denominator=attempt_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="retried_analysis_rate",
+                label="发生重试的分析占比",
+                value=(
+                    retried_analysis_count / len(attempt_history_records)
+                    if attempt_history_records
+                    else 0
+                ),
+                unit="ratio",
+                numerator=retried_analysis_count,
+                denominator=len(attempt_history_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="retry_authorizations",
+                label="Owner 追加尝试授权",
+                value=retry_authorization_count,
+                unit="count",
+                numerator=retry_authorization_count,
+            ),
+            AnalysisHealthMetric(
                 metric_id="human_review_rate",
                 label="人工复核率",
                 value=reviewed_count / len(run_records) if run_records else 0,
@@ -694,6 +768,10 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
             (
                 "用量遥测只采用宿主报告或带依据的人工估算；不可用时明确留空，"
                 "不根据墙钟耗时反推 token 或费用。"
+            ),
+            (
+                "研究尝试账本从 2026-07-29 起随新正式分析持久化；此前资产的失败、"
+                "超时和重试历史保持未知，不回填为零。"
             ),
             (
                 "人工复核率只统计随正式分析资产持久化的 Review Resolution；"
@@ -1298,7 +1376,11 @@ def build_serving_bundle(
         meta = _serving_meta(dataset)
         overview = _overview(dataset)
         reports = _reports(dataset, quality_policy)
-        analysis_health = _analysis_health(dataset)
+        analysis_health = _analysis_health(
+            dataset,
+            analysis_root=analysis_root,
+            quality_policy=quality_policy,
+        )
         data_health = _data_health(
             dataset=dataset,
             parsed_snapshot=parsed_snapshot,

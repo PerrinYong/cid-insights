@@ -9,6 +9,7 @@ from typing import Literal
 from cid_insights.contracts.analysis import AnalysisJob
 from cid_insights.contracts.files import analysis_output_is_complete
 from cid_insights.contracts.research import (
+    RESEARCH_ATTEMPT_LEDGER_FILENAME,
     ResearchAttempt,
     ResearchAttemptLedger,
     ResearchAttemptOutcome,
@@ -16,8 +17,6 @@ from cid_insights.contracts.research import (
     ResearchRetryAuthorization,
     ResearchRetryPolicy,
 )
-
-RESEARCH_ATTEMPT_LEDGER_FILENAME = "research-attempts.json"
 
 
 def load_research_retry_policy(schedule_path: Path) -> ResearchRetryPolicy:

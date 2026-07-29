@@ -196,6 +196,11 @@ class AnalysisRunRecord(ContractModel):
     evidence_coverage: float = Field(ge=0, le=1)
     model: str
     prompt_version: str
+    attempt_history_available: bool = False
+    attempt_count: int = Field(default=0, ge=0)
+    failed_attempt_count: int = Field(default=0, ge=0)
+    interrupted_attempt_count: int = Field(default=0, ge=0)
+    retry_authorization_count: int = Field(default=0, ge=0)
     total_tokens: int | None = Field(default=None, ge=0)
     cost_usd: float | None = Field(default=None, ge=0)
     usage_status: UsageStatus
@@ -203,7 +208,7 @@ class AnalysisRunRecord(ContractModel):
 
 
 class AnalysisHealthPayload(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.1"
     meta: ServingMeta
     metrics: list[AnalysisHealthMetric]
     distributions: list[Distribution]

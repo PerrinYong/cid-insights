@@ -16,7 +16,10 @@ from cid_insights.contracts.analytical import AnalyticalSnapshotManifest
 from cid_insights.contracts.identity import IdentityReviewReport, ProjectIdentityPolicy
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkHealthSnapshot
 from cid_insights.contracts.metrics import AnalyticsPayload
-from cid_insights.contracts.research import ResearchAttemptLedger
+from cid_insights.contracts.research import (
+    RESEARCH_ATTEMPT_LEDGER_FILENAME,
+    ResearchAttemptLedger,
+)
 from cid_insights.contracts.review import AutomatedReviewDecision, HumanReviewResolution
 from cid_insights.contracts.serving import (
     AnalysisHealthPayload,
@@ -144,8 +147,13 @@ def analysis_bundle_relative_paths(directory: Path) -> tuple[Path, ...]:
     if not all((directory / relative_path).is_file() for relative_path in core_paths):
         raise FileNotFoundError("one or more required analysis bundle files are missing")
     snapshots = _load_research_source_snapshots(directory)
+    attempt_ledger_paths = (
+        (Path(RESEARCH_ATTEMPT_LEDGER_FILENAME),)
+        if (directory / RESEARCH_ATTEMPT_LEDGER_FILENAME).is_file()
+        else ()
+    )
     if snapshots is None:
-        return core_paths
+        return (*core_paths, *attempt_ledger_paths)
     snapshot_paths = tuple(
         Path(snapshot.content_path)
         for snapshot in sorted(
@@ -155,6 +163,7 @@ def analysis_bundle_relative_paths(directory: Path) -> tuple[Path, ...]:
     )
     return (
         *core_paths,
+        *attempt_ledger_paths,
         Path(RESEARCH_SOURCE_SNAPSHOT_MANIFEST),
         *snapshot_paths,
     )
@@ -181,6 +190,12 @@ def load_analysis_bundle(directory: Path) -> AnalysisBundle:
         (directory / "evidence.json").read_text(encoding="utf-8")
     )
     run = AgentRun.model_validate_json((directory / "agent-run.json").read_text(encoding="utf-8"))
+    attempt_ledger_path = directory / RESEARCH_ATTEMPT_LEDGER_FILENAME
+    research_attempts = (
+        ResearchAttemptLedger.model_validate_json(attempt_ledger_path.read_text(encoding="utf-8"))
+        if attempt_ledger_path.is_file()
+        else None
+    )
     source_snapshots = _load_research_source_snapshots(directory)
     brief_path = directory / "project-brief.md"
     if not brief_path.exists() or not brief_path.read_text(encoding="utf-8").strip():
@@ -198,6 +213,7 @@ def load_analysis_bundle(directory: Path) -> AnalysisBundle:
         evidence=evidence,
         run=run,
         source_snapshots=source_snapshots,
+        research_attempts=research_attempts,
         review_resolution=review_resolution,
         brief_path=brief_path,
     )
