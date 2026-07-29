@@ -113,6 +113,7 @@ def _dataset(projects: list[CanonicalProject]) -> CanonicalDataset:
         source_revision="a" * 40,
         taxonomy_version="2026.1",
         quality_policy_version="1.0",
+        source_snapshot_generated_at="2026-04-19T23:55:00Z",
         generated_at="2026-04-20T00:00:00Z",
         projects=projects,
     )

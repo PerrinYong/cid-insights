@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-9aa8ae68804c4ae2120b",
+  "evidence": [
+    {
+      "evidence_id": "ev-happy-games-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://happy-games.pages.dev/",
+      "source_snapshot_id": "source-happy-games-homepage",
+      "accessed_at": "2026-07-29T13:44:50Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "claims.claim-happy-games-entry",
+        "claims.claim-happy-games-choice-design"
+      ],
+      "excerpt": "不用下载，不用排队。选一款，给自己留几分钟的专注和快乐。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-happy-games-navigation",
+      "source_type": "official_homepage",
+      "source_url": "https://happy-games.pages.dev/",
+      "source_snapshot_id": "source-happy-games-homepage",
+      "accessed_at": "2026-07-29T13:44:50Z",
+      "supports": [
+        "product_model.workflow",
+        "differentiation",
+        "claims.claim-happy-games-entry",
+        "claims.claim-happy-games-choice-design"
+      ],
+      "excerpt": "随机开一局 按心情选 四种玩法，随时切换",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-happy-games-catalog",
+      "source_type": "official_homepage",
+      "source_url": "https://happy-games.pages.dev/shared/landing.js",
+      "source_snapshot_id": "source-happy-games-catalog",
+      "accessed_at": "2026-07-29T13:44:55Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "claims.claim-happy-games-catalog",
+        "claims.claim-happy-games-choice-design"
+      ],
+      "excerpt": "The public catalog groups 24 browser games into four sections.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-happy-games-game-modes",
+      "source_type": "official_homepage",
+      "source_url": "https://happy-games.pages.dev/shared/landing.js",
+      "source_snapshot_id": "source-happy-games-catalog",
+      "accessed_at": "2026-07-29T13:44:55Z",
+      "supports": [
+        "product_model.ai_role",
+        "product_model.core_capabilities",
+        "claims.claim-happy-games-ai-and-multiplayer"
+      ],
+      "excerpt": "飞行棋 — 在线联机 2-4 人，空座 AI 补位，经典跳格飞格规则",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-happy-games-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-Game.md#L8",
+      "source_snapshot_id": "source-happy-games-upstream",
+      "accessed_at": "2026-07-29T13:45:00Z",
+      "supports": [
+        "identity",
+        "claims.claim-happy-games-catalog"
+      ],
+      "excerpt": "基于 Vibe Coding 的小游戏大合集，含推理游戏、Alpha-Beta 棋类游戏等四大主题，3 分钟一局，随手把玩",
+      "strength": "explicit"
+    }
+  ]
+}

@@ -54,6 +54,8 @@ jobs:
         run: npm ci
       - name: Test web
         run: npm test
+      - name: Check README product previews
+        run: npm run test:previews
       - name: Build web
         run: npm run build
       - name: Install browser

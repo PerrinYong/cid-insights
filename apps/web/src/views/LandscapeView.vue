@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import {
   loadAnalytics,
   loadOverview,
@@ -13,8 +16,12 @@ import { labelDimensionValue } from '@/taxonomy/labels'
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()
 const loadError = ref('')
+const dataReady = computed(() => Boolean(overview.value && analytics.value))
 
-onMounted(async () => {
+async function loadPageData(): Promise<void> {
+  loadError.value = ''
+  overview.value = undefined
+  analytics.value = undefined
   try {
     ;[overview.value, analytics.value] = await Promise.all([
       loadOverview(),
@@ -23,7 +30,9 @@ onMounted(async () => {
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取图谱数据。'
   }
-})
+}
+
+onMounted(loadPageData)
 
 const userTaskMatrix = computed(() =>
   analytics.value?.matrices.find(
@@ -58,14 +67,15 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
       </div>
     </header>
 
-    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
-    <div v-else-if="overview" class="data-notice">
-      当前已审核分析 n={{ overview.meta.analyzed_sample_size }} ·
-      最低发布门槛为每个可解释单元格
-      {{ analytics?.guardrails.minimum_projects_per_cell ?? 5 }} 个项目
-    </div>
+    <DataLoadErrorNotice
+      v-if="loadError"
+      :message="loadError"
+      @retry="loadPageData"
+    />
+    <DataLoadingNotice v-else-if="!dataReady" message="正在读取图谱与样本门槛…" />
+    <DataScopeNotice v-else-if="overview" :meta="overview.meta" />
 
-    <section v-if="!eligibleCells.length" class="landscape-empty panel">
+    <section v-if="dataReady && !eligibleCells.length" class="landscape-empty panel">
       <span class="landscape-empty__index">MATRIX / PENDING</span>
       <div>
         <p class="eyebrow">Sample guardrail</p>
@@ -79,7 +89,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
       </div>
     </section>
 
-    <section v-else class="matrix-panel panel">
+    <section v-else-if="dataReady" class="matrix-panel panel">
       <header>
         <div>
           <p class="eyebrow">User × Job To Be Done</p>
@@ -131,7 +141,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
       </footer>
     </section>
 
-    <section class="matrix-reading">
+    <section v-if="dataReady" class="matrix-reading">
       <div>
         <p class="eyebrow">Planned views</p>
         <h2>随审核样本增长，逐步开放四类可解释图谱。</h2>

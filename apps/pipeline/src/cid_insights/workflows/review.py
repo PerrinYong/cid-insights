@@ -13,6 +13,7 @@ from cid_insights.contracts.files import (
     analysis_bundle_sha256,
     analysis_output_is_complete,
 )
+from cid_insights.contracts.research import RESEARCH_ATTEMPT_LEDGER_FILENAME
 from cid_insights.contracts.review import (
     AnalysisProcessingSummary,
     AutomatedReviewDecision,
@@ -25,6 +26,7 @@ from cid_insights.quality import (
     load_taxonomy,
     validate_analysis_job_output,
 )
+from cid_insights.research_attempts import research_output_is_ready_for_processing
 from cid_insights.workflows.daily import DailyPhase, DailyPhaseEvent, DailyRunState
 
 
@@ -175,6 +177,9 @@ def _publish_validated_bundle(
         relative_path: source_directory / relative_path
         for relative_path in analysis_bundle_relative_paths(source_directory)
     }
+    research_attempt_ledger_path = source_directory.parent / RESEARCH_ATTEMPT_LEDGER_FILENAME
+    if research_attempt_ledger_path.is_file():
+        source_files[Path(RESEARCH_ATTEMPT_LEDGER_FILENAME)] = research_attempt_ledger_path
     if review_resolution_path.is_file():
         source_files[Path("review-resolution.json")] = review_resolution_path
     if destination.exists():
@@ -271,6 +276,8 @@ def process_analysis_outputs(
         try:
             job = load_analysis_job(job_path)
             if not analysis_output_is_complete(output_directory, job):
+                continue
+            if not research_output_is_ready_for_processing(job_directory):
                 continue
             decision, bundle = validate_analysis_job_output(
                 job=job,

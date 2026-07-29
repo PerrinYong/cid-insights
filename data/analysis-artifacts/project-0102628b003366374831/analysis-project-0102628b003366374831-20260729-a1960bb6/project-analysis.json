@@ -1,0 +1,202 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0102628b003366374831-20260729-a1960bb6",
+  "project_id": "project-0102628b003366374831",
+  "analyzed_at": "2026-07-29T15:10:50Z",
+  "identity": {
+    "project_name": "Self-hosted Server",
+    "developer_name": "Toy",
+    "primary_url": "https://selfhostedserver.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望部署云主机、基础服务或自托管 Web 应用的个人与小团队，通过自动化安装和人工技术支持降低服务器架设门槛。",
+    "short_summary": "Self-hosted Server 将创建云主机、安装 GNU/Linux、部署 Docker 和 Web 应用等工作包装为分级服务，覆盖多家云厂商并提供技术支持。上游历史记录已将项目标记为关闭，当前网站仍可访问但页脚停留在 2020 年，因此不能据此确认今天仍接受订单或持续维护。",
+    "why_it_matters": "它展示了一种适合独立开发者的服务产品化路径：把需要经验的 DevOps 工作拆成标准套餐、受控选项和可理解的交付流程，而不是要求客户先掌握完整服务器运维。",
+    "key_takeaways": [
+      "把高认知负担的基础设施操作收敛为少量标准化套餐",
+      "用可视化任务步骤解释自动化背后的交付边界",
+      "自动化服务仍需要明确持续维护、凭据处理和故障责任"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "缺少服务器运维经验的个人开发者",
+      "需要快速部署自托管应用的小团队"
+    ],
+    "usage_contexts": [
+      "创建云主机并安装 GNU/Linux",
+      "部署 Docker、Ghost 或其他基础服务与 Web 应用",
+      "需要部署后的技术支持"
+    ],
+    "jobs_to_be_done": [
+      "在选定云厂商上快速完成服务器与应用部署"
+    ],
+    "pain_points": [
+      "云主机、系统调优和应用依赖的手工安装步骤繁琐",
+      "用户需要在众多基础服务和 Web 应用之间做技术选型",
+      "部署失败后的排错成本较高"
+    ],
+    "existing_alternatives": [
+      "自行阅读文档并通过命令行部署",
+      "使用云厂商镜像或一键应用",
+      "聘请运维人员或托管服务商"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web 服务",
+      "多家公有云主机"
+    ],
+    "core_capabilities": [
+      "云主机创建",
+      "GNU/Linux 与常用软件安装",
+      "基础服务和 Web 应用自动化部署",
+      "技术支持"
+    ],
+    "workflow": [
+      "选择云厂商与服务套餐",
+      "创建并配置 GNU/Linux 云主机",
+      "按套餐部署基础服务或 Web 应用",
+      "在交付后获得技术支持"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "同时覆盖云主机、基础服务和具体 Web 应用三个部署层级",
+      "把自动化部署与人工技术支持组合为固定价格套餐",
+      "允许用户在多家云厂商之间选择"
+    ],
+    "tradeoffs": [
+      "标准化选项降低了部署难度，但也限制了可定制范围",
+      "服务需要接触云主机配置，凭据与权限边界必须透明",
+      "依赖持续更新的部署脚本，旧页面可访问不代表当前服务仍可交付"
+    ],
+    "limitations": [
+      "上游已将项目标记为关闭",
+      "当前页面页脚为 2020 年，无法确认今天的运营、价格或支持承诺",
+      "没有公开仓库可核验自动化实现、许可证和安全机制",
+      "无法确认云账号凭据的传递、保存和撤销方式"
+    ],
+    "comparable_projects": [
+      "云厂商应用市场",
+      "托管式 DevOps 服务",
+      "自托管部署面板"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "一次性服务套餐"
+    ],
+    "technology_facts": [
+      {
+        "name": "Debian",
+        "category": "operating_system",
+        "evidence_ids": [
+          "ev-selfhosted-workflow"
+        ]
+      },
+      {
+        "name": "Docker",
+        "category": "container_runtime",
+        "evidence_ids": [
+          "ev-selfhosted-workflow"
+        ]
+      },
+      {
+        "name": "Ghost",
+        "category": "web_application",
+        "evidence_ids": [
+          "ev-selfhosted-workflow"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [],
+    "primary_jtbd": "deploy_software",
+    "capability_tags": [
+      "automation",
+      "deployment"
+    ],
+    "user_tags": [
+      "developers",
+      "small_teams"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-selfhosted-history",
+      "kind": "source_fact",
+      "statement": "上游历史记录把该项目标记为关闭，并将其描述为支持多家云厂商的自动化服务器架设服务。",
+      "evidence_ids": [
+        "ev-selfhosted-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-selfhosted-mechanism",
+      "kind": "source_fact",
+      "statement": "官网将创建云主机、部署 Docker 和部署 Ghost 展示为连续的自动化任务。",
+      "evidence_ids": [
+        "ev-selfhosted-workflow"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-selfhosted-offering",
+      "kind": "source_fact",
+      "statement": "官网公开了从安装 GNU/Linux 到部署基础服务或 Web 应用的分级一次性价格套餐。",
+      "evidence_ids": [
+        "ev-selfhosted-pricing"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-selfhosted-current-boundary",
+      "kind": "structured_extraction",
+      "statement": "官网当前仍可访问，但页面页脚标注 2020 年，不能单凭可访问性确认服务仍在运营。",
+      "evidence_ids": [
+        "ev-selfhosted-homepage"
+      ],
+      "confidence": 0.98
+    },
+    {
+      "claim_id": "claim-selfhosted-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "该项目把复杂运维工作拆成标准套餐与明确任务步骤，是将专业服务产品化的一种可复用方式。",
+      "evidence_ids": [
+        "ev-selfhosted-homepage",
+        "ev-selfhosted-workflow",
+        "ev-selfhosted-pricing"
+      ],
+      "confidence": 0.92
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.9,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "当前运营与接单状态",
+      "当前价格与支持承诺",
+      "自动化实现与许可证",
+      "云账号凭据处理方式",
+      "实际交付成功率"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

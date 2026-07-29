@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-0041aa9f91c38edfa7d5",
+  "evidence": [
+    {
+      "evidence_id": "ev-resonance-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L4660",
+      "source_snapshot_id": "source-resonance-upstream",
+      "accessed_at": "2026-07-29T14:16:00Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "business_and_technology.pricing_model",
+        "claims.claim-resonance-history",
+        "claims.claim-resonance-token",
+        "claims.claim-resonance-product-pattern"
+      ],
+      "excerpt": "基于 ChatGPT 的 iOS App，你可以用语音或文字跟 GPT 聊天",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-resonance-v2ex",
+      "source_type": "developer_blog",
+      "source_url": "https://www.v2ex.com/t/1086078",
+      "source_snapshot_id": "source-resonance-v2ex",
+      "accessed_at": "2026-07-29T14:16:20Z",
+      "supports": [
+        "problem_model.target_users",
+        "differentiation.distinctive_points",
+        "claims.claim-resonance-audience",
+        "claims.claim-resonance-product-pattern"
+      ],
+      "excerpt": "我其实一开始想做的很多，但是后面发现太多反而限制更多，所以更多的是想推广到普通用户",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-resonance-apple",
+      "source_type": "app_store",
+      "source_url": "https://itunes.apple.com/lookup?id=6476399027&country=cn",
+      "source_snapshot_id": "source-resonance-apple",
+      "accessed_at": "2026-07-29T14:16:40Z",
+      "supports": [
+        "differentiation.limitations",
+        "quality.unknown_fields",
+        "claims.claim-resonance-unavailable",
+        "claims.claim-resonance-product-pattern"
+      ],
+      "excerpt": "\"resultCount\": 0",
+      "strength": "explicit"
+    }
+  ]
+}

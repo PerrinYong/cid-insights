@@ -6,19 +6,22 @@
 
 ## 1. 安全预检
 
-1. 确认当前目录是本项目，读取 `git status --short`。
-2. 如果存在本任务开始前遗留的已跟踪未提交修改，立即停止并报告；不得覆盖用户工作。
-3. 设置 `PYTHONPATH=apps/pipeline/src`。
-4. 必须存在且能够解析 `data/current/source-snapshot.json`。如果缺失，停止并提示维护者
-   手动运行 `python -m cid_insights bootstrap-baseline`；定时任务不得自行跳过历史变化。
-5. `data/current/link-health.json` 可以在首次健康检查前不存在；存在时必须可解析，
-   损坏时停止而不是静默重建连续失败状态。
-6. `config/identity/project-decisions.json` 必须通过公共契约；不得在无人值守任务中
-   自动创建合并或保持独立决策。
-7. `data/current/identity-review.json` 在首次身份审计前可以不存在；存在时必须可解析，
-   历史回填发布只复用与当前来源和正式身份集合兼容的报告。
-8. 不读取、输出或提交凭据；只访问公开项目资料。
-9. 读取 `config/quality/defaults.json.analysis_provenance`。当前执行 Agent 或宿主提供的
+1. 设置 `PYTHONPATH=apps/pipeline/src`，然后执行：
+
+   ```powershell
+   python -m cid_insights inspect-production-readiness
+   ```
+
+2. `safe_to_start=false` 或命令非零退出时，逐项报告 `issues` 后立即停止。不得覆盖任何
+   未提交且未被 Git 忽略的修改，不得自行初始化缺失基线，也不得静默重建损坏或与来源不兼容的链接健康、
+   身份审计状态。该命令同时校验仓库根、当前 Git commit、来源基线、来源清单、身份策略、
+   链接健康策略、质量策略、Taxonomy、日程配置，以及 Codex Desktop 实际
+   `automation.toml` 的启用状态、时间、模型、推理强度、通知、执行环境、项目目录和 Prompt
+   引用，以及它必须绑定到具体 Codex 项目。`local_automation_aligned` 必须为 `true`。
+3. `data/current/link-health.json` 和 `data/current/identity-review.json` 在各自首次运行前
+   可以不存在；存在时必须与当前来源基线兼容。
+4. 不读取、输出或提交凭据；只访问公开项目资料。
+5. 读取 `config/quality/defaults.json.analysis_provenance`。当前执行 Agent 或宿主提供的
    模型标识不满足最低门槛时，停止研究并报告；不得调用低版本模型后改写 `model` 字段。
 
 ## 2. 日常同步优先
@@ -40,6 +43,7 @@
 3. `selected_active_run_id` 只表示未完成的日常来源运行。非空时，严格按照该运行的
    `recommended_action` 恢复：
    - `research`：继续该目录中尚未完成的 pending 任务；
+   - `wait`：已有未超时的研究尝试仍在执行；不得并发研究或重复消耗额度，报告后停止；
    - `process` 或 `publish`：执行报告给出的 `recommended_command`；
    - `review` 或 `repair`：停止并交给维护者；
    - 不创建重复运行。
@@ -71,19 +75,30 @@
 
 对每个研究任务：
 
-1. 只研究该任务指定项目，优先阅读上游原文、官网、官方 GitHub README 和官方文档。
-2. 按 `config/prompts/project-research-v2.md` 生成：
+1. 在访问外部资料或写入输出前，先执行：
+
+   ```powershell
+   python -m cid_insights begin-research-attempt `
+     --job-directory <job_directory>
+   ```
+
+   只有返回 `started_new_attempt=true` 才能开始研究，并立即消耗本循环一个研究额度。
+   返回 `false` 表示同一任务已有未超时尝试，必须跳过，不得并发研究。命令因
+   `research retry limit reached` 失败时，报告 `research-attempts.json` 后停止该任务；
+   不得删除账本、改写次数或自行授权额外尝试。
+2. 只研究该任务指定项目，优先阅读上游原文、官网、官方 GitHub README 和官方文档。
+3. 按 `config/prompts/project-research-v2.md` 生成：
    `project-analysis.json`、`project-brief.md`、`evidence.json`、
    `source-snapshots.json`、受清单约束的 `source-snapshots/` 文本和 `agent-run.json`。
-3. 只写入 Analysis Job 的 `output_directory`。
-4. `agent-run.json.source_fingerprint` 必须逐字复制 Analysis Job 中的值。
-5. 每项事实绑定实际访问的证据；推断和未知信息明确标记。
-6. 所有带 `Z` 的时间使用真实 UTC；本地时间必须先转换，不得直接追加 `Z`。
-7. 宿主若明确提供 token 与费用，则写入 `agent-run.json.usage`；否则将 token 和
+4. 只写入 Analysis Job 的 `output_directory`。
+5. `agent-run.json.source_fingerprint` 必须逐字复制 Analysis Job 中的值。
+6. 每项事实绑定实际访问的证据；推断和未知信息明确标记。
+7. 所有带 `Z` 的时间使用真实 UTC；本地时间必须先转换，不得直接追加 `Z`。
+8. 宿主若明确提供 token 与费用，则写入 `agent-run.json.usage`；否则将 token 和
    cost measurement 记为 `unavailable`，不得从耗时猜测用量或费用。
-8. `agent-run.json` 必须写入实际执行者、实际 LLM 模型标识和 Prompt / Schema /
+9. `agent-run.json` 必须写入实际执行者、实际 LLM 模型标识和 Prompt / Schema /
    Taxonomy 版本。模型标识不得写成 `unknown`、通用占位符或人为升级后的名称。
-9. 运行：
+10. 运行：
 
    ```powershell
    python -m cid_insights validate-bundle `
@@ -91,7 +106,29 @@
      --job <job_directory>/analysis-job.json
    ```
 
-10. 一个项目失败不得删除其他项目产物，也不得编造内容补齐。
+11. 校验通过后立即执行：
+
+    ```powershell
+    python -m cid_insights finish-research-attempt `
+      --job-directory <job_directory> `
+      --outcome success
+    ```
+
+12. 研究或校验明确失败且当前任务仍可执行命令时，执行：
+
+    ```powershell
+    python -m cid_insights finish-research-attempt `
+      --job-directory <job_directory> `
+      --outcome failed `
+      --failure-code <controlled_failure_code> `
+      --message "<safe concise reason>"
+    ```
+
+    不把凭据、页面全文或堆栈写入失败说明。宿主意外中断时由 120 分钟超时规则在下次
+    `begin-research-attempt` 中关闭旧尝试并保存其部分输出。
+13. 一个项目失败不得删除其他项目产物，也不得编造内容补齐。每个任务默认最多尝试
+    `config/schedules/daily.json.research_retry_policy.max_attempts_per_job` 次；只有 Owner
+    审阅失败历史后可用 `authorize-research-retry` 明确增加次数。
 
 ## 4. 完成日常运行
 
@@ -108,7 +145,8 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
 - `aggregating`：执行
   `python -m cid_insights publish-run --run-directory data/runs/<run_id>`，成功后执行
   `python -m cid_insights render-readme-summary` 和
-  `python -m cid_insights render-owner-status`；
+  `python -m cid_insights render-owner-status`，再执行
+  `npm --prefix apps/web run capture:previews`；
 - 其他异常状态：停止并报告，不手工篡改状态。
 
 日常运行成功发布后，才允许使用剩余研究额度处理维护队列。日常运行处于 `partial`、
@@ -126,6 +164,7 @@ python -m cid_insights inspect-runs --active-only
 2. `selected_maintenance_run_id` 非空时，优先恢复该运行。`manual_review` 优先于
    `backfill`，同类运行优先恢复最早未完成者：
    - `research`：在剩余额度内继续 pending 任务；
+   - `wait`：已有研究尝试仍在执行，停止维护阶段，不并发启动；
    - `process` 或 `publish`：执行报告给出的确定性命令；这两步不消耗研究额度；
    - `review` 或 `repair`：报告给维护者，不得绕过或另建重复回填。
 3. 没有未完成维护运行时执行：
@@ -154,8 +193,8 @@ python -m cid_insights inspect-runs --active-only
      分析、指标与 Serving，同时保留 pending、运行状态和来源基线；
    - 存在 review required、rejected 或 repair issue 时不得部分发布。
    两种维护发布都不得更新来源基线。
-   任一种维护发布成功后执行 `render-readme-summary` 和 `render-owner-status`，再进入
-   发布后验证。
+   任一种维护发布成功后执行 `render-readme-summary`、`render-owner-status` 和
+   `npm --prefix apps/web run capture:previews`，再进入发布后验证。
 6. 已完成运行中的旧任务不再占用队列；当前质量策略不认可的旧模型结论，以及输入指纹不再
    匹配当前规范来源记录的过期分析，都视为未覆盖，必须由符合
    `analysis_provenance` 的实际模型重新研究。
@@ -176,7 +215,9 @@ python -m cid_insights inspect-runs --active-only
 5. `python -m pytest -q` 通过；
 6. `python -m cid_insights render-readme-summary --check` 通过；
 7. `python -m cid_insights render-owner-status --check` 通过；
-8. `git diff --check` 通过。
+8. `npm --prefix apps/web run test:previews` 通过，确认 README 三张预览与当前数据版本、
+   来源 revision、详情样本 Agent / 模型、固定尺寸和 SHA-256 一致；
+9. `git diff --check` 通过。
 
 ## 7. Git 边界与报告
 
@@ -184,7 +225,9 @@ python -m cid_insights inspect-runs --active-only
 - 不提交 `data/runs`、`data/current`、`data/serving`、`data/analytical`、缓存、
   依赖或构建产物。
 - 若发布产生了新的正式 Analysis Artifact 或前端 serving 数据，提交这些确定性产物、
-  README 摘要和 Owner 状态摘要并推送当前分支；若没有已跟踪变化，不创建空提交。
+  README 摘要、Owner 状态摘要、产品预览图片及其清单并推送当前分支；若没有已跟踪变化，
+  不创建空提交。
 - 提交信息使用：`data: publish CID Insights daily update YYYY-MM-DD`。
 - 最终报告来源 revision、日常与维护运行、变化数、完成/待处理/复核/失败数、正式 Insight
-  覆盖率、实际 Agent/模型版本、发布数据版本、测试结果和提交。
+  覆盖率、当前额度下的最少循环数、观测中位耗时与容量情景、实际 Agent/模型版本、发布
+  数据版本、测试结果和提交。容量数字来自 `inspect-coverage`，不得由 Agent 自行估算。

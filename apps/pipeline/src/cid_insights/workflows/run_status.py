@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -11,6 +12,8 @@ from pydantic import Field, ValidationError
 from cid_insights.contracts.analysis import AnalysisJob
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.files import analysis_output_is_complete
+from cid_insights.contracts.research import ResearchAttemptOutcome
+from cid_insights.research_attempts import load_research_attempt_ledger
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 
 
@@ -24,6 +27,7 @@ class RunKind(str, Enum):
 class RunRecoveryAction(str, Enum):
     PREPARE = "prepare"
     RESEARCH = "research"
+    WAIT = "wait"
     PROCESS = "process"
     REVIEW = "review"
     PUBLISH = "publish"
@@ -49,6 +53,14 @@ class RunInspection(ContractModel):
     recorded_job_counts: dict[str, int]
     ready_for_validation_count: int = Field(ge=0)
     incomplete_research_count: int = Field(ge=0)
+    research_attempt_count: int = Field(ge=0)
+    failed_research_attempt_count: int = Field(ge=0)
+    interrupted_research_attempt_count: int = Field(ge=0)
+    retried_research_job_count: int = Field(ge=0)
+    retry_authorization_count: int = Field(ge=0)
+    active_research_attempt_count: int = Field(ge=0)
+    stale_research_attempt_count: int = Field(ge=0)
+    retry_exhausted_count: int = Field(ge=0)
     recommended_action: RunRecoveryAction
     recommended_command: str | None
     issues: list[RunStatusIssue] = Field(default_factory=list)
@@ -59,7 +71,7 @@ class RunInspection(ContractModel):
 
 
 class RunInspectionReport(ContractModel):
-    schema_version: Literal["1.1"] = "1.1"
+    schema_version: Literal["1.3"] = "1.3"
     generated_at: datetime
     runs_root: str
     run_count: int = Field(ge=0)
@@ -86,6 +98,15 @@ def _run_kind(run_directory: Path) -> RunKind:
     return RunKind.UNKNOWN
 
 
+def _completed_publication_names(run_kind: RunKind) -> tuple[str, ...]:
+    if run_kind in {RunKind.BACKFILL, RunKind.MANUAL_REVIEW}:
+        return (
+            "maintenance-publication-summary.json",
+            "publication-summary.json",
+        )
+    return ("publication-summary.json",)
+
+
 def _job_directories(path: Path) -> list[Path]:
     if not path.is_dir():
         return []
@@ -102,18 +123,139 @@ def _job_output_is_ready(job_directory: Path) -> bool:
     return analysis_output_is_complete(job_directory / "output", job)
 
 
-def _actual_job_counts(run_directory: Path) -> tuple[dict[str, int], int, int]:
+@dataclass(frozen=True)
+class _RunJobInventory:
+    counts: dict[str, int]
+    ready_for_validation_count: int
+    incomplete_research_count: int
+    research_attempt_count: int
+    failed_research_attempt_count: int
+    interrupted_research_attempt_count: int
+    retried_research_job_count: int
+    retry_authorization_count: int
+    active_research_attempt_count: int
+    stale_research_attempt_count: int
+    retry_exhausted_count: int
+    last_research_event_at: datetime | None
+    issues: list[RunStatusIssue]
+
+
+def _run_job_inventory(
+    run_directory: Path,
+    *,
+    now: datetime,
+) -> _RunJobInventory:
     pending_jobs = _job_directories(run_directory / "jobs" / "pending")
-    ready_for_validation_count = sum(
-        _job_output_is_ready(job_directory) for job_directory in pending_jobs
-    )
+    completed_jobs = _job_directories(run_directory / "jobs" / "completed")
+    review_jobs = _job_directories(run_directory / "review-queue")
+    rejected_jobs = _job_directories(run_directory / "jobs" / "failed")
+    ready_for_validation_count = 0
     counts = {
         "pending": len(pending_jobs),
-        "approved": len(_job_directories(run_directory / "jobs" / "completed")),
-        "review_required": len(_job_directories(run_directory / "review-queue")),
-        "rejected": len(_job_directories(run_directory / "jobs" / "failed")),
+        "approved": len(completed_jobs),
+        "review_required": len(review_jobs),
+        "rejected": len(rejected_jobs),
     }
-    return counts, ready_for_validation_count, len(pending_jobs) - ready_for_validation_count
+    research_attempt_count = 0
+    failed_research_attempt_count = 0
+    interrupted_research_attempt_count = 0
+    retried_research_job_count = 0
+    retry_authorization_count = 0
+    active_research_attempt_count = 0
+    stale_research_attempt_count = 0
+    retry_exhausted_count = 0
+    last_research_event_at: datetime | None = None
+    issues: list[RunStatusIssue] = []
+
+    job_locations = [
+        *((job_directory, True) for job_directory in pending_jobs),
+        *((job_directory, False) for job_directory in completed_jobs),
+        *((job_directory, False) for job_directory in review_jobs),
+        *((job_directory, False) for job_directory in rejected_jobs),
+    ]
+    for job_directory, is_pending in job_locations:
+        output_is_ready = _job_output_is_ready(job_directory) if is_pending else False
+        try:
+            ledger = load_research_attempt_ledger(job_directory)
+        except (ValidationError, ValueError, OSError) as error:
+            issues.append(
+                RunStatusIssue(
+                    severity="error",
+                    code="invalid_research_attempt_ledger",
+                    message=(
+                        f"{job_directory.name} research-attempts.json cannot be loaded: {error}"
+                    ),
+                )
+            )
+            continue
+        if ledger is None:
+            if is_pending:
+                ready_for_validation_count += output_is_ready
+            continue
+
+        if is_pending and output_is_ready and (ledger.succeeded or ledger.has_active_attempt):
+            ready_for_validation_count += 1
+        research_attempt_count += len(ledger.attempts)
+        failed_research_attempt_count += sum(
+            attempt.outcome is ResearchAttemptOutcome.FAILED for attempt in ledger.attempts
+        )
+        interrupted_research_attempt_count += sum(
+            attempt.outcome is ResearchAttemptOutcome.INTERRUPTED for attempt in ledger.attempts
+        )
+        retried_research_job_count += len(ledger.attempts) > 1
+        retry_authorization_count += len(ledger.retry_authorizations)
+        if ledger.has_active_attempt:
+            if not is_pending:
+                issues.append(
+                    RunStatusIssue(
+                        severity="error",
+                        code="active_research_attempt_outside_pending",
+                        message=(
+                            f"{job_directory.name} has an active research attempt "
+                            "outside jobs/pending"
+                        ),
+                    )
+                )
+            else:
+                active_research_attempt_count += 1
+                active_attempt = ledger.attempts[-1]
+                if (
+                    now - active_attempt.started_at
+                ).total_seconds() > ledger.attempt_timeout_minutes * 60:
+                    stale_research_attempt_count += 1
+        if is_pending and ledger.retry_limit_reached:
+            retry_exhausted_count += 1
+            issues.append(
+                RunStatusIssue(
+                    severity="error",
+                    code="research_retry_limit_reached",
+                    message=(
+                        f"{job_directory.name} exhausted its research retry limit "
+                        f"({len(ledger.attempts)}/{ledger.allowed_attempt_count}); "
+                        "inspect the attempt history before authorizing another attempt"
+                    ),
+                )
+            )
+        for attempt in ledger.attempts:
+            event_at = attempt.completed_at or attempt.started_at
+            if last_research_event_at is None or event_at > last_research_event_at:
+                last_research_event_at = event_at
+
+    return _RunJobInventory(
+        counts=counts,
+        ready_for_validation_count=ready_for_validation_count,
+        incomplete_research_count=len(pending_jobs) - ready_for_validation_count,
+        research_attempt_count=research_attempt_count,
+        failed_research_attempt_count=failed_research_attempt_count,
+        interrupted_research_attempt_count=interrupted_research_attempt_count,
+        retried_research_job_count=retried_research_job_count,
+        retry_authorization_count=retry_authorization_count,
+        active_research_attempt_count=active_research_attempt_count,
+        stale_research_attempt_count=stale_research_attempt_count,
+        retry_exhausted_count=retry_exhausted_count,
+        last_research_event_at=last_research_event_at,
+        issues=issues,
+    )
 
 
 def _recovery_action(
@@ -122,6 +264,8 @@ def _recovery_action(
     actual_job_counts: dict[str, int],
     ready_for_validation_count: int,
     incomplete_research_count: int,
+    active_research_attempt_count: int,
+    stale_research_attempt_count: int,
 ) -> RunRecoveryAction:
     if phase is DailyPhase.COMPLETED:
         return RunRecoveryAction.NONE
@@ -140,6 +284,8 @@ def _recovery_action(
         # A task may have moved immediately before a process was interrupted.
         # Reprocessing first reconciles the persisted phase and directory counts.
         return RunRecoveryAction.PROCESS
+    if active_research_attempt_count > stale_research_attempt_count:
+        return RunRecoveryAction.WAIT
     if incomplete_research_count:
         return RunRecoveryAction.RESEARCH
     if ready_for_validation_count or phase in {
@@ -224,32 +370,49 @@ def _prepared_source_quality_issues(run_directory: Path) -> list[RunStatusIssue]
 
 
 def inspect_run_directory(run_directory: Path) -> RunInspection:
-    actual_counts, ready_count, incomplete_count = _actual_job_counts(run_directory)
+    now = datetime.now(timezone.utc)
+    inventory = _run_job_inventory(run_directory, now=now)
+    run_kind = _run_kind(run_directory)
+    actual_counts = inventory.counts
+    ready_count = inventory.ready_for_validation_count
+    incomplete_count = inventory.incomplete_research_count
     state_path = run_directory / "run-state.json"
-    issues = _prepared_source_quality_issues(run_directory)
+    issues = [
+        *_prepared_source_quality_issues(run_directory),
+        *inventory.issues,
+    ]
     try:
         run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
     except (ValidationError, ValueError, OSError) as error:
         return RunInspection(
             run_id=run_directory.name,
             run_directory=run_directory.as_posix(),
-            run_kind=_run_kind(run_directory),
+            run_kind=run_kind,
             phase=None,
             created_at=None,
-            last_event_at=None,
+            last_event_at=inventory.last_research_event_at,
             is_terminal=False,
             actual_job_counts=actual_counts,
             recorded_job_counts={},
             ready_for_validation_count=ready_count,
             incomplete_research_count=incomplete_count,
+            research_attempt_count=inventory.research_attempt_count,
+            failed_research_attempt_count=inventory.failed_research_attempt_count,
+            interrupted_research_attempt_count=(inventory.interrupted_research_attempt_count),
+            retried_research_job_count=inventory.retried_research_job_count,
+            retry_authorization_count=inventory.retry_authorization_count,
+            active_research_attempt_count=inventory.active_research_attempt_count,
+            stale_research_attempt_count=inventory.stale_research_attempt_count,
+            retry_exhausted_count=inventory.retry_exhausted_count,
             recommended_action=RunRecoveryAction.REPAIR,
             recommended_command=None,
             issues=[
+                *issues,
                 RunStatusIssue(
                     severity="error",
                     code="invalid_run_state",
                     message=f"run-state.json cannot be loaded: {error}",
-                )
+                ),
             ],
         )
 
@@ -291,12 +454,14 @@ def inspect_run_directory(run_directory: Path) -> RunInspection:
                     message="completed run still contains pending, review, or rejected jobs",
                 )
             )
-        if not (run_directory / "publication-summary.json").is_file():
+        publication_names = _completed_publication_names(run_kind)
+        if not any((run_directory / name).is_file() for name in publication_names):
+            expected_names = " or ".join(publication_names)
             issues.append(
                 RunStatusIssue(
                     severity="error",
                     code="completed_without_publication",
-                    message="completed run has no publication-summary.json",
+                    message=f"completed run has no {expected_names}",
                 )
             )
     if run_state.phase is DailyPhase.AGGREGATING and outstanding_count:
@@ -313,22 +478,39 @@ def inspect_run_directory(run_directory: Path) -> RunInspection:
         actual_job_counts=actual_counts,
         ready_for_validation_count=ready_count,
         incomplete_research_count=incomplete_count,
+        active_research_attempt_count=inventory.active_research_attempt_count,
+        stale_research_attempt_count=inventory.stale_research_attempt_count,
     )
     if any(issue.severity == "error" for issue in issues):
         action = RunRecoveryAction.REPAIR
 
+    state_event_at = run_state.events[-1].at if run_state.events else run_state.created_at
+    last_event_at = max(
+        event_at
+        for event_at in (state_event_at, inventory.last_research_event_at)
+        if event_at is not None
+    )
+
     return RunInspection(
         run_id=run_state.run_id,
         run_directory=run_directory.as_posix(),
-        run_kind=_run_kind(run_directory),
+        run_kind=run_kind,
         phase=run_state.phase,
         created_at=run_state.created_at,
-        last_event_at=run_state.events[-1].at if run_state.events else run_state.created_at,
+        last_event_at=last_event_at,
         is_terminal=run_state.phase is DailyPhase.COMPLETED,
         actual_job_counts=actual_counts,
         recorded_job_counts=run_state.job_counts,
         ready_for_validation_count=ready_count,
         incomplete_research_count=incomplete_count,
+        research_attempt_count=inventory.research_attempt_count,
+        failed_research_attempt_count=inventory.failed_research_attempt_count,
+        interrupted_research_attempt_count=inventory.interrupted_research_attempt_count,
+        retried_research_job_count=inventory.retried_research_job_count,
+        retry_authorization_count=inventory.retry_authorization_count,
+        active_research_attempt_count=inventory.active_research_attempt_count,
+        stale_research_attempt_count=inventory.stale_research_attempt_count,
+        retry_exhausted_count=inventory.retry_exhausted_count,
         recommended_action=action,
         recommended_command=_recommended_command(
             run_id=run_state.run_id,

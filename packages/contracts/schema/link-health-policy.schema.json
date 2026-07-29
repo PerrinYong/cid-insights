@@ -71,6 +71,13 @@
       "title": "Confirmed Recheck Hours",
       "type": "integer"
     },
+    "head_fallback_status_codes": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Head Fallback Status Codes",
+      "type": "array"
+    },
     "restricted_status_codes": {
       "items": {
         "type": "integer"

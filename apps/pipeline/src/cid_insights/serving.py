@@ -14,8 +14,9 @@ from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record
 from cid_insights.analytics import build_analytics_payload
 from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
 from cid_insights.contracts.identity import IdentityReviewReport
-from cid_insights.contracts.link_health import LinkHealthSnapshot
+from cid_insights.contracts.link_health import LinkHealthSnapshot, ProjectLinkHealth
 from cid_insights.contracts.metrics import SimilarProject
+from cid_insights.contracts.research import ResearchAttemptOutcome
 from cid_insights.contracts.review import QualityPolicy
 from cid_insights.contracts.serving import (
     AnalysisHealthMetric,
@@ -32,8 +33,10 @@ from cid_insights.contracts.serving import (
     LinkHealthEventSummary,
     MonthlyCollectionPoint,
     OverviewPayload,
+    PrimaryLinkHealth,
     ProjectDetailPayload,
     ProjectIndexPayload,
+    ProjectLinkHealthSummary,
     ProjectListItem,
     ProjectObservationReport,
     ReportsPayload,
@@ -42,6 +45,7 @@ from cid_insights.contracts.serving import (
     ServingManifest,
     ServingMeta,
     ServingVersionSnapshot,
+    UnstructuredSourceEntry,
     UsageStatus,
     VersionHistoryPayload,
 )
@@ -54,8 +58,18 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "2.7"
+SERVING_GENERATOR_VERSION = "3.7"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
+UNSTRUCTURED_SOURCE_ISSUE_CODES = frozenset(
+    {
+        "invalid_project_entry",
+        "missing_project_url",
+        "project_missing_context",
+    }
+)
+MAX_PUBLIC_UNSTRUCTURED_SOURCE_ENTRIES = 50
+MAX_PUBLIC_SOURCE_ISSUE_MESSAGE_LENGTH = 1000
+MAX_PUBLIC_SOURCE_MARKDOWN_LENGTH = 4000
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -104,6 +118,16 @@ def _data_version(
                     "analysis": bundle.analysis.model_dump(mode="json"),
                     "evidence": bundle.evidence.model_dump(mode="json"),
                     "agent_run": bundle.run.model_dump(mode="json"),
+                    "source_snapshots": (
+                        bundle.source_snapshots.model_dump(mode="json")
+                        if bundle.source_snapshots is not None
+                        else None
+                    ),
+                    "research_attempts": (
+                        bundle.research_attempts.model_dump(mode="json")
+                        if bundle.research_attempts is not None
+                        else None
+                    ),
                     "review_resolution": (
                         bundle.review_resolution.model_dump(mode="json")
                         if bundle.review_resolution is not None
@@ -144,6 +168,11 @@ def build_canonical_dataset(
     identity_review: IdentityReviewReport | None = None,
 ) -> CanonicalDataset:
     analyses = load_latest_eligible_analysis_bundles(analysis_root, quality_policy)
+    link_health_by_project = (
+        {record.project_id: record for record in link_health_snapshot.records}
+        if link_health_snapshot is not None
+        else {}
+    )
     grouped_records: dict[str, list[SourceRecord]] = {}
     for record in parsed_snapshot.records:
         grouped_records.setdefault(record.project_id, []).append(record)
@@ -170,6 +199,7 @@ def build_canonical_dataset(
                 primary_url=representative.project_url,
                 canonical_url=representative.canonical_project_url,
                 status=representative.project_status,
+                primary_link_health=_primary_link_health(link_health_by_project.get(project_id)),
                 first_collected_on=min(collected_dates) if collected_dates else None,
                 last_collected_on=max(collected_dates) if collected_dates else None,
                 source_boards=sorted({record.source_board for record in project_records}),
@@ -215,6 +245,7 @@ def build_canonical_dataset(
         link_health_snapshot_id=(
             link_health_snapshot.snapshot_id if link_health_snapshot else None
         ),
+        source_snapshot_generated_at=parsed_snapshot.parsed_at,
         generated_at=datetime.now(timezone.utc),
         projects=projects,
     )
@@ -264,6 +295,26 @@ def _project_list_item(project: CanonicalProject) -> ProjectListItem:
     )
 
 
+def _primary_link_health(record: ProjectLinkHealth | None) -> PrimaryLinkHealth:
+    if record is None:
+        return PrimaryLinkHealth()
+    if record.status == "healthy":
+        status = "reachable"
+    elif record.status == "restricted":
+        status = "restricted"
+    elif record.status == "unsafe":
+        status = "unsafe"
+    elif record.confirmed_unreachable:
+        status = "confirmed_unreachable"
+    else:
+        status = "pending_recheck"
+    return PrimaryLinkHealth(
+        status=status,
+        checked_at=record.checked_at,
+        status_code=record.status_code,
+    )
+
+
 def _distribution(
     *,
     dimension: str,
@@ -305,6 +356,7 @@ def _serving_meta(dataset: CanonicalDataset) -> ServingMeta:
     analyzed_count = sum(project.analysis_status == "approved" for project in dataset.projects)
     return ServingMeta(
         generated_at=dataset.generated_at,
+        source_snapshot_generated_at=dataset.source_snapshot_generated_at,
         source_snapshot_id=dataset.source_snapshot_id,
         source_revision=dataset.source_revision,
         data_version=dataset.data_version,
@@ -550,8 +602,17 @@ def _review_status(review_audit: AnalysisReviewAudit | None) -> ReviewStatus:
     return "reviewed_unknown"
 
 
-def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
+def _analysis_health(
+    dataset: CanonicalDataset,
+    *,
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+) -> AnalysisHealthPayload:
     meta = _serving_meta(dataset)
+    analysis_bundles = load_latest_eligible_analysis_bundles(
+        analysis_root,
+        quality_policy,
+    )
     analyzed_projects = [
         project
         for project in dataset.projects
@@ -562,38 +623,68 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
             and project.analysis_run is not None
         )
     ]
-    run_records = [
-        AnalysisRunRecord(
-            project_id=project.project_id,
-            project_name=project.project_name,
-            completed_at=project.analysis_run.completed_at,
-            duration_seconds=max(
-                0,
-                int(
-                    (
-                        project.analysis_run.completed_at - project.analysis_run.started_at
-                    ).total_seconds()
+    run_records: list[AnalysisRunRecord] = []
+    for project in analyzed_projects:
+        attempt_ledger = analysis_bundles[project.project_id].research_attempts
+        attempts = attempt_ledger.attempts if attempt_ledger is not None else []
+        run_records.append(
+            AnalysisRunRecord(
+                project_id=project.project_id,
+                project_name=project.project_name,
+                completed_at=project.analysis_run.completed_at,
+                duration_seconds=max(
+                    0,
+                    int(
+                        (
+                            project.analysis_run.completed_at - project.analysis_run.started_at
+                        ).total_seconds()
+                    ),
                 ),
-            ),
-            source_count=len({str(source) for source in project.analysis_run.sources_visited}),
-            claim_count=len(project.latest_analysis.claims),
-            evidence_count=len(project.evidence.evidence),
-            evidence_coverage=project.latest_analysis.quality.evidence_coverage,
-            model=project.analysis_run.model,
-            prompt_version=project.analysis_run.prompt_version,
-            total_tokens=project.analysis_run.usage.total_tokens,
-            cost_usd=project.analysis_run.usage.cost_usd,
-            usage_status=_usage_status(project.analysis_run),
-            review_status=_review_status(project.review_audit),
+                source_count=len({str(source) for source in project.analysis_run.sources_visited}),
+                claim_count=len(project.latest_analysis.claims),
+                evidence_count=len(project.evidence.evidence),
+                snapshot_evidence_count=sum(
+                    evidence.source_snapshot_id is not None
+                    for evidence in project.evidence.evidence
+                ),
+                evidence_coverage=project.latest_analysis.quality.evidence_coverage,
+                model=project.analysis_run.model,
+                prompt_version=project.analysis_run.prompt_version,
+                attempt_history_available=attempt_ledger is not None,
+                attempt_count=len(attempts),
+                failed_attempt_count=sum(
+                    attempt.outcome is ResearchAttemptOutcome.FAILED for attempt in attempts
+                ),
+                interrupted_attempt_count=sum(
+                    attempt.outcome is ResearchAttemptOutcome.INTERRUPTED for attempt in attempts
+                ),
+                retry_authorization_count=(
+                    len(attempt_ledger.retry_authorizations) if attempt_ledger is not None else 0
+                ),
+                total_tokens=project.analysis_run.usage.total_tokens,
+                cost_usd=project.analysis_run.usage.cost_usd,
+                usage_status=_usage_status(project.analysis_run),
+                review_status=_review_status(project.review_audit),
+            )
         )
-        for project in analyzed_projects
-    ]
     claims = [claim for project in analyzed_projects for claim in project.latest_analysis.claims]
     supported_claim_count = sum(bool(claim.evidence_ids) for claim in claims)
     durations = [record.duration_seconds for record in run_records]
     source_counts = [record.source_count for record in run_records]
     evidence_counts = [record.evidence_count for record in run_records]
+    snapshot_evidence_count = sum(record.snapshot_evidence_count or 0 for record in run_records)
+    evidence_count = sum(evidence_counts)
     usage_covered_count = sum(record.usage_status != "unavailable" for record in run_records)
+    attempt_history_records = [record for record in run_records if record.attempt_history_available]
+    attempt_count = sum(record.attempt_count for record in attempt_history_records)
+    unsuccessful_attempt_count = sum(
+        record.failed_attempt_count + record.interrupted_attempt_count
+        for record in attempt_history_records
+    )
+    retried_analysis_count = sum(record.attempt_count > 1 for record in attempt_history_records)
+    retry_authorization_count = sum(
+        record.retry_authorization_count for record in attempt_history_records
+    )
     reviewed_count = sum(
         record.review_status in {"reviewed_corrected", "reviewed_unchanged", "reviewed_unknown"}
         for record in run_records
@@ -640,9 +731,17 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
             AnalysisHealthMetric(
                 metric_id="evidence_items",
                 label="证据记录",
-                value=sum(evidence_counts),
+                value=evidence_count,
                 unit="count",
-                numerator=sum(evidence_counts),
+                numerator=evidence_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="evidence_snapshot_coverage",
+                label="证据来源快照覆盖率",
+                value=(snapshot_evidence_count / evidence_count if evidence_count else 0),
+                unit="ratio",
+                numerator=snapshot_evidence_count,
+                denominator=evidence_count,
             ),
             AnalysisHealthMetric(
                 metric_id="usage_telemetry_coverage",
@@ -651,6 +750,41 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
                 unit="ratio",
                 numerator=usage_covered_count,
                 denominator=len(run_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="attempt_history_coverage",
+                label="研究尝试历史覆盖率",
+                value=(len(attempt_history_records) / len(run_records) if run_records else 0),
+                unit="ratio",
+                numerator=len(attempt_history_records),
+                denominator=len(run_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="unsuccessful_attempt_rate",
+                label="未成功研究尝试率",
+                value=(unsuccessful_attempt_count / attempt_count if attempt_count else 0),
+                unit="ratio",
+                numerator=unsuccessful_attempt_count,
+                denominator=attempt_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="retried_analysis_rate",
+                label="发生重试的分析占比",
+                value=(
+                    retried_analysis_count / len(attempt_history_records)
+                    if attempt_history_records
+                    else 0
+                ),
+                unit="ratio",
+                numerator=retried_analysis_count,
+                denominator=len(attempt_history_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="retry_authorizations",
+                label="Owner 追加尝试授权",
+                value=retry_authorization_count,
+                unit="count",
+                numerator=retry_authorization_count,
             ),
             AnalysisHealthMetric(
                 metric_id="human_review_rate",
@@ -696,6 +830,14 @@ def _analysis_health(dataset: CanonicalDataset) -> AnalysisHealthPayload:
                 "不根据墙钟耗时反推 token 或费用。"
             ),
             (
+                "研究尝试账本从 2026-07-29 起随新正式分析持久化；此前资产的失败、"
+                "超时和重试历史保持未知，不回填为零。"
+            ),
+            (
+                "证据来源快照覆盖率表示 Evidence 记录是否绑定了经过哈希校验的本地内容快照；"
+                "只有来源 URL 而没有快照的旧资产仍可追溯，但来源变化后无法复核当时内容。"
+            ),
+            (
                 "人工复核率只统计随正式分析资产持久化的 Review Resolution；"
                 "契约上线前完成但未保留审计资产的历史复核不回填猜测值。"
             ),
@@ -718,6 +860,22 @@ def _data_health(
     detected_count = parsed_snapshot.detected_project_entry_count
     parsed_count = len(parsed_snapshot.records)
     parse_coverage = parsed_count / detected_count if detected_count else 1
+    unstructured_source_issues = sorted(
+        (
+            issue
+            for issue in parsed_snapshot.issues
+            if issue.code in UNSTRUCTURED_SOURCE_ISSUE_CODES
+        ),
+        key=lambda issue: (
+            issue.source_path,
+            issue.line_number,
+            issue.issue_id,
+        ),
+    )
+    if len(unstructured_source_issues) != parsed_snapshot.unparsed_project_entry_count:
+        raise ValueError(
+            "unstructured source issue count does not match the parsed snapshot summary"
+        )
     projects_by_id = {project.project_id: project.project_name for project in dataset.projects}
     if identity_review is None:
         reviewed_identity_candidate_count = 0
@@ -754,6 +912,7 @@ def _data_health(
         reachable_count = 0
         reachable_denominator = 0
         confirmed_unreachable_count = 0
+        provisional_unreachable_count = 0
         unsafe_count = 0
         recent_events: list[LinkHealthEventSummary] = []
     else:
@@ -763,6 +922,7 @@ def _data_health(
         reachable_count = summary.reachable_project_count
         reachable_denominator = summary.reachable_project_count + summary.failing_project_count
         confirmed_unreachable_count = summary.confirmed_unreachable_count
+        provisional_unreachable_count = summary.provisional_unreachable_count
         unsafe_count = summary.unsafe_url_count
         recent_events = [
             LinkHealthEventSummary(
@@ -856,7 +1016,7 @@ def _data_health(
             ),
             AnalysisHealthMetric(
                 metric_id="reachable_link_share",
-                label="已检查链接可达率",
+                label="站点存在率（含限制自动检查）",
                 value=(reachable_count / reachable_denominator if reachable_denominator else 0),
                 unit="ratio",
                 numerator=reachable_count,
@@ -871,6 +1031,14 @@ def _data_health(
                 denominator=checked_count,
             ),
             AnalysisHealthMetric(
+                metric_id="provisional_unreachable_links",
+                label="待复查异常链接",
+                value=provisional_unreachable_count,
+                unit="count",
+                numerator=provisional_unreachable_count,
+                denominator=checked_count,
+            ),
+            AnalysisHealthMetric(
                 metric_id="unsafe_link_targets",
                 label="安全跳过链接",
                 value=unsafe_count,
@@ -879,11 +1047,45 @@ def _data_health(
                 denominator=checked_count,
             ),
         ],
+        project_links=[
+            ProjectLinkHealthSummary(
+                project_id=record.project_id,
+                status=_primary_link_health(record).status,
+                checked_at=record.checked_at,
+            )
+            for record in sorted(
+                link_health_snapshot.records if link_health_snapshot is not None else [],
+                key=lambda item: item.project_id,
+            )
+        ],
         recent_link_events=recent_events,
+        unstructured_source_entries=[
+            UnstructuredSourceEntry(
+                issue_id=issue.issue_id,
+                source_id=issue.source_id,
+                source_path=issue.source_path,
+                line_number=issue.line_number,
+                severity=issue.severity,
+                code=issue.code,
+                message=issue.message[:MAX_PUBLIC_SOURCE_ISSUE_MESSAGE_LENGTH],
+                raw_markdown=issue.raw_markdown[:MAX_PUBLIC_SOURCE_MARKDOWN_LENGTH],
+                raw_markdown_truncated=(
+                    len(issue.raw_markdown) > MAX_PUBLIC_SOURCE_MARKDOWN_LENGTH
+                ),
+            )
+            for issue in unstructured_source_issues[:MAX_PUBLIC_UNSTRUCTURED_SOURCE_ENTRIES]
+        ],
+        unstructured_source_entries_truncated=(
+            len(unstructured_source_issues) > MAX_PUBLIC_UNSTRUCTURED_SOURCE_ENTRIES
+        ),
         limitations=[
+            (
+                "未结构化来源项保留上游文件、行号、原因和原文；系统不会为缺失 URL 的记录"
+                "编造项目身份。"
+            ),
             "链接健康采用有界轮询，不等同于一次运行内检查全部项目。",
             "3xx、401、403、405 与 429 视为站点存在但限制自动访问，不计为失效。",
-            "只有连续失败达到策略阈值才生成失效变化；单次超时或 5xx 不触发项目重分析。",
+            "待复查异常链接尚未达到连续失败门槛；只有确认失效才生成变化并触发项目重分析。",
             "本地、私有和保留网络目标会在发起 HTTP 请求前被安全跳过。",
             "项目别名只依据版本化人工决策合并；共享仓库不会自动视为同一产品。",
             "来源身份冲突表示同一主 URL 的项目名或开发者不一致，保留为质量问题而不静默覆盖。",
@@ -964,6 +1166,10 @@ def _version_snapshot(
     published_analyses = _health_metric(analysis_health, "published_analyses")
     claim_coverage = _health_metric(analysis_health, "claim_evidence_coverage")
     evidence_items = _health_metric(analysis_health, "evidence_items")
+    evidence_snapshot_coverage = _health_metric(
+        analysis_health,
+        "evidence_snapshot_coverage",
+    )
     human_review_rate = _health_metric(analysis_health, "human_review_rate")
     link_check_coverage = _health_metric(data_health, "link_check_coverage")
     analyzed_project_count = int(published_analyses.value)
@@ -973,6 +1179,7 @@ def _version_snapshot(
     return ServingVersionSnapshot(
         data_version=overview.meta.data_version,
         generated_at=overview.meta.generated_at,
+        source_snapshot_generated_at=overview.meta.source_snapshot_generated_at,
         source_revision=overview.meta.source_revision,
         taxonomy_version=overview.meta.taxonomy_version,
         quality_policy_version=overview.meta.quality_policy_version,
@@ -984,6 +1191,7 @@ def _version_snapshot(
         claim_count=claim_coverage.denominator or 0,
         evidence_count=int(evidence_items.value),
         claim_evidence_coverage=float(claim_coverage.value),
+        evidence_snapshot_coverage=float(evidence_snapshot_coverage.value),
         human_review_rate=float(human_review_rate.value),
         link_check_coverage=float(link_check_coverage.value),
     )
@@ -1062,6 +1270,10 @@ def _version_history(
             (
                 "分析覆盖、声明、证据或链接检查的变化可能来自历史回填、质量规则、"
                 "来源更新或生成器升级；必须结合版本元数据解释。"
+            ),
+            (
+                "来源快照表示上游数据被解析的时间，结果生成表示该版本完成构建的时间；"
+                "契约上线前的历史版本可能未记录来源快照。"
             ),
             ("只有来源 revision、Taxonomy 和质量策略一致的版本才适合进行同口径差异比较。"),
         ],
@@ -1298,7 +1510,11 @@ def build_serving_bundle(
         meta = _serving_meta(dataset)
         overview = _overview(dataset)
         reports = _reports(dataset, quality_policy)
-        analysis_health = _analysis_health(dataset)
+        analysis_health = _analysis_health(
+            dataset,
+            analysis_root=analysis_root,
+            quality_policy=quality_policy,
+        )
         data_health = _data_health(
             dataset=dataset,
             parsed_snapshot=parsed_snapshot,

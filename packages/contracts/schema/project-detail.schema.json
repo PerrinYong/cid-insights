@@ -373,6 +373,9 @@
         "status": {
           "$ref": "#/$defs/ProjectStatus"
         },
+        "primary_link_health": {
+          "$ref": "#/$defs/PrimaryLinkHealth"
+        },
         "first_collected_on": {
           "anyOf": [
             {
@@ -753,6 +756,53 @@
       "title": "EvidenceStrength",
       "type": "string"
     },
+    "PrimaryLinkHealth": {
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "default": "not_checked",
+          "enum": [
+            "not_checked",
+            "reachable",
+            "restricted",
+            "pending_recheck",
+            "confirmed_unreachable",
+            "unsafe"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checked At"
+        },
+        "status_code": {
+          "anyOf": [
+            {
+              "maximum": 599,
+              "minimum": 100,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status Code"
+        }
+      },
+      "title": "PrimaryLinkHealth",
+      "type": "object"
+    },
     "ProblemModel": {
       "additionalProperties": false,
       "properties": {
@@ -1026,6 +1076,19 @@
           "format": "date-time",
           "title": "Generated At",
           "type": "string"
+        },
+        "source_snapshot_generated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Snapshot Generated At"
         },
         "source_snapshot_id": {
           "title": "Source Snapshot Id",

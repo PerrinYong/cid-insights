@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "job_id": "2026-07-29-link-policy-11-project-71dc163bed6053b8b1ab-project_added",
+  "run_id": "2026-07-29-link-policy-11",
+  "project_id": "project-71dc163bed6053b8b1ab",
+  "base_max_attempts": 3,
+  "attempt_timeout_minutes": 120,
+  "attempts": [
+    {
+      "attempt_number": 1,
+      "started_at": "2026-07-29T13:39:28.096539Z",
+      "completed_at": "2026-07-29T13:41:55.123065Z",
+      "outcome": "success",
+      "failure_code": null,
+      "failure_message": null,
+      "archived_output_directory": null
+    }
+  ],
+  "retry_authorizations": []
+}

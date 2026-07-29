@@ -1,0 +1,66 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-010b2bd3b14ffc3e6149",
+  "evidence": [
+    {
+      "evidence_id": "ev-nexty-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-Programmer-Edition.md#L465",
+      "source_snapshot_id": "source-nexty-upstream",
+      "accessed_at": "2026-07-29T15:01:20Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "product_model",
+        "claims.claim-nexty-payments",
+        "claims.claim-nexty-pattern"
+      ],
+      "excerpt": "内置完整的一次性支付和订阅支付加积分、续订更新积分和退订扣积分的流程",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-nexty-docs",
+      "source_type": "official_documentation",
+      "source_url": "https://nexty.dev/zh/docs/introduction",
+      "source_snapshot_id": "source-nexty-docs",
+      "accessed_at": "2026-07-29T15:06:00Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "business_and_technology.pricing_model",
+        "business_and_technology.technology_facts",
+        "taxonomy",
+        "claims.claim-nexty-positioning",
+        "claims.claim-nexty-payments",
+        "claims.claim-nexty-ai",
+        "claims.claim-nexty-business-model",
+        "claims.claim-nexty-pattern"
+      ],
+      "excerpt": "NEXTY.DEV 是一个基础设施齐全的 Next.js SaaS 全栈模板",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-nexty-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://nexty.dev/",
+      "source_snapshot_id": "source-nexty-homepage",
+      "accessed_at": "2026-07-29T15:12:30Z",
+      "supports": [
+        "editorial",
+        "product_model.platforms",
+        "differentiation",
+        "business_and_technology.open_source",
+        "business_and_technology.pricing_model",
+        "business_and_technology.technology_facts",
+        "claims.claim-nexty-positioning",
+        "claims.claim-nexty-business-model",
+        "claims.claim-nexty-pattern"
+      ],
+      "excerpt": "From a free open-source starter to a full-featured Next.js SaaS template. One-time payment, lifetime updates, no subscription.",
+      "strength": "explicit"
+    }
+  ]
+}

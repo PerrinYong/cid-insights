@@ -14,6 +14,10 @@ python -m cid_insights export-schemas
 - `project-identity-policy.schema.json`：版本化、可撤销的合并或保持独立决策；
 - `identity-review.schema.json`：每次来源准备产生的候选、处置和质量汇总。
 
+`research-attempts.schema.json` 约束单个 Analysis Job 的研究尝试、失败原因、超时状态、
+部分输出归档和 Owner 额外重试授权。它记录执行生命周期，不替代
+`agent-run.schema.json` 中实际 Agent、模型和研究结果来源证明。
+
 `analytical-snapshot-manifest.schema.json` 描述每个 DuckDB / Parquet 分析版本的
 catalog、关系表、行数、校验和与 SQL 对账结果。它约束可重建分析产物，不替代
 Source Record 或 Analysis Artifact 事实来源。

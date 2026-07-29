@@ -11,6 +11,12 @@ from cid_insights.contracts.analysis import (
     ResearchSourceSnapshot,
 )
 from cid_insights.contracts.files import analysis_bundle_sha256, load_analysis_bundle
+from cid_insights.contracts.research import (
+    RESEARCH_ATTEMPT_LEDGER_FILENAME,
+    ResearchAttempt,
+    ResearchAttemptLedger,
+    ResearchAttemptOutcome,
+)
 from pydantic import ValidationError
 
 FIXTURE = Path("tests/fixtures/analysis-bundle")
@@ -127,4 +133,49 @@ def test_evidence_snapshot_reference_must_resolve(tmp_path: Path) -> None:
     )
 
     with pytest.raises(ValidationError, match="unresolved source snapshot"):
+        load_analysis_bundle(bundle_directory)
+
+
+def test_successful_research_attempt_ledger_is_validated_and_hashed(
+    tmp_path: Path,
+) -> None:
+    bundle_directory = tmp_path / "analysis-bundle"
+    shutil.copytree(FIXTURE, bundle_directory)
+    hash_without_attempt_history = analysis_bundle_sha256(bundle_directory)
+    agent_run = load_analysis_bundle(bundle_directory).run
+    ledger = ResearchAttemptLedger(
+        job_id=agent_run.job_id,
+        run_id="test-run",
+        project_id=agent_run.project_id,
+        base_max_attempts=3,
+        attempt_timeout_minutes=120,
+        attempts=[
+            ResearchAttempt(
+                attempt_number=1,
+                started_at=agent_run.started_at,
+                completed_at=agent_run.completed_at,
+                outcome=ResearchAttemptOutcome.SUCCESS,
+            )
+        ],
+    )
+    ledger_path = bundle_directory / RESEARCH_ATTEMPT_LEDGER_FILENAME
+    ledger_path.write_text(ledger.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    bundle = load_analysis_bundle(bundle_directory)
+    hash_with_attempt_history = analysis_bundle_sha256(bundle_directory)
+
+    assert bundle.research_attempts == ledger
+    assert hash_with_attempt_history is not None
+    assert hash_with_attempt_history != hash_without_attempt_history
+
+    invalid_ledger = ledger.model_copy(deep=True)
+    invalid_ledger.attempts[0].outcome = ResearchAttemptOutcome.FAILED
+    invalid_ledger.attempts[0].failure_code = "research_failed"
+    invalid_ledger.attempts[0].failure_message = "The research attempt did not complete."
+    ledger_path.write_text(
+        invalid_ledger.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValidationError, match="successful research attempt ledger"):
         load_analysis_bundle(bundle_directory)

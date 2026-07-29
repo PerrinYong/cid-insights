@@ -1,0 +1,67 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-0102628b003366374831",
+  "evidence": [
+    {
+      "evidence_id": "ev-selfhosted-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-2018-2020.md#L1051",
+      "source_snapshot_id": "source-selfhosted-upstream",
+      "accessed_at": "2026-07-29T15:01:00Z",
+      "supports": [
+        "identity",
+        "differentiation.limitations",
+        "claims.claim-selfhosted-history"
+      ],
+      "excerpt": ":x: [Self-hosted Server](https://selfhostedserver.com)：自动化架设服务器，支持 AWS/GCE/Azure/DO/Linode/Vultr",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-selfhosted-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://selfhostedserver.com/",
+      "source_snapshot_id": "source-selfhosted-homepage",
+      "accessed_at": "2026-07-29T15:03:00Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "claims.claim-selfhosted-current-boundary",
+        "claims.claim-selfhosted-pattern"
+      ],
+      "excerpt": "我们将繁琐的服务器架设过程自动化，只需数分钟便可完成部署。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-selfhosted-workflow",
+      "source_type": "official_documentation",
+      "source_url": "https://selfhostedserver.com/howwework",
+      "source_snapshot_id": "source-selfhosted-workflow",
+      "accessed_at": "2026-07-29T15:04:00Z",
+      "supports": [
+        "product_model.workflow",
+        "business_and_technology.technology_facts",
+        "claims.claim-selfhosted-mechanism",
+        "claims.claim-selfhosted-pattern"
+      ],
+      "excerpt": "利用我们的自动化架设程序，部署 Docker 从未如此轻松。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-selfhosted-pricing",
+      "source_type": "official_documentation",
+      "source_url": "https://selfhostedserver.com/pricing",
+      "source_snapshot_id": "source-selfhosted-pricing",
+      "accessed_at": "2026-07-29T15:05:00Z",
+      "supports": [
+        "business_and_technology.pricing_model",
+        "differentiation",
+        "claims.claim-selfhosted-offering",
+        "claims.claim-selfhosted-pattern"
+      ],
+      "excerpt": "除标准外，任选一种想要架设的 Web 应用。",
+      "strength": "explicit"
+    }
+  ]
+}

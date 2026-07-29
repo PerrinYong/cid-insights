@@ -44,11 +44,34 @@ interface PublishedProjectIndex {
     collected_on?: string | null
     analysis_agent?: string | null
     analysis_model?: string | null
+    primary_url: string
+  }>
+}
+
+interface PublishedProjectDetail {
+  project: {
+    project_id: string
+    project_name: string
+    latest_analysis?: {
+      editorial: {
+        why_it_matters: string
+      }
+      problem_model: {
+        pain_points: string[]
+      }
+    } | null
+  }
+  similar_projects: Array<{
+    similar_project_id: string
   }>
 }
 
 interface PublishedOverview {
   meta: {
+    analyzed_sample_size: number
+    generated_at: string
+    limitations: string[]
+    source_snapshot_generated_at?: string | null
     source_revision: string
     sample_size: number
   }
@@ -64,6 +87,7 @@ interface PublishedMetric {
   label: string
   metric_id: string
   value: number
+  denominator?: number | null
 }
 
 interface PublishedDistribution {
@@ -79,19 +103,48 @@ interface PublishedAnalysisHealth {
     project_name: string
     model: string
     review_status: string
+    attempt_history_available?: boolean
+    evidence_count: number
+    snapshot_evidence_count?: number | null
   }>
 }
 
 interface PublishedDataHealth {
   metrics: PublishedMetric[]
+  meta: {
+    source_revision: string
+  }
+  project_links: Array<{
+    project_id: string
+    status:
+      | 'not_checked'
+      | 'reachable'
+      | 'restricted'
+      | 'pending_recheck'
+      | 'confirmed_unreachable'
+      | 'unsafe'
+    checked_at: string
+  }>
+  unstructured_source_entries?: Array<{
+    issue_id: string
+    source_path: string
+    line_number: number
+    code: string
+    message: string
+    raw_markdown: string
+    raw_markdown_truncated?: boolean
+  }>
 }
 
 interface PublishedVersionSnapshot {
   data_version: string
+  generated_at: string
+  source_snapshot_generated_at?: string | null
   source_revision: string
   taxonomy_version: string
   quality_policy_version: string
   analyzed_project_count: number
+  evidence_snapshot_coverage?: number | null
 }
 
 interface PublishedVersionHistory {
@@ -146,12 +199,18 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
 
   await expect(page).toHaveTitle('CID Insights · 中国独立开发者洞察')
   await expect(
-    page.getByText(new RegExp(`真实上游 revision ${overview.meta.source_revision.slice(0, 8)}`)),
+    page.getByText(
+      new RegExp(
+        `项目目录\\s*${new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size)}\\s*个`,
+      ),
+    ),
   ).toBeVisible()
   await expect(
-    page.getByText(new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size), {
-      exact: true,
-    }),
+    page
+      .getByLabel('数据概览')
+      .getByText(new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size), {
+        exact: true,
+      }),
   ).toBeVisible()
   await expect(page.getByText(visibleProject, { exact: true }).first()).toBeVisible()
   await expect(page.getByText(/框架演示数据/)).toHaveCount(0)
@@ -178,6 +237,130 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
     await expect(page.getByText('聚合洞察尚未达到发布门槛')).toBeVisible()
   }
   expect(consoleErrors).toEqual([])
+})
+
+test('data pages expose the catalog and reviewed semantic sample as distinct scopes', async ({
+  page,
+}) => {
+  const overview = await loadPublishedPayload<PublishedOverview>('overview.json')
+  const expectedCatalogSize = new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size)
+  const expectedAnalyzedSize = new Intl.NumberFormat('zh-CN').format(
+    overview.meta.analyzed_sample_size,
+  )
+  const expectedCoverage = new Intl.NumberFormat('zh-CN', {
+    style: 'percent',
+    maximumFractionDigits: 1,
+  }).format(overview.meta.analyzed_sample_size / overview.meta.sample_size)
+
+  for (const path of ['/', '/discover', '/projects', '/trends', '/landscape', '/reports']) {
+    await page.goto(path)
+    const scopeNotice = page.getByRole('complementary', {
+      name: '当前数据范围与限制',
+    })
+    await expect(scopeNotice).toContainText(`项目目录 ${expectedCatalogSize} 个`)
+    await expect(scopeNotice).toContainText(
+      `已审核语义样本 ${expectedAnalyzedSize} 个（${expectedCoverage}）`,
+    )
+    await expect(scopeNotice).toContainText('来源快照')
+    await expect(scopeNotice).toContainText('结果生成')
+  }
+
+  await page.goto('/')
+  const scopeNotice = page.getByRole('complementary', {
+    name: '当前数据范围与限制',
+  })
+  await scopeNotice.getByText('查看口径与限制', { exact: true }).click()
+  for (const limitation of overview.meta.limitations) {
+    await expect(scopeNotice.getByText(limitation, { exact: true })).toBeVisible()
+  }
+  await expect(
+    scopeNotice.getByText(
+      new RegExp(`上游 revision ${overview.meta.source_revision.slice(0, 8)}`),
+    ),
+  ).toBeVisible()
+  await expect(
+    scopeNotice.getByRole('link', { name: '查看完整方法与数据健康' }),
+  ).toHaveAttribute('href', '/methodology')
+})
+
+test('data pages distinguish loading from empty or insufficient samples', async ({ page }) => {
+  const loadingCases = [
+    {
+      path: '/discover',
+      message: '正在读取已审核项目…',
+      prematureConclusion: '尚无达到发布门槛的项目分析。',
+    },
+    {
+      path: '/trends',
+      message: '正在读取趋势与比较窗口…',
+      prematureConclusion: '语义样本不足，暂不发布“增长最快领域”或“最大占比变化”。',
+    },
+    {
+      path: '/landscape',
+      message: '正在读取图谱与样本门槛…',
+      prematureConclusion: '用户 × Job To Be Done 图谱尚未达到发布门槛。',
+    },
+    {
+      path: '/reports',
+      message: '正在读取审核报告…',
+      prematureConclusion: '审核样本尚未达到报告发布门槛。',
+    },
+    {
+      path: '/methodology',
+      message: '正在读取方法与生产健康数据…',
+    },
+  ]
+
+  await page.route('**/data/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    await route.continue()
+  })
+
+  for (const loadingCase of loadingCases) {
+    await page.goto(loadingCase.path)
+    const loadingNotice = page.getByTestId('data-loading')
+    await expect(loadingNotice).toHaveText(loadingCase.message)
+    await expect(loadingNotice).toHaveAttribute('role', 'status')
+    await expect(loadingNotice).toHaveAttribute('aria-busy', 'true')
+    if (loadingCase.prematureConclusion) {
+      await expect(page.getByText(loadingCase.prematureConclusion, { exact: true })).toHaveCount(0)
+    }
+    await expect(loadingNotice).toHaveCount(0, { timeout: 5_000 })
+  }
+})
+
+test('a transient serving failure can be retried without reloading the page', async ({
+  page,
+}) => {
+  let pointerRequestCount = 0
+  await page.route('**/data/current.json', async (route) => {
+    pointerRequestCount += 1
+    if (pointerRequestCount === 1) {
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'synthetic transient failure' }),
+      })
+      return
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await route.continue()
+  })
+
+  await page.goto('/discover')
+
+  const errorNotice = page.getByRole('alert')
+  await expect(errorNotice).toContainText('数据请求失败（503）')
+  await expect(errorNotice.getByRole('button', { name: '重新加载数据' })).toBeVisible()
+  await errorNotice.getByRole('button', { name: '重新加载数据' }).click()
+
+  await expect(page.getByTestId('data-loading')).toBeVisible()
+  await expect(errorNotice).toHaveCount(0)
+  await expect(
+    page.getByRole('complementary', { name: '当前数据范围与限制' }),
+  ).toBeVisible()
+  await expect(page).toHaveURL(/\/discover$/)
+  expect(pointerRequestCount).toBe(2)
 })
 
 test('headline and percentage displays remain legible across viewports', async ({
@@ -263,6 +446,224 @@ test('project search reaches approved analysis details', async ({ page }) => {
     approvedProject.analysis_model!,
   )
   await expect(page.getByText(/source_fact/)).toHaveCount(0)
+})
+
+test('project route changes never retain the previous project while loading', async ({
+  page,
+}) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  let navigationPair:
+    | {
+        source: PublishedProjectIndex['projects'][number]
+        target: PublishedProjectIndex['projects'][number]
+        sourceDetail: PublishedProjectDetail
+        targetDetail: PublishedProjectDetail
+      }
+    | undefined
+
+  for (const source of projectIndex.projects.filter(
+    (project) => project.analysis_status !== 'not_analyzed',
+  )) {
+    const detail = await loadPublishedPayload<PublishedProjectDetail>(
+      `projects/${source.project_id}.json`,
+    )
+    const target = projectIndex.projects.find(
+      (project) =>
+        project.analysis_status !== 'not_analyzed' &&
+        detail.similar_projects.some(
+          (similar) => similar.similar_project_id === project.project_id,
+        ),
+    )
+    if (target) {
+      const targetDetail = await loadPublishedPayload<PublishedProjectDetail>(
+        `projects/${target.project_id}.json`,
+      )
+      if (
+        detail.project.latest_analysis?.editorial.why_it_matters &&
+        targetDetail.project.latest_analysis?.editorial.why_it_matters &&
+        detail.project.latest_analysis.editorial.why_it_matters !==
+          targetDetail.project.latest_analysis.editorial.why_it_matters
+      ) {
+        navigationPair = {
+          source,
+          target,
+          sourceDetail: detail,
+          targetDetail,
+        }
+        break
+      }
+    }
+  }
+  if (!navigationPair) {
+    throw new Error('Published data needs two related projects with analysis details')
+  }
+
+  let releaseTargetRequest: (() => void) | undefined
+  const targetRequestReleased = new Promise<void>((resolve) => {
+    releaseTargetRequest = resolve
+  })
+  await page.route(
+    `**/projects/${navigationPair.target.project_id}.json`,
+    async (route) => {
+      await targetRequestReleased
+      await route.continue()
+    },
+  )
+  await page.goto(`/projects/${navigationPair.source.project_id}`)
+  await expect(
+    page.getByRole('heading', { name: navigationPair.source.project_name }),
+  ).toBeVisible()
+
+  await page
+    .getByRole('link', { name: navigationPair.target.project_name, exact: false })
+    .click()
+  await expect(page.getByText('正在读取项目与证据…')).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: navigationPair.source.project_name }),
+  ).toHaveCount(0)
+
+  await page.goBack()
+  await expect(
+    page.getByRole('heading', { name: navigationPair.source.project_name }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(
+      navigationPair.sourceDetail.project.latest_analysis!.editorial.why_it_matters,
+    ),
+  ).toBeVisible()
+
+  const targetResponseFinished = page
+    .waitForResponse(
+      (response) =>
+        response.url().endsWith(`/projects/${navigationPair.target.project_id}.json`) &&
+        response.ok(),
+    )
+    .then((response) => response.finished())
+  releaseTargetRequest?.()
+  await targetResponseFinished
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      }),
+  )
+  await expect(
+    page.getByRole('heading', { name: navigationPair.source.project_name }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(
+      navigationPair.targetDetail.project.latest_analysis!.editorial.why_it_matters,
+    ),
+  ).toHaveCount(0)
+})
+
+test('project details expose the published primary-link health state', async ({ page }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
+  const reachableLink = dataHealth.project_links.find((item) => item.status === 'reachable')
+  const reachableProject = projectIndex.projects.find(
+    (project) => project.project_id === reachableLink?.project_id,
+  )
+  if (!reachableProject) throw new Error('Published data needs one checked reachable project')
+
+  await page.goto(`/projects/${reachableProject.project_id}`)
+
+  await expect(page.getByText('已检查可达', { exact: true })).toBeVisible()
+  await expect(page.getByRole('link', { name: '访问产品' })).toHaveAttribute(
+    'href',
+    reachableProject.primary_url,
+  )
+})
+
+test('closed projects identify their primary URL as a historical entry', async ({ page }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
+  const closedProject = projectIndex.projects.find(
+    (project) =>
+      project.status === 'closed' &&
+      project.primary_url &&
+      dataHealth.project_links.find((item) => item.project_id === project.project_id)?.status !==
+        'unsafe',
+  )
+  if (!closedProject) throw new Error('Published data needs one closed project with a safe URL')
+
+  await page.goto(`/projects/${closedProject.project_id}`)
+
+  await expect(page.getByRole('link', { name: '查看历史入口' })).toHaveAttribute(
+    'href',
+    closedProject.primary_url,
+  )
+})
+
+test('unsafe primary links are visible as evidence but cannot be opened', async ({ page }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
+  const project = projectIndex.projects.find(
+    (candidate) => candidate.analysis_status === 'not_analyzed',
+  )
+  if (!project) throw new Error('Published data needs one project without an analysis detail')
+  const unsafeDataHealth = {
+    ...dataHealth,
+    project_links: [
+      ...dataHealth.project_links.filter((item) => item.project_id !== project.project_id),
+      {
+        project_id: project.project_id,
+        status: 'unsafe' as const,
+        checked_at: '2026-07-29T00:00:00Z',
+      },
+    ],
+  }
+
+  await page.route('**/data-health.json', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(unsafeDataHealth),
+    })
+  })
+  await page.goto(`/projects/${project.project_id}`)
+
+  await expect(page.getByRole('button', { name: '已阻止不安全地址' })).toBeDisabled()
+  await expect(page.getByText('安全策略禁止打开', { exact: true })).toBeVisible()
+  await expect(page.locator(`a[href="${project.primary_url}"]`)).toHaveCount(0)
+})
+
+test('project details do not expose legacy machine identifiers to readers', async ({
+  page,
+}) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  let legacyProject:
+    | {
+        projectId: string
+        machineIdentifier: string
+      }
+    | undefined
+
+  for (const project of projectIndex.projects.filter(
+    (candidate) => candidate.analysis_status === 'approved',
+  )) {
+    const detail = await loadPublishedPayload<PublishedProjectDetail>(
+      `projects/${project.project_id}.json`,
+    )
+    const machineIdentifier =
+      detail.project.latest_analysis?.problem_model.pain_points.find((painPoint) =>
+        /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/i.test(painPoint),
+      )
+    if (machineIdentifier) {
+      legacyProject = { projectId: project.project_id, machineIdentifier }
+      break
+    }
+  }
+
+  test.skip(!legacyProject, 'Current published analyses contain no legacy identifiers.')
+  await page.goto(`/projects/${legacyProject!.projectId}`)
+
+  await expect(
+    page.getByText(legacyProject!.machineIdentifier, { exact: true }),
+  ).toHaveCount(0)
+  const words = legacyProject!.machineIdentifier.replaceAll('_', ' ')
+  const readableText = `${words.charAt(0).toUpperCase()}${words.slice(1)}`
+  await expect(page.getByText(readableText, { exact: true })).toBeVisible()
 })
 
 test('project combination filters are URL-addressable and deterministic', async ({
@@ -557,10 +958,22 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     'median_analysis_duration',
   ).value
   const evidenceItems = requireMetric(analysisHealth.metrics, 'evidence_items').value
+  const evidenceSnapshotCoverage = requireMetric(
+    analysisHealth.metrics,
+    'evidence_snapshot_coverage',
+  ).value
   const usageCoverage = requireMetric(
     analysisHealth.metrics,
     'usage_telemetry_coverage',
   ).value
+  const unsuccessfulAttemptRate = requireMetric(
+    analysisHealth.metrics,
+    'unsuccessful_attempt_rate',
+  )
+  const retriedAnalysisRate = requireMetric(
+    analysisHealth.metrics,
+    'retried_analysis_rate',
+  )
   const humanReviewRate = requireMetric(
     analysisHealth.metrics,
     'human_review_rate',
@@ -568,7 +981,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   const correctionRate = requireMetric(
     analysisHealth.metrics,
     'review_correction_rate',
-  ).value
+  )
   const agentModels = analysisHealth.distributions.find(
     (distribution) => distribution.dimension === 'agent_model',
   )
@@ -592,18 +1005,29 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     dataHealth.metrics,
     'source_identity_conflicts',
   )
-  const linkCheckCoverage = requireMetric(
+  const linkCheckCoverageMetric = requireMetric(
     dataHealth.metrics,
     'link_check_coverage',
-  ).value
-  const reachableLinkShare = requireMetric(
+  )
+  const reachableLinkShareMetric = requireMetric(
     dataHealth.metrics,
     'reachable_link_share',
-  ).value
-  const confirmedUnreachableLinks = requireMetric(
+  )
+  const confirmedUnreachableLinksMetric = requireMetric(
     dataHealth.metrics,
     'confirmed_unreachable_links',
-  ).value
+  )
+  const provisionalUnreachableLinksMetric = requireMetric(
+    dataHealth.metrics,
+    'provisional_unreachable_links',
+  )
+  const unsafeLinkTargetsMetric = requireMetric(
+    dataHealth.metrics,
+    'unsafe_link_targets',
+  )
+  const linkCheckCoverage = linkCheckCoverageMetric.value
+  const reachableLinkShare = reachableLinkShareMetric.value
+  const confirmedUnreachableLinks = confirmedUnreachableLinksMetric.value
   const baselineVersion = versionHistory.versions[0]
   const targetVersion = versionHistory.versions.find(
     (version) => version.data_version === versionHistory.current_data_version,
@@ -613,11 +1037,21 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   }
   const analyzedProjectDelta =
     targetVersion.analyzed_project_count - baselineVersion.analyzed_project_count
-  const formatPercent = (value: number) =>
-    new Intl.NumberFormat('zh-CN', {
+  const formatPercent = (value: number) => {
+    const formatted = new Intl.NumberFormat('zh-CN', {
       style: 'percent',
       maximumFractionDigits: 1,
     }).format(value)
+    if (value > 0 && formatted === '0%') return '<0.1%'
+    if (value < 1 && formatted === '100%') {
+      const precise = new Intl.NumberFormat('zh-CN', {
+        style: 'percent',
+        maximumFractionDigits: 2,
+      }).format(value)
+      return precise === '100%' ? '<100%' : precise
+    }
+    return formatted
+  }
   const formatMinutes = (seconds: number) =>
     `${new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(seconds / 60)} 分钟`
 
@@ -647,16 +1081,36 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     String(evidenceItems),
   )
   await expect(
+    analysisHealthSection
+      .getByText('证据来源快照覆盖率', { exact: true })
+      .locator('..'),
+  ).toContainText(formatPercent(evidenceSnapshotCoverage))
+  await expect(
     analysisHealthSection.getByText('用量遥测覆盖率').locator('..'),
   ).toContainText(
     formatPercent(usageCoverage),
   )
+  for (const metric of [unsuccessfulAttemptRate, retriedAnalysisRate]) {
+    const metricCard = analysisHealthSection
+      .getByText(metric.label, { exact: true })
+      .locator('..')
+    await expect(metricCard).toContainText(
+      metric.denominator === 0 ? '无可用样本' : formatPercent(metric.value),
+    )
+    if (metric.denominator === 0) {
+      await expect(metricCard).toContainText('尚无符合口径的记录')
+    }
+  }
   await expect(
     analysisHealthSection.getByText('人工复核率', { exact: true }).locator('..'),
   ).toContainText(formatPercent(humanReviewRate))
   await expect(
     analysisHealthSection.getByText('复核修正率', { exact: true }).locator('..'),
-  ).toContainText(formatPercent(correctionRate))
+  ).toContainText(
+    correctionRate.denominator === 0
+      ? '无可用样本'
+      : formatPercent(correctionRate.value),
+  )
   await expect(
     analysisHealthSection.getByRole('link', { name: recentRun.project_name }),
   ).toBeVisible()
@@ -665,6 +1119,19 @@ test('methodology exposes deterministic Agent production health', async ({ page 
       analysisHealthSection.getByText('已复核 · 有修正').first(),
     ).toBeVisible()
   }
+  if (analysisHealth.recent_runs.some((run) => run.attempt_history_available !== true)) {
+    await expect(analysisHealthSection.getByText('未记录').first()).toBeVisible()
+  }
+  const recentSnapshotCount = recentRun.snapshot_evidence_count
+  await expect(
+    analysisHealthSection
+      .getByRole('row')
+      .filter({ hasText: recentRun.project_name }),
+  ).toContainText(
+    recentSnapshotCount == null
+      ? '未记录'
+      : `${recentSnapshotCount} / ${recentRun.evidence_count}`,
+  )
   await expect(analysisHealthSection.getByText('未提供').first()).toBeVisible()
   await expect(
     analysisHealthSection.getByText(`gpt-5.6 · ${gpt56Count}`),
@@ -675,6 +1142,11 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(dataHealthSection.getByText('来源解析覆盖率').locator('..')).toContainText(
     formatPercent(sourceParseCoverage),
   )
+  if (sourceParseCoverage < 1) {
+    await expect(
+      dataHealthSection.getByText('来源解析覆盖率').locator('..'),
+    ).not.toContainText('100%')
+  }
   await expect(
     dataHealthSection.getByText('身份候选复核覆盖率').locator('..'),
   ).toContainText(formatPercent(identityReviewCoverage))
@@ -690,11 +1162,45 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     formatPercent(linkCheckCoverage),
   )
   await expect(
-    dataHealthSection.getByText('已检查链接可达率').locator('..'),
+    dataHealthSection.getByText('站点存在率（含限制自动检查）').locator('..'),
   ).toContainText(formatPercent(reachableLinkShare))
   await expect(dataHealthSection.getByText('已确认失效链接').locator('..')).toContainText(
     String(confirmedUnreachableLinks),
   )
+  await expect(
+    dataHealthSection.getByText('待复查异常链接', { exact: true }).locator('..'),
+  ).toContainText(String(provisionalUnreachableLinksMetric.value))
+  expect(
+    reachableLinkShareMetric.numerator! +
+      confirmedUnreachableLinksMetric.value +
+      provisionalUnreachableLinksMetric.value +
+      unsafeLinkTargetsMetric.value,
+  ).toBe(linkCheckCoverageMetric.numerator)
+  const firstUnstructuredEntry = dataHealth.unstructured_source_entries?.[0]
+  if (firstUnstructuredEntry) {
+    const sourceIssuePanel = dataHealthSection.locator('.source-issues')
+    await expect(
+      sourceIssuePanel.getByRole('heading', { name: '未结构化来源项' }),
+    ).toBeVisible()
+    if (firstUnstructuredEntry.code === 'missing_project_url') {
+      await expect(sourceIssuePanel).toContainText('缺少项目 URL')
+      await expect(sourceIssuePanel).toContainText(
+        '上游项目链接为空，无法建立可验证的项目入口。',
+      )
+    }
+    await expect(sourceIssuePanel).toContainText(firstUnstructuredEntry.raw_markdown)
+    const sourceLink = sourceIssuePanel.getByRole('link', {
+      name: new RegExp(
+        `${firstUnstructuredEntry.source_path}:${firstUnstructuredEntry.line_number}`,
+      ),
+    })
+    await expect(sourceLink).toHaveAttribute(
+      'href',
+      new RegExp(
+        `${dataHealth.meta.source_revision}/.*#L${firstUnstructuredEntry.line_number}$`,
+      ),
+    )
+  }
   await expect(
     page.getByRole('heading', { name: '数据资产如何逐版成熟' }),
   ).toBeVisible()
@@ -703,11 +1209,31 @@ test('methodology exposes deterministic Agent production health', async ({ page 
       exact: true,
     }),
   ).toBeVisible()
+  await expect(page.getByRole('region', { name: '数据版本历史表格' })).toHaveAttribute(
+    'tabindex',
+    '0',
+  )
   await expect(page.getByLabel('基线版本')).toHaveValue(
     baselineVersion.data_version,
   )
   await expect(page.getByLabel('目标版本')).toHaveValue(
     targetVersion.data_version,
+  )
+  const currentVersionRow = page
+    .locator('.version-ledger')
+    .getByRole('row')
+    .filter({ hasText: targetVersion.data_version.replace(/^data-/, '').slice(0, 8) })
+  await expect(currentVersionRow).toContainText('当前')
+  await expect(currentVersionRow).toContainText(
+    targetVersion.source_snapshot_generated_at
+      ? new Intl.DateTimeFormat('zh-CN', {
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'Asia/Shanghai',
+        }).format(new Date(targetVersion.source_snapshot_generated_at))
+      : '未记录',
   )
   const analysisComparisonRow = page
     .locator('.version-comparison')
@@ -715,6 +1241,15 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     .filter({ hasText: '正式分析' })
   await expect(analysisComparisonRow).toContainText(
     String(baselineVersion.analyzed_project_count),
+  )
+  const snapshotComparisonRow = page
+    .locator('.version-comparison')
+    .getByRole('row')
+    .filter({ hasText: '证据来源快照覆盖率' })
+  await expect(snapshotComparisonRow).toContainText(
+    targetVersion.evidence_snapshot_coverage == null
+      ? '未记录'
+      : formatPercent(targetVersion.evidence_snapshot_coverage),
   )
   await expect(analysisComparisonRow).toContainText(
     String(targetVersion.analyzed_project_count),

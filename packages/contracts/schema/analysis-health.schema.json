@@ -20,6 +20,7 @@
               "type": "number"
             }
           ],
+          "ge": 0,
           "title": "Value"
         },
         "unit": {
@@ -103,6 +104,19 @@
           "title": "Evidence Count",
           "type": "integer"
         },
+        "snapshot_evidence_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snapshot Evidence Count"
+        },
         "evidence_coverage": {
           "maximum": 1,
           "minimum": 0,
@@ -116,6 +130,35 @@
         "prompt_version": {
           "title": "Prompt Version",
           "type": "string"
+        },
+        "attempt_history_available": {
+          "default": false,
+          "title": "Attempt History Available",
+          "type": "boolean"
+        },
+        "attempt_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Attempt Count",
+          "type": "integer"
+        },
+        "failed_attempt_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Failed Attempt Count",
+          "type": "integer"
+        },
+        "interrupted_attempt_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Interrupted Attempt Count",
+          "type": "integer"
+        },
+        "retry_authorization_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Retry Authorization Count",
+          "type": "integer"
         },
         "total_tokens": {
           "anyOf": [
@@ -250,6 +293,19 @@
           "title": "Generated At",
           "type": "string"
         },
+        "source_snapshot_generated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Snapshot Generated At"
+        },
         "source_snapshot_id": {
           "title": "Source Snapshot Id",
           "type": "string"
@@ -306,8 +362,12 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "default": "1.2",
+      "enum": [
+        "1.0",
+        "1.1",
+        "1.2"
+      ],
       "title": "Schema Version",
       "type": "string"
     },

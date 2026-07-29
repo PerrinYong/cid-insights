@@ -2,12 +2,18 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
+import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
+import PrimaryLinkHealthNotice from '@/components/data/PrimaryLinkHealthNotice.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
+import { formatReaderText, formatTargetUser } from '@/content/reader-text'
 import {
+  loadDataHealth,
   loadProject,
   loadProjects,
   toProjectSummary,
+  type DataHealthPayload,
   type ProjectDetailPayload,
   type ProjectIndexPayload,
   type ServingProject,
@@ -18,13 +24,29 @@ import type { EvidenceState } from '@/types/presentation'
 const route = useRoute()
 const projectItem = ref<ServingProject>()
 const projectIndex = ref<ProjectIndexPayload>()
+const dataHealth = ref<DataHealthPayload>()
 const detail = ref<ProjectDetailPayload>()
 const loadError = ref('')
 const loading = ref(true)
+let latestProjectLoadSequence = 0
 
 const summary = computed(() =>
   projectItem.value ? toProjectSummary(projectItem.value) : undefined,
 )
+const primaryLinkHealth = computed(() => {
+  const detailedHealth = detail.value?.project.primary_link_health
+  if (detailedHealth) return detailedHealth
+  const publishedHealth = dataHealth.value?.project_links.find(
+    (item) => item.project_id === projectItem.value?.project_id,
+  )
+  return publishedHealth ?? { status: 'not_checked' as const }
+})
+const primaryLinkIsSafe = computed(() => primaryLinkHealth.value.status !== 'unsafe')
+const primaryLinkLabel = computed(() => {
+  if (projectItem.value?.status === 'closed') return '查看历史入口 ↗'
+  if (primaryLinkHealth.value.status === 'confirmed_unreachable') return '尝试访问 ↗'
+  return '访问产品 ↗'
+})
 const analysis = computed(() => detail.value?.project.latest_analysis)
 const evidence = computed(() => detail.value?.project.evidence?.evidence ?? [])
 const relatedProjects = computed(() =>
@@ -57,12 +79,20 @@ function evidenceUrl(evidenceIds: string[]): string | undefined {
 }
 
 async function loadCurrentProject(): Promise<void> {
+  const loadSequence = ++latestProjectLoadSequence
   loading.value = true
   loadError.value = ''
+  projectItem.value = undefined
   detail.value = undefined
   const projectId = String(route.params.id)
   try {
-    projectIndex.value = await loadProjects()
+    const [loadedProjectIndex, loadedDataHealth] = await Promise.all([
+      loadProjects(),
+      loadDataHealth(),
+    ])
+    if (loadSequence !== latestProjectLoadSequence) return
+    projectIndex.value = loadedProjectIndex
+    dataHealth.value = loadedDataHealth
     projectItem.value = projectIndex.value.projects.find(
       (project) => project.project_id === projectId,
     )
@@ -70,12 +100,17 @@ async function loadCurrentProject(): Promise<void> {
       throw new Error('项目不存在于当前发布版本。')
     }
     if (projectItem.value.analysis_status !== 'not_analyzed') {
-      detail.value = await loadProject(projectId)
+      const loadedDetail = await loadProject(projectId)
+      if (loadSequence !== latestProjectLoadSequence) return
+      detail.value = loadedDetail
     }
   } catch (error) {
+    if (loadSequence !== latestProjectLoadSequence) return
     loadError.value = error instanceof Error ? error.message : '无法读取项目。'
   } finally {
-    loading.value = false
+    if (loadSequence === latestProjectLoadSequence) {
+      loading.value = false
+    }
   }
 }
 
@@ -84,8 +119,12 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 
 <template>
   <div class="page project-detail">
-    <div v-if="loading" class="data-notice" aria-live="polite">正在读取项目与证据…</div>
-    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <DataLoadingNotice v-if="loading" message="正在读取项目与证据…" />
+    <DataLoadErrorNotice
+      v-else-if="loadError"
+      :message="loadError"
+      @retry="loadCurrentProject"
+    />
 
     <template v-if="projectItem && summary">
       <header class="project-hero">
@@ -102,23 +141,30 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
           </div>
         </div>
         <div class="project-hero__actions">
-          <a
-            class="button button--primary"
-            :href="projectItem.primary_url"
-            target="_blank"
-            rel="noreferrer"
-          >
-            访问产品 ↗
-          </a>
-          <a
-            v-if="analysis?.identity.repository_url"
-            class="button"
-            :href="analysis.identity.repository_url"
-            target="_blank"
-            rel="noreferrer"
-          >
-            查看源码 ↗
-          </a>
+          <div class="project-hero__buttons">
+            <a
+              v-if="primaryLinkIsSafe"
+              class="button button--primary"
+              :href="projectItem.primary_url"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {{ primaryLinkLabel }}
+            </a>
+            <button v-else class="button button--disabled" type="button" disabled>
+              已阻止不安全地址
+            </button>
+            <a
+              v-if="analysis?.identity.repository_url"
+              class="button"
+              :href="analysis.identity.repository_url"
+              target="_blank"
+              rel="noreferrer"
+            >
+              查看源码 ↗
+            </a>
+          </div>
+          <PrimaryLinkHealthNotice :health="primaryLinkHealth" />
         </div>
       </header>
 
@@ -156,7 +202,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             <h2>它解决什么问题</h2>
             <ul>
               <li v-for="painPoint in analysis.problem_model.pain_points" :key="painPoint">
-                {{ painPoint }}
+                {{ formatReaderText(painPoint) }}
               </li>
             </ul>
           </section>
@@ -182,7 +228,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             <h2>谁会使用它</h2>
             <ul>
               <li v-for="targetUser in analysis.problem_model.target_users" :key="targetUser">
-                {{ targetUser }}
+                {{ formatTargetUser(targetUser) }}
               </li>
             </ul>
           </section>
@@ -191,7 +237,8 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             <h2>产品如何完成任务</h2>
             <ol>
               <li v-for="(step, index) in analysis.product_model.workflow" :key="step">
-                <span>{{ String(index + 1).padStart(2, '0') }}</span>{{ step }}
+                <span>{{ String(index + 1).padStart(2, '0') }}</span>
+                {{ formatReaderText(step) }}
               </li>
             </ol>
           </section>
@@ -220,7 +267,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 ]"
                 :key="item"
               >
-                {{ item }}
+                {{ formatReaderText(item) }}
               </li>
             </ul>
           </section>
@@ -314,11 +361,24 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 }
 
 .project-hero__meta,
-.project-hero__actions {
+.project-hero__buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
   align-items: center;
+}
+
+.project-hero__actions {
+  display: grid;
+  gap: 9px;
+  justify-items: end;
+}
+
+.button--disabled {
+  border-color: var(--line);
+  color: var(--ink-faint);
+  background: var(--surface-muted);
+  cursor: not-allowed;
 }
 
 .project-hero__meta {
@@ -491,6 +551,10 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 
   .project-facts {
     grid-template-columns: 1fr 1fr;
+  }
+
+  .project-hero__actions {
+    justify-items: start;
   }
 
   .evidence-rail {

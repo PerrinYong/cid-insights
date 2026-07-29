@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "ResearchAttempt": {
+      "additionalProperties": false,
+      "properties": {
+        "attempt_number": {
+          "minimum": 1,
+          "title": "Attempt Number",
+          "type": "integer"
+        },
+        "started_at": {
+          "format": "date-time",
+          "title": "Started At",
+          "type": "string"
+        },
+        "completed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Completed At"
+        },
+        "outcome": {
+          "$ref": "#/$defs/ResearchAttemptOutcome"
+        },
+        "failure_code": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9_]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failure Code"
+        },
+        "failure_message": {
+          "anyOf": [
+            {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Failure Message"
+        },
+        "archived_output_directory": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Archived Output Directory"
+        }
+      },
+      "required": [
+        "attempt_number",
+        "started_at",
+        "outcome"
+      ],
+      "title": "ResearchAttempt",
+      "type": "object"
+    },
+    "ResearchAttemptOutcome": {
+      "enum": [
+        "in_progress",
+        "success",
+        "failed",
+        "interrupted"
+      ],
+      "title": "ResearchAttemptOutcome",
+      "type": "string"
+    },
+    "ResearchRetryAuthorization": {
+      "additionalProperties": false,
+      "properties": {
+        "authorized_at": {
+          "format": "date-time",
+          "title": "Authorized At",
+          "type": "string"
+        },
+        "additional_attempts": {
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Additional Attempts",
+          "type": "integer"
+        },
+        "note": {
+          "maxLength": 500,
+          "minLength": 5,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "authorized_at",
+        "additional_attempts",
+        "note"
+      ],
+      "title": "ResearchRetryAuthorization",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "base_max_attempts": {
+      "maximum": 20,
+      "minimum": 1,
+      "title": "Base Max Attempts",
+      "type": "integer"
+    },
+    "attempt_timeout_minutes": {
+      "maximum": 1440,
+      "minimum": 5,
+      "title": "Attempt Timeout Minutes",
+      "type": "integer"
+    },
+    "attempts": {
+      "items": {
+        "$ref": "#/$defs/ResearchAttempt"
+      },
+      "title": "Attempts",
+      "type": "array"
+    },
+    "retry_authorizations": {
+      "items": {
+        "$ref": "#/$defs/ResearchRetryAuthorization"
+      },
+      "title": "Retry Authorizations",
+      "type": "array"
+    }
+  },
+  "required": [
+    "job_id",
+    "run_id",
+    "project_id",
+    "base_max_attempts",
+    "attempt_timeout_minutes"
+  ],
+  "title": "ResearchAttemptLedger",
+  "type": "object"
+}

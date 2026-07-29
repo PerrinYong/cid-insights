@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-000f8472f029936c58eb",
+  "snapshots": [
+    {
+      "snapshot_id": "source-reed-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L159",
+      "captured_at": "2026-07-29T14:14:00Z",
+      "content_path": "source-snapshots/source-reed-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "5c0f72e25d0da1e1574685f53c9f2ec31327112e6da3dad68b572117755f3cd4",
+      "byte_count": 433,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-reed-apple",
+      "source_url": "https://itunes.apple.com/lookup?id=6756805406&country=cn",
+      "captured_at": "2026-07-29T14:14:20Z",
+      "content_path": "source-snapshots/source-reed-apple.md",
+      "content_format": "markdown",
+      "content_sha256": "2b68ad03631675bc0e6b9528141e14451cfa8c1998bd85cb4946f8f34bd6d471",
+      "byte_count": 1214,
+      "truncated": true
+    }
+  ]
+}

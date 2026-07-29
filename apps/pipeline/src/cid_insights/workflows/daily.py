@@ -532,6 +532,14 @@ def prepare_daily_run(
     repository_url: str | None = None,
     local_repository: Path | None = None,
 ) -> Path:
+    existing_state_path = runs_root / run_id / "run-state.json"
+    if existing_state_path.is_file():
+        existing_state = DailyRunState.model_validate_json(
+            existing_state_path.read_text(encoding="utf-8")
+        )
+        if existing_state.phase is DailyPhase.COMPLETED:
+            raise ValueError(f"daily run {run_id!r} is already completed; use a new run_id")
+
     run_directory = create_daily_run_workspace(runs_root, run_id)
     source_manifest = load_source_manifest(source_manifest_path)
     source_snapshot = capture_upstream_snapshot(

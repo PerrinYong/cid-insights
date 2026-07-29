@@ -152,14 +152,32 @@ def render_readme_summary(public_data_root: Path) -> str:
     supported_claim_count, claim_count = _metric_fraction(evidence_coverage)
 
     evidence_items = _health_metric(analysis_health, "evidence_items")
+    evidence_snapshot_coverage = _health_metric(
+        analysis_health,
+        "evidence_snapshot_coverage",
+    )
+    snapshotted_evidence_count, snapshot_evidence_denominator = _metric_fraction(
+        evidence_snapshot_coverage
+    )
     human_review_rate = _health_metric(analysis_health, "human_review_rate")
     reviewed_count, reviewed_denominator = _metric_fraction(human_review_rate)
     link_check_coverage = _health_metric(data_health, "link_check_coverage")
     reachable_link_share = _health_metric(data_health, "reachable_link_share")
+    provisional_unreachable_links = _health_metric(
+        data_health,
+        "provisional_unreachable_links",
+    )
     checked_links, link_total = _metric_fraction(link_check_coverage)
     reachable_links, checked_link_denominator = _metric_fraction(reachable_link_share)
 
     generated_at = overview.meta.generated_at.isoformat(timespec="seconds").replace("+00:00", "Z")
+    source_snapshot_generated_at = (
+        overview.meta.source_snapshot_generated_at.isoformat(timespec="seconds").replace(
+            "+00:00", "Z"
+        )
+        if overview.meta.source_snapshot_generated_at is not None
+        else "未记录"
+    )
     report_summary = (
         reports.reports[0].summary
         if reports.reports
@@ -198,6 +216,12 @@ def render_readme_summary(public_data_root: Path) -> str:
             f"{_format_count(evidence_items.value)} 条 Evidence 记录 |"
         ),
         (
+            f"| 证据来源快照覆盖 | {_format_count(snapshotted_evidence_count)} / "
+            f"{_format_count(snapshot_evidence_denominator)}"
+            f"（{_format_ratio(evidence_snapshot_coverage.value)}） | "
+            "保存并校验当时读取的来源内容，不只是 URL |"
+        ),
+        (
             f"| 可追溯人工复核 | {_format_count(reviewed_count)} / "
             f"{_format_count(reviewed_denominator)}"
             f"（{_format_ratio(human_review_rate.value)}） | "
@@ -207,8 +231,9 @@ def render_readme_summary(public_data_root: Path) -> str:
             f"| 链接检查覆盖 | {_format_count(checked_links)} / "
             f"{_format_count(link_total)}（{_format_ratio(link_check_coverage.value)}） | "
             f"已检查链接中 {_format_count(reachable_links)} / "
-            f"{_format_count(checked_link_denominator)} 可达"
-            f"（{_format_ratio(reachable_link_share.value)}） |"
+            f"{_format_count(checked_link_denominator)} 站点存在或限制自动检查"
+            f"（{_format_ratio(reachable_link_share.value)}）；"
+            f"{_format_count(provisional_unreachable_links.value)} 待复查 |"
         ),
         (
             f"| 达到门槛的变化候选 | {_format_count(len(analytics.insight_candidates))} | "
@@ -226,7 +251,8 @@ def render_readme_summary(public_data_root: Path) -> str:
             f"来源 revision `{overview.meta.source_revision[:8]}` · "
             f"Taxonomy `{overview.meta.taxonomy_version}` · "
             f"质量策略 `{overview.meta.quality_policy_version}` · "
-            f"生成时间 `{generated_at}`"
+            f"来源快照 `{source_snapshot_generated_at}` · "
+            f"结果生成 `{generated_at}`"
         ),
         "",
         f"**解释边界：** {limitation}",

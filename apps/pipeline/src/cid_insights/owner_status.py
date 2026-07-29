@@ -55,6 +55,13 @@ def render_owner_status(public_data_root: Path) -> str:
     evidence_coverage = _metric(overview.metrics, "evidence_coverage")
     supported_claim_count, claim_count = _fraction(evidence_coverage)
     evidence_items = _metric(analysis_health.metrics, "evidence_items")
+    evidence_snapshot_coverage = _metric(
+        analysis_health.metrics,
+        "evidence_snapshot_coverage",
+    )
+    snapshotted_evidence_count, snapshot_evidence_denominator = _fraction(
+        evidence_snapshot_coverage
+    )
     source_parse_coverage = _metric(data_health.metrics, "source_parse_coverage")
     parsed_source_count, detected_source_count = _fraction(source_parse_coverage)
     unparsed_source_entries = _metric(data_health.metrics, "unparsed_source_entries")
@@ -62,7 +69,18 @@ def render_owner_status(public_data_root: Path) -> str:
     checked_links, link_total = _fraction(link_check_coverage)
     reachable_link_share = _metric(data_health.metrics, "reachable_link_share")
     reachable_links, checked_link_denominator = _fraction(reachable_link_share)
+    provisional_unreachable_links = _metric(
+        data_health.metrics,
+        "provisional_unreachable_links",
+    )
     generated_at = overview.meta.generated_at.isoformat(timespec="seconds").replace("+00:00", "Z")
+    source_snapshot_generated_at = (
+        overview.meta.source_snapshot_generated_at.isoformat(timespec="seconds").replace(
+            "+00:00", "Z"
+        )
+        if overview.meta.source_snapshot_generated_at is not None
+        else "未记录"
+    )
 
     lines = [
         OWNER_STATUS_START_MARKER,
@@ -92,9 +110,17 @@ def render_owner_status(public_data_root: Path) -> str:
             f"{_count(evidence_items.value)} 条 Evidence |"
         ),
         (
+            f"| 证据来源快照覆盖 | {_count(snapshotted_evidence_count)} / "
+            f"{_count(snapshot_evidence_denominator)}"
+            f"（{_ratio(evidence_snapshot_coverage.value)}） | "
+            "保存并校验当时读取的来源内容 |"
+        ),
+        (
             f"| 链接检查覆盖 | {_count(checked_links)} / {_count(link_total)}"
             f"（{_ratio(link_check_coverage.value)}） | "
-            f"{_count(reachable_links)} / {_count(checked_link_denominator)} 可达 |"
+            f"{_count(reachable_links)} / {_count(checked_link_denominator)} "
+            "站点存在或限制自动检查；"
+            f"{_count(provisional_unreachable_links.value)} 待复查 |"
         ),
         (
             f"| 达到门槛的变化候选 | {_count(len(analytics.insight_candidates))} | "
@@ -106,7 +132,8 @@ def render_owner_status(public_data_root: Path) -> str:
             f"来源 revision `{overview.meta.source_revision}` · "
             f"Taxonomy `{overview.meta.taxonomy_version}` · "
             f"质量策略 `{overview.meta.quality_policy_version}` · "
-            f"生成时间 `{generated_at}`"
+            f"来源快照 `{source_snapshot_generated_at}` · "
+            f"结果生成 `{generated_at}`"
         ),
         OWNER_STATUS_END_MARKER,
     ]

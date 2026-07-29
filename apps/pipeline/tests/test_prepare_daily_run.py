@@ -11,6 +11,8 @@ from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
 from cid_insights.contracts.source import PreparedRunSummary, SourceRecord
 from cid_insights.workflows.daily import (
     BackfillRunSummary,
+    DailyPhase,
+    DailyRunState,
     ManualReviewRunSummary,
     bootstrap_source_baseline,
     prepare_backfill_run,
@@ -204,6 +206,43 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     assert {change["kind"] for change in change_set["changes"]} == {"material_description_changed"}
 
 
+def test_prepare_run_rejects_completed_run_id_before_writing(tmp_path: Path) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    run_directory = runs_root / "completed"
+    run_directory.mkdir(parents=True)
+    state = DailyRunState(
+        run_id="completed",
+        phase=DailyPhase.COMPLETED,
+    )
+    state_path = run_directory / "run-state.json"
+    state_path.write_text(state.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    summary_path = run_directory / "prepared-summary.json"
+    summary_path.write_text('{"preserve": true}\n', encoding="utf-8")
+
+    files_before = {
+        path.relative_to(run_directory): path.read_bytes()
+        for path in run_directory.rglob("*")
+        if path.is_file()
+    }
+
+    with pytest.raises(ValueError, match="already completed; use a new run_id"):
+        prepare_daily_run(
+            runs_root=runs_root,
+            run_id="completed",
+            source_manifest_path=manifest_path,
+            taxonomy_version="2026.1",
+            local_repository=repository,
+        )
+
+    files_after = {
+        path.relative_to(run_directory): path.read_bytes()
+        for path in run_directory.rglob("*")
+        if path.is_file()
+    }
+    assert files_after == files_before
+
+
 def test_prepare_run_reports_new_and_resolved_parse_errors_against_baseline(
     tmp_path: Path,
 ) -> None:
@@ -363,12 +402,12 @@ def test_prepare_run_distinguishes_new_link_confirmations_from_total(
         json.dumps(
             {
                 "version": "confirmation-test",
-                "maximum_checks_per_run": 1,
+                "maximum_checks_per_run": 10,
                 "concurrency": 1,
                 "timeout_seconds": 1,
                 "maximum_attempts_per_check": 1,
                 "confirmation_failures": 2,
-                "maximum_new_confirmations_per_run": 1,
+                "maximum_new_confirmations_per_run": 10,
                 "healthy_recheck_hours": 1,
                 "confirmed_recheck_hours": 1,
             }
@@ -413,15 +452,17 @@ def test_prepare_run_distinguishes_new_link_confirmations_from_total(
     first = prepare_with_link_health("first-failure")
     assert first.confirmed_unreachable_count == 0
     assert first.newly_confirmed_unreachable_count == 0
+    checked_project_count = first.link_check_count
+    assert checked_project_count > 1
     backdate_link_health_snapshot("first-failure")
 
     second = prepare_with_link_health("new-confirmation")
-    assert second.confirmed_unreachable_count == 1
-    assert second.newly_confirmed_unreachable_count == 1
+    assert second.confirmed_unreachable_count == checked_project_count
+    assert second.newly_confirmed_unreachable_count == checked_project_count
     backdate_link_health_snapshot("new-confirmation")
 
     third = prepare_with_link_health("existing-confirmation")
-    assert third.confirmed_unreachable_count == 1
+    assert third.confirmed_unreachable_count == checked_project_count
     assert third.newly_confirmed_unreachable_count == 0
 
 

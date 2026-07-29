@@ -2,6 +2,9 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
 import { downloadCsv } from '@/data/csv'
 import { loadProjects, toProjectSummary, type ProjectIndexPayload } from '@/data/serving'
@@ -72,13 +75,17 @@ const projectExportColumns = [
   { key: 'one_sentence', label: '一句话说明' },
 ]
 
-onMounted(async () => {
+async function loadPageData(): Promise<void> {
+  loadError.value = ''
+  projectIndex.value = undefined
   try {
     projectIndex.value = await loadProjects()
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取项目数据。'
   }
-})
+}
+
+onMounted(loadPageData)
 
 watch(
   [
@@ -263,13 +270,13 @@ function exportFilteredProjects(): void {
       </div>
     </header>
 
-    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
-    <div v-else-if="!projectIndex" class="data-notice" aria-live="polite">正在读取项目索引…</div>
-    <div v-else class="data-notice">
-      {{ projectIndex.meta.sample_size.toLocaleString('zh-CN') }} 个去重项目 ·
-      {{ projectIndex.meta.analyzed_sample_size }} 个已完成分析 ·
-      revision {{ projectIndex.meta.source_revision.slice(0, 8) }}
-    </div>
+    <DataLoadErrorNotice
+      v-if="loadError"
+      :message="loadError"
+      @retry="loadPageData"
+    />
+    <DataLoadingNotice v-else-if="!projectIndex" message="正在读取项目索引…" />
+    <DataScopeNotice v-else :meta="projectIndex.meta" />
 
     <section class="explorer panel">
       <div class="explorer__toolbar">

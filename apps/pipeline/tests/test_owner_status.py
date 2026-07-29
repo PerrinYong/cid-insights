@@ -1,7 +1,12 @@
 from pathlib import Path
 
 import pytest
-from cid_insights.contracts.serving import CurrentServingVersion, OverviewPayload
+from cid_insights.contracts.serving import (
+    AnalysisHealthPayload,
+    CurrentServingVersion,
+    DataHealthPayload,
+    OverviewPayload,
+)
 from cid_insights.owner_status import (
     OWNER_STATUS_END_MARKER,
     OWNER_STATUS_START_MARKER,
@@ -21,11 +26,41 @@ def _current_overview() -> OverviewPayload:
     )
 
 
+def _current_data_health() -> DataHealthPayload:
+    pointer = CurrentServingVersion.model_validate_json(
+        (PUBLIC_DATA_ROOT / "current.json").read_text(encoding="utf-8")
+    )
+    return DataHealthPayload.model_validate_json(
+        (PUBLIC_DATA_ROOT / pointer.data_version / "data-health.json").read_text(encoding="utf-8")
+    )
+
+
+def _current_analysis_health() -> AnalysisHealthPayload:
+    pointer = CurrentServingVersion.model_validate_json(
+        (PUBLIC_DATA_ROOT / "current.json").read_text(encoding="utf-8")
+    )
+    return AnalysisHealthPayload.model_validate_json(
+        (PUBLIC_DATA_ROOT / pointer.data_version / "analysis-health.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+
 def test_owner_status_is_derived_from_the_verified_publication() -> None:
     status = render_owner_status(PUBLIC_DATA_ROOT)
     overview = _current_overview()
     analysis_coverage = next(
         metric for metric in overview.metrics if metric.metric_id == "analysis_coverage"
+    )
+    provisional_unreachable_links = next(
+        metric
+        for metric in _current_data_health().metrics
+        if metric.metric_id == "provisional_unreachable_links"
+    )
+    evidence_snapshot_coverage = next(
+        metric
+        for metric in _current_analysis_health().metrics
+        if metric.metric_id == "evidence_snapshot_coverage"
     )
 
     assert status.startswith(OWNER_STATUS_START_MARKER)
@@ -36,6 +71,22 @@ def test_owner_status_is_derived_from_the_verified_publication() -> None:
     ) in status
     assert overview.meta.source_revision in status
     assert overview.meta.data_version in status
+    assert "来源快照" in status
+    assert "结果生成" in status
+    assert (
+        overview.meta.source_snapshot_generated_at is not None
+        and overview.meta.source_snapshot_generated_at.isoformat(timespec="seconds").replace(
+            "+00:00", "Z"
+        )
+        in status
+    )
+    assert f"{provisional_unreachable_links.value:,.0f} 待复查" in status
+    assert (
+        f"| 证据来源快照覆盖 | {evidence_snapshot_coverage.numerator:,} / "
+        f"{evidence_snapshot_coverage.denominator:,}"
+        f"（{evidence_snapshot_coverage.value:.1%}） |"
+    ) in status
+    assert "站点存在或限制自动检查" in status
     assert "inspect-runs" in status
 
 

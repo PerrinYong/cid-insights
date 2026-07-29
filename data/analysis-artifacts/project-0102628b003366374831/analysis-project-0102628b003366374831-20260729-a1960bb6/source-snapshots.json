@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-0102628b003366374831",
+  "snapshots": [
+    {
+      "snapshot_id": "source-selfhosted-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-2018-2020.md#L1051",
+      "captured_at": "2026-07-29T15:01:00Z",
+      "content_path": "source-snapshots/source-selfhosted-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "3af4b938dbbba52962d5319513baae480b884afd6a769f335bf9bbb80891f91b",
+      "byte_count": 196,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-selfhosted-homepage",
+      "source_url": "https://selfhostedserver.com/",
+      "captured_at": "2026-07-29T15:03:00Z",
+      "content_path": "source-snapshots/source-selfhosted-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "0264abe47a66599f3353bd7962961e7922f990b46fe90370a5675f95140de214",
+      "byte_count": 675,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-selfhosted-workflow",
+      "source_url": "https://selfhostedserver.com/howwework",
+      "captured_at": "2026-07-29T15:04:00Z",
+      "content_path": "source-snapshots/source-selfhosted-workflow.md",
+      "content_format": "markdown",
+      "content_sha256": "d326db02131ea12fc45f509ae460f733ae6fd868ca4de1ca8f79703556ffa05a",
+      "byte_count": 734,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-selfhosted-pricing",
+      "source_url": "https://selfhostedserver.com/pricing",
+      "captured_at": "2026-07-29T15:05:00Z",
+      "content_path": "source-snapshots/source-selfhosted-pricing.md",
+      "content_format": "markdown",
+      "content_sha256": "b9fe4699b4b9917ebb6af9934d4f715532e0044a65c1f85861e3c57fd5ff406b",
+      "byte_count": 434,
+      "truncated": true
+    }
+  ]
+}

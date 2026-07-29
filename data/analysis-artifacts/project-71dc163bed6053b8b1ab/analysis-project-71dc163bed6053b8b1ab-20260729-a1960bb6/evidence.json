@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-71dc163bed6053b8b1ab",
+  "evidence": [
+    {
+      "evidence_id": "ev-flux3-image-availability",
+      "source_type": "official_homepage",
+      "source_url": "https://www-flux3.com/",
+      "source_snapshot_id": "source-flux3-image-homepage",
+      "accessed_at": "2026-07-29T13:40:05Z",
+      "supports": [
+        "editorial",
+        "product_model.ai_role",
+        "differentiation",
+        "claims.claim-flux3-image-availability",
+        "claims.claim-flux3-image-transparency"
+      ],
+      "excerpt": "FLUX 3 appears in the selector with a Coming soon label. Until model access opens, users can generate or edit images with live FLUX.2, FLUX.2 Pro, and FLUX.2 Max endpoints.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-flux3-image-capabilities",
+      "source_type": "official_homepage",
+      "source_url": "https://www-flux3.com/",
+      "source_snapshot_id": "source-flux3-image-homepage",
+      "accessed_at": "2026-07-29T13:40:05Z",
+      "supports": [
+        "problem_model",
+        "product_model",
+        "claims.claim-flux3-image-controls"
+      ],
+      "excerpt": "The generator offers text-to-image and image editing. Its controls include prompt input, model selection, aspect ratios, prompt detail, and a credit estimate.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-flux3-image-pricing",
+      "source_type": "official_homepage",
+      "source_url": "https://www-flux3.com/",
+      "source_snapshot_id": "source-flux3-image-homepage",
+      "accessed_at": "2026-07-29T13:40:05Z",
+      "supports": [
+        "business_and_technology.pricing_model",
+        "claims.claim-flux3-image-pricing"
+      ],
+      "excerpt": "Creator: $19 per month for 120 monthly credits.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-flux3-image-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L134",
+      "source_snapshot_id": "source-flux3-image-upstream",
+      "accessed_at": "2026-07-29T13:40:10Z",
+      "supports": [
+        "identity",
+        "claims.claim-flux3-image-controls"
+      ],
+      "excerpt": "多模型 AI 图片生成与编辑工作台，支持文字生图、参考图编辑、宽高比与多语言文字控制，并清晰标注模型可用状态",
+      "strength": "explicit"
+    }
+  ]
+}

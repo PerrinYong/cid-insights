@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-a71705f0739af3cbff1e",
+  "snapshots": [
+    {
+      "snapshot_id": "source-moyu-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a9658bae599b93af5429bd8dc9506755c23c56f8/pages/README-Programmer-Edition.md#L53",
+      "captured_at": "2026-07-29T13:54:10Z",
+      "content_path": "source-snapshots/source-moyu-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "f9b89adf0166bb96125c28388b488915a6b4ab0d68afeed97156cd80d1e25c87",
+      "byte_count": 316,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-moyu-readme",
+      "source_url": "https://raw.githubusercontent.com/ItChinaW/Moyu-Cmd-Claude-Style/main/README.md",
+      "captured_at": "2026-07-29T13:54:40Z",
+      "content_path": "source-snapshots/source-moyu-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "b3362c5958113421968092409989924f1eaa6d2c5a387b6fe89ed3d9e0a489fb",
+      "byte_count": 1659,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-moyu-npm",
+      "source_url": "https://registry.npmjs.org/moyu-fish",
+      "captured_at": "2026-07-29T13:54:50Z",
+      "content_path": "source-snapshots/source-moyu-npm.json",
+      "content_format": "json",
+      "content_sha256": "43b4fb73b722010e54701d1a722dbe4d2936bd585e666072c07c297a436f6385",
+      "byte_count": 759,
+      "truncated": true
+    }
+  ]
+}

@@ -3,13 +3,29 @@ import shutil
 from pathlib import Path
 
 import cid_insights.serving as serving_module
+import pytest
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.analysis import AgentRun
+from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.identity import IdentityReviewReport, IdentityReviewSummary
+from cid_insights.contracts.link_health import (
+    LinkHealthSnapshot,
+    LinkHealthSummary,
+    ProjectLinkHealth,
+)
 from cid_insights.contracts.metrics import AnalyticsPayload
+from cid_insights.contracts.research import (
+    RESEARCH_ATTEMPT_LEDGER_FILENAME,
+    ResearchAttempt,
+    ResearchAttemptLedger,
+    ResearchAttemptOutcome,
+    ResearchRetryAuthorization,
+)
 from cid_insights.contracts.serving import (
+    AnalysisHealthMetric,
     AnalysisHealthPayload,
     AnalysisReviewAudit,
+    CountMetric,
     CurrentServingVersion,
     DataHealthPayload,
     OverviewPayload,
@@ -28,6 +44,8 @@ from cid_insights.identity_review import project_identity_fingerprint
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import (
     FRONTEND_DATA_VERSION_PATTERN,
+    _data_version,
+    _primary_link_health,
     _promote_staged_directory,
     _review_status,
     _usage_status,
@@ -39,6 +57,128 @@ ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = load_quality_policy(Path("config/quality/defaults.json"))
 
 
+def test_data_version_includes_research_source_snapshot_manifest() -> None:
+    bundle = load_analysis_bundle(ANALYSIS_BUNDLE_FIXTURE)
+    assert bundle.source_snapshots is not None
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=1,
+        records=[
+            _source_record(
+                project_id="project-deadbeef",
+                project_name="示例项目",
+                project_url="https://example.com",
+                collected_on="2026-07-29",
+                line_number=10,
+            )
+        ],
+    )
+    original_version = _data_version(
+        parsed_snapshot=parsed_snapshot,
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+        analyses={bundle.analysis.project_id: bundle},
+        link_health_snapshot=None,
+        identity_review=None,
+    )
+
+    changed_bundle = bundle.model_copy(deep=True)
+    assert changed_bundle.source_snapshots is not None
+    changed_bundle.source_snapshots.snapshots[0].truncated = True
+    changed_version = _data_version(
+        parsed_snapshot=parsed_snapshot,
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+        analyses={changed_bundle.analysis.project_id: changed_bundle},
+        link_health_snapshot=None,
+        identity_review=None,
+    )
+
+    assert changed_version != original_version
+
+
+@pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
+def test_public_ratio_metrics_reject_values_that_do_not_match_their_fraction(
+    metric_type,
+) -> None:
+    with pytest.raises(ValueError, match="ratio value must reconcile"):
+        metric_type(
+            metric_id="coverage",
+            label="Coverage",
+            value=0.5,
+            unit="ratio",
+            numerator=1,
+            denominator=4,
+        )
+
+
+@pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
+def test_public_ratio_metrics_require_a_valid_fraction(metric_type) -> None:
+    with pytest.raises(ValueError, match="require numerator and denominator"):
+        metric_type(
+            metric_id="coverage",
+            label="Coverage",
+            value=0,
+            unit="ratio",
+            numerator=0,
+        )
+
+    with pytest.raises(ValueError, match="cannot exceed denominator"):
+        metric_type(
+            metric_id="coverage",
+            label="Coverage",
+            value=0,
+            unit="ratio",
+            numerator=2,
+            denominator=1,
+        )
+
+
+@pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
+@pytest.mark.parametrize("empty_value", [0, 1])
+def test_public_ratio_metrics_accept_empty_dataset_conventions(
+    metric_type,
+    empty_value: int,
+) -> None:
+    metric = metric_type(
+        metric_id="coverage",
+        label="Coverage",
+        value=empty_value,
+        unit="ratio",
+        numerator=0,
+        denominator=0,
+    )
+
+    assert metric.value == empty_value
+
+
+@pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
+def test_public_ratio_metrics_reject_ambiguous_empty_values(metric_type) -> None:
+    with pytest.raises(ValueError, match="empty ratio value"):
+        metric_type(
+            metric_id="coverage",
+            label="Coverage",
+            value=0.5,
+            unit="ratio",
+            numerator=0,
+            denominator=0,
+        )
+
+
+@pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
+def test_public_metrics_reject_negative_values(metric_type) -> None:
+    with pytest.raises(ValueError, match="greater than or equal to 0"):
+        metric_type(
+            metric_id="project_count",
+            label="Projects",
+            value=-1,
+            unit="count",
+            numerator=0,
+        )
+
+
 def test_metadata_correction_is_not_counted_as_human_review() -> None:
     audit = AnalysisReviewAudit(
         resolution="metadata_correction",
@@ -48,6 +188,29 @@ def test_metadata_correction_is_not_counted_as_human_review() -> None:
     )
 
     assert _review_status(audit) == "metadata_corrected"
+
+
+def test_primary_link_health_preserves_confirmation_and_safety_semantics() -> None:
+    assert _primary_link_health(None).status == "not_checked"
+    provisional = ProjectLinkHealth(
+        project_id="project-deadbeef",
+        url="https://example.com",
+        status="unreachable",
+        checked_at="2026-07-29T00:00:00Z",
+        response_time_ms=10,
+        error_kind="timeout",
+        consecutive_failures=1,
+    )
+    confirmed = provisional.model_copy(
+        update={"consecutive_failures": 3, "confirmed_unreachable": True}
+    )
+    unsafe = provisional.model_copy(
+        update={"status": "unsafe", "confirmed_unreachable": False, "error_kind": "private_host"}
+    )
+
+    assert _primary_link_health(provisional).status == "pending_recheck"
+    assert _primary_link_health(confirmed).status == "confirmed_unreachable"
+    assert _primary_link_health(unsafe).status == "unsafe"
 
 
 def test_usage_status_distinguishes_missing_partial_and_estimated_telemetry() -> None:
@@ -188,6 +351,73 @@ def test_identity_review_is_published_as_data_health_and_versions_output(
     assert metrics["unmatched_source_identity_decisions"].value == 0
 
 
+def test_unstructured_source_entries_are_published_with_source_context(
+    tmp_path: Path,
+) -> None:
+    missing_url_issue = SourceParseIssue(
+        issue_id="issue-deadbeef",
+        source_id="archive_2018_2020",
+        source_path="pages/README-2018-2020.md",
+        line_number=1424,
+        severity=IssueSeverity.WARNING,
+        code="missing_project_url",
+        message="project entry was not structured because the upstream project URL is empty",
+        raw_markdown="* :x: [Key Master]()：iOS 密码管理工具",
+    )
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=2,
+        unparsed_project_entry_count=1,
+        records=[
+            _source_record(
+                project_id="project-deadbeef",
+                project_name="示例项目",
+                project_url="https://example.com",
+                collected_on="2026-07-29",
+                line_number=10,
+            )
+        ],
+        issues=[missing_url_issue],
+    )
+    parsed_snapshot_path = tmp_path / "parsed-source-snapshot.json"
+    parsed_snapshot_path.write_text(
+        parsed_snapshot.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    manifest_path = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=tmp_path / "serving",
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+    )
+    data_health = DataHealthPayload.model_validate_json(
+        (manifest_path.parent / "data-health.json").read_text(encoding="utf-8")
+    )
+
+    assert data_health.schema_version == "1.1"
+    assert data_health.unstructured_source_entries_truncated is False
+    assert [entry.model_dump(mode="json") for entry in data_health.unstructured_source_entries] == [
+        {
+            "issue_id": missing_url_issue.issue_id,
+            "source_id": missing_url_issue.source_id,
+            "source_path": missing_url_issue.source_path,
+            "line_number": missing_url_issue.line_number,
+            "severity": missing_url_issue.severity,
+            "code": missing_url_issue.code,
+            "message": missing_url_issue.message,
+            "raw_markdown": missing_url_issue.raw_markdown,
+            "raw_markdown_truncated": False,
+        }
+    ]
+    metrics = {metric.metric_id: metric for metric in data_health.metrics}
+    assert metrics["source_parse_coverage"].value == 0.5
+    assert metrics["unparsed_source_entries"].value == 1
+
+
 def _source_record(
     *,
     project_id: str,
@@ -307,6 +537,85 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         ),
         encoding="utf-8",
     )
+    research_attempts = ResearchAttemptLedger(
+        job_id=agent_run["job_id"],
+        run_id="test-run",
+        project_id="project-deadbeef",
+        base_max_attempts=1,
+        attempt_timeout_minutes=120,
+        attempts=[
+            ResearchAttempt(
+                attempt_number=1,
+                started_at="2026-07-29T00:15:00Z",
+                completed_at="2026-07-29T00:20:00Z",
+                outcome=ResearchAttemptOutcome.INTERRUPTED,
+                failure_code="attempt_timeout",
+                failure_message="The research attempt exceeded its time budget.",
+            ),
+            ResearchAttempt(
+                attempt_number=2,
+                started_at="2026-07-29T00:21:00Z",
+                completed_at="2026-07-29T00:30:00Z",
+                outcome=ResearchAttemptOutcome.SUCCESS,
+            ),
+        ],
+        retry_authorizations=[
+            ResearchRetryAuthorization(
+                authorized_at="2026-07-29T00:20:30Z",
+                additional_attempts=1,
+                note="Owner authorized one additional bounded attempt.",
+            )
+        ],
+    )
+    (analysis_directory / RESEARCH_ATTEMPT_LEDGER_FILENAME).write_text(
+        research_attempts.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    link_health_snapshot = LinkHealthSnapshot(
+        snapshot_id="link-health-aaaaaaaaaaaaaaaaaaaa",
+        source_snapshot_id=parsed_snapshot.source_snapshot_id,
+        source_revision=parsed_snapshot.source_revision,
+        policy_version="test",
+        project_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
+        generated_at="2026-07-29T00:30:00Z",
+        records=[
+            ProjectLinkHealth(
+                project_id="project-deadbeef",
+                url="https://example.com/",
+                status="healthy",
+                checked_at="2026-07-29T00:30:00Z",
+                status_code=200,
+                response_time_ms=10,
+                consecutive_failures=0,
+            ),
+            ProjectLinkHealth(
+                project_id="project-cafebabe",
+                url="https://other.example.com/",
+                status="unreachable",
+                checked_at="2026-07-29T00:30:00Z",
+                response_time_ms=20,
+                error_kind="timeout",
+                consecutive_failures=1,
+            ),
+        ],
+        summary=LinkHealthSummary(
+            total_project_count=2,
+            checked_project_count=2,
+            checked_this_run_count=2,
+            reachable_project_count=1,
+            failing_project_count=1,
+            confirmed_unreachable_count=0,
+            provisional_unreachable_count=1,
+            unsafe_url_count=0,
+            check_coverage=1,
+            reachable_share=0.5,
+        ),
+    )
+    link_health_snapshot_path = tmp_path / "link-health.json"
+    link_health_snapshot_path.write_text(
+        link_health_snapshot.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
     serving_root = tmp_path / "serving"
 
     manifest_path = build_serving_bundle(
@@ -315,6 +624,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         serving_root=serving_root,
         taxonomy_version="2026.1",
         quality_policy=quality_policy,
+        link_health_snapshot_path=link_health_snapshot_path,
     )
     manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
     overview = OverviewPayload.model_validate_json(
@@ -329,6 +639,9 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     analysis_health = AnalysisHealthPayload.model_validate_json(
         (manifest_path.parent / "analysis-health.json").read_text(encoding="utf-8")
     )
+    project_detail = json.loads(
+        (manifest_path.parent / "projects/project-deadbeef.json").read_text(encoding="utf-8")
+    )
     data_health = DataHealthPayload.model_validate_json(
         (manifest_path.parent / "data-health.json").read_text(encoding="utf-8")
     )
@@ -342,6 +655,8 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert manifest.data_version == current.data_version
     assert overview.meta.sample_size == 2
     assert overview.meta.analyzed_sample_size == 1
+    assert overview.meta.source_snapshot_generated_at == parsed_snapshot.parsed_at
+    assert overview.meta.generated_at >= overview.meta.source_snapshot_generated_at
     assert len(project_index.projects) == 2
     analyzed_project = next(
         project for project in project_index.projects if project.analysis_status == "approved"
@@ -361,13 +676,25 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert reports.reports[0].evidence_coverage == 1
     assert reports.reports[0].projects[0].project_id == "project-deadbeef"
     assert analysis_health.meta.analyzed_sample_size == 1
-    assert data_health.link_health_snapshot_id is None
+    assert "research_attempts" not in project_detail["project"]
+    assert project_detail["project"]["primary_link_health"]["status"] == "reachable"
+    assert data_health.link_health_snapshot_id == link_health_snapshot.snapshot_id
+    assert {item.project_id: item.status for item in data_health.project_links} == {
+        "project-cafebabe": "pending_recheck",
+        "project-deadbeef": "reachable",
+    }
+    data_health_metrics = {metric.metric_id: metric for metric in data_health.metrics}
+    assert data_health_metrics["reachable_link_share"].label == "站点存在率（含限制自动检查）"
+    assert data_health_metrics["provisional_unreachable_links"].value == 1
+    assert data_health_metrics["provisional_unreachable_links"].denominator == 2
     assert version_history.current_data_version == manifest.data_version
     assert len(version_history.versions) == 1
     assert version_history.versions[0].project_count == 2
     assert version_history.versions[0].analyzed_project_count == 1
     assert version_history.versions[0].analysis_coverage == 0.5
     assert version_history.versions[0].claim_count == 3
+    assert version_history.versions[0].evidence_snapshot_coverage == 1
+    assert version_history.versions[0].source_snapshot_generated_at == parsed_snapshot.parsed_at
     assert (
         next(
             metric for metric in data_health.metrics if metric.metric_id == "source_parse_coverage"
@@ -375,6 +702,12 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         == 1
     )
     assert analysis_health.recent_runs[0].project_id == "project-deadbeef"
+    assert analysis_health.recent_runs[0].evidence_count == 2
+    assert analysis_health.recent_runs[0].snapshot_evidence_count == 2
+    assert analysis_health.recent_runs[0].attempt_history_available is True
+    assert analysis_health.recent_runs[0].attempt_count == 2
+    assert analysis_health.recent_runs[0].interrupted_attempt_count == 1
+    assert analysis_health.recent_runs[0].retry_authorization_count == 1
     assert analysis_health.recent_runs[0].usage_status == "unavailable"
     assert analysis_health.recent_runs[0].review_status == "reviewed_corrected"
     assert (
@@ -385,6 +718,14 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         ).value
         == 1
     )
+    evidence_snapshot_coverage = next(
+        metric
+        for metric in analysis_health.metrics
+        if metric.metric_id == "evidence_snapshot_coverage"
+    )
+    assert evidence_snapshot_coverage.value == 1
+    assert evidence_snapshot_coverage.numerator == 2
+    assert evidence_snapshot_coverage.denominator == 2
     assert (
         next(
             metric
@@ -392,6 +733,38 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
             if metric.metric_id == "usage_telemetry_coverage"
         ).value
         == 0
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "attempt_history_coverage"
+        ).value
+        == 1
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "unsuccessful_attempt_rate"
+        ).value
+        == 0.5
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "retried_analysis_rate"
+        ).value
+        == 1
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "retry_authorizations"
+        ).value
+        == 1
     )
     assert (
         next(
@@ -419,6 +792,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         serving_root=serving_root,
         taxonomy_version="2026.1",
         quality_policy=quality_policy,
+        link_health_snapshot_path=link_health_snapshot_path,
     )
 
     assert repeated_manifest_path == manifest_path
@@ -576,3 +950,32 @@ def test_repository_public_data_keeps_only_the_current_deployable_bundle() -> No
     }
 
     assert retained_versions == {current.data_version}
+
+
+def test_version_history_accepts_legacy_snapshots_without_source_time() -> None:
+    history = VersionHistoryPayload.model_validate(
+        {
+            "current_data_version": "data-legacy",
+            "versions": [
+                {
+                    "data_version": "data-legacy",
+                    "generated_at": "2026-07-28T00:00:00Z",
+                    "source_revision": "a" * 40,
+                    "taxonomy_version": "2026.1",
+                    "quality_policy_version": "1.1",
+                    "project_count": 10,
+                    "analyzed_project_count": 2,
+                    "analysis_coverage": 0.2,
+                    "claim_count": 4,
+                    "evidence_count": 3,
+                    "claim_evidence_coverage": 1.0,
+                    "human_review_rate": 0.0,
+                    "link_check_coverage": 0.5,
+                }
+            ],
+            "limitations": [],
+        }
+    )
+
+    assert history.versions[0].source_snapshot_generated_at is None
+    assert history.versions[0].evidence_snapshot_coverage is None

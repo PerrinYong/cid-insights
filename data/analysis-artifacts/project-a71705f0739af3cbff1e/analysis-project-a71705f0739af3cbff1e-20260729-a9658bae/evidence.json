@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-a71705f0739af3cbff1e",
+  "evidence": [
+    {
+      "evidence_id": "ev-moyu-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a9658bae599b93af5429bd8dc9506755c23c56f8/pages/README-Programmer-Edition.md#L53",
+      "source_snapshot_id": "source-moyu-upstream",
+      "accessed_at": "2026-07-29T13:54:10Z",
+      "supports": [
+        "identity",
+        "claims.claim-moyu-scope"
+      ],
+      "excerpt": "摸鱼炒股看盘 CLI，Claude 风格交互界面",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-moyu-readme-scope",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/ItChinaW/Moyu-Cmd-Claude-Style/main/README.md",
+      "source_snapshot_id": "source-moyu-readme",
+      "accessed_at": "2026-07-29T13:54:40Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model",
+        "claims.claim-moyu-scope",
+        "claims.claim-moyu-choice-design"
+      ],
+      "excerpt": "支持知乎、V2EX、虎扑、NGA、Linux.do、股票自选，统一「列表 → 详情」交互。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-moyu-stock",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/ItChinaW/Moyu-Cmd-Claude-Style/main/README.md",
+      "source_snapshot_id": "source-moyu-readme",
+      "accessed_at": "2026-07-29T13:54:40Z",
+      "supports": [
+        "product_model.core_capabilities",
+        "product_model.workflow",
+        "claims.claim-moyu-stock"
+      ],
+      "excerpt": "股票自选无需 cookie。进入 `/stock` 后可添加 A 股或美股；列表展示实时价格与涨跌幅，默认每 60 秒自动轮询一次。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-moyu-cookie",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/ItChinaW/Moyu-Cmd-Claude-Style/main/README.md",
+      "source_snapshot_id": "source-moyu-readme",
+      "accessed_at": "2026-07-29T13:54:40Z",
+      "supports": [
+        "product_model.privacy_characteristics",
+        "differentiation.limitations",
+        "claims.claim-moyu-cookie"
+      ],
+      "excerpt": "Cookie 明文保存在：",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-moyu-tech",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/ItChinaW/Moyu-Cmd-Claude-Style/main/README.md",
+      "source_snapshot_id": "source-moyu-readme",
+      "accessed_at": "2026-07-29T13:54:40Z",
+      "supports": [
+        "business_and_technology.technology_facts",
+        "claims.claim-moyu-tech"
+      ],
+      "excerpt": "终端界面：`ratatui` + `crossterm`；异步：`tokio`；HTTP：`reqwest`。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-moyu-npm-version",
+      "source_type": "repository_metadata",
+      "source_url": "https://registry.npmjs.org/moyu-fish",
+      "source_snapshot_id": "source-moyu-npm",
+      "accessed_at": "2026-07-29T13:54:50Z",
+      "supports": [
+        "identity.repository_url",
+        "business_and_technology",
+        "differentiation.limitations",
+        "claims.claim-moyu-package"
+      ],
+      "excerpt": "\"version\": \"0.2.10\"",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-moyu-npm-platforms",
+      "source_type": "repository_metadata",
+      "source_url": "https://registry.npmjs.org/moyu-fish",
+      "source_snapshot_id": "source-moyu-npm",
+      "accessed_at": "2026-07-29T13:54:50Z",
+      "supports": [
+        "product_model.platforms",
+        "differentiation.limitations",
+        "claims.claim-moyu-package"
+      ],
+      "excerpt": "\"darwin\", \"win32\"",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-moyu-npm-runtime",
+      "source_type": "repository_metadata",
+      "source_url": "https://registry.npmjs.org/moyu-fish",
+      "source_snapshot_id": "source-moyu-npm",
+      "accessed_at": "2026-07-29T13:54:50Z",
+      "supports": [
+        "business_and_technology.technology_facts",
+        "claims.claim-moyu-package"
+      ],
+      "excerpt": "\"node\": \">=16\"",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-moyu-npm-playwright",
+      "source_type": "repository_metadata",
+      "source_url": "https://registry.npmjs.org/moyu-fish",
+      "source_snapshot_id": "source-moyu-npm",
+      "accessed_at": "2026-07-29T13:54:50Z",
+      "supports": [
+        "business_and_technology.technology_facts"
+      ],
+      "excerpt": "\"playwright\": \"^1.53.2\"",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-moyu-npm-license",
+      "source_type": "repository_metadata",
+      "source_url": "https://registry.npmjs.org/moyu-fish",
+      "source_snapshot_id": "source-moyu-npm",
+      "accessed_at": "2026-07-29T13:54:50Z",
+      "supports": [
+        "business_and_technology.open_source",
+        "claims.claim-moyu-package"
+      ],
+      "excerpt": "\"license\": \"MIT\"",
+      "strength": "explicit"
+    }
+  ]
+}

@@ -31,14 +31,15 @@
 
 | 项目 | 当前值 | 说明 |
 | --- | ---: | --- |
-| 正式项目 / 开发者 | 2,722 / 1,634 | 规范化并完成项目身份去重 |
-| Source Record | 2,759 / 2,760 | 1 条未结构化记录 |
-| 正式分析覆盖 | 40 / 2,722（1.5%） | 只统计质量与输入新鲜度均合格的资产 |
-| 声明证据覆盖 | 188 / 188（100.0%） | 104 条 Evidence |
-| 链接检查覆盖 | 1,200 / 2,722（44.1%） | 947 / 1,200 可达 |
+| 正式项目 / 开发者 | 2,725 / 1,635 | 规范化并完成项目身份去重 |
+| Source Record | 2,762 / 2,763 | 1 条未结构化记录 |
+| 正式分析覆盖 | 61 / 2,725（2.2%） | 只统计质量与输入新鲜度均合格的资产 |
+| 声明证据覆盖 | 288 / 288（100.0%） | 186 条 Evidence |
+| 证据来源快照覆盖 | 96 / 186（51.6%） | 保存并校验当时读取的来源内容 |
+| 链接检查覆盖 | 2,725 / 2,725（100.0%） | 2,162 / 2,725 站点存在或限制自动检查；563 待复查 |
 | 达到门槛的变化候选 | 0 | 低覆盖或小样本时由程序抑制 |
 
-数据版本 `data-e1d4403d6cc66cb2bb4e` · 来源 revision `d642cee1e40d5573ada07f4d6b3cf0e0a10049a6` · Taxonomy `2026.1` · 质量策略 `1.2` · 生成时间 `2026-07-29T09:02:42Z`
+数据版本 `data-645fe2523d15ae139477` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.2` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-07-29T15:14:07Z`
 <!-- cid-insights:owner-status:end -->
 
 README 的“当前公开数据摘要”由当前 Serving 版本确定性生成，是公开数字的首要入口。
@@ -72,7 +73,10 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - 可撤销身份决策与身份质量报告；
 - 新增、描述、状态、链接、移动、移除和格式变化检测；
 - `data/current/source-snapshot.json` 成功基线；
-- 有界、缓存、受 SSRF 防护的链接健康检查；
+- 有界、缓存、受 SSRF 防护的链接健康检查；HEAD 被服务器以 400、404、405 或 501
+  拒绝时由 Policy 1.1 使用带 Range 的轻量 GET 复核；每条记录保存实际探测策略版本，
+  每轮先检查新增入口，再迁移旧策略异常并重置失败计数，避免把不支持 HEAD 或方法变化
+  误判为链接失效；
 - 无变化不创建重复 Agent 任务。
 
 ### Agent 生产
@@ -87,7 +91,12 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - approved、review required、rejected、pending 四路分流；
 - `prepare-review` Owner 定向复核；
 - `prepare-backfill` 有界历史回填；
-- `inspect-coverage` 按当前模型来源策略计算合格、失效、排队与剩余覆盖；
+- 代表性项目语义回归集：固定主领域、主任务、AI 角色、声明类型、证据门槛和关键编辑
+  概念，并将 Agent 筛选与 Owner 人工批准分开记录；
+- 单 Job 研究尝试账本：默认最多 3 次、120 分钟超时、active 幂等等待、失败现场归档和
+  Owner 留痕授权额外尝试；
+- `inspect-coverage` 按当前模型来源策略计算合格、失效、排队与剩余覆盖，并以正式
+  Agent Run 的观测耗时生成当前额度及 30 / 90 / 180 / 365 天容量情景；
 - 变化检测、Agent Job、回填、链接健康和 Serving 共享同一项目代表记录规则；
 - 幂等恢复和单项目失败隔离。
 
@@ -111,33 +120,69 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - 项目搜索、筛选、排序、分页、可复制 URL 和 CSV；
 - 事实 / 推断 / 编辑判断的非纯颜色区分；
 - 项目详情证据下钻、相似项目和分析模型来源；
+- 方法页可从“未结构化项目项”下钻到固定上游 revision 的文件、行号、原因和原文；缺少
+  URL 的来源记录保持可追溯但不生成伪项目身份；
+- 历史分析中的机器式字段值在详情页转换为可阅读文本，不直接暴露下划线标识；
 - 图表数据表、CSV、键盘、移动端、reduced motion 与 axe 回归。
+- 所有主要数据页面使用统一、可访问的首次加载状态；Discover、Trends、Landscape 和
+  Reports 在请求完成前不会把“尚未加载”误显示为无分析、样本不足或未达到发布门槛；
+- 所有数据请求失败状态提供可键盘操作的同页重试；失败的版本指针或 Payload Promise
+  不会永久污染浏览器缓存，瞬时 5xx 恢复后无需整页刷新；
+- README 产品预览从当前发布数据确定性重建，自动选择最近审核项目作为详情样本，并以
+  数据版本、来源 revision、Agent / 模型、尺寸和 SHA-256 清单阻止截图漂移；
 
 ### 日常运行
 
 - 本地 Codex 自动任务 `cid-insights` 已启用，使用 `gpt-5.6-sol`、`high` 推理强度，
   Asia/Shanghai 每天 01:00 执行，只通知失败运行；
+- `inspect-production-readiness` 在任何无人值守写入前确定性验证仓库、完整 Git 工作区、
+  来源基线、关键配置、链接健康 / 身份审计兼容性，以及实际 Codex Desktop automation
+  与版本化日程在启用状态、时间、模型、推理强度、通知、执行环境、项目绑定、目录和 Prompt
+  上的一致性，失败时非零退出；
 - 未完成日常与维护运行由 `inspect-runs --active-only` 确定性选择和恢复，不在持久文档中
-  复制易漂移的本地队列数量；
-- `Inspect → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
+  复制易漂移的本地队列数量；巡检同时区分 active、超时、失败和重试耗尽的研究任务，
+  分别返回 `wait`、`research` 或 `repair`；
+- 完整运行巡检跨 pending、completed、review queue 和 rejected 保存尝试、失败、中断、
+  发生重试的 Job 与 Owner 授权统计；正式资产的模型、Prompt、耗时、证据、用量和人工修正
+  由 `analysis-health.json` 提供；
+- 新正式分析会把成功的研究尝试账本纳入不可变 Bundle 和 SHA-256；方法页公开尝试历史
+  覆盖率、未成功尝试率、重试分析占比与 Owner 追加授权，契约上线前资产保持“未知”而非零；
+- 分析健康分别公开声明证据覆盖与 Evidence 来源快照覆盖，并在最近 Agent Run 中逐项显示
+  快照 Evidence 数；数据版本指纹包含来源快照清单，内容哈希、捕获时间或截断状态变化不会
+  静默复用版本，版本历史从当前发布起保存该覆盖率。当前精确覆盖见上方自动生成区块；
+  其余旧 Evidence 1.0 仍可回到 URL，但不能复核 Agent 当时读取的页面内容；
+- Owner `Finalize` 在任何处理写入前巡检目标运行，`wait`、`review` 和 `repair` 不会与
+  Agent 并发读取、移动或发布任务输出；
+- 本地只读 Owner 复核工作台从真实 review / rejected 队列生成，集中显示项目、
+  Agent / Model、质量信号、原因、文件路径与恢复命令；pending 不混入复核，工作台不进入
+  Git 或公开产品，修改与批准继续由现有文件和 `resume-review` 留痕完成；
+- `Preflight → Inspect / Review → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
   Owner 入口；
+- 本地 `Verify` 在测试与构建前把 JSON Schema 导出到隔离临时目录，并以文件集与 SHA-256
+  对账版本化契约；契约实现与公开 Schema 漂移会直接失败，临时目录在成功或失败后清理；
+- 本地 `Verify` 同时执行 `check-semantic-regression`，防止 Prompt、模型或编辑迭代在
+  结构仍合法时悄然改变代表性项目的稳定语义；
 - 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；
 - 每日研究额度由单一日程配置约束，新增优先，剩余容量自动恢复或创建有界回填；
 - 运行状态、覆盖状态、恢复建议和发布摘要；
-- 维护批次已批准结果的检查点发布；不关闭批次、不推进来源基线，pending 任务可继续恢复；
+- 维护批次已批准结果的检查点发布；有 pending 时保留批次，全部解决后收口批次，两个
+  阶段都不推进来源基线；
 - GitHub Actions 负责质量与可选 Pages，不承担本地 ChatGPT 研究；
 - ECS 仍是后续部署选项。
 
-桌面应用保存真正的触发器；`config/schedules/daily.json` 保存可版本化的期望契约。当前两者
-已对齐。任何时间、模型或 Prompt 变更都需要同时复核两处，研究结果仍以每个
-`agent-run.json` 记录的实际模型为准。
+桌面应用保存真正的触发器；`config/schedules/daily.json` 保存可版本化的期望契约。
+`inspect-production-readiness` 当前已确定性证明两者对齐；任何时间、模型、目录或 Prompt
+变更只要尚未同步就会阻断生产。研究结果仍以每个 `agent-run.json` 记录的实际模型为准，
+不能用任务配置冒充运行证明。
 
 ## 5. 当前运行方法
 
 Owner 入口：
 
 ```powershell
+.\automation\scripts\daily-production.ps1 -Phase Preflight
 .\automation\scripts\daily-production.ps1 -Phase Inspect
+.\automation\scripts\daily-production.ps1 -Phase Review
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29 -Limit 5
@@ -183,12 +228,15 @@ uv run python -m cid_insights prepare-review `
 ### 重要但不阻塞
 
 - 正式 Insight 覆盖仍低，当前精确覆盖见上方自动生成区块；
-- 排队、未排队待研究数量和理论最少循环数由 `inspect-coverage` 实时计算，不在本文复制；
-- 日程额度已经成为单一配置源，`inspect-coverage` 会持续输出剩余项目和理论最少循环数；
-  该数字暴露容量问题，但不构成完成日期承诺；
+- 排队、未排队待研究数量、观测耗时和容量情景由 `inspect-coverage` 实时计算，不在本文
+  复制；
+- 日程额度和容量规划周期已经成为单一配置源；容量情景暴露当前吞吐与目标周期的差距，
+  但不计入未来新增、复核、失败或停机，也不构成完成日期承诺；
 - 当前覆盖不足以支持可靠双期趋势，因此变化候选为 0；
-- 仍有大量项目链接尚未完成连续健康检查；
-- 人工复核仍通过文件与 CLI，没有图形化队列。
+- 主链接首次健康检查已经覆盖全部 2,722 个正式项目；异常结果仍需按连续失败门槛复查，
+  当前精确数量以上方自动生成区块为准；
+- 本地复核工作台目前是只读索引；任务内容修订与 `resume-review` 留痕仍通过文件和 CLI，
+  不提供绕过质量门禁的页面内批准。
 
 ### 尚未实现
 
@@ -201,11 +249,12 @@ uv run python -m cid_insights prepare-review `
 ## 8. 下一阶段优先级
 
 1. 每日保持新增和实质变化项目零积压；
-2. 在前几次 Scheduled task 真实运行中记录单项目耗时、复核率和成本，形成可承担的回填
-   吞吐目标；不得把 `inspect-coverage` 的理论下限当作可接受的默认完成计划；
-3. 调整 `config/schedules/daily.json` 中的统一研究额度，并继续按 `stable_sample` 回填，
-   直到全覆盖；
-4. 优先把新分析升级为 Evidence 1.1 来源快照；
+2. 使用 `inspect-coverage` 的观测耗时和多周期容量情景进行有界吞吐试验；在宿主不能提供
+   token / 费用时保持未知，不使用墙钟耗时伪造成本；
+3. 根据试验中的运行时长、失败率和复核率调整 `config/schedules/daily.json` 的统一研究
+   额度，并继续按 `stable_sample` 回填，直到全覆盖；
+4. 所有新分析继续强制使用 Evidence 1.1 来源快照，并按公开覆盖指标有界迁移旧 Evidence
+   1.0，不能把保留 URL 等同于保存了当时来源内容；
 5. 观察复核率、修正率、分析延迟和单项目成本；
 6. 覆盖达到门槛后重新审阅趋势、报告和首页洞察；
 7. 决定 GitHub Pages 或 ECS 的正式部署路径。

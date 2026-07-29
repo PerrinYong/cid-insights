@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "job_id": "quality-repair-2026-07-29-project-a71705f0739af3cbff1e-manual_review",
+  "run_id": "quality-repair-2026-07-29",
+  "project_id": "project-a71705f0739af3cbff1e",
+  "resolution": "requeue_after_review",
+  "reviewer_note": "Owner review: distinguished npm darwin/win32 support from Linux source build, confirmed Claude styling is not AI, and kept plaintext-cookie and third-party platform risks explicit with direct metadata evidence.",
+  "initial_disposition": "review_required",
+  "initial_reasons": [
+    "Agent marked the analysis as requiring human review."
+  ],
+  "initial_bundle_sha256": "8073731ecc5772b3bfb2e8d77de6c9b0a7755a16479c9861612f5a1c538d90e0",
+  "resolved_bundle_sha256": "7aebade06e7173e3aacfc4e8062518ae262440537e087461c8ce5754658d8108",
+  "content_changed": true,
+  "resolved_at": "2026-07-29T14:02:35.350078Z"
+}

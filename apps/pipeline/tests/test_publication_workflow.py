@@ -253,6 +253,32 @@ def test_publish_run_does_not_advance_an_incomplete_run(tmp_path: Path) -> None:
     assert not (tmp_path / "current/source-snapshot.json").exists()
 
 
+def test_daily_publication_rejects_maintenance_runs(tmp_path: Path) -> None:
+    run_directory = tmp_path / "runs" / "maintenance-run"
+    _write_json(
+        run_directory / "run-state.json",
+        DailyRunState(
+            run_id="maintenance-run",
+            phase=DailyPhase.AGGREGATING,
+        ).model_dump(mode="json"),
+    )
+    _write_json(run_directory / "manual-review-summary.json", {"schema_version": "1.0"})
+    baseline_path = tmp_path / "current/source-snapshot.json"
+
+    with pytest.raises(ValueError, match="daily publication cannot publish"):
+        publish_daily_run(
+            run_directory=run_directory,
+            analysis_root=tmp_path / "analysis-artifacts",
+            serving_root=tmp_path / "serving",
+            public_data_root=tmp_path / "public-data",
+            baseline_path=baseline_path,
+            taxonomy_version="2026.1",
+            quality_policy_path=Path("config/quality/defaults.json"),
+        )
+
+    assert not baseline_path.exists()
+
+
 def test_partial_maintenance_publication_preserves_pending_work_and_is_idempotent(
     tmp_path: Path,
 ) -> None:
@@ -393,6 +419,41 @@ def test_partial_maintenance_publication_preserves_pending_work_and_is_idempoten
     repeated_current = json.loads((public_data_root / "current.json").read_text(encoding="utf-8"))
     assert repeated_summary_path == summary_path
     assert repeated_current["data_version"] == first_current["data_version"]
+
+    shutil.rmtree(run_directory / "jobs/pending/job-pending")
+    _write_json(
+        run_directory / "run-state.json",
+        DailyRunState(
+            run_id="maintenance-run",
+            phase=DailyPhase.AGGREGATING,
+        ).model_dump(mode="json"),
+    )
+    completed_summary_path = publish_approved_maintenance_analyses(
+        run_directory=run_directory,
+        baseline_path=source_baseline_path,
+        analysis_root=analysis_root,
+        serving_root=serving_root,
+        analytical_root=analytical_root,
+        public_data_root=public_data_root,
+        taxonomy_version="2026.1",
+        quality_policy_path=Path("config/quality/defaults.json"),
+    )
+    completed_summary = json.loads(completed_summary_path.read_text(encoding="utf-8"))
+    completed_state = DailyRunState.model_validate_json(
+        (run_directory / "run-state.json").read_text(encoding="utf-8")
+    )
+    completed_overview = json.loads(
+        (Path(completed_summary["serving_manifest_path"]).parent / "overview.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert completed_summary_path.name == "maintenance-publication-summary.json"
+    assert completed_summary["pending_analysis_count"] == 0
+    assert completed_summary["source_baseline_advanced"] is False
+    assert completed_summary["run_completed"] is True
+    assert completed_state.phase is DailyPhase.COMPLETED
+    assert source_baseline_path.read_bytes() == original_baseline
+    assert completed_overview["meta"]["source_revision"] == baseline_snapshot.source_revision
 
 
 def test_partial_maintenance_publication_requires_every_approved_bundle(

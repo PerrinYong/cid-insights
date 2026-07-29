@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from datetime import date
 from pathlib import Path
@@ -8,10 +9,12 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from cid_insights.analytical_snapshot import build_analytical_snapshot
+from cid_insights.automation_contract import default_local_automation_path
 from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
 )
+from cid_insights.owner_review_workspace import write_owner_review_workspace
 from cid_insights.owner_status import synchronize_owner_status
 from cid_insights.quality import (
     check_analysis_content_consistency,
@@ -19,6 +22,12 @@ from cid_insights.quality import (
     load_quality_policy,
 )
 from cid_insights.readme_summary import synchronize_readme_summary
+from cid_insights.research_attempts import (
+    authorize_additional_research_attempts,
+    begin_research_attempt,
+    finish_research_attempt,
+)
+from cid_insights.semantic_regression import inspect_semantic_regressions
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.coverage import inspect_analysis_coverage
 from cid_insights.workflows.daily import (
@@ -28,6 +37,7 @@ from cid_insights.workflows.daily import (
     prepare_daily_run,
     prepare_manual_review_run,
 )
+from cid_insights.workflows.preflight import inspect_production_readiness
 from cid_insights.workflows.publication import (
     publish_approved_maintenance_analyses,
     publish_daily_run,
@@ -117,6 +127,80 @@ def build_parser() -> argparse.ArgumentParser:
     inspect.add_argument("--active-only", action="store_true")
     inspect.add_argument("--limit", type=int, default=20)
 
+    review_workspace = subparsers.add_parser(
+        "render-review-workspace",
+        help="Render the local read-only Owner review workspace from run queues",
+    )
+    review_workspace.add_argument(
+        "--runs-root",
+        type=Path,
+        default=Path("data/runs"),
+    )
+    review_workspace.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/owner/review-workspace.html"),
+    )
+
+    inspect_readiness = subparsers.add_parser(
+        "inspect-production-readiness",
+        help="Validate the local repository and immutable inputs before unattended work",
+    )
+    inspect_readiness.add_argument("--repository-root", type=Path, default=Path("."))
+    inspect_readiness.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    inspect_readiness.add_argument(
+        "--link-health-snapshot",
+        type=Path,
+        default=Path("data/current/link-health.json"),
+    )
+    inspect_readiness.add_argument(
+        "--identity-review",
+        type=Path,
+        default=Path("data/current/identity-review.json"),
+    )
+    inspect_readiness.add_argument(
+        "--sources",
+        type=Path,
+        default=Path("config/sources/sources.json"),
+    )
+    inspect_readiness.add_argument(
+        "--identity-policy",
+        type=Path,
+        default=Path("config/identity/project-decisions.json"),
+    )
+    inspect_readiness.add_argument(
+        "--link-health-policy",
+        type=Path,
+        default=Path("config/quality/link-health.json"),
+    )
+    inspect_readiness.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    inspect_readiness.add_argument(
+        "--taxonomy",
+        type=Path,
+        default=Path("config/taxonomy/2026.1.json"),
+    )
+    inspect_readiness.add_argument(
+        "--schedule",
+        type=Path,
+        default=Path("config/schedules/daily.json"),
+    )
+    inspect_readiness.add_argument(
+        "--local-automation",
+        type=Path,
+        help=(
+            "Codex Desktop automation.toml; defaults to the automation id "
+            "declared by the daily schedule"
+        ),
+    )
+
     inspect_coverage = subparsers.add_parser(
         "inspect-coverage",
         help="Report formal Insight coverage under the active model provenance policy",
@@ -146,6 +230,26 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/schedules/daily.json"),
         help="Daily operating contract used to calculate the minimum remaining cycles",
+    )
+
+    semantic_regression = subparsers.add_parser(
+        "check-semantic-regression",
+        help="Check curated semantic anchors against current formal analyses",
+    )
+    semantic_regression.add_argument(
+        "--definition",
+        type=Path,
+        default=Path("config/quality/semantic-regression.json"),
+    )
+    semantic_regression.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    semantic_regression.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
     )
 
     prepare = subparsers.add_parser(
@@ -272,6 +376,34 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         dest="project_ids",
     )
+
+    begin_attempt = subparsers.add_parser(
+        "begin-research-attempt",
+        help="Open or resume the bounded research attempt for one Analysis Job",
+    )
+    begin_attempt.add_argument("--job-directory", type=Path, required=True)
+    begin_attempt.add_argument(
+        "--schedule",
+        type=Path,
+        default=Path("config/schedules/daily.json"),
+    )
+
+    finish_attempt = subparsers.add_parser(
+        "finish-research-attempt",
+        help="Record the success or failure of one bounded research attempt",
+    )
+    finish_attempt.add_argument("--job-directory", type=Path, required=True)
+    finish_attempt.add_argument("--outcome", choices=("success", "failed"), required=True)
+    finish_attempt.add_argument("--failure-code")
+    finish_attempt.add_argument("--message")
+
+    authorize_retry = subparsers.add_parser(
+        "authorize-research-retry",
+        help="Owner-authorize additional research attempts with an audit note",
+    )
+    authorize_retry.add_argument("--job-directory", type=Path, required=True)
+    authorize_retry.add_argument("--additional-attempts", type=int, default=1)
+    authorize_retry.add_argument("--note", required=True)
 
     validate = subparsers.add_parser(
         "validate-bundle",
@@ -406,10 +538,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     partial_publication = subparsers.add_parser(
         "publish-approved",
-        help=(
-            "Publish approved maintenance analyses while preserving pending jobs "
-            "and the source baseline"
-        ),
+        help=("Publish approved maintenance analyses while preserving the source baseline"),
     )
     _add_publication_arguments(partial_publication)
     return parser
@@ -441,6 +570,47 @@ def main() -> None:
         print(report.model_dump_json(indent=2))
         return
 
+    if args.command == "render-review-workspace":
+        try:
+            output_path = write_owner_review_workspace(
+                runs_root=args.runs_root,
+                output_path=args.output,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(output_path)
+        return
+
+    if args.command == "inspect-production-readiness":
+        if args.local_automation is not None:
+            local_automation_path = args.local_automation
+        else:
+            try:
+                local_automation_path = default_local_automation_path(args.schedule)
+            except (OSError, TypeError, ValueError):
+                # The readiness inspector will report the malformed schedule itself.
+                local_automation_path = (
+                    Path.home() / ".codex" / "automations" / "cid-insights" / "automation.toml"
+                )
+        report = inspect_production_readiness(
+            repository_root=args.repository_root,
+            baseline_path=args.baseline,
+            link_health_snapshot_path=args.link_health_snapshot,
+            identity_review_path=args.identity_review,
+            source_manifest_path=args.sources,
+            identity_policy_path=args.identity_policy,
+            link_health_policy_path=args.link_health_policy,
+            quality_policy_path=args.quality_policy,
+            taxonomy_path=args.taxonomy,
+            schedule_path=args.schedule,
+            local_automation_path=local_automation_path,
+        )
+        print(report.model_dump_json(indent=2))
+        if not report.safe_to_start:
+            raise SystemExit(1)
+        return
+
     if args.command == "inspect-coverage":
         try:
             report = inspect_analysis_coverage(
@@ -454,6 +624,21 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(report.model_dump_json(indent=2))
+        return
+
+    if args.command == "check-semantic-regression":
+        try:
+            report = inspect_semantic_regressions(
+                regression_path=args.definition,
+                analysis_root=args.analysis_root,
+                quality_policy_path=args.quality_policy,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        if not report["ready"]:
+            raise SystemExit(1)
         return
 
     if args.command == "prepare-run":
@@ -547,6 +732,45 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(summary_path)
+        return
+
+    if args.command == "begin-research-attempt":
+        try:
+            result = begin_research_attempt(
+                job_directory=args.job_directory,
+                schedule_path=args.schedule,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(result.model_dump_json(indent=2))
+        return
+
+    if args.command == "finish-research-attempt":
+        try:
+            ledger_path = finish_research_attempt(
+                job_directory=args.job_directory,
+                outcome=args.outcome,
+                failure_code=args.failure_code,
+                failure_message=args.message,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(ledger_path)
+        return
+
+    if args.command == "authorize-research-retry":
+        try:
+            ledger_path = authorize_additional_research_attempts(
+                job_directory=args.job_directory,
+                additional_attempts=args.additional_attempts,
+                note=args.note,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(ledger_path)
         return
 
     if args.command == "validate-bundle":

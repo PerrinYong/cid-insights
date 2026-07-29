@@ -1,0 +1,283 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-010b2bd3b14ffc3e6149-20260729-a1960bb6",
+  "project_id": "project-010b2bd3b14ffc3e6149",
+  "analyzed_at": "2026-07-29T15:13:02Z",
+  "identity": {
+    "project_name": "Nexty.dev",
+    "developer_name": "WeNext",
+    "primary_url": "https://nexty.dev/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望快速发布商业 SaaS 的开发者，通过集成认证、数据库、支付、积分、CMS、AI 和部署能力的 Next.js 全栈模板减少重复基础设施开发。",
+    "short_summary": "NEXTY.DEV 是一套面向商业网站和 SaaS 的 Next.js 全栈模板，提供认证、Postgres 数据层、多支付渠道、积分系统、CMS、文件存储、AI 示例和部署文档。产品同时提供功能受限的开源版与一次付费的 Pro 版；付费源码通过私有仓库交付，因此本次只能核验公开文档与页面，不能独立审计完整实现。",
+    "why_it_matters": "它把 SaaS 启动模板从 UI 脚手架推进到支付生命周期、积分记账、内容运营和部署等真实经营流程，说明独立开发工具的价值往往来自减少跨系统集成与后续维护，而不只是生成代码。",
+    "key_takeaways": [
+      "围绕完整业务流程组织模板，比堆叠孤立组件更接近用户的上线任务",
+      "把支付、积分、内容和 AI 示例做成可替换模块，可以覆盖多个产品方向",
+      "私有源码模板需要用清晰升级路径和长期文档降低购买后的维护风险"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "准备构建和商业化 SaaS 的独立开发者",
+      "需要统一基础设施的小型产品团队"
+    ],
+    "usage_contexts": [
+      "启动内容站、工具站或 AI 付费产品",
+      "接入认证、数据库、支付和积分",
+      "配置 CMS、文件存储与部署环境",
+      "复用 AI 调用示例验证产品方向"
+    ],
+    "jobs_to_be_done": [
+      "用可维护的基础设施更快构建并发布商业 SaaS"
+    ],
+    "pain_points": [
+      "认证、支付、积分和订阅生命周期需要跨服务集成",
+      "从脚手架到可运营产品仍需补齐后台、内容、邮件和存储",
+      "重复搭建基础能力延迟了核心产品验证"
+    ],
+    "existing_alternatives": [
+      "从空白 Next.js 项目逐项集成",
+      "使用开源 SaaS starter",
+      "购买其他商业 SaaS boilerplate",
+      "使用低代码或托管应用平台"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "library"
+    ],
+    "platforms": [
+      "Next.js Web 应用",
+      "Vercel",
+      "Cloudflare Workers",
+      "自托管 PostgreSQL 与容器部署环境"
+    ],
+    "core_capabilities": [
+      "用户认证与数据库基础",
+      "一次性付款、订阅、用量计费与积分",
+      "CMS、文件存储和管理后台",
+      "AI 对话、图像和视频调用示例",
+      "多语言、邮件与部署支持"
+    ],
+    "workflow": [
+      "取得模板源码并配置环境变量",
+      "选择数据库、认证、支付和部署提供商",
+      "按业务需要启用 CMS、AI、文件与运营模块",
+      "实现核心业务并部署",
+      "通过升级文档同步模板后续版本"
+    ],
+    "ai_role": "assistive",
+    "delivery_mode": [
+      "hybrid"
+    ],
+    "privacy_characteristics": [
+      "可选择托管或自部署 Postgres",
+      "数据处理边界由采用者配置的服务商和部署方式决定"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "不仅提供基础认证与支付，还覆盖积分生命周期、CMS、文件和运营后台",
+      "同时支持内容站、工具站与 AI 付费产品等多种场景",
+      "公开版与付费私有源码版形成渐进式采用路径"
+    ],
+    "tradeoffs": [
+      "集成范围广能缩短首发时间，但也带来更多外部服务配置与升级耦合",
+      "采用者需要接受模板的数据模型与目录约定，深度改造会提高后续同步成本",
+      "完整付费源码不可公开审计，能力判断主要依赖官方文档"
+    ],
+    "limitations": [
+      "本次未访问付费私有仓库，不能核验全部实现质量与测试覆盖",
+      "节省开发时间和用户数量属于官方营销陈述，未作为分析结论采用",
+      "不同版本的认证和数据层曾发生变化，旧项目需要按版本文档维护",
+      "未核验所有支付服务在不同地区的可用性"
+    ],
+    "comparable_projects": [
+      "开源 SaaS starter",
+      "商业 Next.js boilerplate",
+      "低代码 SaaS 平台"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "partial",
+    "pricing_model": [
+      "功能受限的免费开源版",
+      "一次性付费的私有源码版"
+    ],
+    "technology_facts": [
+      {
+        "name": "Next.js",
+        "category": "framework",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "React",
+        "category": "frontend_library",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "Better Auth",
+        "category": "authentication",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "Drizzle ORM",
+        "category": "orm",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "PostgreSQL",
+        "category": "database",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "Redis",
+        "category": "cache",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "Stripe",
+        "category": "payment",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "Vercel AI SDK",
+        "category": "ai_sdk",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "OpenRouter",
+        "category": "ai_provider",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "Replicate",
+        "category": "ai_provider",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "Cloudflare R2",
+        "category": "object_storage",
+        "evidence_ids": [
+          "ev-nexty-docs"
+        ]
+      },
+      {
+        "name": "Vercel, Cloudflare Workers, Dokploy and Coolify",
+        "category": "deployment",
+        "evidence_ids": [
+          "ev-nexty-homepage"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [
+      "ai_tools"
+    ],
+    "primary_jtbd": "build_software",
+    "capability_tags": [
+      "automation",
+      "deployment",
+      "publishing"
+    ],
+    "user_tags": [
+      "developers",
+      "small_teams"
+    ],
+    "technology_tags": [
+      "nextjs",
+      "react",
+      "postgresql",
+      "redis"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-nexty-positioning",
+      "kind": "source_fact",
+      "statement": "NEXTY.DEV 将自身定位为用于内容站、工具站和 AI 付费网站的 Next.js SaaS 全栈模板。",
+      "evidence_ids": [
+        "ev-nexty-docs",
+        "ev-nexty-homepage"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-nexty-payments",
+      "kind": "source_fact",
+      "statement": "公开文档明确列出认证、Postgres 数据层、一次性付款、订阅和积分系统等能力。",
+      "evidence_ids": [
+        "ev-nexty-upstream",
+        "ev-nexty-docs"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-nexty-ai",
+      "kind": "source_fact",
+      "statement": "官方文档说明模板通过 Vercel AI SDK、OpenRouter 和 Replicate 提供 AI 调用示例。",
+      "evidence_ids": [
+        "ev-nexty-docs"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-nexty-business-model",
+      "kind": "source_fact",
+      "statement": "官方文档说明模板采用一次付费、永久更新并通过私有源码仓库交付的模式。",
+      "evidence_ids": [
+        "ev-nexty-docs"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-nexty-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "NEXTY.DEV 的主要产品价值在于把跨服务集成组织为可复用业务流程，而不只是提供页面组件。",
+      "evidence_ids": [
+        "ev-nexty-upstream",
+        "ev-nexty-docs"
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.95,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "付费私有源码的完整实现质量",
+      "实际升级兼容成本",
+      "各支付服务的地区可用性",
+      "营销效果与商业结果"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

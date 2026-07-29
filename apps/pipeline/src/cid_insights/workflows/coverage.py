@@ -4,7 +4,8 @@ import json
 from datetime import datetime, timezone
 from math import ceil
 from pathlib import Path
-from typing import Literal
+from statistics import median
+from typing import Annotated, Literal
 
 from pydantic import Field, ValidationError
 
@@ -17,8 +18,14 @@ from cid_insights.quality import load_quality_policy
 from cid_insights.source_records import representative_source_records
 
 
+class CoverageCapacityScenario(ContractModel):
+    target_days: int = Field(gt=0)
+    required_daily_research_budget: int = Field(ge=0)
+    estimated_research_minutes_per_day: float | None = Field(default=None, ge=0)
+
+
 class AnalysisCoverageStatus(ContractModel):
-    schema_version: Literal["1.2"] = "1.2"
+    schema_version: Literal["1.3"] = "1.3"
     generated_at: datetime
     source_snapshot_id: str
     source_revision: str
@@ -36,14 +43,50 @@ class AnalysisCoverageStatus(ContractModel):
     remaining_project_count: int = Field(ge=0)
     research_budget_per_cycle: int = Field(gt=0)
     minimum_full_budget_cycle_count: int = Field(ge=0)
+    duration_sample_count: int = Field(ge=0)
+    median_analysis_duration_seconds: float | None = Field(default=None, ge=0)
+    estimated_minutes_per_configured_cycle: float | None = Field(default=None, ge=0)
+    estimated_total_research_hours_remaining: float | None = Field(default=None, ge=0)
+    capacity_scenarios: list[CoverageCapacityScenario]
+    capacity_limitations: list[str] = Field(min_length=1)
     analysis_coverage: float = Field(ge=0, le=1)
     coverage_complete: bool
 
 
-def load_research_budget(schedule_path: Path) -> int:
+class ResearchCapacitySettings(ContractModel):
+    research_budget_per_cycle: int = Field(gt=0, strict=True)
+    coverage_planning_horizons_days: list[Annotated[int, Field(gt=0, strict=True)]] = Field(
+        min_length=1
+    )
+
+
+def load_research_capacity_settings(schedule_path: Path) -> ResearchCapacitySettings:
     try:
         schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
-        research_budget = schedule["research_budget_per_cycle"]
+        settings = ResearchCapacitySettings.model_validate(
+            {
+                "research_budget_per_cycle": schedule["research_budget_per_cycle"],
+                "coverage_planning_horizons_days": schedule["coverage_planning_horizons_days"],
+            }
+        )
+    except (KeyError, TypeError) as error:
+        raise ValueError(
+            f"daily schedule is missing research capacity settings: {schedule_path}"
+        ) from error
+    if len(settings.coverage_planning_horizons_days) != len(
+        set(settings.coverage_planning_horizons_days)
+    ):
+        raise ValueError("coverage_planning_horizons_days must not contain duplicates")
+    if settings.coverage_planning_horizons_days != sorted(settings.coverage_planning_horizons_days):
+        raise ValueError("coverage_planning_horizons_days must be sorted")
+    return settings
+
+
+def load_research_budget(schedule_path: Path) -> int:
+    try:
+        research_budget = json.loads(schedule_path.read_text(encoding="utf-8"))[
+            "research_budget_per_cycle"
+        ]
     except (KeyError, TypeError) as error:
         raise ValueError(
             f"daily schedule is missing research_budget_per_cycle: {schedule_path}"
@@ -61,6 +104,33 @@ def minimum_full_budget_cycles(*, remaining_project_count: int, research_budget:
     if research_budget <= 0:
         raise ValueError("research_budget must be greater than zero")
     return ceil(remaining_project_count / research_budget)
+
+
+def build_capacity_scenarios(
+    *,
+    remaining_project_count: int,
+    target_days: list[int],
+    median_duration_seconds: float | None,
+) -> list[CoverageCapacityScenario]:
+    if remaining_project_count < 0:
+        raise ValueError("remaining_project_count must not be negative")
+    return [
+        CoverageCapacityScenario(
+            target_days=horizon,
+            required_daily_research_budget=(
+                ceil(remaining_project_count / horizon) if remaining_project_count else 0
+            ),
+            estimated_research_minutes_per_day=(
+                round(
+                    ceil(remaining_project_count / horizon) * median_duration_seconds / 60,
+                    1,
+                )
+                if median_duration_seconds is not None
+                else None
+            ),
+        )
+        for horizon in target_days
+    ]
 
 
 def formal_analysis_project_ids(analysis_root: Path) -> set[str]:
@@ -155,8 +225,15 @@ def inspect_analysis_coverage(
     stale_project_ids = provenance_eligible_project_ids - eligible_project_ids
     queued_project_ids = (active_queued_project_ids(runs_root) & project_ids) - eligible_project_ids
     remaining_project_ids = project_ids - eligible_project_ids - queued_project_ids
-    research_budget = load_research_budget(schedule_path)
+    capacity_settings = load_research_capacity_settings(schedule_path)
+    research_budget = capacity_settings.research_budget_per_cycle
     remaining_project_count = len(queued_project_ids) + len(remaining_project_ids)
+    durations = [
+        max(0.0, (bundle.run.completed_at - bundle.run.started_at).total_seconds())
+        for project_id, bundle in eligible_analyses.items()
+        if project_id in eligible_project_ids
+    ]
+    median_duration_seconds = float(median(durations)) if durations else None
 
     return AnalysisCoverageStatus(
         generated_at=datetime.now(timezone.utc),
@@ -179,6 +256,35 @@ def inspect_analysis_coverage(
             remaining_project_count=remaining_project_count,
             research_budget=research_budget,
         ),
+        duration_sample_count=len(durations),
+        median_analysis_duration_seconds=median_duration_seconds,
+        estimated_minutes_per_configured_cycle=(
+            round(research_budget * median_duration_seconds / 60, 1)
+            if median_duration_seconds is not None
+            else None
+        ),
+        estimated_total_research_hours_remaining=(
+            round(remaining_project_count * median_duration_seconds / 3600, 1)
+            if median_duration_seconds is not None
+            else None
+        ),
+        capacity_scenarios=build_capacity_scenarios(
+            remaining_project_count=remaining_project_count,
+            target_days=capacity_settings.coverage_planning_horizons_days,
+            median_duration_seconds=median_duration_seconds,
+        ),
+        capacity_limitations=[
+            (
+                "耗时来自当前合格 Agent Run 的起止时间，包含研究与编辑过程，"
+                "不等同于模型推理时长或计费时长。"
+            ),
+            (
+                "情景假设每天执行一个完整研究循环、当前中位耗时可代表剩余项目，"
+                "且未计入未来新增、失败重试、人工复核、重分析、停机或并行执行。"
+            ),
+            ("情景只给出目标周期所需的最低日吞吐，不会自动修改日程额度，也不是完成日期承诺。"),
+            "宿主未报告 token 或费用时，程序不会根据墙钟耗时推算成本。",
+        ],
         analysis_coverage=(len(eligible_project_ids) / len(project_ids) if project_ids else 1),
         coverage_complete=project_ids <= eligible_project_ids,
     )

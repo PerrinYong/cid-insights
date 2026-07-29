@@ -20,6 +20,7 @@
               "type": "number"
             }
           ],
+          "ge": 0,
           "title": "Value"
         },
         "unit": {
@@ -66,6 +67,15 @@
       ],
       "title": "AnalysisHealthMetric",
       "type": "object"
+    },
+    "IssueSeverity": {
+      "enum": [
+        "info",
+        "warning",
+        "error"
+      ],
+      "title": "IssueSeverity",
+      "type": "string"
     },
     "LinkHealthEventSummary": {
       "additionalProperties": false,
@@ -129,6 +139,39 @@
       "title": "LinkHealthEventSummary",
       "type": "object"
     },
+    "ProjectLinkHealthSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "not_checked",
+            "reachable",
+            "restricted",
+            "pending_recheck",
+            "confirmed_unreachable",
+            "unsafe"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "title": "Checked At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "status",
+        "checked_at"
+      ],
+      "title": "ProjectLinkHealthSummary",
+      "type": "object"
+    },
     "ServingMeta": {
       "additionalProperties": false,
       "properties": {
@@ -136,6 +179,19 @@
           "format": "date-time",
           "title": "Generated At",
           "type": "string"
+        },
+        "source_snapshot_generated_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Snapshot Generated At"
         },
         "source_snapshot_id": {
           "title": "Source Snapshot Id",
@@ -188,13 +244,72 @@
       ],
       "title": "ServingMeta",
       "type": "object"
+    },
+    "UnstructuredSourceEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "issue_id": {
+          "title": "Issue Id",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "source_path": {
+          "title": "Source Path",
+          "type": "string"
+        },
+        "line_number": {
+          "minimum": 1,
+          "title": "Line Number",
+          "type": "integer"
+        },
+        "severity": {
+          "$ref": "#/$defs/IssueSeverity"
+        },
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "maxLength": 1000,
+          "title": "Message",
+          "type": "string"
+        },
+        "raw_markdown": {
+          "maxLength": 4000,
+          "title": "Raw Markdown",
+          "type": "string"
+        },
+        "raw_markdown_truncated": {
+          "default": false,
+          "title": "Raw Markdown Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "issue_id",
+        "source_id",
+        "source_path",
+        "line_number",
+        "severity",
+        "code",
+        "message",
+        "raw_markdown"
+      ],
+      "title": "UnstructuredSourceEntry",
+      "type": "object"
     }
   },
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "default": "1.1",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -220,12 +335,32 @@
       "title": "Metrics",
       "type": "array"
     },
+    "project_links": {
+      "items": {
+        "$ref": "#/$defs/ProjectLinkHealthSummary"
+      },
+      "title": "Project Links",
+      "type": "array"
+    },
     "recent_link_events": {
       "items": {
         "$ref": "#/$defs/LinkHealthEventSummary"
       },
       "title": "Recent Link Events",
       "type": "array"
+    },
+    "unstructured_source_entries": {
+      "items": {
+        "$ref": "#/$defs/UnstructuredSourceEntry"
+      },
+      "maxItems": 50,
+      "title": "Unstructured Source Entries",
+      "type": "array"
+    },
+    "unstructured_source_entries_truncated": {
+      "default": false,
+      "title": "Unstructured Source Entries Truncated",
+      "type": "boolean"
     },
     "limitations": {
       "items": {

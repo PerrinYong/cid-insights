@@ -3,6 +3,7 @@ import { labelDimensionValue } from '@/taxonomy/labels'
 
 export interface ServingMeta {
   generated_at: string
+  source_snapshot_generated_at?: string | null
   source_snapshot_id: string
   source_revision: string
   data_version: string
@@ -20,6 +21,18 @@ export interface CountMetric {
   numerator: number
   denominator?: number | null
   unit: 'count' | 'ratio' | 'days'
+}
+
+export interface PrimaryLinkHealth {
+  status:
+    | 'not_checked'
+    | 'reachable'
+    | 'restricted'
+    | 'pending_recheck'
+    | 'confirmed_unreachable'
+    | 'unsafe'
+  checked_at?: string | null
+  status_code?: number | null
 }
 
 export interface DistributionItem {
@@ -127,9 +140,15 @@ export interface AnalysisRunRecord {
   source_count: number
   claim_count: number
   evidence_count: number
+  snapshot_evidence_count?: number | null
   evidence_coverage: number
   model: string
   prompt_version: string
+  attempt_history_available?: boolean
+  attempt_count?: number
+  failed_attempt_count?: number
+  interrupted_attempt_count?: number
+  retry_authorization_count?: number
   total_tokens: number | null
   cost_usd: number | null
   usage_status: 'reported' | 'estimated' | 'partial' | 'unavailable'
@@ -142,7 +161,7 @@ export interface AnalysisRunRecord {
 }
 
 export interface AnalysisHealthPayload {
-  schema_version: '1.0'
+  schema_version: '1.0' | '1.1' | '1.2'
   meta: ServingMeta
   metrics: AnalysisHealthMetric[]
   distributions: Distribution[]
@@ -162,17 +181,35 @@ export interface LinkHealthEventSummary {
 }
 
 export interface DataHealthPayload {
-  schema_version: '1.0'
+  schema_version: '1.0' | '1.1'
   meta: ServingMeta
   link_health_snapshot_id?: string | null
   metrics: AnalysisHealthMetric[]
+  project_links: Array<{
+    project_id: string
+    status: PrimaryLinkHealth['status']
+    checked_at: string
+  }>
   recent_link_events: LinkHealthEventSummary[]
+  unstructured_source_entries?: Array<{
+    issue_id: string
+    source_id: string
+    source_path: string
+    line_number: number
+    severity: 'info' | 'warning' | 'error'
+    code: string
+    message: string
+    raw_markdown: string
+    raw_markdown_truncated?: boolean
+  }>
+  unstructured_source_entries_truncated?: boolean
   limitations: string[]
 }
 
 export interface ServingVersionSnapshot {
   data_version: string
   generated_at: string
+  source_snapshot_generated_at?: string | null
   source_revision: string
   taxonomy_version: string
   quality_policy_version: string
@@ -182,12 +219,13 @@ export interface ServingVersionSnapshot {
   claim_count: number
   evidence_count: number
   claim_evidence_coverage: number
+  evidence_snapshot_coverage?: number | null
   human_review_rate: number
   link_check_coverage: number
 }
 
 export interface VersionHistoryPayload {
-  schema_version: '1.0'
+  schema_version: '1.0' | '1.1'
   current_data_version: string
   versions: ServingVersionSnapshot[]
   limitations: string[]
@@ -293,6 +331,7 @@ export interface ProjectDetailPayload {
     developer_name: string
     primary_url: string
     status: ServingProject['status']
+    primary_link_health: PrimaryLinkHealth
     first_collected_on?: string | null
     last_collected_on?: string | null
     source_boards: string[]
@@ -426,6 +465,17 @@ let analysisHealthPromise: Promise<AnalysisHealthPayload> | undefined
 let dataHealthPromise: Promise<DataHealthPayload> | undefined
 let versionHistoryPromise: Promise<VersionHistoryPayload> | undefined
 
+function cacheUntilRejected<T>(
+  cachedRequest: Promise<T> | undefined,
+  createRequest: () => Promise<T>,
+  clearRequest: () => void,
+): Promise<T> {
+  if (cachedRequest) return cachedRequest
+  const request = createRequest()
+  void request.catch(clearRequest)
+  return request
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url)
   if (!response.ok) {
@@ -435,7 +485,13 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 async function loadCurrentVersion(): Promise<CurrentServingVersion> {
-  currentVersionPromise ??= fetchJson<CurrentServingVersion>(`${dataRoot}/current.json`)
+  currentVersionPromise = cacheUntilRejected(
+    currentVersionPromise,
+    () => fetchJson<CurrentServingVersion>(`${dataRoot}/current.json`),
+    () => {
+      currentVersionPromise = undefined
+    },
+  )
   return currentVersionPromise
 }
 
@@ -445,50 +501,85 @@ async function versionedDataUrl(relativePath: string): Promise<string> {
 }
 
 export async function loadOverview(): Promise<OverviewPayload> {
-  overviewPromise ??= versionedDataUrl('overview.json').then((url) =>
-    fetchJson<OverviewPayload>(url),
+  overviewPromise = cacheUntilRejected(
+    overviewPromise,
+    () => versionedDataUrl('overview.json').then((url) => fetchJson<OverviewPayload>(url)),
+    () => {
+      overviewPromise = undefined
+    },
   )
   return overviewPromise
 }
 
 export async function loadProjects(): Promise<ProjectIndexPayload> {
-  projectsPromise ??= versionedDataUrl('projects.json').then((url) =>
-    fetchJson<ProjectIndexPayload>(url),
+  projectsPromise = cacheUntilRejected(
+    projectsPromise,
+    () => versionedDataUrl('projects.json').then((url) => fetchJson<ProjectIndexPayload>(url)),
+    () => {
+      projectsPromise = undefined
+    },
   )
   return projectsPromise
 }
 
 export async function loadAnalytics(): Promise<AnalyticsPayload> {
-  analyticsPromise ??= versionedDataUrl('analytics.json').then((url) =>
-    fetchJson<AnalyticsPayload>(url),
+  analyticsPromise = cacheUntilRejected(
+    analyticsPromise,
+    () => versionedDataUrl('analytics.json').then((url) => fetchJson<AnalyticsPayload>(url)),
+    () => {
+      analyticsPromise = undefined
+    },
   )
   return analyticsPromise
 }
 
 export async function loadReports(): Promise<ReportsPayload> {
-  reportsPromise ??= versionedDataUrl('reports.json').then((url) =>
-    fetchJson<ReportsPayload>(url),
+  reportsPromise = cacheUntilRejected(
+    reportsPromise,
+    () => versionedDataUrl('reports.json').then((url) => fetchJson<ReportsPayload>(url)),
+    () => {
+      reportsPromise = undefined
+    },
   )
   return reportsPromise
 }
 
 export async function loadAnalysisHealth(): Promise<AnalysisHealthPayload> {
-  analysisHealthPromise ??= versionedDataUrl('analysis-health.json').then((url) =>
-    fetchJson<AnalysisHealthPayload>(url),
+  analysisHealthPromise = cacheUntilRejected(
+    analysisHealthPromise,
+    () =>
+      versionedDataUrl('analysis-health.json').then((url) =>
+        fetchJson<AnalysisHealthPayload>(url),
+      ),
+    () => {
+      analysisHealthPromise = undefined
+    },
   )
   return analysisHealthPromise
 }
 
 export async function loadDataHealth(): Promise<DataHealthPayload> {
-  dataHealthPromise ??= versionedDataUrl('data-health.json').then((url) =>
-    fetchJson<DataHealthPayload>(url),
+  dataHealthPromise = cacheUntilRejected(
+    dataHealthPromise,
+    () =>
+      versionedDataUrl('data-health.json').then((url) => fetchJson<DataHealthPayload>(url)),
+    () => {
+      dataHealthPromise = undefined
+    },
   )
   return dataHealthPromise
 }
 
 export async function loadVersionHistory(): Promise<VersionHistoryPayload> {
-  versionHistoryPromise ??= versionedDataUrl('version-history.json').then((url) =>
-    fetchJson<VersionHistoryPayload>(url),
+  versionHistoryPromise = cacheUntilRejected(
+    versionHistoryPromise,
+    () =>
+      versionedDataUrl('version-history.json').then((url) =>
+        fetchJson<VersionHistoryPayload>(url),
+      ),
+    () => {
+      versionHistoryPromise = undefined
+    },
   )
   return versionHistoryPromise
 }

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Inspect", "Prepare", "Backfill", "Finalize", "Verify", "Preview")]
+    [ValidateSet("Preflight", "Inspect", "Review", "Prepare", "Backfill", "Finalize", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$RunId = (Get-Date -Format "yyyy-MM-dd"),
@@ -57,15 +57,86 @@ function Read-AnalysisCoverage {
     return $coverageJson | ConvertFrom-Json
 }
 
+function Assert-GeneratedContractsCurrent {
+    $temporaryContractsRoot = Join-Path (
+        [System.IO.Path]::GetTempPath()
+    ) ("cid-insights-contracts-" + [System.Guid]::NewGuid().ToString("N"))
+    $resolvedTemporaryRoot = [System.IO.Path]::GetFullPath($temporaryContractsRoot)
+    $resolvedSystemTempRoot = [System.IO.Path]::GetFullPath(
+        [System.IO.Path]::GetTempPath()
+    )
+    if (
+        -not $resolvedTemporaryRoot.StartsWith(
+            $resolvedSystemTempRoot,
+            [System.StringComparison]::OrdinalIgnoreCase
+        ) -or
+        -not ([System.IO.Path]::GetFileName($resolvedTemporaryRoot)).StartsWith(
+            "cid-insights-contracts-",
+            [System.StringComparison]::Ordinal
+        )
+    ) {
+        throw "Refusing to use an unexpected temporary contracts directory: $resolvedTemporaryRoot"
+    }
+
+    New-Item -ItemType Directory -Path $resolvedTemporaryRoot | Out-Null
+    try {
+        Invoke-Checked "uv" @(
+            "run", "python", "-m", "cid_insights",
+            "export-schemas", "--output", $resolvedTemporaryRoot
+        )
+
+        $committedContractsRoot = Join-Path $repositoryRoot "packages\contracts\schema"
+        $generatedFiles = Get-ChildItem -LiteralPath $resolvedTemporaryRoot -File
+        $committedFiles = Get-ChildItem -LiteralPath $committedContractsRoot -File
+        if ($generatedFiles.Count -ne $committedFiles.Count) {
+            throw "Generated contract count differs from packages/contracts/schema. Regenerate and review the public schemas."
+        }
+
+        foreach ($generatedFile in $generatedFiles) {
+            $committedPath = Join-Path $committedContractsRoot $generatedFile.Name
+            if (-not (Test-Path -LiteralPath $committedPath -PathType Leaf)) {
+                throw "Generated contract is missing from packages/contracts/schema: $($generatedFile.Name)"
+            }
+            $generatedHash = (Get-FileHash -LiteralPath $generatedFile.FullName -Algorithm SHA256).Hash
+            $committedHash = (Get-FileHash -LiteralPath $committedPath -Algorithm SHA256).Hash
+            if ($generatedHash -ne $committedHash) {
+                throw "Generated contract is stale: packages/contracts/schema/$($generatedFile.Name)"
+            }
+        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $resolvedTemporaryRoot -PathType Container) {
+            [System.IO.Directory]::Delete($resolvedTemporaryRoot, $true)
+        }
+    }
+}
+
 try {
     Set-Location $repositoryRoot
 
     switch ($Phase) {
+        "Preflight" {
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "inspect-production-readiness"
+            )
+        }
+
         "Inspect" {
             Invoke-Checked "uv" @(
                 "run", "python", "-m", "cid_insights",
                 "inspect-runs", "--active-only"
             )
+        }
+
+        "Review" {
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "render-review-workspace",
+                "--runs-root", "data/runs",
+                "--output", "data/owner/review-workspace.html"
+            )
+            Write-Host "Open data/owner/review-workspace.html in a browser. The file is local-only and ignored by Git."
         }
 
         "Prepare" {
@@ -153,6 +224,28 @@ try {
                 throw "Run directory does not exist: $runDirectory"
             }
 
+            $initialInspection = Read-RunInspection
+            $initialRun = $initialInspection.runs |
+                Where-Object { $_.run_id -eq $RunId } |
+                Select-Object -First 1
+            if ($null -ne $initialRun) {
+                switch ($initialRun.recommended_action) {
+                    "wait" {
+                        Write-Host "Run $RunId has an active research attempt. Finalize did not process files while the Agent may still be writing."
+                        break
+                    }
+                    "review" {
+                        throw "Run $RunId requires human review. Inspect data/runs/$RunId/review-queue before processing or publishing."
+                    }
+                    "repair" {
+                        throw "Run $RunId requires operator repair. Run the Inspect phase before processing or publishing."
+                    }
+                }
+                if ($initialRun.recommended_action -eq "wait") {
+                    break
+                }
+            }
+
             Invoke-Checked "uv" @(
                 "run", "python", "-m", "cid_insights",
                 "process-run", "--run-directory", $runDirectory
@@ -167,10 +260,18 @@ try {
             else {
                 switch ($run.recommended_action) {
                     "publish" {
-                        Invoke-Checked "uv" @(
-                            "run", "python", "-m", "cid_insights",
-                            "publish-run", "--run-directory", $runDirectory
-                        )
+                        if ($run.run_kind -in @("manual_review", "backfill")) {
+                            Invoke-Checked "uv" @(
+                                "run", "python", "-m", "cid_insights",
+                                "publish-approved", "--run-directory", $runDirectory
+                            )
+                        }
+                        else {
+                            Invoke-Checked "uv" @(
+                                "run", "python", "-m", "cid_insights",
+                                "publish-run", "--run-directory", $runDirectory
+                            )
+                        }
                         $summaryReady = $true
                     }
                     "research" {
@@ -185,6 +286,9 @@ try {
                             $summaryReady = $true
                         }
                         Write-Host "Run $RunId still has pending research jobs. The next local ChatGPT task should continue this run."
+                    }
+                    "wait" {
+                        Write-Host "Run $RunId has an active research attempt. Finalize stopped without publishing."
                     }
                     "review" {
                         throw "Run $RunId requires human review. Inspect data/runs/$RunId/review-queue before publishing."
@@ -207,10 +311,14 @@ try {
                     "run", "python", "-m", "cid_insights",
                     "render-owner-status"
                 )
+                Invoke-Checked "npm" @(
+                    "--prefix", "apps/web", "run", "capture:previews"
+                )
             }
         }
 
         "Verify" {
+            Assert-GeneratedContractsCurrent
             Invoke-Checked "uv" @(
                 "run", "python", "-m", "cid_insights",
                 "render-readme-summary", "--check"
@@ -219,10 +327,15 @@ try {
                 "run", "python", "-m", "cid_insights",
                 "render-owner-status", "--check"
             )
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "check-semantic-regression"
+            )
             Invoke-Checked "uv" @("run", "ruff", "check", "apps/pipeline/src", "apps/pipeline/tests")
             Invoke-Checked "uv" @("run", "ruff", "format", "--check", "apps/pipeline/src", "apps/pipeline/tests")
             Invoke-Checked "uv" @("run", "pytest", "-q")
             Invoke-Checked "npm" @("--prefix", "apps/web", "test")
+            Invoke-Checked "npm" @("--prefix", "apps/web", "run", "test:previews")
             Invoke-Checked "npm" @("--prefix", "apps/web", "run", "typecheck")
             Invoke-Checked "npm" @("--prefix", "apps/web", "run", "build")
             Invoke-Checked "npm" @("--prefix", "apps/web", "run", "test:e2e")

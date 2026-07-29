@@ -110,6 +110,12 @@
           "title": "Confirmed Unreachable Count",
           "type": "integer"
         },
+        "provisional_unreachable_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Provisional Unreachable Count",
+          "type": "integer"
+        },
         "unsafe_url_count": {
           "minimum": 0,
           "title": "Unsafe Url Count",
@@ -175,6 +181,18 @@
           "format": "date-time",
           "title": "Checked At",
           "type": "string"
+        },
+        "probe_policy_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Probe Policy Version"
         },
         "status_code": {
           "anyOf": [

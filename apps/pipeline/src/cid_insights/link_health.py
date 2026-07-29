@@ -162,7 +162,7 @@ def _probe_project_url_once(url: str, policy: LinkHealthPolicy) -> LinkProbeResu
         try:
             response = opener.open(request, timeout=policy.timeout_seconds)
         except HTTPError as error:
-            if error.code != 405:
+            if error.code not in policy.head_fallback_status_codes:
                 raise
             request = Request(
                 request_url,
@@ -258,15 +258,33 @@ def _selected_project_ids(
         if previous is not None and previous.url != source_record.canonical_project_url:
             previous = None
         if previous is None:
-            candidates.append((1, datetime.min.replace(tzinfo=timezone.utc), project_id))
+            candidates.append((0, datetime.min.replace(tzinfo=timezone.utc), project_id))
+        elif (
+            previous.status == "unreachable"
+            and not previous.confirmed_unreachable
+            and previous.probe_policy_version != policy.version
+        ):
+            candidates.append((1, previous.checked_at, project_id))
         elif _is_due(previous, now=now, policy=policy):
-            priority = 0 if previous.status == "unreachable" else 2
+            priority = 1 if previous.status == "unreachable" else 2
             candidates.append((priority, previous.checked_at, project_id))
     candidates.sort()
     return [
         project_id
         for _priority, _checked_at, project_id in candidates[: policy.maximum_checks_per_run]
     ]
+
+
+def _failure_baseline(
+    previous: ProjectLinkHealth | None,
+    *,
+    policy: LinkHealthPolicy,
+) -> ProjectLinkHealth | None:
+    if previous is None:
+        return None
+    if previous.probe_policy_version == policy.version or previous.confirmed_unreachable:
+        return previous
+    return None
 
 
 def _updated_record(
@@ -278,8 +296,9 @@ def _updated_record(
     policy: LinkHealthPolicy,
     allow_confirmation: bool,
 ) -> ProjectLinkHealth:
+    comparable_previous = _failure_baseline(previous, policy=policy)
     consecutive_failures = (
-        (previous.consecutive_failures if previous else 0) + 1
+        (comparable_previous.consecutive_failures if comparable_previous else 0) + 1
         if probe.status == "unreachable"
         else 0
     )
@@ -288,6 +307,7 @@ def _updated_record(
         url=source_record.canonical_project_url,
         status=probe.status,
         checked_at=checked_at,
+        probe_policy_version=policy.version,
         status_code=probe.status_code,
         final_url=probe.final_url,
         response_time_ms=probe.response_time_ms,
@@ -297,7 +317,10 @@ def _updated_record(
         confirmed_unreachable=(
             probe.status == "unreachable"
             and consecutive_failures >= policy.confirmation_failures
-            and (bool(previous and previous.confirmed_unreachable) or allow_confirmation)
+            and (
+                bool(comparable_previous and comparable_previous.confirmed_unreachable)
+                or allow_confirmation
+            )
         ),
     )
 
@@ -387,11 +410,12 @@ def build_link_health_snapshot(
     for project_id in selected_project_ids:
         previous_record = previous_records.get(project_id)
         probe_result = probe_results[project_id]
+        comparable_previous = _failure_baseline(previous_record, policy=policy)
         would_confirm = (
             probe_result.status == "unreachable"
-            and (previous_record.consecutive_failures if previous_record else 0) + 1
+            and (comparable_previous.consecutive_failures if comparable_previous else 0) + 1
             >= policy.confirmation_failures
-            and not (previous_record and previous_record.confirmed_unreachable)
+            and not (comparable_previous and comparable_previous.confirmed_unreachable)
         )
         allow_confirmation = not would_confirm or remaining_confirmation_slots > 0
         updated = _updated_record(
@@ -424,6 +448,10 @@ def build_link_health_snapshot(
         reachable_project_count=reachable_count,
         failing_project_count=failing_count,
         confirmed_unreachable_count=sum(record.confirmed_unreachable for record in records),
+        provisional_unreachable_count=sum(
+            record.status == "unreachable" and not record.confirmed_unreachable
+            for record in records
+        ),
         unsafe_url_count=unsafe_count,
         check_coverage=(
             len(records) / len(current_source_records) if current_source_records else 1

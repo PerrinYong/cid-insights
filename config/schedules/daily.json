@@ -1,8 +1,18 @@
 {
-  "version": "1.2",
+  "version": "1.4",
   "timezone": "Asia/Shanghai",
   "automation_prompt": "automation/prompts/daily-production-cycle.md",
   "research_budget_per_cycle": 5,
+  "research_retry_policy": {
+    "max_attempts_per_job": 3,
+    "attempt_timeout_minutes": 120
+  },
+  "coverage_planning_horizons_days": [
+    30,
+    90,
+    180,
+    365
+  ],
   "local_automation": {
     "automation_id": "cid-insights",
     "execution_environment": "local",
