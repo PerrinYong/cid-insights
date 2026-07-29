@@ -74,6 +74,7 @@ interface PublishedMetric {
   label: string
   metric_id: string
   value: number
+  denominator?: number | null
 }
 
 interface PublishedDistribution {
@@ -610,6 +611,14 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     analysisHealth.metrics,
     'usage_telemetry_coverage',
   ).value
+  const unsuccessfulAttemptRate = requireMetric(
+    analysisHealth.metrics,
+    'unsuccessful_attempt_rate',
+  )
+  const retriedAnalysisRate = requireMetric(
+    analysisHealth.metrics,
+    'retried_analysis_rate',
+  )
   const humanReviewRate = requireMetric(
     analysisHealth.metrics,
     'human_review_rate',
@@ -617,7 +626,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   const correctionRate = requireMetric(
     analysisHealth.metrics,
     'review_correction_rate',
-  ).value
+  )
   const agentModels = analysisHealth.distributions.find(
     (distribution) => distribution.dimension === 'agent_model',
   )
@@ -662,11 +671,21 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   }
   const analyzedProjectDelta =
     targetVersion.analyzed_project_count - baselineVersion.analyzed_project_count
-  const formatPercent = (value: number) =>
-    new Intl.NumberFormat('zh-CN', {
+  const formatPercent = (value: number) => {
+    const formatted = new Intl.NumberFormat('zh-CN', {
       style: 'percent',
       maximumFractionDigits: 1,
     }).format(value)
+    if (value > 0 && formatted === '0%') return '<0.1%'
+    if (value < 1 && formatted === '100%') {
+      const precise = new Intl.NumberFormat('zh-CN', {
+        style: 'percent',
+        maximumFractionDigits: 2,
+      }).format(value)
+      return precise === '100%' ? '<100%' : precise
+    }
+    return formatted
+  }
   const formatMinutes = (seconds: number) =>
     `${new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(seconds / 60)} 分钟`
 
@@ -700,12 +719,27 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   ).toContainText(
     formatPercent(usageCoverage),
   )
+  for (const metric of [unsuccessfulAttemptRate, retriedAnalysisRate]) {
+    const metricCard = analysisHealthSection
+      .getByText(metric.label, { exact: true })
+      .locator('..')
+    await expect(metricCard).toContainText(
+      metric.denominator === 0 ? '无可用样本' : formatPercent(metric.value),
+    )
+    if (metric.denominator === 0) {
+      await expect(metricCard).toContainText('尚无符合口径的记录')
+    }
+  }
   await expect(
     analysisHealthSection.getByText('人工复核率', { exact: true }).locator('..'),
   ).toContainText(formatPercent(humanReviewRate))
   await expect(
     analysisHealthSection.getByText('复核修正率', { exact: true }).locator('..'),
-  ).toContainText(formatPercent(correctionRate))
+  ).toContainText(
+    correctionRate.denominator === 0
+      ? '无可用样本'
+      : formatPercent(correctionRate.value),
+  )
   await expect(
     analysisHealthSection.getByRole('link', { name: recentRun.project_name }),
   ).toBeVisible()
@@ -727,6 +761,11 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(dataHealthSection.getByText('来源解析覆盖率').locator('..')).toContainText(
     formatPercent(sourceParseCoverage),
   )
+  if (sourceParseCoverage < 1) {
+    await expect(
+      dataHealthSection.getByText('来源解析覆盖率').locator('..'),
+    ).not.toContainText('100%')
+  }
   await expect(
     dataHealthSection.getByText('身份候选复核覆盖率').locator('..'),
   ).toContainText(formatPercent(identityReviewCoverage))

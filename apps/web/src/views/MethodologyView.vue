@@ -46,10 +46,21 @@ onMounted(async () => {
 
 function formatMetric(metric: AnalysisHealthMetric): string {
   if (metric.unit === 'ratio') {
-    return new Intl.NumberFormat('zh-CN', {
+    if (metric.denominator === 0) return '无可用样本'
+    const formatter = new Intl.NumberFormat('zh-CN', {
       style: 'percent',
       maximumFractionDigits: 1,
-    }).format(metric.value)
+    })
+    const formatted = formatter.format(metric.value)
+    if (metric.value > 0 && formatted === '0%') return '<0.1%'
+    if (metric.value < 1 && formatted === '100%') {
+      const precise = new Intl.NumberFormat('zh-CN', {
+        style: 'percent',
+        maximumFractionDigits: 2,
+      }).format(metric.value)
+      return precise === '100%' ? '<100%' : precise
+    }
+    return formatted
   }
   if (metric.unit === 'seconds') {
     return metric.value >= 60
@@ -62,6 +73,9 @@ function formatMetric(metric: AnalysisHealthMetric): string {
 }
 
 function metricContext(metric: AnalysisHealthMetric): string {
+  if (metric.unit === 'ratio' && metric.denominator === 0) {
+    return '尚无符合口径的记录'
+  }
   if (metric.denominator != null && metric.numerator != null) {
     return `${metric.numerator} / ${metric.denominator}`
   }

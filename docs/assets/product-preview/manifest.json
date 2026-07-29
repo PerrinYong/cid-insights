@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-5f8a5f4e143a225860df",
+  "data_version": "data-29a8fc0d6f848eb6bbf0",
   "source_revision": "d642cee1e40d5573ada07f4d6b3cf0e0a10049a6",
-  "data_generated_at": "2026-07-29T09:56:21.851252Z",
+  "data_generated_at": "2026-07-29T10:38:48.761995Z",
   "viewport": {
     "width": 1440,
     "height": 900,
@@ -17,8 +17,8 @@
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 147031,
-      "sha256": "111464f1daf89581a840675f2b835bb8e49335422ba3fced1a4d44eb29d5dfe7"
+      "byte_count": 147205,
+      "sha256": "0855afa435e44e641be98379b2dce068b99fab022788a1b2829963952692d58c"
     },
     {
       "file_name": "projects.png",
