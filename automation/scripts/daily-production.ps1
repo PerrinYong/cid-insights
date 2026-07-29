@@ -57,6 +57,60 @@ function Read-AnalysisCoverage {
     return $coverageJson | ConvertFrom-Json
 }
 
+function Assert-GeneratedContractsCurrent {
+    $temporaryContractsRoot = Join-Path (
+        [System.IO.Path]::GetTempPath()
+    ) ("cid-insights-contracts-" + [System.Guid]::NewGuid().ToString("N"))
+    $resolvedTemporaryRoot = [System.IO.Path]::GetFullPath($temporaryContractsRoot)
+    $resolvedSystemTempRoot = [System.IO.Path]::GetFullPath(
+        [System.IO.Path]::GetTempPath()
+    )
+    if (
+        -not $resolvedTemporaryRoot.StartsWith(
+            $resolvedSystemTempRoot,
+            [System.StringComparison]::OrdinalIgnoreCase
+        ) -or
+        -not ([System.IO.Path]::GetFileName($resolvedTemporaryRoot)).StartsWith(
+            "cid-insights-contracts-",
+            [System.StringComparison]::Ordinal
+        )
+    ) {
+        throw "Refusing to use an unexpected temporary contracts directory: $resolvedTemporaryRoot"
+    }
+
+    New-Item -ItemType Directory -Path $resolvedTemporaryRoot | Out-Null
+    try {
+        Invoke-Checked "uv" @(
+            "run", "python", "-m", "cid_insights",
+            "export-schemas", "--output", $resolvedTemporaryRoot
+        )
+
+        $committedContractsRoot = Join-Path $repositoryRoot "packages\contracts\schema"
+        $generatedFiles = Get-ChildItem -LiteralPath $resolvedTemporaryRoot -File
+        $committedFiles = Get-ChildItem -LiteralPath $committedContractsRoot -File
+        if ($generatedFiles.Count -ne $committedFiles.Count) {
+            throw "Generated contract count differs from packages/contracts/schema. Regenerate and review the public schemas."
+        }
+
+        foreach ($generatedFile in $generatedFiles) {
+            $committedPath = Join-Path $committedContractsRoot $generatedFile.Name
+            if (-not (Test-Path -LiteralPath $committedPath -PathType Leaf)) {
+                throw "Generated contract is missing from packages/contracts/schema: $($generatedFile.Name)"
+            }
+            $generatedHash = (Get-FileHash -LiteralPath $generatedFile.FullName -Algorithm SHA256).Hash
+            $committedHash = (Get-FileHash -LiteralPath $committedPath -Algorithm SHA256).Hash
+            if ($generatedHash -ne $committedHash) {
+                throw "Generated contract is stale: packages/contracts/schema/$($generatedFile.Name)"
+            }
+        }
+    }
+    finally {
+        if (Test-Path -LiteralPath $resolvedTemporaryRoot -PathType Container) {
+            [System.IO.Directory]::Delete($resolvedTemporaryRoot, $true)
+        }
+    }
+}
+
 try {
     Set-Location $repositoryRoot
 
@@ -256,6 +310,7 @@ try {
         }
 
         "Verify" {
+            Assert-GeneratedContractsCurrent
             Invoke-Checked "uv" @(
                 "run", "python", "-m", "cid_insights",
                 "render-readme-summary", "--check"

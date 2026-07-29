@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+from urllib.error import HTTPError
 
 import cid_insights.link_health as link_health
 import pytest
@@ -55,6 +56,16 @@ def _snapshot() -> ParsedSourceSnapshot:
             _record("project-aaaaaaaa", "https://a.example/", 10),
             _record("project-bbbbbbbb", "https://b.example/", 20),
         ],
+    )
+
+
+def _single_project_snapshot() -> ParsedSourceSnapshot:
+    snapshot = _snapshot()
+    return snapshot.model_copy(
+        update={
+            "detected_project_entry_count": 1,
+            "records": snapshot.records[:1],
+        }
     )
 
 
@@ -136,7 +147,7 @@ def _reconciled_link_health_snapshot() -> LinkHealthSnapshot:
 
 
 def test_link_failure_requires_two_runs_and_recovery_creates_an_event() -> None:
-    parsed_snapshot = _snapshot()
+    parsed_snapshot = _single_project_snapshot()
     now = datetime(2026, 7, 29, tzinfo=timezone.utc)
 
     def unreachable_probe(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
@@ -156,7 +167,7 @@ def test_link_failure_requires_two_runs_and_recovery_creates_an_event() -> None:
     )
 
     assert first.summary.checked_this_run_count == 1
-    assert first.summary.check_coverage == 0.5
+    assert first.summary.check_coverage == 1
     assert first.summary.provisional_unreachable_count == 1
     assert first.records[0].consecutive_failures == 1
     assert not first.records[0].confirmed_unreachable
@@ -257,6 +268,151 @@ def test_new_confirmations_are_bounded_per_run() -> None:
     assert sum(record.confirmed_unreachable for record in second.records) == 1
     assert second.summary.provisional_unreachable_count == 1
     assert [event.kind for event in second.events] == ["confirmed_unreachable"]
+
+
+def test_provisional_failures_are_rechecked_and_reset_after_policy_change() -> None:
+    parsed_snapshot = _single_project_snapshot()
+    now = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    def unreachable_probe(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
+        return LinkProbeResult(
+            status="unreachable",
+            status_code=404,
+            response_time_ms=1,
+            error_kind="http_error",
+        )
+
+    first = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=None,
+        policy=_policy(version="old"),
+        probe=unreachable_probe,
+        now=now,
+    )
+    migrated = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=first,
+        policy=_policy(version="new"),
+        probe=unreachable_probe,
+        now=now + timedelta(minutes=1),
+    )
+
+    assert migrated.summary.checked_this_run_count == 1
+    assert migrated.records[0].probe_policy_version == "new"
+    assert migrated.records[0].consecutive_failures == 1
+    assert not migrated.records[0].confirmed_unreachable
+    assert migrated.events == []
+
+
+def test_unchecked_projects_take_priority_over_policy_migration_rechecks() -> None:
+    parsed_snapshot = _snapshot()
+    now = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    first = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=None,
+        policy=_policy(version="old"),
+        probe=lambda _url, _policy: LinkProbeResult(
+            status="unreachable",
+            status_code=404,
+            response_time_ms=1,
+            error_kind="http_error",
+        ),
+        now=now,
+    )
+    migrated = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=first,
+        policy=_policy(version="new"),
+        probe=lambda _url, _policy: LinkProbeResult(
+            status="healthy",
+            status_code=200,
+            response_time_ms=1,
+        ),
+        now=now + timedelta(minutes=1),
+    )
+
+    records = {record.project_id: record for record in migrated.records}
+    assert records["project-aaaaaaaa"].probe_policy_version == "old"
+    assert records["project-aaaaaaaa"].status == "unreachable"
+    assert records["project-bbbbbbbb"].probe_policy_version == "new"
+    assert records["project-bbbbbbbb"].status == "healthy"
+
+
+def test_policy_change_does_not_preempt_unchecked_projects_to_recheck_healthy_links() -> None:
+    parsed_snapshot = _snapshot()
+    now = datetime(2026, 7, 29, tzinfo=timezone.utc)
+    calls = 0
+
+    def healthy_probe(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
+        nonlocal calls
+        calls += 1
+        return LinkProbeResult(
+            status="healthy",
+            status_code=200,
+            response_time_ms=1,
+        )
+
+    first = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=None,
+        policy=_policy(version="old"),
+        probe=healthy_probe,
+        now=now,
+    )
+    unchanged = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=first,
+        policy=_policy(version="new"),
+        probe=healthy_probe,
+        now=now + timedelta(minutes=1),
+    )
+
+    records = {record.project_id: record for record in unchanged.records}
+    assert calls == 2
+    assert unchanged.summary.checked_this_run_count == 1
+    assert records["project-aaaaaaaa"].probe_policy_version == "old"
+    assert records["project-bbbbbbbb"].probe_policy_version == "new"
+
+
+def test_confirmed_failures_remain_confirmed_when_the_probe_policy_changes() -> None:
+    parsed_snapshot = _single_project_snapshot()
+    now = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    def unreachable_probe(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
+        return LinkProbeResult(
+            status="unreachable",
+            status_code=410,
+            response_time_ms=1,
+            error_kind="http_error",
+        )
+
+    first = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=None,
+        policy=_policy(version="old"),
+        probe=unreachable_probe,
+        now=now,
+    )
+    confirmed = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=first,
+        policy=_policy(version="old"),
+        probe=unreachable_probe,
+        now=now + timedelta(hours=2),
+    )
+    migrated = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=confirmed,
+        policy=_policy(version="new"),
+        probe=unreachable_probe,
+        now=now + timedelta(hours=4),
+    )
+
+    assert migrated.records[0].probe_policy_version == "new"
+    assert migrated.records[0].consecutive_failures == 3
+    assert migrated.records[0].confirmed_unreachable
+    assert migrated.events == []
 
 
 def test_legacy_summary_derives_the_provisional_failure_count() -> None:
@@ -398,6 +554,75 @@ def test_request_url_encodes_non_ascii_paths_without_double_encoding() -> None:
         "https://example.com/%E8%AE%A1%E5%88%92%E5%8D%95/"
         "%E5%B7%B2%E7%BC%96%E7%A0%81?q=%E4%B8%AD%E6%96%87"
     )
+
+
+@pytest.mark.parametrize("head_status_code", [400, 404, 405, 501])
+def test_probe_falls_back_to_bounded_get_when_head_is_not_supported(
+    monkeypatch,
+    head_status_code: int,
+) -> None:
+    requests = []
+
+    class StubResponse:
+        status = 200
+
+        def geturl(self) -> str:
+            return "https://example.com/"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args) -> None:
+            return None
+
+    class StubOpener:
+        def open(self, request, *, timeout):
+            assert timeout == 1
+            requests.append(request)
+            if request.get_method() == "HEAD":
+                raise HTTPError(
+                    request.full_url,
+                    head_status_code,
+                    "HEAD unsupported",
+                    hdrs=None,
+                    fp=None,
+                )
+            return StubResponse()
+
+    monkeypatch.setattr(link_health, "_validate_public_http_url", lambda _url: None)
+    monkeypatch.setattr(link_health, "build_opener", lambda *_handlers: StubOpener())
+
+    result = link_health._probe_project_url_once("https://example.com/", _policy())
+
+    assert result.status == "healthy"
+    assert result.status_code == 200
+    assert [request.get_method() for request in requests] == ["HEAD", "GET"]
+    assert requests[1].get_header("Range") == "bytes=0-0"
+
+
+def test_probe_does_not_fall_back_to_get_for_a_confirmed_gone_response(monkeypatch) -> None:
+    requests = []
+
+    class StubOpener:
+        def open(self, request, *, timeout):
+            assert timeout == 1
+            requests.append(request)
+            raise HTTPError(
+                request.full_url,
+                410,
+                "Gone",
+                hdrs=None,
+                fp=None,
+            )
+
+    monkeypatch.setattr(link_health, "_validate_public_http_url", lambda _url: None)
+    monkeypatch.setattr(link_health, "build_opener", lambda *_handlers: StubOpener())
+
+    result = link_health._probe_project_url_once("https://example.com/", _policy())
+
+    assert result.status == "unreachable"
+    assert result.status_code == 410
+    assert [request.get_method() for request in requests] == ["HEAD"]
 
 
 def test_probe_retries_only_transient_failures(monkeypatch) -> None:

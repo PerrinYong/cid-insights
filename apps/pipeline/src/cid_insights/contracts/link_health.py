@@ -24,6 +24,7 @@ class LinkHealthPolicy(ContractModel):
     maximum_new_confirmations_per_run: int = Field(default=5, ge=1, le=50)
     healthy_recheck_hours: int = Field(default=168, ge=1)
     confirmed_recheck_hours: int = Field(default=24, ge=1)
+    head_fallback_status_codes: list[int] = Field(default_factory=lambda: [400, 404, 405, 501])
     restricted_status_codes: list[int] = Field(default_factory=lambda: [401, 403, 405, 429])
     user_agent: str = Field(
         default="CID-Insights-Link-Health/1.0 (+https://github.com/PerrinYong/chinese-independent-developer-insights)",
@@ -52,6 +53,7 @@ class ProjectLinkHealth(ContractModel):
     url: str
     status: LinkHealthStatus
     checked_at: datetime
+    probe_policy_version: str | None = None
     status_code: int | None = Field(default=None, ge=100, le=599)
     final_url: str | None = None
     response_time_ms: int = Field(ge=0)

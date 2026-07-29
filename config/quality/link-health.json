@@ -1,5 +1,5 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "enabled": true,
   "maximum_checks_per_run": 100,
   "concurrency": 12,
@@ -10,6 +10,7 @@
   "maximum_new_confirmations_per_run": 5,
   "healthy_recheck_hours": 168,
   "confirmed_recheck_hours": 24,
+  "head_fallback_status_codes": [400, 404, 405, 501],
   "restricted_status_codes": [401, 403, 405, 429],
   "user_agent": "CID-Insights-Link-Health/1.0 (+https://github.com/PerrinYong/chinese-independent-developer-insights)"
 }

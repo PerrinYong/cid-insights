@@ -363,12 +363,12 @@ def test_prepare_run_distinguishes_new_link_confirmations_from_total(
         json.dumps(
             {
                 "version": "confirmation-test",
-                "maximum_checks_per_run": 1,
+                "maximum_checks_per_run": 10,
                 "concurrency": 1,
                 "timeout_seconds": 1,
                 "maximum_attempts_per_check": 1,
                 "confirmation_failures": 2,
-                "maximum_new_confirmations_per_run": 1,
+                "maximum_new_confirmations_per_run": 10,
                 "healthy_recheck_hours": 1,
                 "confirmed_recheck_hours": 1,
             }
@@ -413,15 +413,17 @@ def test_prepare_run_distinguishes_new_link_confirmations_from_total(
     first = prepare_with_link_health("first-failure")
     assert first.confirmed_unreachable_count == 0
     assert first.newly_confirmed_unreachable_count == 0
+    checked_project_count = first.link_check_count
+    assert checked_project_count > 1
     backdate_link_health_snapshot("first-failure")
 
     second = prepare_with_link_health("new-confirmation")
-    assert second.confirmed_unreachable_count == 1
-    assert second.newly_confirmed_unreachable_count == 1
+    assert second.confirmed_unreachable_count == checked_project_count
+    assert second.newly_confirmed_unreachable_count == checked_project_count
     backdate_link_health_snapshot("new-confirmation")
 
     third = prepare_with_link_health("existing-confirmation")
-    assert third.confirmed_unreachable_count == 1
+    assert third.confirmed_unreachable_count == checked_project_count
     assert third.newly_confirmed_unreachable_count == 0
 
 

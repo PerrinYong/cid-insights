@@ -182,6 +182,18 @@
           "title": "Checked At",
           "type": "string"
         },
+        "probe_policy_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Probe Policy Version"
+        },
         "status_code": {
           "anyOf": [
             {

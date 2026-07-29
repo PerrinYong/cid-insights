@@ -20,15 +20,18 @@
               "type": "number"
             }
           ],
+          "ge": 0,
           "title": "Value"
         },
         "numerator": {
+          "minimum": 0,
           "title": "Numerator",
           "type": "integer"
         },
         "denominator": {
           "anyOf": [
             {
+              "minimum": 0,
               "type": "integer"
             },
             {
