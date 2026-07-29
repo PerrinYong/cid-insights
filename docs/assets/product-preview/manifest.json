@@ -1,34 +1,34 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-51749452be0d0294ba67",
+  "data_version": "data-61410da21988d7911423",
   "source_revision": "a1960bb68f3db20d8111bfee4ad7ac44d4434eef",
-  "data_generated_at": "2026-07-29T15:30:18.243866Z",
+  "data_generated_at": "2026-07-29T15:49:27.978627Z",
   "viewport": {
     "width": 1440,
     "height": 900,
     "device_scale_factor": 1
   },
   "preview_project": {
-    "project_id": "project-01d6e97c65d268fbe690",
-    "project_name": "GPT Image 2",
+    "project_id": "project-01f05bf85251d65d9ca7",
+    "project_name": "Telegram AI助手",
     "analysis_agent": "codex",
     "analysis_model": "gpt-5.6-sol"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 144783,
-      "sha256": "f43560c4432293af0e95d83f46466248b342082555705128839153f8e32c468c"
+      "byte_count": 144295,
+      "sha256": "101a67379543950a1a23b9729178c14066ac239d6d7028744685557e1d303256"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 157683,
-      "sha256": "894a757d83e5275f3e79a53a0f4968d7efa84a86903f6dbc5f5cb1935a6a2c1e"
+      "byte_count": 157343,
+      "sha256": "6e56c49277bcf295619f3ac66d56c7cfd715aab8d68c475c5354f68366823252"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 128471,
-      "sha256": "aa6740b83233225dc9ec3d2fe59ff596934ac66b787165ef261b2c16a6202ca1"
+      "byte_count": 127596,
+      "sha256": "44fe445e4197fda2cb76f7040bc7b1f1a13882e5a2726396d5bf35e34eda820c"
     }
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-01e32208db0b797c2367",
+  "snapshots": [
+    {
+      "snapshot_id": "source-rhyme-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-2018-2020.md#L151",
+      "captured_at": "2026-07-29T15:36:20Z",
+      "content_path": "source-snapshots/source-rhyme-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "de5b7ead14f18d0cba53ea6eb3758471009491297b8075b99b86883b803f1300",
+      "byte_count": 241,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-rhyme-readme",
+      "source_url": "https://raw.githubusercontent.com/Jezemy/ChineseRhymePhraseSearch/master/README.md",
+      "captured_at": "2026-07-29T15:36:50Z",
+      "content_path": "source-snapshots/source-rhyme-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "1cf6c4295967a806db0c09ff669d13bde1eec7732462bb7ff757be3b7e230341",
+      "byte_count": 871,
+      "truncated": true
+    }
+  ]
+}

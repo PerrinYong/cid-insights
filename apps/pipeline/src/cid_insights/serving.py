@@ -58,7 +58,7 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "3.7"
+SERVING_GENERATOR_VERSION = "3.8"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
 UNSTRUCTURED_SOURCE_ISSUE_CODES = frozenset(
     {
@@ -1549,7 +1549,7 @@ def build_serving_bundle(
             ProjectIndexPayload(
                 meta=meta,
                 projects=project_items,
-            ).model_dump(mode="json"),
+            ).model_dump(mode="json", exclude_none=True),
         )
         _write_json(
             temporary_directory / "analytics.json",

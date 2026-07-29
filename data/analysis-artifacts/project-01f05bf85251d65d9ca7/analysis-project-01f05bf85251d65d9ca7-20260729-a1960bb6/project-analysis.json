@@ -1,0 +1,165 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-01f05bf85251d65d9ca7-20260729-a1960bb6",
+  "project_id": "project-01f05bf85251d65d9ca7",
+  "analyzed_at": "2026-07-29T15:41:20Z",
+  "identity": {
+    "project_name": "Telegram AI助手",
+    "developer_name": "yvonuk",
+    "primary_url": "https://t.me/iMessageAI_bot",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向 Telegram 用户，通过聊天机器人入口在熟悉的消息界面中接收 ChatGPT 回复，减少切换到独立 AI 应用的成本。",
+    "short_summary": "Telegram AI助手以 @iMessageAI_bot 的形式提供 ChatGPT 对话入口。当前 Telegram 官方落地页仍可启动机器人，并写明“ChatGPT Free”和“GPT-4”；上游 2025 年收录记录则写 GPT-4o-mini、免费无广告和图片识别。由于两个公开来源的模型标识不一致，本分析不把具体底层模型作为当前已确认事实。",
+    "why_it_matters": "它把 AI 能力嵌入用户已有的消息工作流，降低安装和学习新界面的摩擦；同时，模型、隐私和能力版本如果不透明，会直接影响用户对答案质量与数据边界的判断。",
+    "key_takeaways": [
+      "把能力接入高频沟通工具可以缩短使用路径",
+      "机器人入口适合低门槛问答，但必须持续说明模型与隐私边界",
+      "来源对模型版本描述冲突时，应保留不确定性而不是选择更醒目的版本"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望直接在 Telegram 中使用 AI 问答的普通用户"
+    ],
+    "usage_contexts": [
+      "聊天过程中临时提问或生成文本",
+      "不希望切换到单独 AI 网站或应用时",
+      "通过 Telegram Bot 快速开始对话"
+    ],
+    "jobs_to_be_done": [
+      "在 Telegram 内直接向 ChatGPT 提问并获得回复"
+    ],
+    "pain_points": [
+      "在消息应用与独立 AI 工具之间频繁切换",
+      "新用户需要额外注册或学习不同界面",
+      "模型和能力版本变化不易被用户识别"
+    ],
+    "existing_alternatives": [
+      "ChatGPT 官方应用或网页",
+      "其他 Telegram AI 机器人",
+      "在浏览器中使用通用 AI 助手"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "plugin"
+    ],
+    "platforms": [
+      "Telegram"
+    ],
+    "core_capabilities": [
+      "Telegram 内 ChatGPT 对话",
+      "文本问答与生成",
+      "历史上游记录所述的图片识别"
+    ],
+    "workflow": [
+      "打开 @iMessageAI_bot 的 Telegram 页面",
+      "点击 Start Bot 启动对话",
+      "在聊天中发送问题或内容请求",
+      "接收 ChatGPT 回复"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "直接使用 Telegram Bot 作为 AI 对话界面",
+      "当前公开页提供无需另找入口的 Start Bot 启动路径"
+    ],
+    "tradeoffs": [
+      "消息界面降低使用摩擦，但用户更难看到模型、上下文和数据处理细节",
+      "第三方机器人依赖 Telegram 与上游模型服务的持续可用性"
+    ],
+    "limitations": [
+      "当前 Telegram 页面与上游记录对底层模型的描述不一致",
+      "图片识别与无广告状态仅见于上游历史记录，当前页面未再次确认",
+      "没有找到隐私政策、数据保留、运营主体或模型切换说明",
+      "没有公开仓库可核验实现、提示词边界和安全措施"
+    ],
+    "comparable_projects": [
+      "其他 Telegram AI 机器人",
+      "ChatGPT 官方应用",
+      "即时通讯平台中的 AI 助手"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "免费"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "ai_tools",
+    "secondary_domains": [
+      "social_entertainment"
+    ],
+    "primary_jtbd": "communicate",
+    "capability_tags": [
+      "generation"
+    ],
+    "user_tags": [
+      "general_users"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-telegram-current-entry",
+      "kind": "source_fact",
+      "statement": "当前 Telegram 官方落地页仍提供 @iMessageAI_bot 的 Start Bot 入口，并将其标为 ChatGPT Free。",
+      "evidence_ids": [
+        "ev-telegram-homepage"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-telegram-upstream-capabilities",
+      "kind": "source_fact",
+      "statement": "上游 2025 年收录记录将机器人描述为免费、无广告、使用 GPT-4o-mini 并支持图片识别。",
+      "evidence_ids": [
+        "ev-telegram-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-telegram-model-conflict",
+      "kind": "structured_extraction",
+      "statement": "当前 Telegram 页面写 GPT-4，而上游记录写 GPT-4o-mini，因此具体底层模型当前无法一致确认。",
+      "evidence_ids": [
+        "ev-telegram-homepage",
+        "ev-telegram-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-telegram-product-value",
+      "kind": "editorial_interpretation",
+      "statement": "将 AI 对话放入 Telegram 可以减少用户在消息应用与独立 AI 界面之间切换。",
+      "evidence_ids": [
+        "ev-telegram-homepage"
+      ],
+      "confidence": 0.92
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.78,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "当前具体模型版本",
+      "当前图片识别能力",
+      "当前无广告状态",
+      "隐私政策与数据保留",
+      "运营主体与技术实现"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

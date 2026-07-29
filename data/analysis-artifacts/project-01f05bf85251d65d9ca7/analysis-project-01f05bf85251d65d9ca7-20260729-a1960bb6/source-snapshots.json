@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-01f05bf85251d65d9ca7",
+  "snapshots": [
+    {
+      "snapshot_id": "source-telegram-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L2560",
+      "captured_at": "2026-07-29T15:36:40Z",
+      "content_path": "source-snapshots/source-telegram-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "45be8dec7af77b34a6d0aed83c0343d06fdd5d79a05d0508dc8888ae77de4c87",
+      "byte_count": 320,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-telegram-homepage",
+      "source_url": "https://t.me/iMessageAI_bot",
+      "captured_at": "2026-07-29T15:38:20Z",
+      "content_path": "source-snapshots/source-telegram-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "2db6b8f634c20e9bfc22cd8fbb4a4ea189e03ce62c3697c5ac432e5cd062ee30",
+      "byte_count": 224,
+      "truncated": true
+    }
+  ]
+}
