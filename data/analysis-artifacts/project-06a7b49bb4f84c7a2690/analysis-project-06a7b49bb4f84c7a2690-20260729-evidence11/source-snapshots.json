@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-06a7b49bb4f84c7a2690",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1431",
+      "captured_at": "2026-07-29T01:28:15Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "50fdb98805a5aebba0b63019418917033b7e6e8950307a8ae0391d39dfaf3094",
+      "byte_count": 599,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-base-project-readme",
+      "source_url": "https://github.com/Anionex/banana-slides",
+      "captured_at": "2026-07-29T01:30:00Z",
+      "content_path": "source-snapshots/source-base-project-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "e4a35f13d7400c797f4b86248b47721950901a30654bac7fa259f91bafbd4b4d",
+      "byte_count": 1049,
+      "truncated": true
+    }
+  ]
+}

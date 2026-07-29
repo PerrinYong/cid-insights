@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-12-project-f7885da9321a4aa93014-historical_backfill",
+  "run_id": "backfill-2026-07-29-12",
+  "project_id": "project-f7885da9321a4aa93014",
+  "resolution": "requeue_after_review",
+  "reviewer_note": "Rejected cpp, tree_sitter and code_graph suggestions for this release; explicit technology facts remain visible without creating new aggregate tags from one sample.",
+  "initial_disposition": "review_required",
+  "initial_reasons": [
+    "New taxonomy suggestions require human review."
+  ],
+  "initial_bundle_sha256": "fd022f1589bafb49bba66dbec0ea2c1442eadf6548dbc3a08503985b0e43def5",
+  "resolved_bundle_sha256": "3506ca4598256e5f9ded1e5fcc22ef58eecfb016068df45860ff4e7c60dcf418",
+  "content_changed": true,
+  "resolved_at": "2026-07-29T00:30:14.104855Z"
+}

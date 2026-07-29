@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-1460135840c9ed3df8c1",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1420",
+      "captured_at": "2026-07-29T02:03:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "e16ae03adb6e8868e6b4d587264480a3837c3a61645c8057cdb9365f76671d5e",
+      "byte_count": 275,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-readme",
+      "source_url": "https://raw.githubusercontent.com/Rvelamen/Octopus/main/README.md",
+      "captured_at": "2026-07-29T02:05:00Z",
+      "content_path": "source-snapshots/source-official-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "c430c4e730949899d21bcb1ef704bc7b4ad6bb14d9d4ada63f6cb8d903d90be9",
+      "byte_count": 1536,
+      "truncated": true
+    }
+  ]
+}

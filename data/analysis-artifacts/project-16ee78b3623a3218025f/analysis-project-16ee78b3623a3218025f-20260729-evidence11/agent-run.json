@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-12-project-16ee78b3623a3218025f-historical_backfill",
+  "project_id": "project-16ee78b3623a3218025f",
+  "source_fingerprint": "6fff7da86c144d88ced09f2e4147813e9b1f308a01ce14025009f68166796dc8",
+  "agent": "codex",
+  "model": "gpt-5",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T02:02:40Z",
+  "completed_at": "2026-07-29T02:05:10Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1216",
+    "https://www.aiext.co/"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "input_tokens": null,
+    "cached_input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null,
+    "cost_measurement": "unavailable",
+    "cost_usd": null,
+    "note": "The host did not expose per-project token or cost telemetry."
+  }
+}

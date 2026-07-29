@@ -1,0 +1,117 @@
+{
+  "$defs": {
+    "ChangeKind": {
+      "enum": [
+        "project_added",
+        "material_description_changed",
+        "status_changed",
+        "primary_url_changed",
+        "source_moved",
+        "project_removed",
+        "formatting_only_changed",
+        "link_unreachable",
+        "link_recovered"
+      ],
+      "title": "ChangeKind",
+      "type": "string"
+    },
+    "ProjectChange": {
+      "additionalProperties": false,
+      "properties": {
+        "change_id": {
+          "pattern": "^change-[a-f0-9]+$",
+          "title": "Change Id",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ChangeKind"
+        },
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "previous_source_record_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Previous Source Record Id"
+        },
+        "current_source_record_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Current Source Record Id"
+        },
+        "changed_fields": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Changed Fields",
+          "type": "array"
+        }
+      },
+      "required": [
+        "change_id",
+        "kind",
+        "project_id"
+      ],
+      "title": "ProjectChange",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "baseline_snapshot_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Baseline Snapshot Id"
+    },
+    "current_snapshot_id": {
+      "title": "Current Snapshot Id",
+      "type": "string"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "changes": {
+      "items": {
+        "$ref": "#/$defs/ProjectChange"
+      },
+      "title": "Changes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "current_snapshot_id",
+    "generated_at"
+  ],
+  "title": "ChangeSet",
+  "type": "object"
+}

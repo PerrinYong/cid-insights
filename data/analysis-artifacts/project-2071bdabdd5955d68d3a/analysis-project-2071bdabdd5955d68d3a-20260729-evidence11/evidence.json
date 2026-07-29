@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-2071bdabdd5955d68d3a",
+  "evidence": [
+    {
+      "evidence_id": "ev-qwenimage-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1340",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T02:13:00Z",
+      "supports": [
+        "claims.claim-qwenimage-upstream",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [Qwen Image](https://imagebyqwen.com/)：AI 图像生成",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-qwenimage-positioning",
+      "source_type": "official_homepage",
+      "source_url": "https://imagebyqwen.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:16:30Z",
+      "supports": [
+        "claims.claim-qwenimage-positioning",
+        "claims.claim-qwenimage-editorial",
+        "editorial.why_it_matters"
+      ],
+      "excerpt": "Create stunning visuals with Qwen Image, an AI photo generator presented as powered by Qwen models. Transform text into images, photos and artwork.",
+      "strength": "supporting"
+    },
+    {
+      "evidence_id": "ev-qwenimage-workflow",
+      "source_type": "official_homepage",
+      "source_url": "https://imagebyqwen.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:16:30Z",
+      "supports": [
+        "claims.claim-qwenimage-workflow",
+        "product_model.core_capabilities",
+        "product_model.workflow"
+      ],
+      "excerpt": "Text to Image and Image to Image tabs.\n- Enter an image description and choose style and size.\n- Generate and download the result.\n- Share generated images in the site's gallery.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-qwenimage-paid",
+      "source_type": "official_homepage",
+      "source_url": "https://imagebyqwen.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:16:30Z",
+      "supports": [
+        "claims.claim-qwenimage-paid",
+        "business_and_technology.pricing_model"
+      ],
+      "excerpt": "The homepage lists 4K resolution, no watermark, priority processing, advanced models and unlimited daily generations as Pro features. The page says credits are required for usage.",
+      "strength": "supporting"
+    },
+    {
+      "evidence_id": "ev-qwenimage-boundary",
+      "source_type": "official_homepage",
+      "source_url": "https://imagebyqwen.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:16:30Z",
+      "supports": [
+        "claims.claim-qwenimage-editorial",
+        "differentiation.limitations"
+      ],
+      "excerpt": "This snapshot does not prove an official relationship with Alibaba or the upstream Qwen team, model identity, output quality or scale.",
+      "strength": "supporting"
+    }
+  ]
+}

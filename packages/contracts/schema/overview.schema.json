@@ -1,0 +1,462 @@
+{
+  "$defs": {
+    "CountMetric": {
+      "additionalProperties": false,
+      "properties": {
+        "metric_id": {
+          "title": "Metric Id",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "title": "Value"
+        },
+        "numerator": {
+          "title": "Numerator",
+          "type": "integer"
+        },
+        "denominator": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Denominator"
+        },
+        "unit": {
+          "enum": [
+            "count",
+            "ratio",
+            "days"
+          ],
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "metric_id",
+        "label",
+        "value",
+        "numerator",
+        "unit"
+      ],
+      "title": "CountMetric",
+      "type": "object"
+    },
+    "Distribution": {
+      "additionalProperties": false,
+      "properties": {
+        "dimension": {
+          "title": "Dimension",
+          "type": "string"
+        },
+        "sample_size": {
+          "minimum": 0,
+          "title": "Sample Size",
+          "type": "integer"
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/DistributionItem"
+          },
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "dimension",
+        "sample_size",
+        "items"
+      ],
+      "title": "Distribution",
+      "type": "object"
+    },
+    "DistributionItem": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "title": "Value",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "share": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "value",
+        "label",
+        "count",
+        "share"
+      ],
+      "title": "DistributionItem",
+      "type": "object"
+    },
+    "MonthlyCollectionPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "month": {
+          "pattern": "^\\d{4}-\\d{2}$",
+          "title": "Month",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "month",
+        "count"
+      ],
+      "title": "MonthlyCollectionPoint",
+      "type": "object"
+    },
+    "ProjectListItem": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "project_name": {
+          "title": "Project Name",
+          "type": "string"
+        },
+        "developer_name": {
+          "title": "Developer Name",
+          "type": "string"
+        },
+        "primary_url": {
+          "title": "Primary Url",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/ProjectStatus"
+        },
+        "collected_on": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collected On"
+        },
+        "source_boards": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Source Boards",
+          "type": "array"
+        },
+        "one_sentence": {
+          "title": "One Sentence",
+          "type": "string"
+        },
+        "why_it_matters": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Why It Matters"
+        },
+        "analysis_status": {
+          "enum": [
+            "approved",
+            "stale",
+            "not_analyzed"
+          ],
+          "title": "Analysis Status",
+          "type": "string"
+        },
+        "primary_domain": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Primary Domain"
+        },
+        "primary_jtbd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Primary Jtbd"
+        },
+        "user_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "User Tags",
+          "type": "array"
+        },
+        "usage_contexts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Usage Contexts",
+          "type": "array"
+        },
+        "product_forms": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Product Forms",
+          "type": "array"
+        },
+        "ai_role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Ai Role"
+        },
+        "delivery_modes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Delivery Modes",
+          "type": "array"
+        },
+        "technology_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Technology Tags",
+          "type": "array"
+        },
+        "evidence_coverage": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Coverage"
+        },
+        "capability_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Capability Tags",
+          "type": "array"
+        },
+        "key_takeaways": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Key Takeaways",
+          "type": "array"
+        },
+        "evidence_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Evidence Count",
+          "type": "integer"
+        },
+        "inference_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Inference Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "project_id",
+        "project_name",
+        "developer_name",
+        "primary_url",
+        "status",
+        "source_boards",
+        "one_sentence",
+        "analysis_status"
+      ],
+      "title": "ProjectListItem",
+      "type": "object"
+    },
+    "ProjectStatus": {
+      "enum": [
+        "active",
+        "developing",
+        "closed",
+        "unknown"
+      ],
+      "title": "ProjectStatus",
+      "type": "string"
+    },
+    "ServingMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "generated_at": {
+          "format": "date-time",
+          "title": "Generated At",
+          "type": "string"
+        },
+        "source_snapshot_id": {
+          "title": "Source Snapshot Id",
+          "type": "string"
+        },
+        "source_revision": {
+          "title": "Source Revision",
+          "type": "string"
+        },
+        "data_version": {
+          "title": "Data Version",
+          "type": "string"
+        },
+        "taxonomy_version": {
+          "title": "Taxonomy Version",
+          "type": "string"
+        },
+        "quality_policy_version": {
+          "title": "Quality Policy Version",
+          "type": "string"
+        },
+        "sample_size": {
+          "minimum": 0,
+          "title": "Sample Size",
+          "type": "integer"
+        },
+        "analyzed_sample_size": {
+          "minimum": 0,
+          "title": "Analyzed Sample Size",
+          "type": "integer"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        }
+      },
+      "required": [
+        "generated_at",
+        "source_snapshot_id",
+        "source_revision",
+        "data_version",
+        "taxonomy_version",
+        "quality_policy_version",
+        "sample_size",
+        "analyzed_sample_size",
+        "limitations"
+      ],
+      "title": "ServingMeta",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "meta": {
+      "$ref": "#/$defs/ServingMeta"
+    },
+    "metrics": {
+      "items": {
+        "$ref": "#/$defs/CountMetric"
+      },
+      "title": "Metrics",
+      "type": "array"
+    },
+    "latest_projects": {
+      "items": {
+        "$ref": "#/$defs/ProjectListItem"
+      },
+      "title": "Latest Projects",
+      "type": "array"
+    },
+    "highlighted_analyses": {
+      "items": {
+        "$ref": "#/$defs/ProjectListItem"
+      },
+      "title": "Highlighted Analyses",
+      "type": "array"
+    },
+    "distributions": {
+      "items": {
+        "$ref": "#/$defs/Distribution"
+      },
+      "title": "Distributions",
+      "type": "array"
+    },
+    "monthly_collection": {
+      "items": {
+        "$ref": "#/$defs/MonthlyCollectionPoint"
+      },
+      "title": "Monthly Collection",
+      "type": "array"
+    }
+  },
+  "required": [
+    "meta",
+    "metrics",
+    "latest_projects",
+    "highlighted_analyses",
+    "distributions",
+    "monthly_collection"
+  ],
+  "title": "OverviewPayload",
+  "type": "object"
+}

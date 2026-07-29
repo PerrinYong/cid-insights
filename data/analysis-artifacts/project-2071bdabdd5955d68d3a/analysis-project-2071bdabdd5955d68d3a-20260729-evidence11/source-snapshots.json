@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-2071bdabdd5955d68d3a",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1340",
+      "captured_at": "2026-07-29T02:13:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "7961d2cb63cf4af2bdf32dfd130ba59b50fe856a9e6ac3c6d16c27cc9eea3887",
+      "byte_count": 236,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-homepage",
+      "source_url": "https://imagebyqwen.com/",
+      "captured_at": "2026-07-29T02:16:30Z",
+      "content_path": "source-snapshots/source-official-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "810688dd899abe6fba1abd8428954230947743e3627f29645656b329e001d47e",
+      "byte_count": 958,
+      "truncated": true
+    }
+  ]
+}

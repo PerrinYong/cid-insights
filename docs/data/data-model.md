@@ -1,0 +1,334 @@
+# 数据模型
+
+> 状态：V1.1 核心 Agent 契约已实现，其余规范与发布模型为目标草案
+
+## 1. 建模原则
+
+- 原始资料不可被推断结果覆盖；
+- 稳定实体标识不依赖批次内行号；
+- 每个字段可以说明来源、方法和版本；
+- 当前状态与历史变化分开存储；
+- 统计从规范化实体生成，不成为新的事实来源；
+- 发布模型与内部处理模型可以不同，但语义必须一致；
+- 契约变更需要 `schema_version` 和迁移说明。
+
+## 2. 核心实体
+
+```text
+SourceSnapshot
+    └── SourceRecord
+            ├── Developer
+            └── Project
+                    ├── ProjectObservation
+                    ├── AnalysisJob
+                    ├── AnalysisArtifact
+                    ├── Evidence
+                    ├── ResearchSourceSnapshot
+                    ├── AgentRun
+                    ├── ReviewDecision
+                    └── QualityIssue
+
+ProcessingBatch
+    ├── ChangeSet
+    ├── MetricSnapshot
+    ├── InsightUnit
+    └── Publication
+```
+
+## 3. SourceSnapshot
+
+一次上游资料快照。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `source_snapshot_id` | string | 稳定的快照标识 |
+| `source_name` | string | 数据源名称 |
+| `repository` | string | 上游仓库 |
+| `revision` | string | commit SHA 或等价版本 |
+| `fetched_at` | datetime | 抓取时间 |
+| `files` | array | 文件路径、文件 SHA、大小 |
+| `fetch_status` | enum | `success` / `partial` / `failed` |
+
+## 4. SourceRecord
+
+与原始 Markdown 位置对应的记录。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `source_record_id` | string | 来源记录标识 |
+| `source_snapshot_id` | string | 所属快照 |
+| `source_file` | string | 文件路径 |
+| `source_line_start` | integer | 起始行 |
+| `source_line_end` | integer | 结束行 |
+| `raw_text` | string | 原始文本 |
+| `raw_hash` | string | 原文哈希 |
+| `collection` | enum | `general` / `programmer` / `game` / `archive` |
+
+## 5. Developer
+
+开发者公开信息。
+
+| 字段 | 类型 | 证据类型 |
+| --- | --- | --- |
+| `developer_id` | string | 结构化 |
+| `display_name` | string | 原始事实 |
+| `location` | string/null | 原始事实 |
+| `github_url` | string/null | 原始事实 |
+| `blog_url` | string/null | 原始事实 |
+| `other_links` | array | 原始事实 |
+
+`developer_id` 的生成规则必须稳定且版本化。名称相同不自动代表同一开发者，GitHub 入口相同是更强的合并证据。
+
+## 6. Project
+
+项目的稳定身份，不承载每次抓取都会变化的观察值。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `project_id` | string | 稳定项目标识 |
+| `canonical_url` | string | 规范化主入口 |
+| `developer_id` | string | 主要开发者 |
+| `first_seen_at` | datetime | 首次进入本系统 |
+| `last_seen_at` | datetime | 最近一次被观察 |
+| `identity_version` | string | 标识规则版本 |
+
+优先使用规范化项目 URL 建立身份。URL 变化、项目迁移和同一项目多入口需要显式别名关系，不应静默生成新项目。
+
+### 6.1 ProjectIdentityDecision
+
+`config/identity/project-decisions.json` 保存人工或 Agent 辅助复核后的身份判断：
+
+| 字段 | 说明 |
+| --- | --- |
+| `disposition` | `merge` 或 `keep_separate` |
+| `status` | `active` 或 `reverted`；撤销不会删除历史判断 |
+| `project_ids` | 参与判断的 URL 规则原始身份 |
+| `canonical_project_id` | 合并时保留的稳定身份 |
+| `reason` | 可读的判断依据 |
+| `evidence_urls` | 支撑判断的公开入口 |
+| `decided_at` / `decided_by` | 复核时间与执行者 |
+
+程序先保留原始 `SourceRecord`，再把 active merge 映射到 canonical 身份。共享仓库只
+生成候选，不自动合并；`keep_separate` 用于关闭已经复核的误报。
+
+### 6.2 IdentityReviewReport
+
+每次日常准备在 `quality/identity/review.json` 生成审计结果，包含原始与正式项目数、
+候选信号、复核处置、待复核数量和同 URL 来源冲突。该报告进入 Serving 数据版本
+指纹，确保身份质量指标变化会创建新的不可变公开版本。报告还保存由正式项目 ID
+与项目全部规范 URL 计算的 `resolved_identity_fingerprint`，供历史回填、链接健康
+快照和 Serving 发布进行精确身份集合兼容性校验。
+
+## 7. ProjectObservation
+
+某个来源快照中看到的项目事实。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `observation_id` | string | 观察标识 |
+| `project_id` | string | 项目 |
+| `source_record_id` | string | 原始记录 |
+| `name` | string | 项目名称 |
+| `url` | string | 当期入口 |
+| `description` | string | 原始介绍 |
+| `more_info_url` | string/null | 更多介绍 |
+| `status` | enum | `developing` / `active` / `closed` / `unknown` |
+| `added_on` | date/null | 上游记录的添加日期 |
+| `observed_at` | datetime | 本系统观察时间 |
+
+## 8. AnalysisJob
+
+程序生成的单项目研究任务，至少包含：
+
+- `job_id`、`run_id`、`project_id`；
+- 触发原因；
+- 上游 Source Record；
+- 允许研究的来源类型；
+- 输出目录；
+- Analysis Schema 与 taxonomy 版本。
+- Prompt 版本与来源快照要求。
+
+Agent 不负责扫描全库或判断什么项目发生变化。
+
+Analysis Job 1.1 默认要求 Evidence 1.1 和来源快照。1.0 只用于读取历史资产的显式
+兼容路径，新任务不得降级生成缺少快照的 Evidence。
+
+## 9. AnalysisArtifact
+
+从项目资料生成的结构化理解。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `analysis_id` | string | 结果标识 |
+| `project_id` | string | 项目 |
+| `identity` | object | 项目和开发者身份 |
+| `editorial` | object | 一句话、摘要、意义和启发 |
+| `problem_model` | object | 用户、情境、任务和痛点 |
+| `product_model` | object | 形态、平台、能力、工作流和 AI 角色 |
+| `differentiation` | object | 差异、权衡、限制和比较对象 |
+| `business_and_technology` | object | 开源、价格与技术事实/推断 |
+| `taxonomy` | object | 受控分类选择与建议 |
+| `claims` | array | 类型化断言与 evidence 引用 |
+| `quality` | object | 置信、覆盖、未知和复核 |
+| `taxonomy_version` | string | 标签版本 |
+| `created_at` | datetime | 生成时间 |
+| `review_status` | enum | `pending` / `approved` / `rejected` / `needs_review` |
+
+技术事实和技术推断不得合并到同一无类型数组。
+
+实现契约见 `apps/pipeline/src/cid_insights/contracts/analysis.py`。
+
+## 10. Evidence
+
+解释字段或结论为何成立。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `evidence_id` | string | 证据标识 |
+| `source_type` | enum | 上游、官网、README、文档、代码等 |
+| `subject_id` | string | 被支持对象 |
+| `source_url` | string | 公开来源 |
+| `accessed_at` | datetime | 访问时间 |
+| `source_snapshot_id` | string/null | 复现摘录的研究来源快照 |
+| `supports` | array | 支持的字段或断言 |
+| `excerpt` | string | 有界证据摘录 |
+| `strength` | enum | `explicit` / `strong` / `supporting` |
+
+## 11. ResearchSourceSnapshot
+
+Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapshot` 不同：前者复现
+某条 Evidence，后者固定每日数据同步输入。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `source_snapshot_id` | string | Bundle 内稳定快照标识 |
+| `source_url` | string | 与 Evidence 对应的公开来源 |
+| `captured_at` | datetime | 捕获时间，必须落在 Agent Run 内 |
+| `content_path` | string | Bundle 内 `source-snapshots/` 下的安全相对路径 |
+| `content_format` | enum | `text` / `markdown` / `json` |
+| `sha256` | string | UTF-8 文件内容校验和 |
+| `byte_count` | integer | 文件字节数，单文件不超过 256 KiB |
+| `truncated` | boolean | 是否因边界限制截断 |
+
+一个 Bundle 最多保存 12 个来源快照，总量不超过 1.5 MiB。程序验证路径边界、文件
+存在、字节数、哈希、UTF-8、Evidence 引用、URL 一致性和摘录可复现性。
+
+## 12. AgentRun
+
+记录 Agent、模型、Prompt、Schema、taxonomy、时间、访问来源、状态和校验摘要。运行记录描述“如何产生”，不等于内容本身已审核。
+
+## 13. ProcessingBatch
+
+一次可复现的数据处理过程。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `batch_id` | string | 批次标识 |
+| `started_at` | datetime | 开始时间 |
+| `completed_at` | datetime/null | 完成时间 |
+| `status` | enum | `running` / `completed` / `partial` / `failed` |
+| `source_snapshot_id` | string | 输入快照 |
+| `previous_batch_id` | string/null | 对比基线 |
+| `pipeline_version` | string | 流水线版本 |
+| `schema_version` | string | 数据契约版本 |
+| `taxonomy_version` | string | 标签版本 |
+| `model_versions` | object | 使用的模型 |
+| `steps` | array | 步骤、时间和结果 |
+| `known_issues` | array | 已知问题 |
+
+## 14. ChangeSet
+
+批次之间的项目变化。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `change_set_id` | string | 变化集 |
+| `batch_id` | string | 当前批次 |
+| `baseline_batch_id` | string | 基线批次 |
+| `project_id` | string | 项目 |
+| `change_type` | enum | `added` / `modified` / `removed` / `moved` / `status_changed` / `link_changed` |
+| `changed_fields` | array | 变化字段 |
+| `before` | object/null | 变更前摘要 |
+| `after` | object/null | 变更后摘要 |
+
+“removed”表示在当前来源快照中不可见，不自动等价于项目关闭。
+
+## 15. QualityIssue
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `quality_issue_id` | string | 问题标识 |
+| `batch_id` | string | 批次 |
+| `project_id` | string/null | 项目 |
+| `source_record_id` | string/null | 来源 |
+| `rule_id` | string | 质量规则 |
+| `severity` | enum | `info` / `warning` / `error` / `blocking` |
+| `status` | enum | `open` / `accepted` / `resolved` / `false_positive` |
+| `message` | string | 说明 |
+
+## 16. MetricSnapshot
+
+统计结果必须携带：
+
+- `metric_id` 和可读名称；
+- 计算时间；
+- 数据批次；
+- 时间范围；
+- 样本量和分母；
+- 过滤条件；
+- 标签版本；
+- 数值和单位；
+- 计算方法版本；
+- 已知限制。
+
+多标签统计中，标签数量之和可能大于项目数量，必须显式说明。
+
+当前实现将 Canonical、Enriched 和 Metrics 对象按 `data_version` 写入 16 张
+Parquet 关系表和同结构 DuckDB catalog。关系、行数、文件校验和与跨层对账由
+Analytical Snapshot 1.0 manifest 约束；详见
+[DuckDB / Parquet 分析快照](analytical-snapshot.md)。该快照可重建，不替代原始
+Source Record 与正式 Analysis Artifact。
+
+## 17. InsightUnit 与 Publication
+
+周报、月报、专题或编辑洞察。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `content_id` | string | 内容标识 |
+| `content_type` | enum | `weekly` / `monthly` / `topic` / `case_study` |
+| `title` | string | 标题 |
+| `summary` | string | 摘要 |
+| `period_start` | date | 观察开始 |
+| `period_end` | date | 观察结束 |
+| `batch_id` | string | 数据批次 |
+| `finding_ids` | array | 发现 |
+| `project_ids` | array | 代表项目 |
+| `status` | enum | `draft` / `review` / `published` / `archived` |
+
+## 18. 发布数据契约
+
+前端不应直接依赖内部处理目录或中文 CSV 文件名。目标发布层至少提供：
+
+```text
+manifest
+projects
+project details
+taxonomy
+overview metrics
+tag distributions
+time trends
+reports
+updates
+methodology
+```
+
+每次发布必须先写完整版本，再原子切换“当前版本”，避免前端读取到一半新、一半旧的数据。
+
+## 19. 版本与兼容
+
+- 破坏字段语义或结构：提升主版本；
+- 新增可选字段：提升次版本；
+- 修正文档或不改变语义：补丁版本；
+- 旧前端和旧数据之间的兼容期由实施方案明确；
+- 任何全量重算必须记录原因、规则版本和影响范围。

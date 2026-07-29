@@ -1,0 +1,236 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-opentypeless-20260729-b0062ac",
+  "project_id": "project-31c289066f0b7a4c2552",
+  "analyzed_at": "2026-07-28T19:30:00Z",
+  "identity": {
+    "project_name": "OpenTypeless",
+    "developer_name": "tover wu",
+    "primary_url": "https://www.opentypeless.com",
+    "repository_url": "https://github.com/tover0314-w/opentypeless"
+  },
+  "editorial": {
+    "one_sentence": "面向需要跨应用高频输入的桌面用户，通过全局快捷键、可选语音服务和 AI 润色，把口述内容直接转成适合当前应用的文本。",
+    "short_summary": "OpenTypeless 是一款开源跨平台桌面语音输入工具。用户可在任意应用中通过全局快捷键录音，选择语音识别服务完成转写，并按需使用大模型润色、改写、翻译或进行一次性语音问答。",
+    "why_it_matters": "它把语音识别、跨应用输入、文本润色和供应商选择组合成一条桌面工作流，同时保留 BYOK、本地端点和开源自建路径，为独立开发者展示了如何在便利性、供应商控制与隐私之间提供渐进式选择。",
+    "key_takeaways": [
+      "把高频能力放在全局快捷键入口，而不是要求用户切换到独立编辑器。",
+      "将语音识别与文本润色拆成可替换供应商，降低单一模型或平台绑定。",
+      "用本地应用分类和样式映射提供上下文适配，同时限制发送给大模型的元数据。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "经常在多个桌面应用中输入长文本的知识工作者",
+      "需要口述提示词、技术说明或评审意见的开发者",
+      "需要多语言转写和翻译的用户"
+    ],
+    "usage_contexts": [
+      "在邮件、聊天、文档和开发工具中快速输入",
+      "改写或翻译已选中的文本",
+      "不打开聊天窗口完成一次性语音问答"
+    ],
+    "jobs_to_be_done": [
+      "把自然口述快速转成可直接发送或编辑的文本",
+      "让输出语气与当前应用场景相匹配",
+      "在保留供应商选择权的前提下使用语音和大模型能力"
+    ],
+    "pain_points": [
+      "系统听写通常只转写，不处理口语冗余、格式和语气",
+      "独立语音工具常要求复制粘贴或切换应用",
+      "云端语音和大模型工具可能造成供应商锁定与隐私顾虑"
+    ],
+    "existing_alternatives": [
+      "macOS Dictation",
+      "Windows Voice Typing",
+      "Wispr Flow",
+      "Superwhisper"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "desktop"
+    ],
+    "platforms": [
+      "Windows",
+      "macOS",
+      "Linux"
+    ],
+    "core_capabilities": [
+      "speech_to_text",
+      "cross_app_text_input",
+      "ai_text_polishing",
+      "selected_text_editing",
+      "translation",
+      "voice_question_answering"
+    ],
+    "workflow": [
+      "用户通过全局快捷键开始录音",
+      "配置的语音识别服务将音频转为文本",
+      "用户可选用大模型完成润色、翻译、改写或问答",
+      "结果通过键盘模拟、剪贴板或浮层返回当前工作流"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "local_first",
+      "cloud",
+      "self_hosted",
+      "hybrid"
+    ],
+    "privacy_characteristics": [
+      "应用识别和样式映射保存在本地",
+      "BYOK 密钥优先存入操作系统凭据库",
+      "BYOK 请求直接发送到用户配置的服务商",
+      "支持本地或自托管的兼容端点"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "同一桌面入口组合听写、选中文本编辑、翻译与一次性语音问答",
+      "语音识别和大模型供应商均可配置，并提供 BYOK 与托管额度两种路径",
+      "在本地识别当前应用类别，再按应用类型调整输出格式与语气"
+    ],
+    "tradeoffs": [
+      "BYOK 提供控制权，但用户需要自行选择服务商、管理密钥并承担调用费用",
+      "Linux 桌面环境对全局快捷键和自动粘贴的支持不完全一致",
+      "本地或自托管路径的实际隐私边界取决于用户配置的端点"
+    ],
+    "limitations": [
+      "官方资料不能证明不同语言、口音和噪声环境下的实际转写准确率",
+      "部分平台的安装签名和桌面权限可能增加首次使用成本"
+    ],
+    "comparable_projects": [
+      "Wispr Flow",
+      "Superwhisper",
+      "系统内置听写"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free",
+      "byok",
+      "optional_subscription",
+      "optional_lifetime_purchase"
+    ],
+    "technology_facts": [
+      {
+        "name": "Tauri 2",
+        "category": "desktop_framework",
+        "evidence_ids": [
+          "ev-cargo"
+        ]
+      },
+      {
+        "name": "React 19",
+        "category": "frontend_framework",
+        "evidence_ids": [
+          "ev-package"
+        ]
+      },
+      {
+        "name": "Rust",
+        "category": "programming_language",
+        "evidence_ids": [
+          "ev-cargo"
+        ]
+      },
+      {
+        "name": "TypeScript",
+        "category": "programming_language",
+        "evidence_ids": [
+          "ev-package"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [
+      "ai_tools"
+    ],
+    "primary_jtbd": "voice_input_and_rewrite",
+    "capability_tags": [
+      "speech_to_text",
+      "ai_rewrite",
+      "cross_app_input",
+      "translation",
+      "voice_qa"
+    ],
+    "user_tags": [
+      "general_users",
+      "developers",
+      "content_creators"
+    ],
+    "technology_tags": [
+      "tauri",
+      "react",
+      "rust",
+      "typescript"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-cross-platform-workflows",
+      "kind": "source_fact",
+      "statement": "OpenTypeless 在 Windows、macOS 和 Linux 上提供听写、一次性语音问答、选中文本编辑和翻译四类桌面工作流。",
+      "evidence_ids": [
+        "ev-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-local-app-context",
+      "kind": "source_fact",
+      "statement": "应用检测、样式映射、词典和纠正规则存储在本地，应用感知润色不会把原始窗口标题和文档内容作为应用元数据发送。",
+      "evidence_ids": [
+        "ev-readme-privacy"
+      ],
+      "confidence": 0.98
+    },
+    {
+      "claim_id": "claim-byok-routing",
+      "kind": "source_fact",
+      "statement": "在 BYOK 模式下，语音识别和大模型请求直接发送到用户配置的服务商，核心功能不依赖 OpenTypeless 托管服务。",
+      "evidence_ids": [
+        "ev-readme-byok"
+      ],
+      "confidence": 0.98
+    },
+    {
+      "claim_id": "claim-open-source-stack",
+      "kind": "code_fact",
+      "statement": "官方仓库以 MIT 许可证发布，桌面端采用 Tauri 2、Rust、React 19 和 TypeScript。",
+      "evidence_ids": [
+        "ev-package",
+        "ev-cargo"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-product-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "该产品值得借鉴的核心不是单一转写模型，而是把跨应用入口、可替换供应商和本地上下文边界组合成一条可渐进配置的工作流。",
+      "evidence_ids": [
+        "ev-homepage",
+        "ev-readme",
+        "ev-readme-privacy",
+        "ev-readme-byok"
+      ],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.94,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "真实活跃用户规模",
+      "不同语言和环境下的实际识别准确率",
+      "各平台长期安装签名稳定性"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

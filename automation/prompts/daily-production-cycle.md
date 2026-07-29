@@ -1,0 +1,115 @@
+# Scheduled task: CID Insights daily production cycle
+
+在当前 CID Insights 本地 Git 项目中执行一次无人值守日常生产循环。严格遵守
+`automation/runbooks/daily-cycle.md`、`config/prompts/project-research-v2.md` 和
+公共 JSON Schema。
+
+## 1. 安全预检
+
+1. 确认当前目录是本项目，读取 `git status --short`。
+2. 如果存在本任务开始前遗留的已跟踪未提交修改，立即停止并报告；不得覆盖用户工作。
+3. 设置 `PYTHONPATH=apps/pipeline/src`。
+4. 必须存在且能够解析 `data/current/source-snapshot.json`。如果缺失，停止并提示维护者
+   手动运行 `python -m cid_insights bootstrap-baseline`；定时任务不得自行跳过历史变化。
+5. `data/current/link-health.json` 可以在首次健康检查前不存在；存在时必须可解析，
+   损坏时停止而不是静默重建连续失败状态。
+6. `config/identity/project-decisions.json` 必须通过公共契约；不得在无人值守任务中
+   自动创建合并或保持独立决策。
+7. `data/current/identity-review.json` 在首次身份审计前可以不存在；存在时必须可解析，
+   历史回填发布只复用与当前来源和正式身份集合兼容的报告。
+8. 不读取、输出或提交凭据；只访问公开项目资料。
+
+## 2. 选择或准备运行
+
+1. 先执行确定性运行巡检，不自行遍历目录推断恢复路径：
+
+   ```powershell
+   python -m cid_insights inspect-runs --active-only
+   ```
+
+2. `operator_attention_required=true` 时报告全局和对应运行的 `issues`、目录及任务计数后
+   停止；不得猜测批准、修改状态文件或绕过多运行冲突。
+3. `selected_active_run_id` 非空时，严格按照该运行的 `recommended_action` 恢复：
+   - `research`：继续该目录中尚未完成的 pending 任务；
+   - `process` 或 `publish`：执行报告给出的 `recommended_command`；
+   - `review` 或 `repair`：停止并交给维护者；
+   - 不创建重复运行。
+4. 只有 `safe_to_start_daily_run=true` 时，才以本地日期 `YYYY-MM-DD` 为 `run_id` 执行：
+
+   ```powershell
+   python -m cid_insights prepare-run `
+     --run-id <run_id> `
+     --sources config/sources/sources.json `
+     --identity-decisions config/identity/project-decisions.json `
+     --baseline data/current/source-snapshot.json
+   ```
+
+5. 未完成的历史回填不会阻止新的日常同步；不得把 backfill 运行误当成日常来源基线。
+6. 即使本次没有 Analysis Job，也必须继续执行确定性处理和发布，使来源 revision 与运行状态
+   正常推进。
+
+## 3. 研究任务
+
+每次最多处理 5 个 `jobs/pending/*/analysis-job.json`，其余任务留待下次从同一运行恢复。
+
+对每个任务：
+
+1. 只研究该任务指定项目，优先阅读上游原文、官网、官方 GitHub README 和官方文档。
+2. 按 `config/prompts/project-research-v2.md` 生成：
+   `project-analysis.json`、`project-brief.md`、`evidence.json`、
+   `source-snapshots.json`、受清单约束的 `source-snapshots/` 文本和 `agent-run.json`。
+3. 只写入 Analysis Job 的 `output_directory`。
+4. `agent-run.json.source_fingerprint` 必须逐字复制 Analysis Job 中的值。
+5. 每项事实绑定实际访问的证据；推断和未知信息明确标记。
+6. 所有带 `Z` 的时间使用真实 UTC；本地时间必须先转换，不得直接追加 `Z`。
+7. 宿主若明确提供 token 与费用，则写入 `agent-run.json.usage`；否则将 token 和
+   cost measurement 记为 `unavailable`，不得从耗时猜测用量或费用。
+8. 运行：
+
+   ```powershell
+   python -m cid_insights validate-bundle `
+     --directory <output_directory> `
+     --job <job_directory>/analysis-job.json
+   ```
+
+7. 一个项目失败不得删除其他项目产物，也不得编造内容补齐。
+
+## 4. 确定性审核与发布
+
+研究阶段结束后始终执行：
+
+```powershell
+python -m cid_insights process-run --run-directory data/runs/<run_id>
+```
+
+重新读取 `run-state.json`：
+
+- `partial` 且只有 pending：本次成功结束，报告剩余数量，下次继续；
+- `review_pending` 或存在 rejected：停止发布，报告准确目录；
+- `aggregating`：执行
+  `python -m cid_insights publish-run --run-directory data/runs/<run_id>`，成功后执行
+  `python -m cid_insights render-readme-summary`；
+- 其他异常状态：停止并报告，不手工篡改状态。
+
+发布后验证：
+
+1. `publication-summary.json` 存在；
+2. `apps/web/public/data/current.json` 指向的 manifest 及所有 SHA-256、字节数一致；
+3. 若本次生成链接健康快照，确认 `link_check_count` 不超过策略上限，
+   `newly_confirmed_unreachable_count` 不超过单次新增确认上限；不要用累计
+   `confirmed_unreachable_count` 代替本次新增数；
+4. 检查 `quality/identity/review.json`：记录候选、决策和来源身份冲突；存在待复核
+   候选时只报告，不得自动合并；
+5. `python -m pytest -q` 通过；
+6. `python -m cid_insights render-readme-summary --check` 通过；
+7. `git diff --check` 通过。
+
+## 5. Git 边界与报告
+
+- 不修改源码、taxonomy、质量策略、Prompt 或历史分析来“让本次任务通过”。
+- 不提交 `data/runs`、`data/current`、`data/serving`、`data/analytical`、缓存、
+  依赖或构建产物。
+- 若发布产生了新的正式 Analysis Artifact 或前端 serving 数据，提交这些确定性产物并推送
+  当前分支；若没有已跟踪变化，不创建空提交。
+- 提交信息使用：`data: publish CID Insights daily update YYYY-MM-DD`。
+- 最终报告来源 revision、变化数、完成/待处理/复核/失败数、发布数据版本、测试结果和提交。

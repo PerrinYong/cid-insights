@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0",
+  "policy_version": "2026.1",
+  "decisions": [
+    {
+      "decision_id": "identity-decision-becc4c6fbaec8ba5ac00",
+      "disposition": "merge",
+      "status": "active",
+      "project_ids": [
+        "project-414b82a6a007c58c04cb",
+        "project-d06bbf19c34d832df12b"
+      ],
+      "canonical_project_id": "project-d06bbf19c34d832df12b",
+      "reason": "同一 GitHub 开发者以相同项目名收录了功能重合的两个入口；采用较新的 .com 入口作为稳定身份，保留两条来源记录。",
+      "evidence_urls": [
+        "https://github.com/jankarong",
+        "https://beforeafterphotomaker.com/",
+        "https://beforeafterphotomaker.site/"
+      ],
+      "decided_at": "2026-07-29T12:00:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "identity-decision-a1fcd67f4677ee50f6a5",
+      "disposition": "merge",
+      "status": "active",
+      "project_ids": [
+        "project-5dd7f63d88830ef54956",
+        "project-6f3d5135ec33372413a9"
+      ],
+      "canonical_project_id": "project-5dd7f63d88830ef54956",
+      "reason": "官网与 Mac App Store 入口来自同一开发者、使用相同项目名并描述同一隐私遮罩产品；官网身份作为 canonical，商店入口继续作为来源事实保留。",
+      "evidence_urls": [
+        "https://github.com/fayecat",
+        "https://cloakyapp.com/",
+        "https://apps.apple.com/app/id6761397324"
+      ],
+      "decided_at": "2026-07-29T12:00:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "identity-decision-02390dcc9b33c698e672",
+      "disposition": "merge",
+      "status": "active",
+      "project_ids": [
+        "project-678318b8fa2af1dab205",
+        "project-b3aab550b6e994309868"
+      ],
+      "canonical_project_id": "project-b3aab550b6e994309868",
+      "reason": "两个域名关联同一 GitHub 开发者、相同产品名和相同功能描述；旧 .ai 入口已关闭，采用仍活跃的 .art 入口作为稳定身份。",
+      "evidence_urls": [
+        "https://github.com/ChenCong91",
+        "https://babyfilter.art/",
+        "https://babyfilter.ai/"
+      ],
+      "decided_at": "2026-07-29T12:00:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "identity-decision-6ec85d6833380de1806c",
+      "disposition": "keep_separate",
+      "status": "active",
+      "project_ids": [
+        "project-79368e09b637399f31d3",
+        "project-a3f2cedcd1eea4b07dab"
+      ],
+      "canonical_project_id": null,
+      "reason": "AI 形象照是基于 LunaSwapping 搭建的具体消费产品，而 LunaSwapping 是可复用的开源解决方案；共享代码来源不代表同一产品身份。",
+      "evidence_urls": [
+        "https://luna-headshot.sodair.top/",
+        "https://github.com/loxi-opensource/luna-swapping"
+      ],
+      "decided_at": "2026-07-29T12:00:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "identity-decision-e911c67c978a1a7e17cc",
+      "disposition": "keep_separate",
+      "status": "active",
+      "project_ids": [
+        "project-2860d2224663e12a98ef",
+        "project-3aa647eae92f72f3e536"
+      ],
+      "canonical_project_id": null,
+      "reason": "智能小车与气象站是同一仓库中的两个不同项目和使用场景；共享仓库不能覆盖独立的产品身份。",
+      "evidence_urls": [
+        "https://github.com/pjq/rpi",
+        "https://github.com/pjq/rpi#weather-station-demo"
+      ],
+      "decided_at": "2026-07-29T12:00:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    }
+  ]
+}

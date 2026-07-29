@@ -1,0 +1,224 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-1282974b7d6a6b1c865f-20260729-f0f2e26",
+  "project_id": "project-1282974b7d6a6b1c865f",
+  "analyzed_at": "2026-07-28T22:08:00Z",
+  "identity": {
+    "project_name": "Adeve",
+    "developer_name": "Jackeyhate9",
+    "primary_url": "https://github.com/Jackeyhate9/Adeve",
+    "repository_url": "https://github.com/Jackeyhate9/Adeve"
+  },
+  "editorial": {
+    "one_sentence": "面向需要推广独立产品的开发者与小团队，通过对话式 AI、活动画布、内容生成、跟踪链接、审批和可选 Postiz 发布，把项目资料转成可执行推广流程。",
+    "short_summary": "Adeve 是一个本地运行的 AI Launch Agent 演示版，可接收 GitHub、SaaS、App、扩展、API、MCP 工具等项目，生成定位策略、多平台内容、推广日历、跟踪链接、导出包与审批队列，并可在明确配置后通过 Postiz 发布。",
+    "why_it_matters": "它没有把产品推广简化成一次文案生成，而是把项目理解、渠道内容、线索、跟踪、审批和发布状态组织成可复查的活动资产；同时默认采用模拟或手工发布，为有外部写入的 Agent 工作流保留控制点。",
+    "key_takeaways": [
+      "把 AI 输出沉淀为活动、内容、链接和审批等可继续操作的领域资产",
+      "外部发布默认走模拟或手工路径，真实写入必须先批准",
+      "将第三方发布平台作为可替换适配器，而不是把产品边界绑定到单一平台"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要发布新项目的独立开发者",
+      "运营多个产品的小团队",
+      "需要跨平台准备推广内容的营销人员"
+    ],
+    "usage_contexts": [
+      "把一个项目仓库或产品网址整理成发布活动",
+      "生成并审核不同平台的推广内容",
+      "导出手工发布包或经批准提交到 Postiz",
+      "使用跟踪链接和活动数据复盘推广"
+    ],
+    "jobs_to_be_done": [
+      "把分散的项目事实转成结构化推广计划",
+      "在多个平台准备一致但适配渠道的内容",
+      "在自动化发布前保留人工审批和审计"
+    ],
+    "pain_points": [
+      "独立开发者往往同时承担产品、内容和渠道工作",
+      "一次性 AI 文案缺少活动、指标和发布状态上下文",
+      "跨平台真实发布涉及账号连接、误发和平台风控风险"
+    ],
+    "existing_alternatives": [
+      "手工使用文档和表格规划发布",
+      "分别在通用 AI 对话中生成文案",
+      "直接使用社交媒体排程工具"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web",
+      "cli",
+      "api"
+    ],
+    "platforms": [
+      "本地 Web",
+      "Windows",
+      "Node.js"
+    ],
+    "core_capabilities": [
+      "对话式项目接入与目标识别",
+      "推广策略与多平台内容生成",
+      "活动画布、日历和导出包",
+      "跟踪链接、线索与分析快照",
+      "审批门控的 Postiz 发布",
+      "CLI 与 MCP 接口"
+    ],
+    "workflow": [
+      "在本地启动 Adeve 并录入项目或选择演示项目",
+      "系统识别项目类型、用户和推广目标",
+      "生成策略、平台内容、指标计划与活动日历",
+      "在活动画布检查内容、链接、线索和就绪度",
+      "导出手工发布包或批准进入 Postiz 队列",
+      "同步发布结果与活动数据并继续调整"
+    ],
+    "ai_role": "agentic",
+    "delivery_mode": [
+      "local_first",
+      "self_hosted",
+      "hybrid"
+    ],
+    "privacy_characteristics": [
+      "默认在本地运行并使用 SQLite 保存活动资产",
+      "真实发布仅在用户配置 Postiz 后启用",
+      "外部写入需要审批，立即发布还需二次确认"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "覆盖从产品接入到活动复盘的完整推广资产，而不只生成文案",
+      "把 Postiz 定义为可选发布适配器，Adeve 保留策略、内容、审批和跟踪职责",
+      "默认模拟或手工发布，并为真实发布设置就绪度和确认门槛"
+    ],
+    "tradeoffs": [
+      "完整活动模型比单次内容生成更可维护，但需要更多设置和审核",
+      "本地运行提高控制力，但第三方发布与模型能力仍需用户自行配置"
+    ],
+    "limitations": [
+      "当前明确标注为 v0.1.0-demo 和公开 MVP，不是生产 SaaS",
+      "本版本没有直接平台 OAuth 发布能力",
+      "仓库未发现明确的软件许可证，不能仅凭公开源码假定可自由复用",
+      "真实发布稳定性、平台覆盖和商业定价尚未得到公开验证"
+    ],
+    "comparable_projects": [
+      "Postiz",
+      "通用 AI 文案助手",
+      "社交媒体内容日历",
+      "产品发布检查清单"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "public_demo",
+      "unknown"
+    ],
+    "technology_facts": [
+      {
+        "name": "Next.js 16, React 19 and TypeScript",
+        "category": "web_application",
+        "evidence_ids": [
+          "ev-adeve-package"
+        ]
+      },
+      {
+        "name": "Prisma with SQLite",
+        "category": "persistence",
+        "evidence_ids": [
+          "ev-adeve-prisma"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "marketing_growth",
+    "secondary_domains": [
+      "ai_tools",
+      "productivity"
+    ],
+    "primary_jtbd": "market_product",
+    "capability_tags": [
+      "generation",
+      "automation",
+      "publishing",
+      "analysis",
+      "monitoring",
+      "collaboration"
+    ],
+    "user_tags": [
+      "developers",
+      "marketers",
+      "small_teams"
+    ],
+    "technology_tags": [
+      "typescript",
+      "nextjs",
+      "react",
+      "sqlite"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-adeve-workflow",
+      "kind": "source_fact",
+      "statement": "Adeve 将多种项目输入转成推广策略、多平台内容、跟踪链接、导出包、审批流程和分析报告。",
+      "evidence_ids": [
+        "ev-adeve-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-adeve-publishing-boundary",
+      "kind": "source_fact",
+      "statement": "默认发布路径是 MockPublisher 或 ManualPublisher；真实 Postiz 写入需要用户配置和审批，立即发布还要求二次确认。",
+      "evidence_ids": [
+        "ev-adeve-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-adeve-stage",
+      "kind": "source_fact",
+      "statement": "当前版本明确标注为 v0.1.0-demo、公开 MVP，而不是生产 SaaS。",
+      "evidence_ids": [
+        "ev-adeve-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-adeve-stack",
+      "kind": "code_fact",
+      "statement": "固定提交使用 Next.js、React、TypeScript、Prisma 与 SQLite，并提供 CLI 和 MCP 脚本入口。",
+      "evidence_ids": [
+        "ev-adeve-package",
+        "ev-adeve-prisma"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-adeve-insight",
+      "kind": "editorial_interpretation",
+      "statement": "把推广内容组织成可审批、可跟踪、可导出的活动资产，比一次性生成文案更适合长期运营。",
+      "evidence_ids": [
+        "ev-adeve-readme",
+        "ev-adeve-prisma"
+      ],
+      "confidence": 0.96
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "明确的软件许可证",
+      "生产环境稳定性与使用规模",
+      "商业定价和正式支持范围"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

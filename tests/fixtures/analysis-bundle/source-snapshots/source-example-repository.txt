@@ -1,0 +1,1 @@
+package.json declares Vue as a dependency.

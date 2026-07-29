@@ -1,0 +1,199 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0764e89972d8ce8c1f28-20260729-evidence11",
+  "project_id": "project-0764e89972d8ce8c1f28",
+  "analyzed_at": "2026-07-29T00:00:40Z",
+  "identity": {
+    "project_name": "supergeo.info",
+    "developer_name": "Limo",
+    "primary_url": "https://supergeo.info/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向中文内容创作者、SEO 与营销从业者，通过内容评分、改写、竞品研究和引用监控的一体化工作流，解决生成式搜索内容优化工具分散的问题。",
+    "short_summary": "SuperGeo.info 是一套网页端 GEO 工具集合，围绕内容规划、创作优化、竞品与引用来源研究、发布后监控四个阶段组织 13 个模块。用户可提交 URL 或文本获得评分和建议，并按套餐使用 AI 改写、全站分析与多平台引用跟踪。",
+    "why_it_matters": "它值得关注的不是单一 GEO 评分器，而是把写前研究、写中优化和发布后监控串成连续工作流，展示了新兴营销概念如何被收敛为可操作的垂直工具组合。",
+    "key_takeaways": [
+      "用四阶段工作流组织多项工具，比按技术能力罗列功能更接近用户完成内容优化的过程。",
+      "免费评分作为低门槛入口，付费能力集中在持续改写、监控和团队协作。",
+      "评分结果、优化动作和后续引用监控形成从诊断到验证的闭环。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望提高内容在 AI 搜索中可引用性的中文内容创作者",
+      "需要规划和优化品牌内容的 SEO 与营销从业者",
+      "需要批量检查站点内容健康度的小团队"
+    ],
+    "usage_contexts": [
+      "写作前研究关键词、问题和内容结构",
+      "发布前检查文章或产品页的 GEO 可读性",
+      "发布后跟踪品牌在多个 AI 平台中的引用情况"
+    ],
+    "jobs_to_be_done": [
+      "判断现有内容是否适合被生成式搜索引用",
+      "获得可执行的内容结构与改写建议",
+      "持续观察品牌或内容在 AI 平台中的引用变化"
+    ],
+    "pain_points": [
+      "GEO 是新兴实践，评价标准和动作分散",
+      "内容诊断、改写、竞品研究和监控通常需要多种工具",
+      "只看一次评分无法验证发布后的实际引用变化"
+    ],
+    "existing_alternatives": [
+      "分别使用 SEO、内容生成和品牌监控工具",
+      "根据公开 GEO 指南人工检查内容",
+      "在不同 AI 平台中手工搜索品牌与内容引用"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web browser"
+    ],
+    "core_capabilities": [
+      "按五个维度与多项指标评估内容",
+      "生成内容规划和结构化优化建议",
+      "使用 AI 改写内容",
+      "分析竞品与引用来源",
+      "跟踪多个 AI 平台中的品牌引用"
+    ],
+    "workflow": [
+      "输入页面 URL 或粘贴文本",
+      "由模型与规则组合分析内容",
+      "查看评分和按影响度组织的建议",
+      "按需执行 AI 改写或结构化优化",
+      "发布后持续查看引用监控结果"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "官网称 AI 调用只传输必要片段，免费评分记录 48 小时后清除；本次未独立验证其实现"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "围绕规划、创作、研究和监控组织完整 GEO 工作流",
+      "以中文内容和国内外 AI 搜索平台为主要使用环境",
+      "把一次性内容诊断与发布后的引用跟踪连接起来"
+    ],
+    "tradeoffs": [
+      "工具覆盖面广，也增加了用户理解各指标和模块边界的成本",
+      "评分与改写依赖平台设定的规则和模型，不能替代真实搜索表现验证"
+    ],
+    "limitations": [
+      "官网中的效果数据和准确性指标多为产品方自述，本次未独立复核",
+      "未实际运行评分、改写和监控任务，无法验证输出质量与延迟",
+      "公开页面不足以证明用户规模、商业成绩或长期引用提升"
+    ],
+    "comparable_projects": [
+      "Ahrefs",
+      "SEMrush",
+      "Surfer SEO",
+      "Writesonic GEO"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free",
+      "subscription"
+    ],
+    "technology_facts": [
+      {
+        "name": "Moonshot Kimi",
+        "category": "AI model",
+        "evidence_ids": [
+          "ev-homepage-workflow"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "marketing_growth",
+    "secondary_domains": [
+      "content_creation",
+      "ai_tools"
+    ],
+    "primary_jtbd": "market_product",
+    "capability_tags": [
+      "analysis",
+      "generation",
+      "structured_research",
+      "monitoring",
+      "ai_rewrite"
+    ],
+    "user_tags": [
+      "content_creators",
+      "marketers",
+      "small_teams"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游在 2026-07-23 将 supergeo.info 记录为帮助 GEO 从业者的工具集合平台。",
+      "evidence_ids": [
+        "ev-upstream-record"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-product-scope",
+      "kind": "source_fact",
+      "statement": "官网将 13 个工具组织为内容规划、创作优化、竞品研究和发布后监控四个阶段。",
+      "evidence_ids": [
+        "ev-homepage-scope"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-workflow",
+      "kind": "source_fact",
+      "statement": "用户可输入 URL 或文本，经过模型与规则分析后获得建议，并可继续使用改写和引用监控。",
+      "evidence_ids": [
+        "ev-homepage-workflow"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-pricing",
+      "kind": "source_fact",
+      "statement": "官网描述免费版每月包含五次评分，付费版增加无限评分、AI 改写、引用监控和团队协作。",
+      "evidence_ids": [
+        "ev-homepage-pricing"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-editorial-value",
+      "kind": "editorial_interpretation",
+      "statement": "该产品的可借鉴点是把新兴 GEO 概念转化为从研究到监控的连续垂直工作流。",
+      "evidence_ids": [
+        "ev-homepage-scope",
+        "ev-homepage-workflow"
+      ],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.9,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "实际评分和改写质量",
+      "监控覆盖的真实稳定性",
+      "开源状态与完整技术栈",
+      "用户规模与商业成绩"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

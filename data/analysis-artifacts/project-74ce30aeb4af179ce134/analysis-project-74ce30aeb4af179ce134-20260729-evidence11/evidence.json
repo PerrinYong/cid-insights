@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-74ce30aeb4af179ce134",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L115",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T00:20:00Z",
+      "supports": [
+        "claims.claim-upstream-record",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [诗经阅读](https://song-of-books.github.io/)：305 首《诗经》全文阅读，含注释、译文、拼音标注和古风宣纸体验，支持收藏与搜索 - [GitHub 仓库](https://github.com/song-of-books/song-of-books.github.io)",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-features",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/song-of-books/song-of-books.github.io/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:20:10Z",
+      "supports": [
+        "claims.claim-reading-features",
+        "claims.claim-editorial-value",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "古风诗经阅读网站，收录《诗经》305篇，支持分类浏览、关键词搜索、拼音标注、收藏和分享。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-deployment",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/song-of-books/song-of-books.github.io/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:20:10Z",
+      "supports": [
+        "claims.claim-deployment"
+      ],
+      "excerpt": "项目通过 GitHub Actions 自动部署到 GitHub Pages。",
+      "strength": "explicit"
+    }
+  ]
+}

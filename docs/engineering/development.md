@@ -1,0 +1,107 @@
+# 开发工作流
+
+## 1. 目标开发环境
+
+- Python 3.12+
+- `pip` 或 `uv`
+- Node.js 24 LTS
+- npm
+
+当前命令入口：
+
+```powershell
+uv sync --extra dev --locked
+uv run python -m cid_insights export-schemas
+uv run python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
+uv run ruff check apps/pipeline/src apps/pipeline/tests
+uv run pytest
+
+cd apps/web
+npm ci
+npm run test
+npm run build
+npm run dev
+```
+
+GitHub Pages 使用仓库子路径构建，并为不支持路由重写的静态主机生成 `404.html`
+回退。专用浏览器检查会模拟 Pages 对嵌套路由返回 HTTP 404 后仍由 Vue Router
+恢复页面：
+
+```powershell
+$env:VITE_BASE_PATH = "/chinese-independent-developer-insights/"
+npm run build:pages
+npm run test:pages
+Remove-Item Env:VITE_BASE_PATH
+```
+
+## 2. 配置
+
+- 使用 `.env.example` 说明变量；
+- `.env` 和密钥不提交；
+- 日志不得输出完整 token；
+- 前端环境变量不得包含服务端凭据；
+- 新增变量时同步更新示例、文档和验证逻辑。
+
+## 3. 功能变更流程
+
+1. 确认对应用户任务和产品范围；
+2. 完成功能方案；
+3. 确认数据契约和版本影响；
+4. 编写测试或最小回归夹具；
+5. 实现最小垂直切片；
+6. 验证数据、界面和文档；
+7. 记录迁移、已知问题和回滚方式。
+
+## 4. 数据规则变更
+
+解析、身份、标签、统计和质量规则变更必须说明：
+
+- 原因；
+- 受影响记录；
+- 版本变化；
+- 是否需要全量重算；
+- 前后结果比较；
+- 发布兼容性。
+
+## 5. 前端变更
+
+每个页面至少验证：
+
+- 首次加载；
+- 成功数据；
+- 空数据；
+- 无筛选结果；
+- 请求或解析错误；
+- 部分数据和过期提示；
+- 移动端；
+- 键盘和焦点；
+- 来源入口。
+
+## 6. 代码质量
+
+当前统一工具链：
+
+- Python：Ruff lint、Ruff format、Pytest；
+- Web：Vue TypeScript 检查、Vitest、Vite 生产构建；
+- 契约：Pydantic JSON Schema 与生成的 TypeScript 类型；
+- 根目录提供 `check`、`test`、`build` 等统一脚本；
+- CI 和本地使用相同命令；
+- Python 依赖由 `pyproject.toml` 声明、`uv.lock` 固定，CI 使用 `--locked`
+  拒绝未同步的依赖解析；Web 依赖由 `package-lock.json` 固定。
+- `pip install -e ".[dev]"` 仍可用于临时开发环境，但正式 CI 和调度环境应消费
+  `uv.lock`，确保契约生成与 DuckDB/Parquet 行为可复现。
+
+Pyright、ESLint、Prettier、Testing Library 和 Playwright 只在出现对应真实检查需求时引入，不作为当前已安装能力描述。
+
+## 7. 文档同步
+
+以下变化必须更新文档：
+
+- 页面或用户流程；
+- 数据字段或口径；
+- 标签；
+- 环境变量；
+- CLI；
+- 发布方式；
+- 已知限制；
+- 项目边界。

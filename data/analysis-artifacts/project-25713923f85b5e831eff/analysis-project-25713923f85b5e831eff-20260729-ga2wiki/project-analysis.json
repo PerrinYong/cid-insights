@@ -1,0 +1,168 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-25713923f85b5e831eff-20260729-ga2wiki",
+  "project_id": "project-25713923f85b5e831eff",
+  "analyzed_at": "2026-07-28T21:33:00Z",
+  "identity": {
+    "project_name": "Grow a garden2",
+    "developer_name": "fastend",
+    "primary_url": "https://www.growagardens2codes.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向 Grow a Garden 2 玩家，通过攻略、结构化游戏资料、兑换码和计算工具帮助其查询机制并规划种植与资源决策。",
+    "short_summary": "Grow a Garden 2 Tools & Wiki 是一个独立玩家站点，把作物、突变、宠物、天气与装备资料，兑换码、事件攻略和计算器集中到同一入口；站点还明确区分已核验信息、争议信息和仍在建设的工具。",
+    "why_it_matters": "它展示了垂直内容产品如何从搜索型攻略扩展到决策工具：先用高频资料和事件内容建立入口，再用利润计算、概率模拟和路线规划承接更具体的玩家任务。",
+    "key_takeaways": [
+      "围绕一个游戏同时组织资料库、时效内容和计算工具，形成连续探索路径",
+      "将争议或未核实数据显式标注，避免攻略站把猜测包装成确定事实",
+      "先上线可用的资料结构，再逐步补充高复杂度计算器"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "Grow a Garden 2 玩家",
+      "需要查询活动、物品和种植机制的玩家"
+    ],
+    "usage_contexts": [
+      "查询当前兑换码和奖励",
+      "比较作物价值、突变效果和宠物能力",
+      "规划活动、种植路线和资源投入"
+    ],
+    "jobs_to_be_done": [
+      "快速找到可信的游戏机制与活动信息",
+      "在投入游戏资源前比较可能收益和风险"
+    ],
+    "pain_points": [
+      "游戏资料分散在更新、社区帖子和视频中",
+      "活动与数值变化快，旧攻略容易误导",
+      "只看物品列表难以直接支持种植和购买决策"
+    ],
+    "existing_alternatives": [
+      "Roblox 游戏页面",
+      "社区 Wiki 与论坛帖子",
+      "视频攻略和社交媒体更新"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "游戏资料检索",
+      "兑换码与活动信息汇总",
+      "作物收益比较",
+      "突变概率与路线工具",
+      "专题攻略"
+    ],
+    "workflow": [
+      "从兑换码、资料库、攻略或工具入口选择当前任务",
+      "查看对应作物、突变、宠物、天气或活动信息",
+      "使用计算器比较价值和收益",
+      "根据已核验信息调整种植或资源计划"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "在同一垂直站点连接 Wiki 数据、时效攻略和计算器",
+      "内容维护原则要求不确定机制明确标注而非写成已确认事实",
+      "攻略主题直接围绕资源投入、活动窗口和游戏内决策"
+    ],
+    "tradeoffs": [
+      "专注单一游戏提高任务相关性，但价值依赖游戏持续活跃和规则更新",
+      "工具准确性依赖数值来源与更新速度"
+    ],
+    "limitations": [
+      "站点为非官方玩家资源，不代表 Roblox 或游戏开发者",
+      "突变概率模拟和路线优化仍标记为建设中",
+      "公开页面没有说明完整的数据更新频率和校验流程"
+    ],
+    "comparable_projects": [
+      "游戏社区 Wiki",
+      "Roblox 攻略站",
+      "游戏数值计算器"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "game_tools",
+    "secondary_domains": [
+      "education"
+    ],
+    "primary_jtbd": "search_information",
+    "capability_tags": [
+      "search",
+      "aggregation",
+      "analysis"
+    ],
+    "user_tags": [
+      "general_users"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-ga2-home",
+      "kind": "source_fact",
+      "statement": "站点集中提供 Grow a Garden 2 的计算工具、作物与突变资料、攻略和兑换码。",
+      "evidence_ids": [
+        "ev-ga2-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-ga2-tools",
+      "kind": "source_fact",
+      "statement": "工具区包含作物利润计算器，并将突变概率模拟和种植路线优化标记为建设中。",
+      "evidence_ids": [
+        "ev-ga2-tools"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-ga2-maintenance",
+      "kind": "source_fact",
+      "statement": "站点声明会依据公开游戏和社区信息更新内容，并要求不确定数值或机制明确标注。",
+      "evidence_ids": [
+        "ev-ga2-about"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-ga2-insight",
+      "kind": "editorial_interpretation",
+      "statement": "资料库、时效攻略和计算工具的组合，使内容流量可以继续进入具体的游戏决策任务。",
+      "evidence_ids": [
+        "ev-ga2-home",
+        "ev-ga2-tools",
+        "ev-ga2-guides"
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.95,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "站点技术栈",
+      "商业模式",
+      "完整的数据更新频率"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

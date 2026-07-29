@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-e8328c0b53ea794c7f02",
+  "evidence": [
+    {
+      "evidence_id": "ev-pdf2md-appstore",
+      "source_type": "app_store",
+      "source_url": "https://apps.apple.com/cn/app/pdf2md/id6737130377",
+      "accessed_at": "2026-07-28T22:16:00Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "business_and_technology",
+        "claims.claim-pdf2md-offline",
+        "claims.claim-pdf2md-ocr",
+        "claims.claim-pdf2md-batch",
+        "claims.claim-pdf2md-platforms",
+        "claims.claim-pdf2md-insight"
+      ],
+      "excerpt": "App Store 页面说明应用在设备端将 PDF 转为单一 Markdown，支持图片 OCR、批量与后台任务；隐私标签声明不收集数据，但 Apple 注明该信息未经验证。",
+      "strength": "explicit"
+    }
+  ]
+}

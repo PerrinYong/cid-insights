@@ -1,0 +1,61 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-18f3d3322240637acefa",
+  "evidence": [
+    {
+      "evidence_id": "ev-photoanimate-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1617",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T02:13:00Z",
+      "supports": [
+        "claims.claim-photoanimate-upstream",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [Photo Animate AI](https://photoanimate.org/)：利用人工智能动画技术，将静态照片转化为动态、逼真的视频",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-photoanimate-positioning",
+      "source_type": "official_homepage",
+      "source_url": "https://photoanimate.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:14:00Z",
+      "supports": [
+        "claims.claim-photoanimate-positioning",
+        "claims.claim-photoanimate-editorial",
+        "editorial.why_it_matters"
+      ],
+      "excerpt": "Transform static photos into dynamic, lifelike videos with advanced AI animation technology.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-photoanimate-controls",
+      "source_type": "official_homepage",
+      "source_url": "https://photoanimate.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:14:00Z",
+      "supports": [
+        "claims.claim-photoanimate-controls",
+        "product_model.core_capabilities",
+        "business_and_technology.pricing_model"
+      ],
+      "excerpt": "Choose 5, 10 or 12 seconds.\n- Choose 480p, 720p or 1080p and an aspect ratio.\n- Generation displays a credit cost before execution.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-photoanimate-usecases",
+      "source_type": "official_homepage",
+      "source_url": "https://photoanimate.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T02:14:00Z",
+      "supports": [
+        "claims.claim-photoanimate-usecases",
+        "claims.claim-photoanimate-editorial",
+        "problem_model.usage_contexts"
+      ],
+      "excerpt": "The homepage describes old family photos, restored portraits, memorial projects, family storytelling and creator content as use cases.",
+      "strength": "supporting"
+    }
+  ]
+}

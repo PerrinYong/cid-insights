@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-d83a04f85f7027707f51",
+  "evidence": [
+    {
+      "evidence_id": "ev-scribix-workflow",
+      "source_type": "official_homepage",
+      "source_url": "https://scribix.io/",
+      "accessed_at": "2026-07-28T20:21:00Z",
+      "supports": [
+        "product_model.core_capabilities",
+        "product_model.workflow",
+        "claims.claim-scribix-workflow"
+      ],
+      "excerpt": "官网工作流说明自动语言检测、说话人标签、词级时间戳、回听和内联编辑。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-scribix-export",
+      "source_type": "official_homepage",
+      "source_url": "https://scribix.io/",
+      "accessed_at": "2026-07-28T20:21:00Z",
+      "supports": [
+        "product_model.workflow",
+        "claims.claim-scribix-export"
+      ],
+      "excerpt": "官网列出 TXT、DOCX、SRT、VTT 与 CSV 五种导出格式。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-scribix-privacy",
+      "source_type": "official_homepage",
+      "source_url": "https://scribix.io/",
+      "accessed_at": "2026-07-28T20:21:00Z",
+      "supports": [
+        "product_model.privacy_characteristics",
+        "claims.claim-scribix-retention"
+      ],
+      "excerpt": "FAQ 表示源音视频 14 天后自动删除，转录文本保留至删除或关闭账户。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-scribix-quality",
+      "source_type": "official_homepage",
+      "source_url": "https://scribix.io/",
+      "accessed_at": "2026-07-28T20:21:00Z",
+      "supports": [
+        "differentiation.limitations",
+        "claims.claim-scribix-limit"
+      ],
+      "excerpt": "FAQ 说明准确率受录音清晰度、噪声、口音、词汇和重叠说话影响。",
+      "strength": "explicit"
+    }
+  ]
+}

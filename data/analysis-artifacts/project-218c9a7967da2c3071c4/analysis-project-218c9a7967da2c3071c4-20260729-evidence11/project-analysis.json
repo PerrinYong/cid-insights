@@ -1,0 +1,190 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-218c9a7967da2c3071c4-20260729-evidence11",
+  "project_id": "project-218c9a7967da2c3071c4",
+  "analyzed_at": "2026-07-29T02:24:00Z",
+  "identity": {
+    "project_name": "yizhan.club",
+    "developer_name": "Harries",
+    "primary_url": "https://www.yizhan.club/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向寻找 AI 产品的开发者、创作者和普通用户，通过分类目录、比较、投票与社区提交集中发现候选工具。",
+    "short_summary": "Yizhan 是一个 AI 工具发现与比较目录，按聊天、编程、图像、交易和写作等类别组织产品，并提供最新工具、投票、提交和论坛入口。它帮助用户缩小候选范围，但目录规模、更新速度与排名可信度仍需独立验证。",
+    "why_it_matters": "AI 工具快速增加后，发现产品本身成为新的信息问题。目录产品的长期差异不在收录数字，而在分类质量、比较维度、更新机制和推荐信号是否透明。",
+    "key_takeaways": [
+      "用用户任务而非模型名称组织目录，更接近真实选择过程。",
+      "提交与投票可以扩展覆盖面，但需要公开审核和排序规则。",
+      "目录价值应由更新质量和可比较信息证明，而不是仅靠收录数量。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "寻找 AI 工具的开发者",
+      "评估创作工具的内容创作者",
+      "比较软件候选的普通用户"
+    ],
+    "usage_contexts": [
+      "按任务类别发现 AI 工具",
+      "比较多个工具候选",
+      "提交新工具或参与社区讨论"
+    ],
+    "jobs_to_be_done": [
+      "从快速增长的 AI 工具中发现并比较适合当前任务的候选产品",
+      "用分类和社区信号缩小调研范围"
+    ],
+    "pain_points": [
+      "AI 工具数量多且分散",
+      "相似产品的定位与差异不容易快速比较",
+      "目录排名和推荐信号可能缺少透明依据"
+    ],
+    "existing_alternatives": [
+      "搜索引擎",
+      "通用软件目录",
+      "社交媒体推荐与榜单"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "AI 工具聚合",
+      "分类浏览与搜索",
+      "候选工具比较",
+      "最新工具展示",
+      "投票与排序信号",
+      "工具提交与论坛"
+    ],
+    "workflow": [
+      "按任务类别浏览或搜索",
+      "查看并比较候选工具",
+      "进入工具详情或外部产品",
+      "提交工具或参与社区"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "专门聚合 AI 产品",
+      "同时提供分类发现、比较和投票",
+      "允许社区提交工具并进入论坛"
+    ],
+    "tradeoffs": [
+      "大范围收录提高发现概率，也会增加陈旧、重复和低质量条目的治理成本",
+      "投票提供轻量社区信号，但不能直接代表产品质量或适用性"
+    ],
+    "limitations": [
+      "目录规模和条目新鲜度未独立审计",
+      "排名、推荐和投票防操纵机制不明确",
+      "目录收录不等于对外部工具质量、安全或商业表现的验证"
+    ],
+    "comparable_projects": [
+      "AI 工具目录",
+      "通用软件比较网站",
+      "社区产品榜单"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free_access",
+      "unknown"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "ai_tools",
+    "secondary_domains": [
+      "marketing_growth",
+      "productivity"
+    ],
+    "primary_jtbd": "compare_projects",
+    "capability_tags": [
+      "aggregation",
+      "search",
+      "filtering",
+      "collaboration",
+      "publishing"
+    ],
+    "user_tags": [
+      "developers",
+      "content_creators",
+      "general_users",
+      "marketers"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-yizhan-upstream",
+      "kind": "structured_extraction",
+      "statement": "上游将 yizhan.club 记录为发现、比较和推荐 AI 工具的平台。",
+      "evidence_ids": [
+        "ev-yizhan-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-yizhan-positioning",
+      "kind": "source_fact",
+      "statement": "官网把产品描述为用于发现、比较和排行 AI 工具与软件的目录。",
+      "evidence_ids": [
+        "ev-yizhan-positioning"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-yizhan-categories",
+      "kind": "source_fact",
+      "statement": "导航按聊天、编程、图像、交易和写作等 AI 工具类别组织。",
+      "evidence_ids": [
+        "ev-yizhan-workflow"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-yizhan-community",
+      "kind": "source_fact",
+      "statement": "网站提供工具投票、提交和论坛入口。",
+      "evidence_ids": [
+        "ev-yizhan-workflow"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-yizhan-editorial",
+      "kind": "editorial_interpretation",
+      "statement": "AI 工具目录的长期价值取决于可解释分类、更新质量和透明比较信号，而不只是收录规模。",
+      "evidence_ids": [
+        "ev-yizhan-positioning",
+        "ev-yizhan-workflow",
+        "ev-yizhan-boundary"
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.95,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "准确目录规模",
+      "条目更新频率",
+      "排名和推荐算法",
+      "投票防操纵机制",
+      "公开源码"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

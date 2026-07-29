@@ -1,0 +1,193 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-d83a04f85f7027707f51-20260729-homepage",
+  "project_id": "project-d83a04f85f7027707f51",
+  "analyzed_at": "2026-07-28T20:23:00Z",
+  "identity": {
+    "project_name": "Scribix",
+    "developer_name": "suio03",
+    "primary_url": "https://scribix.io/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向需要复用录音内容的创作者和知识工作者，通过说话人分离、词级时间戳、在线校对与多格式导出将音视频转成可用文字。",
+    "short_summary": "Scribix 是云端音视频转录工作区，支持常见音视频格式、自动语言检测、说话人标签、词级时间戳和在线编辑，可导出 TXT、DOCX、SRT、VTT 与 CSV。",
+    "why_it_matters": "它没有把转录终点定义为一段不可检查的文本，而是围绕回听、改名说话人、逐字定位、校对和面向文档、字幕、表格的导出组织后续工作流，并明确提醒重要内容需要人工复核。",
+    "key_takeaways": [
+      "把转录结果设计成可回听、可编辑的中间资产",
+      "围绕下游文档、字幕和研究工作流提供不同导出格式",
+      "在准确率宣传旁明确显示录音条件与人工复核边界"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "视频与播客内容创作者",
+      "记者、研究者和访谈人员",
+      "需要整理课程录音的学生"
+    ],
+    "usage_contexts": [
+      "把长视频转为字幕、文章或短内容素材",
+      "整理采访、播客、焦点小组或课程录音",
+      "按词级时间戳回听和核对引用"
+    ],
+    "jobs_to_be_done": [
+      "将音视频中的对话转换成可核对、可编辑、可导出的文字资产"
+    ],
+    "pain_points": [
+      "人工重听和抄写长录音耗时",
+      "多说话人对话难以分段",
+      "纯文本缺少回到原音频的精确位置",
+      "字幕、文档和研究工具需要不同格式"
+    ],
+    "existing_alternatives": [
+      "人工转录",
+      "视频平台自动字幕",
+      "通用语音转文字工具",
+      "专业人工转录服务"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "浏览器"
+    ],
+    "core_capabilities": [
+      "音视频转录",
+      "自动语言检测",
+      "说话人分离与改名",
+      "词级时间戳回听",
+      "在线校对",
+      "文档、字幕和表格导出"
+    ],
+    "workflow": [
+      "上传音视频文件",
+      "等待语言识别、转录、说话人分离和词级时间戳",
+      "点击文字回听对应时刻",
+      "修正文本并重命名说话人",
+      "复制或导出为 TXT、DOCX、SRT、VTT 或 CSV"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "上传的音视频在 14 天后自动删除",
+      "转录文本保留至用户删除或关闭账户"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "词级时间戳把文字编辑与原始录音回听连接起来",
+      "同一结果覆盖文档、字幕和表格导出",
+      "明确说明准确率受噪声、口音和重叠说话影响"
+    ],
+    "tradeoffs": [
+      "云端上传降低本地计算要求但引入素材传输与保留边界",
+      "说话人分离和准确率依赖录音质量",
+      "免费额度和文件限制会影响长内容工作流"
+    ],
+    "limitations": [
+      "重要、法律或合规转录仍需合格人员复核",
+      "说话人标签只在录音质量支持时可靠",
+      "官网不同位置对免费与付费文件大小描述存在差异",
+      "缺少公开代码和具体转录模型信息"
+    ],
+    "comparable_projects": [
+      "Otter.ai",
+      "Descript",
+      "Whisper 转录工具",
+      "视频平台自动字幕"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "freemium",
+      "subscription"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "media_processing",
+    "secondary_domains": [
+      "content_creation"
+    ],
+    "primary_jtbd": "process_media",
+    "capability_tags": [
+      "speech_to_text",
+      "extraction",
+      "editing",
+      "conversion",
+      "translation"
+    ],
+    "user_tags": [
+      "content_creators",
+      "students",
+      "general_users"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-scribix-workflow",
+      "kind": "source_fact",
+      "statement": "Scribix 提供自动语言检测、说话人标签、词级时间戳与在线编辑。",
+      "evidence_ids": [
+        "ev-scribix-workflow"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-scribix-export",
+      "kind": "source_fact",
+      "statement": "转录结果可导出为 TXT、DOCX、SRT、VTT 和 CSV。",
+      "evidence_ids": [
+        "ev-scribix-export"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-scribix-retention",
+      "kind": "source_fact",
+      "statement": "官网表示上传的源音视频 14 天后自动删除，转录文本保留至用户删除或关闭账户。",
+      "evidence_ids": [
+        "ev-scribix-privacy"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-scribix-limit",
+      "kind": "source_fact",
+      "statement": "官网提醒转录质量受噪声、口音、专业词汇与重叠说话影响，重要内容需要复核。",
+      "evidence_ids": [
+        "ev-scribix-quality"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-scribix-insight",
+      "kind": "editorial_interpretation",
+      "statement": "词级回听、编辑和多格式导出让转录结果成为可复用工作资产，而非一次性文本。",
+      "evidence_ids": [
+        "ev-scribix-workflow",
+        "ev-scribix-export"
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.93,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "具体转录模型与供应商",
+      "实际准确率",
+      "产品技术栈"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

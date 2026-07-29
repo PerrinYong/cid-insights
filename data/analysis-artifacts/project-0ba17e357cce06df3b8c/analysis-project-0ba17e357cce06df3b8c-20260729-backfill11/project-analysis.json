@@ -1,0 +1,72 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0ba17e357cce06df3b8c-20260729-backfill11",
+  "project_id": "project-0ba17e357cce06df3b8c",
+  "analyzed_at": "2026-07-29T01:57:00Z",
+  "identity": {
+    "project_name": "热点智读",
+    "developer_name": "anyfly8",
+    "primary_url": "https://ainsight.aiext.co/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望快速理解每日热点的中文读者，通过 AI 聚合并按国内、经济、金融、宏观、科技等主题组织资讯分析，解决逐条浏览新闻难以形成结构化认识的问题。",
+    "short_summary": "热点智读是按日期归档的网页资讯分析产品，首页把全球热点内容分成国内、经济、金融、宏观、人物、军事、新闻和科技等栏目，并提供历史报告入口。它强调的不只是新闻列表，而是用分析内容帮助读者理解逻辑和趋势。",
+    "why_it_matters": "它把高频新闻消费从无限信息流改造成日期明确、主题分栏的有限报告单元。对独立内容产品而言，这种稳定栏目、可回看归档和明确阅读承诺，比单纯增加资讯数量更有助于形成使用习惯。",
+    "key_takeaways": [
+      "按日期和稳定主题组织内容，能把持续更新转化为可回看的知识资产。",
+      "先承诺理解目标，再展示资讯数量，有助于区别于普通聚合站。",
+      "每期有限报告单元适合自动生产，但仍需公开来源与生成方法来建立可信度。"
+    ]
+  },
+  "problem_model": {
+    "target_users": ["关注热点的普通读者", "需要快速掌握宏观与科技动态的从业者", "内容研究者"],
+    "usage_contexts": ["每日快速浏览多个主题的重点资讯", "按日期回看历史热点", "从分类报告中发现值得深入阅读的话题"],
+    "jobs_to_be_done": ["在有限时间内形成对当日热点的概览", "按主题理解新闻之间的关联", "回看某一天的资讯分析"],
+    "pain_points": ["新闻来源分散且数量过多", "单条快讯缺少背景和关联", "无限信息流不利于回看和比较"],
+    "existing_alternatives": ["新闻客户端", "人工编辑日报", "RSS 与资讯聚合器", "通用 AI 新闻摘要"]
+  },
+  "product_model": {
+    "product_forms": ["web"],
+    "platforms": ["Web"],
+    "core_capabilities": ["热点资讯聚合", "主题分类", "AI 分析与解读", "按日期归档"],
+    "workflow": ["打开当天归档首页", "查看各主题报告及资讯数量", "进入感兴趣的分类阅读分析", "通过日期归档回看历史内容"],
+    "ai_role": "core",
+    "delivery_mode": ["cloud"],
+    "privacy_characteristics": ["公开内容无需提交个人文件", "本次研究未核验站点的访问数据与 Cookie 政策"]
+  },
+  "differentiation": {
+    "distinctive_points": ["以日期归档而不是无限信息流组织内容", "并列呈现多个宏观和垂直主题", "产品主张从热点进一步解释逻辑与趋势"],
+    "tradeoffs": ["自动化可以扩大覆盖面，但分析质量和来源透明度需要持续治理", "多主题概览降低检索成本，但可能牺牲单一领域的深度"],
+    "limitations": ["首页未清楚展示分析方法、模型版本和来源口径", "未逐篇核验分析准确性与引用完整性", "产品所称全球覆盖范围未独立验证"],
+    "comparable_projects": ["人工编辑新闻简报", "新闻聚合与摘要产品", "按主题生成的 AI 日报"]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": ["free"],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": ["ai_tools", "productivity"],
+    "primary_jtbd": "search_information",
+    "capability_tags": ["aggregation", "analysis", "publishing"],
+    "user_tags": ["general_users", "content_creators"],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {"claim_id": "claim-upstream", "kind": "structured_extraction", "statement": "上游把热点智读描述为帮助读者理解热点逻辑、趋势与未来的阅读产品。", "evidence_ids": ["ev-upstream"], "confidence": 1.0},
+    {"claim_id": "claim-archive", "kind": "source_fact", "statement": "官网将产品称为 AI 驱动的全球热点资讯深度分析，并按日期提供历史报告。", "evidence_ids": ["ev-homepage"], "confidence": 1.0},
+    {"claim_id": "claim-categories", "kind": "source_fact", "statement": "首页列出国内、经济、金融、宏观、人物、军事、新闻和科技等分类报告。", "evidence_ids": ["ev-homepage"], "confidence": 1.0},
+    {"claim_id": "claim-content-design", "kind": "editorial_interpretation", "statement": "稳定分类与日期归档把每日更新转化为可回看、可比较的内容单元。", "evidence_ids": ["ev-homepage"], "confidence": 0.92}
+  ],
+  "quality": {
+    "analysis_confidence": 0.86,
+    "evidence_coverage": 1.0,
+    "unknown_fields": ["资讯来源清单与引用规则", "AI 模型和分析方法", "逐篇报告准确性", "商业模式"],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

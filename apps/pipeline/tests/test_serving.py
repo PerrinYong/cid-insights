@@ -1,0 +1,494 @@
+import json
+import shutil
+from pathlib import Path
+
+import cid_insights.serving as serving_module
+from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.contracts.analysis import AgentRun
+from cid_insights.contracts.identity import IdentityReviewReport, IdentityReviewSummary
+from cid_insights.contracts.metrics import AnalyticsPayload
+from cid_insights.contracts.serving import (
+    AnalysisHealthPayload,
+    AnalysisReviewAudit,
+    CurrentServingVersion,
+    DataHealthPayload,
+    OverviewPayload,
+    ProjectIndexPayload,
+    ReportsPayload,
+    ServingManifest,
+    VersionHistoryPayload,
+)
+from cid_insights.contracts.source import (
+    IssueSeverity,
+    ParsedSourceSnapshot,
+    SourceParseIssue,
+    SourceRecord,
+)
+from cid_insights.identity_review import project_identity_fingerprint
+from cid_insights.quality import load_quality_policy
+from cid_insights.serving import (
+    _review_status,
+    _usage_status,
+    build_serving_bundle,
+    publish_frontend_bundle,
+)
+
+ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
+QUALITY_POLICY = load_quality_policy(Path("config/quality/defaults.json"))
+
+
+def test_metadata_correction_is_not_counted_as_human_review() -> None:
+    audit = AnalysisReviewAudit(
+        resolution="metadata_correction",
+        initial_disposition="approved",
+        resolved_at="2026-07-29T00:30:00Z",
+        content_changed=True,
+    )
+
+    assert _review_status(audit) == "metadata_corrected"
+
+
+def test_usage_status_distinguishes_missing_partial_and_estimated_telemetry() -> None:
+    agent_run_path = ANALYSIS_BUNDLE_FIXTURE / "agent-run.json"
+    agent_run = AgentRun.model_validate_json(agent_run_path.read_text(encoding="utf-8"))
+
+    assert _usage_status(agent_run) == "unavailable"
+
+    agent_run.usage.token_measurement = "reported"
+    agent_run.usage.total_tokens = 100
+    assert _usage_status(agent_run) == "partial"
+
+    agent_run.usage.cost_measurement = "estimated"
+    agent_run.usage.cost_usd = 0.01
+    agent_run.usage.note = "Estimated with a fixed model price version."
+    assert _usage_status(agent_run) == "estimated"
+
+
+def test_identity_review_is_published_as_data_health_and_versions_output(
+    tmp_path: Path,
+) -> None:
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=1,
+        records=[
+            _source_record(
+                project_id="project-deadbeef",
+                project_name="示例项目",
+                project_url="https://example.com",
+                collected_on="2026-07-29",
+                line_number=10,
+            )
+        ],
+        issues=[
+            SourceParseIssue(
+                issue_id="issue-deadbeef",
+                source_id="consumer",
+                source_path="README.md",
+                line_number=10,
+                severity=IssueSeverity.WARNING,
+                code="duplicate_project_identity",
+                message="conflicting source identity",
+                raw_markdown="* 示例项目",
+            )
+        ],
+    )
+    parsed_snapshot_path = tmp_path / "parsed-source-snapshot.json"
+    parsed_snapshot_path.write_text(
+        json.dumps(parsed_snapshot.model_dump(mode="json"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+    serving_root = tmp_path / "serving"
+    without_review = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+    )
+    identity_review = IdentityReviewReport(
+        source_snapshot_id=parsed_snapshot.source_snapshot_id,
+        source_revision=parsed_snapshot.source_revision,
+        policy_version="test",
+        generated_at="2026-07-29T01:00:00Z",
+        summary=IdentityReviewSummary(
+            source_record_count=1,
+            raw_project_count=1,
+            resolved_project_count=1,
+            candidate_count=2,
+            unresolved_candidate_count=1,
+            active_merge_decision_count=1,
+            active_keep_separate_decision_count=0,
+            source_identity_conflict_count=1,
+            resolved_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
+        ),
+    )
+    identity_review_path = tmp_path / "identity-review.json"
+    identity_review_path.write_text(
+        json.dumps(identity_review.model_dump(mode="json"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    with_review = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+        identity_review_path=identity_review_path,
+    )
+    data_health = DataHealthPayload.model_validate_json(
+        (with_review.parent / "data-health.json").read_text(encoding="utf-8")
+    )
+    metrics = {metric.metric_id: metric for metric in data_health.metrics}
+
+    assert with_review.parent != without_review.parent
+    assert metrics["identity_candidate_review_coverage"].value == 0.5
+    assert metrics["unresolved_identity_candidates"].value == 1
+    assert metrics["source_identity_conflicts"].value == 1
+
+
+def _source_record(
+    *,
+    project_id: str,
+    project_name: str,
+    project_url: str,
+    collected_on: str,
+    line_number: int,
+) -> SourceRecord:
+    suffix = project_id.removeprefix("project-")
+    return SourceRecord(
+        source_record_id=f"record-{suffix}",
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        source_id="consumer",
+        source_path="README.md",
+        source_board="general",
+        archived_source=False,
+        line_start=line_number,
+        line_end=line_number,
+        collected_on=collected_on,
+        developer_id=f"developer-{suffix}",
+        developer_name=f"{project_name} Developer",
+        developer_links=[],
+        project_id=project_id,
+        project_name=project_name,
+        project_url=project_url,
+        canonical_project_url=f"{project_url}/",
+        project_status="active",
+        project_description=f"{project_name} source description",
+        more_information_urls=[],
+        raw_markdown=f"* {project_name}",
+    )
+
+
+def test_serving_bundle_is_versioned_checksummed_and_idempotent(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    quality_policy = QUALITY_POLICY.model_copy(deep=True)
+    quality_policy.publication_guardrails.minimum_projects_per_digest = 1
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=2,
+        records=[
+            _source_record(
+                project_id="project-deadbeef",
+                project_name="示例项目",
+                project_url="https://example.com",
+                collected_on="2026-07-29",
+                line_number=10,
+            ),
+            _source_record(
+                project_id="project-cafebabe",
+                project_name="未分析项目",
+                project_url="https://other.example.com",
+                collected_on="2026-07-01",
+                line_number=20,
+            ),
+        ],
+    )
+    parsed_snapshot_path = tmp_path / "parsed-source-snapshot.json"
+    parsed_snapshot_path.write_text(
+        json.dumps(parsed_snapshot.model_dump(mode="json"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+    analysis_directory = (
+        tmp_path / "analysis-artifacts" / "project-deadbeef" / "analysis-project-deadbeef-20260729"
+    )
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, analysis_directory)
+    analysis_path = analysis_directory / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["project_id"] = "project-deadbeef"
+    analysis["analysis_id"] = "analysis-project-deadbeef-20260729"
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    for filename in ("evidence.json", "agent-run.json"):
+        artifact_path = analysis_directory / filename
+        artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+        artifact["project_id"] = "project-deadbeef"
+        if filename == "agent-run.json":
+            artifact["source_fingerprint"] = analysis_input_fingerprint(
+                source_record_input(parsed_snapshot.records[0])
+            )
+        artifact_path.write_text(
+            json.dumps(artifact, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    source_snapshots_path = analysis_directory / "source-snapshots.json"
+    source_snapshots = json.loads(source_snapshots_path.read_text(encoding="utf-8"))
+    source_snapshots["project_id"] = "project-deadbeef"
+    source_snapshots_path.write_text(
+        json.dumps(source_snapshots, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    agent_run = json.loads((analysis_directory / "agent-run.json").read_text(encoding="utf-8"))
+    (analysis_directory / "review-resolution.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "job_id": agent_run["job_id"],
+                "run_id": "test-run",
+                "project_id": "project-deadbeef",
+                "resolution": "requeue_after_review",
+                "reviewer_note": "Corrected an explicit review request.",
+                "initial_disposition": "review_required",
+                "initial_reasons": ["Agent requested human review."],
+                "initial_bundle_sha256": "a" * 64,
+                "resolved_bundle_sha256": "b" * 64,
+                "content_changed": True,
+                "resolved_at": "2026-07-29T00:30:00Z",
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+    serving_root = tmp_path / "serving"
+
+    manifest_path = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+        quality_policy=quality_policy,
+    )
+    manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+    overview = OverviewPayload.model_validate_json(
+        (manifest_path.parent / "overview.json").read_text(encoding="utf-8")
+    )
+    project_index = ProjectIndexPayload.model_validate_json(
+        (manifest_path.parent / "projects.json").read_text(encoding="utf-8")
+    )
+    reports = ReportsPayload.model_validate_json(
+        (manifest_path.parent / "reports.json").read_text(encoding="utf-8")
+    )
+    analysis_health = AnalysisHealthPayload.model_validate_json(
+        (manifest_path.parent / "analysis-health.json").read_text(encoding="utf-8")
+    )
+    data_health = DataHealthPayload.model_validate_json(
+        (manifest_path.parent / "data-health.json").read_text(encoding="utf-8")
+    )
+    version_history = VersionHistoryPayload.model_validate_json(
+        (manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
+    )
+    current = CurrentServingVersion.model_validate_json(
+        (serving_root / "current.json").read_text(encoding="utf-8")
+    )
+
+    assert manifest.data_version == current.data_version
+    assert overview.meta.sample_size == 2
+    assert overview.meta.analyzed_sample_size == 1
+    assert len(project_index.projects) == 2
+    analyzed_project = next(
+        project for project in project_index.projects if project.analysis_status == "approved"
+    )
+    unanalyzed_project = next(
+        project for project in project_index.projects if project.analysis_status == "not_analyzed"
+    )
+    assert analyzed_project.usage_contexts == ["product_research"]
+    assert unanalyzed_project.usage_contexts == []
+    assert len(reports.reports) == 1
+    assert reports.reports[0].project_count == 1
+    assert reports.reports[0].claim_count == reports.reports[0].supported_claim_count
+    assert reports.reports[0].evidence_coverage == 1
+    assert reports.reports[0].projects[0].project_id == "project-deadbeef"
+    assert analysis_health.meta.analyzed_sample_size == 1
+    assert data_health.link_health_snapshot_id is None
+    assert version_history.current_data_version == manifest.data_version
+    assert len(version_history.versions) == 1
+    assert version_history.versions[0].project_count == 2
+    assert version_history.versions[0].analyzed_project_count == 1
+    assert version_history.versions[0].analysis_coverage == 0.5
+    assert version_history.versions[0].claim_count == 3
+    assert (
+        next(
+            metric for metric in data_health.metrics if metric.metric_id == "source_parse_coverage"
+        ).value
+        == 1
+    )
+    assert analysis_health.recent_runs[0].project_id == "project-deadbeef"
+    assert analysis_health.recent_runs[0].usage_status == "unavailable"
+    assert analysis_health.recent_runs[0].review_status == "reviewed_corrected"
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "claim_evidence_coverage"
+        ).value
+        == 1
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "usage_telemetry_coverage"
+        ).value
+        == 0
+    )
+    assert (
+        next(
+            metric for metric in analysis_health.metrics if metric.metric_id == "human_review_rate"
+        ).value
+        == 1
+    )
+    assert (
+        next(
+            metric
+            for metric in analysis_health.metrics
+            if metric.metric_id == "review_correction_rate"
+        ).value
+        == 1
+    )
+    assert {project.analysis_status for project in project_index.projects} == {
+        "approved",
+        "not_analyzed",
+    }
+    assert all((manifest_path.parent / file.path).is_file() for file in manifest.files)
+
+    repeated_manifest_path = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+        quality_policy=quality_policy,
+    )
+
+    assert repeated_manifest_path == manifest_path
+    assert len([path for path in serving_root.iterdir() if path.is_dir()]) == 1
+
+    public_data_root = tmp_path / "public-data"
+    browser_manifest_path = publish_frontend_bundle(
+        serving_manifest_path=manifest_path,
+        public_data_root=public_data_root,
+    )
+    browser_manifest = ServingManifest.model_validate_json(
+        browser_manifest_path.read_text(encoding="utf-8")
+    )
+
+    assert {file.path for file in browser_manifest.files} == {
+        "analysis-health.json",
+        "data-health.json",
+        "analytics.json",
+        "overview.json",
+        "projects.json",
+        "reports.json",
+        "version-history.json",
+        "projects/project-deadbeef.json",
+    }
+    assert not (browser_manifest_path.parent / "canonical.json").exists()
+    assert not (browser_manifest_path.parent / "projects/project-cafebabe.json").exists()
+    assert (
+        publish_frontend_bundle(
+            serving_manifest_path=manifest_path,
+            public_data_root=public_data_root,
+        )
+        == browser_manifest_path
+    )
+
+    changed_snapshot = parsed_snapshot.model_copy(deep=True)
+    changed_snapshot.source_snapshot_id = "source-bbbbbbbbbbbbbbbb"
+    changed_snapshot.source_revision = "b" * 40
+    changed_snapshot.records[0].source_snapshot_id = changed_snapshot.source_snapshot_id
+    changed_snapshot.records[0].source_revision = changed_snapshot.source_revision
+    changed_snapshot.records[0].project_description = "项目说明发生实质变化"
+    changed_snapshot_path = tmp_path / "changed-source-snapshot.json"
+    changed_snapshot_path.write_text(
+        json.dumps(changed_snapshot.model_dump(mode="json"), ensure_ascii=False),
+        encoding="utf-8",
+    )
+    changed_manifest_path = build_serving_bundle(
+        parsed_snapshot_path=changed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+        quality_policy=quality_policy,
+    )
+    changed_projects = ProjectIndexPayload.model_validate_json(
+        (changed_manifest_path.parent / "projects.json").read_text(encoding="utf-8")
+    )
+    changed_analytics = AnalyticsPayload.model_validate_json(
+        (changed_manifest_path.parent / "analytics.json").read_text(encoding="utf-8")
+    )
+    changed_reports = ReportsPayload.model_validate_json(
+        (changed_manifest_path.parent / "reports.json").read_text(encoding="utf-8")
+    )
+    changed_analysis_health = AnalysisHealthPayload.model_validate_json(
+        (changed_manifest_path.parent / "analysis-health.json").read_text(encoding="utf-8")
+    )
+
+    assert changed_manifest_path != manifest_path
+    assert (
+        next(
+            project
+            for project in changed_projects.projects
+            if project.project_id == "project-deadbeef"
+        ).analysis_status
+        == "stale"
+    )
+    assert changed_analytics.meta.analyzed_sample_size == 0
+    assert changed_analytics.association_rules == []
+    assert changed_reports.reports == []
+    assert changed_analysis_health.recent_runs == []
+    changed_version_history = VersionHistoryPayload.model_validate_json(
+        (changed_manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
+    )
+    assert [snapshot.data_version for snapshot in changed_version_history.versions] == [
+        manifest.data_version,
+        changed_manifest_path.parent.name,
+    ]
+    assert [snapshot.analyzed_project_count for snapshot in changed_version_history.versions] == [
+        1,
+        0,
+    ]
+
+    changed_public_root = tmp_path / "changed-public-data"
+    changed_browser_manifest_path = publish_frontend_bundle(
+        serving_manifest_path=changed_manifest_path,
+        public_data_root=changed_public_root,
+    )
+    assert (changed_browser_manifest_path.parent / "projects/project-deadbeef.json").is_file()
+
+    monkeypatch.setattr(serving_module, "SERVING_GENERATOR_VERSION", "next-test-version")
+    next_generator_manifest_path = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=serving_root,
+        taxonomy_version="2026.1",
+        quality_policy=quality_policy,
+    )
+
+    assert next_generator_manifest_path.parent not in {
+        manifest_path.parent,
+        changed_manifest_path.parent,
+    }
+    assert len([path for path in serving_root.iterdir() if path.is_dir()]) == 3
+    next_version_history = VersionHistoryPayload.model_validate_json(
+        (next_generator_manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
+    )
+    assert len(next_version_history.versions) == 3
+    assert next_version_history.current_data_version == next_generator_manifest_path.parent.name

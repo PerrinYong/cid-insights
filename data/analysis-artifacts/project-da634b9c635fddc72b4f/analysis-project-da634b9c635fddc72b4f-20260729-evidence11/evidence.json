@@ -1,0 +1,98 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-da634b9c635fddc72b4f",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/pages/README-Programmer-Edition.md#L68",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T00:20:00Z",
+      "supports": [
+        "claims.claim-upstream-record",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [TomlJump](https://github.com/hongshuo-wang/TomlJump)：TOML 导航插件，可在 TOML 配置、项目文件和 Go、Python、Java、TypeScript、JavaScript 源码声明之间双向跳转，支持 JetBrains IDE、VS Code 及兼容编辑器 - [更多介绍](https://github.com/hongshuo-wang/TomlJump/blob/main/README.zh-CN.md)",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-navigation",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/hongshuo-wang/TomlJump/main/README.zh-CN.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:20:40Z",
+      "supports": [
+        "claims.claim-navigation",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "TomlJump 是面向 TOML 配置项目的开源导航扩展。它在 TOML table、key 与匹配的源码声明之间建立专注的双向链接，也支持从 TOML value 直接跳转到项目文件和 Python entry point。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-conservative",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/hongshuo-wang/TomlJump/main/README.zh-CN.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:20:40Z",
+      "supports": [
+        "claims.claim-conservative",
+        "claims.claim-editorial-value",
+        "differentiation.distinctive_points"
+      ],
+      "excerpt": "TomlJump 优先保证可信度，而不是盲目扩大匹配范围。当关系存在语法错误、歧义或不受支持时，它会保持安静，不改变编辑器原有的导航行为。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-boundary",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/hongshuo-wang/TomlJump/main/README.zh-CN.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:20:40Z",
+      "supports": [
+        "claims.claim-editorial-value",
+        "differentiation.limitations"
+      ],
+      "excerpt": "TomlJump 不提供 TOML 语法高亮、格式化、schema 校验、诊断、补全、Find Usages 或重命名。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-privacy",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/hongshuo-wang/TomlJump/main/README.zh-CN.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:20:40Z",
+      "supports": [
+        "claims.claim-privacy",
+        "product_model.privacy_characteristics"
+      ],
+      "excerpt": "TomlJump 不包含遥测，也不会通过网络发送项目文件或导航数据。仅在编辑器请求解析定义时，于本地完成匹配。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-technology",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/hongshuo-wang/TomlJump/main/README.zh-CN.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:20:40Z",
+      "supports": [
+        "claims.claim-technology-license",
+        "business_and_technology.technology_facts"
+      ],
+      "excerpt": "| `core/tomljump-core` | 与编辑器无关的 Kotlin 分类与匹配逻辑 | | `plugins/jetbrains` | IntelliJ Platform 集成 | | `plugins/vscode` | 面向 VS Code 兼容编辑器的 TypeScript 扩展 |",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-license",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/hongshuo-wang/TomlJump/main/README.zh-CN.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:20:40Z",
+      "supports": [
+        "claims.claim-technology-license",
+        "business_and_technology.open_source"
+      ],
+      "excerpt": "TomlJump 使用 [MIT License](LICENSE) 发布。",
+      "strength": "explicit"
+    }
+  ]
+}

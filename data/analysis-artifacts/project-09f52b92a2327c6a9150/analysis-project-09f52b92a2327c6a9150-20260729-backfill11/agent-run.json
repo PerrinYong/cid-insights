@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-11-project-09f52b92a2327c6a9150-historical_backfill",
+  "project_id": "project-09f52b92a2327c6a9150",
+  "source_fingerprint": "fa247274d5494874e76f5797828576b4b925af7c5490256dee2ce8ef7781b58f",
+  "agent": "codex",
+  "model": "gpt-5",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T01:46:00Z",
+  "completed_at": "2026-07-29T01:56:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1803",
+    "https://www.gliss.pro/",
+    "https://www.gliss.pro/pricing"
+  ],
+  "validation_summary": {"json_valid": true, "required_fields_complete": true, "unsupported_claims": 0},
+  "usage": {
+    "token_measurement": "unavailable",
+    "input_tokens": null,
+    "cached_input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null,
+    "cost_measurement": "unavailable",
+    "cost_usd": null,
+    "note": "The host did not expose per-project token or cost telemetry."
+  }
+}

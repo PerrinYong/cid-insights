@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-02-project-637920c7591533f098d7-historical_backfill",
+  "project_id": "project-637920c7591533f098d7",
+  "source_fingerprint": "d49973a1297a153250ff762fc02a8f29758069696d331f13daa2c8bf6bce9f0b",
+  "agent": "codex",
+  "model": "gpt-5.6",
+  "prompt_version": "project-research-2.0",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-28T20:31:00Z",
+  "completed_at": "2026-07-28T20:36:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://satisfylab.me/zh/"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  }
+}

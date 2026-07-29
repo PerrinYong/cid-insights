@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-cabbb60e6165912729b7",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L146",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T01:02:00Z",
+      "supports": ["claims.claim-upstream-record", "identity"],
+      "excerpt": "* :white_check_mark: [Pulse](https://www.pulseticker.app/)：macOS 原生菜单栏行情工具，一眼查看美股、港股、A 股、加密货币、指数和 ETF，支持自选与持仓盈亏，免费开源 - [查看仓库](https://github.com/fatwang2/Pulse)",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-purpose",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/fatwang2/Pulse",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T01:03:00Z",
+      "supports": ["claims.claim-purpose", "problem_model.jobs_to_be_done", "differentiation.distinctive_points"],
+      "excerpt": "Pulse is a lightweight market-watching app, not a trading terminal. It solves exactly one problem: seeing how the symbols you care about are doing — and whether your positions are up or down — in the shortest possible time, without leaving what you're working on.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-coverage",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/fatwang2/Pulse",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T01:03:00Z",
+      "supports": ["claims.claim-market-coverage", "product_model.core_capabilities"],
+      "excerpt": "Watchlists for US stocks, Hong Kong stocks, China A-shares, cryptocurrencies, indices, and ETFs.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-privacy",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/fatwang2/Pulse",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T01:03:00Z",
+      "supports": ["claims.claim-privacy", "product_model.privacy_characteristics"],
+      "excerpt": "Pulse says it never adds watched symbols, watchlists, positions, quantities, cost bases, search text, market-data responses, Longbridge credentials, or other user-provided content to analytics events.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-technology",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/fatwang2/Pulse",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T01:03:00Z",
+      "supports": ["claims.claim-technology", "business_and_technology.technology_facts"],
+      "excerpt": "PulseCore: pure Swift models, data providers, trading calendars, persistence, and refresh scheduler.",
+      "strength": "explicit"
+    }
+  ]
+}

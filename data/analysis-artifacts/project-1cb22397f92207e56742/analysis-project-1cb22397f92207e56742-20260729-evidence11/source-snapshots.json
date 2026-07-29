@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-1cb22397f92207e56742",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1345",
+      "captured_at": "2026-07-29T02:13:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "1fc24a7db89e9debd8d79b2480c4a7978ddb08ff16b14c228908c4deaa94552e",
+      "byte_count": 326,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-guide",
+      "source_url": "https://raw.githubusercontent.com/dong2019/thesis_paper/main/exe%E4%BD%BF%E7%94%A8%E8%AF%B4%E6%98%8E.md",
+      "captured_at": "2026-07-29T02:17:00Z",
+      "content_path": "source-snapshots/source-official-guide.md",
+      "content_format": "markdown",
+      "content_sha256": "799a5cab211459a7cecac839b00aff3f44b64b0cbcfa11982e2bae80835905db",
+      "byte_count": 1119,
+      "truncated": true
+    }
+  ]
+}

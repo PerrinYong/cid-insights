@@ -1,0 +1,233 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-65b98821058b694917c1-20260729-7d35fbd",
+  "project_id": "project-65b98821058b694917c1",
+  "analyzed_at": "2026-07-29T13:20:00Z",
+  "identity": {
+    "project_name": "Invoice-Downloader",
+    "developer_name": "EthanYoQ",
+    "primary_url": "https://github.com/EthanYoQ/Invoice-Downloader",
+    "repository_url": "https://github.com/EthanYoQ/Invoice-Downloader"
+  },
+  "editorial": {
+    "one_sentence": "面向个人职场报销用户，通过 Windows 本地应用从 QQ 或 163 邮箱筛选发票，下载附件与链接票据，识别归档并生成 Excel 汇总。",
+    "short_summary": "InvoiceFlowAI 以只读 IMAP 连接 QQ 或 163 邮箱，用四层漏斗筛选发票邮件，递归提取 PDF、OFD、XML 或打开百望云等链接恢复票据，再通过 OCR、视觉模型或本地规则提取字段，分类重命名并生成 Excel 报销清单；不确定结果进入 Manual_Check。",
+    "why_it_matters": "它把邮箱检索、附件解包、链接恢复、票据识别、凭证撮合、归档和报表连成一条面向真实报销任务的本地工作流，并清楚标明哪些数据留在本地、哪些图片会发送给模型服务商。",
+    "key_takeaways": [
+      "先用确定性漏斗筛选邮件，再调用 OCR，减少误识别与外部 API 消耗",
+      "把低置信度结果送入 Manual_Check，而不是自动写入正式报销结果",
+      "在产品入口解释凭据存储、外部数据传输和人工复核边界"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要整理职场报销票据的 Windows 用户",
+      "从 QQ 或 163 邮箱接收电子发票的个人"
+    ],
+    "usage_contexts": [
+      "从指定日期范围的邮箱中批量寻找发票",
+      "下载附件或邮件链接中的正式票据",
+      "按自定义规则分类发票和配套凭证",
+      "生成报销清单与金额汇总"
+    ],
+    "jobs_to_be_done": [
+      "从邮箱集中收集并归档电子发票",
+      "提取票据字段并生成可复核的报销汇总",
+      "把发票与水单或行程单等凭证相邻整理"
+    ],
+    "pain_points": [
+      "发票散落在大量邮件、压缩包和下载链接中",
+      "PDF、OFD、XML 与网页票据获取方式不同",
+      "手工命名、配对和录入 Excel 重复且易漏",
+      "OCR 或非标准票据可能产生错误结果"
+    ],
+    "existing_alternatives": [
+      "逐封搜索邮件并手工下载",
+      "通用 OCR 工具加手工 Excel",
+      "企业报销平台"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "desktop"
+    ],
+    "platforms": [
+      "Windows 11",
+      "QQ 邮箱 IMAP",
+      "163 邮箱 IMAP"
+    ],
+    "core_capabilities": [
+      "发票邮件分层筛选",
+      "附件提取与递归解包",
+      "链接票据恢复",
+      "OCR 与视觉字段提取",
+      "票据分类、重命名和凭证撮合",
+      "Excel 报销汇总"
+    ],
+    "workflow": [
+      "配置邮箱地址、授权码、日期范围、识别引擎和本地目录",
+      "通过只读 IMAP 获取邮件并执行四层筛选",
+      "提取压缩包与 PDF、OFD、XML 附件",
+      "用 HTTP 或 Playwright 恢复邮件链接中的票据",
+      "通过 OCR、视觉模型或本地规则提取字段",
+      "将低置信度结果放入 Manual_Check",
+      "按规则分类、重命名并撮合相关凭证",
+      "在本地生成 summary_report.xlsx"
+    ],
+    "ai_role": "assistive",
+    "delivery_mode": [
+      "local_first"
+    ],
+    "privacy_characteristics": [
+      "邮件和发票文件主要在本地处理，IMAP 以只读方式访问",
+      "邮箱凭据使用 Windows DPAPI 加密并限当前账户解密",
+      "启用 GLM OCR 或视觉识别时，发票图片会发送到配置的模型服务商",
+      "README 声明邮件原文不会发送给模型服务商"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "同时处理附件、压缩包、OFD/XML 和多个链接票据恢复路径",
+      "用白名单、主题、正文和二维码四层漏斗降低无关邮件进入识别流程",
+      "自动撮合住宿发票与水单、打车发票与行程单",
+      "公开说明本地处理、DPAPI 凭据存储和外部模型传输边界"
+    ],
+    "tradeoffs": [
+      "本地应用与 DPAPI 降低集中存储风险，但产品限定在 Windows 环境",
+      "外部视觉模型提高非标准票据识别能力，同时会向供应商发送发票图片",
+      "浏览器自动化可以恢复链接票据，但登录、验证码和页面变化可能中断流程"
+    ],
+    "limitations": [
+      "识别和汇总结果仍需人工复核，不能替代财务或税务判断",
+      "当前只直接支持 QQ 和 163 邮箱",
+      "加密、模糊或非标准票据可能进入 Manual_Check",
+      "用户需自行确保邮箱授权、票据处理和外部模型调用合规"
+    ],
+    "comparable_projects": [
+      "企业报销管理平台",
+      "邮箱附件批量下载工具",
+      "通用发票 OCR 与 Excel 工具"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free",
+      "external_service_costs"
+    ],
+    "technology_facts": [
+      {
+        "name": "Python",
+        "category": "language",
+        "evidence_ids": [
+          "ev-invoice-requirements"
+        ]
+      },
+      {
+        "name": "Playwright",
+        "category": "browser_automation",
+        "evidence_ids": [
+          "ev-invoice-readme",
+          "ev-invoice-requirements"
+        ]
+      },
+      {
+        "name": "openpyxl",
+        "category": "spreadsheet",
+        "evidence_ids": [
+          "ev-invoice-requirements"
+        ]
+      },
+      {
+        "name": "pywebview",
+        "category": "desktop_ui",
+        "evidence_ids": [
+          "ev-invoice-requirements"
+        ]
+      },
+      {
+        "name": "PyMuPDF",
+        "category": "document_processing",
+        "evidence_ids": [
+          "ev-invoice-requirements"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [
+      "life_services",
+      "ai_tools"
+    ],
+    "primary_jtbd": "automate_workflow",
+    "capability_tags": [
+      "filtering",
+      "extraction",
+      "automation",
+      "analysis",
+      "publishing",
+      "privacy_protection"
+    ],
+    "user_tags": [
+      "general_users"
+    ],
+    "technology_tags": [
+      "python",
+      "ocr"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-invoice-flow",
+      "kind": "source_fact",
+      "statement": "应用通过只读 IMAP 筛选 QQ 或 163 邮件，处理附件和链接票据，识别分类后生成本地 Excel 汇总。",
+      "evidence_ids": [
+        "ev-invoice-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-invoice-privacy",
+      "kind": "source_fact",
+      "statement": "README 声明邮箱凭据使用 Windows DPAPI 加密；启用 GLM 识别时发送发票图片，但不发送邮件原文。",
+      "evidence_ids": [
+        "ev-invoice-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-invoice-stack",
+      "kind": "code_fact",
+      "statement": "固定提交的发布依赖包含 Playwright、openpyxl、PyMuPDF、pywebview、Pillow 和 pyzbar。",
+      "evidence_ids": [
+        "ev-invoice-requirements"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-invoice-insight",
+      "kind": "editorial_interpretation",
+      "statement": "确定性邮件漏斗、外部识别和人工复核队列的分层，比对所有邮件直接调用模型更适合含敏感票据的自动化。",
+      "evidence_ids": [
+        "ev-invoice-readme",
+        "ev-invoice-requirements"
+      ],
+      "confidence": 0.98
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.98,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "不同邮箱历史范围下的召回率",
+      "各票据类型的识别准确率",
+      "第三方模型服务对发票图片的实际保留策略",
+      "链接票据平台变化后的长期维护成本"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

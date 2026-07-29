@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-06093a2d297b86bc2d5f",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1238",
+      "captured_at": "2026-07-29T01:27:30Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "6481b400d1fef0c21f3d63a410a47f445b0df56e9dfca34187ca570ef409603a",
+      "byte_count": 524,
+      "truncated": false
+    }
+  ]
+}

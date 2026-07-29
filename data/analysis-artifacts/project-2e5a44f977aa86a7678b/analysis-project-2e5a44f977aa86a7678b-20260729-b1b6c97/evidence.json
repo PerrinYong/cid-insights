@@ -1,0 +1,58 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-2e5a44f977aa86a7678b",
+  "evidence": [
+    {
+      "evidence_id": "ev-ky3-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/ky3-studio/ky3-Launcher/blob/b1b6c97cea93f4bfbe7a2a74db1583bb0d869436/README.md",
+      "accessed_at": "2026-07-28T22:09:00Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model.product_forms",
+        "product_model.platforms",
+        "product_model.core_capabilities",
+        "product_model.workflow",
+        "differentiation",
+        "business_and_technology.technology_facts",
+        "claims.claim-ky3-capabilities",
+        "claims.claim-ky3-stack",
+        "claims.claim-ky3-insight"
+      ],
+      "excerpt": "README 描述 Windows 原生启动器的启动、多账号、养成、百科、成就、签到、便笺、祈愿、插件和增量更新能力，并列出 .NET、WinUI 3、SQLite、Rust 与 C++ 技术。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-ky3-privacy",
+      "source_type": "official_documentation",
+      "source_url": "https://github.com/ky3-studio/ky3-Launcher/blob/b1b6c97cea93f4bfbe7a2a74db1583bb0d869436/PRIVACY.md",
+      "accessed_at": "2026-07-28T22:10:00Z",
+      "supports": [
+        "product_model.delivery_mode",
+        "product_model.privacy_characteristics",
+        "differentiation.tradeoffs",
+        "differentiation.limitations",
+        "business_and_technology.technology_facts",
+        "claims.claim-ky3-privacy",
+        "claims.claim-ky3-telemetry",
+        "claims.claim-ky3-insight"
+      ],
+      "excerpt": "隐私政策说明令牌经 DPAPI 加密保存在本机 SQLite，账号和游戏数据仅用于官方 API；同时披露 Sentry、心跳、反馈、Enka、验证码和更新服务的数据流向。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-ky3-license",
+      "source_type": "repository_code",
+      "source_url": "https://github.com/ky3-studio/ky3-Launcher/blob/b1b6c97cea93f4bfbe7a2a74db1583bb0d869436/LICENSE",
+      "accessed_at": "2026-07-28T22:10:00Z",
+      "supports": [
+        "business_and_technology.open_source",
+        "business_and_technology.pricing_model",
+        "claims.claim-ky3-license"
+      ],
+      "excerpt": "固定提交 LICENSE 文件声明 MIT License。",
+      "strength": "explicit"
+    }
+  ]
+}

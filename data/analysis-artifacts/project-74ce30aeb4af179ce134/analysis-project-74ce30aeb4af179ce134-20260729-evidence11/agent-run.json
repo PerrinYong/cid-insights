@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-12-project-74ce30aeb4af179ce134-historical_backfill",
+  "project_id": "project-74ce30aeb4af179ce134",
+  "source_fingerprint": "597a44653c37302d1a9a7065c31c5e04d2224c55dd4a3b1f0da91a28212cc823",
+  "agent": "codex",
+  "model": "gpt-5",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T00:18:50Z",
+  "completed_at": "2026-07-29T00:27:50Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L115",
+    "https://song-of-books.github.io/",
+    "https://raw.githubusercontent.com/song-of-books/song-of-books.github.io/main/README.md"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "input_tokens": null,
+    "cached_input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null,
+    "cost_measurement": "unavailable",
+    "cost_usd": null,
+    "note": "The host did not expose per-project token or cost telemetry."
+  }
+}

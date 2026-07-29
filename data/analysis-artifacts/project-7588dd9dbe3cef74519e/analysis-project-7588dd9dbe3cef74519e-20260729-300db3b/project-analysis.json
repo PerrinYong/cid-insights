@@ -1,0 +1,115 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-7588dd9dbe3cef74519e-20260729-300db3b",
+  "project_id": "project-7588dd9dbe3cef74519e",
+  "analyzed_at": "2026-07-28T19:40:00Z",
+  "identity": {
+    "project_name": "氛寸 Fēn Cùn",
+    "developer_name": "Mr.Baoboer",
+    "primary_url": "https://github.com/MrBaoboer/FenCun",
+    "repository_url": "https://github.com/MrBaoboer/FenCun"
+  },
+  "editorial": {
+    "one_sentence": "面向已有香水的普通用户，通过情境感知、确定性规则和辅助 AI 解读，降低每天选香与控制用量的决策成本。",
+    "short_summary": "氛寸把“买哪瓶香水”之后的使用决策作为切口：结合用户香柜、实时天气、时段与场合，从已有香水中给出选择、喷量、位置、距离和风险提示，并用反馈逐瓶修正后续建议。",
+    "why_it_matters": "它展示了一个值得借鉴的 AI 产品边界：高风险的数值和裁决由可复现规则生成，LLM 只理解自然语言场景并负责表达，同时保留模板降级路径。",
+    "key_takeaways": [
+      "从购买后的高频微决策切入，而不是再做一个导购目录",
+      "把规则决策权与 LLM 表达权分离",
+      "用按瓶反馈和天气归因形成轻量个性化闭环"
+    ]
+  },
+  "problem_model": {
+    "target_users": ["general_users"],
+    "usage_contexts": ["daily_fragrance_choice", "weather_and_occasion_matching"],
+    "jobs_to_be_done": ["choose_and_apply_fragrance"],
+    "pain_points": ["too_many_owned_options", "uncertain_dosage", "context_mismatch_risk"],
+    "existing_alternatives": ["manual_choice", "fragrance_review_apps", "shopping_guides"]
+  },
+  "product_model": {
+    "product_forms": ["web"],
+    "platforms": ["modern_browser"],
+    "core_capabilities": ["context_scoring", "usage_guidance", "feedback_adaptation", "natural_language_scene_parsing"],
+    "workflow": ["build_fragrance_cabinet", "sense_weather_and_time", "describe_occasion", "rank_owned_fragrances", "show_usage_guidance", "collect_feedback"],
+    "ai_role": "assistive",
+    "delivery_mode": ["cloud"],
+    "privacy_characteristics": ["fragrance_cabinet_in_local_storage", "weather_and_language_services_are_remote"]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "关注买后使用而非买前导购",
+      "规则引擎负责选择与用量，LLM 不直接生成数值事实",
+      "允许用户换瓶后即时重算用法"
+    ],
+    "tradeoffs": [
+      "推荐质量依赖香水数据与用户先建立个人香柜",
+      "天气和自然语言增强能力依赖外部服务"
+    ],
+    "limitations": [
+      "公开资料未提供真实用户效果数据",
+      "香水数据的衍生使用许可需要部署者自行核实"
+    ],
+    "comparable_projects": ["fragrance_review_apps", "perfume_shopping_guides"]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": ["free", "self_hostable"],
+    "technology_facts": [
+      {
+        "name": "Next.js 16",
+        "category": "web_framework",
+        "evidence_ids": ["ev-fencun-tech"]
+      },
+      {
+        "name": "React 19",
+        "category": "frontend_framework",
+        "evidence_ids": ["ev-fencun-tech"]
+      },
+      {
+        "name": "TypeScript",
+        "category": "programming_language",
+        "evidence_ids": ["ev-fencun-tech"]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "life_services",
+    "secondary_domains": ["ai_tools"],
+    "primary_jtbd": "other",
+    "capability_tags": ["analysis", "generation", "search"],
+    "user_tags": ["general_users"],
+    "technology_tags": ["nextjs", "react", "typescript"],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-fencun-purpose",
+      "kind": "source_fact",
+      "statement": "项目从用户已有香柜中结合实时天气和场合给出选香与具体用法建议。",
+      "evidence_ids": ["ev-fencun-readme"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-fencun-boundary",
+      "kind": "code_fact",
+      "statement": "匹配、喷量和留香判定由确定性规则计算，LLM 用于场景理解与自然语言表达。",
+      "evidence_ids": ["ev-fencun-architecture"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-fencun-insight",
+      "kind": "editorial_interpretation",
+      "statement": "规则决策、LLM 表达和模板降级的分层能降低生成式输出污染核心产品事实的风险。",
+      "evidence_ids": ["ev-fencun-architecture"],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.94,
+    "evidence_coverage": 1.0,
+    "unknown_fields": ["active_user_count", "recommendation_effectiveness", "hosted_service_pricing"],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-4aa1a8ec4f4f321a0d00",
+  "evidence": [
+    {
+      "evidence_id": "ev-vibe-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/PinkR1ver/vibe-roast/blob/13e42b0dc8708af260ed621d991a6522f01f3183/README.md",
+      "accessed_at": "2026-07-28T20:17:00Z",
+      "supports": [
+        "editorial.short_summary",
+        "product_model.workflow",
+        "business_and_technology.technology_facts"
+      ],
+      "excerpt": "README 说明本地读取 Agent 历史、确定性计算人格，并将 AI 写作设为可选。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-vibe-privacy",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/PinkR1ver/vibe-roast/blob/13e42b0dc8708af260ed621d991a6522f01f3183/README.md#privacy",
+      "accessed_at": "2026-07-28T20:18:00Z",
+      "supports": [
+        "product_model.privacy_characteristics",
+        "claims.claim-vibe-privacy"
+      ],
+      "excerpt": "隐私表写明原始提示词与本地路径不会发送，网络写作只接收聚合证据。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-vibe-sources",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/PinkR1ver/vibe-roast/blob/13e42b0dc8708af260ed621d991a6522f01f3183/README.md#supported-sources",
+      "accessed_at": "2026-07-28T20:18:00Z",
+      "supports": [
+        "product_model.core_capabilities",
+        "differentiation.limitations"
+      ],
+      "excerpt": "支持来源表列出 Codex、Claude Code、Cursor、Cline、Aider 等本地存储及已知限制。",
+      "strength": "explicit"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-1282974b7d6a6b1c865f",
+  "evidence": [
+    {
+      "evidence_id": "ev-adeve-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/Jackeyhate9/Adeve/blob/f0f2e2618d31a671dede5648e75594cff6eca77b/README.md",
+      "accessed_at": "2026-07-28T22:05:00Z",
+      "supports": [
+        "editorial.short_summary",
+        "problem_model",
+        "product_model.core_capabilities",
+        "product_model.workflow",
+        "product_model.delivery_mode",
+        "differentiation",
+        "claims.claim-adeve-workflow",
+        "claims.claim-adeve-publishing-boundary",
+        "claims.claim-adeve-stage",
+        "claims.claim-adeve-insight"
+      ],
+      "excerpt": "README 将 Adeve 定义为对话式 AI Launch Agent，覆盖策略、内容、跟踪、导出、审批和报告；当前是 v0.1.0-demo，默认模拟或手工发布，真实 Postiz 写入需要审批。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-adeve-package",
+      "source_type": "repository_code",
+      "source_url": "https://github.com/Jackeyhate9/Adeve/blob/f0f2e2618d31a671dede5648e75594cff6eca77b/package.json",
+      "accessed_at": "2026-07-28T22:06:00Z",
+      "supports": [
+        "product_model.product_forms",
+        "business_and_technology.technology_facts",
+        "claims.claim-adeve-stack"
+      ],
+      "excerpt": "package.json 声明 Next.js 16、React 19、TypeScript、Prisma 和 Zod，并提供 Web、CLI 与 MCP 相关脚本。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-adeve-prisma",
+      "source_type": "repository_code",
+      "source_url": "https://github.com/Jackeyhate9/Adeve/blob/f0f2e2618d31a671dede5648e75594cff6eca77b/prisma/schema.prisma",
+      "accessed_at": "2026-07-28T22:06:00Z",
+      "supports": [
+        "product_model.privacy_characteristics",
+        "business_and_technology.technology_facts",
+        "claims.claim-adeve-stack",
+        "claims.claim-adeve-insight"
+      ],
+      "excerpt": "Prisma Schema 使用 SQLite，并把项目、活动、内容变体、发布任务、跟踪链接、指标、工具调用与审批建模为持久化实体。",
+      "strength": "explicit"
+    }
+  ]
+}

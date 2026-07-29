@@ -1,0 +1,34 @@
+# CID Insights Pipeline
+
+这里是 V1.1 的确定性数据生产程序。它负责固定上游 revision、解析四个来源板面、
+稳定身份、变化检测、Analysis Job、Agent 结果审查、正式分析晋级、基础指标、
+交叉矩阵、关联规则、相似度、洞察候选、不可变 serving bundle、浏览器数据发布和
+JSON Schema 导出。Codex / ChatGPT 负责研究任务；程序将每个通过校验的 serving
+版本同步持久化为可查询的 DuckDB catalog 与 Canonical / Enriched / Metrics Parquet。
+
+```bash
+uv sync --extra dev --locked
+uv run python -m cid_insights export-schemas
+uv run python -m cid_insights bootstrap-baseline
+uv run python -m cid_insights inspect-runs --active-only
+uv run python -m cid_insights scaffold-run --run-id local-demo
+uv run python -m cid_insights prepare-backfill --run-id backfill-local --limit 5
+uv run python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
+uv run python -m cid_insights prepare-run --run-id local-demo
+uv run python -m cid_insights process-run --run-directory data/runs/local-demo
+uv run python -m cid_insights resume-review --run-directory data/runs/local-demo --job-id <job-id> --note "<review decision>"
+uv run python -m cid_insights publish-run --run-directory data/runs/local-demo
+```
+
+`bootstrap-baseline` 只初始化增量比较起点；`prepare-backfill` 从尚无正式分析的项目中
+按最近收录时间生成有界队列。`resume-review` 保留首次分流原因、复核前后 Bundle
+指纹、修正状态与人工说明，再把已编辑任务送回同一套 Schema、证据、taxonomy 和
+置信度校验；多轮复核不会覆盖最初审计起点。
+
+`inspect-runs` 输出机器可读 JSON，使用磁盘上的任务目录重新计算 pending、approved、
+review required 和 rejected 数量，并识别完整待校验 Bundle。Scheduled task 必须先读取
+该报告；`operator_attention_required=true` 时不得自行越过人工复核或修复门槛。
+
+`publish-run` 在浏览器数据和来源基线推进前构建分析快照并执行 SQL 对账；分析快照
+失败时运行保持 `aggregating`。已有 serving 可通过 `build-analytical` 独立重建，
+输出位于 `data/analytical/{data_version}`。

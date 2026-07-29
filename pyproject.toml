@@ -1,0 +1,38 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cid-insights"
+version = "0.2.0"
+description = "Agent-driven data production and deterministic analytics framework for CID Insights"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+  "duckdb>=1.2,<2",
+  "pydantic>=2.9,<3",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.3,<9",
+  "ruff>=0.9,<1",
+]
+[project.scripts]
+cid-insights = "cid_insights.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["apps/pipeline/src/cid_insights"]
+
+[tool.pytest.ini_options]
+pythonpath = ["apps/pipeline/src"]
+testpaths = ["apps/pipeline/tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["UP017", "UP042"]

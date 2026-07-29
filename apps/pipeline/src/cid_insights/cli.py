@@ -1,0 +1,603 @@
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date
+from pathlib import Path
+
+from pydantic import ValidationError
+
+from cid_insights.analytical_snapshot import build_analytical_snapshot
+from cid_insights.contracts.files import (
+    export_contract_schemas,
+    load_analysis_bundle,
+)
+from cid_insights.quality import (
+    check_analysis_content_consistency,
+    load_analysis_job,
+    load_quality_policy,
+)
+from cid_insights.readme_summary import synchronize_readme_summary
+from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
+from cid_insights.workflows.daily import (
+    bootstrap_source_baseline,
+    create_daily_run_workspace,
+    prepare_backfill_run,
+    prepare_daily_run,
+)
+from cid_insights.workflows.publication import publish_daily_run
+from cid_insights.workflows.review import process_analysis_outputs, resume_review_job
+from cid_insights.workflows.run_status import inspect_runs
+
+
+def _format_validation_error(error: ValidationError | ValueError) -> str:
+    if isinstance(error, ValidationError):
+        messages = [
+            f"{'.'.join(str(part) for part in detail['loc'])}: {detail['msg']}"
+            for detail in error.errors()
+        ]
+        return "\n".join(messages)
+    return str(error)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="cid-insights")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    export = subparsers.add_parser("export-schemas", help="Export public JSON Schemas")
+    export.add_argument(
+        "--output",
+        type=Path,
+        default=Path("packages/contracts/schema"),
+    )
+
+    scaffold = subparsers.add_parser(
+        "scaffold-run",
+        help="Create an idempotent daily run directory without executing business steps",
+    )
+    scaffold.add_argument("--run-id", required=True)
+    scaffold.add_argument("--root", type=Path, default=Path("data/runs"))
+
+    inspect = subparsers.add_parser(
+        "inspect-runs",
+        help="Report unfinished runs, on-disk job counts, and the safe recovery action",
+    )
+    inspect.add_argument("--root", type=Path, default=Path("data/runs"))
+    inspect.add_argument("--active-only", action="store_true")
+    inspect.add_argument("--limit", type=int, default=20)
+
+    prepare = subparsers.add_parser(
+        "prepare-run",
+        help="Capture upstream sources, parse records, detect changes, and create Agent jobs",
+    )
+    prepare.add_argument("--run-id", required=True)
+    prepare.add_argument("--root", type=Path, default=Path("data/runs"))
+    prepare.add_argument(
+        "--sources",
+        type=Path,
+        default=Path("config/sources/sources.json"),
+    )
+    prepare.add_argument("--taxonomy-version", default="2026.1")
+    prepare.add_argument(
+        "--identity-decisions",
+        type=Path,
+        default=Path("config/identity/project-decisions.json"),
+    )
+    prepare.add_argument("--baseline", type=Path)
+    prepare.add_argument(
+        "--link-health-policy",
+        type=Path,
+        default=Path("config/quality/link-health.json"),
+    )
+    prepare.add_argument(
+        "--link-health-baseline",
+        type=Path,
+        default=Path("data/current/link-health.json"),
+    )
+    prepare.add_argument(
+        "--skip-link-health",
+        action="store_true",
+        help="Skip bounded URL health checks for this preparation run",
+    )
+    prepare.add_argument("--repository-url")
+    prepare.add_argument("--local-repository", type=Path)
+
+    bootstrap = subparsers.add_parser(
+        "bootstrap-baseline",
+        help="Initialize incremental source state without creating full-history Agent jobs",
+    )
+    bootstrap.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    bootstrap.add_argument(
+        "--sources",
+        type=Path,
+        default=Path("config/sources/sources.json"),
+    )
+    bootstrap.add_argument(
+        "--identity-decisions",
+        type=Path,
+        default=Path("config/identity/project-decisions.json"),
+    )
+    bootstrap.add_argument("--repository-url")
+    bootstrap.add_argument("--local-repository", type=Path)
+    bootstrap.add_argument(
+        "--force",
+        action="store_true",
+        help="Replace an existing baseline; may intentionally skip unprocessed changes",
+    )
+
+    backfill = subparsers.add_parser(
+        "prepare-backfill",
+        help="Create a bounded queue for projects without analysis assets",
+    )
+    backfill.add_argument("--run-id", required=True)
+    backfill.add_argument("--root", type=Path, default=Path("data/runs"))
+    backfill.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    backfill.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    backfill.add_argument("--taxonomy-version", default="2026.1")
+    backfill.add_argument("--limit", type=int, default=5)
+    backfill.add_argument(
+        "--collected-from",
+        type=date.fromisoformat,
+        help="Only select projects collected on or after this YYYY-MM-DD date",
+    )
+    backfill.add_argument(
+        "--collected-through",
+        type=date.fromisoformat,
+        help="Only select projects collected on or before this YYYY-MM-DD date",
+    )
+    backfill.add_argument(
+        "--selection-strategy",
+        choices=("recent_first", "stable_sample"),
+        default="recent_first",
+        help=(
+            "recent_first prioritizes newest records; stable_sample uses project identity "
+            "order and prefers one project per developer"
+        ),
+    )
+
+    validate = subparsers.add_parser(
+        "validate-bundle",
+        help="Validate one Agent analysis output bundle",
+    )
+    validate.add_argument("--directory", type=Path, required=True)
+    validate.add_argument(
+        "--job",
+        type=Path,
+        help="Also verify the bundle against its Analysis Job requirements",
+    )
+
+    process = subparsers.add_parser(
+        "process-run",
+        help="Validate completed Agent outputs and route them by review disposition",
+    )
+    process.add_argument("--run-directory", type=Path, required=True)
+    process.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    process.add_argument(
+        "--taxonomy",
+        type=Path,
+        default=Path("config/taxonomy/2026.1.json"),
+    )
+
+    resume_review = subparsers.add_parser(
+        "resume-review",
+        help="Return one manually corrected review or rejected job to validation",
+    )
+    resume_review.add_argument("--run-directory", type=Path, required=True)
+    resume_review.add_argument("--job-id", required=True)
+    resume_review.add_argument("--note", required=True)
+
+    serving = subparsers.add_parser(
+        "build-serving",
+        help="Build an immutable, checksummed frontend serving bundle",
+    )
+    serving.add_argument("--parsed-snapshot", type=Path, required=True)
+    serving.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    serving.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/serving"),
+    )
+    serving.add_argument("--taxonomy-version", default="2026.1")
+    serving.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    serving.add_argument("--link-health-snapshot", type=Path)
+    serving.add_argument("--identity-review", type=Path)
+
+    analytical = subparsers.add_parser(
+        "build-analytical",
+        help="Build an immutable DuckDB and Parquet analytical snapshot",
+    )
+    analytical.add_argument("--serving-manifest", type=Path, required=True)
+    analytical.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/analytical"),
+    )
+
+    frontend_publication = subparsers.add_parser(
+        "publish-web-data",
+        help="Publish verified browser payloads from a serving manifest",
+    )
+    frontend_publication.add_argument(
+        "--serving-manifest",
+        type=Path,
+        required=True,
+    )
+    frontend_publication.add_argument(
+        "--output",
+        type=Path,
+        default=Path("apps/web/public/data"),
+    )
+
+    readme_summary = subparsers.add_parser(
+        "render-readme-summary",
+        help="Synchronize the bounded README data summary from verified web data",
+    )
+    readme_summary.add_argument(
+        "--public-data-root",
+        type=Path,
+        default=Path("apps/web/public/data"),
+    )
+    readme_summary.add_argument(
+        "--readme",
+        type=Path,
+        default=Path("README.md"),
+    )
+    readme_summary.add_argument(
+        "--check",
+        action="store_true",
+        help="Fail without writing when the generated README summary is stale",
+    )
+
+    publication = subparsers.add_parser(
+        "publish-run",
+        help="Promote approved analyses and atomically publish a completed daily run",
+    )
+    publication.add_argument("--run-directory", type=Path, required=True)
+    publication.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    publication.add_argument(
+        "--serving-root",
+        type=Path,
+        default=Path("data/serving"),
+    )
+    publication.add_argument(
+        "--public-data-root",
+        type=Path,
+        default=Path("apps/web/public/data"),
+    )
+    publication.add_argument(
+        "--analytical-root",
+        type=Path,
+        default=Path("data/analytical"),
+    )
+    publication.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    publication.add_argument(
+        "--link-health-baseline",
+        type=Path,
+        default=Path("data/current/link-health.json"),
+    )
+    publication.add_argument(
+        "--identity-review-baseline",
+        type=Path,
+        default=Path("data/current/identity-review.json"),
+    )
+    publication.add_argument("--taxonomy-version", default="2026.1")
+    publication.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    return parser
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+
+    if args.command == "export-schemas":
+        for schema_path in export_contract_schemas(args.output):
+            print(schema_path)
+        return
+
+    if args.command == "scaffold-run":
+        print(create_daily_run_workspace(args.root, args.run_id))
+        return
+
+    if args.command == "inspect-runs":
+        try:
+            report = inspect_runs(
+                runs_root=args.root,
+                active_only=args.active_only,
+                limit=args.limit,
+            )
+        except (ValidationError, ValueError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(report.model_dump_json(indent=2))
+        return
+
+    if args.command == "prepare-run":
+        try:
+            summary_path = prepare_daily_run(
+                runs_root=args.root,
+                run_id=args.run_id,
+                source_manifest_path=args.sources,
+                taxonomy_version=args.taxonomy_version,
+                identity_policy_path=args.identity_decisions,
+                baseline_path=args.baseline,
+                link_health_policy_path=(
+                    None if args.skip_link_health else args.link_health_policy
+                ),
+                link_health_baseline_path=args.link_health_baseline,
+                repository_url=args.repository_url,
+                local_repository=args.local_repository,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "bootstrap-baseline":
+        try:
+            baseline_path = bootstrap_source_baseline(
+                baseline_path=args.output,
+                source_manifest_path=args.sources,
+                identity_policy_path=args.identity_decisions,
+                repository_url=args.repository_url,
+                local_repository=args.local_repository,
+                force=args.force,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(baseline_path)
+        return
+
+    if args.command == "prepare-backfill":
+        try:
+            summary_path = prepare_backfill_run(
+                runs_root=args.root,
+                run_id=args.run_id,
+                baseline_path=args.baseline,
+                analysis_root=args.analysis_root,
+                taxonomy_version=args.taxonomy_version,
+                limit=args.limit,
+                collected_from=args.collected_from,
+                collected_through=args.collected_through,
+                selection_strategy=args.selection_strategy,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "validate-bundle":
+        try:
+            bundle = load_analysis_bundle(args.directory)
+            content_issues = [
+                check.message
+                for check in check_analysis_content_consistency(bundle)
+                if check.status.value != "passed"
+            ]
+            if content_issues:
+                raise ValueError("\n".join(content_issues))
+            if args.job is not None:
+                job = load_analysis_job(args.job)
+                job_issues = []
+                if bundle.analysis.project_id != job.project_id:
+                    job_issues.append("bundle project_id differs from the Analysis Job")
+                if bundle.run.job_id != job.job_id:
+                    job_issues.append("Agent Run job_id differs from the Analysis Job")
+                if bundle.run.source_fingerprint != job.source_fingerprint:
+                    job_issues.append("Agent Run source fingerprint differs from the Analysis Job")
+                if bundle.run.prompt_version != job.prompt_version:
+                    job_issues.append("Agent Run Prompt version differs from the Analysis Job")
+                if bundle.run.analysis_schema_version != job.required_schema.removeprefix(
+                    "project-analysis-"
+                ):
+                    job_issues.append("Agent Run analysis schema differs from the Analysis Job")
+                if bundle.run.taxonomy_version != job.taxonomy_version:
+                    job_issues.append("Agent Run taxonomy version differs from the Analysis Job")
+                if job.evidence_snapshot_requirement == "required" and (
+                    bundle.source_snapshots is None
+                    or bundle.evidence.schema_version != "1.1"
+                    or any(
+                        evidence.source_snapshot_id is None for evidence in bundle.evidence.evidence
+                    )
+                ):
+                    job_issues.append(
+                        "Analysis Job requires Evidence 1.1 and source snapshots "
+                        "for every evidence item"
+                    )
+                if job_issues:
+                    raise ValueError("\n".join(job_issues))
+        except (ValidationError, ValueError, FileNotFoundError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(f"valid bundle: {bundle.analysis.project_id}")
+        return
+
+    if args.command == "process-run":
+        try:
+            summary_path = process_analysis_outputs(
+                run_directory=args.run_directory,
+                quality_policy_path=args.quality_policy,
+                taxonomy_path=args.taxonomy,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+            RuntimeError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "resume-review":
+        try:
+            resumed_directory = resume_review_job(
+                run_directory=args.run_directory,
+                job_id=args.job_id,
+                reviewer_note=args.note,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(resumed_directory)
+        return
+
+    if args.command == "build-serving":
+        try:
+            manifest_path = build_serving_bundle(
+                parsed_snapshot_path=args.parsed_snapshot,
+                analysis_root=args.analysis_root,
+                serving_root=args.output,
+                taxonomy_version=args.taxonomy_version,
+                quality_policy=load_quality_policy(args.quality_policy),
+                link_health_snapshot_path=args.link_health_snapshot,
+                identity_review_path=args.identity_review,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(manifest_path)
+        return
+
+    if args.command == "publish-web-data":
+        try:
+            manifest_path = publish_frontend_bundle(
+                serving_manifest_path=args.serving_manifest,
+                public_data_root=args.output,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileExistsError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(manifest_path)
+        return
+
+    if args.command == "render-readme-summary":
+        try:
+            result = synchronize_readme_summary(
+                public_data_root=args.public_data_root,
+                readme_path=args.readme,
+                check=args.check,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        verb = "verified" if args.check else result
+        print(f"{verb} README summary: {args.readme}")
+        return
+
+    if args.command == "build-analytical":
+        try:
+            manifest_path = build_analytical_snapshot(
+                serving_manifest_path=args.serving_manifest,
+                output_root=args.output,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileExistsError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(manifest_path)
+        return
+
+    if args.command == "publish-run":
+        try:
+            summary_path = publish_daily_run(
+                run_directory=args.run_directory,
+                analysis_root=args.analysis_root,
+                serving_root=args.serving_root,
+                public_data_root=args.public_data_root,
+                analytical_root=args.analytical_root,
+                baseline_path=args.baseline,
+                link_health_baseline_path=args.link_health_baseline,
+                identity_review_baseline_path=args.identity_review_baseline,
+                taxonomy_version=args.taxonomy_version,
+                quality_policy_path=args.quality_policy,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileExistsError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    parser.error("unknown command")

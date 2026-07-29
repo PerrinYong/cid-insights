@@ -1,0 +1,112 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-41d754baec586b1afa1d-20260729-1fd2c26",
+  "project_id": "project-41d754baec586b1afa1d",
+  "analyzed_at": "2026-07-28T20:24:00Z",
+  "identity": {
+    "project_name": "Chrome Renamer",
+    "developer_name": "zhangxuyuan20251443-coder",
+    "primary_url": "https://zhangxuyuan20251443-coder.github.io/Chrome-Renamer/",
+    "repository_url": "https://github.com/zhangxuyuan20251443-coder/Chrome-Renamer"
+  },
+  "editorial": {
+    "one_sentence": "面向希望自定义浏览体验的 Chrome 用户，通过本地替换 Google、YouTube 与 Chrome 可见名称和新标签页，提供无需账号的轻量个性化。",
+    "short_summary": "Chrome Renamer 是一个 Manifest V3 浏览器扩展，可修改普通网页中的品牌文字、Logo、无障碍标签和动态加载内容，并同步到自定义新标签页。设置保存在本地，用户可按网站暂停或恢复替换。",
+    "why_it_matters": "它把一个看似简单的“改名字”需求做出了清楚的安全边界：只改可见界面文本，不碰邮箱、URL、域名、浏览器系统界面，也不引入账号、分析服务或开发者服务器。",
+    "key_takeaways": [
+      "对网页改写工具先定义明确的不可修改边界",
+      "同时处理动态内容与无障碍属性，避免只覆盖视觉表层",
+      "用站点级暂停和一键恢复降低持续内容脚本的干扰风险"
+    ]
+  },
+  "problem_model": {
+    "target_users": ["general_users"],
+    "usage_contexts": ["personalizing_daily_browsing", "custom_new_tab_usage"],
+    "jobs_to_be_done": ["rename_visible_brand_labels", "personalize_new_tab"],
+    "pain_points": ["fixed_brand_labels_reduce_personalization", "generic_new_tab_experience", "cloud_customization_can_expose_preferences"],
+    "existing_alternatives": ["custom_css_extensions", "userscripts", "default_new_tab_page"]
+  },
+  "product_model": {
+    "product_forms": ["browser_extension"],
+    "platforms": ["chrome"],
+    "core_capabilities": ["visible_text_replacement", "dynamic_content_observation", "custom_new_tab", "per_site_pause", "restore_defaults"],
+    "workflow": ["load_unpacked_extension", "enter_three_names", "save_and_apply", "browse_supported_pages", "pause_per_site_if_needed", "restore_defaults"],
+    "ai_role": "none",
+    "delivery_mode": ["local_first"],
+    "privacy_characteristics": ["settings_in_local_extension_storage", "no_account", "no_analytics", "no_developer_server"]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "替换范围覆盖可见文本、动态内容和常见无障碍属性",
+      "明确保留邮箱、URL 与域名原样",
+      "同一命名同步到扩展自带的新标签页"
+    ],
+    "tradeoffs": [
+      "需要启用开发者模式并手动加载解压扩展",
+      "只能修改普通 HTTP/HTTPS 页面和扩展自己的新标签页"
+    ],
+    "limitations": [
+      "不能修改 Chrome 地址栏、菜单、设置页或操作系统界面",
+      "公开资料未披露对站点 DOM 变化的长期兼容维护范围"
+    ],
+    "comparable_projects": ["userscript_managers", "custom_css_extensions", "new_tab_extensions"]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": ["free"],
+    "technology_facts": [
+      {
+        "name": "Chrome Manifest V3",
+        "category": "browser_extension_platform",
+        "evidence_ids": ["ev-chrome-renamer-product"]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [],
+    "primary_jtbd": "other",
+    "capability_tags": ["editing", "privacy_protection"],
+    "user_tags": ["general_users"],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-chrome-renamer-product",
+      "kind": "source_fact",
+      "statement": "扩展可在普通网页中替换 Google、YouTube 与 Chrome 的可见名称，并提供使用同一命名的自定义新标签页。",
+      "evidence_ids": ["ev-chrome-renamer-product"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-chrome-renamer-privacy",
+      "kind": "source_fact",
+      "statement": "用户设置保存在 Chrome 本地扩展存储中，产品不需要账号、分析服务、广告或开发者服务器。",
+      "evidence_ids": ["ev-chrome-renamer-privacy"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-chrome-renamer-boundary",
+      "kind": "source_fact",
+      "statement": "产品保留邮箱、网址和域名原样，且不能修改地址栏、菜单、设置页或操作系统界面。",
+      "evidence_ids": ["ev-chrome-renamer-boundary"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-chrome-renamer-insight",
+      "kind": "editorial_interpretation",
+      "statement": "为持续运行的页面改写工具提供站点暂停、恢复默认和明确排除项，有助于降低意外改写和用户失控感。",
+      "evidence_ids": ["ev-chrome-renamer-boundary"],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.95,
+    "evidence_coverage": 1.0,
+    "unknown_fields": ["active_user_count", "site_compatibility_coverage", "update_distribution"],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

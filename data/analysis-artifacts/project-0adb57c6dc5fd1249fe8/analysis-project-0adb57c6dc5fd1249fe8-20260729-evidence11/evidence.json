@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-0adb57c6dc5fd1249fe8",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L89",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-28T23:59:30Z",
+      "supports": [
+        "claims.claim-upstream-record",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [8码快传](https://t.8ma.co/)：大文件传输工具，免费、无需注册登录，支持链接、二维码和取件码分享；同一 WiFi 下电脑与手机同时打开网页即可互传",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-transfer",
+      "source_type": "official_homepage",
+      "source_url": "https://t.8ma.co/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-transfer-entry",
+        "product_model.workflow",
+        "differentiation.distinctive_points"
+      ],
+      "excerpt": "无需安装软件或注册登录，通过链接、二维码或8位提取码，让文件从发送设备实时传到接收设备。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-capacity",
+      "source_type": "official_homepage",
+      "source_url": "https://t.8ma.co/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-capacity",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "桌面版 Chrome 和 Edge 单文件最高支持 200 GB，也可直接传输整个文件夹并保留原目录结构。",
+      "strength": "explicit"
+    }
+  ]
+}

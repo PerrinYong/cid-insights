@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-4bd57d5e0531b682cf7b",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L86",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-28T23:59:30Z",
+      "supports": [
+        "claims.claim-upstream-record",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [AI杂志生成器](https://magazinemaker.org/)：AI 生成杂志",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-workflow",
+      "source_type": "official_homepage",
+      "source_url": "https://magazinemaker.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-workflow",
+        "product_model.workflow",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "Enter an idea or paste content, drop a URL or file, and upload your own logo and photos. The AI magazine generator asks about audience and style, then drafts the outline.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-audience",
+      "source_type": "official_homepage",
+      "source_url": "https://magazinemaker.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-audience",
+        "problem_model.target_users",
+        "problem_model.usage_contexts"
+      ],
+      "excerpt": "From school and brand magazines to fan and personal issues, the AI magazine maker fits anyone who needs a finished magazine online or in print.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-difference",
+      "source_type": "official_homepage",
+      "source_url": "https://magazinemaker.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-difference",
+        "differentiation.distinctive_points"
+      ],
+      "excerpt": "Most online magazine maker tools hand you a blank editor to fill in yourself. This AI magazine generator does the design, illustration, and layout for you, and then you refine, so you create a magazine from a finished draft instead of a blank page.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-pricing",
+      "source_type": "official_homepage",
+      "source_url": "https://magazinemaker.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-free-credits",
+        "business_and_technology.pricing_model"
+      ],
+      "excerpt": "You get free credits when you sign up plus more credits every day, so you can create a magazine and preview every page and the magazine cover before you pay.",
+      "strength": "explicit"
+    }
+  ]
+}

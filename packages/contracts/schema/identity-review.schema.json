@@ -1,0 +1,258 @@
+{
+  "$defs": {
+    "IdentityCandidateConfidence": {
+      "enum": [
+        "high",
+        "medium"
+      ],
+      "title": "IdentityCandidateConfidence",
+      "type": "string"
+    },
+    "IdentityCandidateRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "source_record_id": {
+          "title": "Source Record Id",
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^project-[a-f0-9]+$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "project_name": {
+          "title": "Project Name",
+          "type": "string"
+        },
+        "developer_id": {
+          "title": "Developer Id",
+          "type": "string"
+        },
+        "developer_name": {
+          "title": "Developer Name",
+          "type": "string"
+        },
+        "canonical_project_url": {
+          "title": "Canonical Project Url",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_record_id",
+        "project_id",
+        "project_name",
+        "developer_id",
+        "developer_name",
+        "canonical_project_url",
+        "source_id"
+      ],
+      "title": "IdentityCandidateRecord",
+      "type": "object"
+    },
+    "IdentityCandidateSignal": {
+      "enum": [
+        "same_developer_and_name",
+        "shared_github_repository"
+      ],
+      "title": "IdentityCandidateSignal",
+      "type": "string"
+    },
+    "IdentityDisposition": {
+      "enum": [
+        "merge",
+        "keep_separate"
+      ],
+      "title": "IdentityDisposition",
+      "type": "string"
+    },
+    "IdentityReviewSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "source_record_count": {
+          "minimum": 0,
+          "title": "Source Record Count",
+          "type": "integer"
+        },
+        "raw_project_count": {
+          "minimum": 0,
+          "title": "Raw Project Count",
+          "type": "integer"
+        },
+        "resolved_project_count": {
+          "minimum": 0,
+          "title": "Resolved Project Count",
+          "type": "integer"
+        },
+        "candidate_count": {
+          "minimum": 0,
+          "title": "Candidate Count",
+          "type": "integer"
+        },
+        "unresolved_candidate_count": {
+          "minimum": 0,
+          "title": "Unresolved Candidate Count",
+          "type": "integer"
+        },
+        "active_merge_decision_count": {
+          "minimum": 0,
+          "title": "Active Merge Decision Count",
+          "type": "integer"
+        },
+        "active_keep_separate_decision_count": {
+          "minimum": 0,
+          "title": "Active Keep Separate Decision Count",
+          "type": "integer"
+        },
+        "source_identity_conflict_count": {
+          "minimum": 0,
+          "title": "Source Identity Conflict Count",
+          "type": "integer"
+        },
+        "resolved_identity_fingerprint": {
+          "anyOf": [
+            {
+              "pattern": "^project-identity-[a-f0-9]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Resolved Identity Fingerprint"
+        }
+      },
+      "required": [
+        "source_record_count",
+        "raw_project_count",
+        "resolved_project_count",
+        "candidate_count",
+        "unresolved_candidate_count",
+        "active_merge_decision_count",
+        "active_keep_separate_decision_count",
+        "source_identity_conflict_count"
+      ],
+      "title": "IdentityReviewSummary",
+      "type": "object"
+    },
+    "ProjectIdentityCandidate": {
+      "additionalProperties": false,
+      "properties": {
+        "candidate_id": {
+          "pattern": "^identity-candidate-[a-f0-9]+$",
+          "title": "Candidate Id",
+          "type": "string"
+        },
+        "project_ids": {
+          "items": {
+            "pattern": "^project-[a-f0-9]+$",
+            "type": "string"
+          },
+          "minItems": 2,
+          "title": "Project Ids",
+          "type": "array"
+        },
+        "signals": {
+          "items": {
+            "$ref": "#/$defs/IdentityCandidateSignal"
+          },
+          "minItems": 1,
+          "title": "Signals",
+          "type": "array"
+        },
+        "confidence": {
+          "$ref": "#/$defs/IdentityCandidateConfidence"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/IdentityCandidateRecord"
+          },
+          "minItems": 2,
+          "title": "Records",
+          "type": "array"
+        },
+        "decision_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decision Id"
+        },
+        "disposition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IdentityDisposition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "candidate_id",
+        "project_ids",
+        "signals",
+        "confidence",
+        "records"
+      ],
+      "title": "ProjectIdentityCandidate",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "source_snapshot_id": {
+      "title": "Source Snapshot Id",
+      "type": "string"
+    },
+    "source_revision": {
+      "title": "Source Revision",
+      "type": "string"
+    },
+    "policy_version": {
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "summary": {
+      "$ref": "#/$defs/IdentityReviewSummary"
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/ProjectIdentityCandidate"
+      },
+      "title": "Candidates",
+      "type": "array"
+    }
+  },
+  "required": [
+    "source_snapshot_id",
+    "source_revision",
+    "policy_version",
+    "generated_at",
+    "summary"
+  ],
+  "title": "IdentityReviewReport",
+  "type": "object"
+}

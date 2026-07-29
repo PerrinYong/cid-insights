@@ -1,0 +1,611 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+
+import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
+import VersionHistory from '@/components/methodology/VersionHistory.vue'
+import {
+  formatGeneratedAt,
+  loadAnalysisHealth,
+  loadDataHealth,
+  loadOverview,
+  loadVersionHistory,
+  type AnalysisHealthMetric,
+  type AnalysisHealthPayload,
+  type DataHealthPayload,
+  type OverviewPayload,
+  type VersionHistoryPayload,
+} from '@/data/serving'
+
+const overview = ref<OverviewPayload>()
+const analysisHealth = ref<AnalysisHealthPayload>()
+const dataHealth = ref<DataHealthPayload>()
+const versionHistory = ref<VersionHistoryPayload>()
+const loadError = ref('')
+
+onMounted(async () => {
+  try {
+    const [
+      overviewPayload,
+      healthPayload,
+      dataHealthPayload,
+      versionHistoryPayload,
+    ] = await Promise.all([
+      loadOverview(),
+      loadAnalysisHealth(),
+      loadDataHealth(),
+      loadVersionHistory(),
+    ])
+    overview.value = overviewPayload
+    analysisHealth.value = healthPayload
+    dataHealth.value = dataHealthPayload
+    versionHistory.value = versionHistoryPayload
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '无法读取数据版本。'
+  }
+})
+
+function formatMetric(metric: AnalysisHealthMetric): string {
+  if (metric.unit === 'ratio') {
+    return new Intl.NumberFormat('zh-CN', {
+      style: 'percent',
+      maximumFractionDigits: 1,
+    }).format(metric.value)
+  }
+  if (metric.unit === 'seconds') {
+    return metric.value >= 60
+      ? `${new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(metric.value / 60)} 分钟`
+      : `${metric.value} 秒`
+  }
+  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(
+    metric.value,
+  )
+}
+
+function metricContext(metric: AnalysisHealthMetric): string {
+  if (metric.denominator != null && metric.numerator != null) {
+    return `${metric.numerator} / ${metric.denominator}`
+  }
+  return metric.unit === 'seconds' ? 'Agent Run 记录' : '当前正式版本'
+}
+
+function formatCompletedAt(value: string): string {
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Shanghai',
+  }).format(new Date(value))
+}
+
+function formatUsage(run: AnalysisHealthPayload['recent_runs'][number]): string {
+  if (run.usage_status === 'unavailable') return '未提供'
+  const tokens =
+    run.total_tokens == null
+      ? 'token 未提供'
+      : `${new Intl.NumberFormat('zh-CN').format(run.total_tokens)} tokens`
+  const cost = run.cost_usd == null ? '费用未提供' : `$${run.cost_usd.toFixed(4)}`
+  const qualifier =
+    run.usage_status === 'estimated'
+      ? '（估算）'
+      : run.usage_status === 'partial'
+        ? '（部分）'
+        : ''
+  return `${tokens} · ${cost}${qualifier}`
+}
+
+function formatReviewStatus(
+  status: AnalysisHealthPayload['recent_runs'][number]['review_status'],
+): string {
+  if (status === 'reviewed_corrected') return '已复核 · 有修正'
+  if (status === 'reviewed_unchanged') return '已复核 · 无修改'
+  if (status === 'reviewed_unknown') return '已复核 · 旧记录'
+  if (status === 'metadata_corrected') return '元数据已校正'
+  return '自动通过'
+}
+</script>
+
+<template>
+  <div class="page methodology">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Methodology</p>
+        <h1 class="page-title">可信度不是脚注，<br />而是产品界面的一部分。</h1>
+        <p class="page-lede">
+          每条分析都保留来源、证据、生成上下文与审核状态；每个指标都保留时间、样本、分母和版本。
+        </p>
+      </div>
+    </header>
+
+    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <div v-else-if="overview" class="data-notice">
+      当前公开样本 n={{ overview.meta.sample_size.toLocaleString('zh-CN') }} ·
+      已审核分析 n={{ overview.meta.analyzed_sample_size }} ·
+      {{ overview.meta.limitations[0] }}
+    </div>
+
+    <section class="method-grid">
+      <article class="method-intro">
+        <span class="method-intro__step">01</span>
+        <p class="eyebrow">Agent understands</p>
+        <h2>Agent 负责理解项目。</h2>
+        <p>
+          Codex / ChatGPT 阅读上游记录、官网、GitHub 与官方文档，形成项目问题、用户、机制、差异和可借鉴点。
+        </p>
+      </article>
+      <article class="method-intro">
+        <span class="method-intro__step">02</span>
+        <p class="eyebrow">Program computes</p>
+        <h2>程序负责校验与计算。</h2>
+        <p>
+          Schema、身份、标签和证据通过门槛后，确定性程序才计算数量、占比、变化与趋势。
+        </p>
+      </article>
+      <article class="method-intro">
+        <span class="method-intro__step">03</span>
+        <p class="eyebrow">Product explains</p>
+        <h2>产品负责降低理解成本。</h2>
+        <p>
+          结论、图表、代表项目和限制一起出现，让用户可以从整体变化回到真实项目证据。
+        </p>
+      </article>
+    </section>
+
+    <section class="evidence-system panel">
+      <div>
+        <p class="eyebrow">Evidence language</p>
+        <h2>五种内容，五种语义。</h2>
+        <p>界面不使用同一种视觉把所有 Agent 输出包装成事实。</p>
+      </div>
+      <div class="evidence-system__list">
+        <div><EvidenceBadge state="verified" label="已验证事实" /><span>来源直接写明</span></div>
+        <div><EvidenceBadge state="code" label="代码证据" /><span>仓库配置或代码明确提供</span></div>
+        <div><EvidenceBadge state="verified" label="结构化提取" /><span>程序可可靠提取</span></div>
+        <div><EvidenceBadge state="inference" label="分析推断" /><span>依据有限资料推断并显示置信度</span></div>
+        <div><EvidenceBadge state="editorial" label="编辑洞察" /><span>对产品意义的解释</span></div>
+      </div>
+    </section>
+
+    <section v-if="dataHealth" class="health-section" aria-labelledby="data-health-heading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Data operations</p>
+          <h2 id="data-health-heading">来源、身份与链接健康</h2>
+          <p>解析、项目身份与链接可达性分别使用明确口径；人工身份决策可撤销，链接按有界轮询逐步覆盖。</p>
+        </div>
+        <span class="health-section__version">
+          {{ dataHealth.link_health_snapshot_id ?? '尚无链接快照' }}
+        </span>
+      </div>
+
+      <div class="health-metrics">
+        <article v-for="metric in dataHealth.metrics" :key="metric.metric_id">
+          <span>{{ metric.label }}</span>
+          <strong>{{ formatMetric(metric) }}</strong>
+          <small>{{ metricContext(metric) }}</small>
+        </article>
+      </div>
+
+      <article v-if="dataHealth.recent_link_events.length" class="panel link-events">
+        <div>
+          <p class="eyebrow">Confirmed transitions</p>
+          <h3>最近确认的链接变化</h3>
+        </div>
+        <ul>
+          <li v-for="event in dataHealth.recent_link_events" :key="event.event_id">
+            <RouterLink :to="`/projects/${event.project_id}`">{{ event.project_name }}</RouterLink>
+            <span>{{ event.kind === 'recovered' ? '已恢复' : '连续失败' }}</span>
+            <time :datetime="event.occurred_at">{{ formatCompletedAt(event.occurred_at) }}</time>
+          </li>
+        </ul>
+      </article>
+
+      <details class="health-limitations panel">
+        <summary>查看数据健康口径与安全边界</summary>
+        <ul>
+          <li v-for="limitation in dataHealth.limitations" :key="limitation">
+            {{ limitation }}
+          </li>
+        </ul>
+      </details>
+    </section>
+
+    <section v-if="analysisHealth" class="health-section" aria-labelledby="health-heading">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Analysis operations</p>
+          <h2 id="health-heading">Agent 分析生产健康</h2>
+          <p>只统计当前正式发布、通过质量审查且输入仍然新鲜的分析资产。</p>
+        </div>
+        <span class="health-section__version">
+          Prompt {{ analysisHealth.distributions.find((item) => item.dimension === 'prompt_version')?.items[0]?.value ?? '—' }}
+        </span>
+      </div>
+
+      <div class="health-metrics health-metrics--analysis">
+        <article v-for="metric in analysisHealth.metrics" :key="metric.metric_id">
+          <span>{{ metric.label }}</span>
+          <strong>{{ formatMetric(metric) }}</strong>
+          <small>{{ metricContext(metric) }}</small>
+        </article>
+      </div>
+
+      <div class="health-grid">
+        <article class="panel health-context">
+          <div>
+            <p class="eyebrow">Production context</p>
+            <h3>模型与 Prompt 版本</h3>
+          </div>
+          <div
+            v-for="distribution in analysisHealth.distributions"
+            :key="distribution.dimension"
+            class="health-context__group"
+          >
+            <span>{{ distribution.dimension === 'agent_model' ? 'Agent model' : 'Prompt' }}</span>
+            <div>
+              <span v-for="item in distribution.items" :key="item.value" class="chip">
+                {{ item.value }} · {{ item.count }}
+              </span>
+            </div>
+          </div>
+        </article>
+
+        <article class="panel health-runs">
+          <div>
+            <p class="eyebrow">Recent published runs</p>
+            <h3>最近正式分析</h3>
+          </div>
+          <div class="health-runs__scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>项目</th>
+                  <th>完成</th>
+                  <th>记录耗时</th>
+                  <th>来源</th>
+                  <th>声明 / 证据</th>
+                  <th>复核</th>
+                  <th>用量</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="run in analysisHealth.recent_runs" :key="run.project_id">
+                  <td>
+                    <RouterLink :to="`/projects/${run.project_id}`">{{ run.project_name }}</RouterLink>
+                  </td>
+                  <td>{{ formatCompletedAt(run.completed_at) }}</td>
+                  <td>{{ formatMetric({ metric_id: 'duration', label: '', value: run.duration_seconds, unit: 'seconds' }) }}</td>
+                  <td>{{ run.source_count }}</td>
+                  <td>{{ run.claim_count }} / {{ run.evidence_count }}</td>
+                  <td>{{ formatReviewStatus(run.review_status) }}</td>
+                  <td>{{ formatUsage(run) }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+
+      <details class="health-limitations panel">
+        <summary>查看生产健康口径与当前缺口</summary>
+        <ul>
+          <li v-for="limitation in analysisHealth.limitations" :key="limitation">
+            {{ limitation }}
+          </li>
+        </ul>
+      </details>
+    </section>
+
+    <VersionHistory v-if="versionHistory" :history="versionHistory" />
+
+    <section class="version-grid">
+      <div>
+        <span>数据版本</span>
+        <strong>{{ overview?.meta.data_version ?? '载入中' }}</strong>
+      </div>
+      <div>
+        <span>分析 Schema</span>
+        <strong>2.0</strong>
+      </div>
+      <div>
+        <span>Taxonomy</span>
+        <strong>{{ overview?.meta.taxonomy_version ?? '载入中' }}</strong>
+      </div>
+      <div>
+        <span>更新时间</span>
+        <strong>
+          {{ overview ? formatGeneratedAt(overview.meta.generated_at) : '载入中' }}
+        </strong>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.methodology {
+  max-width: 1180px;
+  margin-inline: auto;
+}
+
+.method-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+
+.method-intro {
+  position: relative;
+  min-height: 360px;
+  padding: 28px;
+  background: var(--surface);
+}
+
+.method-intro__step {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 32px;
+}
+
+.method-intro h2 {
+  margin-top: 120px;
+  font-size: 26px;
+}
+
+.method-intro > p:last-child {
+  color: var(--ink-soft);
+}
+
+.evidence-system {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 60px;
+  padding: 32px;
+}
+
+.evidence-system h2 {
+  margin-bottom: 10px;
+  font-size: 28px;
+}
+
+.evidence-system > div:first-child > p:last-child {
+  color: var(--ink-soft);
+}
+
+.evidence-system__list {
+  display: grid;
+}
+
+.evidence-system__list > div {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 18px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.version-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+
+.version-grid > div {
+  display: grid;
+  min-height: 110px;
+  align-content: center;
+  padding: 18px;
+  background: var(--surface-muted);
+}
+
+.version-grid span {
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.version-grid strong {
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+
+.health-section {
+  display: grid;
+  gap: 18px;
+}
+
+.health-section__version {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.health-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--line);
+  background: var(--line);
+}
+
+.health-metrics--analysis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.health-metrics article {
+  display: grid;
+  min-height: 135px;
+  align-content: center;
+  padding: 18px;
+  background: var(--surface);
+}
+
+.health-metrics span,
+.health-metrics small {
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.health-metrics strong {
+  margin-block: 5px;
+  font-size: clamp(25px, 3vw, 38px);
+  font-weight: 560;
+}
+
+.health-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.34fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.health-context,
+.health-runs {
+  padding: 24px;
+}
+
+.link-events {
+  padding: 24px;
+}
+
+.link-events h3 {
+  margin-bottom: 18px;
+  font-size: 22px;
+}
+
+.link-events ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link-events li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 18px;
+  padding-block: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.link-events a {
+  color: var(--blue);
+  font-weight: 650;
+}
+
+.link-events span,
+.link-events time {
+  color: var(--ink-soft);
+}
+
+.health-context h3,
+.health-runs h3 {
+  margin-bottom: 18px;
+  font-size: 22px;
+}
+
+.health-context__group {
+  display: grid;
+  gap: 8px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.health-context__group > span {
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  text-transform: uppercase;
+}
+
+.health-context__group > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.health-runs__scroll {
+  overflow-x: auto;
+}
+
+.health-runs table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.health-runs th,
+.health-runs td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-size: 12px;
+}
+
+.health-runs th {
+  color: var(--ink-faint);
+  font-weight: 500;
+}
+
+.health-runs td:not(:first-child) {
+  color: var(--ink-soft);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.health-runs a {
+  color: var(--blue);
+  font-weight: 650;
+}
+
+.health-limitations {
+  padding: 18px 22px;
+}
+
+.health-limitations summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.health-limitations ul {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 0;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 800px) {
+  .method-grid,
+  .evidence-system,
+  .version-grid,
+  .health-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .health-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .health-metrics article {
+    min-height: 110px;
+  }
+
+}
+
+@media (max-width: 520px) {
+  .health-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .link-events li {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+</style>

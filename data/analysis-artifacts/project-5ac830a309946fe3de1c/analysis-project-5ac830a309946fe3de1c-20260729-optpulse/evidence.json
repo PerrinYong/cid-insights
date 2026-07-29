@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-5ac830a309946fe3de1c",
+  "evidence": [
+    {
+      "evidence_id": "ev-optpulse-home",
+      "source_type": "official_homepage",
+      "source_url": "https://www.optpulse.org/",
+      "accessed_at": "2026-07-28T20:25:00Z",
+      "supports": ["claims.claim-optpulse-tools", "product_model.core_capabilities", "problem_model"],
+      "excerpt": "OPT Pulse separates processing-time data, approval prediction, case-date comparison, unemployment tracking, and premium processing deadlines so each page answers one clear question.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-optpulse-method",
+      "source_type": "official_documentation",
+      "source_url": "https://www.optpulse.org/data-methodology",
+      "accessed_at": "2026-07-28T20:26:00Z",
+      "supports": ["claims.claim-optpulse-method", "claims.claim-optpulse-limit", "claims.claim-optpulse-insight", "differentiation.limitations"],
+      "excerpt": "OPT Pulse is not an official USCIS dataset. It is a structured community dataset useful for recent comparisons, but every chart and prediction should be treated as a benchmark rather than a guarantee.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-optpulse-local",
+      "source_type": "official_documentation",
+      "source_url": "https://www.optpulse.org/calculator",
+      "accessed_at": "2026-07-28T20:27:00Z",
+      "supports": ["claims.claim-optpulse-local", "product_model.privacy_characteristics"],
+      "excerpt": "All dates, employment histories, and calendar files are processed and calculated locally in your browser using localStorage — nothing is ever transmitted to or stored on an external server.",
+      "strength": "explicit"
+    }
+  ]
+}

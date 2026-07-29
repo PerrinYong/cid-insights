@@ -1,0 +1,117 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-adc6cfbac8164da9c421-20260729-3efe39b",
+  "project_id": "project-adc6cfbac8164da9c421",
+  "analyzed_at": "2026-07-28T19:52:00Z",
+  "identity": {
+    "project_name": "CrewBee",
+    "developer_name": "Perrin Yong",
+    "primary_url": "https://github.com/CrewBeeLab/CrewBee",
+    "repository_url": "https://github.com/CrewBeeLab/CrewBee"
+  },
+  "editorial": {
+    "one_sentence": "面向使用 OpenCode 完成复杂工程任务的开发者，通过可版本化 Agent Team 资产、职责边界与独立审查，提高多 Agent 工作流的复用和完成可信度。",
+    "short_summary": "CrewBee 将提示词、Agent、规则、工作流、审查流程和完成标准组织成可维护的 Agent Team 资产，并投射到 OpenCode 运行。当前旗舰样例是带代码库探索、聚焦实现、独立审查和完成门槛的 Coding Team。",
+    "why_it_matters": "它把多 Agent 产品的关注点从“增加多少角色”转向“如何保存一套可复用、可审查、可演进的工作方式”，并明确让简单任务保持轻量。",
+    "key_takeaways": [
+      "把团队协作方式作为可版本化的一等资产",
+      "复杂任务引入独立审查，简单任务不强制多 Agent 仪式",
+      "将宿主适配视为运行支持而不是领域资产本身"
+    ]
+  },
+  "problem_model": {
+    "target_users": ["developers", "small_teams"],
+    "usage_contexts": ["complex_coding_task", "reusable_agent_workflow", "review_backed_delivery"],
+    "jobs_to_be_done": ["build_software", "standardize_agent_team_work"],
+    "pain_points": ["prompts_and_rules_are_scattered", "agent_workflows_are_hard_to_reuse", "single_agent_self_declares_completion"],
+    "existing_alternatives": ["ad_hoc_prompts", "flat_custom_agent_lists", "manual_review_checklists"]
+  },
+  "product_model": {
+    "product_forms": ["plugin", "cli"],
+    "platforms": ["opencode", "nodejs"],
+    "core_capabilities": ["team_asset_definition", "host_projection", "role_delegation", "independent_review", "completion_gates", "doctor_checks"],
+    "workflow": ["install_into_opencode", "select_team_leader", "triage_task_complexity", "delegate_specialized_work", "review_independently", "validate_completion"],
+    "ai_role": "agentic",
+    "delivery_mode": ["local_first"],
+    "privacy_characteristics": ["runs_inside_host_environment", "model_privacy_depends_on_opencode_provider_configuration"]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "一等对象是 Agent Team 资产而不是单个 Agent",
+      "内置 Coding Team 使用独立审查和完成标准",
+      "明确不让简单任务默认进入完整多 Agent 流程"
+    ],
+    "tradeoffs": [
+      "当前正式支持的宿主主要是 OpenCode",
+      "团队模板生态和更多宿主适配仍属于后续方向"
+    ],
+    "limitations": [
+      "公开资料没有提供相对单 Agent 工作流的量化效果",
+      "实际模型成本和隐私取决于宿主与模型提供商配置"
+    ],
+    "comparable_projects": ["custom_agent_configs", "prompt_repositories", "multi_agent_coding_frameworks"]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": ["free"],
+    "technology_facts": [
+      {
+        "name": "TypeScript",
+        "category": "programming_language",
+        "evidence_ids": ["ev-crewbee-package"]
+      },
+      {
+        "name": "OpenCode plugin API",
+        "category": "host_adapter",
+        "evidence_ids": ["ev-crewbee-package"]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": ["ai_tools"],
+    "primary_jtbd": "build_software",
+    "capability_tags": ["automation", "collaboration", "debugging", "evidence_linking"],
+    "user_tags": ["developers", "small_teams"],
+    "technology_tags": ["typescript", "nodejs"],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-crewbee-purpose",
+      "kind": "source_fact",
+      "statement": "CrewBee 将提示词、Agent、规则、审查流程和完成标准组织成可维护的 Agent Team 资产。",
+      "evidence_ids": ["ev-crewbee-readme"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-crewbee-scope",
+      "kind": "source_fact",
+      "statement": "当前正式支持 OpenCode，更多宿主适配和更广模板生态被明确列为后续方向。",
+      "evidence_ids": ["ev-crewbee-scope"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-crewbee-tech",
+      "kind": "code_fact",
+      "statement": "发布包使用 TypeScript 构建，并依赖 OpenCode 插件 API。",
+      "evidence_ids": ["ev-crewbee-package"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-crewbee-insight",
+      "kind": "editorial_interpretation",
+      "statement": "按任务复杂度选择协作深度，有助于避免多 Agent 机制本身成为简单任务的额外成本。",
+      "evidence_ids": ["ev-crewbee-readme"],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.95,
+    "evidence_coverage": 1.0,
+    "unknown_fields": ["comparative_delivery_quality", "production_usage_scale", "average_model_cost"],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

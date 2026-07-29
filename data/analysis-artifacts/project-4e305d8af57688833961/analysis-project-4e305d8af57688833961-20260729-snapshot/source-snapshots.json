@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-4e305d8af57688833961",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L84",
+      "captured_at": "2026-07-28T23:38:30Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "3d1864a24bfbeab29c44042227d128d14aae88b16ba76e884c79163e61965b2b",
+      "byte_count": 245,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-homepage",
+      "source_url": "https://storybookai.io/",
+      "captured_at": "2026-07-28T23:39:00Z",
+      "content_path": "source-snapshots/source-official-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "10a017004887a98672381187b43798368d5669f880a76fc1ec30b44c16cf7401",
+      "byte_count": 1469,
+      "truncated": true
+    }
+  ]
+}

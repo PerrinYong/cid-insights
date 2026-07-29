@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-0764e89972d8ce8c1f28",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L98",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-28T23:59:30Z",
+      "supports": [
+        "claims.claim-upstream-record",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [supergeo.info](https://supergeo.info)：帮助 GEO 从业者的工具集合平台 - [更多介绍](https://supergeo.info)",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-scope",
+      "source_type": "official_homepage",
+      "source_url": "https://supergeo.info/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-product-scope",
+        "product_model.core_capabilities",
+        "differentiation.distinctive_points"
+      ],
+      "excerpt": "13 款工具覆盖规划 → 创作 → 竞品研究 → 监控完整工作流：5 维 × 20+ 指标的 GEO 评分、AI 一键改写，以及11 大主流 AI 搜索平台引用追踪。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-workflow",
+      "source_type": "official_homepage",
+      "source_url": "https://supergeo.info/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-workflow",
+        "product_model.workflow",
+        "business_and_technology.technology_facts"
+      ],
+      "excerpt": "01 输入 URL 或文本 支持博客文章、产品页、白皮书、PDF 导出文本等 02 AI 自动分析 Moonshot Kimi + 启发式算法双通道评分 03 获得优化建议 每次至少 3 条可执行操作，附预计加分 04 一键改写 / 持续监控",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-pricing",
+      "source_type": "official_homepage",
+      "source_url": "https://supergeo.info/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-pricing",
+        "business_and_technology.pricing_model"
+      ],
+      "excerpt": "免费版：每月 5 次 GEO Score 评分 + 基础优化建议。Pro 版（付费）：无限次评分、AI 一键改写（Content Optimizer）、Citation Monitor 每周追踪、Format Analyzer 格式推荐、团队协作。",
+      "strength": "explicit"
+    }
+  ]
+}

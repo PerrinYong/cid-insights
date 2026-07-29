@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-demo",
+  "evidence": [
+    {
+      "evidence_id": "ev-001",
+      "source_type": "upstream_record",
+      "source_url": "https://example.com",
+      "source_snapshot_id": "source-example-home",
+      "accessed_at": "2026-07-29T00:20:00Z",
+      "supports": ["claims.claim-001", "editorial.why_it_matters"],
+      "excerpt": "这是用于契约测试的合成来源。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-002",
+      "source_type": "repository_code",
+      "source_url": "https://github.com/example/example",
+      "source_snapshot_id": "source-example-repository",
+      "accessed_at": "2026-07-29T00:20:00Z",
+      "supports": ["business_and_technology.technology_facts"],
+      "excerpt": "package.json declares Vue as a dependency.",
+      "strength": "explicit"
+    }
+  ]
+}

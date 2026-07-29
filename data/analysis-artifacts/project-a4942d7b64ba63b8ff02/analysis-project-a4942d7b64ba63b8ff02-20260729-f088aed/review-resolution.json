@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-08-project-a4942d7b64ba63b8ff02-historical_backfill",
+  "run_id": "backfill-2026-07-29-08",
+  "project_id": "project-a4942d7b64ba63b8ff02",
+  "resolution": "requeue_after_review",
+  "reviewer_note": "分类治理复核：现有受控词表暂不新增金融领域标签；保留 life_services 主领域，并将未来 taxonomy 扩展作为独立治理事项。",
+  "initial_disposition": "review_required",
+  "initial_reasons": [
+    "New taxonomy suggestions require human review.",
+    "Agent marked the analysis as requiring human review."
+  ],
+  "initial_bundle_sha256": "36b0a004559be81578581a865878b5bb556ed5fd23ac5e647ba4c3126e6ee76c",
+  "resolved_bundle_sha256": "21300fe450c8effad57c9a4919190fe62dc4d79666e22a557241bb12b29d8403",
+  "content_changed": true,
+  "resolved_at": "2026-07-28T22:47:16.607603Z"
+}

@@ -1,0 +1,171 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-b6a8c9a90d9bd23e8c9b-20260729-259302c",
+  "project_id": "project-b6a8c9a90d9bd23e8c9b",
+  "analyzed_at": "2026-07-28T20:59:50Z",
+  "identity": {
+    "project_name": "FileTags",
+    "developer_name": "zhengmingpei",
+    "primary_url": "https://zhengmingpei.github.io/FileTags/",
+    "repository_url": "https://github.com/ZhengMingPei/FileTags"
+  },
+  "editorial": {
+    "one_sentence": "面向希望跨目录组织本地资料的 Windows 与 Linux 用户，通过给文件和目录添加标签、建立工作区和标签树来快速筛选与检索内容。",
+    "short_summary": "FileTags 是仍在快速迭代的跨平台桌面工具，为本地文件和目录添加标签并按标签检索，提供工作区、标签树、快捷键、数据库迁移和增量扫描等管理能力，当前以免费测试版发布。",
+    "why_it_matters": "它用标签关系补充传统目录树，让同一文件可以同时属于多个主题或工作流，适合难以用单一路径表达的本地资料组织任务。",
+    "key_takeaways": [
+      "用标签作为目录层级之外的第二套组织维度",
+      "工作区过滤可限制标签树的噪声和检索范围",
+      "对本地索引工具而言，增量扫描和数据库迁移是核心产品体验"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要管理大量本地文件的普通用户",
+      "按项目或主题整理资料的知识工作者"
+    ],
+    "usage_contexts": [
+      "同一文件需要按多个主题归类",
+      "跨目录查找带有共同标签的文件",
+      "在不同工作区维护独立的标签集合"
+    ],
+    "jobs_to_be_done": [
+      "使用标签组织并快速检索本地文件和目录"
+    ],
+    "pain_points": [
+      "单一目录层级难以表达一个文件的多重归属",
+      "文件分散在多个目录时按主题查找成本高",
+      "全盘重新扫描会拖慢频繁变化的资料库"
+    ],
+    "existing_alternatives": [
+      "操作系统目录与文件名规则",
+      "文件管理器收藏和搜索",
+      "知识管理软件中的附件库"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "desktop"
+    ],
+    "platforms": [
+      "Windows",
+      "Linux"
+    ],
+    "core_capabilities": [
+      "文件和目录标签",
+      "按标签快速检索",
+      "工作区与标签树",
+      "快捷键操作",
+      "增量扫描",
+      "数据库路径迁移"
+    ],
+    "workflow": [
+      "创建或选择工作区",
+      "扫描本地目录并建立索引",
+      "为文件或目录添加标签",
+      "从标签树筛选相关文件",
+      "通过快捷键批量调整标签"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "local_first",
+      "offline"
+    ],
+    "privacy_characteristics": [
+      "产品围绕本地文件和本地数据库工作"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "同时给文件与目录加标签并跨目录检索",
+      "通过工作区过滤标签树和标签组",
+      "针对目录重命名等场景优化增量扫描"
+    ],
+    "tradeoffs": [
+      "标签提高多维组织能力，也会引入标签维护和一致性成本",
+      "自建索引提升检索速度，但需要处理文件移动、重命名和数据库迁移"
+    ],
+    "limitations": [
+      "官方说明当前仍是功能不稳定的测试版",
+      "公开仓库主要包含说明文档，未确认完整源码许可证",
+      "README 未说明超大文件库的容量上限"
+    ],
+    "comparable_projects": [
+      "操作系统文件标签",
+      "TagSpaces",
+      "桌面文件索引工具"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "partial",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [],
+    "primary_jtbd": "organize_knowledge",
+    "capability_tags": [
+      "filtering",
+      "search",
+      "aggregation"
+    ],
+    "user_tags": [
+      "general_users"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-filetags-purpose",
+      "kind": "source_fact",
+      "statement": "FileTags 可在 Windows 和 Linux 上为文件与目录添加标签，并按标签快速检索。",
+      "evidence_ids": [
+        "ev-filetags-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-filetags-beta",
+      "kind": "source_fact",
+      "statement": "官方说明产品仍在快速迭代、功能尚不稳定，当前提供免费测试版。",
+      "evidence_ids": [
+        "ev-filetags-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-filetags-workspace",
+      "kind": "source_fact",
+      "statement": "更新说明包括工作区标签过滤、快捷键、数据库迁移和目录重命名场景的增量扫描优化。",
+      "evidence_ids": [
+        "ev-filetags-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-filetags-insight",
+      "kind": "editorial_interpretation",
+      "statement": "标签为目录树增加了多对多的组织方式，但产品必须同时解决标签治理和索引同步成本。",
+      "evidence_ids": [
+        "ev-filetags-readme"
+      ],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.93,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "完整源码许可证",
+      "超大文件库容量",
+      "实际使用规模"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

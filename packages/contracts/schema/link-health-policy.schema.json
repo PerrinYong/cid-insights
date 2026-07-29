@@ -1,0 +1,94 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "title": "Version",
+      "type": "string"
+    },
+    "enabled": {
+      "default": true,
+      "title": "Enabled",
+      "type": "boolean"
+    },
+    "maximum_checks_per_run": {
+      "default": 100,
+      "maximum": 1000,
+      "minimum": 1,
+      "title": "Maximum Checks Per Run",
+      "type": "integer"
+    },
+    "concurrency": {
+      "default": 12,
+      "maximum": 32,
+      "minimum": 1,
+      "title": "Concurrency",
+      "type": "integer"
+    },
+    "timeout_seconds": {
+      "default": 8,
+      "exclusiveMinimum": 0,
+      "maximum": 30,
+      "title": "Timeout Seconds",
+      "type": "number"
+    },
+    "maximum_attempts_per_check": {
+      "default": 2,
+      "maximum": 3,
+      "minimum": 1,
+      "title": "Maximum Attempts Per Check",
+      "type": "integer"
+    },
+    "retry_backoff_seconds": {
+      "default": 0.2,
+      "maximum": 5,
+      "minimum": 0,
+      "title": "Retry Backoff Seconds",
+      "type": "number"
+    },
+    "confirmation_failures": {
+      "default": 2,
+      "maximum": 10,
+      "minimum": 2,
+      "title": "Confirmation Failures",
+      "type": "integer"
+    },
+    "maximum_new_confirmations_per_run": {
+      "default": 5,
+      "maximum": 50,
+      "minimum": 1,
+      "title": "Maximum New Confirmations Per Run",
+      "type": "integer"
+    },
+    "healthy_recheck_hours": {
+      "default": 168,
+      "minimum": 1,
+      "title": "Healthy Recheck Hours",
+      "type": "integer"
+    },
+    "confirmed_recheck_hours": {
+      "default": 24,
+      "minimum": 1,
+      "title": "Confirmed Recheck Hours",
+      "type": "integer"
+    },
+    "restricted_status_codes": {
+      "items": {
+        "type": "integer"
+      },
+      "title": "Restricted Status Codes",
+      "type": "array"
+    },
+    "user_agent": {
+      "default": "CID-Insights-Link-Health/1.0 (+https://github.com/PerrinYong/chinese-independent-developer-insights)",
+      "maxLength": 300,
+      "minLength": 1,
+      "title": "User Agent",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version"
+  ],
+  "title": "LinkHealthPolicy",
+  "type": "object"
+}

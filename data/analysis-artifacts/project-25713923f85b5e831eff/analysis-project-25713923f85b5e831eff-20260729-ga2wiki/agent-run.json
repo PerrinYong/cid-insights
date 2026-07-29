@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-05-project-25713923f85b5e831eff-historical_backfill",
+  "project_id": "project-25713923f85b5e831eff",
+  "source_fingerprint": "3130253c61c784be1c99c2853bb304890c5febbac6c1501b11ec7eb6d8820d3e",
+  "agent": "codex",
+  "model": "gpt-5.6",
+  "prompt_version": "project-research-2.0",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-28T21:30:00Z",
+  "completed_at": "2026-07-28T21:34:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://www.growagardens2codes.com/",
+    "https://www.growagardens2codes.com/tools",
+    "https://www.growagardens2codes.com/guides",
+    "https://www.growagardens2codes.com/about"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "cost_measurement": "unavailable",
+    "note": "当前 Codex 任务未提供逐项目 token 与费用遥测。"
+  }
+}

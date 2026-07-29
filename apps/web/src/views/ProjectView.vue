@@ -1,0 +1,485 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+
+import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
+import StatusPill from '@/components/data/StatusPill.vue'
+import {
+  loadProject,
+  loadProjects,
+  toProjectSummary,
+  type ProjectDetailPayload,
+  type ProjectIndexPayload,
+  type ServingProject,
+} from '@/data/serving'
+import { labelClaimKind, labelSimilaritySignal } from '@/taxonomy/labels'
+import type { EvidenceState } from '@/types/presentation'
+
+const route = useRoute()
+const projectItem = ref<ServingProject>()
+const projectIndex = ref<ProjectIndexPayload>()
+const detail = ref<ProjectDetailPayload>()
+const loadError = ref('')
+const loading = ref(true)
+
+const summary = computed(() =>
+  projectItem.value ? toProjectSummary(projectItem.value) : undefined,
+)
+const analysis = computed(() => detail.value?.project.latest_analysis)
+const evidence = computed(() => detail.value?.project.evidence?.evidence ?? [])
+const relatedProjects = computed(() =>
+  (detail.value?.similar_projects ?? [])
+    .map((similarity) => ({
+      similarity,
+      project: projectIndex.value?.projects.find(
+        (project) => project.project_id === similarity.similar_project_id,
+      ),
+    }))
+    .filter(
+      (
+        item,
+      ): item is {
+        similarity: NonNullable<ProjectDetailPayload['similar_projects']>[number]
+        project: ServingProject
+      } => Boolean(item.project),
+    ),
+)
+
+function evidenceState(kind: string): EvidenceState {
+  if (kind === 'code_fact') return 'code'
+  if (kind === 'reasoned_inference') return 'inference'
+  if (kind === 'editorial_interpretation') return 'editorial'
+  return 'verified'
+}
+
+function evidenceUrl(evidenceIds: string[]): string | undefined {
+  return evidence.value.find((item) => evidenceIds.includes(item.evidence_id))?.source_url
+}
+
+async function loadCurrentProject(): Promise<void> {
+  loading.value = true
+  loadError.value = ''
+  detail.value = undefined
+  const projectId = String(route.params.id)
+  try {
+    projectIndex.value = await loadProjects()
+    projectItem.value = projectIndex.value.projects.find(
+      (project) => project.project_id === projectId,
+    )
+    if (!projectItem.value) {
+      throw new Error('项目不存在于当前发布版本。')
+    }
+    if (projectItem.value.analysis_status !== 'not_analyzed') {
+      detail.value = await loadProject(projectId)
+    }
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '无法读取项目。'
+  } finally {
+    loading.value = false
+  }
+}
+
+watch(() => route.params.id, loadCurrentProject, { immediate: true })
+</script>
+
+<template>
+  <div class="page project-detail">
+    <div v-if="loading" class="data-notice" aria-live="polite">正在读取项目与证据…</div>
+    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+
+    <template v-if="projectItem && summary">
+      <header class="project-hero">
+        <div>
+          <p class="eyebrow">Project / {{ projectItem.collected_on ?? '日期未知' }}</p>
+          <h1>{{ projectItem.project_name }}</h1>
+          <p>{{ projectItem.one_sentence || '上游未提供项目说明。' }}</p>
+          <div class="project-hero__meta">
+            <span>{{ projectItem.developer_name }}</span>
+            <span>{{ summary.domain }}</span>
+            <span>{{ summary.form }}</span>
+            <span>{{ summary.aiRole }}</span>
+            <StatusPill :state="summary.analysisState" />
+          </div>
+        </div>
+        <div class="project-hero__actions">
+          <a
+            class="button button--primary"
+            :href="projectItem.primary_url"
+            target="_blank"
+            rel="noreferrer"
+          >
+            访问产品 ↗
+          </a>
+          <a
+            v-if="analysis?.identity.repository_url"
+            class="button"
+            :href="analysis.identity.repository_url"
+            target="_blank"
+            rel="noreferrer"
+          >
+            查看源码 ↗
+          </a>
+        </div>
+      </header>
+
+      <section class="project-facts">
+        <div><span>开发者</span><strong>{{ projectItem.developer_name }}</strong></div>
+        <div><span>项目状态</span><strong>{{ summary.status }}</strong></div>
+        <div>
+          <span>分析日期</span>
+          <strong>{{ analysis?.analyzed_at.slice(0, 10) ?? '待分析' }}</strong>
+        </div>
+        <div>
+          <span>证据覆盖率</span>
+          <strong>
+            {{
+              projectItem.evidence_coverage == null
+                ? '待分析'
+                : `${Math.round(projectItem.evidence_coverage * 100)}%`
+            }}
+          </strong>
+        </div>
+      </section>
+
+      <div
+        v-if="projectItem.analysis_status === 'stale'"
+        class="data-notice data-notice--warning"
+        role="status"
+      >
+        上游分析输入已经变化。以下历史分析保留用于复核，但不会进入当前聚合指标。
+      </div>
+
+      <div v-if="analysis" class="project-layout">
+        <article class="project-story">
+          <section>
+            <p class="eyebrow">Problem</p>
+            <h2>它解决什么问题</h2>
+            <ul>
+              <li v-for="painPoint in analysis.problem_model.pain_points" :key="painPoint">
+                {{ painPoint }}
+              </li>
+            </ul>
+          </section>
+          <section v-if="relatedProjects.length">
+            <p class="eyebrow">Comparable projects</p>
+            <h2>相似项目</h2>
+            <div class="related-projects">
+              <RouterLink
+                v-for="{ similarity, project } in relatedProjects"
+                :key="project.project_id"
+                :to="`/projects/${project.project_id}`"
+              >
+                <strong>{{ project.project_name }}</strong>
+                <span>{{ Math.round(similarity.score * 100) }}% 匹配</span>
+                <small>
+                  {{ similarity.shared_signals.map(labelSimilaritySignal).join(' · ') }}
+                </small>
+              </RouterLink>
+            </div>
+          </section>
+          <section>
+            <p class="eyebrow">Users & context</p>
+            <h2>谁会使用它</h2>
+            <ul>
+              <li v-for="targetUser in analysis.problem_model.target_users" :key="targetUser">
+                {{ targetUser }}
+              </li>
+            </ul>
+          </section>
+          <section>
+            <p class="eyebrow">Product mechanism</p>
+            <h2>产品如何完成任务</h2>
+            <ol>
+              <li v-for="(step, index) in analysis.product_model.workflow" :key="step">
+                <span>{{ String(index + 1).padStart(2, '0') }}</span>{{ step }}
+              </li>
+            </ol>
+          </section>
+          <section class="highlight-section">
+            <p class="eyebrow">Why it matters</p>
+            <h2>{{ analysis.editorial.why_it_matters }}</h2>
+          </section>
+          <section>
+            <p class="eyebrow">Reusable patterns</p>
+            <h2>值得独立开发者借鉴</h2>
+            <ul>
+              <li v-for="takeaway in analysis.editorial.key_takeaways" :key="takeaway">
+                {{ takeaway }}
+              </li>
+            </ul>
+          </section>
+          <section>
+            <p class="eyebrow">Tradeoffs & unknowns</p>
+            <h2>权衡、限制与未知信息</h2>
+            <ul>
+              <li
+                v-for="item in [
+                  ...analysis.differentiation.tradeoffs,
+                  ...analysis.differentiation.limitations,
+                  ...analysis.quality.unknown_fields,
+                ]"
+                :key="item"
+              >
+                {{ item }}
+              </li>
+            </ul>
+          </section>
+        </article>
+
+        <aside class="evidence-rail">
+          <section class="panel">
+            <p class="eyebrow">Evidence</p>
+            <h3>事实、推断与编辑判断</h3>
+            <div v-for="claim in analysis.claims" :key="claim.claim_id" class="evidence-item">
+              <EvidenceBadge
+                :state="evidenceState(claim.kind)"
+                :label="`${labelClaimKind(claim.kind)} · ${Math.round(claim.confidence * 100)}%`"
+              />
+              <p>{{ claim.statement }}</p>
+              <a
+                v-if="evidenceUrl(claim.evidence_ids)"
+                :href="evidenceUrl(claim.evidence_ids)"
+                target="_blank"
+                rel="noreferrer"
+              >
+                查看来源 ↗
+              </a>
+            </div>
+          </section>
+
+          <section class="panel evidence-rail__version">
+            <h3>分析版本</h3>
+            <dl>
+              <div><dt>Schema</dt><dd>{{ analysis.schema_version }}</dd></div>
+              <div><dt>Analysis</dt><dd>{{ analysis.analysis_id }}</dd></div>
+              <div><dt>Taxonomy</dt><dd>{{ detail?.meta.taxonomy_version }}</dd></div>
+              <div><dt>审核状态</dt><dd>自动质量审查通过</dd></div>
+            </dl>
+          </section>
+        </aside>
+      </div>
+
+      <section v-else class="unanalysed panel">
+        <p class="eyebrow">Analysis pending</p>
+        <h2>这个项目尚未完成证据约束的 Agent 研究。</h2>
+        <p>
+          当前只显示上游提供的项目说明。平台不会把未经验证的推断包装成完整项目档案。
+        </p>
+        <blockquote>{{ projectItem.one_sentence || '上游未提供项目说明。' }}</blockquote>
+      </section>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.project-detail {
+  max-width: 1220px;
+  margin-inline: auto;
+}
+
+.project-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 30px;
+  align-items: end;
+  padding: 56px 0 34px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.project-hero h1 {
+  margin-bottom: 14px;
+  font-size: clamp(42px, 6vw, 72px);
+  font-weight: 580;
+}
+
+.project-hero > div:first-child > p:not(.eyebrow) {
+  max-width: 820px;
+  color: var(--ink-soft);
+  font-size: 18px;
+}
+
+.project-hero__meta,
+.project-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+
+.project-hero__meta {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.project-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+}
+
+.project-facts div {
+  display: grid;
+  min-height: 92px;
+  align-content: center;
+  padding: 16px;
+  background: var(--surface-muted);
+}
+
+.project-facts span {
+  color: var(--ink-faint);
+  font-size: 11px;
+}
+
+.project-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 52px;
+  align-items: start;
+}
+
+.project-story > section {
+  padding: 34px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.project-story h2 {
+  margin-bottom: 12px;
+  font-size: 27px;
+}
+
+.project-story li {
+  margin-bottom: 8px;
+  color: var(--ink-soft);
+  font-size: 16px;
+}
+
+.project-story ol {
+  display: grid;
+  gap: 1px;
+  padding: 0;
+  background: var(--line);
+  list-style: none;
+}
+
+.project-story ol li {
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  gap: 14px;
+  margin: 0;
+  padding: 18px;
+  background: var(--surface);
+}
+
+.project-story ol span {
+  color: var(--blue);
+  font-family: var(--font-mono);
+}
+
+.highlight-section {
+  padding-inline: 28px !important;
+  border-left: 3px solid var(--blue);
+  background: var(--blue-soft);
+}
+
+.related-projects {
+  display: grid;
+  gap: 1px;
+  background: var(--line);
+}
+
+.related-projects a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 18px;
+  padding: 16px;
+  color: var(--ink);
+  background: var(--surface);
+  text-decoration: none;
+}
+
+.related-projects span {
+  color: var(--blue);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.related-projects small {
+  grid-column: 1 / -1;
+  color: var(--ink-faint);
+}
+
+.evidence-rail {
+  position: sticky;
+  top: 88px;
+  display: grid;
+  gap: 16px;
+}
+
+.evidence-rail > section {
+  padding: 22px;
+}
+
+.evidence-item {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+
+.evidence-item p {
+  margin: 8px 0 4px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.evidence-item a {
+  color: var(--blue);
+  font-size: 11px;
+}
+
+.evidence-rail__version dl,
+.evidence-rail__version dd {
+  margin: 0;
+}
+
+.evidence-rail__version dl > div {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.evidence-rail__version dt {
+  color: var(--ink-faint);
+}
+
+.evidence-rail__version dd {
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+
+.unanalysed {
+  margin-top: 34px;
+  padding: 34px;
+}
+
+.unanalysed p,
+.unanalysed blockquote {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 900px) {
+  .project-hero,
+  .project-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .project-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .evidence-rail {
+    position: static;
+  }
+}
+</style>

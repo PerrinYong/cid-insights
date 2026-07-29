@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-demo",
+  "snapshots": [
+    {
+      "snapshot_id": "source-example-home",
+      "source_url": "https://example.com",
+      "captured_at": "2026-07-29T00:20:00Z",
+      "content_path": "source-snapshots/source-example-home.md",
+      "content_format": "markdown",
+      "content_sha256": "05d79519530e9ad8931b1239ebf034cf4fc9e4b747ce737a4d99aedd8924ba51",
+      "byte_count": 62,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-example-repository",
+      "source_url": "https://github.com/example/example",
+      "captured_at": "2026-07-29T00:20:00Z",
+      "content_path": "source-snapshots/source-example-repository.txt",
+      "content_format": "plain_text",
+      "content_sha256": "d760f2d1e6ed0a1993213780449c8f1df95751833ddf3306f4af9122c9301417",
+      "byte_count": 43,
+      "truncated": false
+    }
+  ]
+}

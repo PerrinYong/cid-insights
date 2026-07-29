@@ -1,0 +1,189 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-16f48a045f11b9d24478-20260729-evidence11",
+  "project_id": "project-16f48a045f11b9d24478",
+  "analyzed_at": "2026-07-29T02:18:00Z",
+  "identity": {
+    "project_name": "有名",
+    "developer_name": "garfi99",
+    "primary_url": "https://nomai.data-ext.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向创业者和产品团队，通过结构化品牌条件、AI 名称生成、域名可用性检查与品牌解读，缩短从命名方向到可用候选的探索过程。",
+    "short_summary": "有名是一款中文 AI 取名工具。用户输入业务关键词后，可约束语言、名称类型、目标用户、调性、行业和避用词，生成品牌候选，并继续检查域名、保存偏好、查看 Logo 灵感与品牌解读。",
+    "why_it_matters": "它没有把命名停留在一次文本生成，而是把需求约束、候选筛选、域名验证和视觉联想连接起来，展示了垂直生成工具如何围绕后续决策扩展工作流。",
+    "key_takeaways": [
+      "用目标用户、调性和行业等结构化条件约束生成，比单个 Prompt 更适合重复比较。",
+      "将域名可用性验证紧接在名称候选之后，减少创意与可执行性脱节。",
+      "本地保存偏好可以支持迭代推荐，同时减少账户门槛。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "正在为产品或公司命名的创业者",
+      "需要批量探索品牌候选的开发者和营销人员"
+    ],
+    "usage_contexts": [
+      "为新产品、公司、App 或网站生成名称",
+      "在中文和英文命名方向之间比较",
+      "检查候选域名并保存喜欢的方案"
+    ],
+    "jobs_to_be_done": [
+      "快速获得符合品牌条件的名称候选",
+      "验证名称对应域名是否可用并形成下一步品牌方向"
+    ],
+    "pain_points": [
+      "短而易记的名称难以持续产生",
+      "通用生成结果容易忽略受众、调性和行业",
+      "名称创意与域名可用性经常脱节"
+    ],
+    "existing_alternatives": [
+      "人工头脑风暴",
+      "通用 AI 对话工具",
+      "独立域名搜索工具",
+      "品牌命名服务"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "结构化命名条件",
+      "中英文 AI 名称生成",
+      "域名可用性检测",
+      "名称收藏和偏好保存",
+      "Logo 灵感参考",
+      "品牌解读"
+    ],
+    "workflow": [
+      "输入业务关键词并选择语言与名称类型",
+      "补充目标用户、产品调性、行业和避用词",
+      "生成并比较名称候选",
+      "保存偏好、检查域名并查看品牌解读或 Logo 灵感"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "官网说明取名历史和域名记录保存在浏览器本地存储"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "将品牌约束、名称生成和域名检查放在同一流程",
+      "同时覆盖中文、英文以及多种产品命名类型",
+      "名称候选之后提供 Logo 灵感和品牌解释"
+    ],
+    "tradeoffs": [
+      "结构化条件提高相关性，但也可能收窄意外创意的空间",
+      "域名自动检测提高效率，但不能替代商标、法律和跨市场审查"
+    ],
+    "limitations": [
+      "官网未说明底层模型、生成数据保留策略或独立质量评估",
+      "域名可用不代表商标可注册或品牌没有冲突",
+      "官网展示的生成量和用户量属于产品方自述，本次未独立验证"
+    ],
+    "comparable_projects": [
+      "通用 AI 命名提示词",
+      "域名生成器",
+      "品牌命名咨询服务"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free",
+      "paid_unlock"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "marketing_growth",
+    "secondary_domains": [
+      "ai_tools",
+      "productivity"
+    ],
+    "primary_jtbd": "market_product",
+    "capability_tags": [
+      "generation",
+      "search",
+      "analysis",
+      "filtering"
+    ],
+    "user_tags": [
+      "developers",
+      "marketers",
+      "small_teams"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-nomai-upstream",
+      "kind": "structured_extraction",
+      "statement": "上游将有名记录为用于寻找独特、易品牌化名称的 AI 取名网站。",
+      "evidence_ids": [
+        "ev-nomai-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-nomai-positioning",
+      "kind": "source_fact",
+      "statement": "官网将产品定位为面向公司或产品名称的 AI 取名工具，并连接域名和 Logo 发现。",
+      "evidence_ids": [
+        "ev-nomai-positioning"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-nomai-workflow",
+      "kind": "source_fact",
+      "statement": "用户可以按语言、类型、目标用户、调性、行业、避用词和风格偏好约束名称生成。",
+      "evidence_ids": [
+        "ev-nomai-workflow"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-nomai-domain",
+      "kind": "source_fact",
+      "statement": "官网说明域名可用性使用 RDAP 和 DNS 检测，历史记录保存在浏览器本地。",
+      "evidence_ids": [
+        "ev-nomai-domain"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-nomai-editorial",
+      "kind": "editorial_interpretation",
+      "statement": "有名的可借鉴点是把生成结果与域名验证和品牌延展连接，减少名称创意与后续执行脱节。",
+      "evidence_ids": [
+        "ev-nomai-positioning",
+        "ev-nomai-workflow",
+        "ev-nomai-domain"
+      ],
+      "confidence": 0.95
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.95,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "底层模型",
+      "生成请求的数据保留策略",
+      "商标冲突检查能力",
+      "独立质量评估"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

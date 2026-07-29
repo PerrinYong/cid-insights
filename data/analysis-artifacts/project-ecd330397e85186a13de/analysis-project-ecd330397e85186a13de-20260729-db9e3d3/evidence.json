@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-ecd330397e85186a13de",
+  "evidence": [
+    {
+      "evidence_id": "ev-waggle-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/CrewBeeLab/Waggle/blob/db9e3d3aed66714d665fd1c5c40d66534bf44ed7/README.md",
+      "accessed_at": "2026-07-28T20:00:00Z",
+      "supports": [
+        "claims.claim-waggle-governance",
+        "claims.claim-waggle-interfaces",
+        "claims.claim-waggle-tech",
+        "claims.claim-waggle-insight",
+        "business_and_technology.technology_facts"
+      ],
+      "excerpt": "Project-first governance; Tool Proxy; Workspace Guard; durable runs, events, and evidence",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-waggle-package",
+      "source_type": "repository_metadata",
+      "source_url": "https://github.com/CrewBeeLab/Waggle/blob/db9e3d3aed66714d665fd1c5c40d66534bf44ed7/package.json",
+      "accessed_at": "2026-07-28T20:00:00Z",
+      "supports": ["claims.claim-waggle-tech", "business_and_technology.technology_facts"],
+      "excerpt": "typescript; node >=24",
+      "strength": "explicit"
+    }
+  ]
+}

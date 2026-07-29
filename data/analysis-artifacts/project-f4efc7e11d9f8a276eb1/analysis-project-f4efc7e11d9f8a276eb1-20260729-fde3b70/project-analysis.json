@@ -1,0 +1,210 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-f4efc7e11d9f8a276eb1-20260729-fde3b70",
+  "project_id": "project-f4efc7e11d9f8a276eb1",
+  "analyzed_at": "2026-07-28T22:23:00Z",
+  "identity": {
+    "project_name": "mcpp",
+    "developer_name": "mcpp-community",
+    "primary_url": "https://github.com/mcpp-community/mcpp",
+    "repository_url": "https://github.com/mcpp-community/mcpp"
+  },
+  "editorial": {
+    "one_sentence": "面向采用现代 C++ 模块的开发者，通过自托管命令行工具统一工具链安装、依赖解析、模块图构建、增量编译、工作区和包发布。",
+    "short_summary": "mcpp 是一个早期阶段的 C++23 模块优先构建工具和包管理器，本身由四十多个 C++ 模块构成并可自托管；它支持 import std、文件级增量构建、SemVer 与锁文件、自定义索引、跨项目 BMI、工作区，以及常见的构建、测试、运行和发布命令。",
+    "why_it_matters": "它把 C++ 模块落地视为工具链、依赖图、二进制模块接口、工作区和包分发的系统问题，而不只是新增一条编译器参数；这种围绕新技术最难的完整工作流建立产品边界的方式值得工具开发者借鉴。",
+    "key_takeaways": [
+      "围绕新语言能力补齐安装、依赖、构建、工作区和发布的端到端路径",
+      "用隔离工具链降低用户环境差异带来的构建不确定性",
+      "让项目自身采用目标能力，形成可持续的自托管验证样本"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "尝试采用 C++23 模块的开发者",
+      "维护多包 C++ 工作区的团队",
+      "需要可复现工具链和依赖解析的开源项目"
+    ],
+    "usage_contexts": [
+      "创建和构建使用 C++ 模块的新项目",
+      "解析模块依赖并执行文件级增量编译",
+      "管理多包工作区和跨项目 BMI",
+      "安装隔离工具链并发布或搜索依赖包"
+    ],
+    "jobs_to_be_done": [
+      "让现代 C++ 模块项目拥有一致的构建与依赖工作流",
+      "减少手工维护模块编译顺序和工具链版本",
+      "在工作区内复用模块产物并发布可消费的包"
+    ],
+    "pain_points": [
+      "C++ 模块需要构建系统理解导入关系和 BMI",
+      "编译器版本与标准库支持差异使环境配置复杂",
+      "传统项目文件难以统一包解析、工作区和发布流程"
+    ],
+    "existing_alternatives": [
+      "手工编写编译脚本",
+      "使用 CMake 等通用构建系统配置模块",
+      "分别管理编译器、包依赖和工作区"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "cli"
+    ],
+    "platforms": [
+      "Linux x86_64",
+      "Linux aarch64",
+      "macOS arm64",
+      "Windows x86_64"
+    ],
+    "core_capabilities": [
+      "C++ 模块依赖图构建",
+      "文件级增量编译",
+      "隔离工具链自动安装",
+      "SemVer、锁文件和自定义索引",
+      "多包工作区与跨项目 BMI",
+      "构建、测试、运行、搜索和发布命令"
+    ],
+    "workflow": [
+      "安装 mcpp 或使用引导脚本构建",
+      "创建项目或读取 mcpp.toml",
+      "解析包、模块导入关系和锁文件",
+      "按需安装隔离的 GCC 或 LLVM 工具链",
+      "执行增量构建、测试或运行",
+      "在工作区复用产物并搜索或发布包"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "local_first",
+      "offline"
+    ],
+    "privacy_characteristics": [
+      "构建和依赖工作在本地命令行环境执行",
+      "工具链安装在用户目录下的隔离位置",
+      "搜索、安装和发布包时可能访问配置的包索引"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "以 C++23 模块作为核心项目模型，而不是在传统构建模型上附加有限支持",
+      "同时处理工具链、依赖解析、BMI、工作区和包发布",
+      "项目本身由四十多个 C++ 模块组成并实现自托管"
+    ],
+    "tradeoffs": [
+      "专注现代模块可简化目标工作流，但不等价于成熟通用构建系统的全部生态兼容性",
+      "自动安装隔离工具链提高可复现性，但会增加下载量、磁盘占用和维护范围"
+    ],
+    "limitations": [
+      "项目明确处于早期阶段，接口和行为仍可能变化",
+      "部分目标平台与编译器组合仍标为计划支持",
+      "包生态、长期兼容性和大型项目性能尚缺少公开验证",
+      "当前受控技术词表尚未包含 C++"
+    ],
+    "comparable_projects": [
+      "CMake",
+      "Meson",
+      "Conan",
+      "vcpkg"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free",
+      "open_source"
+    ],
+    "technology_facts": [
+      {
+        "name": "C++23 modules",
+        "category": "implementation_language",
+        "evidence_ids": [
+          "ev-mcpp-readme"
+        ]
+      },
+      {
+        "name": "GCC 16 and LLVM 20 isolated toolchains",
+        "category": "toolchain",
+        "evidence_ids": [
+          "ev-mcpp-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [],
+    "primary_jtbd": "build_software",
+    "capability_tags": [
+      "automation",
+      "deployment",
+      "search",
+      "aggregation",
+      "debugging"
+    ],
+    "user_tags": [
+      "developers",
+      "small_teams"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-mcpp-module-first",
+      "kind": "source_fact",
+      "statement": "mcpp 是面向 C++23 模块的构建工具和包管理器，支持 import std、依赖图与文件级增量构建。",
+      "evidence_ids": [
+        "ev-mcpp-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-mcpp-self-hosted",
+      "kind": "source_fact",
+      "statement": "项目由四十多个纯 C++ 模块组成，并声明构建系统已经完全自托管。",
+      "evidence_ids": [
+        "ev-mcpp-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-mcpp-workflow",
+      "kind": "source_fact",
+      "statement": "mcpp 覆盖隔离工具链、SemVer、锁文件、自定义索引、工作区、跨项目 BMI、构建、测试和发布。",
+      "evidence_ids": [
+        "ev-mcpp-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-mcpp-license",
+      "kind": "source_fact",
+      "statement": "仓库在 Apache License 2.0 下发布。",
+      "evidence_ids": [
+        "ev-mcpp-license"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-mcpp-insight",
+      "kind": "editorial_interpretation",
+      "statement": "mcpp 的产品边界说明，推动一项新语言能力采用时，最有价值的工具往往要同时解决环境、依赖、构建产物和分发问题。",
+      "evidence_ids": [
+        "ev-mcpp-readme"
+      ],
+      "confidence": 0.95
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "大型生产项目的性能与稳定性",
+      "包索引的实际规模和治理方式",
+      "计划平台的实现时间"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

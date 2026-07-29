@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-1460135840c9ed3df8c1",
+  "evidence": [
+    {
+      "evidence_id": "ev-octopus-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1420",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T02:03:00Z",
+      "supports": [
+        "claims.claim-octopus-upstream",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [Octopus](https://github.com/Rvelamen/Octopus)：AI Agent 桌面框架 · 多触手高效协作",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-octopus-local",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Rvelamen/Octopus/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T02:05:00Z",
+      "supports": [
+        "claims.claim-octopus-local",
+        "claims.claim-octopus-editorial",
+        "product_model.delivery_mode",
+        "product_model.privacy_characteristics"
+      ],
+      "excerpt": "No server, no YAML\n\n- Double-click to install\n- Embedded Python env\n- Portable USB mode\n- Data stays local",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-octopus-modules",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Rvelamen/Octopus/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T02:05:00Z",
+      "supports": [
+        "claims.claim-octopus-modules",
+        "claims.claim-octopus-editorial",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "**🔄 Visual Workflow**\n\n- Drag-and-drop editor\n- 24 node types\n- Version management\n- Run trace & debug",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-octopus-scheduling",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Rvelamen/Octopus/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T02:05:00Z",
+      "supports": [
+        "claims.claim-octopus-scheduling",
+        "claims.claim-octopus-editorial",
+        "product_model.workflow"
+      ],
+      "excerpt": "- SubAgent Execution: Tasks run in isolated agents, performing real operations\n- Flexible Scheduling: Support ISO time, interval seconds, Cron expressions\n- Context Inheritance: Tasks can access session memory from creation time\n- Persistent Storage: Tasks saved in SQLite, survive restarts\n- Channel Delivery: Send task results to specific channels",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-octopus-technology",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Rvelamen/Octopus/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T02:05:00Z",
+      "supports": [
+        "claims.claim-octopus-stack",
+        "business_and_technology.technology_facts"
+      ],
+      "excerpt": "| Frontend | React 18 + Vite 5 |\n| Backend | Python 3.10+ + FastAPI |\n| Database | SQLite + SQLAlchemy |\n| Desktop | Electron 28 |",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-octopus-license",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Rvelamen/Octopus/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T02:05:00Z",
+      "supports": [
+        "business_and_technology.open_source"
+      ],
+      "excerpt": "License: MIT",
+      "strength": "explicit"
+    }
+  ]
+}

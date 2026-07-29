@@ -1,0 +1,167 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0689f59677af04569ab1-20260729-evidence11",
+  "project_id": "project-0689f59677af04569ab1",
+  "analyzed_at": "2026-07-29T01:37:30Z",
+  "identity": {
+    "project_name": "Movart.ai",
+    "developer_name": "DieselNiu",
+    "primary_url": "https://movart.ai/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向需要快速制作动态视觉内容的创作者，通过统一工作区聚合文本、图片和视频生成模型及后续编辑工具，解决多平台切换与创意迭代链路分散的问题。",
+    "short_summary": "MovArt 是云端 AI 视频与图像创作平台，用户可输入提示词或上传参考图，选择不同模型生成内容，再在同一产品中继续编辑、去背景或使用预设效果。官网提供免费体验、订阅和积分方案；模型清单、速度、画质和商业效果均以产品方实时页面为准。",
+    "why_it_matters": "它展示了模型聚合产品的一个清晰价值：用户购买的不是单个模型入口，而是选择模型、复用素材、快速试错和继续编辑的连续工作流。独立开发者需要同时处理供应商变化、积分成本和营销承诺边界。",
+    "key_takeaways": [
+      "聚合多个生成模型时，应按任务差异解释选择理由，而不是只堆叠模型名称。",
+      "把生成、预设效果和轻量编辑放进同一工作区，可以减少内容创作者在多个工具间搬运素材。",
+      "价格、模型可用性和输出规格变化快，产品页面和分析档案都应保留更新时间与非保证说明。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "短视频与社交内容创作者",
+      "需要快速试作广告素材的营销人员",
+      "进行视觉预演的设计师和独立制作者"
+    ],
+    "usage_contexts": [
+      "把文本创意快速试作成短视频",
+      "让静态图片产生动作和镜头变化",
+      "在多个模型之间比较生成结果",
+      "生成后继续编辑图片或视频素材",
+      "用预设效果制作社交平台内容"
+    ],
+    "jobs_to_be_done": [
+      "从文本或参考图生成可继续使用的视频素材",
+      "在一个入口选择不同生成模型",
+      "缩短从创意试作到下载素材的路径"
+    ],
+    "pain_points": [
+      "不同视频模型分散在独立产品和订阅中",
+      "生成素材还要转移到其他工具继续处理",
+      "模型适用任务、积分消耗和输出限制难以比较",
+      "营销页面中的速度和质量承诺不容易独立验证"
+    ],
+    "existing_alternatives": [
+      "分别订阅单模型视频生成平台",
+      "使用传统视频编辑器和素材库",
+      "组合图片生成、视频生成和背景处理工具",
+      "外包动画、广告或影视预演制作"
+    ]
+  },
+  "product_model": {
+    "product_forms": ["web"],
+    "platforms": ["Web"],
+    "core_capabilities": [
+      "文本生成视频",
+      "图片生成视频",
+      "多模型选择",
+      "预设视频效果",
+      "视频与图片编辑",
+      "背景移除"
+    ],
+    "workflow": [
+      "输入文本提示或上传参考图片",
+      "按任务选择一个视频或图像模型",
+      "设置生成参数并消耗积分执行任务",
+      "预览生成结果",
+      "下载内容或继续编辑与再次生成"
+    ],
+    "ai_role": "core",
+    "delivery_mode": ["cloud"],
+    "privacy_characteristics": [
+      "官方价格页把私密创作列为部分方案权益",
+      "未找到足够公开资料确认上传素材、生成结果和提示词的保存期限或训练使用方式"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "在一个工作区同时提供多个视频与图像模型入口",
+      "把生成、预设效果、图片编辑、视频编辑和去背景连接起来",
+      "允许从文本或参考图片两种起点进入创作"
+    ],
+    "tradeoffs": [
+      "统一入口减少工具切换，但用户需要信任平台对不同模型的路由、可用性和计费",
+      "预设效果降低提示词门槛，也会限制结果的独特性和可控范围",
+      "积分与订阅组合便于分层收费，但模型变化会让长期成本难以稳定比较"
+    ],
+    "limitations": [
+      "未实际提交生成任务，无法验证速度、分辨率、连贯性和提示词遵循",
+      "官网的模型清单只证明平台页面如此展示，不证明底层供应关系或长期可用性",
+      "“广播级”“胜过其他平台”和营销转化等表述未作为事实采用",
+      "上传素材和生成内容的数据处理政策仍需使用者自行确认"
+    ],
+    "comparable_projects": [
+      "Runway",
+      "Pika",
+      "其他多模型 AI 视频聚合平台",
+      "传统视频编辑与素材制作工具"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": ["free_trial", "subscription", "usage_based"],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": ["media_processing", "ai_tools"],
+    "primary_jtbd": "generate_content",
+    "capability_tags": ["generation", "editing"],
+    "user_tags": ["content_creators", "marketers", "designers"],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游在 2026-03-25 将 Movart.ai 描述为把文本或静态图片转成动态视频、支持艺术风格和运动控制的浏览器创作平台。",
+      "evidence_ids": ["ev-upstream-record"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-generation-workflow",
+      "kind": "source_fact",
+      "statement": "官方首页给出的基本流程是输入提示词或上传参考图、选择模型、生成并下载或继续调整。",
+      "evidence_ids": ["ev-homepage-workflow"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-model-workspace",
+      "kind": "source_fact",
+      "statement": "官方首页把多个视频与图像模型入口、预设效果、视频编辑、图片编辑和背景移除放在同一产品中。",
+      "evidence_ids": ["ev-homepage-capabilities"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-pricing",
+      "kind": "source_fact",
+      "statement": "访问时的官方价格页展示免费、Lite 和 Pro 方案，并采用订阅、积分与额外积分包组合。",
+      "evidence_ids": ["ev-pricing"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-editorial-value",
+      "kind": "editorial_interpretation",
+      "statement": "该产品的主要可借鉴点是把模型选择、素材输入、生成和轻量后处理组织成连续创作工作流。",
+      "evidence_ids": ["ev-homepage-workflow", "ev-homepage-capabilities"],
+      "confidence": 0.92
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.91,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "实际生成质量、速度和稳定性",
+      "底层模型供应关系与路由方式",
+      "上传素材与生成内容的数据保留和训练使用",
+      "开源状态与技术栈",
+      "价格与模型清单的长期稳定性"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

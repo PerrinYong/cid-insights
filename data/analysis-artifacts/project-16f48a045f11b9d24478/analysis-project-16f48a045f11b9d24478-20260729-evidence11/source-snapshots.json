@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-16f48a045f11b9d24478",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1353",
+      "captured_at": "2026-07-29T02:13:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "162dda2f5f45b71451a38d2843e9ef9a5d236afe517af3938a9db1283a45a3e5",
+      "byte_count": 289,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-homepage",
+      "source_url": "https://nomai.data-ext.com/",
+      "captured_at": "2026-07-29T02:16:00Z",
+      "content_path": "source-snapshots/source-official-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "a9d3506c0b128f9b96079a0b3277491db1ef5e47c8c8a8ff588aa1fd5e2abfd9",
+      "byte_count": 951,
+      "truncated": true
+    }
+  ]
+}

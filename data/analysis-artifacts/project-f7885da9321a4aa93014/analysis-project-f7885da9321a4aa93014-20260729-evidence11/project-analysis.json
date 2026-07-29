@@ -1,0 +1,255 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-f7885da9321a4aa93014-20260729-evidence11",
+  "project_id": "project-f7885da9321a4aa93014",
+  "analyzed_at": "2026-07-29T00:21:30Z",
+  "identity": {
+    "project_name": "CodeScope",
+    "developer_name": "Tim",
+    "primary_url": "https://github.com/Timwood0x10/CodeScope",
+    "repository_url": "https://github.com/Timwood0x10/CodeScope"
+  },
+  "editorial": {
+    "one_sentence": "面向让 AI 助手审查和理解大型代码库的开发者，通过本地多语言代码图、MCP 查询和声明验证工具，把“读到代码”升级为可定位、可追踪证据的代码事实核验。",
+    "short_summary": "CodeScope 是一个本地代码图引擎和 MCP 工具链。它将八种语言解析为符号、引用、调用、模块与证据关系，使用 SQLite 保存图与检索数据，再向 Claude、Cursor 等 MCP 客户端提供符号查询、调用链、变更影响、文档漂移和声明验证工具。",
+    "why_it_matters": "它把 AI 编程工具的上下文问题重新定义为证据问题：不是一次性向模型塞入更多源码，而是让模型用受约束查询定位结构，再为具体声明返回可检查证据和未知结果。",
+    "key_takeaways": [
+      "为 Agent 提供结构化查询工具，比不断扩大原始代码上下文更可控。",
+      "将 Supported、Contradicted、PartiallyVerified 和 Unknown 作为正式结果，能够避免强迫系统给出二元答案。",
+      "先过滤测试、依赖和构建产物，再建立代码图，可以把成本集中在核心源码。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "使用 AI 助手维护中大型代码库的开发者",
+      "需要核验文档、评审意见与实现一致性的维护者",
+      "构建基于 MCP 的代码研究或审查工作流的团队"
+    ],
+    "usage_contexts": [
+      "让 AI 查询项目结构而不读取全部源码",
+      "验证 README 或设计说明中的能力是否存在",
+      "追踪函数调用路径和变更影响",
+      "检测文档、能力和架构声明与代码的漂移"
+    ],
+    "jobs_to_be_done": [
+      "把多语言代码库索引为可查询的结构化事实",
+      "为 AI 对代码的具体判断提供定位证据",
+      "在修改或评审前理解调用关系和影响范围"
+    ],
+    "pain_points": [
+      "大型仓库无法完整放入模型上下文",
+      "文本检索难以稳定表达调用、引用和模块关系",
+      "AI 对实现能力的陈述可能缺少可复核证据",
+      "文档和代码长期演进后容易发生漂移"
+    ],
+    "existing_alternatives": [
+      "让 AI 逐文件读取源码",
+      "使用 ripgrep、语言服务器和 IDE 引用搜索",
+      "使用通用代码向量检索",
+      "人工执行架构与文档审查"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "cli"
+    ],
+    "platforms": [
+      "macOS",
+      "Linux",
+      "Windows beta",
+      "MCP clients"
+    ],
+    "core_capabilities": [
+      "索引八种语言并构建调用、引用和模块代码图",
+      "通过 42 个 MCP 工具查询符号、路径和项目结构",
+      "验证功能、契约、架构和自然语言声明",
+      "检测文档、能力与架构漂移",
+      "分析修改文件的直接和间接影响",
+      "生成证据与项目状态快照"
+    ],
+    "workflow": [
+      "在本地安装或构建 CodeScope",
+      "对目标代码库执行索引",
+      "解析器生成实体、引用、作用域和导入事实",
+      "解析与模型阶段建立关系、工作流、能力和契约",
+      "以 stdio 启动 MCP 服务并连接 AI 客户端",
+      "客户端按问题调用查询或验证工具并读取证据"
+    ],
+    "ai_role": "assistive",
+    "delivery_mode": [
+      "local_first",
+      "self_hosted",
+      "offline"
+    ],
+    "privacy_characteristics": [
+      "代码解析、图存储和 MCP stdio 服务在用户本地运行",
+      "官方快速开始不要求把代码上传到托管服务"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "以代码声明验证和证据输出而非通用代码问答为定位",
+      "统一索引八种语言并向 MCP 客户端提供结构化工具",
+      "将事实、语义关系、模型与证据分阶段存储",
+      "提供文档、能力和架构漂移检测"
+    ],
+    "tradeoffs": [
+      "结构化代码图提高可解释性，但需要预先索引并维护本地数据库",
+      "多语言统一模型降低客户端复杂度，也可能无法覆盖每种语言的全部语义",
+      "本地原生工具保护代码边界，但安装和构建门槛高于托管式代码问答"
+    ],
+    "limitations": [
+      "Windows 支持在官方 README 中仍标记为 beta，并只使用 SQLite",
+      "公开的准确率、节省量和性能数字来自项目自身，未在本次独立复现",
+      "本次未对大型真实仓库验证工具结果、索引耗时或证据准确性",
+      "MCP 客户端如何使用证据仍会影响最终回答质量"
+    ],
+    "comparable_projects": [
+      "语言服务器与 IDE 代码导航",
+      "代码图数据库",
+      "面向 AI 的代码检索 MCP 服务"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "C++23",
+        "category": "programming_language",
+        "evidence_ids": [
+          "ev-readme-indexer"
+        ]
+      },
+      {
+        "name": "Rust 2024",
+        "category": "programming_language",
+        "evidence_ids": [
+          "ev-readme-server"
+        ]
+      },
+      {
+        "name": "SQLite",
+        "category": "database",
+        "evidence_ids": [
+          "ev-readme-indexer"
+        ]
+      },
+      {
+        "name": "tree-sitter",
+        "category": "parser",
+        "evidence_ids": [
+          "ev-readme-parser"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [
+      "ai_tools"
+    ],
+    "primary_jtbd": "debug_software",
+    "capability_tags": [
+      "analysis",
+      "structured_research",
+      "evidence_linking",
+      "search",
+      "debugging",
+      "visualization"
+    ],
+    "user_tags": [
+      "developers",
+      "small_teams"
+    ],
+    "technology_tags": [
+      "rust",
+      "sqlite"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游将 CodeScope 记录为让 AI 验证代码声明的多语言代码图与 MCP 工具链。",
+      "evidence_ids": [
+        "ev-upstream-record"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-positioning",
+      "kind": "source_fact",
+      "statement": "官方 README 将 CodeScope 定位为把源码转换为可验证事实、模型和可检查证据的 Project Truth Engine。",
+      "evidence_ids": [
+        "ev-readme-positioning"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-language-tools",
+      "kind": "source_fact",
+      "statement": "官方 README 列出八种支持语言和 42 个 MCP 工具。",
+      "evidence_ids": [
+        "ev-readme-tools",
+        "ev-readme-languages"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-technology",
+      "kind": "code_fact",
+      "statement": "官方 README 说明解析器使用 tree-sitter，索引器使用 C++23 与 SQLite，MCP 服务使用 Rust 2024。",
+      "evidence_ids": [
+        "ev-readme-parser",
+        "ev-readme-indexer",
+        "ev-readme-server"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-verification",
+      "kind": "source_fact",
+      "statement": "官方 README 提供验证能力、契约、架构、自然语言摘要和 AI 陈述的工具。",
+      "evidence_ids": [
+        "ev-readme-verification"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-boundary",
+      "kind": "source_fact",
+      "statement": "官方 README 将 Windows 支持标记为 beta，并说明该平台只使用 SQLite。",
+      "evidence_ids": [
+        "ev-readme-boundary"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-editorial-value",
+      "kind": "editorial_interpretation",
+      "statement": "CodeScope 的可借鉴点是把 AI 代码理解从扩大上下文转向受约束查询、声明验证和显式未知结果。",
+      "evidence_ids": [
+        "ev-readme-positioning",
+        "ev-readme-verification"
+      ],
+      "confidence": 0.95
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "真实大型仓库的验证准确性",
+      "不同语言语义覆盖深度",
+      "索引性能和资源占用",
+      "实际用户规模"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

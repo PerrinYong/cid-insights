@@ -1,0 +1,203 @@
+# 每日内容生产运行手册
+
+> 状态：prepare、确定性审核、恢复、晋级、聚合与前端数据发布可运行；正式
+> Scheduled task 使用 `automation/prompts/daily-production-cycle.md`。本地任务
+> `cid-insights` 已启用，每天 01:00（Asia/Shanghai）执行。
+
+## 1. 运行边界
+
+日常流程由两种执行者协作：
+
+- 确定性程序：准备任务、校验、合并、统计、生成 DuckDB / Parquet 分析快照与
+  serving bundle；
+- Codex / ChatGPT 定时任务：研究任务清单中的新增或实质变化项目。
+
+Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、不计算全局指标、不发布网站。
+
+## 2. 推荐节奏
+
+| 时间（Asia/Shanghai） | 阶段 | 执行者 | 失败处理 |
+|---|---|---|---|
+| 01:00 | prepare | 程序 | 保留最近成功来源版本 |
+| 01:15 | research | Codex / ChatGPT Scheduled | 单项目失败隔离 |
+| 02:00 | validate | 程序 | 失败项进入 review queue |
+| 02:15 | aggregate | 程序 | 聚合、持久化并 SQL 对账，不合并未通过产物 |
+| 02:30 | publication-ready | 程序 | 不影响当前公开版本 |
+| 工作日白天 | review | 人工 | 只处理异常和重点案例 |
+
+实际定时配置见 `config/schedules/daily.json`。
+
+## 3. Codex / ChatGPT 定时任务
+
+当前官方能力允许桌面端 Scheduled task 在本地项目目录或隔离 worktree 中运行。需要：
+
+- 机器保持开机；
+- ChatGPT 桌面应用保持运行；
+- 项目路径在运行时仍可访问；
+- 默认沙箱允许读取项目、访问必要的公开网页并写入工作区；
+- 在正式启用前先手动测试提示词，并检查最初几次运行。
+
+使用“独立 scheduled task”，而不是依赖长期聊天上下文。完整生命周期提示词使用
+`automation/prompts/daily-production-cycle.md`；单项目研究约束仍由
+`config/prompts/project-research-v2.md` 定义。任务选择当前本地仓库，以便在多次运行间
+保留 `data/current` 和未完成运行；开始前必须检查工作树，避免覆盖维护者修改。
+
+参考：[OpenAI Scheduled tasks](https://learn.chatgpt.com/docs/automations.md)。
+
+## 4. 本地框架命令
+
+项目 Owner 的日常入口已经收敛为一个只负责编排、不会复制业务规则的 PowerShell
+脚本：
+
+```powershell
+.\automation\scripts\daily-production.ps1 -Phase Inspect
+.\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
+# 本地 ChatGPT / Codex 按 Analysis Job 完成研究
+.\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
+.\automation\scripts\daily-production.ps1 -Phase Verify
+.\automation\scripts\daily-production.ps1 -Phase Preview
+```
+
+每个阶段的 Owner 语义、输入输出、README 与部署边界见
+[`docs/operations/owner-daily-workflow.md`](../../docs/operations/owner-daily-workflow.md)。
+底层 CLI 仍是自动任务和故障诊断的权威入口：
+
+```powershell
+$env:PYTHONPATH = "apps/pipeline/src"
+
+python -m cid_insights export-schemas
+python -m cid_insights bootstrap-baseline
+python -m cid_insights inspect-runs --active-only
+python -m cid_insights scaffold-run --run-id 2026-07-29
+python -m cid_insights prepare-backfill `
+  --run-id backfill-2026-07-29-01 `
+  --limit 5
+python -m cid_insights prepare-run `
+  --run-id 2026-07-29 `
+  --sources config/sources/sources.json `
+  --identity-decisions config/identity/project-decisions.json `
+  --baseline data/current/source-snapshot.json
+python -m cid_insights process-run `
+  --run-directory data/runs/2026-07-29
+python -m cid_insights resume-review `
+  --run-directory data/runs/2026-07-29 `
+  --job-id <job-id> `
+  --note "<what was reviewed and changed>"
+python -m cid_insights publish-run `
+  --run-directory data/runs/2026-07-29
+python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
+
+cd apps/web
+npm run build
+npm run test:e2e
+```
+
+首次接入现有上游时，维护者显式运行一次 `bootstrap-baseline`，建立增量比较起点而不产生
+数千个全历史 Agent 任务。已有基线时该命令幂等返回；只有明确接受跳过尚未处理变化时才
+允许使用 `--force`。定时任务发现基线缺失必须停止，不得自行初始化。
+
+`scaffold-run` 只建立幂等目录和初始状态，不伪造来源变化或 Agent 结果。
+`inspect-runs` 是所有自动恢复之前的只读门禁。它从任务目录重新计算 pending、approved、
+review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并返回下一步
+动作和可执行命令。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数漂移都会
+显式进入问题列表；历史 backfill 与日常来源同步分开判断。
+`prepare-backfill` 只从当前基线中选择尚无正式分析且未被其他运行排队的项目；
+默认最近优先且限制为 5 条，避免历史回填挤占每日新增研究。
+`prepare-run` 固定上游 revision、保存原始文件、解析来源记录、生成身份候选审计、
+应用 active 身份决策、输出质量问题与变化事件，并创建幂等 Analysis Job。身份决策
+来自 `config/identity/project-decisions.json`；`merge` 合并 canonical 身份但保留原始
+记录，`keep_separate` 关闭共享仓库等已复核误报，`reverted` 停止应用但保留历史。
+它还读取 `config/quality/link-health.json` 和
+`data/current/link-health.json`，每次最多检查 100 个到期主链接；首次建立基线时
+省略 `--baseline`。
+`prepared-summary.json.confirmed_unreachable_count` 是当前快照的累计确认数，
+`newly_confirmed_unreachable_count` 才是本次运行新增确认数；检查单次限流时必须使用
+后者。
+Agent 只写入任务输出目录；`process-run` 由程序执行跨文件关系、证据来源、
+taxonomy、置信度与复核阈值检查，并将任务独立路由到 approved、review required、
+rejected 或 pending。一个任务失败不会阻断其他已完成任务。
+处于 `partial` 的运行可以在下次任务中继续处理；累计完成数量不会因重试被清零。
+复核人员修改 review queue 中的输出后，必须执行 `resume-review` 并记录理由；任务会
+返回 pending，再经过完整确定性校验。该命令不会提供绕过 taxonomy 或证据门禁的批准。
+`publish-run` 晋级 approved 产物，构建不可变 serving 与
+`data/analytical/{data_version}` DuckDB / Parquet 快照，完成 SQL 对账后发布浏览器
+所需数据，并在所有发布步骤成功后原子推进 `data/current/source-snapshot.json`。
+分析快照失败时运行保持 `aggregating`，浏览器指针和各项基线均不推进。重复执行已完成
+的运行会返回同一发布摘要。存在本次链接健康快照时同时推进
+`data/current/link-health.json`，日常身份审计同时推进
+`data/current/identity-review.json`；没有新快照的历史回填只会复用与来源 revision、
+正式项目 ID 和全部规范 URL 身份指纹兼容的现有健康与身份基线。存在 pending、rejected 或
+review-required 任务时不会
+推进发布和来源基线，必须先解决或做出明确复核决定。
+
+发布成功后执行 `render-readme-summary`。该命令验证浏览器 Serving manifest 和校验和，
+只替换 README 中受标记约束的数据摘要区块；`--check` 用于 CI 和本地验证，不会写文件。
+Scheduled task 与 Owner `Finalize` 入口都执行同一命令，避免 README 和网页出现两套
+手工维护数字。
+
+前端 `dist/` 是 `npm run build` 时对 `public/data` 的快照。`publish-run` 成功后必须
+重新构建，再执行浏览器回归或部署；否则本地预览可能仍显示上一 serving 版本。
+
+## 5. 运行目录
+
+```text
+data/runs/{run_id}/
+├── run-state.json
+├── input/source-snapshots/
+├── parsed/source-snapshot.json
+├── change-events/
+├── jobs/
+│   ├── pending/
+│   ├── completed/
+│   └── failed/
+├── review-queue/
+├── quality/parse-issues.json
+├── quality/identity/review.json
+├── quality/link-health/snapshot.json
+├── validated/
+├── metrics/
+├── serving/
+└── logs/
+```
+
+运行数据默认不进入 Git。`publish-run` 将通过审核的项目分析以不可变版本晋级到
+`data/analysis-artifacts/`；同一 analysis ID 内容冲突时拒绝覆盖。可重建分析快照
+位于 `data/analytical/`，每个版本同时包含 catalog、Parquet 和校验 manifest。
+
+新建 Analysis Job 使用契约 1.1 和 Prompt 2.1，并要求 Evidence 1.1 来源快照。
+Agent 输出中的 `source-snapshots.json` 与其引用的有界 UTF-8 文本会参与 Bundle
+SHA-256、自动校验、人工复核指纹和不可变晋级。缺失快照的任务保持“研究未完成”，
+不会被误判为可校验；旧 Analysis Job 1.0 资产继续按显式兼容模式读取。
+
+## 6. 人工复核
+
+优先处理：
+
+1. 官网与 README 冲突；
+2. 项目身份或主入口不确定；
+3. 首页重点和专题代表案例；
+4. 技术或商业信息主要依赖推断；
+5. Schema、证据或 taxonomy 校验失败；
+6. Agent 主动标记 `needs_review`。
+
+`resume-review` 会把首次自动分流原因、首次与当前 Agent Bundle 的 SHA-256、是否
+发生内容修正及人工说明写入 `review-resolution.json`。任务如因第二项规则再次进入
+review queue，后续复核仍保留最初审计起点；只有通过确定性校验后，该记录才随正式
+分析晋级。公开前端只展示复核状态，不发布人工备注或内容指纹。
+
+## 7. 安全与恢复
+
+- Scheduled task 使用最窄可行权限；
+- 凭据只来自环境或平台密钥，不写入任务产物；
+- 每轮首先执行 `inspect-runs --active-only`；只有
+  `safe_to_start_daily_run=true` 才能创建新日常运行；
+- `operator_attention_required=true` 时保留现场并停止，禁止手工改写
+  `run-state.json` 来跳过异常；
+- 同一 `job_id` 重试不得产生第二个逻辑结果；
+- 发布失败不回滚已完成研究，也不替换当前公开版本；
+- 发布失败不推进来源基线；修复后可从同一运行目录重试；
+- 无新增项目时任务成功结束，不生成空洞报告；
+- 链接必须连续失败两次才确认失效；每次运行最多新增 5 个确认，单次超时或 5xx
+  只保留为待复查状态；
+- 401、403、405、429 和 3xx 限制视为目标存在；本地、私有和保留网络目标在请求前阻断；
+- worktree 定期清理，重要运行结果通过正式合并流程保留。

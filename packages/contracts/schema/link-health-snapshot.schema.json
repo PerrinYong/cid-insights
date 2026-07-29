@@ -1,0 +1,328 @@
+{
+  "$defs": {
+    "LinkHealthEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event_id": {
+          "pattern": "^link-event-[a-f0-9]+$",
+          "title": "Event Id",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "confirmed_unreachable",
+            "recovered",
+            "unsafe_url"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^project-[a-f0-9]+$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "title": "Occurred At",
+          "type": "string"
+        },
+        "previous_status": {
+          "anyOf": [
+            {
+              "enum": [
+                "healthy",
+                "restricted",
+                "unreachable",
+                "unsafe"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Previous Status"
+        },
+        "current_status": {
+          "enum": [
+            "healthy",
+            "restricted",
+            "unreachable",
+            "unsafe"
+          ],
+          "title": "Current Status",
+          "type": "string"
+        },
+        "consecutive_failures": {
+          "minimum": 0,
+          "title": "Consecutive Failures",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_id",
+        "kind",
+        "project_id",
+        "url",
+        "occurred_at",
+        "current_status",
+        "consecutive_failures"
+      ],
+      "title": "LinkHealthEvent",
+      "type": "object"
+    },
+    "LinkHealthSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "total_project_count": {
+          "minimum": 0,
+          "title": "Total Project Count",
+          "type": "integer"
+        },
+        "checked_project_count": {
+          "minimum": 0,
+          "title": "Checked Project Count",
+          "type": "integer"
+        },
+        "checked_this_run_count": {
+          "minimum": 0,
+          "title": "Checked This Run Count",
+          "type": "integer"
+        },
+        "reachable_project_count": {
+          "minimum": 0,
+          "title": "Reachable Project Count",
+          "type": "integer"
+        },
+        "failing_project_count": {
+          "minimum": 0,
+          "title": "Failing Project Count",
+          "type": "integer"
+        },
+        "confirmed_unreachable_count": {
+          "minimum": 0,
+          "title": "Confirmed Unreachable Count",
+          "type": "integer"
+        },
+        "unsafe_url_count": {
+          "minimum": 0,
+          "title": "Unsafe Url Count",
+          "type": "integer"
+        },
+        "check_coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Check Coverage",
+          "type": "number"
+        },
+        "reachable_share": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reachable Share"
+        }
+      },
+      "required": [
+        "total_project_count",
+        "checked_project_count",
+        "checked_this_run_count",
+        "reachable_project_count",
+        "failing_project_count",
+        "confirmed_unreachable_count",
+        "unsafe_url_count",
+        "check_coverage"
+      ],
+      "title": "LinkHealthSummary",
+      "type": "object"
+    },
+    "ProjectLinkHealth": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "pattern": "^project-[a-f0-9]+$",
+          "title": "Project Id",
+          "type": "string"
+        },
+        "url": {
+          "title": "Url",
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "healthy",
+            "restricted",
+            "unreachable",
+            "unsafe"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "checked_at": {
+          "format": "date-time",
+          "title": "Checked At",
+          "type": "string"
+        },
+        "status_code": {
+          "anyOf": [
+            {
+              "maximum": 599,
+              "minimum": 100,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status Code"
+        },
+        "final_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Final Url"
+        },
+        "response_time_ms": {
+          "minimum": 0,
+          "title": "Response Time Ms",
+          "type": "integer"
+        },
+        "error_kind": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Kind"
+        },
+        "error_message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Message"
+        },
+        "consecutive_failures": {
+          "minimum": 0,
+          "title": "Consecutive Failures",
+          "type": "integer"
+        },
+        "confirmed_unreachable": {
+          "default": false,
+          "title": "Confirmed Unreachable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_id",
+        "url",
+        "status",
+        "checked_at",
+        "response_time_ms",
+        "consecutive_failures"
+      ],
+      "title": "ProjectLinkHealth",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "snapshot_id": {
+      "pattern": "^link-health-[a-f0-9]+$",
+      "title": "Snapshot Id",
+      "type": "string"
+    },
+    "source_snapshot_id": {
+      "title": "Source Snapshot Id",
+      "type": "string"
+    },
+    "source_revision": {
+      "title": "Source Revision",
+      "type": "string"
+    },
+    "policy_version": {
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "project_identity_fingerprint": {
+      "anyOf": [
+        {
+          "pattern": "^project-identity-[a-f0-9]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Project Identity Fingerprint"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "records": {
+      "items": {
+        "$ref": "#/$defs/ProjectLinkHealth"
+      },
+      "title": "Records",
+      "type": "array"
+    },
+    "events": {
+      "items": {
+        "$ref": "#/$defs/LinkHealthEvent"
+      },
+      "title": "Events",
+      "type": "array"
+    },
+    "summary": {
+      "$ref": "#/$defs/LinkHealthSummary"
+    }
+  },
+  "required": [
+    "snapshot_id",
+    "source_snapshot_id",
+    "source_revision",
+    "policy_version",
+    "generated_at",
+    "summary"
+  ],
+  "title": "LinkHealthSnapshot",
+  "type": "object"
+}

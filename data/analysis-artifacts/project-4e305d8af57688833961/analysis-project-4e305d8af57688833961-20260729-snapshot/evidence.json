@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-4e305d8af57688833961",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L84",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-28T23:38:30Z",
+      "supports": [
+        "claims.claim-upstream-record",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [AI故事书生成器](https://storybookai.io/)：AI 生成故事书",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-workflow",
+      "source_type": "official_homepage",
+      "source_url": "https://storybookai.io/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-28T23:39:00Z",
+      "supports": [
+        "claims.claim-workflow",
+        "product_model.workflow"
+      ],
+      "excerpt": "Paste your story or type one idea, and add your own photos if you like. The AI storybook maker asks about age and characters, then drafts the outline.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-consistency",
+      "source_type": "official_homepage",
+      "source_url": "https://storybookai.io/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-28T23:39:00Z",
+      "supports": [
+        "claims.claim-consistent-cast",
+        "differentiation.distinctive_points"
+      ],
+      "excerpt": "No more heroes who change face every page. Every character in your children's book stays the same, even multi-character stories.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-output",
+      "source_type": "official_homepage",
+      "source_url": "https://storybookai.io/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-28T23:39:00Z",
+      "supports": [
+        "claims.claim-output",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "Edit any page, then export a print-ready PDF or send a share link to your storybook.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-audience",
+      "source_type": "official_homepage",
+      "source_url": "https://storybookai.io/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-28T23:39:00Z",
+      "supports": [
+        "claims.claim-audience",
+        "problem_model.target_users",
+        "problem_model.usage_contexts"
+      ],
+      "excerpt": "From bedtime gifts to classroom lessons to self-published series — anyone with a story to tell, no drawing skills required.",
+      "strength": "explicit"
+    }
+  ]
+}

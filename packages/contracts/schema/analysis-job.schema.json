@@ -1,0 +1,184 @@
+{
+  "$defs": {
+    "SourceRecordInput": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "title": "Description",
+          "type": "string"
+        },
+        "developer": {
+          "minLength": 1,
+          "title": "Developer",
+          "type": "string"
+        },
+        "project_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Project Url"
+        },
+        "github_url": {
+          "anyOf": [
+            {
+              "format": "uri",
+              "maxLength": 2083,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Github Url"
+        },
+        "source_board": {
+          "title": "Source Board",
+          "type": "string"
+        },
+        "collected_on": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collected On"
+        }
+      },
+      "required": [
+        "name",
+        "description",
+        "developer",
+        "source_board"
+      ],
+      "title": "SourceRecordInput",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "1.1",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "job_id": {
+      "pattern": "^[a-zA-Z0-9._-]+$",
+      "title": "Job Id",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[a-zA-Z0-9._-]+$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "project_id": {
+      "pattern": "^project-[a-zA-Z0-9._-]+$",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "source_fingerprint": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Source Fingerprint",
+      "type": "string"
+    },
+    "reason": {
+      "enum": [
+        "project_added",
+        "material_description_changed",
+        "status_changed",
+        "primary_url_changed",
+        "link_unreachable",
+        "manual_review",
+        "historical_backfill"
+      ],
+      "title": "Reason",
+      "type": "string"
+    },
+    "source_record": {
+      "$ref": "#/$defs/SourceRecordInput"
+    },
+    "research_targets": {
+      "items": {
+        "enum": [
+          "upstream_record",
+          "project_homepage",
+          "github_readme",
+          "official_documentation",
+          "app_store",
+          "developer_blog",
+          "repository_metadata"
+        ],
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Research Targets",
+      "type": "array"
+    },
+    "required_schema": {
+      "const": "project-analysis-2.0",
+      "default": "project-analysis-2.0",
+      "title": "Required Schema",
+      "type": "string"
+    },
+    "prompt_version": {
+      "default": "project-research-2.0",
+      "title": "Prompt Version",
+      "type": "string"
+    },
+    "evidence_snapshot_requirement": {
+      "default": "optional",
+      "enum": [
+        "optional",
+        "required"
+      ],
+      "title": "Evidence Snapshot Requirement",
+      "type": "string"
+    },
+    "taxonomy_version": {
+      "title": "Taxonomy Version",
+      "type": "string"
+    },
+    "output_directory": {
+      "title": "Output Directory",
+      "type": "string"
+    }
+  },
+  "required": [
+    "job_id",
+    "run_id",
+    "project_id",
+    "source_fingerprint",
+    "reason",
+    "source_record",
+    "research_targets",
+    "taxonomy_version",
+    "output_directory"
+  ],
+  "title": "AnalysisJob",
+  "type": "object"
+}

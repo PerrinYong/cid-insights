@@ -1,0 +1,23 @@
+{
+  "schema_version": "1.0",
+  "job_id": "20260729-project-demo",
+  "project_id": "project-demo",
+  "source_fingerprint": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "agent": "codex",
+  "model": "configured-default",
+  "prompt_version": "project-research-2.0",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T00:15:00Z",
+  "completed_at": "2026-07-29T00:30:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://example.com",
+    "https://github.com/example/example"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  }
+}

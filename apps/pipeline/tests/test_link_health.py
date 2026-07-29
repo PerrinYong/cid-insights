@@ -1,0 +1,286 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+
+import cid_insights.link_health as link_health
+from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
+from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
+from cid_insights.link_health import (
+    build_link_health_snapshot,
+    link_health_project_changes,
+    link_health_snapshot_matches_source,
+    probe_project_url,
+)
+
+
+def _record(project_id: str, url: str, line_number: int) -> SourceRecord:
+    suffix = project_id.removeprefix("project-")
+    return SourceRecord(
+        source_record_id=f"record-{suffix}",
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        source_id="consumer",
+        source_path="README.md",
+        source_board="general",
+        archived_source=False,
+        line_start=line_number,
+        line_end=line_number,
+        collected_on="2026-07-29",
+        developer_id=f"developer-{suffix}",
+        developer_name=f"Developer {suffix}",
+        developer_links=[],
+        project_id=project_id,
+        project_name=f"Project {suffix}",
+        project_url=url,
+        canonical_project_url=url,
+        project_status="active",
+        project_description="Description",
+        more_information_urls=[],
+        raw_markdown=f"* Project {suffix}",
+    )
+
+
+def _snapshot() -> ParsedSourceSnapshot:
+    return ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=2,
+        records=[
+            _record("project-aaaaaaaa", "https://a.example/", 10),
+            _record("project-bbbbbbbb", "https://b.example/", 20),
+        ],
+    )
+
+
+def _policy(**updates) -> LinkHealthPolicy:
+    values = {
+        "version": "test",
+        "maximum_checks_per_run": 1,
+        "concurrency": 1,
+        "timeout_seconds": 1,
+        "confirmation_failures": 2,
+        "healthy_recheck_hours": 168,
+        "confirmed_recheck_hours": 1,
+    }
+    values.update(updates)
+    return LinkHealthPolicy.model_validate(values)
+
+
+def test_link_failure_requires_two_runs_and_recovery_creates_an_event() -> None:
+    parsed_snapshot = _snapshot()
+    now = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    def unreachable_probe(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
+        return LinkProbeResult(
+            status="unreachable",
+            response_time_ms=20,
+            error_kind="timeout",
+            error_message="timed out",
+        )
+
+    first = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=None,
+        policy=_policy(),
+        probe=unreachable_probe,
+        now=now,
+    )
+
+    assert first.summary.checked_this_run_count == 1
+    assert first.summary.check_coverage == 0.5
+    assert first.records[0].consecutive_failures == 1
+    assert not first.records[0].confirmed_unreachable
+    assert first.events == []
+
+    second = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=first,
+        policy=_policy(),
+        probe=unreachable_probe,
+        now=now + timedelta(hours=2),
+    )
+
+    assert second.records[0].confirmed_unreachable
+    assert [event.kind for event in second.events] == ["confirmed_unreachable"]
+    changes = link_health_project_changes(
+        snapshot=second,
+        parsed_snapshot=parsed_snapshot,
+    )
+    assert [change.kind.value for change in changes] == ["link_unreachable"]
+    assert changes[0].current_source_record_id == "record-aaaaaaaa"
+
+    def healthy_probe(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
+        return LinkProbeResult(
+            status="healthy",
+            status_code=200,
+            final_url="https://a.example/",
+            response_time_ms=10,
+        )
+
+    recovered = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=second,
+        policy=_policy(),
+        probe=healthy_probe,
+        now=now + timedelta(hours=4),
+    )
+
+    assert recovered.records[0].consecutive_failures == 0
+    assert [event.kind for event in recovered.events] == ["recovered"]
+    assert [
+        change.kind.value
+        for change in link_health_project_changes(
+            snapshot=recovered,
+            parsed_snapshot=parsed_snapshot,
+        )
+    ] == ["link_recovered"]
+
+
+def test_unexpected_probe_failure_is_isolated_to_one_project() -> None:
+    def broken_probe(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
+        raise RuntimeError("adapter crashed")
+
+    snapshot = build_link_health_snapshot(
+        parsed_snapshot=_snapshot(),
+        previous_snapshot=None,
+        policy=_policy(maximum_checks_per_run=2, concurrency=2),
+        probe=broken_probe,
+        now=datetime(2026, 7, 29, tzinfo=timezone.utc),
+    )
+
+    assert snapshot.summary.checked_this_run_count == 2
+    assert snapshot.summary.failing_project_count == 2
+    assert {record.error_kind for record in snapshot.records} == {"probe_failure"}
+
+
+def test_new_confirmations_are_bounded_per_run() -> None:
+    def unreachable_probe(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
+        return LinkProbeResult(
+            status="unreachable",
+            response_time_ms=1,
+            error_kind="timeout",
+        )
+
+    now = datetime(2026, 7, 29, tzinfo=timezone.utc)
+    policy = _policy(
+        maximum_checks_per_run=2,
+        maximum_new_confirmations_per_run=1,
+    )
+    first = build_link_health_snapshot(
+        parsed_snapshot=_snapshot(),
+        previous_snapshot=None,
+        policy=policy,
+        probe=unreachable_probe,
+        now=now,
+    )
+    second = build_link_health_snapshot(
+        parsed_snapshot=_snapshot(),
+        previous_snapshot=first,
+        policy=policy,
+        probe=unreachable_probe,
+        now=now + timedelta(hours=2),
+    )
+
+    assert sum(record.confirmed_unreachable for record in second.records) == 1
+    assert [event.kind for event in second.events] == ["confirmed_unreachable"]
+
+
+def test_probe_rejects_private_network_targets_without_requesting_them() -> None:
+    result = probe_project_url("http://127.0.0.1/internal", _policy())
+
+    assert result.status == "unsafe"
+    assert result.error_kind == "unsafe_url"
+
+
+def test_dns_resolution_to_private_network_is_rejected(monkeypatch) -> None:
+    monkeypatch.setattr(
+        link_health.socket,
+        "getaddrinfo",
+        lambda *_args, **_kwargs: [
+            (
+                link_health.socket.AF_INET,
+                link_health.socket.SOCK_STREAM,
+                6,
+                "",
+                ("10.0.0.10", 443),
+            )
+        ],
+    )
+
+    result = probe_project_url(
+        "https://public.example/",
+        _policy(maximum_attempts_per_check=1),
+    )
+
+    assert result.status == "unsafe"
+    assert result.error_kind == "unsafe_url"
+
+
+def test_request_url_encodes_non_ascii_paths_without_double_encoding() -> None:
+    assert link_health._request_url(
+        "https://example.com/计划单/%E5%B7%B2%E7%BC%96%E7%A0%81?q=中文"
+    ) == (
+        "https://example.com/%E8%AE%A1%E5%88%92%E5%8D%95/"
+        "%E5%B7%B2%E7%BC%96%E7%A0%81?q=%E4%B8%AD%E6%96%87"
+    )
+
+
+def test_probe_retries_only_transient_failures(monkeypatch) -> None:
+    results = iter(
+        [
+            LinkProbeResult(
+                status="unreachable",
+                status_code=503,
+                response_time_ms=1,
+                error_kind="http_error",
+            ),
+            LinkProbeResult(
+                status="healthy",
+                status_code=200,
+                response_time_ms=1,
+            ),
+        ]
+    )
+    call_count = 0
+
+    def probe_once(_url: str, _policy: LinkHealthPolicy) -> LinkProbeResult:
+        nonlocal call_count
+        call_count += 1
+        return next(results)
+
+    monkeypatch.setattr(link_health, "_probe_project_url_once", probe_once)
+
+    result = probe_project_url(
+        "https://example.com/",
+        _policy(maximum_attempts_per_check=2, retry_backoff_seconds=0),
+    )
+
+    assert result.status == "healthy"
+    assert call_count == 2
+
+
+def test_link_health_snapshot_rejects_changed_project_identity_set() -> None:
+    parsed_snapshot = _snapshot()
+    healthy_snapshot = build_link_health_snapshot(
+        parsed_snapshot=parsed_snapshot,
+        previous_snapshot=None,
+        policy=_policy(maximum_checks_per_run=2),
+        probe=lambda _url, _policy: LinkProbeResult(
+            status="healthy",
+            status_code=200,
+            response_time_ms=1,
+        ),
+        now=datetime(2026, 7, 29, tzinfo=timezone.utc),
+    )
+    identity_changed_snapshot = parsed_snapshot.model_copy(deep=True)
+    identity_changed_snapshot.records[1].project_id = "project-cccccccc"
+
+    assert link_health_snapshot_matches_source(
+        snapshot=healthy_snapshot,
+        parsed_snapshot=parsed_snapshot,
+    )
+    assert not link_health_snapshot_matches_source(
+        snapshot=healthy_snapshot,
+        parsed_snapshot=identity_changed_snapshot,
+    )

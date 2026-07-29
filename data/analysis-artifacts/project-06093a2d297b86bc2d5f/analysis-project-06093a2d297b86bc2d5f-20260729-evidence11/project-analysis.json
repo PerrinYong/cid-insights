@@ -1,0 +1,142 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-06093a2d297b86bc2d5f-20260729-evidence11",
+  "project_id": "project-06093a2d297b86bc2d5f",
+  "analyzed_at": "2026-07-29T01:34:30Z",
+  "identity": {
+    "project_name": "Stock Scope",
+    "developer_name": "fishisnow",
+    "primary_url": "https://invest.fishisnow.xyz/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望快速观察市场的个人用户，通过集中展示市场宽度、投资机会线索和当日强势榜单，解决行情信息分散、切换查看成本高的问题。",
+    "short_summary": "Stock Scope 在上游记录中被描述为把投资机会、市场宽度和当日强势榜单集中到一个平台。研究时主页连接超时，无法确认覆盖市场、数据源、刷新频率、计算口径、收费方式或当前可用性，因此本档案只保留有来源支持的产品意图和谨慎的工作流解释。",
+    "why_it_matters": "把市场宽度与强势榜单放在同一观察入口，是一种从单标的行情转向市场结构扫描的产品取舍；它可能帮助用户缩短初筛时间，但任何榜单都必须配套口径、时间和风险边界，不能被包装成投资建议。",
+    "key_takeaways": [
+      "把市场结构指标与个股榜单放在同一页面，可围绕“先观察整体、再下钻标的”组织信息。",
+      "金融数据产品必须公开数据源、更新时间和指标口径，否则聚合带来的便利会放大误读风险。",
+      "当官网不可访问时，应保留最小事实档案，而不是根据产品名或上游一句话补全功能。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要快速浏览市场状态的个人用户",
+      "进行每日行情初筛的投资研究者"
+    ],
+    "usage_contexts": [
+      "开盘前后快速查看市场整体宽度",
+      "浏览当天表现较强的标的列表",
+      "从聚合概览决定是否继续查阅原始行情"
+    ],
+    "jobs_to_be_done": [
+      "在一个入口快速形成对当日市场结构的初步认识",
+      "减少在多个行情页面之间切换",
+      "发现需要进一步核验的标的线索"
+    ],
+    "pain_points": [
+      "市场宽度、榜单和单标的行情常分散在不同入口",
+      "缺少口径时榜单容易被误解为确定性机会",
+      "实时性、数据覆盖和延迟会直接影响判断"
+    ],
+    "existing_alternatives": [
+      "券商或交易所行情终端",
+      "财经网站的涨跌榜与市场宽度页面",
+      "自建行情看板和筛选脚本"
+    ]
+  },
+  "product_model": {
+    "product_forms": ["web"],
+    "platforms": ["Web"],
+    "core_capabilities": [
+      "市场信息聚合",
+      "市场宽度概览",
+      "当日强势榜单"
+    ],
+    "workflow": [
+      "打开统一的市场观察页面",
+      "先阅读市场宽度和总体结构",
+      "查看当日强势榜单中的候选标的",
+      "前往可靠行情源核验价格、时间和口径",
+      "自行完成研究与风险判断"
+    ],
+    "ai_role": "unknown",
+    "delivery_mode": ["cloud"],
+    "privacy_characteristics": [
+      "未找到公开资料确认账户、观察列表或访问数据的处理方式"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "上游描述强调在一个入口同时观察市场宽度与强势榜单",
+      "产品意图更接近市场扫描，而不是单一股票详情页"
+    ],
+    "tradeoffs": [
+      "聚合可以缩短初筛路径，但会把数据质量和口径依赖集中到平台",
+      "榜单便于发现线索，也可能诱发追涨或把相关性误解为机会",
+      "当前官网不可访问，无法判断产品是否仍可持续使用"
+    ],
+    "limitations": [
+      "研究时主页连接超时，除上游记录外没有可复现的官方页面证据",
+      "覆盖市场、数据源、刷新频率和指标算法未知",
+      "未验证账户、收费、导出、提醒或个性化功能",
+      "本档案不提供投资建议，也不评价任何标的"
+    ],
+    "comparable_projects": [
+      "券商行情终端",
+      "财经门户市场概览",
+      "自定义市场宽度看板"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "life_services",
+    "secondary_domains": [],
+    "primary_jtbd": "analyze_data",
+    "capability_tags": ["aggregation", "visualization", "filtering"],
+    "user_tags": ["general_users"],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游在 2026-04-22 将 Stock Scope 描述为集中展示投资机会、市场宽度和当日强势榜单的平台。",
+      "evidence_ids": ["ev-upstream-record"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-product-mechanism",
+      "kind": "reasoned_inference",
+      "statement": "依据上游描述，该产品的主要机制是把市场结构信息与强势标的线索聚合在同一浏览流程中。",
+      "evidence_ids": ["ev-upstream-record"],
+      "confidence": 0.78
+    },
+    {
+      "claim_id": "claim-editorial-boundary",
+      "kind": "editorial_interpretation",
+      "statement": "市场宽度与榜单只能作为继续研究的入口；缺少数据源和计算口径时，不应据此形成投资判断。",
+      "evidence_ids": ["ev-upstream-record"],
+      "confidence": 0.92
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.76,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "主页当前可用性",
+      "覆盖市场、数据源、刷新延迟与计算口径",
+      "账户、收费和个性化能力",
+      "AI 使用情况、开源状态与技术栈",
+      "隐私和数据保留政策"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

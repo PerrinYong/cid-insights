@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-cb0752ae42387b692a49",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L143",
+      "captured_at": "2026-07-29T01:04:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "8e580cc93eb070fad4132375ab18cee5f1690dc576edb5c32aedcf4ddead7352",
+      "byte_count": 313,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-homepage",
+      "source_url": "https://getfocuslens.com/",
+      "captured_at": "2026-07-29T01:05:00Z",
+      "content_path": "source-snapshots/source-official-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "23aee1f0b12aec3d6193d2dedbebb6c7ecd83537b5116d3259bd7866ec18cd1c",
+      "byte_count": 658,
+      "truncated": false
+    }
+  ]
+}

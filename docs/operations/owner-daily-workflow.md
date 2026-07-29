@@ -1,0 +1,354 @@
+# 项目 Owner 日常维护与发布手册
+
+> 适用版本：V1.1
+>
+> 适用环境：Windows、本地 ChatGPT / Codex 桌面应用、Python 3.12、Node.js 24
+>
+> 目标：用一条可恢复、可审计的增量链路，把上游公开记录变成项目洞察、确定性分析、
+> README 摘要和产品化网页。
+
+## 1. 先记住一条主线
+
+```text
+上一次成功来源快照
+  ↓ 对比
+新增 / 实质修改 / 状态变化 / 链接异常
+  ↓ 程序
+清洗后的项目记录 + Analysis Job
+  ↓ 本地 ChatGPT 定时任务
+带证据的单项目 Insight
+  ↓ 程序
+校验、复核分流、聚合、统计、报告与版本化数据
+  ↓
+README 摘要 + 本地网页预览 + 静态站点或 ECS
+```
+
+日常流程不是“每天重新分析全部项目”。增量是所有步骤的共同约束：
+
+- 程序以 `data/current/source-snapshot.json` 作为最近成功基线；
+- 只有新增或实质变化才生成 Analysis Job；
+- 已发布且输入未变化的项目复用原 Analysis Artifact；
+- ChatGPT 一次只研究任务清单中指定的项目；
+- 聚合程序只重新构建受当前正式资产决定的确定性结果；
+- 失败运行不推进基线，也不替换当前公开版本。
+
+## 2. 执行者和职责
+
+| 执行者 | 负责 | 不负责 |
+| --- | --- | --- |
+| Python 程序 | 同步、解析、清洗、身份、差异、Schema、证据校验、统计、DuckDB / Parquet、发布 | 理解产品意义、自由推断用户问题 |
+| 本地 ChatGPT / Codex | 阅读上游原文、官网、README、官方文档；形成问题、用户、机制、差异、限制和证据 | 扫描全库决定任务、计算全局数量、修改正式数据库或发布 |
+| 项目 Owner | 初始化基线、处理冲突和复核、检查日报、决定提交与部署 | 逐条重复执行可确定性自动化的计算 |
+| Web 应用 | 消费版本化浏览器数据，提供搜索、项目详情、趋势、图谱、报告和方法页 | 在浏览器中临时计算正式统计口径 |
+
+这条边界可以概括为：
+
+> ChatGPT 负责理解，程序负责计算，Owner 负责例外与发布责任，产品负责呈现。
+
+## 3. 一次性准备
+
+在仓库根目录执行：
+
+```powershell
+uv sync --extra dev --locked
+npm --prefix apps/web ci
+uv run python -m cid_insights export-schemas
+```
+
+首次接入上游时，由 Owner 明确建立一次增量起点：
+
+```powershell
+uv run python -m cid_insights bootstrap-baseline
+```
+
+该命令不会创建数千个历史 Agent 任务。历史项目覆盖使用单独、有界的
+`prepare-backfill`，不得混入每日新增链路。
+
+### 配置本地 ChatGPT 定时任务
+
+在 ChatGPT / Codex 桌面应用中创建独立 Scheduled task：
+
+- 项目目录选择本仓库；
+- 推荐每天 01:00（Asia/Shanghai）运行；
+- Prompt 使用
+  [`automation/prompts/daily-production-cycle.md`](../../automation/prompts/daily-production-cycle.md)；
+- 使用本地项目模式，以便复用 `data/current` 与未完成运行；
+- 机器需要保持开机，桌面应用需要保持运行，项目路径需要可访问；
+- 先手动试跑 Prompt，并人工检查最初几次结果；
+- 使用完成任务所需的最小文件与网络权限。
+
+ChatGPT 网页端的任务不能直接使用本机文件夹；本项目的日常研究必须选择桌面应用中的
+本地项目。Scheduled task 的官方能力边界见
+[OpenAI Scheduled tasks](https://learn.chatgpt.com/docs/automations.md)。
+
+仓库日程配置位于
+[`config/schedules/daily.json`](../../config/schedules/daily.json)。它是项目期望节奏，
+真正的触发器由 ChatGPT 桌面应用管理，不由 GitHub Actions 代替。
+
+## 4. 日常流程
+
+### Step 0：增量与恢复预检
+
+**做什么**
+
+判断是否应该新建今天的运行，还是继续昨天未完成的研究、复核或发布。
+
+**如何做**
+
+`inspect-runs` 对照 `run-state.json` 和真实任务目录，重新计算 pending、approved、
+review required 与 rejected 数量。它不会修改任何运行。
+
+**如何启动**
+
+```powershell
+.\automation\scripts\daily-production.ps1 -Phase Inspect
+```
+
+只有输出中 `safe_to_start_daily_run=true` 才能新建日常运行。出现
+`operator_attention_required=true` 时保留现场，不手工改写状态文件。
+
+### Step 1：程序清洗、格式化和生成增量任务
+
+**做什么**
+
+1. 固定上游 Git revision 和原始文件；
+2. 解析普通用户、程序员、游戏和历史板面；
+3. 规范化项目名称、URL、开发者、状态和收录日期；
+4. 应用可撤销的项目身份决策；
+5. 与最近成功快照比较；
+6. 生成变化事件、质量问题、链接健康结果和 Analysis Job。
+
+**技术与结果**
+
+- Python + Pydantic；
+- URL 和项目身份使用确定性规则；
+- 原始与格式化快照保存在 `data/runs/{run_id}/input` 和 `parsed`；
+- 每个待研究项目拥有独立的
+  `jobs/pending/{job_id}/analysis-job.json`；
+- 无变化时生成 0 个 Agent 任务，但运行仍可继续完成发布与基线推进。
+
+**如何启动**
+
+```powershell
+.\automation\scripts\daily-production.ps1 `
+  -Phase Prepare `
+  -RunId 2026-07-29
+```
+
+脚本先执行只读巡检、检查增量基线，再调用 `prepare-run`。业务规则仍在 Python
+CLI 中，PowerShell 只提供 Owner 入口，不复制解析和变化逻辑。
+
+### Step 2：本地 ChatGPT 增量研究单个项目
+
+**做什么**
+
+ChatGPT 只读取本次运行的 pending Job，访问上游记录、官网、官方 GitHub README 和
+官方文档，为每个项目生成：
+
+```text
+project-analysis.json
+project-brief.md
+evidence.json
+source-snapshots.json
+source-snapshots/*
+agent-run.json
+```
+
+结果解释“产品是什么、服务谁、解决什么问题、如何完成任务、与替代方式有何差异、有什么
+可借鉴点、限制和未知是什么”。事实必须绑定可复现来源；推断必须显式标记。
+
+**如何做**
+
+- 任务边界来自 `analysis-job.json`，不是由 ChatGPT 自行扫描全部项目；
+- 固定研究规范位于
+  [`config/prompts/project-research-v2.md`](../../config/prompts/project-research-v2.md)；
+- 每次最多处理 5 个任务，剩余任务留在同一运行中下次继续；
+- 每个项目失败彼此隔离；
+- ChatGPT 只能写当前 Job 的 `output/`；
+- 完成后对单个 Bundle 执行 Schema、证据、快照和 taxonomy 校验。
+
+**如何启动**
+
+正常情况由本地 Scheduled task 自动启动。手动调试时，在 ChatGPT / Codex 中打开本仓库，
+提交 `automation/prompts/daily-production-cycle.md` 的完整内容。不要用普通 Python
+脚本假装完成这一步，也不要恢复旧的批量 DeepSeek API 调用。
+
+### Step 3：程序校验、编译和生成分析结果
+
+**做什么**
+
+1. 校验 Agent 产物的 Schema、身份、证据引用、来源快照、taxonomy 和 Markdown/JSON
+   一致性；
+2. 将任务分流为 approved、review required、rejected 或 pending；
+3. 只晋级 approved 资产；
+4. 构建 Canonical、Enriched、Metrics 和 Insight Candidate；
+5. 生成 DuckDB / Parquet 分析快照并执行 SQL 对账；
+6. 生成不可变 Serving 版本、浏览器最小数据和原子 current 指针。
+
+这里的“编译”是确定性数据编译，不调用 LLM 计算项目数、占比、排序或趋势。
+
+**如何启动**
+
+```powershell
+.\automation\scripts\daily-production.ps1 `
+  -Phase Finalize `
+  -RunId 2026-07-29
+```
+
+脚本先运行 `process-run`，再根据巡检结果：
+
+- `publish`：自动调用 `publish-run`；
+- `research`：保留 pending，等待下次 ChatGPT 继续；
+- `review`：停止，交给 Owner；
+- `repair`：停止并保留现场。
+
+人工复核完成后使用 `resume-review` 记录说明，再重新执行 `Finalize`。不得通过编辑
+状态文件绕过质量门禁。
+
+### Step 4：README 与网页呈现
+
+**README**
+
+README 面向第一次进入仓库的人，展示项目定位、当前真实数据摘要、分析覆盖、质量边界和
+主要入口。`render-readme-summary` 先验证当前浏览器 Serving manifest、全部文件校验和
+和跨 Payload 数据版本，再从 Overview、Analytics、Reports、分析健康、数据健康和版本
+历史确定性生成摘要。它只替换下面两个注释之间的区块，不接触其他人工维护内容：
+
+```text
+<!-- cid-insights:summary:start -->
+<!-- cid-insights:summary:end -->
+```
+
+`Finalize` 成功发布后会自动执行：
+
+```powershell
+uv run python -m cid_insights render-readme-summary
+```
+
+CI 和 `Verify` 使用 `--check` 检测漂移但不写文件。ChatGPT 不计算或改写区块内数字；
+区块外的定位、设计和运行说明仍由 Owner 维护。
+
+**网页**
+
+网页从 `apps/web/public/data/current.json` 读取当前不可变版本，展示：
+
+- Overview：最近重点、基础盘点和已达门槛的观察；
+- Discover / Projects / Project：新增项目、搜索筛选、项目级 Insight 和证据；
+- Trends / Landscape：确定性趋势候选与交叉矩阵；
+- Reports：审核样本报告；
+- Methodology：数据健康、Agent 生产健康和跨版本数据资产成熟度。
+
+**本地预览**
+
+```powershell
+.\automation\scripts\daily-production.ps1 -Phase Preview
+```
+
+这会启动 Vite 开发服务器。发布后如果只查看生产构建，可执行 `npm --prefix apps/web run
+build` 后再使用 `npm --prefix apps/web run preview`。
+
+**发布选择**
+
+| 方式 | 当前用途 | 启动方式 |
+| --- | --- | --- |
+| 本地 Vite | 开发、Owner 验收 | `-Phase Preview` |
+| GitHub Pages | 静态公开站点 | 合并到 `main`，启用仓库 Pages，并设置 Repository variable `CID_INSIGHTS_PAGES_ENABLED=true` |
+| ECS 静态站点 | 后续自主管理域名、缓存和访问日志 | 构建 `apps/web/dist`，由 Nginx/Caddy 托管；部署脚本尚未实现 |
+
+GitHub Actions 当前负责代码质量和可选静态部署，不负责本地 ChatGPT 研究。未来即使把
+同步、校验、聚合和部署迁入 CI，Step 2 仍需明确的 Agent 执行环境和本地文件边界，不能
+把 API 或云端 Agent 能力视为已经配置。
+
+### Step 5：Owner 复核、验证、提交与回滚
+
+**每天检查**
+
+- 是否有 review queue、rejected 或 operator issue；
+- Analysis Job 数、完成数、待处理数和失败数；
+- 当前 source revision 与 data version；
+- 分析覆盖、声明证据覆盖、链接检查覆盖和异常；
+- `render-readme-summary --check` 是否确认 README 与当前发布一致；
+- 本地网页的首页、项目详情、趋势和方法页是否正常。
+
+**一键验证**
+
+```powershell
+.\automation\scripts\daily-production.ps1 -Phase Verify
+```
+
+该入口依次运行 Python lint/format check、全部 pytest、Web 单元测试、类型检查、构建和
+Playwright 桌面/移动端/axe 回归。
+
+**Git**
+
+日常生产只提交新的正式 Analysis Artifact、浏览器 Serving 数据和确定性生成的 README
+摘要。`data/runs`、`data/current`、`data/serving`、`data/analytical`、缓存和构建产物不
+提交。推荐提交信息：
+
+```text
+data: publish CID Insights daily update YYYY-MM-DD
+```
+
+**回滚**
+
+Serving 版本不可变。发布失败不会移动 current 指针；已发布版本出现问题时，Owner 把
+current 指针切回上一稳定版本并记录原因，不删除失败批次。方法页的版本历史用于比较数据
+生产成熟度和确认回滚目标，不应解释成独立开发者生态趋势。
+
+## 5. 运行状态速查
+
+| 状态 / 建议动作 | Owner 应做什么 |
+| --- | --- |
+| `safe_to_start_daily_run=true` | 执行 `Prepare` |
+| `research` | 让本地 ChatGPT 继续同一运行 |
+| `process` | 执行 `Finalize` |
+| `review` | 阅读 `review-queue`，修订后 `resume-review` |
+| `publish` | `Finalize` 会自动发布 |
+| `repair` | 停止自动化，按 `issues` 修复状态或文件 |
+| `partial` 且只有 pending | 正常增量积压，不推进发布 |
+| completed | 检查发布摘要、网页与 Git 变化 |
+
+## 6. 文件和结果去哪里
+
+| 内容 | 路径 | 是否提交 Git |
+| --- | --- | --- |
+| 运行现场 | `data/runs/{run_id}` | 否 |
+| 最近成功增量基线 | `data/current` | 否 |
+| 正式项目分析资产 | `data/analysis-artifacts/{project_id}` | 是 |
+| 完整 Serving | `data/serving/{data_version}` | 否 |
+| DuckDB / Parquet | `data/analytical/{data_version}` | 否 |
+| 浏览器发布数据 | `apps/web/public/data/{data_version}` | 是 |
+| Web 构建 | `apps/web/dist` | 否 |
+| 稳定配置与 Prompt | `config`、`automation` | 是 |
+
+## 7. 推荐节奏
+
+| 周期 | 自动 / 人工 | 结果 |
+| --- | --- | --- |
+| 每日 | 程序 + 本地 ChatGPT；Owner 看异常 | 新增/变化项目 Insight、当前数据版本 |
+| 每周 | 程序汇总，Owner 审阅 | 新增项目观察与弱信号 |
+| 每月 | 程序比较完整窗口，Owner 审阅 | 满足样本门槛的趋势和月度报告 |
+| 按需 | Owner | Taxonomy、身份冲突、Prompt、质量策略和部署变更 |
+| 有界回填 | 本地 ChatGPT + Owner | 逐批提升历史项目分析覆盖，不挤占每日新增 |
+
+## 8. 当前已实现与明确未实现
+
+已实现：
+
+- 四板面同步、格式化、稳定身份与增量变化检测；
+- 本地 ChatGPT 可执行的 Scheduled task Prompt；
+- 单项目证据化 Analysis Artifact；
+- 任务分流、人工复核审计、幂等恢复与原子发布；
+- DuckDB / Parquet、确定性指标、报告、网页和版本历史；
+- 受控 README 数据摘要生成、幂等更新和 CI 漂移检查；
+- 本地预览、完整验证和可选 GitHub Pages 发布框架。
+
+尚未实现：
+
+- 图形化人工复核界面；
+- ECS 部署脚本与生产域名；
+- 大规模历史项目覆盖；
+- 将本地 ChatGPT 研究替换为云端 API 或 GitHub Actions Agent。
+
+这些缺口不应通过文档措辞伪装成已经自动化。下一轮功能方案可以分别决定 ECS 部署、
+复核 UI 和更大规模历史覆盖的实现优先级。

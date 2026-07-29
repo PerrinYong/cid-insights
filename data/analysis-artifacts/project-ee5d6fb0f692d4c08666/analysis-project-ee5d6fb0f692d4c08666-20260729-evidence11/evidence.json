@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-ee5d6fb0f692d4c08666",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/pages/README-Game.md#L18",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-28T23:59:30Z",
+      "supports": [
+        "claims.claim-upstream-record",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [Palworld Breeding Calculator](https://palworldbreeding.org/)：帮助 Palworld 玩家查询 Pal 配种组合和规划繁殖路线",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-modes",
+      "source_type": "official_homepage",
+      "source_url": "https://palworldbreeding.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-query-modes",
+        "product_model.workflow",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "1. Start with Parents to Child when you have two Pals and want to calculate the egg result. 2. Switch to Target to Parents when you know the Pal you want and need possible parent pairs. 3. Use One Parent to find useful partners, or Owned Pals to check what your Palbox can produce now.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-version",
+      "source_type": "official_homepage",
+      "source_url": "https://palworldbreeding.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-versioning",
+        "differentiation.distinctive_points"
+      ],
+      "excerpt": "This Palworld breeding calculator publishes data notes that record game version, dataset version, source type, source hash, generation time, reviewer, and usage boundary.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-boundaries",
+      "source_type": "official_homepage",
+      "source_url": "https://palworldbreeding.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-boundaries",
+        "differentiation.limitations"
+      ],
+      "excerpt": "IV-aware route optimization, active-skill inheritance, save-file imports, and exact stat outcomes remain outside this tool.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-unofficial",
+      "source_type": "official_homepage",
+      "source_url": "https://palworldbreeding.org/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:00:00Z",
+      "supports": [
+        "claims.claim-unofficial",
+        "differentiation.limitations"
+      ],
+      "excerpt": "No. Palworld Breeding is an unofficial fan-made tool and is not affiliated with, endorsed by, sponsored by, or approved by Pocketpair.",
+      "strength": "explicit"
+    }
+  ]
+}

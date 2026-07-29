@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-11-project-10e45d6bf8aaf43ec298-historical_backfill",
+  "project_id": "project-10e45d6bf8aaf43ec298",
+  "source_fingerprint": "d9b2f42b7ccdb71bfbda9ae1455970bf3295c1bbb59ce9fdc2f06814e0c16b56",
+  "agent": "codex",
+  "model": "gpt-5",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T01:48:00Z",
+  "completed_at": "2026-07-29T01:59:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1739",
+    "https://www.ainanobanana2.pro/"
+  ],
+  "validation_summary": {"json_valid": true, "required_fields_complete": true, "unsupported_claims": 0},
+  "usage": {
+    "token_measurement": "unavailable",
+    "input_tokens": null,
+    "cached_input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null,
+    "cost_measurement": "unavailable",
+    "cost_usd": null,
+    "note": "The host did not expose per-project token or cost telemetry."
+  }
+}

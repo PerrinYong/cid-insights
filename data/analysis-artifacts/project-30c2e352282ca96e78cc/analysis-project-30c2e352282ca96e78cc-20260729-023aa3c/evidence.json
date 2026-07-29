@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-30c2e352282ca96e78cc",
+  "evidence": [
+    {
+      "evidence_id": "ev-indie-star-purpose",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/pluone/indie_star/blob/023aa3cf284770153837bc109d3604e167003c50/README.md",
+      "accessed_at": "2026-07-28T20:13:00Z",
+      "supports": ["claims.claim-indie-star-source", "claims.claim-indie-star-insight", "problem_model"],
+      "excerpt": "内容来自上游仓库 1c7/chinese-independent-developer 的 3 个 README，点赞 / 评论功能基于 giscus（挂在 GitHub Discussions 上）。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-indie-star-flow",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/pluone/indie_star/blob/023aa3cf284770153837bc109d3604e167003c50/README.md",
+      "accessed_at": "2026-07-28T20:13:00Z",
+      "supports": ["claims.claim-indie-star-flow", "product_model.workflow"],
+      "excerpt": "GitHub Actions 定时抓取上游内容，产物落在独立的 data 分支；Cloudflare Pages 构建时把 site-data.json 拉入静态产物。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-indie-star-tech",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/pluone/indie_star/blob/023aa3cf284770153837bc109d3604e167003c50/README.md",
+      "accessed_at": "2026-07-28T20:13:00Z",
+      "supports": ["claims.claim-indie-star-tech", "business_and_technology.technology_facts", "taxonomy.technology_tags"],
+      "excerpt": "Next.js 16（output: export 静态导出）+ React 19 + TypeScript；Cloudflare Pages 托管静态产物。",
+      "strength": "explicit"
+    }
+  ]
+}

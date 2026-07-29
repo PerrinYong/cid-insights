@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-e0cdd9a59c440878a9c5",
+  "evidence": [
+    {
+      "evidence_id": "ev-gongzhi-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/Jackeyhate9/gongzhi-review/blob/2e0b4a8a7e4a626ad509a119c26c52b2999ffd3a/README.md",
+      "accessed_at": "2026-07-28T21:44:00Z",
+      "supports": [
+        "problem_model.usage_contexts",
+        "product_model.core_capabilities",
+        "product_model.workflow",
+        "product_model.delivery_mode",
+        "product_model.privacy_characteristics",
+        "differentiation.distinctive_points",
+        "differentiation.limitations",
+        "business_and_technology.open_source",
+        "claims.claim-gongzhi-scope",
+        "claims.claim-gongzhi-boundary",
+        "claims.claim-gongzhi-workbench",
+        "claims.claim-gongzhi-insight"
+      ],
+      "excerpt": "README 描述工业厂房三专业二维图纸、规则检查、证据切片、人工复核、模型解释和报告导出；正式问题必须来自规则或几何证据，模型只作辅助，项目使用 MIT 许可证。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-gongzhi-pyproject",
+      "source_type": "repository_code",
+      "source_url": "https://github.com/Jackeyhate9/gongzhi-review/blob/2e0b4a8a7e4a626ad509a119c26c52b2999ffd3a/pyproject.toml",
+      "accessed_at": "2026-07-28T21:45:00Z",
+      "supports": [
+        "business_and_technology.technology_facts",
+        "claims.claim-gongzhi-stack"
+      ],
+      "excerpt": "pyproject.toml 声明 Python 3.11、FastAPI、PyMuPDF、ezdxf、Pillow 与可选 PaddleOCR。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-gongzhi-package",
+      "source_type": "repository_code",
+      "source_url": "https://github.com/Jackeyhate9/gongzhi-review/blob/2e0b4a8a7e4a626ad509a119c26c52b2999ffd3a/package.json",
+      "accessed_at": "2026-07-28T21:45:00Z",
+      "supports": [
+        "business_and_technology.technology_facts",
+        "claims.claim-gongzhi-stack"
+      ],
+      "excerpt": "package.json 声明 React、React DOM、TypeScript、Vite 和 Playwright。",
+      "strength": "explicit"
+    }
+  ]
+}
