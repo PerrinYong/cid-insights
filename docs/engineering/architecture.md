@@ -81,6 +81,9 @@
 - 每次准备运行输出 `quality/identity/review.json`；
 - active merge 只改变 canonical 分组，不删除原始来源记录；
 - `keep_separate` 记录已复核的共享仓库误报；
+- 同一规范 URL 对应不同产品时，以版本化 `SourceIdentityDecision` 在来源记录层拆分身份，
+  而不是在解析器中硬编码域名例外；
+- 身份报告同时保存冲突记录、裁决状态和解析后的项目集合指纹；
 - 链接健康快照必须携带由正式项目 ID 与全部规范 URL 计算的身份指纹；来源 revision、
   身份指纹或统计分母不一致时不得作为发布基线复用。
 

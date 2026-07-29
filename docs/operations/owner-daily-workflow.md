@@ -153,6 +153,15 @@ CLI 中，PowerShell 只提供 Owner 入口，不复制解析和变化逻辑。
 进入结构化数据。该问题会显式提醒 Owner，但在其余 Analysis Job 完整时不自动阻塞
 ChatGPT 研究；这样可隔离单条上游异常，同时不让已知历史错误掩盖新的格式回归。
 
+`quality/identity/review.json` 会列出每一组同 URL 身份冲突及其完整来源记录。指标中的
+“已识别冲突”是审计总量，“待裁决冲突”才是 Owner 的处理队列。确认是域名易主、多个
+项目误填同一主页等情况时，在 `config/identity/project-decisions.json` 新增
+`source_record_decisions`；不要修改原始 Source Record，也不要在解析器中加入域名特例。
+裁决需要记录固定 revision 的上游证据、理由、执行者和时间。重新执行 Prepare 后，程序
+会确定性拆分身份，并为新增的正式项目身份生成 Insight 任务。“需更新的来源身份裁决”
+大于 0 表示来源记录集合已变化，旧裁决不再完整匹配；应重新复核，而不是让新增记录静默
+继承旧身份。
+
 ### Step 2：本地 ChatGPT 增量研究单个项目
 
 **做什么**

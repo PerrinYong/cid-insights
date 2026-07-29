@@ -91,6 +91,95 @@
       ],
       "title": "ProjectIdentityDecision",
       "type": "object"
+    },
+    "SourceIdentityAssignment": {
+      "additionalProperties": false,
+      "properties": {
+        "source_record_id": {
+          "pattern": "^record-[a-f0-9]+$",
+          "title": "Source Record Id",
+          "type": "string"
+        },
+        "project_id": {
+          "pattern": "^project-[a-f0-9]+$",
+          "title": "Project Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_record_id",
+        "project_id"
+      ],
+      "title": "SourceIdentityAssignment",
+      "type": "object"
+    },
+    "SourceIdentityDecision": {
+      "additionalProperties": false,
+      "properties": {
+        "decision_id": {
+          "pattern": "^source-identity-decision-[a-f0-9]+$",
+          "title": "Decision Id",
+          "type": "string"
+        },
+        "disposition": {
+          "$ref": "#/$defs/IdentityDisposition"
+        },
+        "status": {
+          "$ref": "#/$defs/IdentityDecisionStatus",
+          "default": "active"
+        },
+        "canonical_project_url": {
+          "minLength": 1,
+          "title": "Canonical Project Url",
+          "type": "string"
+        },
+        "assignments": {
+          "items": {
+            "$ref": "#/$defs/SourceIdentityAssignment"
+          },
+          "minItems": 2,
+          "title": "Assignments",
+          "type": "array"
+        },
+        "reason": {
+          "minLength": 1,
+          "title": "Reason",
+          "type": "string"
+        },
+        "evidence_urls": {
+          "items": {
+            "format": "uri",
+            "maxLength": 2083,
+            "minLength": 1,
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Urls",
+          "type": "array"
+        },
+        "decided_at": {
+          "format": "date-time",
+          "title": "Decided At",
+          "type": "string"
+        },
+        "decided_by": {
+          "minLength": 1,
+          "title": "Decided By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "disposition",
+        "canonical_project_url",
+        "assignments",
+        "reason",
+        "evidence_urls",
+        "decided_at",
+        "decided_by"
+      ],
+      "title": "SourceIdentityDecision",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -111,6 +200,13 @@
         "$ref": "#/$defs/ProjectIdentityDecision"
       },
       "title": "Decisions",
+      "type": "array"
+    },
+    "source_record_decisions": {
+      "items": {
+        "$ref": "#/$defs/SourceIdentityDecision"
+      },
+      "title": "Source Record Decisions",
       "type": "array"
     }
   },

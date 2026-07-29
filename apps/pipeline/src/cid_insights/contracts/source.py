@@ -167,5 +167,7 @@ class PreparedRunSummary(ContractModel):
     active_identity_decision_count: int = Field(default=0, ge=0)
     unresolved_identity_candidate_count: int = Field(default=0, ge=0)
     source_identity_conflict_count: int = Field(default=0, ge=0)
+    unresolved_source_identity_conflict_count: int = Field(default=0, ge=0)
+    unmatched_source_identity_decision_count: int = Field(default=0, ge=0)
     parsed_snapshot_path: str
     change_set_path: str

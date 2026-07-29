@@ -111,10 +111,32 @@ ProcessingBatch
 程序先保留原始 `SourceRecord`，再把 active merge 映射到 canonical 身份。共享仓库只
 生成候选，不自动合并；`keep_separate` 用于关闭已经复核的误报。
 
-### 6.2 IdentityReviewReport
+### 6.2 SourceIdentityDecision
+
+URL 是项目身份的默认锚点，但不是不可推翻的事实。同一个域名可能易主、被改造成另一
+产品；同一开发者也可能为多个项目误填同一个个人主页。此时，URL 规则会在生成原始
+`project_id` 时把不同产品压成一组。
+
+`source_record_decisions` 以具体 Source Record 为裁决边界：
+
+| 字段 | 说明 |
+| --- | --- |
+| `canonical_project_url` | 触发冲突的规范 URL |
+| `assignments` | 每条 `source_record_id` 应归属的正式 `project_id` |
+| `disposition` | 合并为一个身份，或明确保持多个身份 |
+| `status` | `active` 或 `reverted` |
+| `reason` / `evidence_urls` | 可读依据与固定 revision 的公开证据 |
+| `decided_at` / `decided_by` | 复核时间与执行者 |
+
+该裁决在 URL 级 alias 之前执行，不改写原始记录。一个 Source Record 同一时间只能受一条
+active 裁决控制；`keep_separate` 必须实际产生至少两个项目身份。来源记录变化导致原裁决
+不再覆盖完整冲突组时，该组重新进入待复核，而不是静默继承旧结论。
+
+### 6.3 IdentityReviewReport
 
 每次日常准备在 `quality/identity/review.json` 生成审计结果，包含原始与正式项目数、
-候选信号、复核处置、待复核数量和同 URL 来源冲突。该报告进入 Serving 数据版本
+候选信号、复核处置、同 URL 来源冲突的完整记录、已裁决数量、待裁决数量和已不再完整
+匹配当前来源的裁决数量。该报告进入 Serving 数据版本
 指纹，确保身份质量指标变化会创建新的不可变公开版本。报告还保存由正式项目 ID
 与项目全部规范 URL 计算的 `resolved_identity_fingerprint`，供历史回填、链接健康
 快照和 Serving 发布进行精确身份集合兼容性校验。

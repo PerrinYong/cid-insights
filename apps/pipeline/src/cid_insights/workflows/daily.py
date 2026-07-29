@@ -653,9 +653,16 @@ def prepare_daily_run(
         active_identity_decision_count=(
             identity_review.summary.active_merge_decision_count
             + identity_review.summary.active_keep_separate_decision_count
+            + identity_review.summary.active_source_identity_decision_count
         ),
         unresolved_identity_candidate_count=(identity_review.summary.unresolved_candidate_count),
         source_identity_conflict_count=(identity_review.summary.source_identity_conflict_count),
+        unresolved_source_identity_conflict_count=(
+            identity_review.summary.unresolved_source_identity_conflict_count
+        ),
+        unmatched_source_identity_decision_count=(
+            identity_review.summary.unmatched_source_identity_decision_count
+        ),
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),
         change_set_path=change_set_path.as_posix(),
     )

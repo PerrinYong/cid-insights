@@ -154,6 +154,9 @@ def test_identity_review_is_published_as_data_health_and_versions_output(
             active_merge_decision_count=1,
             active_keep_separate_decision_count=0,
             source_identity_conflict_count=1,
+            unresolved_source_identity_conflict_count=1,
+            active_source_identity_decision_count=1,
+            unmatched_source_identity_decision_count=0,
             resolved_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
         ),
     )
@@ -180,6 +183,8 @@ def test_identity_review_is_published_as_data_health_and_versions_output(
     assert metrics["identity_candidate_review_coverage"].value == 0.5
     assert metrics["unresolved_identity_candidates"].value == 1
     assert metrics["source_identity_conflicts"].value == 1
+    assert metrics["unresolved_source_identity_conflicts"].value == 1
+    assert metrics["unmatched_source_identity_decisions"].value == 0
 
 
 def _source_record(

@@ -18,6 +18,7 @@ from cid_insights.contracts.identity import (
     ProjectIdentityCandidate,
     ProjectIdentityDecision,
     ProjectIdentityPolicy,
+    SourceIdentityConflict,
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 from cid_insights.identity import canonicalize_public_url, normalize_name, stable_identifier
@@ -47,6 +48,15 @@ def _project_aliases(policy: ProjectIdentityPolicy) -> dict[str, str]:
     return aliases
 
 
+def _source_record_project_ids(policy: ProjectIdentityPolicy) -> dict[str, str]:
+    return {
+        assignment.source_record_id: assignment.project_id
+        for decision in policy.source_record_decisions
+        if decision.status is IdentityDecisionStatus.ACTIVE
+        for assignment in decision.assignments
+    }
+
+
 def resolve_project_identity(project_id: str, policy: ProjectIdentityPolicy) -> str:
     aliases = _project_aliases(policy)
     resolved_id = project_id
@@ -60,9 +70,13 @@ def apply_project_identity_policy(
     policy: ProjectIdentityPolicy,
 ) -> ParsedSourceSnapshot:
     aliases = _project_aliases(policy)
+    source_record_project_ids = _source_record_project_ids(policy)
     resolved_records = []
     for record in snapshot.records:
-        resolved_id = record.project_id
+        resolved_id = source_record_project_ids.get(
+            record.source_record_id,
+            record.project_id,
+        )
         while resolved_id in aliases:
             resolved_id = aliases[resolved_id]
         resolved_records.append(
@@ -113,6 +127,8 @@ def _candidate_record(record: SourceRecord) -> IdentityCandidateRecord:
         developer_name=record.developer_name,
         canonical_project_url=record.canonical_project_url,
         source_id=record.source_id,
+        collected_on=record.collected_on,
+        project_description=record.project_description,
     )
 
 
@@ -148,6 +164,61 @@ def _candidate_groups(
             )
 
     return signals_by_project_ids
+
+
+def _source_identity_conflicts(
+    *,
+    raw_snapshot: ParsedSourceSnapshot,
+    policy: ProjectIdentityPolicy,
+) -> list[SourceIdentityConflict]:
+    records_by_project_id: dict[str, list[SourceRecord]] = defaultdict(list)
+    for record in raw_snapshot.records:
+        records_by_project_id[record.project_id].append(record)
+
+    active_decisions_by_records = {
+        frozenset(assignment.source_record_id for assignment in decision.assignments): decision
+        for decision in policy.source_record_decisions
+        if decision.status is IdentityDecisionStatus.ACTIVE
+    }
+    conflicts: list[SourceIdentityConflict] = []
+    for project_records in records_by_project_id.values():
+        developer_ids = {record.developer_id for record in project_records}
+        project_names = {normalize_name(record.project_name) for record in project_records}
+        if len(project_records) < 2 or (len(developer_ids) == 1 and len(project_names) == 1):
+            continue
+        source_record_ids = frozenset(record.source_record_id for record in project_records)
+        decision = active_decisions_by_records.get(source_record_ids)
+        resolved_project_ids = (
+            sorted({assignment.project_id for assignment in decision.assignments})
+            if decision
+            else []
+        )
+        canonical_project_url = project_records[0].canonical_project_url
+        conflicts.append(
+            SourceIdentityConflict(
+                conflict_id=stable_identifier(
+                    "source-identity-conflict",
+                    "source-identity-conflict-v1",
+                    canonical_project_url,
+                    *sorted(source_record_ids),
+                ),
+                canonical_project_url=canonical_project_url,
+                records=sorted(
+                    [_candidate_record(record) for record in project_records],
+                    key=lambda record: record.source_record_id,
+                ),
+                decision_id=decision.decision_id if decision else None,
+                disposition=decision.disposition if decision else None,
+                resolved_project_ids=resolved_project_ids,
+            )
+        )
+    return sorted(
+        conflicts,
+        key=lambda conflict: (
+            conflict.canonical_project_url,
+            conflict.conflict_id,
+        ),
+    )
 
 
 def build_identity_review_report(
@@ -194,6 +265,20 @@ def build_identity_review_report(
         )
 
     active_decisions = _active_decisions(policy)
+    source_identity_conflicts = _source_identity_conflicts(
+        raw_snapshot=raw_snapshot,
+        policy=policy,
+    )
+    active_source_identity_decisions = [
+        decision
+        for decision in policy.source_record_decisions
+        if decision.status is IdentityDecisionStatus.ACTIVE
+    ]
+    matched_source_identity_decision_ids = {
+        conflict.decision_id
+        for conflict in source_identity_conflicts
+        if conflict.decision_id is not None
+    }
     return IdentityReviewReport(
         source_snapshot_id=raw_snapshot.source_snapshot_id,
         source_revision=raw_snapshot.source_revision,
@@ -214,12 +299,19 @@ def build_identity_review_report(
                 decision.disposition is IdentityDisposition.KEEP_SEPARATE
                 for decision in active_decisions
             ),
-            source_identity_conflict_count=sum(
-                issue.code == "duplicate_project_identity" for issue in raw_snapshot.issues
+            source_identity_conflict_count=len(source_identity_conflicts),
+            unresolved_source_identity_conflict_count=sum(
+                conflict.decision_id is None for conflict in source_identity_conflicts
+            ),
+            active_source_identity_decision_count=len(active_source_identity_decisions),
+            unmatched_source_identity_decision_count=sum(
+                decision.decision_id not in matched_source_identity_decision_ids
+                for decision in active_source_identity_decisions
             ),
             resolved_identity_fingerprint=project_identity_fingerprint(resolved_snapshot),
         ),
         candidates=candidates,
+        source_identity_conflicts=source_identity_conflicts,
     )
 
 

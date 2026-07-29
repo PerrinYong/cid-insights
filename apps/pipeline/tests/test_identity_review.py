@@ -6,6 +6,8 @@ from cid_insights.contracts.identity import (
     IdentityDisposition,
     ProjectIdentityDecision,
     ProjectIdentityPolicy,
+    SourceIdentityAssignment,
+    SourceIdentityDecision,
 )
 from cid_insights.contracts.source import (
     IssueSeverity,
@@ -248,7 +250,13 @@ def test_identity_report_counts_source_url_conflicts() -> None:
             project_id=PROJECT_A,
             record_suffix="a",
             project_url="https://example.com",
-        )
+        ),
+        _record(
+            project_id=PROJECT_A,
+            record_suffix="b",
+            project_url="https://example.com",
+            project_name="Different Product",
+        ),
     )
     raw_snapshot.issues.append(
         SourceParseIssue(
@@ -270,6 +278,162 @@ def test_identity_report_counts_source_url_conflicts() -> None:
     )
 
     assert report.summary.source_identity_conflict_count == 1
+    assert report.summary.unresolved_source_identity_conflict_count == 1
+    assert report.source_identity_conflicts[0].decision_id is None
+
+
+def test_source_identity_decision_separates_distinct_projects_that_share_url() -> None:
+    first_record = _record(
+        project_id=PROJECT_A,
+        record_suffix="a",
+        project_url="https://example.com",
+        project_name="First Product",
+    )
+    second_record = _record(
+        project_id=PROJECT_A,
+        record_suffix="b",
+        project_url="https://example.com",
+        project_name="Second Product",
+    )
+    raw_snapshot = _snapshot(first_record, second_record)
+    raw_snapshot.issues.append(
+        SourceParseIssue(
+            issue_id="issue-" + "2" * 20,
+            source_id="consumer",
+            source_path="README.md",
+            line_number=1,
+            severity=IssueSeverity.WARNING,
+            code="duplicate_project_identity",
+            message="conflicting source identity",
+            raw_markdown="* example",
+        )
+    )
+    policy = ProjectIdentityPolicy(
+        policy_version="test",
+        source_record_decisions=[
+            SourceIdentityDecision(
+                decision_id="source-identity-decision-" + "3" * 20,
+                disposition=IdentityDisposition.KEEP_SEPARATE,
+                canonical_project_url="https://example.com",
+                assignments=[
+                    SourceIdentityAssignment(
+                        source_record_id=first_record.source_record_id,
+                        project_id=PROJECT_A,
+                    ),
+                    SourceIdentityAssignment(
+                        source_record_id=second_record.source_record_id,
+                        project_id=PROJECT_B,
+                    ),
+                ],
+                reason="The URL was reused for two different products.",
+                evidence_urls=["https://example.com"],
+                decided_at=DECIDED_AT,
+                decided_by="test-reviewer",
+            )
+        ],
+    )
+
+    resolved = apply_project_identity_policy(raw_snapshot, policy)
+    report = build_identity_review_report(
+        raw_snapshot=raw_snapshot,
+        policy=policy,
+        generated_at=DECIDED_AT,
+    )
+
+    assert {record.project_id for record in resolved.records} == {PROJECT_A, PROJECT_B}
+    assert report.summary.source_identity_conflict_count == 1
+    assert report.summary.unresolved_source_identity_conflict_count == 0
+    assert report.summary.active_source_identity_decision_count == 1
+    assert report.summary.unmatched_source_identity_decision_count == 0
+    assert report.source_identity_conflicts[0].disposition is IdentityDisposition.KEEP_SEPARATE
+    assert report.source_identity_conflicts[0].resolved_project_ids == [
+        PROJECT_A,
+        PROJECT_B,
+    ]
+    assert identity_review_matches_source(
+        report=report,
+        parsed_snapshot=resolved,
+    )
+
+
+def test_source_identity_policy_rejects_overlapping_active_decisions() -> None:
+    assignment_a = SourceIdentityAssignment(
+        source_record_id="record-" + "a" * 20,
+        project_id=PROJECT_A,
+    )
+    assignment_b = SourceIdentityAssignment(
+        source_record_id="record-" + "b" * 20,
+        project_id=PROJECT_B,
+    )
+    first = SourceIdentityDecision(
+        decision_id="source-identity-decision-" + "1" * 20,
+        disposition=IdentityDisposition.KEEP_SEPARATE,
+        canonical_project_url="https://example.com",
+        assignments=[assignment_a, assignment_b],
+        reason="First review.",
+        evidence_urls=["https://example.com/a"],
+        decided_at=DECIDED_AT,
+        decided_by="test-reviewer",
+    )
+    second = first.model_copy(
+        update={
+            "decision_id": "source-identity-decision-" + "2" * 20,
+            "evidence_urls": ["https://example.com/b"],
+        }
+    )
+
+    with pytest.raises(ValidationError, match="multiple active identity decisions"):
+        ProjectIdentityPolicy(
+            policy_version="test",
+            source_record_decisions=[first, second],
+        )
+
+
+def test_identity_report_exposes_source_decision_that_no_longer_matches_source() -> None:
+    first_record = _record(
+        project_id=PROJECT_A,
+        record_suffix="a",
+        project_url="https://example.com",
+        project_name="First Product",
+    )
+    second_record = _record(
+        project_id=PROJECT_A,
+        record_suffix="b",
+        project_url="https://example.com",
+        project_name="Second Product",
+    )
+    stale_decision = SourceIdentityDecision(
+        decision_id="source-identity-decision-" + "3" * 20,
+        disposition=IdentityDisposition.KEEP_SEPARATE,
+        canonical_project_url="https://example.com",
+        assignments=[
+            SourceIdentityAssignment(
+                source_record_id=first_record.source_record_id,
+                project_id=PROJECT_A,
+            ),
+            SourceIdentityAssignment(
+                source_record_id="record-" + "f" * 20,
+                project_id=PROJECT_B,
+            ),
+        ],
+        reason="Previous source group.",
+        evidence_urls=["https://example.com"],
+        decided_at=DECIDED_AT,
+        decided_by="test-reviewer",
+    )
+
+    report = build_identity_review_report(
+        raw_snapshot=_snapshot(first_record, second_record),
+        policy=ProjectIdentityPolicy(
+            policy_version="test",
+            source_record_decisions=[stale_decision],
+        ),
+        generated_at=DECIDED_AT,
+    )
+
+    assert report.summary.unresolved_source_identity_conflict_count == 1
+    assert report.summary.unmatched_source_identity_decision_count == 1
+    assert report.source_identity_conflicts[0].decision_id is None
 
 
 def test_identity_report_rejects_same_size_but_different_identity_set() -> None:

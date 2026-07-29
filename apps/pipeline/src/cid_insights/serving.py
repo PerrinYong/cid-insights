@@ -724,6 +724,9 @@ def _data_health(
         source_identity_conflict_count = sum(
             issue.code == "duplicate_project_identity" for issue in parsed_snapshot.issues
         )
+        unresolved_source_identity_conflict_count = source_identity_conflict_count
+        unmatched_source_identity_decision_count = 0
+        active_source_identity_decision_count = 0
         raw_identity_count = len(dataset.projects)
     else:
         identity_summary = identity_review.summary
@@ -733,6 +736,15 @@ def _data_health(
             identity_candidate_count - unresolved_identity_candidate_count
         )
         source_identity_conflict_count = identity_summary.source_identity_conflict_count
+        unresolved_source_identity_conflict_count = (
+            identity_summary.unresolved_source_identity_conflict_count
+        )
+        unmatched_source_identity_decision_count = (
+            identity_summary.unmatched_source_identity_decision_count
+        )
+        active_source_identity_decision_count = (
+            identity_summary.active_source_identity_decision_count
+        )
         raw_identity_count = identity_summary.raw_project_count
     if link_health_snapshot is None:
         checked_count = 0
@@ -810,11 +822,27 @@ def _data_health(
             ),
             AnalysisHealthMetric(
                 metric_id="source_identity_conflicts",
-                label="来源身份冲突",
+                label="已识别同 URL 身份冲突",
                 value=source_identity_conflict_count,
                 unit="count",
                 numerator=source_identity_conflict_count,
                 denominator=raw_identity_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unresolved_source_identity_conflicts",
+                label="待裁决同 URL 身份冲突",
+                value=unresolved_source_identity_conflict_count,
+                unit="count",
+                numerator=unresolved_source_identity_conflict_count,
+                denominator=source_identity_conflict_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unmatched_source_identity_decisions",
+                label="需更新的来源身份裁决",
+                value=unmatched_source_identity_decision_count,
+                unit="count",
+                numerator=unmatched_source_identity_decision_count,
+                denominator=active_source_identity_decision_count,
             ),
             AnalysisHealthMetric(
                 metric_id="link_check_coverage",

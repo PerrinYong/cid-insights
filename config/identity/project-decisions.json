@@ -90,5 +90,99 @@
       "decided_at": "2026-07-29T12:00:00Z",
       "decided_by": "codex-audit-2026-07-29"
     }
+  ],
+  "source_record_decisions": [
+    {
+      "decision_id": "source-identity-decision-ec71dc3cdc2200444ecc",
+      "disposition": "keep_separate",
+      "status": "active",
+      "canonical_project_url": "https://xujingyichang.top/",
+      "assignments": [
+        {
+          "source_record_id": "record-eb1d3f921718be5a0f60",
+          "project_id": "project-15f09c503e9c39bdd955"
+        },
+        {
+          "source_record_id": "record-cfac39ba70ad808d6a43",
+          "project_id": "project-4e25341f1de5351b4965"
+        }
+      ],
+      "reason": "同一开发者先后在同一根域名收录二维码生成器与 AI 简历分析工具；产品任务、名称和描述均不同，域名复用不能把两个产品合并。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L2313",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3505"
+      ],
+      "decided_at": "2026-07-29T16:00:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-4e7bce5ff5221d76d503",
+      "disposition": "keep_separate",
+      "status": "active",
+      "canonical_project_url": "https://svgviewer.app/svg-converter",
+      "assignments": [
+        {
+          "source_record_id": "record-ad8f2a0249696b42c6d9",
+          "project_id": "project-85e6f13f17c988ada069"
+        },
+        {
+          "source_record_id": "record-a8258638c01c14c6a800",
+          "project_id": "project-ec09de1e7d639a16a560"
+        }
+      ],
+      "reason": "同一 URL 在上游同日对应 AI 图片替代文本生成器和 SVG 转换器两个不同产品及开发者；在来源链接纠正前必须保持两个身份，避免描述和 Insight 互相污染。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3775",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3785"
+      ],
+      "decided_at": "2026-07-29T16:00:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-55192c0f1b5fb842b65a",
+      "disposition": "keep_separate",
+      "status": "active",
+      "canonical_project_url": "https://viewpre.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-a1402feba25c0d99d560",
+          "project_id": "project-90c56dfad472a85574bb"
+        },
+        {
+          "source_record_id": "record-13c78f5972c71fc555ac",
+          "project_id": "project-f881adc523e35ce146e7"
+        }
+      ],
+      "reason": "该域名在 2018 年收录为 Kindle 书摘管理工具，2025 年由另一开发者收录为景观指数预测产品；这是域名易主或改用，不是同一产品更新。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/pages/README-2018-2020.md#L1095",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3902"
+      ],
+      "decided_at": "2026-07-29T16:00:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-b5669f48c4afed2d4d82",
+      "disposition": "keep_separate",
+      "status": "active",
+      "canonical_project_url": "https://github.com/vioao",
+      "assignments": [
+        {
+          "source_record_id": "record-9dd441ccfb685a7c1b52",
+          "project_id": "project-1316ee4f8267447c3bac"
+        },
+        {
+          "source_record_id": "record-3141a2c58da91eecf0de",
+          "project_id": "project-b9464f73e6e565fdcf27"
+        }
+      ],
+      "reason": "临时邮箱小助手与智能水印工具箱是同一开发者的两个不同小程序；二者误用同一个 GitHub 个人主页作为项目入口，不能据此合并产品身份。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L5849-L5850",
+        "https://github.com/vioao"
+      ],
+      "decided_at": "2026-07-29T16:00:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    }
   ]
 }
