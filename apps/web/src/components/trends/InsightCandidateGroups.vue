@@ -1,12 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import {
-  labelDimension,
-  labelDimensionValue,
-  type InsightCandidate,
-  type ServingProject,
-} from '@/data/serving'
+import type { InsightCandidate, ServingProject } from '@/data/serving'
+import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
 
 const props = defineProps<{
   candidates: InsightCandidate[]

@@ -4,11 +4,11 @@ import { computed, onMounted, ref } from 'vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
   formatGeneratedAt,
-  labelDimensionValue,
   loadReports,
   toProjectSummary,
   type ReportsPayload,
 } from '@/data/serving'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 const payload = ref<ReportsPayload>()
 const loadError = ref('')

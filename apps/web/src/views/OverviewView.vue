@@ -7,7 +7,6 @@ import MetricCard from '@/components/data/MetricCard.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
   formatGeneratedAt,
-  labelDimensionValue,
   loadAnalytics,
   loadOverview,
   loadReports,
@@ -18,6 +17,7 @@ import {
   type OverviewPayload,
   type ReportsPayload,
 } from '@/data/serving'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()

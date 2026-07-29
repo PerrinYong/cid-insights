@@ -2,13 +2,13 @@
 import { computed, onMounted, ref } from 'vue'
 
 import {
-  labelDimensionValue,
   loadAnalytics,
   loadOverview,
   type AnalyticsPayload,
   type CrossTabCell,
   type OverviewPayload,
 } from '@/data/serving'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()

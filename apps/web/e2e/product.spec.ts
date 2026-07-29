@@ -137,6 +137,12 @@ test('project search reaches approved analysis details', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'OpenTypeless' })).toBeVisible()
   await expect(page.getByText('事实、推断与编辑判断')).toBeVisible()
   await expect(page.getByText(/Tauri 2、Rust、React 19/)).toBeVisible()
+  await expect(page.getByText(/来源事实 · \d+%/).first()).toBeVisible()
+  await expect(
+    page.getByText('共同任务：语音输入与改写', { exact: false }).first(),
+  ).toBeVisible()
+  await expect(page.getByText(/source_fact/)).toHaveCount(0)
+  await expect(page.getByText(/共同任务：voice_input_and_rewrite/)).toHaveCount(0)
 
   await page.goto('/projects')
   await search.fill('OpenFiles')
@@ -337,6 +343,15 @@ test('reports publish a deterministic digest of approved project analyses', asyn
   await expect(page.getByText('49 条已绑定证据')).toBeVisible()
   await expect(page.getByText('Waggle', { exact: true })).toBeVisible()
   await expect(page.getByText('Scribix', { exact: true })).toBeVisible()
+  await expect(
+    page
+      .locator('.project-card__mechanisms .chip')
+      .filter({ hasText: '自动化' })
+      .first(),
+  ).toBeVisible()
+  expect(
+    await page.locator('.project-card__mechanisms .chip').allTextContents(),
+  ).not.toEqual(expect.arrayContaining([expect.stringMatching(/^[a-z]+_[a-z_]+$/)]))
   await expect(page.getByText('PUBLICATION / PENDING')).toHaveCount(0)
 })
 

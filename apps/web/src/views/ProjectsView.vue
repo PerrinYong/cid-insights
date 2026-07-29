@@ -4,12 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import StatusPill from '@/components/data/StatusPill.vue'
 import { downloadCsv } from '@/data/csv'
-import {
-  labelDimensionValue,
-  loadProjects,
-  toProjectSummary,
-  type ProjectIndexPayload,
-} from '@/data/serving'
+import { loadProjects, toProjectSummary, type ProjectIndexPayload } from '@/data/serving'
 import {
   availableProjectValues,
   filterProjects,
@@ -19,6 +14,7 @@ import {
   type ProjectFilters,
   type ProjectSort,
 } from '@/projects/project-explorer'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 const route = useRoute()
 const router = useRouter()

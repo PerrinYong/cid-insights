@@ -12,6 +12,7 @@ import {
   type ProjectIndexPayload,
   type ServingProject,
 } from '@/data/serving'
+import { labelClaimKind, labelSimilaritySignal } from '@/taxonomy/labels'
 import type { EvidenceState } from '@/types/presentation'
 
 const route = useRoute()
@@ -170,7 +171,9 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
               >
                 <strong>{{ project.project_name }}</strong>
                 <span>{{ Math.round(similarity.score * 100) }}% 匹配</span>
-                <small>{{ similarity.shared_signals.join(' · ') }}</small>
+                <small>
+                  {{ similarity.shared_signals.map(labelSimilaritySignal).join(' · ') }}
+                </small>
               </RouterLink>
             </div>
           </section>
@@ -230,7 +233,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             <div v-for="claim in analysis.claims" :key="claim.claim_id" class="evidence-item">
               <EvidenceBadge
                 :state="evidenceState(claim.kind)"
-                :label="`${claim.kind} · ${Math.round(claim.confidence * 100)}%`"
+                :label="`${labelClaimKind(claim.kind)} · ${Math.round(claim.confidence * 100)}%`"
               />
               <p>{{ claim.statement }}</p>
               <a
