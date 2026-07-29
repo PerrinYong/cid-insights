@@ -17,8 +17,6 @@ const outputDirectory = path.join(
   'product-preview',
 )
 const host = '127.0.0.1'
-const port = 4173
-const baseUrl = `http://${host}:${port}`
 
 async function readPublishedJson(relativePath) {
   const pointer = JSON.parse(
@@ -32,7 +30,7 @@ async function readPublishedJson(relativePath) {
   )
 }
 
-async function waitForStablePage(page, route, readySelector) {
+async function waitForStablePage(page, baseUrl, route, readySelector) {
   await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle' })
   await page.locator(readySelector).first().waitFor({ state: 'visible' })
   await page.evaluate(async () => {
@@ -88,10 +86,18 @@ const previewServer = await preview({
   logLevel: 'error',
   preview: {
     host,
-    port,
+    // Port 0 delegates allocation to the OS. Preview generation is an
+    // isolated build step and must not fail because a developer already has
+    // Vite, Playwright, or another local service listening on the default port.
+    port: 0,
     strictPort: true,
   },
 })
+const previewAddress = previewServer.httpServer.address()
+if (!previewAddress || typeof previewAddress === 'string') {
+  throw new Error('Cannot determine the local preview server port.')
+}
+const baseUrl = `http://${host}:${previewAddress.port}`
 const browser = await chromium.launch()
 
 try {
@@ -103,11 +109,12 @@ try {
   })
   await page.emulateMedia({ reducedMotion: 'reduce' })
 
-  await waitForStablePage(page, '/', '.metric-card')
+  await waitForStablePage(page, baseUrl, '/', '.metric-card')
   await capture(page, 'overview.png')
 
   await waitForStablePage(
     page,
+    baseUrl,
     '/projects?analysis=approved',
     '.explorer__summary',
   )
@@ -115,6 +122,7 @@ try {
 
   await waitForStablePage(
     page,
+    baseUrl,
     `/projects/${encodeURIComponent(previewProject.project_id)}`,
     '.project-hero',
   )
