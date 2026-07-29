@@ -55,6 +55,19 @@ interface PublishedDataHealth {
   metrics: PublishedMetric[]
 }
 
+interface PublishedVersionSnapshot {
+  data_version: string
+  source_revision: string
+  taxonomy_version: string
+  quality_policy_version: string
+  analyzed_project_count: number
+}
+
+interface PublishedVersionHistory {
+  current_data_version: string
+  versions: PublishedVersionSnapshot[]
+}
+
 async function loadPublishedPayload<T>(fileName: string): Promise<T> {
   const pointer = JSON.parse(
     await readFile(new URL('../public/data/current.json', import.meta.url), 'utf8'),
@@ -362,6 +375,8 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   const analysisHealth =
     await loadPublishedPayload<PublishedAnalysisHealth>('analysis-health.json')
   const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
+  const versionHistory =
+    await loadPublishedPayload<PublishedVersionHistory>('version-history.json')
   const publishedAnalyses = requireMetric(
     analysisHealth.metrics,
     'published_analyses',
@@ -420,6 +435,15 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     dataHealth.metrics,
     'confirmed_unreachable_links',
   ).value
+  const baselineVersion = versionHistory.versions[0]
+  const targetVersion = versionHistory.versions.find(
+    (version) => version.data_version === versionHistory.current_data_version,
+  )
+  if (!baselineVersion || !targetVersion) {
+    throw new Error('Published version history must include its baseline and current version')
+  }
+  const analyzedProjectDelta =
+    targetVersion.analyzed_project_count - baselineVersion.analyzed_project_count
   const formatPercent = (value: number) =>
     new Intl.NumberFormat('zh-CN', {
       style: 'percent',
@@ -433,54 +457,109 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(
     page.getByRole('heading', { name: 'Agent 分析生产健康' }),
   ).toBeVisible()
-  await expect(page.getByText('正式分析', { exact: true }).locator('..')).toContainText(
-    String(publishedAnalyses),
-  )
-  await expect(page.getByText('声明证据覆盖率').locator('..')).toContainText(
+  const analysisHealthSection = page.locator('[aria-labelledby="health-heading"]')
+  const dataHealthSection = page.locator('[aria-labelledby="data-health-heading"]')
+  await expect(
+    analysisHealthSection.getByText('正式分析', { exact: true }).locator('..'),
+  ).toContainText(String(publishedAnalyses))
+  await expect(
+    analysisHealthSection.getByText('声明证据覆盖率').locator('..'),
+  ).toContainText(
     formatPercent(evidenceCoverage),
   )
-  await expect(page.getByText('记录中位耗时').locator('..')).toContainText(
+  await expect(
+    analysisHealthSection.getByText('记录中位耗时').locator('..'),
+  ).toContainText(
     formatMinutes(medianDuration),
   )
-  await expect(page.getByText('证据记录').locator('..')).toContainText(
+  await expect(
+    analysisHealthSection.getByText('证据记录').locator('..'),
+  ).toContainText(
     String(evidenceItems),
   )
-  await expect(page.getByText('用量遥测覆盖率').locator('..')).toContainText(
+  await expect(
+    analysisHealthSection.getByText('用量遥测覆盖率').locator('..'),
+  ).toContainText(
     formatPercent(usageCoverage),
   )
   await expect(
-    page.getByText('人工复核率', { exact: true }).locator('..'),
+    analysisHealthSection.getByText('人工复核率', { exact: true }).locator('..'),
   ).toContainText(formatPercent(humanReviewRate))
   await expect(
-    page.getByText('复核修正率', { exact: true }).locator('..'),
+    analysisHealthSection.getByText('复核修正率', { exact: true }).locator('..'),
   ).toContainText(formatPercent(correctionRate))
-  await expect(page.getByRole('link', { name: 'Fin-Agent' })).toBeVisible()
-  await expect(page.getByText('已复核 · 有修正').first()).toBeVisible()
-  await expect(page.getByText('未提供').first()).toBeVisible()
-  await expect(page.getByText(`gpt-5.6 · ${gpt56Count}`)).toBeVisible()
+  await expect(
+    analysisHealthSection.getByRole('link', { name: 'Fin-Agent' }),
+  ).toBeVisible()
+  await expect(
+    analysisHealthSection.getByText('已复核 · 有修正').first(),
+  ).toBeVisible()
+  await expect(analysisHealthSection.getByText('未提供').first()).toBeVisible()
+  await expect(
+    analysisHealthSection.getByText(`gpt-5.6 · ${gpt56Count}`),
+  ).toBeVisible()
   await expect(
     page.getByRole('heading', { name: '来源、身份与链接健康' }),
   ).toBeVisible()
-  await expect(page.getByText('来源解析覆盖率').locator('..')).toContainText(
+  await expect(dataHealthSection.getByText('来源解析覆盖率').locator('..')).toContainText(
     formatPercent(sourceParseCoverage),
   )
-  await expect(page.getByText('身份候选复核覆盖率').locator('..')).toContainText(
-    formatPercent(identityReviewCoverage),
-  )
-  await expect(page.getByText('待复核身份候选').locator('..')).toContainText(
+  await expect(
+    dataHealthSection.getByText('身份候选复核覆盖率').locator('..'),
+  ).toContainText(formatPercent(identityReviewCoverage))
+  await expect(dataHealthSection.getByText('待复核身份候选').locator('..')).toContainText(
     String(unresolvedIdentityCandidates),
   )
   await expect(
-    page.getByText('来源身份冲突', { exact: true }).locator('..'),
+    dataHealthSection.getByText('来源身份冲突', { exact: true }).locator('..'),
   ).toContainText(String(sourceIdentityConflicts))
-  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText(
+  await expect(dataHealthSection.getByText('链接检查覆盖率').locator('..')).toContainText(
     formatPercent(linkCheckCoverage),
   )
-  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText(
-    formatPercent(reachableLinkShare),
-  )
-  await expect(page.getByText('已确认失效链接').locator('..')).toContainText(
+  await expect(
+    dataHealthSection.getByText('已检查链接可达率').locator('..'),
+  ).toContainText(formatPercent(reachableLinkShare))
+  await expect(dataHealthSection.getByText('已确认失效链接').locator('..')).toContainText(
     String(confirmedUnreachableLinks),
+  )
+  await expect(
+    page.getByRole('heading', { name: '数据资产如何逐版成熟' }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(`${versionHistory.versions.length} 个已校验版本`, {
+      exact: true,
+    }),
+  ).toBeVisible()
+  await expect(page.getByLabel('基线版本')).toHaveValue(
+    baselineVersion.data_version,
+  )
+  await expect(page.getByLabel('目标版本')).toHaveValue(
+    targetVersion.data_version,
+  )
+  const analysisComparisonRow = page
+    .locator('.version-comparison')
+    .getByRole('row')
+    .filter({ hasText: '正式分析' })
+  await expect(analysisComparisonRow).toContainText(
+    String(baselineVersion.analyzed_project_count),
+  )
+  await expect(analysisComparisonRow).toContainText(
+    String(targetVersion.analyzed_project_count),
+  )
+  await expect(analysisComparisonRow).toContainText(
+    new Intl.NumberFormat('zh-CN', {
+      signDisplay: 'always',
+      maximumFractionDigits: 0,
+    }).format(analyzedProjectDelta),
+  )
+  const comparisonCompatible =
+    baselineVersion.source_revision === targetVersion.source_revision &&
+    baselineVersion.taxonomy_version === targetVersion.taxonomy_version &&
+    baselineVersion.quality_policy_version === targetVersion.quality_policy_version
+  await expect(page.getByRole('status')).toContainText(
+    comparisonCompatible
+      ? '来源 revision、Taxonomy 与质量策略一致，可进行同口径比较。'
+      : '两个版本的来源或规则不同，只能查看数值，不能直接解释变化。',
   )
 })
 

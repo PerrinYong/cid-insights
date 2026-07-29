@@ -16,6 +16,7 @@ from cid_insights.contracts.serving import (
     ProjectIndexPayload,
     ReportsPayload,
     ServingManifest,
+    VersionHistoryPayload,
 )
 from cid_insights.contracts.source import (
     IssueSeverity,
@@ -292,6 +293,9 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     data_health = DataHealthPayload.model_validate_json(
         (manifest_path.parent / "data-health.json").read_text(encoding="utf-8")
     )
+    version_history = VersionHistoryPayload.model_validate_json(
+        (manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
+    )
     current = CurrentServingVersion.model_validate_json(
         (serving_root / "current.json").read_text(encoding="utf-8")
     )
@@ -315,6 +319,12 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert reports.reports[0].projects[0].project_id == "project-deadbeef"
     assert analysis_health.meta.analyzed_sample_size == 1
     assert data_health.link_health_snapshot_id is None
+    assert version_history.current_data_version == manifest.data_version
+    assert len(version_history.versions) == 1
+    assert version_history.versions[0].project_count == 2
+    assert version_history.versions[0].analyzed_project_count == 1
+    assert version_history.versions[0].analysis_coverage == 0.5
+    assert version_history.versions[0].claim_count == 3
     assert (
         next(
             metric for metric in data_health.metrics if metric.metric_id == "source_parse_coverage"
@@ -387,6 +397,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         "overview.json",
         "projects.json",
         "reports.json",
+        "version-history.json",
         "projects/project-deadbeef.json",
     }
     assert not (browser_manifest_path.parent / "canonical.json").exists()
@@ -443,6 +454,17 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert changed_analytics.association_rules == []
     assert changed_reports.reports == []
     assert changed_analysis_health.recent_runs == []
+    changed_version_history = VersionHistoryPayload.model_validate_json(
+        (changed_manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
+    )
+    assert [snapshot.data_version for snapshot in changed_version_history.versions] == [
+        manifest.data_version,
+        changed_manifest_path.parent.name,
+    ]
+    assert [snapshot.analyzed_project_count for snapshot in changed_version_history.versions] == [
+        1,
+        0,
+    ]
 
     changed_public_root = tmp_path / "changed-public-data"
     changed_browser_manifest_path = publish_frontend_bundle(
@@ -465,3 +487,8 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         changed_manifest_path.parent,
     }
     assert len([path for path in serving_root.iterdir() if path.is_dir()]) == 3
+    next_version_history = VersionHistoryPayload.model_validate_json(
+        (next_generator_manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
+    )
+    assert len(next_version_history.versions) == 3
+    assert next_version_history.current_data_version == next_generator_manifest_path.parent.name

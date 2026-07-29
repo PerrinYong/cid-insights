@@ -40,7 +40,9 @@ from cid_insights.contracts.serving import (
     ServingFile,
     ServingManifest,
     ServingMeta,
+    ServingVersionSnapshot,
     UsageStatus,
+    VersionHistoryPayload,
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 from cid_insights.identity_review import (
@@ -50,7 +52,7 @@ from cid_insights.identity_review import (
 from cid_insights.link_health import link_health_snapshot_matches_source
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "2.6"
+SERVING_GENERATOR_VERSION = "2.7"
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -925,6 +927,139 @@ def validate_serving_bundle(manifest_path: Path) -> ServingManifest:
     return manifest
 
 
+def _health_metric(
+    payload: AnalysisHealthPayload | DataHealthPayload,
+    metric_id: str,
+) -> AnalysisHealthMetric:
+    try:
+        return next(metric for metric in payload.metrics if metric.metric_id == metric_id)
+    except StopIteration as error:
+        raise ValueError(
+            f"{payload.meta.data_version} is missing required history metric: {metric_id}"
+        ) from error
+
+
+def _version_snapshot(
+    *,
+    overview: OverviewPayload,
+    analysis_health: AnalysisHealthPayload,
+    data_health: DataHealthPayload,
+) -> ServingVersionSnapshot:
+    data_versions = {
+        overview.meta.data_version,
+        analysis_health.meta.data_version,
+        data_health.meta.data_version,
+    }
+    if len(data_versions) != 1:
+        raise ValueError("version history source payloads reference different data versions")
+
+    published_analyses = _health_metric(analysis_health, "published_analyses")
+    claim_coverage = _health_metric(analysis_health, "claim_evidence_coverage")
+    evidence_items = _health_metric(analysis_health, "evidence_items")
+    human_review_rate = _health_metric(analysis_health, "human_review_rate")
+    link_check_coverage = _health_metric(data_health, "link_check_coverage")
+    analyzed_project_count = int(published_analyses.value)
+    if analyzed_project_count != overview.meta.analyzed_sample_size:
+        raise ValueError(f"{overview.meta.data_version} analyzed project counts do not reconcile")
+
+    return ServingVersionSnapshot(
+        data_version=overview.meta.data_version,
+        generated_at=overview.meta.generated_at,
+        source_revision=overview.meta.source_revision,
+        taxonomy_version=overview.meta.taxonomy_version,
+        quality_policy_version=overview.meta.quality_policy_version,
+        project_count=overview.meta.sample_size,
+        analyzed_project_count=analyzed_project_count,
+        analysis_coverage=(
+            analyzed_project_count / overview.meta.sample_size if overview.meta.sample_size else 0
+        ),
+        claim_count=claim_coverage.denominator or 0,
+        evidence_count=int(evidence_items.value),
+        claim_evidence_coverage=float(claim_coverage.value),
+        human_review_rate=float(human_review_rate.value),
+        link_check_coverage=float(link_check_coverage.value),
+    )
+
+
+def _load_version_snapshot(version_directory: Path) -> ServingVersionSnapshot:
+    validate_serving_bundle(version_directory / "manifest.json")
+    return _version_snapshot(
+        overview=OverviewPayload.model_validate_json(
+            (version_directory / "overview.json").read_text(encoding="utf-8")
+        ),
+        analysis_health=AnalysisHealthPayload.model_validate_json(
+            (version_directory / "analysis-health.json").read_text(encoding="utf-8")
+        ),
+        data_health=DataHealthPayload.model_validate_json(
+            (version_directory / "data-health.json").read_text(encoding="utf-8")
+        ),
+    )
+
+
+def _carried_version_snapshots(
+    serving_root: Path,
+) -> list[ServingVersionSnapshot] | None:
+    current_pointer_path = serving_root / "current.json"
+    if not current_pointer_path.is_file():
+        return None
+    current_pointer = CurrentServingVersion.model_validate_json(
+        current_pointer_path.read_text(encoding="utf-8")
+    )
+    current_directory = serving_root / current_pointer.data_version
+    history_path = current_directory / "version-history.json"
+    if not history_path.is_file():
+        return None
+
+    validate_serving_bundle(current_directory / "manifest.json")
+    history = VersionHistoryPayload.model_validate_json(history_path.read_text(encoding="utf-8"))
+    if history.current_data_version != current_pointer.data_version:
+        raise ValueError("retained version history does not match the current pointer")
+    return history.versions
+
+
+def _version_history(
+    *,
+    serving_root: Path,
+    overview: OverviewPayload,
+    analysis_health: AnalysisHealthPayload,
+    data_health: DataHealthPayload,
+) -> VersionHistoryPayload:
+    current_snapshot = _version_snapshot(
+        overview=overview,
+        analysis_health=analysis_health,
+        data_health=data_health,
+    )
+    carried_snapshots = _carried_version_snapshots(serving_root)
+    if carried_snapshots is None:
+        # Bootstrap older repositories once. Subsequent builds carry the already
+        # validated compact history instead of rereading every retained bundle.
+        carried_snapshots = [
+            _load_version_snapshot(version_directory)
+            for version_directory in sorted(serving_root.glob("data-*"))
+            if version_directory.is_dir()
+            and version_directory.name != current_snapshot.data_version
+            and (version_directory / "manifest.json").is_file()
+        ]
+    snapshots_by_version = {snapshot.data_version: snapshot for snapshot in carried_snapshots}
+    snapshots_by_version[current_snapshot.data_version] = current_snapshot
+    versions = sorted(
+        snapshots_by_version.values(),
+        key=lambda snapshot: (snapshot.generated_at, snapshot.data_version),
+    )
+    return VersionHistoryPayload(
+        current_data_version=current_snapshot.data_version,
+        versions=versions,
+        limitations=[
+            "版本历史描述数据生产与审核资产的成熟过程，不是独立开发者生态趋势。",
+            (
+                "分析覆盖、声明、证据或链接检查的变化可能来自历史回填、质量规则、"
+                "来源更新或生成器升级；必须结合版本元数据解释。"
+            ),
+            ("只有来源 revision、Taxonomy 和质量策略一致的版本才适合进行同口径差异比较。"),
+        ],
+    )
+
+
 def _write_current_version(
     *,
     serving_root: Path,
@@ -960,6 +1095,7 @@ def publish_frontend_bundle(
         Path("reports.json"),
         Path("analysis-health.json"),
         Path("data-health.json"),
+        Path("version-history.json"),
         *[
             Path("projects") / f"{project.project_id}.json"
             for project in project_index.projects
@@ -1099,6 +1235,12 @@ def build_serving_bundle(
             guardrails=quality_policy.trend_guardrails,
             limitations=meta.limitations,
         )
+        version_history = _version_history(
+            serving_root=serving_root,
+            overview=overview,
+            analysis_health=analysis_health,
+            data_health=data_health,
+        )
         similarities_by_project: dict[str, list[SimilarProject]] = defaultdict(list)
         for similarity in analytics.similar_projects:
             similarities_by_project[similarity.project_id].append(similarity)
@@ -1133,6 +1275,10 @@ def build_serving_bundle(
         _write_json(
             temporary_directory / "data-health.json",
             data_health.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "version-history.json",
+            version_history.model_dump(mode="json"),
         )
         for project in dataset.projects:
             _write_json(

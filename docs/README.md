@@ -42,6 +42,7 @@
 
 ## 内容与运营
 
+- [项目 Owner 日常维护与发布手册](operations/owner-daily-workflow.md)：从增量同步、本地 ChatGPT 研究到 README、网页、验证和部署的完整操作入口。
 - [内容运营](operations/content-operations.md)：日常、每周、每月内容生产。
 - [发布与可观测性](operations/release-management.md)：批次、发布、回滚和运行记录。
 - [每日运行手册](../automation/runbooks/daily-cycle.md)：Scheduled task、运行阶段、恢复和复核。

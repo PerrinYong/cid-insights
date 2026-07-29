@@ -167,6 +167,29 @@ export interface DataHealthPayload {
   limitations: string[]
 }
 
+export interface ServingVersionSnapshot {
+  data_version: string
+  generated_at: string
+  source_revision: string
+  taxonomy_version: string
+  quality_policy_version: string
+  project_count: number
+  analyzed_project_count: number
+  analysis_coverage: number
+  claim_count: number
+  evidence_count: number
+  claim_evidence_coverage: number
+  human_review_rate: number
+  link_check_coverage: number
+}
+
+export interface VersionHistoryPayload {
+  schema_version: '1.0'
+  current_data_version: string
+  versions: ServingVersionSnapshot[]
+  limitations: string[]
+}
+
 export interface EvidenceItem {
   evidence_id: string
   source_type: string
@@ -384,6 +407,7 @@ let analyticsPromise: Promise<AnalyticsPayload> | undefined
 let reportsPromise: Promise<ReportsPayload> | undefined
 let analysisHealthPromise: Promise<AnalysisHealthPayload> | undefined
 let dataHealthPromise: Promise<DataHealthPayload> | undefined
+let versionHistoryPromise: Promise<VersionHistoryPayload> | undefined
 
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url)
@@ -443,6 +467,13 @@ export async function loadDataHealth(): Promise<DataHealthPayload> {
     fetchJson<DataHealthPayload>(url),
   )
   return dataHealthPromise
+}
+
+export async function loadVersionHistory(): Promise<VersionHistoryPayload> {
+  versionHistoryPromise ??= versionedDataUrl('version-history.json').then((url) =>
+    fetchJson<VersionHistoryPayload>(url),
+  )
+  return versionHistoryPromise
 }
 
 export async function loadProject(projectId: string): Promise<ProjectDetailPayload> {

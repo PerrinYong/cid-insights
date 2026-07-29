@@ -46,6 +46,22 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 
 ## 4. 本地框架命令
 
+项目 Owner 的日常入口已经收敛为一个只负责编排、不会复制业务规则的 PowerShell
+脚本：
+
+```powershell
+.\automation\scripts\daily-production.ps1 -Phase Inspect
+.\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
+# 本地 ChatGPT / Codex 按 Analysis Job 完成研究
+.\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
+.\automation\scripts\daily-production.ps1 -Phase Verify
+.\automation\scripts\daily-production.ps1 -Phase Preview
+```
+
+每个阶段的 Owner 语义、输入输出、README 与部署边界见
+[`docs/operations/owner-daily-workflow.md`](../../docs/operations/owner-daily-workflow.md)。
+底层 CLI 仍是自动任务和故障诊断的权威入口：
+
 ```powershell
 $env:PYTHONPATH = "apps/pipeline/src"
 

@@ -2,32 +2,43 @@
 import { onMounted, ref } from 'vue'
 
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
+import VersionHistory from '@/components/methodology/VersionHistory.vue'
 import {
   formatGeneratedAt,
   loadAnalysisHealth,
   loadDataHealth,
   loadOverview,
+  loadVersionHistory,
   type AnalysisHealthMetric,
   type AnalysisHealthPayload,
   type DataHealthPayload,
   type OverviewPayload,
+  type VersionHistoryPayload,
 } from '@/data/serving'
 
 const overview = ref<OverviewPayload>()
 const analysisHealth = ref<AnalysisHealthPayload>()
 const dataHealth = ref<DataHealthPayload>()
+const versionHistory = ref<VersionHistoryPayload>()
 const loadError = ref('')
 
 onMounted(async () => {
   try {
-    const [overviewPayload, healthPayload, dataHealthPayload] = await Promise.all([
+    const [
+      overviewPayload,
+      healthPayload,
+      dataHealthPayload,
+      versionHistoryPayload,
+    ] = await Promise.all([
       loadOverview(),
       loadAnalysisHealth(),
       loadDataHealth(),
+      loadVersionHistory(),
     ])
     overview.value = overviewPayload
     analysisHealth.value = healthPayload
     dataHealth.value = dataHealthPayload
+    versionHistory.value = versionHistoryPayload
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取数据版本。'
   }
@@ -284,6 +295,8 @@ function formatReviewStatus(
         </ul>
       </details>
     </section>
+
+    <VersionHistory v-if="versionHistory" :history="versionHistory" />
 
     <section class="version-grid">
       <div>

@@ -252,6 +252,7 @@ def test_export_schemas_command_keeps_public_filenames(
         "analytics.schema.json",
         "analysis-health.schema.json",
         "data-health.schema.json",
+        "version-history.schema.json",
         "project-index.schema.json",
         "project-detail.schema.json",
         "reports.schema.json",

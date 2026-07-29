@@ -25,6 +25,7 @@ from cid_insights.contracts.serving import (
     ProjectIndexPayload,
     ReportsPayload,
     ServingManifest,
+    VersionHistoryPayload,
 )
 from cid_insights.contracts.source import (
     ChangeSet,
@@ -65,6 +66,7 @@ PUBLIC_SCHEMA_MODELS = {
     "reports.schema.json": ReportsPayload,
     "analysis-health.schema.json": AnalysisHealthPayload,
     "data-health.schema.json": DataHealthPayload,
+    "version-history.schema.json": VersionHistoryPayload,
     "serving-manifest.schema.json": ServingManifest,
     "analytical-snapshot-manifest.schema.json": AnalyticalSnapshotManifest,
 }

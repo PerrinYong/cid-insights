@@ -228,6 +228,29 @@ class DataHealthPayload(ContractModel):
     limitations: list[str]
 
 
+class ServingVersionSnapshot(ContractModel):
+    data_version: str
+    generated_at: datetime
+    source_revision: str
+    taxonomy_version: str
+    quality_policy_version: str
+    project_count: int = Field(ge=0)
+    analyzed_project_count: int = Field(ge=0)
+    analysis_coverage: float = Field(ge=0, le=1)
+    claim_count: int = Field(ge=0)
+    evidence_count: int = Field(ge=0)
+    claim_evidence_coverage: float = Field(ge=0, le=1)
+    human_review_rate: float = Field(ge=0, le=1)
+    link_check_coverage: float = Field(ge=0, le=1)
+
+
+class VersionHistoryPayload(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    current_data_version: str
+    versions: list[ServingVersionSnapshot] = Field(min_length=1)
+    limitations: list[str]
+
+
 class ServingFile(ContractModel):
     path: str
     sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
