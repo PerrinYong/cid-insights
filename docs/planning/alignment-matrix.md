@@ -25,7 +25,7 @@
 | 12. 目标产品形态 | [系统架构](../engineering/architecture.md)、[V1.1 设计](../design/data-aggregation-analysis-presentation.md) | 已对齐 | 框架已实现 |
 | 13. 核心产品模块 | [信息架构](../product/information-architecture.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 8 个核心路由已接入真实数据并完成浏览器回归 |
 | 14. 当前实现基础 | [当前状态与差距](current-state.md) | 已对齐 | 框架已实现 |
-| 15. 下一阶段方向 | [路线图](roadmap.md) | 已对齐 | 持续真实回填、周期报告与生产托管 |
+| 15. 下一阶段方向 | [路线图](roadmap.md) | 已对齐 | 持续真实回填、周期报告与生产托管激活 |
 | 16. 日常内容维护 | [内容运营](../operations/content-operations.md)、[运行手册](../../automation/runbooks/daily-cycle.md) | 已对齐 | 本地定时任务、恢复门禁、复核和原子发布已运行 |
 | 17. 结果呈现升级 | [V1.1 设计](../design/data-aggregation-analysis-presentation.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 真实数据页面、图表、下钻和报告样本已实现 |
 | 18. 产品设计原则 | [项目定位](../product/positioning.md#14-产品设计原则)、根 README | 已对齐 | 核心页面已完成桌面、移动端、无障碍与载荷回归 |
@@ -33,7 +33,7 @@
 | 20. 内容质量标准 | [来源、推断与质量](../data/provenance-and-quality.md)、[内容运营](../operations/content-operations.md) | 已对齐 | Schema、证据、来源快照、taxonomy 与人工复核门槛已运行 |
 | 21. 成功指标 | [项目定位](../product/positioning.md#16-成功指标) | 已对齐 | 待埋点方案 |
 | 22. 阶段规划 | [路线图](roadmap.md) | 已对齐 | 阶段 0 完成，阶段 1 持续扩大覆盖和运营稳定性 |
-| 23. 当前优先级 | [产品范围](../product/product-scope.md)、[路线图](roadmap.md) | 已对齐 | P0 主链路完成，生产托管与内容覆盖仍未完成 |
+| 23. 当前优先级 | [产品范围](../product/product-scope.md)、[路线图](roadmap.md) | 已对齐 | P0 主链路完成；Pages 发布框架已就绪，生产激活与内容覆盖仍未完成 |
 | 24. 品牌与表达 | [项目定位](../product/positioning.md#19-品牌与表达)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 视觉框架已实现 |
 | 25. 对外介绍 | 根 [README](../../README.md)、[项目定位](../product/positioning.md#20-对外表达) | 已对齐 | 已用于文档 |
 | 26. 定位总结 | [项目定位](../product/positioning.md#21-定位总结)、[ADR 0001](../adr/0001-positioning-as-decision-baseline.md) | 已对齐 | 长期 |
@@ -58,5 +58,6 @@
 ## 结论
 
 定位 V1.0 与实施设计 V1.1 已形成闭环，真实数据、Agent 研究、确定性分析、持久分析
-快照和核心产品页面已经打通。分析覆盖率、周期报告与生产托管仍以
+快照和核心产品页面已经打通。Pages 发布框架已通过子路径与深链回归，但尚未启用
+生产站点；分析覆盖率、周期报告与生产托管激活仍以
 [当前状态与差距](current-state.md)为准；多次真实运行不等于长期内容积累已经完成。

@@ -23,6 +23,17 @@ npm run build
 npm run dev
 ```
 
+GitHub Pages 使用仓库子路径构建，并为不支持路由重写的静态主机生成 `404.html`
+回退。专用浏览器检查会模拟 Pages 对嵌套路由返回 HTTP 404 后仍由 Vue Router
+恢复页面：
+
+```powershell
+$env:VITE_BASE_PATH = "/chinese-independent-developer-insights/"
+npm run build:pages
+npm run test:pages
+Remove-Item Env:VITE_BASE_PATH
+```
+
 ## 2. 配置
 
 - 使用 `.env.example` 说明变量；

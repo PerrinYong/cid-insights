@@ -87,7 +87,34 @@
 
 内部运行日志可以更详细，但不得包含凭据和不必要的个人信息。
 
-## 8. 发布前检查
+## 8. GitHub Pages 网站发布
+
+当前静态网站发布框架位于 `.github/workflows/quality.yml`：
+
+1. 所有分支都会构建 Pages 子路径产物并运行 404 深链浏览器回归；
+2. 只有 `main` 的 push、Python 与 Web 质量任务全部成功，才允许进入部署任务；
+3. 部署包通过 `actions/upload-pages-artifact` 传递，不向 Git 分支提交 `dist`；
+4. `github-pages` Environment 保存生产部署记录和最终 URL；
+5. Pages 构建复制 `index.html` 为 `404.html`，使不支持 rewrite 的 GitHub Pages
+   能从嵌套路由启动应用；`.nojekyll` 避免静态资源被 Jekyll 处理；
+6. `VITE_BASE_PATH` 决定静态资源、Vue Router 和 serving data 的共同仓库子路径。
+
+部署默认关闭，避免在仓库尚未选择生产托管方式时意外公开站点。首次启用需要仓库
+管理员完成：
+
+1. 在 **Settings → Pages → Build and deployment** 选择 **GitHub Actions**；
+2. 创建 Repository variable `CID_INSIGHTS_PAGES_ENABLED=true`；
+3. 为 `github-pages` Environment 限制只允许默认分支部署；
+4. 将通过审核的变更合并到 `main`，观察 `Framework quality` 的
+   `pages-package` 与 `pages-deploy`；
+5. 首次发布后检查仓库 Pages URL，再决定是否设置 custom domain、canonical 与
+   sitemap。
+
+关闭自动部署时删除或改为 `false` 上述 Repository variable。现有线上版本不会因此
+自动删除；需要在 GitHub Pages 设置中另行处理。回滚网站代码采用回退 `main` 提交并
+重新通过相同质量门槛，数据回滚仍使用不可变 serving 指针。
+
+## 9. 发布前检查
 
 - [ ] 必需来源成功。
 - [ ] 质量门槛通过。
@@ -97,5 +124,6 @@
 - [ ] 核心指标与明细对账。
 - [ ] 代表项目引用有效。
 - [ ] 前端核心路径可用。
+- [ ] Pages 仓库子路径、静态资源和 404 深链回归通过。
 - [ ] 更新时间、样本和限制可见。
 - [ ] 上一版本可回滚。

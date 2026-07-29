@@ -81,6 +81,7 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
 
   await page.goto('/')
 
+  await expect(page).toHaveTitle('CID Insights · 中国独立开发者洞察')
   await expect(page.getByText(/真实上游 revision 19d37429/)).toBeVisible()
   await expect(page.getByText('2,714', { exact: true })).toBeVisible()
   await expect(page.getByText('摸鱼解压玩具', { exact: true })).toBeVisible()
@@ -122,6 +123,7 @@ test('chart data is available without hover and exports the published values', a
 
 test('project search reaches approved analysis details', async ({ page }) => {
   await page.goto('/projects')
+  await expect(page).toHaveTitle('独立开发项目浏览 · CID Insights')
   const search = page.getByRole('searchbox', { name: '搜索项目' })
 
   const accessibleSearchLabel = page.getByText('搜索项目', { exact: true })
@@ -286,6 +288,7 @@ test('trend candidates compare both windows and link to representative projects'
 
   await page.goto('/trends')
 
+  await expect(page).toHaveTitle('项目收录趋势 · CID Insights')
   await expect(page.locator('.insight-group')).toHaveCount(
     new Set(analytics.insight_candidates.map((item) => item.dimension)).size,
   )

@@ -92,6 +92,16 @@ npm run build
 npm run dev
 ```
 
+验证 GitHub Pages 仓库子路径与直接访问嵌套路由：
+
+```powershell
+cd apps/web
+$env:VITE_BASE_PATH = "/chinese-independent-developer-insights/"
+npm run build:pages
+npm run test:pages
+Remove-Item Env:VITE_BASE_PATH
+```
+
 创建不含业务结果的本地运行目录：
 
 ```powershell
@@ -169,7 +179,10 @@ py -3.12 -m cid_insights build-analytical `
 - 大规模历史项目研究；
 - 完整 taxonomy、图形化人工复核界面和历史分析的来源网页快照迁移；
 - 跨多个数据版本的预置比较查询和更多指标 SQL 化；
-- 周报、月报、专题、分享、SEO 和生产托管。
+- 周报、月报、专题与分享；
+- SEO 预渲染、canonical 和 sitemap；
+- GitHub Pages 发布框架已完成并通过仓库子路径与 404 深链回归，但当前仓库尚未在
+  Settings 中启用 Pages，因此没有对外生产地址。
 
 本地 Codex 自动任务 `cid-insights` 已启用，每天 01:00（Asia/Shanghai）在本仓库
 执行有界生产循环；仓库内的完整提示词和日程配置分别位于
