@@ -18,16 +18,22 @@ def _model_family_version(model: str) -> tuple[int, int] | None:
     return int(match.group(1)), int(match.group(2) or 0)
 
 
+def model_meets_minimum_family(model: str, minimum_model_family: str) -> bool:
+    """Return whether a concrete model identifier satisfies the configured family floor."""
+    minimum_version = _model_family_version(minimum_model_family)
+    actual_version = _model_family_version(model)
+    return (
+        minimum_version is not None
+        and actual_version is not None
+        and actual_version >= minimum_version
+    )
+
+
 def analysis_run_meets_provenance_policy(
     run: AgentRun,
     policy: AnalysisProvenancePolicy,
 ) -> bool:
     """Return whether an Agent run is eligible to publish as current insight."""
-    minimum_version = _model_family_version(policy.minimum_model_family)
-    actual_version = _model_family_version(run.model)
-    return (
-        run.agent in policy.eligible_agents
-        and minimum_version is not None
-        and actual_version is not None
-        and actual_version >= minimum_version
+    return run.agent in policy.eligible_agents and model_meets_minimum_family(
+        run.model, policy.minimum_model_family
     )

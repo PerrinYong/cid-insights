@@ -115,7 +115,9 @@ Insight。仓库正式目录当前只保留 35 份符合最低模型门槛的资
 
 ### 日常运行
 
-- 本地 Codex 自动任务 `cid-insights`，Asia/Shanghai 每天 01:00；
+- 本地 Codex 自动任务 `cid-insights` 已启用，使用 `gpt-5.6-sol`、`high` 推理强度，
+  Asia/Shanghai 每天 01:00 执行，只通知失败运行；
+- 当前 `quality-repair-2026-07-29` 的 5 个待研究项目将在下一次本地自动任务中继续处理；
 - `Inspect → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
   Owner 入口；
 - 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；
@@ -123,6 +125,10 @@ Insight。仓库正式目录当前只保留 35 份符合最低模型门槛的资
 - 运行状态、覆盖状态、恢复建议和发布摘要；
 - GitHub Actions 负责质量与可选 Pages，不承担本地 ChatGPT 研究；
 - ECS 仍是后续部署选项。
+
+桌面应用保存真正的触发器；`config/schedules/daily.json` 保存可版本化的期望契约。当前两者
+已对齐。任何时间、模型或 Prompt 变更都需要同时复核两处，研究结果仍以每个
+`agent-run.json` 记录的实际模型为准。
 
 ## 5. 当前运行方法
 

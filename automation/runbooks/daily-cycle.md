@@ -2,7 +2,8 @@
 
 > 状态：prepare、确定性审核、恢复、晋级、聚合与前端数据发布可运行；正式
 > Scheduled task 使用 `automation/prompts/daily-production-cycle.md`。本地任务
-> `cid-insights` 已启用，每天 01:00（Asia/Shanghai）执行。
+> `cid-insights` 已启用，每天 01:00（Asia/Shanghai）使用 `gpt-5.6-sol`、
+> `high` 推理强度执行，只通知失败运行。
 
 ## 1. 运行边界
 
@@ -26,6 +27,9 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 | 工作日白天 | review | 人工 | 只处理异常和重点案例 |
 
 实际定时配置见 `config/schedules/daily.json`。
+该文件保存期望运行契约，桌面应用保存真正触发器；调整时间、模型或 Prompt 时必须同步
+检查两处。每个 `agent-run.json` 必须写入执行宿主在该次运行中报告的实际模型，不能用
+配置值替代运行证明。
 
 ## 3. Codex / ChatGPT 定时任务
 

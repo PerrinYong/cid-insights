@@ -67,13 +67,15 @@ uv run python -m cid_insights bootstrap-baseline
 
 ### 配置本地 ChatGPT 定时任务
 
-在 ChatGPT / Codex 桌面应用中创建独立 Scheduled task：
+当前 ChatGPT / Codex 桌面应用中的独立 Scheduled task 已配置为：
 
-- 项目目录选择本仓库；
-- 推荐每天 01:00（Asia/Shanghai）运行；
+- 任务 ID：`cid-insights`，状态为 `ACTIVE`；
+- 执行环境：本地项目，目录选择本仓库；
+- 运行时间：每天 01:00（Asia/Shanghai）；
+- 执行模型：`gpt-5.6-sol`，推理强度 `high`；
+- 通知策略：只通知失败运行；
 - Prompt 使用
   [`automation/prompts/daily-production-cycle.md`](../../automation/prompts/daily-production-cycle.md)；
-- 使用本地项目模式，以便复用 `data/current` 与未完成运行；
 - 机器需要保持开机，桌面应用需要保持运行，项目路径需要可访问；
 - 先手动试跑 Prompt，并人工检查最初几次结果；
 - 使用完成任务所需的最小文件与网络权限。
@@ -83,8 +85,11 @@ ChatGPT 网页端的任务不能直接使用本机文件夹；本项目的日常
 [OpenAI Scheduled tasks](https://learn.chatgpt.com/docs/automations.md)。
 
 仓库日程配置位于
-[`config/schedules/daily.json`](../../config/schedules/daily.json)。它是项目期望节奏，
-真正的触发器由 ChatGPT 桌面应用管理，不由 GitHub Actions 代替。
+[`config/schedules/daily.json`](../../config/schedules/daily.json)。它是可审计、可评审的
+期望运行契约；真正的触发器仍由 ChatGPT 桌面应用管理，不由 GitHub Actions 代替。
+修改运行时间、模型或 Prompt 后，必须同时检查桌面任务与仓库配置，避免二者漂移。
+配置中的模型代表任务宿主的预设；每次研究产物的 `agent-run.json` 仍必须记录该次运行
+实际报告的模型标识，不能机械复制配置值或在宿主未提供时猜测。
 
 ## 4. 日常流程
 
