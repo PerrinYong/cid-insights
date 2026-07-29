@@ -104,6 +104,19 @@
           "title": "Evidence Count",
           "type": "integer"
         },
+        "snapshot_evidence_count": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snapshot Evidence Count"
+        },
         "evidence_coverage": {
           "maximum": 1,
           "minimum": 0,
@@ -349,10 +362,11 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "default": "1.1",
+      "default": "1.2",
       "enum": [
         "1.0",
-        "1.1"
+        "1.1",
+        "1.2"
       ],
       "title": "Schema Version",
       "type": "string"

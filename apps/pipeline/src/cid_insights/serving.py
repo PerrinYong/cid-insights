@@ -58,7 +58,7 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "3.5"
+SERVING_GENERATOR_VERSION = "3.7"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
 UNSTRUCTURED_SOURCE_ISSUE_CODES = frozenset(
     {
@@ -118,6 +118,11 @@ def _data_version(
                     "analysis": bundle.analysis.model_dump(mode="json"),
                     "evidence": bundle.evidence.model_dump(mode="json"),
                     "agent_run": bundle.run.model_dump(mode="json"),
+                    "source_snapshots": (
+                        bundle.source_snapshots.model_dump(mode="json")
+                        if bundle.source_snapshots is not None
+                        else None
+                    ),
                     "research_attempts": (
                         bundle.research_attempts.model_dump(mode="json")
                         if bundle.research_attempts is not None
@@ -638,6 +643,10 @@ def _analysis_health(
                 source_count=len({str(source) for source in project.analysis_run.sources_visited}),
                 claim_count=len(project.latest_analysis.claims),
                 evidence_count=len(project.evidence.evidence),
+                snapshot_evidence_count=sum(
+                    evidence.source_snapshot_id is not None
+                    for evidence in project.evidence.evidence
+                ),
                 evidence_coverage=project.latest_analysis.quality.evidence_coverage,
                 model=project.analysis_run.model,
                 prompt_version=project.analysis_run.prompt_version,
@@ -663,6 +672,8 @@ def _analysis_health(
     durations = [record.duration_seconds for record in run_records]
     source_counts = [record.source_count for record in run_records]
     evidence_counts = [record.evidence_count for record in run_records]
+    snapshot_evidence_count = sum(record.snapshot_evidence_count or 0 for record in run_records)
+    evidence_count = sum(evidence_counts)
     usage_covered_count = sum(record.usage_status != "unavailable" for record in run_records)
     attempt_history_records = [record for record in run_records if record.attempt_history_available]
     attempt_count = sum(record.attempt_count for record in attempt_history_records)
@@ -720,9 +731,17 @@ def _analysis_health(
             AnalysisHealthMetric(
                 metric_id="evidence_items",
                 label="证据记录",
-                value=sum(evidence_counts),
+                value=evidence_count,
                 unit="count",
-                numerator=sum(evidence_counts),
+                numerator=evidence_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="evidence_snapshot_coverage",
+                label="证据来源快照覆盖率",
+                value=(snapshot_evidence_count / evidence_count if evidence_count else 0),
+                unit="ratio",
+                numerator=snapshot_evidence_count,
+                denominator=evidence_count,
             ),
             AnalysisHealthMetric(
                 metric_id="usage_telemetry_coverage",
@@ -813,6 +832,10 @@ def _analysis_health(
             (
                 "研究尝试账本从 2026-07-29 起随新正式分析持久化；此前资产的失败、"
                 "超时和重试历史保持未知，不回填为零。"
+            ),
+            (
+                "证据来源快照覆盖率表示 Evidence 记录是否绑定了经过哈希校验的本地内容快照；"
+                "只有来源 URL 而没有快照的旧资产仍可追溯，但来源变化后无法复核当时内容。"
             ),
             (
                 "人工复核率只统计随正式分析资产持久化的 Review Resolution；"
@@ -1143,6 +1166,10 @@ def _version_snapshot(
     published_analyses = _health_metric(analysis_health, "published_analyses")
     claim_coverage = _health_metric(analysis_health, "claim_evidence_coverage")
     evidence_items = _health_metric(analysis_health, "evidence_items")
+    evidence_snapshot_coverage = _health_metric(
+        analysis_health,
+        "evidence_snapshot_coverage",
+    )
     human_review_rate = _health_metric(analysis_health, "human_review_rate")
     link_check_coverage = _health_metric(data_health, "link_check_coverage")
     analyzed_project_count = int(published_analyses.value)
@@ -1164,6 +1191,7 @@ def _version_snapshot(
         claim_count=claim_coverage.denominator or 0,
         evidence_count=int(evidence_items.value),
         claim_evidence_coverage=float(claim_coverage.value),
+        evidence_snapshot_coverage=float(evidence_snapshot_coverage.value),
         human_review_rate=float(human_review_rate.value),
         link_check_coverage=float(link_check_coverage.value),
     )

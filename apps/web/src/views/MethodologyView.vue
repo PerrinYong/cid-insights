@@ -138,6 +138,13 @@ function formatAttemptHistory(run: AnalysisHealthPayload['recent_runs'][number])
   return parts.join(' · ')
 }
 
+function formatEvidenceSnapshots(
+  run: AnalysisHealthPayload['recent_runs'][number],
+): string {
+  if (run.snapshot_evidence_count == null) return '未记录'
+  return `${run.snapshot_evidence_count} / ${run.evidence_count}`
+}
+
 function sourceEntryUrl(
   entry: NonNullable<DataHealthPayload['unstructured_source_entries']>[number],
 ): string {
@@ -380,6 +387,7 @@ function sourceEntryReason(
                   <th>研究尝试</th>
                   <th>来源</th>
                   <th>声明 / 证据</th>
+                  <th>来源快照</th>
                   <th>复核</th>
                   <th>用量</th>
                 </tr>
@@ -394,6 +402,7 @@ function sourceEntryReason(
                   <td>{{ formatAttemptHistory(run) }}</td>
                   <td>{{ run.source_count }}</td>
                   <td>{{ run.claim_count }} / {{ run.evidence_count }}</td>
+                  <td>{{ formatEvidenceSnapshots(run) }}</td>
                   <td>{{ formatReviewStatus(run.review_status) }}</td>
                   <td>{{ formatUsage(run) }}</td>
                 </tr>

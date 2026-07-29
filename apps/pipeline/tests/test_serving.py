@@ -6,6 +6,7 @@ import cid_insights.serving as serving_module
 import pytest
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.analysis import AgentRun
+from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.identity import IdentityReviewReport, IdentityReviewSummary
 from cid_insights.contracts.link_health import (
     LinkHealthSnapshot,
@@ -43,6 +44,7 @@ from cid_insights.identity_review import project_identity_fingerprint
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import (
     FRONTEND_DATA_VERSION_PATTERN,
+    _data_version,
     _primary_link_health,
     _promote_staged_directory,
     _review_status,
@@ -53,6 +55,48 @@ from cid_insights.serving import (
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = load_quality_policy(Path("config/quality/defaults.json"))
+
+
+def test_data_version_includes_research_source_snapshot_manifest() -> None:
+    bundle = load_analysis_bundle(ANALYSIS_BUNDLE_FIXTURE)
+    assert bundle.source_snapshots is not None
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=1,
+        records=[
+            _source_record(
+                project_id="project-deadbeef",
+                project_name="示例项目",
+                project_url="https://example.com",
+                collected_on="2026-07-29",
+                line_number=10,
+            )
+        ],
+    )
+    original_version = _data_version(
+        parsed_snapshot=parsed_snapshot,
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+        analyses={bundle.analysis.project_id: bundle},
+        link_health_snapshot=None,
+        identity_review=None,
+    )
+
+    changed_bundle = bundle.model_copy(deep=True)
+    assert changed_bundle.source_snapshots is not None
+    changed_bundle.source_snapshots.snapshots[0].truncated = True
+    changed_version = _data_version(
+        parsed_snapshot=parsed_snapshot,
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+        analyses={changed_bundle.analysis.project_id: changed_bundle},
+        link_health_snapshot=None,
+        identity_review=None,
+    )
+
+    assert changed_version != original_version
 
 
 @pytest.mark.parametrize("metric_type", [CountMetric, AnalysisHealthMetric])
@@ -649,6 +693,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert version_history.versions[0].analyzed_project_count == 1
     assert version_history.versions[0].analysis_coverage == 0.5
     assert version_history.versions[0].claim_count == 3
+    assert version_history.versions[0].evidence_snapshot_coverage == 1
     assert version_history.versions[0].source_snapshot_generated_at == parsed_snapshot.parsed_at
     assert (
         next(
@@ -657,6 +702,8 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         == 1
     )
     assert analysis_health.recent_runs[0].project_id == "project-deadbeef"
+    assert analysis_health.recent_runs[0].evidence_count == 2
+    assert analysis_health.recent_runs[0].snapshot_evidence_count == 2
     assert analysis_health.recent_runs[0].attempt_history_available is True
     assert analysis_health.recent_runs[0].attempt_count == 2
     assert analysis_health.recent_runs[0].interrupted_attempt_count == 1
@@ -671,6 +718,14 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         ).value
         == 1
     )
+    evidence_snapshot_coverage = next(
+        metric
+        for metric in analysis_health.metrics
+        if metric.metric_id == "evidence_snapshot_coverage"
+    )
+    assert evidence_snapshot_coverage.value == 1
+    assert evidence_snapshot_coverage.numerator == 2
+    assert evidence_snapshot_coverage.denominator == 2
     assert (
         next(
             metric
@@ -923,3 +978,4 @@ def test_version_history_accepts_legacy_snapshots_without_source_time() -> None:
     )
 
     assert history.versions[0].source_snapshot_generated_at is None
+    assert history.versions[0].evidence_snapshot_coverage is None

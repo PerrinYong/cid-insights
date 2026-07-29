@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 from cid_insights.contracts.serving import (
+    AnalysisHealthPayload,
     CurrentServingVersion,
     DataHealthPayload,
     OverviewPayload,
@@ -34,6 +35,17 @@ def _current_data_health() -> DataHealthPayload:
     )
 
 
+def _current_analysis_health() -> AnalysisHealthPayload:
+    pointer = CurrentServingVersion.model_validate_json(
+        (PUBLIC_DATA_ROOT / "current.json").read_text(encoding="utf-8")
+    )
+    return AnalysisHealthPayload.model_validate_json(
+        (PUBLIC_DATA_ROOT / pointer.data_version / "analysis-health.json").read_text(
+            encoding="utf-8"
+        )
+    )
+
+
 def test_owner_status_is_derived_from_the_verified_publication() -> None:
     status = render_owner_status(PUBLIC_DATA_ROOT)
     overview = _current_overview()
@@ -44,6 +56,11 @@ def test_owner_status_is_derived_from_the_verified_publication() -> None:
         metric
         for metric in _current_data_health().metrics
         if metric.metric_id == "provisional_unreachable_links"
+    )
+    evidence_snapshot_coverage = next(
+        metric
+        for metric in _current_analysis_health().metrics
+        if metric.metric_id == "evidence_snapshot_coverage"
     )
 
     assert status.startswith(OWNER_STATUS_START_MARKER)
@@ -64,6 +81,11 @@ def test_owner_status_is_derived_from_the_verified_publication() -> None:
         in status
     )
     assert f"{provisional_unreachable_links.value:,.0f} 待复查" in status
+    assert (
+        f"| 证据来源快照覆盖 | {evidence_snapshot_coverage.numerator:,} / "
+        f"{evidence_snapshot_coverage.denominator:,}"
+        f"（{evidence_snapshot_coverage.value:.1%}） |"
+    ) in status
     assert "站点存在或限制自动检查" in status
     assert "inspect-runs" in status
 

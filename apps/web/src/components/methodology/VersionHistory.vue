@@ -16,6 +16,7 @@ type ComparableMetric =
   | 'analysis_coverage'
   | 'claim_count'
   | 'evidence_count'
+  | 'evidence_snapshot_coverage'
   | 'human_review_rate'
   | 'link_check_coverage'
 
@@ -29,6 +30,11 @@ const comparisonMetrics: Array<{
   { key: 'analysis_coverage', label: '分析覆盖率', unit: 'ratio' },
   { key: 'claim_count', label: '证据声明', unit: 'count' },
   { key: 'evidence_count', label: '证据记录', unit: 'count' },
+  {
+    key: 'evidence_snapshot_coverage',
+    label: '证据来源快照覆盖率',
+    unit: 'ratio',
+  },
   { key: 'human_review_rate', label: '人工复核率', unit: 'ratio' },
   { key: 'link_check_coverage', label: '链接检查覆盖率', unit: 'ratio' },
 ]
@@ -97,6 +103,7 @@ function formatValue(
   metric: (typeof comparisonMetrics)[number],
 ): string {
   const value = snapshot[metric.key]
+  if (value == null) return '未记录'
   return metric.unit === 'ratio'
     ? ratioFormat.format(value)
     : countFormat.format(value)
@@ -106,7 +113,10 @@ function formatDelta(metric: (typeof comparisonMetrics)[number]): string {
   const baseline = baselineVersion.value
   const target = targetVersion.value
   if (!baseline || !target) return '—'
-  const delta = target[metric.key] - baseline[metric.key]
+  const baselineValue = baseline[metric.key]
+  const targetValue = target[metric.key]
+  if (baselineValue == null || targetValue == null) return '—'
+  const delta = targetValue - baselineValue
   if (metric.unit === 'ratio') {
     return `${pointFormat.format(delta * 100)} 个百分点`
   }
@@ -206,6 +216,7 @@ function formatDelta(metric: (typeof comparisonMetrics)[number]): string {
             <th scope="col">数据版本</th>
             <th scope="col">正式分析</th>
             <th scope="col">声明 / 证据</th>
+            <th scope="col">来源快照</th>
             <th scope="col">链接覆盖</th>
             <th scope="col">规则版本</th>
           </tr>
@@ -225,6 +236,13 @@ function formatDelta(metric: (typeof comparisonMetrics)[number]): string {
               <small>{{ ratioFormat.format(version.analysis_coverage) }}</small>
             </td>
             <td>{{ version.claim_count }} / {{ version.evidence_count }}</td>
+            <td>
+              {{
+                version.evidence_snapshot_coverage == null
+                  ? '未记录'
+                  : ratioFormat.format(version.evidence_snapshot_coverage)
+              }}
+            </td>
             <td>{{ ratioFormat.format(version.link_check_coverage) }}</td>
             <td>
               Taxonomy {{ version.taxonomy_version }}

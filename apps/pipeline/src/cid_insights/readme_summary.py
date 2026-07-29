@@ -152,6 +152,13 @@ def render_readme_summary(public_data_root: Path) -> str:
     supported_claim_count, claim_count = _metric_fraction(evidence_coverage)
 
     evidence_items = _health_metric(analysis_health, "evidence_items")
+    evidence_snapshot_coverage = _health_metric(
+        analysis_health,
+        "evidence_snapshot_coverage",
+    )
+    snapshotted_evidence_count, snapshot_evidence_denominator = _metric_fraction(
+        evidence_snapshot_coverage
+    )
     human_review_rate = _health_metric(analysis_health, "human_review_rate")
     reviewed_count, reviewed_denominator = _metric_fraction(human_review_rate)
     link_check_coverage = _health_metric(data_health, "link_check_coverage")
@@ -207,6 +214,12 @@ def render_readme_summary(public_data_root: Path) -> str:
             f"| 声明证据覆盖 | {_format_count(supported_claim_count)} / "
             f"{_format_count(claim_count)}（{_format_ratio(evidence_coverage.value)}） | "
             f"{_format_count(evidence_items.value)} 条 Evidence 记录 |"
+        ),
+        (
+            f"| 证据来源快照覆盖 | {_format_count(snapshotted_evidence_count)} / "
+            f"{_format_count(snapshot_evidence_denominator)}"
+            f"（{_format_ratio(evidence_snapshot_coverage.value)}） | "
+            "保存并校验当时读取的来源内容，不只是 URL |"
         ),
         (
             f"| 可追溯人工复核 | {_format_count(reviewed_count)} / "

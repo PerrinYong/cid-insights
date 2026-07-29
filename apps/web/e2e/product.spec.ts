@@ -104,6 +104,8 @@ interface PublishedAnalysisHealth {
     model: string
     review_status: string
     attempt_history_available?: boolean
+    evidence_count: number
+    snapshot_evidence_count?: number | null
   }>
 }
 
@@ -142,6 +144,7 @@ interface PublishedVersionSnapshot {
   taxonomy_version: string
   quality_policy_version: string
   analyzed_project_count: number
+  evidence_snapshot_coverage?: number | null
 }
 
 interface PublishedVersionHistory {
@@ -935,6 +938,10 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     'median_analysis_duration',
   ).value
   const evidenceItems = requireMetric(analysisHealth.metrics, 'evidence_items').value
+  const evidenceSnapshotCoverage = requireMetric(
+    analysisHealth.metrics,
+    'evidence_snapshot_coverage',
+  ).value
   const usageCoverage = requireMetric(
     analysisHealth.metrics,
     'usage_telemetry_coverage',
@@ -1054,6 +1061,11 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     String(evidenceItems),
   )
   await expect(
+    analysisHealthSection
+      .getByText('证据来源快照覆盖率', { exact: true })
+      .locator('..'),
+  ).toContainText(formatPercent(evidenceSnapshotCoverage))
+  await expect(
     analysisHealthSection.getByText('用量遥测覆盖率').locator('..'),
   ).toContainText(
     formatPercent(usageCoverage),
@@ -1090,6 +1102,16 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   if (analysisHealth.recent_runs.some((run) => run.attempt_history_available !== true)) {
     await expect(analysisHealthSection.getByText('未记录').first()).toBeVisible()
   }
+  const recentSnapshotCount = recentRun.snapshot_evidence_count
+  await expect(
+    analysisHealthSection
+      .getByRole('row')
+      .filter({ hasText: recentRun.project_name }),
+  ).toContainText(
+    recentSnapshotCount == null
+      ? '未记录'
+      : `${recentSnapshotCount} / ${recentRun.evidence_count}`,
+  )
   await expect(analysisHealthSection.getByText('未提供').first()).toBeVisible()
   await expect(
     analysisHealthSection.getByText(`gpt-5.6 · ${gpt56Count}`),
@@ -1195,6 +1217,15 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     .filter({ hasText: '正式分析' })
   await expect(analysisComparisonRow).toContainText(
     String(baselineVersion.analyzed_project_count),
+  )
+  const snapshotComparisonRow = page
+    .locator('.version-comparison')
+    .getByRole('row')
+    .filter({ hasText: '证据来源快照覆盖率' })
+  await expect(snapshotComparisonRow).toContainText(
+    targetVersion.evidence_snapshot_coverage == null
+      ? '未记录'
+      : formatPercent(targetVersion.evidence_snapshot_coverage),
   )
   await expect(analysisComparisonRow).toContainText(
     String(targetVersion.analyzed_project_count),

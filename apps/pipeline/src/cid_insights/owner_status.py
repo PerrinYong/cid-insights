@@ -55,6 +55,13 @@ def render_owner_status(public_data_root: Path) -> str:
     evidence_coverage = _metric(overview.metrics, "evidence_coverage")
     supported_claim_count, claim_count = _fraction(evidence_coverage)
     evidence_items = _metric(analysis_health.metrics, "evidence_items")
+    evidence_snapshot_coverage = _metric(
+        analysis_health.metrics,
+        "evidence_snapshot_coverage",
+    )
+    snapshotted_evidence_count, snapshot_evidence_denominator = _fraction(
+        evidence_snapshot_coverage
+    )
     source_parse_coverage = _metric(data_health.metrics, "source_parse_coverage")
     parsed_source_count, detected_source_count = _fraction(source_parse_coverage)
     unparsed_source_entries = _metric(data_health.metrics, "unparsed_source_entries")
@@ -101,6 +108,12 @@ def render_owner_status(public_data_root: Path) -> str:
             f"| 声明证据覆盖 | {_count(supported_claim_count)} / {_count(claim_count)}"
             f"（{_ratio(evidence_coverage.value)}） | "
             f"{_count(evidence_items.value)} 条 Evidence |"
+        ),
+        (
+            f"| 证据来源快照覆盖 | {_count(snapshotted_evidence_count)} / "
+            f"{_count(snapshot_evidence_denominator)}"
+            f"（{_ratio(evidence_snapshot_coverage.value)}） | "
+            "保存并校验当时读取的来源内容 |"
         ),
         (
             f"| 链接检查覆盖 | {_count(checked_links)} / {_count(link_total)}"

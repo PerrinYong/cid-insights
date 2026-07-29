@@ -69,6 +69,20 @@
           "title": "Claim Evidence Coverage",
           "type": "number"
         },
+        "evidence_snapshot_coverage": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Snapshot Coverage"
+        },
         "human_review_rate": {
           "maximum": 1,
           "minimum": 0,
@@ -104,8 +118,11 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0",
-      "default": "1.0",
+      "default": "1.1",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },

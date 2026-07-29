@@ -253,6 +253,7 @@ class AnalysisRunRecord(ContractModel):
     source_count: int = Field(ge=0)
     claim_count: int = Field(ge=0)
     evidence_count: int = Field(ge=0)
+    snapshot_evidence_count: int | None = Field(default=None, ge=0)
     evidence_coverage: float = Field(ge=0, le=1)
     model: str
     prompt_version: str
@@ -268,7 +269,7 @@ class AnalysisRunRecord(ContractModel):
 
 
 class AnalysisHealthPayload(ContractModel):
-    schema_version: Literal["1.0", "1.1"] = "1.1"
+    schema_version: Literal["1.0", "1.1", "1.2"] = "1.2"
     meta: ServingMeta
     metrics: list[AnalysisHealthMetric]
     distributions: list[Distribution]
@@ -333,12 +334,13 @@ class ServingVersionSnapshot(ContractModel):
     claim_count: int = Field(ge=0)
     evidence_count: int = Field(ge=0)
     claim_evidence_coverage: float = Field(ge=0, le=1)
+    evidence_snapshot_coverage: float | None = Field(default=None, ge=0, le=1)
     human_review_rate: float = Field(ge=0, le=1)
     link_check_coverage: float = Field(ge=0, le=1)
 
 
 class VersionHistoryPayload(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.1"
     current_data_version: str
     versions: list[ServingVersionSnapshot] = Field(min_length=1)
     limitations: list[str]

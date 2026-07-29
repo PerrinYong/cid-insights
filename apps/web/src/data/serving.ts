@@ -140,6 +140,7 @@ export interface AnalysisRunRecord {
   source_count: number
   claim_count: number
   evidence_count: number
+  snapshot_evidence_count?: number | null
   evidence_coverage: number
   model: string
   prompt_version: string
@@ -160,7 +161,7 @@ export interface AnalysisRunRecord {
 }
 
 export interface AnalysisHealthPayload {
-  schema_version: '1.0' | '1.1'
+  schema_version: '1.0' | '1.1' | '1.2'
   meta: ServingMeta
   metrics: AnalysisHealthMetric[]
   distributions: Distribution[]
@@ -218,12 +219,13 @@ export interface ServingVersionSnapshot {
   claim_count: number
   evidence_count: number
   claim_evidence_coverage: number
+  evidence_snapshot_coverage?: number | null
   human_review_rate: number
   link_check_coverage: number
 }
 
 export interface VersionHistoryPayload {
-  schema_version: '1.0'
+  schema_version: '1.0' | '1.1'
   current_data_version: string
   versions: ServingVersionSnapshot[]
   limitations: string[]
