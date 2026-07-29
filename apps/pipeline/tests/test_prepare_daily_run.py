@@ -153,6 +153,9 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     assert initial.detected_project_entry_count == 7
     assert initial.record_count == 6
     assert initial.analysis_job_count == 6
+    assert initial.baseline_error_count is None
+    assert initial.new_error_count is None
+    assert initial.resolved_error_count is None
     first_job_path = next((runs_root / "initial" / "jobs" / "pending").glob("*/analysis-job.json"))
     first_job = json.loads(first_job_path.read_text(encoding="utf-8"))
     assert first_job["output_directory"].startswith((runs_root / "initial").as_posix())
@@ -170,6 +173,10 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
 
     assert repeated.change_count == 0
     assert repeated.analysis_job_count == 0
+    assert repeated.baseline_error_count == 1
+    assert repeated.error_count == 1
+    assert repeated.new_error_count == 0
+    assert repeated.resolved_error_count == 0
 
     readme_path = repository / "README.md"
     readme_path.write_text(
@@ -195,6 +202,93 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
 
     assert changed.analysis_job_count == 1
     assert {change["kind"] for change in change_set["changes"]} == {"material_description_changed"}
+
+
+def test_prepare_run_reports_new_and_resolved_parse_errors_against_baseline(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    initial = _prepare(
+        runs_root=runs_root,
+        run_id="baseline",
+        repository=repository,
+        manifest_path=manifest_path,
+    )
+    baseline_path = runs_root / "baseline" / "parsed" / "source-snapshot.json"
+    assert initial.error_count == 1
+
+    programmer_path = repository / "pages" / "README-Programmer-Edition.md"
+    programmer_path.write_text(
+        "\n" + programmer_path.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    _git(repository, "add", "pages/README-Programmer-Edition.md")
+    _git(repository, "commit", "-m", "shift source line numbers")
+
+    line_shifted = _prepare(
+        runs_root=runs_root,
+        run_id="line-shifted",
+        repository=repository,
+        manifest_path=manifest_path,
+        baseline_path=baseline_path,
+    )
+
+    assert line_shifted.error_count == 1
+    assert line_shifted.new_error_count == 0
+    assert line_shifted.resolved_error_count == 0
+
+    readme_path = repository / "README.md"
+    readme_path.write_text(
+        readme_path.read_text(encoding="utf-8")
+        + "\n* :white_check_mark: another-invalid-project.example：新的非法条目\n",
+        encoding="utf-8",
+    )
+    _git(repository, "add", "README.md")
+    _git(repository, "commit", "-m", "add invalid project entry")
+
+    new_error = _prepare(
+        runs_root=runs_root,
+        run_id="new-error",
+        repository=repository,
+        manifest_path=manifest_path,
+        baseline_path=baseline_path,
+    )
+
+    assert new_error.baseline_error_count == 1
+    assert new_error.error_count == 2
+    assert new_error.new_error_count == 1
+    assert new_error.resolved_error_count == 0
+
+    programmer_path.write_text(
+        programmer_path.read_text(encoding="utf-8").replace(
+            "unlinked-project.example",
+            "[Recovered Project](https://recovered.example.org)",
+        ),
+        encoding="utf-8",
+    )
+    readme_path.write_text(
+        readme_path.read_text(encoding="utf-8").replace(
+            "\n* :white_check_mark: another-invalid-project.example：新的非法条目\n",
+            "\n",
+        ),
+        encoding="utf-8",
+    )
+    _git(repository, "add", "README.md", "pages/README-Programmer-Edition.md")
+    _git(repository, "commit", "-m", "resolve invalid project entries")
+
+    resolved_error = _prepare(
+        runs_root=runs_root,
+        run_id="resolved-error",
+        repository=repository,
+        manifest_path=manifest_path,
+        baseline_path=baseline_path,
+    )
+
+    assert resolved_error.baseline_error_count == 1
+    assert resolved_error.error_count == 0
+    assert resolved_error.new_error_count == 0
+    assert resolved_error.resolved_error_count == 1
 
 
 def test_prepare_run_performs_bounded_link_checks_without_creating_false_changes(

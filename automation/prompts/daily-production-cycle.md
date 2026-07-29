@@ -31,6 +31,9 @@
 
 2. `operator_attention_required=true` 时报告全局和对应运行的 `issues`、目录及任务计数后
    停止；不得猜测批准、修改状态文件或绕过多运行冲突。
+   若运行仅包含 warning `new_source_parse_errors`，报告新增错误数量和
+   `quality/parse-issues.json` 路径后继续处理其余有效任务；不得把该 warning 误报为
+   已完成修复，也不得为未解析条目自行伪造 Analysis Job。
 3. `selected_active_run_id` 只表示未完成的日常来源运行。非空时，严格按照该运行的
    `recommended_action` 恢复：
    - `research`：继续该目录中尚未完成的 pending 任务；

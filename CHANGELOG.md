@@ -6,6 +6,9 @@
 
 ### Framework
 
+- 日常准备摘要新增相对最近成功发布来源快照的解析错误差异：分别记录基线、当前、新增和
+  已解决数量，并用不依赖行号的语义身份避免普通行位移产生假回归；`inspect-runs` 会以
+  `new_source_parse_errors` 提醒 Owner 检查新增格式问题，同时继续隔离处理其余有效任务。
 - 来源解析新增受限裸域名恢复：`youtube-sumup.com` 和 `月可(onereco.com)` 这类具有明确
   公开域名但缺少 Markdown 链接的历史记录会补全 `https://`、保留归一化 warning 并
   进入正式数据；`.example` 等保留后缀和空链接继续拒绝，避免以项目名猜测入口。

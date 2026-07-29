@@ -203,6 +203,23 @@ def _load_baseline(
     )
 
 
+def _source_parse_error_keys(
+    snapshot: ParsedSourceSnapshot,
+) -> set[tuple[str, str, str, str]]:
+    # Line numbers are intentionally excluded: inserting unrelated source lines
+    # must not turn an unchanged parser error into a false new/resolved pair.
+    return {
+        (
+            issue.source_id,
+            issue.source_path,
+            issue.code,
+            issue.raw_markdown.strip(),
+        )
+        for issue in snapshot.issues
+        if issue.severity is IssueSeverity.ERROR
+    }
+
+
 def bootstrap_source_baseline(
     *,
     baseline_path: Path,
@@ -538,12 +555,13 @@ def prepare_daily_run(
     identity_review_path = run_directory / "quality" / "identity" / "review.json"
     _write_contract(identity_review_path, identity_review)
 
+    baseline_snapshot = _load_baseline(
+        baseline_path,
+        identity_policy_path=identity_policy_path,
+    )
     change_set = detect_project_changes(
         current=parsed_snapshot,
-        baseline=_load_baseline(
-            baseline_path,
-            identity_policy_path=identity_policy_path,
-        ),
+        baseline=baseline_snapshot,
     )
     link_check_count = 0
     confirmed_unreachable_count = 0
@@ -596,6 +614,10 @@ def prepare_daily_run(
         + "\n",
         encoding="utf-8",
     )
+    current_error_keys = _source_parse_error_keys(parsed_snapshot)
+    baseline_error_keys = (
+        _source_parse_error_keys(baseline_snapshot) if baseline_snapshot is not None else None
+    )
     summary = PreparedRunSummary(
         run_id=run_id,
         source_snapshot_id=source_snapshot.snapshot_id,
@@ -609,7 +631,20 @@ def prepare_daily_run(
             else 1
         ),
         issue_count=len(parsed_snapshot.issues),
-        error_count=sum(issue.severity is IssueSeverity.ERROR for issue in parsed_snapshot.issues),
+        error_count=len(current_error_keys),
+        baseline_error_count=(
+            len(baseline_error_keys) if baseline_error_keys is not None else None
+        ),
+        new_error_count=(
+            len(current_error_keys - baseline_error_keys)
+            if baseline_error_keys is not None
+            else None
+        ),
+        resolved_error_count=(
+            len(baseline_error_keys - current_error_keys)
+            if baseline_error_keys is not None
+            else None
+        ),
         change_count=len(change_set.changes),
         analysis_job_count=len(jobs),
         link_check_count=link_check_count,

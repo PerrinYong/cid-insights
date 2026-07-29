@@ -128,6 +128,27 @@ def test_inspection_detects_state_drift_and_impossible_completion(tmp_path: Path
     assert not report.safe_to_start_daily_run
 
 
+def test_inspection_surfaces_new_source_parse_errors_without_blocking_research(
+    tmp_path: Path,
+) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "new-source-error")
+    (run_directory / "prepared-summary.json").write_text(
+        '{"new_error_count": 2}\n',
+        encoding="utf-8",
+    )
+    _pending_job(run_directory, "job-incomplete", output_complete=False)
+    _write_state(run_directory, phase=DailyPhase.PREPARED, job_counts={"pending": 1})
+
+    report = inspect_runs(runs_root=runs_root)
+    inspection = report.runs[0]
+
+    assert inspection.recommended_action is RunRecoveryAction.RESEARCH
+    assert [issue.code for issue in inspection.issues] == ["new_source_parse_errors"]
+    assert report.attention_run_count == 1
+    assert not report.operator_attention_required
+
+
 def test_required_source_snapshot_is_part_of_research_completion(tmp_path: Path) -> None:
     runs_root = tmp_path / "runs"
     run_directory = create_daily_run_workspace(runs_root, "snapshot-incomplete")

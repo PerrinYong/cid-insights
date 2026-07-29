@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -177,10 +178,37 @@ def _has_blocking_issue(inspection: RunInspection) -> bool:
     )
 
 
+def _prepared_source_quality_issues(run_directory: Path) -> list[RunStatusIssue]:
+    summary_path = run_directory / "prepared-summary.json"
+    if not summary_path.is_file():
+        return []
+    try:
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return []
+    new_error_count = summary.get("new_error_count")
+    if (
+        isinstance(new_error_count, bool)
+        or not isinstance(new_error_count, int)
+        or new_error_count <= 0
+    ):
+        return []
+    return [
+        RunStatusIssue(
+            severity="warning",
+            code="new_source_parse_errors",
+            message=(
+                f"{new_error_count} source parse error(s) are new relative to the "
+                "published baseline; inspect quality/parse-issues.json"
+            ),
+        )
+    ]
+
+
 def inspect_run_directory(run_directory: Path) -> RunInspection:
     actual_counts, ready_count, incomplete_count = _actual_job_counts(run_directory)
     state_path = run_directory / "run-state.json"
-    issues: list[RunStatusIssue] = []
+    issues = _prepared_source_quality_issues(run_directory)
     try:
         run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
     except (ValidationError, ValueError, OSError) as error:

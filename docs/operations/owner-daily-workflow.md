@@ -130,6 +130,8 @@ review required 与 rejected 数量。它不会修改任何运行。
 
 - Python + Pydantic；
 - URL 和项目身份使用确定性规则；
+- `prepared-summary.json` 同时记录当前、基线、新增和已解决解析错误；没有基线时差异字段
+  为 `null`；
 - 原始与格式化快照保存在 `data/runs/{run_id}/input` 和 `parsed`；
 - 每个待研究项目拥有独立的
   `jobs/pending/{job_id}/analysis-job.json`；
@@ -145,6 +147,11 @@ review required 与 rejected 数量。它不会修改任何运行。
 
 脚本先执行只读巡检、检查增量基线，再调用 `prepare-run`。业务规则仍在 Python
 CLI 中，PowerShell 只提供 Owner 入口，不复制解析和变化逻辑。
+
+如果巡检出现 `new_source_parse_errors`，先查看
+`data/runs/{run_id}/quality/parse-issues.json`，确认新增错误是否意味着项目记录没有
+进入结构化数据。该问题会显式提醒 Owner，但在其余 Analysis Job 完整时不自动阻塞
+ChatGPT 研究；这样可隔离单条上游异常，同时不让已知历史错误掩盖新的格式回归。
 
 ### Step 2：本地 ChatGPT 增量研究单个项目
 
@@ -363,6 +370,7 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 | `review` | 阅读 `review-queue`，修订后 `resume-review` |
 | `publish` | `Finalize` 会自动发布 |
 | `repair` | 停止自动化，按 `issues` 修复状态或文件 |
+| `new_source_parse_errors` | 检查本次新增解析错误及缺失记录；其余研究任务可以继续 |
 | `partial` 且只有 pending | 正常增量积压，不推进发布 |
 | completed | 检查发布摘要、网页与 Git 变化 |
 
