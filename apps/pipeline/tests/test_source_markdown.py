@@ -2,7 +2,7 @@ import hashlib
 import shutil
 from pathlib import Path
 
-from cid_insights.contracts.source import SourceFileSnapshot, UpstreamSnapshot
+from cid_insights.contracts.source import IssueSeverity, SourceFileSnapshot, UpstreamSnapshot
 from cid_insights.source_markdown import parse_upstream_snapshot
 
 FIXTURE_ROOT = Path("tests/fixtures/upstream-sample")
@@ -80,3 +80,91 @@ def test_parser_reports_unsupported_project_shapes_instead_of_silently_dropping(
     invalid_entries = [issue for issue in parsed.issues if issue.code == "invalid_project_entry"]
     assert len(invalid_entries) == 1
     assert "unlinked-project.example" in invalid_entries[0].raw_markdown
+
+
+def test_parser_classifies_empty_project_urls_as_source_quality_gaps(
+    tmp_path: Path,
+) -> None:
+    snapshot, snapshots_root = _fixture_snapshot(tmp_path)
+
+    parsed = parse_upstream_snapshot(snapshot=snapshot, snapshots_root=snapshots_root)
+
+    missing_url = next(issue for issue in parsed.issues if issue.code == "missing_project_url")
+    assert missing_url.severity is IssueSeverity.WARNING
+    assert "Key Master" in missing_url.raw_markdown
+    assert parsed.detected_project_entry_count == len(parsed.records) + 2
+    assert parsed.unparsed_project_entry_count == 2
+
+
+def test_parser_warns_when_a_retained_project_has_no_developer_heading(
+    tmp_path: Path,
+) -> None:
+    snapshot, snapshots_root = _fixture_snapshot(tmp_path)
+    consumer_path = snapshots_root / snapshot.snapshot_id / "files" / "README.md"
+    consumer_markdown = consumer_path.read_text(encoding="utf-8")
+    consumer_path.write_text(
+        consumer_markdown.replace(
+            "### 2026 年 7 月 28 号添加\n",
+            (
+                "### 2026 年 7 月 28 号添加\n\n"
+                "* :white_check_mark: [Unattributed Tool](https://example.com/unattributed)："
+                "保留但无法确认开发者归属\n"
+            ),
+            1,
+        ),
+        encoding="utf-8",
+    )
+
+    parsed = parse_upstream_snapshot(snapshot=snapshot, snapshots_root=snapshots_root)
+
+    unattributed = next(
+        record for record in parsed.records if record.project_name == "Unattributed Tool"
+    )
+    issue = next(issue for issue in parsed.issues if issue.code == "missing_developer_attribution")
+    assert unattributed.developer_name == "Unknown developer"
+    assert issue.severity is IssueSeverity.WARNING
+    assert not any(
+        candidate.severity is IssueSeverity.ERROR
+        and candidate.code == "missing_developer_attribution"
+        for candidate in parsed.issues
+    )
+
+
+def test_parser_recovers_explicit_bare_domains_without_accepting_reserved_hosts(
+    tmp_path: Path,
+) -> None:
+    snapshot, snapshots_root = _fixture_snapshot(tmp_path)
+    archive_path = snapshots_root / snapshot.snapshot_id / "files" / "pages" / "README-2018-2020.md"
+    archive_markdown = archive_path.read_text(encoding="utf-8")
+    archive_path.write_text(
+        archive_markdown.replace(
+            "- :white_check_mark: [Archive Example](https://example.com/archive)：历史项目示例",
+            "\n".join(
+                [
+                    "- :white_check_mark: [Archive Example](https://example.com/archive)：历史项目示例",
+                    "* :x: youtube-sumup.com：总结 Youtube 视频内容",
+                    "* :x: 月可(onereco.com)：写短总结推荐好文",
+                    "* :x: intranet.local：不是公开项目入口",
+                ]
+            ),
+            1,
+        ),
+        encoding="utf-8",
+    )
+
+    parsed = parse_upstream_snapshot(snapshot=snapshot, snapshots_root=snapshots_root)
+
+    youtube = next(
+        record for record in parsed.records if record.project_name == "youtube-sumup.com"
+    )
+    onereco = next(record for record in parsed.records if record.project_name == "月可")
+    assert youtube.project_url == "https://youtube-sumup.com"
+    assert youtube.project_description == "总结 Youtube 视频内容"
+    assert onereco.project_url == "https://onereco.com"
+    assert onereco.project_description == "写短总结推荐好文"
+    assert sum(issue.code == "inferred_url_scheme" for issue in parsed.issues) == 2
+
+    invalid_entries = [issue for issue in parsed.issues if issue.code == "invalid_project_entry"]
+    assert len(invalid_entries) == 2
+    assert any("unlinked-project.example" in issue.raw_markdown for issue in invalid_entries)
+    assert any("intranet.local" in issue.raw_markdown for issue in invalid_entries)

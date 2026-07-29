@@ -31,6 +31,24 @@ PROJECT_BULLET = re.compile(r"^\s*[*+-]\s+:(?P<status>[a-zA-Z0-9_]+):\s*(?P<body
 LOCATION_SUFFIX = re.compile(
     r"^(?P<name>.*?)(?:\((?P<ascii_location>[^()]*)\)|（(?P<cjk_location>[^（）]*)）)\s*$"
 )
+BARE_DOMAIN = re.compile(
+    r"(?<![a-z0-9@.-])"
+    r"(?P<domain>(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63})"
+    r"(?![a-z0-9.-])",
+    re.IGNORECASE,
+)
+NON_PUBLIC_BARE_DOMAIN_SUFFIXES = (
+    ".example",
+    ".home",
+    ".internal",
+    ".invalid",
+    ".lan",
+    ".local",
+    ".localdomain",
+    ".localhost",
+    ".onion",
+    ".test",
+)
 
 STATUS_BY_TOKEN = {
     "white_check_mark": ProjectStatus.ACTIVE,
@@ -93,6 +111,27 @@ def _find_markdown_links(value: str) -> list[MarkdownLink]:
         )
         cursor = position
     return links
+
+
+def _find_project_links(value: str) -> list[MarkdownLink]:
+    markdown_links = _find_markdown_links(value)
+    if markdown_links:
+        return markdown_links
+
+    bare_domain = BARE_DOMAIN.search(value)
+    if bare_domain is None:
+        return []
+    domain = bare_domain.group("domain")
+    if domain.casefold().endswith(NON_PUBLIC_BARE_DOMAIN_SUFFIXES):
+        return []
+    return [
+        MarkdownLink(
+            label=domain,
+            url=domain,
+            start=bare_domain.start("domain"),
+            end=bare_domain.end("domain"),
+        )
+    ]
 
 
 def _coerce_public_url(value: str) -> tuple[str, bool]:
@@ -192,7 +231,7 @@ def _parse_developer_context(
 
 
 def _parse_project_body(body: str) -> tuple[str, str, str, list[str]]:
-    links = _find_markdown_links(body)
+    links = _find_project_links(body)
     if not links:
         raise ValueError("project entry has no public link")
     if links[0].start == 0:
@@ -470,16 +509,16 @@ def _parse_source_file(
                 _issue(
                     source_file=source_file,
                     line_number=line_number,
-                    severity=IssueSeverity.ERROR,
+                    severity=IssueSeverity.WARNING,
                     code="missing_developer_attribution",
                     message="project was retained with an explicit unknown developer",
                     raw_markdown="\n".join(project_lines),
                 )
             )
 
+        project_links = _find_project_links(project_match.group("body"))
+        raw_project_url = project_links[0].url if project_links else ""
         try:
-            project_links = _find_markdown_links(project_match.group("body"))
-            raw_project_url = project_links[0].url if project_links else ""
             repaired_project_url, _ = _coerce_public_url(raw_project_url)
             occurrence_key = (
                 developer.developer_id,
@@ -498,13 +537,22 @@ def _parse_source_file(
                 occurrence=occurrence,
             )
         except ValueError as error:
+            missing_project_url = bool(project_links) and not raw_project_url.strip()
             issues.append(
                 _issue(
                     source_file=source_file,
                     line_number=line_number,
-                    severity=IssueSeverity.ERROR,
-                    code="invalid_project_entry",
-                    message=str(error),
+                    severity=(
+                        IssueSeverity.WARNING if missing_project_url else IssueSeverity.ERROR
+                    ),
+                    code=(
+                        "missing_project_url" if missing_project_url else "invalid_project_entry"
+                    ),
+                    message=(
+                        "project entry was not structured because the upstream project URL is empty"
+                        if missing_project_url
+                        else str(error)
+                    ),
                     raw_markdown="\n".join(project_lines),
                 )
             )

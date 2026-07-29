@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-65043dbbf0d97433f3d8",
+  "snapshots": [
+    {
+      "snapshot_id": "source-shex-readme",
+      "source_url": "https://raw.githubusercontent.com/YUHAI0/shex/433d26bf76720c80aa79acd284462b887f7a3da8/README_zh.md",
+      "captured_at": "2026-07-29T08:29:10Z",
+      "content_path": "source-snapshots/source-shex-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "0fc8acd5dc26a0ecffd7f84d4d1d4c9f0cb7cc793be1623a1963341651d5c9dc",
+      "byte_count": 1413,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-shex-pyproject",
+      "source_url": "https://raw.githubusercontent.com/YUHAI0/shex/433d26bf76720c80aa79acd284462b887f7a3da8/pyproject.toml",
+      "captured_at": "2026-07-29T08:29:20Z",
+      "content_path": "source-snapshots/source-shex-pyproject.txt",
+      "content_format": "plain_text",
+      "content_sha256": "883250f543df9b56f968f2be9ad5b7de837f78181ddb462a6416d7688c0035f3",
+      "byte_count": 659,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-shex-agent-code",
+      "source_url": "https://raw.githubusercontent.com/YUHAI0/shex/433d26bf76720c80aa79acd284462b887f7a3da8/shex/agent.py",
+      "captured_at": "2026-07-29T08:29:30Z",
+      "content_path": "source-snapshots/source-shex-agent.txt",
+      "content_format": "plain_text",
+      "content_sha256": "3019ca657a8fed3fd3e49b0c6c0d71b93bd341ff977c9c03336f48d0bdfffcc5",
+      "byte_count": 1239,
+      "truncated": true
+    }
+  ]
+}

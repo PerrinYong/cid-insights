@@ -218,7 +218,7 @@ function formatReviewStatus(
           <p>只统计当前正式发布、通过质量审查且输入仍然新鲜的分析资产。</p>
         </div>
         <span class="health-section__version">
-          Prompt {{ analysisHealth.distributions.find((item) => item.dimension === 'prompt_version')?.items[0]?.value ?? '—' }}
+          主要 Prompt {{ analysisHealth.distributions.find((item) => item.dimension === 'prompt_version')?.items[0]?.value ?? '—' }}
         </span>
       </div>
 

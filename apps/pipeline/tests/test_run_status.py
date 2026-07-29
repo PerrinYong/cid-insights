@@ -3,7 +3,7 @@ from pathlib import Path
 from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
 from cid_insights.contracts.files import ANALYSIS_BUNDLE_FILENAMES
 from cid_insights.workflows.daily import DailyPhase, DailyRunState, create_daily_run_workspace
-from cid_insights.workflows.run_status import RunRecoveryAction, inspect_runs
+from cid_insights.workflows.run_status import RunKind, RunRecoveryAction, inspect_runs
 
 
 def _write_state(
@@ -97,6 +97,8 @@ def test_inspection_distinguishes_research_validation_review_and_publication(
     assert by_run_id["backfill-review"].recommended_action is RunRecoveryAction.REVIEW
     assert by_run_id["backfill-publish"].recommended_action is RunRecoveryAction.PUBLISH
     assert report.selected_active_run_id == "2026-07-29"
+    assert report.selected_maintenance_run_id is not None
+    assert report.selected_maintenance_run_kind is RunKind.BACKFILL
     assert not report.safe_to_start_daily_run
     assert not report.operator_attention_required
 
@@ -122,6 +124,48 @@ def test_inspection_detects_state_drift_and_impossible_completion(tmp_path: Path
         "completed_without_publication",
     }
     assert report.attention_run_count == 1
+    assert report.operator_attention_required
+    assert not report.safe_to_start_daily_run
+
+
+def test_inspection_surfaces_new_source_parse_errors_without_blocking_research(
+    tmp_path: Path,
+) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "new-source-error")
+    (run_directory / "prepared-summary.json").write_text(
+        '{"new_error_count": 2}\n',
+        encoding="utf-8",
+    )
+    _pending_job(run_directory, "job-incomplete", output_complete=False)
+    _write_state(run_directory, phase=DailyPhase.PREPARED, job_counts={"pending": 1})
+
+    report = inspect_runs(runs_root=runs_root)
+    inspection = report.runs[0]
+
+    assert inspection.recommended_action is RunRecoveryAction.RESEARCH
+    assert [issue.code for issue in inspection.issues] == ["new_source_parse_errors"]
+    assert report.attention_run_count == 1
+    assert not report.operator_attention_required
+
+
+def test_inspection_blocks_research_when_source_identity_decision_is_stale(
+    tmp_path: Path,
+) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "stale-identity-decision")
+    (run_directory / "prepared-summary.json").write_text(
+        '{"unmatched_source_identity_decision_count": 1}\n',
+        encoding="utf-8",
+    )
+    _pending_job(run_directory, "job-incomplete", output_complete=False)
+    _write_state(run_directory, phase=DailyPhase.PREPARED, job_counts={"pending": 1})
+
+    report = inspect_runs(runs_root=runs_root)
+    inspection = report.runs[0]
+
+    assert inspection.recommended_action is RunRecoveryAction.REPAIR
+    assert [issue.code for issue in inspection.issues] == ["stale_source_identity_decisions"]
     assert report.operator_attention_required
     assert not report.safe_to_start_daily_run
 
@@ -197,6 +241,8 @@ def test_unfinished_backfill_does_not_block_a_new_daily_sync(tmp_path: Path) -> 
 
     assert report.runs[0].recommended_action is RunRecoveryAction.REVIEW
     assert report.attention_run_count == 1
+    assert report.selected_maintenance_run_id == "backfill-review"
+    assert report.selected_maintenance_run_kind is RunKind.BACKFILL
     assert report.safe_to_start_daily_run
     assert not report.operator_attention_required
 
@@ -217,6 +263,28 @@ def test_selected_daily_run_remains_visible_when_result_limit_is_small(
 
     assert report.selected_active_run_id == "2026-07-29"
     assert [inspection.run_id for inspection in report.runs] == ["2026-07-29"]
+
+
+def test_manual_review_is_classified_and_selected_before_backfill(tmp_path: Path) -> None:
+    runs_root = tmp_path / "runs"
+    backfill_run = create_daily_run_workspace(runs_root, "backfill-old")
+    (backfill_run / "backfill-summary.json").write_text("{}\n", encoding="utf-8")
+    _write_state(backfill_run, phase=DailyPhase.PREPARED)
+
+    manual_review_run = create_daily_run_workspace(runs_root, "quality-repair")
+    (manual_review_run / "manual-review-summary.json").write_text(
+        "{}\n",
+        encoding="utf-8",
+    )
+    _write_state(manual_review_run, phase=DailyPhase.PREPARED)
+
+    report = inspect_runs(runs_root=runs_root, active_only=True)
+    by_run_id = {inspection.run_id: inspection for inspection in report.runs}
+
+    assert by_run_id["quality-repair"].run_kind is RunKind.MANUAL_REVIEW
+    assert report.selected_maintenance_run_id == "quality-repair"
+    assert report.selected_maintenance_run_kind is RunKind.MANUAL_REVIEW
+    assert report.safe_to_start_daily_run
 
 
 def test_inspection_reports_invalid_state_without_crashing(tmp_path: Path) -> None:

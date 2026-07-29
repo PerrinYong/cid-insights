@@ -5,16 +5,57 @@ from datetime import date
 from pathlib import Path
 
 import pytest
+from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.contracts.analysis import AgentRun
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
-from cid_insights.contracts.source import PreparedRunSummary
+from cid_insights.contracts.source import PreparedRunSummary, SourceRecord
 from cid_insights.workflows.daily import (
     BackfillRunSummary,
+    ManualReviewRunSummary,
     bootstrap_source_baseline,
     prepare_backfill_run,
     prepare_daily_run,
+    prepare_manual_review_run,
 )
 
 FIXTURE_ROOT = Path("tests/fixtures/upstream-sample")
+ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
+QUALITY_POLICY_PATH = Path(__file__).resolve().parents[3] / "config" / "quality" / "defaults.json"
+
+
+def _write_analysis_run(
+    analysis_root: Path,
+    record: SourceRecord,
+    *,
+    model: str = "gpt-5.6",
+    source_fingerprint: str | None = None,
+) -> None:
+    run_directory = analysis_root / record.project_id / "analysis-existing"
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, run_directory)
+    for filename in (
+        "project-analysis.json",
+        "evidence.json",
+        "source-snapshots.json",
+        "agent-run.json",
+    ):
+        path = run_directory / filename
+        path.write_text(
+            path.read_text(encoding="utf-8").replace(
+                "project-demo",
+                record.project_id,
+            ),
+            encoding="utf-8",
+        )
+    run_path = run_directory / "agent-run.json"
+    run = AgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
+    run.model = model
+    run.source_fingerprint = source_fingerprint or analysis_input_fingerprint(
+        source_record_input(record)
+    )
+    run_path.write_text(
+        run.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
 
 
 def _git(repository: Path, *arguments: str) -> None:
@@ -109,9 +150,12 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     )
     initial_baseline = runs_root / "initial" / "parsed" / "source-snapshot.json"
 
-    assert initial.detected_project_entry_count == 7
+    assert initial.detected_project_entry_count == 8
     assert initial.record_count == 6
     assert initial.analysis_job_count == 6
+    assert initial.baseline_error_count is None
+    assert initial.new_error_count is None
+    assert initial.resolved_error_count is None
     first_job_path = next((runs_root / "initial" / "jobs" / "pending").glob("*/analysis-job.json"))
     first_job = json.loads(first_job_path.read_text(encoding="utf-8"))
     assert first_job["output_directory"].startswith((runs_root / "initial").as_posix())
@@ -129,6 +173,10 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
 
     assert repeated.change_count == 0
     assert repeated.analysis_job_count == 0
+    assert repeated.baseline_error_count == 1
+    assert repeated.error_count == 1
+    assert repeated.new_error_count == 0
+    assert repeated.resolved_error_count == 0
 
     readme_path = repository / "README.md"
     readme_path.write_text(
@@ -154,6 +202,93 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
 
     assert changed.analysis_job_count == 1
     assert {change["kind"] for change in change_set["changes"]} == {"material_description_changed"}
+
+
+def test_prepare_run_reports_new_and_resolved_parse_errors_against_baseline(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    initial = _prepare(
+        runs_root=runs_root,
+        run_id="baseline",
+        repository=repository,
+        manifest_path=manifest_path,
+    )
+    baseline_path = runs_root / "baseline" / "parsed" / "source-snapshot.json"
+    assert initial.error_count == 1
+
+    programmer_path = repository / "pages" / "README-Programmer-Edition.md"
+    programmer_path.write_text(
+        "\n" + programmer_path.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    _git(repository, "add", "pages/README-Programmer-Edition.md")
+    _git(repository, "commit", "-m", "shift source line numbers")
+
+    line_shifted = _prepare(
+        runs_root=runs_root,
+        run_id="line-shifted",
+        repository=repository,
+        manifest_path=manifest_path,
+        baseline_path=baseline_path,
+    )
+
+    assert line_shifted.error_count == 1
+    assert line_shifted.new_error_count == 0
+    assert line_shifted.resolved_error_count == 0
+
+    readme_path = repository / "README.md"
+    readme_path.write_text(
+        readme_path.read_text(encoding="utf-8")
+        + "\n* :white_check_mark: another-invalid-project.example：新的非法条目\n",
+        encoding="utf-8",
+    )
+    _git(repository, "add", "README.md")
+    _git(repository, "commit", "-m", "add invalid project entry")
+
+    new_error = _prepare(
+        runs_root=runs_root,
+        run_id="new-error",
+        repository=repository,
+        manifest_path=manifest_path,
+        baseline_path=baseline_path,
+    )
+
+    assert new_error.baseline_error_count == 1
+    assert new_error.error_count == 2
+    assert new_error.new_error_count == 1
+    assert new_error.resolved_error_count == 0
+
+    programmer_path.write_text(
+        programmer_path.read_text(encoding="utf-8").replace(
+            "unlinked-project.example",
+            "[Recovered Project](https://recovered.example.org)",
+        ),
+        encoding="utf-8",
+    )
+    readme_path.write_text(
+        readme_path.read_text(encoding="utf-8").replace(
+            "\n* :white_check_mark: another-invalid-project.example：新的非法条目\n",
+            "\n",
+        ),
+        encoding="utf-8",
+    )
+    _git(repository, "add", "README.md", "pages/README-Programmer-Edition.md")
+    _git(repository, "commit", "-m", "resolve invalid project entries")
+
+    resolved_error = _prepare(
+        runs_root=runs_root,
+        run_id="resolved-error",
+        repository=repository,
+        manifest_path=manifest_path,
+        baseline_path=baseline_path,
+    )
+
+    assert resolved_error.baseline_error_count == 1
+    assert resolved_error.error_count == 0
+    assert resolved_error.new_error_count == 0
+    assert resolved_error.resolved_error_count == 1
 
 
 def test_prepare_run_performs_bounded_link_checks_without_creating_false_changes(
@@ -345,9 +480,10 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
         local_repository=repository,
     )
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
-    analyzed_project_id = baseline["records"][0]["project_id"]
+    analyzed_record = SourceRecord.model_validate(baseline["records"][0])
+    analyzed_project_id = analyzed_record.project_id
     analysis_root = tmp_path / "analysis-artifacts"
-    (analysis_root / analyzed_project_id / "analysis-existing").mkdir(parents=True)
+    _write_analysis_run(analysis_root, analyzed_record)
     runs_root = tmp_path / "runs"
 
     first_summary_path = prepare_backfill_run(
@@ -355,6 +491,7 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
         run_id="backfill-1",
         baseline_path=baseline_path,
         analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
         taxonomy_version="2026.1",
         limit=2,
     )
@@ -371,6 +508,7 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
         run_id="backfill-2",
         baseline_path=baseline_path,
         analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
         taxonomy_version="2026.1",
         limit=2,
     )
@@ -394,6 +532,133 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
     assert second_summary.skipped_queued_count == 2
 
 
+def test_backfill_reselects_formal_analysis_below_the_model_policy(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    ineligible_record = SourceRecord.model_validate(baseline["records"][0])
+    ineligible_project_id = ineligible_record.project_id
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(analysis_root, ineligible_record, model="gpt-5")
+
+    prepare_backfill_run(
+        runs_root=tmp_path / "runs",
+        run_id="replace-old-model",
+        baseline_path=baseline_path,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        taxonomy_version="2026.1",
+        limit=10,
+        selection_strategy="stable_sample",
+    )
+    selected_project_ids = {
+        json.loads(job_path.read_text(encoding="utf-8"))["project_id"]
+        for job_path in (tmp_path / "runs" / "replace-old-model" / "jobs" / "pending").glob(
+            "*/analysis-job.json"
+        )
+    }
+
+    assert ineligible_project_id in selected_project_ids
+
+
+def test_backfill_reselects_formal_analysis_with_stale_source_input(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    stale_record = SourceRecord.model_validate(baseline["records"][0])
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(
+        analysis_root,
+        stale_record,
+        source_fingerprint="f" * 64,
+    )
+
+    prepare_backfill_run(
+        runs_root=tmp_path / "runs",
+        run_id="replace-stale-analysis",
+        baseline_path=baseline_path,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        taxonomy_version="2026.1",
+        limit=10,
+        selection_strategy="stable_sample",
+    )
+    selected_project_ids = {
+        json.loads(job_path.read_text(encoding="utf-8"))["project_id"]
+        for job_path in (tmp_path / "runs" / "replace-stale-analysis" / "jobs" / "pending").glob(
+            "*/analysis-job.json"
+        )
+    }
+
+    assert stale_record.project_id in selected_project_ids
+
+
+def test_manual_review_queue_targets_existing_projects_and_is_idempotent(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    requested_project_ids = sorted({record["project_id"] for record in baseline["records"]})[:2]
+    runs_root = tmp_path / "runs"
+
+    summary_path = prepare_manual_review_run(
+        runs_root=runs_root,
+        run_id="manual-review",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.1",
+        project_ids=[requested_project_ids[1], *requested_project_ids],
+    )
+    repeated_summary_path = prepare_manual_review_run(
+        runs_root=runs_root,
+        run_id="manual-review",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.1",
+        project_ids=requested_project_ids,
+    )
+    summary = ManualReviewRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    jobs = [
+        json.loads(job_path.read_text(encoding="utf-8"))
+        for job_path in (runs_root / "manual-review" / "jobs/pending").glob("*/analysis-job.json")
+    ]
+
+    assert repeated_summary_path == summary_path
+    assert summary.requested_project_ids == requested_project_ids
+    assert summary.selected_project_count == 2
+    assert summary.analysis_job_count == 2
+    assert {job["project_id"] for job in jobs} == set(requested_project_ids)
+    assert {job["reason"] for job in jobs} == {"manual_review"}
+    assert all(job["evidence_snapshot_requirement"] == "required" for job in jobs)
+
+    with pytest.raises(ValueError, match="different projects"):
+        prepare_manual_review_run(
+            runs_root=runs_root,
+            run_id="manual-review",
+            baseline_path=baseline_path,
+            taxonomy_version="2026.1",
+            project_ids=[requested_project_ids[0]],
+        )
+
+
 def test_backfill_queue_can_target_a_collection_date_window(tmp_path: Path) -> None:
     repository, manifest_path = _create_source_repository(tmp_path)
     baseline_path = tmp_path / "current" / "source-snapshot.json"
@@ -408,6 +673,7 @@ def test_backfill_queue_can_target_a_collection_date_window(tmp_path: Path) -> N
         run_id="historical-window",
         baseline_path=baseline_path,
         analysis_root=tmp_path / "analysis-artifacts",
+        quality_policy_path=QUALITY_POLICY_PATH,
         taxonomy_version="2026.1",
         limit=5,
         collected_from=date(2020, 1, 1),
@@ -463,6 +729,7 @@ def test_backfill_window_uses_the_project_first_collection_date(tmp_path: Path) 
         run_id="first-collection-window",
         baseline_path=baseline_path,
         analysis_root=tmp_path / "analysis-artifacts",
+        quality_policy_path=QUALITY_POLICY_PATH,
         taxonomy_version="2026.1",
         limit=5,
         collected_from=date(2020, 1, 1),
@@ -494,6 +761,7 @@ def test_backfill_rejects_an_invalid_or_changed_selection_window(tmp_path: Path)
         "run_id": "bounded-window",
         "baseline_path": baseline_path,
         "analysis_root": tmp_path / "analysis-artifacts",
+        "quality_policy_path": QUALITY_POLICY_PATH,
         "taxonomy_version": "2026.1",
         "limit": 2,
     }

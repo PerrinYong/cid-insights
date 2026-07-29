@@ -1,15 +1,30 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Inspect", "Prepare", "Finalize", "Verify", "Preview")]
+    [ValidateSet("Inspect", "Prepare", "Backfill", "Finalize", "Verify", "Preview")]
     [string]$Phase,
 
-    [string]$RunId = (Get-Date -Format "yyyy-MM-dd")
+    [string]$RunId = (Get-Date -Format "yyyy-MM-dd"),
+
+    [ValidateRange(1, 100)]
+    [int]$Limit
 )
 
 $ErrorActionPreference = "Stop"
 $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 $previousLocation = Get-Location
+$dailySchedulePath = Join-Path $repositoryRoot "config\schedules\daily.json"
+$dailySchedule = Get-Content -LiteralPath $dailySchedulePath -Raw | ConvertFrom-Json
+$configuredResearchBudget = [int]$dailySchedule.research_budget_per_cycle
+if ($configuredResearchBudget -lt 1) {
+    throw "config/schedules/daily.json must define a positive research_budget_per_cycle."
+}
+$effectiveResearchLimit = if ($PSBoundParameters.ContainsKey("Limit")) {
+    $Limit
+}
+else {
+    $configuredResearchBudget
+}
 
 function Invoke-Checked {
     param(
@@ -32,6 +47,14 @@ function Read-RunInspection {
         throw "Unable to inspect existing runs."
     }
     return $inspectionJson | ConvertFrom-Json
+}
+
+function Read-AnalysisCoverage {
+    $coverageJson = & uv run python -m cid_insights inspect-coverage
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unable to inspect formal Insight coverage."
+    }
+    return $coverageJson | ConvertFrom-Json
 }
 
 try {
@@ -64,6 +87,63 @@ try {
                 "--identity-decisions", "config/identity/project-decisions.json",
                 "--baseline", "data/current/source-snapshot.json"
             )
+
+            $preparedInspection = Read-RunInspection
+            $preparedRun = $preparedInspection.runs |
+                Where-Object { $_.run_id -eq $RunId } |
+                Select-Object -First 1
+            if ($null -eq $preparedRun) {
+                throw "Prepared run '$RunId' is absent from run inspection."
+            }
+            if (
+                $preparedInspection.operator_attention_required -or
+                $preparedRun.recommended_action -in @("review", "repair")
+            ) {
+                $issueCodes = @($preparedRun.issues | ForEach-Object { $_.code }) -join ", "
+                throw "Prepared run '$RunId' requires operator attention: $issueCodes"
+            }
+        }
+
+        "Backfill" {
+            $baselinePath = Join-Path $repositoryRoot "data\current\source-snapshot.json"
+            if (-not (Test-Path -LiteralPath $baselinePath -PathType Leaf)) {
+                throw "Incremental baseline is missing. Bootstrap the baseline before preparing historical research."
+            }
+
+            $inspection = Read-RunInspection
+            if ($null -ne $inspection.selected_active_run_id) {
+                throw "Finish the active daily run '$($inspection.selected_active_run_id)' before preparing backfill."
+            }
+            if ($null -ne $inspection.selected_maintenance_run_id) {
+                throw "Resume maintenance run '$($inspection.selected_maintenance_run_id)' before creating another backfill."
+            }
+
+            $coverage = Read-AnalysisCoverage
+            if ($coverage.coverage_complete) {
+                Write-Host "Formal Insight coverage is complete under model policy $($coverage.minimum_model_family)."
+                break
+            }
+
+            $boundedLimit = [Math]::Min(
+                $effectiveResearchLimit,
+                [int]$coverage.remaining_unqueued_project_count
+            )
+            $backfillRunId = if ($RunId.StartsWith("backfill-")) {
+                $RunId
+            }
+            else {
+                "backfill-$RunId"
+            }
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "prepare-backfill",
+                "--run-id", $backfillRunId,
+                "--baseline", "data/current/source-snapshot.json",
+                "--analysis-root", "data/analysis-artifacts",
+                "--quality-policy", "config/quality/defaults.json",
+                "--selection-strategy", "stable_sample",
+                "--limit", $boundedLimit.ToString()
+            )
         }
 
         "Finalize" {
@@ -94,6 +174,16 @@ try {
                         $summaryReady = $true
                     }
                     "research" {
+                        if (
+                            $run.run_kind -in @("manual_review", "backfill") -and
+                            [int]$run.actual_job_counts.approved -gt 0
+                        ) {
+                            Invoke-Checked "uv" @(
+                                "run", "python", "-m", "cid_insights",
+                                "publish-approved", "--run-directory", $runDirectory
+                            )
+                            $summaryReady = $true
+                        }
                         Write-Host "Run $RunId still has pending research jobs. The next local ChatGPT task should continue this run."
                     }
                     "review" {
@@ -113,6 +203,10 @@ try {
                     "run", "python", "-m", "cid_insights",
                     "render-readme-summary"
                 )
+                Invoke-Checked "uv" @(
+                    "run", "python", "-m", "cid_insights",
+                    "render-owner-status"
+                )
             }
         }
 
@@ -120,6 +214,10 @@ try {
             Invoke-Checked "uv" @(
                 "run", "python", "-m", "cid_insights",
                 "render-readme-summary", "--check"
+            )
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "render-owner-status", "--check"
             )
             Invoke-Checked "uv" @("run", "ruff", "check", "apps/pipeline/src", "apps/pipeline/tests")
             Invoke-Checked "uv" @("run", "ruff", "format", "--check", "apps/pipeline/src", "apps/pipeline/tests")

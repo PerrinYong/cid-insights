@@ -96,6 +96,9 @@ class ProjectListItem(ContractModel):
     key_takeaways: list[str] = Field(default_factory=list)
     evidence_count: int = Field(default=0, ge=0)
     inference_count: int = Field(default=0, ge=0)
+    analysis_agent: str | None = None
+    analysis_model: str | None = None
+    analysis_prompt_version: str | None = None
 
 
 class CountMetric(ContractModel):

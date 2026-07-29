@@ -10,25 +10,7 @@ from cid_insights.contracts.source import (
     SourceRecord,
 )
 from cid_insights.identity import normalize_name, stable_identifier
-
-
-def _record_preference(record: SourceRecord) -> tuple[bool, bool, str, int]:
-    return (
-        record.archived_source,
-        record.project_status.value == "closed",
-        record.source_id,
-        record.line_start,
-    )
-
-
-def _representative_records(snapshot: ParsedSourceSnapshot) -> dict[str, SourceRecord]:
-    grouped: dict[str, list[SourceRecord]] = {}
-    for record in snapshot.records:
-        grouped.setdefault(record.project_id, []).append(record)
-    return {
-        project_id: min(project_records, key=_record_preference)
-        for project_id, project_records in grouped.items()
-    }
+from cid_insights.source_records import representative_source_records
 
 
 def _logical_identity(record: SourceRecord) -> tuple[str, str]:
@@ -65,7 +47,7 @@ def detect_project_changes(
     current: ParsedSourceSnapshot,
     baseline: ParsedSourceSnapshot | None,
 ) -> ChangeSet:
-    current_records = _representative_records(current)
+    current_records = representative_source_records(current)
     if baseline is None:
         changes = [
             _change(
@@ -83,7 +65,7 @@ def detect_project_changes(
             changes=sorted(changes, key=lambda change: change.project_id),
         )
 
-    baseline_records = _representative_records(baseline)
+    baseline_records = representative_source_records(baseline)
     matched_current_ids: set[str] = set()
     matched_baseline_ids: set[str] = set()
     pairs: list[tuple[str, SourceRecord, SourceRecord]] = []

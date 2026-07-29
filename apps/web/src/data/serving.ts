@@ -64,6 +64,9 @@ export interface ServingProject {
   key_takeaways: string[]
   evidence_count: number
   inference_count: number
+  analysis_agent?: string | null
+  analysis_model?: string | null
+  analysis_prompt_version?: string | null
 }
 
 export interface OverviewPayload {
@@ -299,6 +302,20 @@ export interface ProjectDetailPayload {
       project_id: string
       evidence: EvidenceItem[]
     } | null
+    analysis_run?: {
+      schema_version: '1.0'
+      job_id: string
+      project_id: string
+      source_fingerprint: string
+      agent: 'codex' | 'chatgpt'
+      model: string
+      prompt_version: string
+      analysis_schema_version: string
+      taxonomy_version: string
+      started_at: string
+      completed_at: string
+      status: 'success' | 'needs_review' | 'failed'
+    } | null
   }
   similar_projects: SimilarProject[]
 }
@@ -510,6 +527,9 @@ export function toProjectSummary(project: ServingProject): ProjectSummary {
     takeaways: project.key_takeaways,
     evidenceCount: project.evidence_count,
     inferenceCount: project.inference_count,
+    analysisAgent: project.analysis_agent ?? undefined,
+    analysisModel: project.analysis_model ?? undefined,
+    analysisPromptVersion: project.analysis_prompt_version ?? undefined,
   }
 }
 

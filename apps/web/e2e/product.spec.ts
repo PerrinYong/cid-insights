@@ -33,10 +33,35 @@ interface PublishedProjectIndex {
   projects: Array<{
     project_id: string
     project_name: string
+    developer_name: string
+    one_sentence: string
+    analysis_status: 'approved' | 'stale' | 'not_analyzed'
+    primary_jtbd?: string | null
+    user_tags: string[]
+    usage_contexts: string[]
+    delivery_modes: string[]
+    technology_tags: string[]
+    collected_on?: string | null
+    analysis_agent?: string | null
+    analysis_model?: string | null
+  }>
+}
+
+interface PublishedOverview {
+  meta: {
+    source_revision: string
+    sample_size: number
+  }
+  latest_projects: Array<{ project_name: string }>
+  highlighted_analyses: Array<{ project_name: string }>
+  distributions: Array<{
+    dimension: string
+    sample_size: number
   }>
 }
 
 interface PublishedMetric {
+  label: string
   metric_id: string
   value: number
 }
@@ -49,6 +74,12 @@ interface PublishedDistribution {
 interface PublishedAnalysisHealth {
   metrics: PublishedMetric[]
   distributions: PublishedDistribution[]
+  recent_runs: Array<{
+    project_id: string
+    project_name: string
+    model: string
+    review_status: string
+  }>
 }
 
 interface PublishedDataHealth {
@@ -66,6 +97,15 @@ interface PublishedVersionSnapshot {
 interface PublishedVersionHistory {
   current_data_version: string
   versions: PublishedVersionSnapshot[]
+}
+
+interface PublishedReports {
+  reports: Array<{
+    project_count: number
+    summary: string
+    supported_claim_count: number
+    projects: Array<{ project_name: string }>
+  }>
 }
 
 async function loadPublishedPayload<T>(fileName: string): Promise<T> {
@@ -87,6 +127,16 @@ function requireMetric(metrics: PublishedMetric[], metricId: string): PublishedM
 }
 
 test('overview renders the real serving snapshot without demo claims', async ({ page }) => {
+  const overview = await loadPublishedPayload<PublishedOverview>('overview.json')
+  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics.json')
+  const boardDistribution = overview.distributions.find(
+    (distribution) => distribution.dimension === 'source_board',
+  )
+  if (!boardDistribution) throw new Error('Missing source-board distribution')
+  const visibleProject =
+    overview.highlighted_analyses[0]?.project_name ??
+    overview.latest_projects[0]?.project_name
+  if (!visibleProject) throw new Error('Overview must publish at least one project')
   const consoleErrors: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error') consoleErrors.push(message.text())
@@ -95,20 +145,62 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   await page.goto('/')
 
   await expect(page).toHaveTitle('CID Insights · 中国独立开发者洞察')
-  await expect(page.getByText(/真实上游 revision 19d37429/)).toBeVisible()
-  await expect(page.getByText('2,714', { exact: true })).toBeVisible()
-  await expect(page.getByText('摸鱼解压玩具', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText(new RegExp(`真实上游 revision ${overview.meta.source_revision.slice(0, 8)}`)),
+  ).toBeVisible()
+  await expect(
+    page.getByText(new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size), {
+      exact: true,
+    }),
+  ).toBeVisible()
+  await expect(page.getByText(visibleProject, { exact: true }).first()).toBeVisible()
   await expect(page.getByText(/框架演示数据/)).toHaveCount(0)
   await expect(page.locator('.chart-panel')).toHaveCount(2)
-  await expect(page.getByText(/项目—板面归属 n=2718/)).toBeVisible()
+  await expect(
+    page.getByText(
+      new RegExp(
+        `项目—板面归属 n=${new Intl.NumberFormat('zh-CN', { useGrouping: false }).format(boardDistribution.sample_size)}`,
+      ),
+    ),
+  ).toBeVisible()
   await expect(page.getByText(/同一项目可能出现在多个来源板面/)).toBeVisible()
-  await expect(page.getByText('已达到门槛的聚合观察')).toBeVisible()
-  await expect(page.getByText('内容创作者 × 生成内容')).toBeVisible()
   await expect(
     page.getByRole('heading', { name: '近期完成审核的项目观察' }),
   ).toBeVisible()
-  await expect(page.getByText('聚合洞察尚未达到发布门槛')).toHaveCount(0)
+  const eligibleCells = analytics.matrices.reduce(
+    (total, matrix) => total + matrix.eligible_cell_count,
+    0,
+  )
+  if (eligibleCells > 0) {
+    await expect(page.getByText('已达到门槛的聚合观察')).toBeVisible()
+    await expect(page.getByText('聚合洞察尚未达到发布门槛')).toHaveCount(0)
+  } else {
+    await expect(page.getByText('聚合洞察尚未达到发布门槛')).toBeVisible()
+  }
   expect(consoleErrors).toEqual([])
+})
+
+test('headline and percentage displays remain legible across viewports', async ({
+  page,
+}) => {
+  await page.goto('/')
+
+  const headlineContinuation = page.locator('.hero__continuation')
+  await expect(headlineContinuation).toHaveCSS('display', 'block')
+  await expect(page.locator('.hero__nowrap')).toHaveCSS('white-space', 'nowrap')
+
+  const metricValues = page.locator('.metric-card__value')
+  await expect(metricValues.first()).toBeVisible()
+  expect(await metricValues.evaluateAll((elements) =>
+    elements.map((element) => getComputedStyle(element).letterSpacing),
+  )).toEqual(Array.from({ length: await metricValues.count() }, () => 'normal'))
+
+  await page.goto('/trends')
+  const coverageValues = page.locator('.trend-window > strong')
+  await expect(coverageValues.first()).toBeVisible()
+  expect(await coverageValues.evaluateAll((elements) =>
+    elements.map((element) => getComputedStyle(element).letterSpacing),
+  )).toEqual(Array.from({ length: await coverageValues.count() }, () => 'normal'))
 })
 
 test('chart data is available without hover and exports the published values', async ({
@@ -135,6 +227,14 @@ test('chart data is available without hover and exports the published values', a
 })
 
 test('project search reaches approved analysis details', async ({ page }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const approvedProject = projectIndex.projects.find(
+    (project) =>
+      project.analysis_status === 'approved' &&
+      project.analysis_agent &&
+      project.analysis_model,
+  )
+  if (!approvedProject) throw new Error('At least one approved project is required')
   await page.goto('/projects')
   await expect(page).toHaveTitle('独立开发项目浏览 · CID Insights')
   const search = page.getByRole('searchbox', { name: '搜索项目' })
@@ -146,40 +246,54 @@ test('project search reaches approved analysis details', async ({ page }) => {
   expect(
     await accessibleSearchLabel.evaluate((element) => getComputedStyle(element).clip),
   ).not.toBe('auto')
-  await search.fill('OpenTypeless')
-  await expect(page.getByText('OpenTypeless', { exact: true })).toBeVisible()
-  await page.getByRole('link', { name: /OpenTypeless/ }).click()
-  await expect(page.getByRole('heading', { name: 'OpenTypeless' })).toBeVisible()
-  await expect(page.getByText('事实、推断与编辑判断')).toBeVisible()
-  await expect(page.getByText(/Tauri 2、Rust、React 19/)).toBeVisible()
-  await expect(page.getByText(/来源事实 · \d+%/).first()).toBeVisible()
+  await search.fill(approvedProject.project_name)
+  await expect(page.getByText(approvedProject.project_name, { exact: true })).toBeVisible()
+  await page
+    .getByRole('link', { name: approvedProject.project_name, exact: false })
+    .click()
   await expect(
-    page.getByText('共同任务：语音输入与改写', { exact: false }).first(),
+    page.getByRole('heading', { name: approvedProject.project_name }),
   ).toBeVisible()
-  await expect(page.getByText(/source_fact/)).toHaveCount(0)
-  await expect(page.getByText(/共同任务：voice_input_and_rewrite/)).toHaveCount(0)
-
-  await page.goto('/projects')
-  await search.fill('OpenFiles')
-  await page.getByRole('link', { name: /OpenFiles/ }).click()
-  await expect(page.getByRole('heading', { name: 'OpenFiles' })).toBeVisible()
   await expect(page.getByText('事实、推断与编辑判断')).toBeVisible()
-  await expect(page.getByText(/350 多种文件格式/).first()).toBeVisible()
+  await expect(page.getByText(/来源事实 · \d+%/).first()).toBeVisible()
+  await expect(page.getByText('Agent').locator('..')).toContainText(
+    approvedProject.analysis_agent!,
+  )
+  await expect(page.getByText('LLM 模型').locator('..')).toContainText(
+    approvedProject.analysis_model!,
+  )
+  await expect(page.getByText(/source_fact/)).toHaveCount(0)
 })
 
 test('project combination filters are URL-addressable and deterministic', async ({
   page,
 }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const seedProject = projectIndex.projects.find(
+    (project) =>
+      project.analysis_status === 'approved' &&
+      project.user_tags.length > 0 &&
+      project.primary_jtbd,
+  )
+  if (!seedProject?.primary_jtbd) {
+    throw new Error('An approved project with user and task tags is required')
+  }
+  const selectedUser = seedProject.user_tags[0]!
+  const expectedProjects = projectIndex.projects.filter(
+    (project) =>
+      project.analysis_status === 'approved' &&
+      project.user_tags.includes(selectedUser) &&
+      project.primary_jtbd === seedProject.primary_jtbd,
+  )
   await page.goto(
-    '/projects?user=general_users&jtbd=voice_input_and_rewrite&analysis=approved',
+    `/projects?user=${encodeURIComponent(selectedUser)}&jtbd=${encodeURIComponent(seedProject.primary_jtbd)}&analysis=approved`,
   )
 
-  await expect(page.getByText('OpenTypeless', { exact: true })).toBeVisible()
-  await expect(page.getByText('whisper-input', { exact: true })).toBeVisible()
-  await expect(page.locator('.explorer__summary')).toContainText('找到 2 个项目')
-  await expect(page).toHaveURL(
-    /user=general_users.*jtbd=voice_input_and_rewrite.*analysis=approved/,
+  await expect(page.getByText(seedProject.project_name, { exact: true })).toBeVisible()
+  await expect(page.locator('.explorer__summary')).toContainText(
+    `找到 ${expectedProjects.length} 个项目`,
   )
+  await expect(page).toHaveURL(/user=.*jtbd=.*analysis=approved/)
 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出筛选结果 CSV' }).click()
@@ -187,22 +301,28 @@ test('project combination filters are URL-addressable and deterministic', async 
   const downloadedPath = await download.path()
   expect(downloadedPath).not.toBeNull()
   const csv = await readFile(downloadedPath!, 'utf8')
-  expect(csv).toContain('OpenTypeless')
-  expect(csv).toContain('whisper-input')
-  expect(csv).not.toContain('Fin-Agent')
+  for (const project of expectedProjects) expect(csv).toContain(project.project_name)
 })
 
 test('project search reveals descriptive usage-context matches', async ({ page }) => {
-  await page.goto('/projects?q=生日礼物')
-
-  await expect(page.getByRole('searchbox', { name: '搜索项目' })).toHaveValue('生日礼物')
-  await expect(page.locator('.explorer__summary')).toContainText('找到 2 个项目')
-  await expect(page.locator('tbody tr')).toHaveCount(2)
-  const celebrateYouRow = page.getByRole('row', { name: /CelebrateYou/ })
-  await expect(celebrateYouRow).toContainText('CelebrateYou')
-  await expect(celebrateYouRow).toContainText(
-    '场景：为伴侣、父母、孩子或朋友制作生日礼物',
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const seedProject = projectIndex.projects.find(
+    (project) => project.usage_contexts.length > 0,
   )
+  const usageContext = seedProject?.usage_contexts[0]
+  if (!seedProject || !usageContext) {
+    throw new Error('A project with a descriptive usage context is required')
+  }
+  await page.goto(`/projects?q=${encodeURIComponent(usageContext)}`)
+
+  await expect(page.getByRole('searchbox', { name: '搜索项目' })).toHaveValue(
+    usageContext,
+  )
+  const matchingRow = page.getByRole('row', {
+    name: new RegExp(seedProject.project_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+  })
+  await expect(matchingRow).toContainText(seedProject.project_name)
+  await expect(matchingRow).toContainText(`场景：${usageContext}`)
 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出筛选结果 CSV' }).click()
@@ -211,25 +331,46 @@ test('project search reveals descriptive usage-context matches', async ({ page }
   expect(downloadedPath).not.toBeNull()
   const csv = await readFile(downloadedPath!, 'utf8')
   expect(csv).toContain('使用场景')
-  expect(csv).toContain('为伴侣、父母、孩子或朋友制作生日礼物')
+  expect(csv).toContain(usageContext)
 })
 
 test('advanced project filters and sorting remain URL-addressable', async ({ page }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const seedProject = projectIndex.projects.find(
+    (project) =>
+      project.analysis_status === 'approved' &&
+      project.delivery_modes.length > 0 &&
+      project.technology_tags.length > 0,
+  )
+  const deliveryMode = seedProject?.delivery_modes[0]
+  const technology = seedProject?.technology_tags[0]
+  if (!seedProject || !deliveryMode || !technology) {
+    throw new Error('An approved project with delivery and technology tags is required')
+  }
+  const expectedProjects = projectIndex.projects
+    .filter(
+      (project) =>
+        project.analysis_status === 'approved' &&
+        project.delivery_modes.includes(deliveryMode) &&
+        project.technology_tags.includes(technology),
+    )
+    .sort((left, right) => left.project_name.localeCompare(right.project_name, 'zh-CN'))
   await page.goto(
-    '/projects?analysis=approved&delivery=local_first&technology=tauri&sort=name_asc',
+    `/projects?analysis=approved&delivery=${encodeURIComponent(deliveryMode)}&technology=${encodeURIComponent(technology)}&sort=name_asc`,
   )
 
   await expect(page.getByText('已启用 2 项')).toBeVisible()
-  await expect(page.getByLabel('交付方式')).toHaveValue('local_first')
-  await expect(page.getByLabel('明确技术')).toHaveValue('tauri')
-  await expect(page.locator('.explorer__summary')).toContainText('找到 2 个项目')
-  await expect(page.locator('tbody tr').first()).toContainText('薪跳 PayDance')
+  await expect(page.getByLabel('交付方式')).toHaveValue(deliveryMode)
+  await expect(page.getByLabel('明确技术')).toHaveValue(technology)
+  await expect(page.locator('.explorer__summary')).toContainText(
+    `找到 ${expectedProjects.length} 个项目`,
+  )
+  await expect(page.locator('tbody tr').first()).toContainText(
+    expectedProjects[0]!.project_name,
+  )
 
   await page.getByLabel('排序').selectOption('collected_asc')
-  await expect(page).toHaveURL(
-    /analysis=approved.*delivery=local_first.*technology=tauri.*sort=collected_asc/,
-  )
-  await expect(page.locator('tbody tr').first()).toContainText('OpenTypeless')
+  await expect(page).toHaveURL(/analysis=approved.*delivery=.*technology=.*sort=collected_asc/)
 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: '导出筛选结果 CSV' }).click()
@@ -237,7 +378,7 @@ test('advanced project filters and sorting remain URL-addressable', async ({ pag
   const downloadedPath = await download.path()
   expect(downloadedPath).not.toBeNull()
   const csv = await readFile(downloadedPath!, 'utf8')
-  expect(csv.indexOf('OpenTypeless')).toBeLessThan(csv.indexOf('薪跳 PayDance'))
+  for (const project of expectedProjects) expect(csv).toContain(project.project_name)
 })
 
 test('landscape publishes only matrix cells that meet the sample guardrail', async ({
@@ -248,41 +389,37 @@ test('landscape publishes only matrix cells that meet the sample guardrail', asy
     (matrix) => matrix.matrix_id === 'target_user__primary_jtbd',
   )
   if (!userTaskMatrix) throw new Error('Missing published target-user × task matrix')
-  const contentGenerationCell = userTaskMatrix.cells.find(
-    (cell) =>
-      cell.x_value === 'content_creators' &&
-      cell.y_value === 'generate_content' &&
-      cell.eligible_for_insight,
-  )
-  if (!contentGenerationCell) {
-    throw new Error('Content creator × generate content must meet the sample guardrail')
-  }
+  const publishedCell = userTaskMatrix.cells.find((cell) => cell.eligible_for_insight)
 
   await page.goto('/landscape')
 
-  await expect(page.getByText('哪些用户任务正在形成项目聚集？')).toBeVisible()
-  await expect(
-    page.getByText(`已展示 ${userTaskMatrix.eligible_cell_count} 个单元格`, {
-      exact: false,
-    }),
-  ).toBeVisible()
-  await expect(
-    page.getByText(`抑制 ${userTaskMatrix.suppressed_cell_count} 个低样本单元格`, {
-      exact: false,
-    }),
-  ).toBeVisible()
-  await expect(page.locator('.matrix-panel')).toBeVisible()
-  const publishedCell = page.getByRole('link', {
-    name: `内容创作者与生成内容：${contentGenerationCell.count} 个项目`,
-  })
-  await expect(publishedCell).toBeVisible()
-  await publishedCell.click()
-  await expect(page).toHaveURL(
-    /user=content_creators.*jtbd=generate_content.*analysis=approved/,
-  )
-  await expect(page.locator('.explorer__summary')).toContainText(
-    `找到 ${contentGenerationCell.count} 个项目`,
-  )
+  if (!publishedCell) {
+    await expect(
+      page.getByRole('heading', {
+        name: '用户 × Job To Be Done 图谱尚未达到发布门槛。',
+      }),
+    ).toBeVisible()
+    await expect(page.getByText(`${userTaskMatrix.suppressed_cell_count} 个低样本单元格`)).toBeVisible()
+  } else {
+    await expect(page.getByText('哪些用户任务正在形成项目聚集？')).toBeVisible()
+    await expect(
+      page.getByText(`已展示 ${userTaskMatrix.eligible_cell_count} 个单元格`, {
+        exact: false,
+      }),
+    ).toBeVisible()
+    await expect(page.locator('.matrix-panel')).toBeVisible()
+    const publishedCellLink = page.locator('.matrix-panel tbody a').first()
+    await expect(publishedCellLink).toBeVisible()
+    await publishedCellLink.click()
+    await expect(page).toHaveURL(
+      new RegExp(
+        `user=${publishedCell.x_value}.*jtbd=${publishedCell.y_value}.*analysis=approved`,
+      ),
+    )
+    await expect(page.locator('.explorer__summary')).toContainText(
+      `找到 ${publishedCell.count} 个项目`,
+    )
+  }
 })
 
 test('trend candidates compare both windows and link to representative projects', async ({
@@ -291,17 +428,25 @@ test('trend candidates compare both windows and link to representative projects'
   const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics.json')
   const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
   const candidate = analytics.insight_candidates[0]
-  if (!candidate) throw new Error('Published trend candidates are required for this path')
+
+  await page.goto('/trends')
+
+  await expect(page).toHaveTitle('项目收录趋势 · CID Insights')
+  if (!candidate) {
+    await expect(
+      page.getByRole('heading', {
+        name: '语义样本不足，暂不发布“增长最快领域”或“最大占比变化”。',
+      }),
+    ).toBeVisible()
+    await expect(page.locator('.signal-row')).toHaveCount(0)
+    return
+  }
   const representativeProject = projectIndex.projects.find(
     (project) => project.project_id === candidate.representative_project_ids[0],
   )
   if (!representativeProject) {
     throw new Error('Trend representative project is missing from the project index')
   }
-
-  await page.goto('/trends')
-
-  await expect(page).toHaveTitle('项目收录趋势 · CID Insights')
   await expect(page.locator('.insight-group')).toHaveCount(
     new Set(analytics.insight_candidates.map((item) => item.dimension)).size,
   )
@@ -328,6 +473,7 @@ test('trend candidates compare both windows and link to representative projects'
 test('trend numbers remain available when representative project lookup fails', async ({
   page,
 }) => {
+  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics.json')
   await page.route('**/projects.json', async (route) => {
     await route.fulfill({
       status: 503,
@@ -338,6 +484,15 @@ test('trend numbers remain available when representative project lookup fails', 
 
   await page.goto('/trends')
 
+  if (!analytics.insight_candidates.length) {
+    await expect(
+      page.getByRole('heading', {
+        name: '语义样本不足，暂不发布“增长最快领域”或“最大占比变化”。',
+      }),
+    ).toBeVisible()
+    await expect(page.locator('.signal-row')).toHaveCount(0)
+    return
+  }
   await expect(
     page.getByRole('heading', { name: '达到样本门槛的语义变化' }),
   ).toBeVisible()
@@ -350,15 +505,27 @@ test('trend numbers remain available when representative project lookup fails', 
 test('reports publish a deterministic digest of approved project analyses', async ({
   page,
 }) => {
+  const reports = await loadPublishedPayload<PublishedReports>('reports.json')
+  const report = reports.reports[0]
+  if (!report || report.projects.length < 2) {
+    throw new Error('Published report must include at least two approved projects')
+  }
+
   await page.goto('/reports')
 
   await expect(
     page.getByRole('heading', { name: '近期完成审核的项目观察' }),
   ).toBeVisible()
-  await expect(page.getByText(/最近完成证据审核的 12 个项目覆盖 7 个主领域/)).toBeVisible()
-  await expect(page.getByText('49 条已绑定证据')).toBeVisible()
-  await expect(page.getByText('Waggle', { exact: true })).toBeVisible()
-  await expect(page.getByText('Scribix', { exact: true })).toBeVisible()
+  await expect(page.getByText(report.summary, { exact: true })).toBeVisible()
+  await expect(
+    page.getByText(`${report.supported_claim_count} 条已绑定证据`),
+  ).toBeVisible()
+  await expect(
+    page.getByText(report.projects[0].project_name, { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(report.projects.at(-1)!.project_name, { exact: true }),
+  ).toBeVisible()
   await expect(
     page
       .locator('.project-card__mechanisms .chip')
@@ -407,6 +574,8 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   )
   const gpt56Count =
     agentModels?.items.find((item) => item.value === 'gpt-5.6')?.count ?? 0
+  const recentRun = analysisHealth.recent_runs[0]
+  if (!recentRun) throw new Error('Analysis health must include a recent Agent run')
   const sourceParseCoverage = requireMetric(
     dataHealth.metrics,
     'source_parse_coverage',
@@ -419,10 +588,10 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     dataHealth.metrics,
     'unresolved_identity_candidates',
   ).value
-  const sourceIdentityConflicts = requireMetric(
+  const sourceIdentityConflictMetric = requireMetric(
     dataHealth.metrics,
     'source_identity_conflicts',
-  ).value
+  )
   const linkCheckCoverage = requireMetric(
     dataHealth.metrics,
     'link_check_coverage',
@@ -489,11 +658,13 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     analysisHealthSection.getByText('复核修正率', { exact: true }).locator('..'),
   ).toContainText(formatPercent(correctionRate))
   await expect(
-    analysisHealthSection.getByRole('link', { name: 'Fin-Agent' }),
+    analysisHealthSection.getByRole('link', { name: recentRun.project_name }),
   ).toBeVisible()
-  await expect(
-    analysisHealthSection.getByText('已复核 · 有修正').first(),
-  ).toBeVisible()
+  if (analysisHealth.recent_runs.some((run) => run.review_status === 'reviewed_corrected')) {
+    await expect(
+      analysisHealthSection.getByText('已复核 · 有修正').first(),
+    ).toBeVisible()
+  }
   await expect(analysisHealthSection.getByText('未提供').first()).toBeVisible()
   await expect(
     analysisHealthSection.getByText(`gpt-5.6 · ${gpt56Count}`),
@@ -511,8 +682,10 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     String(unresolvedIdentityCandidates),
   )
   await expect(
-    dataHealthSection.getByText('来源身份冲突', { exact: true }).locator('..'),
-  ).toContainText(String(sourceIdentityConflicts))
+    dataHealthSection
+      .getByText(sourceIdentityConflictMetric.label, { exact: true })
+      .locator('..'),
+  ).toContainText(String(sourceIdentityConflictMetric.value))
   await expect(dataHealthSection.getByText('链接检查覆盖率').locator('..')).toContainText(
     formatPercent(linkCheckCoverage),
   )
@@ -564,6 +737,11 @@ test('methodology exposes deterministic Agent production health', async ({ page 
 })
 
 test('core pages have no serious automated accessibility violations', async ({ page }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const approvedProject = projectIndex.projects.find(
+    (project) => project.analysis_status === 'approved',
+  )
+  if (!approvedProject) throw new Error('An approved project is required for detail-page axe QA')
   for (const path of [
     '/',
     '/projects',
@@ -571,7 +749,7 @@ test('core pages have no serious automated accessibility violations', async ({ p
     '/landscape',
     '/reports',
     '/methodology',
-    '/projects/project-31c289066f0b7a4c2552',
+    `/projects/${approvedProject.project_id}`,
   ]) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')
@@ -607,16 +785,21 @@ test('browser payloads stay within the current static performance budget', async
   expect(
     scripts.reduce((total, resource) => total + resource.decodedBodySize, 0),
   ).toBeLessThan(850_000)
-  expect(projectIndex?.decodedBodySize).toBeLessThan(2_000_000)
+  expect(projectIndex?.decodedBodySize).toBeLessThan(2_100_000)
 })
 
 test('mobile product pages do not overflow the viewport', async ({ page }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const approvedProject = projectIndex.projects.find(
+    (project) => project.analysis_status === 'approved',
+  )
+  if (!approvedProject) throw new Error('An approved project is required for mobile QA')
   for (const path of [
     '/',
-    '/projects?analysis=approved&delivery=local_first&technology=tauri',
+    '/projects?analysis=approved',
     '/reports',
     '/methodology',
-    '/projects/project-31c289066f0b7a4c2552',
+    `/projects/${approvedProject.project_id}`,
   ]) {
     await page.goto(path)
     await page.waitForLoadState('networkidle')

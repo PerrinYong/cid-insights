@@ -13,6 +13,7 @@ from cid_insights.contracts.source import (
     ProjectChange,
     SourceRecord,
 )
+from cid_insights.source_records import representative_source_records
 
 ANALYSIS_REASON_PRIORITY = {
     ChangeKind.PRIMARY_URL_CHANGED: 0,
@@ -95,19 +96,19 @@ def create_analysis_jobs(
     change_set: ChangeSet,
     parsed_snapshot: ParsedSourceSnapshot,
 ) -> list[AnalysisJob]:
-    records_by_id = {record.source_record_id: record for record in parsed_snapshot.records}
+    records_by_project = representative_source_records(parsed_snapshot)
     triggering_changes_by_project: dict[str, list[ProjectChange]] = {}
     for change in change_set.changes:
         if change.kind in ANALYSIS_REASON_PRIORITY and change.current_source_record_id:
             triggering_changes_by_project.setdefault(change.project_id, []).append(change)
 
     jobs: list[AnalysisJob] = []
-    for _project_id, changes in sorted(triggering_changes_by_project.items()):
+    for project_id, changes in sorted(triggering_changes_by_project.items()):
         selected_change = min(
             changes,
             key=lambda change: ANALYSIS_REASON_PRIORITY[change.kind],
         )
-        record = records_by_id[selected_change.current_source_record_id]
+        record = records_by_project[project_id]
         jobs.append(
             create_analysis_job_for_record(
                 run_id=run_id,

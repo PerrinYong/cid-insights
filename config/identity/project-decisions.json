@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "policy_version": "2026.1",
+  "policy_version": "2026.2",
   "decisions": [
     {
       "decision_id": "identity-decision-becc4c6fbaec8ba5ac00",
@@ -17,7 +17,7 @@
         "https://beforeafterphotomaker.com/",
         "https://beforeafterphotomaker.site/"
       ],
-      "decided_at": "2026-07-29T12:00:00Z",
+      "decided_at": "2026-07-28T21:45:00Z",
       "decided_by": "codex-audit-2026-07-29"
     },
     {
@@ -35,7 +35,7 @@
         "https://cloakyapp.com/",
         "https://apps.apple.com/app/id6761397324"
       ],
-      "decided_at": "2026-07-29T12:00:00Z",
+      "decided_at": "2026-07-28T21:45:00Z",
       "decided_by": "codex-audit-2026-07-29"
     },
     {
@@ -53,7 +53,7 @@
         "https://babyfilter.art/",
         "https://babyfilter.ai/"
       ],
-      "decided_at": "2026-07-29T12:00:00Z",
+      "decided_at": "2026-07-28T21:45:00Z",
       "decided_by": "codex-audit-2026-07-29"
     },
     {
@@ -70,7 +70,7 @@
         "https://luna-headshot.sodair.top/",
         "https://github.com/loxi-opensource/luna-swapping"
       ],
-      "decided_at": "2026-07-29T12:00:00Z",
+      "decided_at": "2026-07-28T21:45:00Z",
       "decided_by": "codex-audit-2026-07-29"
     },
     {
@@ -87,7 +87,571 @@
         "https://github.com/pjq/rpi",
         "https://github.com/pjq/rpi#weather-station-demo"
       ],
-      "decided_at": "2026-07-29T12:00:00Z",
+      "decided_at": "2026-07-28T21:45:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    }
+  ],
+  "source_record_decisions": [
+    {
+      "decision_id": "source-identity-decision-ec71dc3cdc2200444ecc",
+      "disposition": "keep_separate",
+      "status": "active",
+      "canonical_project_url": "https://xujingyichang.top/",
+      "assignments": [
+        {
+          "source_record_id": "record-eb1d3f921718be5a0f60",
+          "project_id": "project-15f09c503e9c39bdd955"
+        },
+        {
+          "source_record_id": "record-cfac39ba70ad808d6a43",
+          "project_id": "project-4e25341f1de5351b4965"
+        }
+      ],
+      "reason": "同一开发者先后在同一根域名收录二维码生成器与 AI 简历分析工具；产品任务、名称和描述均不同，域名复用不能把两个产品合并。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L2313",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3505"
+      ],
+      "decided_at": "2026-07-29T07:45:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-4e7bce5ff5221d76d503",
+      "disposition": "keep_separate",
+      "status": "active",
+      "canonical_project_url": "https://svgviewer.app/svg-converter",
+      "assignments": [
+        {
+          "source_record_id": "record-ad8f2a0249696b42c6d9",
+          "project_id": "project-85e6f13f17c988ada069"
+        },
+        {
+          "source_record_id": "record-a8258638c01c14c6a800",
+          "project_id": "project-ec09de1e7d639a16a560"
+        }
+      ],
+      "reason": "同一 URL 在上游同日对应 AI 图片替代文本生成器和 SVG 转换器两个不同产品及开发者；在来源链接纠正前必须保持两个身份，避免描述和 Insight 互相污染。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3775",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3785"
+      ],
+      "decided_at": "2026-07-29T07:45:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-55192c0f1b5fb842b65a",
+      "disposition": "keep_separate",
+      "status": "active",
+      "canonical_project_url": "https://viewpre.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-a1402feba25c0d99d560",
+          "project_id": "project-90c56dfad472a85574bb"
+        },
+        {
+          "source_record_id": "record-13c78f5972c71fc555ac",
+          "project_id": "project-f881adc523e35ce146e7"
+        }
+      ],
+      "reason": "该域名在 2018 年收录为 Kindle 书摘管理工具，2025 年由另一开发者收录为景观指数预测产品；这是域名易主或改用，不是同一产品更新。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/pages/README-2018-2020.md#L1095",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3902"
+      ],
+      "decided_at": "2026-07-29T07:45:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-b5669f48c4afed2d4d82",
+      "disposition": "keep_separate",
+      "status": "active",
+      "canonical_project_url": "https://github.com/vioao",
+      "assignments": [
+        {
+          "source_record_id": "record-9dd441ccfb685a7c1b52",
+          "project_id": "project-1316ee4f8267447c3bac"
+        },
+        {
+          "source_record_id": "record-3141a2c58da91eecf0de",
+          "project_id": "project-b9464f73e6e565fdcf27"
+        }
+      ],
+      "reason": "临时邮箱小助手与智能水印工具箱是同一开发者的两个不同小程序；二者误用同一个 GitHub 个人主页作为项目入口，不能据此合并产品身份。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L5849-L5850",
+        "https://github.com/vioao"
+      ],
+      "decided_at": "2026-07-29T07:45:00Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-ddfcc127f719af0c48db",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://91huajian.cn/",
+      "assignments": [
+        {
+          "source_record_id": "record-03689409a5d1f0ad4845",
+          "project_id": "project-4f5c6585085cd1e2baca"
+        },
+        {
+          "source_record_id": "record-5dab3d9b269c6f0cd297",
+          "project_id": "project-4f5c6585085cd1e2baca"
+        }
+      ],
+      "reason": "两条记录指向同一简历设计产品，核心编辑、模板及 PDF/JSON 导出能力一致；名称和开发者展示差异属于重复收录。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L4536",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L4875"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-15b13d5144ad12ecabe1",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://aiclonevoicefree.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-4a19c12e6026f285a9e6",
+          "project_id": "project-b71aec75e72ee0a9f514"
+        },
+        {
+          "source_record_id": "record-e50c5eb2bc5ba4430740",
+          "project_id": "project-b71aec75e72ee0a9f514"
+        }
+      ],
+      "reason": "两条记录均描述该站点以约 5 秒音频完成免登录声音克隆，是同一产品的不同英文名称和投稿归属。",
+      "evidence_urls": [
+        "https://aiclonevoicefree.com/",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3659",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3826"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-4560cb5ff63e0f57d842",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://aiteach.tools/",
+      "assignments": [
+        {
+          "source_record_id": "record-cca3eb9cee42a5bc31a3",
+          "project_id": "project-ff68dc8c12fd7e542a2b"
+        },
+        {
+          "source_record_id": "record-237ce3ecca5ea64a507a",
+          "project_id": "project-ff68dc8c12fd7e542a2b"
+        }
+      ],
+      "reason": "同一开发者在同一入口重复收录教育类 AI 工具目录，中英文名称和描述语义一致。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3635",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3801"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-c8eb0bf638d126009593",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://apps.apple.com/cn/app/id6448924181",
+      "assignments": [
+        {
+          "source_record_id": "record-658dbe2c6828a21e632f",
+          "project_id": "project-244537381b341ee1798d"
+        },
+        {
+          "source_record_id": "record-7ec116100afc54670d13",
+          "project_id": "project-244537381b341ee1798d"
+        }
+      ],
+      "reason": "两条记录使用同一 App Store 数字 ID；商店版本历史明确记录 2025-07-15 的 App 改名，旧评论仍称其为“极简换算”，因此是同一应用的更名与扩展。",
+      "evidence_urls": [
+        "https://apps.apple.com/cn/app/id6448924181",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3190",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L5432"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-d262d91e8e706c1163d0",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://asmrvideo.ai/",
+      "assignments": [
+        {
+          "source_record_id": "record-6f19af8da4024b827b46",
+          "project_id": "project-771d1b115f58c9b5e99f"
+        },
+        {
+          "source_record_id": "record-f5f30fcd4761a925baf5",
+          "project_id": "project-771d1b115f58c9b5e99f"
+        }
+      ],
+      "reason": "两条记录均把同一站点描述为使用 Veo 3 生成 ASMR 视频；名称差异是域名名与中文功能名的差异。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L2949",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3424"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-c9efd01bfded18a60a2a",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://github.com/bistutu/fluentread",
+      "assignments": [
+        {
+          "source_record_id": "record-249dfefd65134290359d",
+          "project_id": "project-21adc4bdedf87d6eca9f"
+        },
+        {
+          "source_record_id": "record-660365dbde3b0a3d4283",
+          "project_id": "project-21adc4bdedf87d6eca9f"
+        }
+      ],
+      "reason": "同一开发者、同一仓库和同一浏览器 AI 翻译机制，仅项目名称由简称扩展为功能说明。",
+      "evidence_urls": [
+        "https://github.com/bistutu/fluentread",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L5235",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L5293"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-2d823274e3a92983f07f",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://github.com/ethanyoq/agent-xiaohongshu-workbench",
+      "assignments": [
+        {
+          "source_record_id": "record-fb80220ad1613133c3c1",
+          "project_id": "project-4ed91ce77a11a51b7e39"
+        },
+        {
+          "source_record_id": "record-487b603b003fa2269d78",
+          "project_id": "project-4ed91ce77a11a51b7e39"
+        }
+      ],
+      "reason": "同一开发者和仓库分别在程序员版与普通版收录同一个小红书内容工作台；两个描述属于详细版与摘要版。",
+      "evidence_urls": [
+        "https://github.com/ethanyoq/agent-xiaohongshu-workbench",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L108",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/pages/README-Programmer-Edition.md#L165"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-45d52af9478f2cb59d56",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://headset.xin/mypassword",
+      "assignments": [
+        {
+          "source_record_id": "record-7728591af172c65d67ba",
+          "project_id": "project-0443c632aabbca6db97b"
+        },
+        {
+          "source_record_id": "record-16602e4c14c37c0a021f",
+          "project_id": "project-0443c632aabbca6db97b"
+        }
+      ],
+      "reason": "同一开发者在相邻来源行以英文名和中文功能名重复收录同一密码生成与管理工具，演示账号也完全相同。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/pages/README-2018-2020.md#L303-L304"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-72d8c134b59ca7d61e26",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://imagepromptify.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-b4a6091127b64b1310ae",
+          "project_id": "project-2972fb89be8988d01a5b"
+        },
+        {
+          "source_record_id": "record-4bc9724160907d224032",
+          "project_id": "project-2972fb89be8988d01a5b"
+        }
+      ],
+      "reason": "同日两条记录都描述同一图片转文字提示工具，项目名称只有大小写与域名形式差异。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L1316",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L1328"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-24d03f6682a021337e65",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://intent-leads.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-e6de581dc55d066749c0",
+          "project_id": "project-f77e0475237be5c62431"
+        },
+        {
+          "source_record_id": "record-5d4b445128f4a573c28f",
+          "project_id": "project-f77e0475237be5c62431"
+        }
+      ],
+      "reason": "当前官网以 DevIntro 2.0 品牌继续提供基于行为与意向信号寻找高意向用户的同一线索产品；旧记录的 Intent-Leads 是此前品牌和更宽泛定位。",
+      "evidence_urls": [
+        "https://www.intent-leads.com/",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L1504",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L2211"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-aa13cbc884479f1107ee",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://kestrel-task.cn/",
+      "assignments": [
+        {
+          "source_record_id": "record-adb1a495d8dbbb93fba4",
+          "project_id": "project-9265fc9689a20043f390"
+        },
+        {
+          "source_record_id": "record-87069d3848d306e9633b",
+          "project_id": "project-9265fc9689a20043f390"
+        }
+      ],
+      "reason": "项目名称和待办效率管理用途完全一致，后续记录只是补充 Windows 与 Tauri 实现信息；开发者展示名变化不构成新产品。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L4557",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L4813"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-c962e9d249154f8d9c9c",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://mkdirs.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-25f3a816b48f3f0fe022",
+          "project_id": "project-4d76b3812317c48d5f15"
+        },
+        {
+          "source_record_id": "record-d415e274cd842d9c58c1",
+          "project_id": "project-4d76b3812317c48d5f15"
+        }
+      ],
+      "reason": "同一开发者重复描述同一导航站模板，注册、支付、邮件、博客和导航能力列表一致，Mkdirs 是产品名。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L4152",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L4223"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-9390d2d3d2617f4633a7",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://mksaas.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-af3140b152319adf2df1",
+          "project_id": "project-5f3690b16d4095893304"
+        },
+        {
+          "source_record_id": "record-98794e1bc97d84a0fc2d",
+          "project_id": "project-5f3690b16d4095893304"
+        }
+      ],
+      "reason": "普通版和程序员版均由同一开发者收录同一个 AI SaaS 模板；后者只补充 Next.js 技术定位。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3613",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/pages/README-Programmer-Edition.md#L162"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-3b74127acdf8d8e22af3",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://photog.art/",
+      "assignments": [
+        {
+          "source_record_id": "record-5a93ca7af604d04f1ee7",
+          "project_id": "project-1ee8e49241301f32af6f"
+        },
+        {
+          "source_record_id": "record-c33d82bfeeb99109b547",
+          "project_id": "project-1ee8e49241301f32af6f"
+        }
+      ],
+      "reason": "同一开发者以 PhotoG 和 PhotoG V2 记录产品演进；V2 从电商摄影扩展为营销内容生成，但名称、入口与版本关系明确连续。",
+      "evidence_urls": [
+        "https://photog.art/",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3830",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L4069"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-943debfb2441db0c4169",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://ruanzhu.pro/",
+      "assignments": [
+        {
+          "source_record_id": "record-bf234734b24133804ae3",
+          "project_id": "project-e707eb69b2b66f6679f6"
+        },
+        {
+          "source_record_id": "record-b73edea152e0ebba5470",
+          "project_id": "project-e707eb69b2b66f6679f6"
+        }
+      ],
+      "reason": "同一开发者、同一入口和同一 AI 软著申请文档生成任务；软著 Pro 是后续产品命名。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L2154",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3038"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-e5f850d7757f5da29eaf",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://runwayaleph.net/",
+      "assignments": [
+        {
+          "source_record_id": "record-cd05e1110934b3f0bc70",
+          "project_id": "project-27820dae0777baf7e659"
+        },
+        {
+          "source_record_id": "record-14d34240f9a5ed845700",
+          "project_id": "project-27820dae0777baf7e659"
+        }
+      ],
+      "reason": "两条记录名称完全相同，均描述用文本提示增删对象、生成视角、迁移风格和调整光线的同一 AI 视频编辑产品。",
+      "evidence_urls": [
+        "https://runwayaleph.net/",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L2959",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3171"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-f72aa666ead5345563f2",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://samtts.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-f55d1ebae68d091dfd44",
+          "project_id": "project-3a47668a2150b7c25e55"
+        },
+        {
+          "source_record_id": "record-d92723ed08c5275c27e7",
+          "project_id": "project-3a47668a2150b7c25e55"
+        }
+      ],
+      "reason": "两条记录都描述浏览器内复刻 Microsoft SAM 经典机器人语音的同一 TTS 产品，名称只是完整写法与简称。",
+      "evidence_urls": [
+        "https://samtts.com/",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L2698",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L3655"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-066e0e7c3e081c137394",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://seedance2.so/",
+      "assignments": [
+        {
+          "source_record_id": "record-2a416143d1c896b0c93c",
+          "project_id": "project-73438206a91114e30480"
+        },
+        {
+          "source_record_id": "record-780b2cfd084bb86b2d60",
+          "project_id": "project-73438206a91114e30480"
+        }
+      ],
+      "reason": "两条记录及当前官网均描述同一 Seedance 2.0 视频生成工作区；后续记录只是补充 1080p、同步音频、编辑和图像能力。",
+      "evidence_urls": [
+        "https://seedance2.so/",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L1786",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L1901"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-95025499b54c4eec0707",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://tradersignal.org/",
+      "assignments": [
+        {
+          "source_record_id": "record-76870113b8106a7a180d",
+          "project_id": "project-0e91854bfc2dffe144a1"
+        },
+        {
+          "source_record_id": "record-85edde61af47f05658fb",
+          "project_id": "project-0e91854bfc2dffe144a1"
+        }
+      ],
+      "reason": "同一开发者重复收录 TradeSignal，后续记录补充桌面端、复盘看板、筛选、交易计划和组合管理等详细能力。",
+      "evidence_urls": [
+        "https://tradersignal.org/",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L1701",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L2121"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
+      "decided_by": "codex-audit-2026-07-29"
+    },
+    {
+      "decision_id": "source-identity-decision-e2edb5b7bddd61be71bd",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://yft.design/",
+      "assignments": [
+        {
+          "source_record_id": "record-66f5a3f729c08bff1efb",
+          "project_id": "project-f78377558773e5ed2ffe"
+        },
+        {
+          "source_record_id": "record-539a35e8a460f031cc33",
+          "project_id": "project-f78377558773e5ed2ffe"
+        }
+      ],
+      "reason": "同一开发者、同一官网与同一 dromara/yft-design 仓库，普通版和程序员版都描述基于 Canvas 的在线设计产品。",
+      "evidence_urls": [
+        "https://github.com/dromara/yft-design",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/README.md#L5179",
+        "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/pages/README-Programmer-Edition.md#L725"
+      ],
+      "decided_at": "2026-07-29T08:04:27Z",
       "decided_by": "codex-audit-2026-07-29"
     }
   ]

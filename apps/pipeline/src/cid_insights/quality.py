@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from pydantic import ValidationError
 
+from cid_insights.analysis_provenance import analysis_run_meets_provenance_policy
 from cid_insights.contracts.analysis import AnalysisBundle, AnalysisJob
 from cid_insights.contracts.files import (
     analysis_bundle_sha256,
@@ -189,6 +190,25 @@ def check_analysis_content_consistency(bundle: AnalysisBundle) -> list[QualityCh
             "At least one evidence access time falls outside the Agent run.",
         )
     )
+    checks.append(
+        _check(
+            "analysis_time_within_agent_run",
+            bundle.run.started_at <= bundle.analysis.analyzed_at <= bundle.run.completed_at,
+            "Structured analysis time falls within the Agent run.",
+            "Structured analysis time falls outside the Agent run.",
+        )
+    )
+    checks.append(
+        _check(
+            "agent_run_not_in_future",
+            bundle.run.completed_at <= datetime.now(timezone.utc) + timedelta(minutes=5),
+            "Agent run completion is not in the future.",
+            (
+                "Agent run completion is in the future; verify UTC conversion "
+                "instead of appending Z to local wall time."
+            ),
+        )
+    )
     checks.extend(_source_snapshot_content_checks(bundle))
     return checks
 
@@ -235,6 +255,21 @@ def review_analysis_bundle(
             and job.taxonomy_version == taxonomy.version,
             "Analysis, Prompt, and taxonomy versions match the job.",
             "Analysis, Prompt, or taxonomy version differs from the job.",
+        )
+    )
+    checks.append(
+        _check(
+            "analysis_model_meets_publication_policy",
+            analysis_run_meets_provenance_policy(bundle.run, policy.analysis_provenance),
+            (
+                f"Agent and model meet the publication policy "
+                f"({bundle.run.agent} / {bundle.run.model})."
+            ),
+            (
+                f"Agent or model is ineligible for publication "
+                f"({bundle.run.agent} / {bundle.run.model}); minimum model family is "
+                f"{policy.analysis_provenance.minimum_model_family}."
+            ),
         )
     )
     snapshots_required = job.evidence_snapshot_requirement == "required"

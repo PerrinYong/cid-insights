@@ -2,7 +2,8 @@
 
 > 状态：prepare、确定性审核、恢复、晋级、聚合与前端数据发布可运行；正式
 > Scheduled task 使用 `automation/prompts/daily-production-cycle.md`。本地任务
-> `cid-insights` 已启用，每天 01:00（Asia/Shanghai）执行。
+> `cid-insights` 已启用，每天 01:00（Asia/Shanghai）使用 `gpt-5.6-sol`、
+> `high` 推理强度执行，只通知失败运行。
 
 ## 1. 运行边界
 
@@ -26,6 +27,9 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 | 工作日白天 | review | 人工 | 只处理异常和重点案例 |
 
 实际定时配置见 `config/schedules/daily.json`。
+该文件保存期望运行契约，桌面应用保存真正触发器；调整时间、模型或 Prompt 时必须同步
+检查两处。每个 `agent-run.json` 必须写入执行宿主在该次运行中报告的实际模型，不能用
+配置值替代运行证明。
 
 ## 3. Codex / ChatGPT 定时任务
 
@@ -54,6 +58,7 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 # 本地 ChatGPT / Codex 按 Analysis Job 完成研究
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
+.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29 -Limit 5
 .\automation\scripts\daily-production.ps1 -Phase Verify
 .\automation\scripts\daily-production.ps1 -Phase Preview
 ```
@@ -68,6 +73,7 @@ $env:PYTHONPATH = "apps/pipeline/src"
 python -m cid_insights export-schemas
 python -m cid_insights bootstrap-baseline
 python -m cid_insights inspect-runs --active-only
+python -m cid_insights inspect-coverage
 python -m cid_insights scaffold-run --run-id 2026-07-29
 python -m cid_insights prepare-backfill `
   --run-id backfill-2026-07-29-01 `
@@ -85,6 +91,8 @@ python -m cid_insights resume-review `
   --note "<what was reviewed and changed>"
 python -m cid_insights publish-run `
   --run-directory data/runs/2026-07-29
+python -m cid_insights publish-approved `
+  --run-directory data/runs/backfill-2026-07-29
 python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
 
 cd apps/web
@@ -98,15 +106,25 @@ npm run test:e2e
 
 `scaffold-run` 只建立幂等目录和初始状态，不伪造来源变化或 Agent 结果。
 `inspect-runs` 是所有自动恢复之前的只读门禁。它从任务目录重新计算 pending、approved、
-review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并返回下一步
-动作和可执行命令。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数漂移都会
-显式进入问题列表；历史 backfill 与日常来源同步分开判断。
-`prepare-backfill` 只从当前基线中选择尚无正式分析且未被其他运行排队的项目；
-默认最近优先且限制为 5 条，避免历史回填挤占每日新增研究。
+review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并分别返回
+日常来源运行与维护运行。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数
+漂移都会显式进入问题列表；历史 backfill 与日常来源同步分开判断。
+新建日常运行后必须再次巡检，因为身份裁决失配等问题只能在固定本次来源 revision 后判定；
+Owner `Prepare` 脚本和 Scheduled task 都在任何 Agent 研究前执行这道运行后门禁。
+`inspect-coverage` 依据当前质量策略中的 Agent、最低模型版本和当前规范来源输入，计算
+合格正式分析、不合格资产、过期分析、活动队列和未排队项目。它同时读取
+`config/schedules/daily.json`，返回统一研究额度、尚待研究总数和按当前额度计算的理论最少
+完整循环数。该循环数假设每轮额度全部成功用于研究，未计入未来新增、复核、失败和停机，
+因此只用于容量规划，不是完成日期承诺。`prepare-backfill` 只从仍缺少合格且输入新鲜的
+正式 Insight、且未被活动运行排队的项目中选择；Scheduled task 的循环研究额度以日程配置
+为唯一来源，日常新增优先，剩余额度才使用 `stable_sample` 回填历史。
 `prepare-run` 固定上游 revision、保存原始文件、解析来源记录、生成身份候选审计、
 应用 active 身份决策、输出质量问题与变化事件，并创建幂等 Analysis Job。身份决策
 来自 `config/identity/project-decisions.json`；`merge` 合并 canonical 身份但保留原始
 记录，`keep_separate` 关闭共享仓库等已复核误报，`reverted` 停止应用但保留历史。
+同 URL 的来源级身份裁决只有在分配的 Source Record 集合与当前完整冲突组精确匹配时
+才会生效；部分缺失、出现新增记录或 URL 不一致都会产生
+`stale_source_identity_decisions` 阻断错误，避免旧裁决只改写部分项目身份。
 它还读取 `config/quality/link-health.json` 和
 `data/current/link-health.json`，每次最多检查 100 个到期主链接；首次建立基线时
 省略 `--baseline`。
@@ -127,16 +145,22 @@ rejected 或 pending。一个任务失败不会阻断其他已完成任务。
 `data/current/link-health.json`，日常身份审计同时推进
 `data/current/identity-review.json`；没有新快照的历史回填只会复用与来源 revision、
 正式项目 ID 和全部规范 URL 身份指纹兼容的现有健康与身份基线。存在 pending、rejected 或
-review-required 任务时不会
-推进发布和来源基线，必须先解决或做出明确复核决定。
+review-required 任务时不会推进完整运行或来源基线，必须先解决或做出明确复核决定。
+人工复核和历史回填运行处于 `partial`、不存在 review-required / rejected、同时已有
+approved 资产时，可以使用 `publish-approved` 晋级这些资产并重建分析快照与公开数据。
+该检查点发布不改变运行状态、不移动来源、链接健康或身份审计基线，pending Job 继续留在
+原运行中；重复执行保持同一数据版本。日常来源运行不使用该入口。
 
-发布成功后执行 `render-readme-summary`。该命令验证浏览器 Serving manifest 和校验和，
-只替换 README 中受标记约束的数据摘要区块；`--check` 用于 CI 和本地验证，不会写文件。
-Scheduled task 与 Owner `Finalize` 入口都执行同一命令，避免 README 和网页出现两套
-手工维护数字。
+发布成功后执行 `render-readme-summary` 和 `render-owner-status`。两个命令都验证浏览器
+Serving manifest 和校验和，只替换各自文档中受标记约束的摘要区块；`--check` 用于 CI
+和本地验证，不会写文件。Scheduled task 与 Owner `Finalize` 入口执行相同命令，避免
+README、Owner 当前状态和网页出现多套手工维护数字。活动运行与覆盖队列仍以
+`inspect-runs`、`inspect-coverage` 的本地实时输出为准，不写入持久化状态摘要。
 
 前端 `dist/` 是 `npm run build` 时对 `public/data` 的快照。`publish-run` 成功后必须
 重新构建，再执行浏览器回归或部署；否则本地预览可能仍显示上一 serving 版本。
+浏览器发布只在新版本校验完成并原子更新 `current.json` 后清理旧的版本目录；紧凑的
+`version-history.json` 和 Git 历史保留审计与回滚信息，不依赖旧目录常驻工作树。
 
 ## 5. 运行目录
 
@@ -191,8 +215,12 @@ review queue，后续复核仍保留最初审计起点；只有通过确定性�
 - 凭据只来自环境或平台密钥，不写入任务产物；
 - 每轮首先执行 `inspect-runs --active-only`；只有
   `safe_to_start_daily_run=true` 才能创建新日常运行；
+- 日常运行成功完成后才恢复 `selected_maintenance_run_id`，没有维护运行时通过
+  `inspect-coverage` 决定是否创建一个有界回填；
 - `operator_attention_required=true` 时保留现场并停止，禁止手工改写
   `run-state.json` 来跳过异常；
+- `stale_source_identity_decisions` 必须由 Owner 依据当前来源重新裁决；无人值守任务
+  不研究、不发布，也不让旧裁决部分生效；
 - 同一 `job_id` 重试不得产生第二个逻辑结果；
 - 发布失败不回滚已完成研究，也不替换当前公开版本；
 - 发布失败不推进来源基线；修复后可从同一运行目录重试；

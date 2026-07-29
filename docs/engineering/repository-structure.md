@@ -57,6 +57,7 @@
 - `automation`：Agent Prompt 和运行手册；
 - `tests/fixtures`：合成、可审计样本；
 - `data/analysis-artifacts`：通过审查的不可变分析资产，进入版本控制；
+- `data/quarantine`：已作废的只读审计资产，进入版本控制但永不参与聚合或展示；
 - `data` 其余目录：本地与 CI 可重建运行产物，默认不进入版本控制；
 - 旧原型不保留在当前工作树中；需要审计时使用 Git 历史。
 
@@ -69,6 +70,7 @@ data/
 ├── change-events/
 ├── analysis-jobs/
 ├── analysis-artifacts/
+├── quarantine/
 ├── review-queue/
 ├── analytical/
 │   └── {data_version}/
@@ -82,7 +84,7 @@ data/
 └── runs/
 ```
 
-当前已使用 `analysis-artifacts/`、`analytical/`、`serving/`、`current/` 与
+当前已使用 `analysis-artifacts/`、`quarantine/`、`analytical/`、`serving/`、`current/` 与
 `runs/`。`analytical/{data_version}` 以一个原子版本目录同时保存 Canonical、
 Enriched 与 Metrics Parquet、可查询 DuckDB catalog 和对账 manifest，避免三个顶层
 目录分别切换造成跨层版本不一致。该目录可由正式资产与 serving 重建，不进入 Git。

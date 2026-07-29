@@ -161,18 +161,22 @@
       "type": "string"
     },
     "model": {
+      "minLength": 1,
       "title": "Model",
       "type": "string"
     },
     "prompt_version": {
+      "minLength": 1,
       "title": "Prompt Version",
       "type": "string"
     },
     "analysis_schema_version": {
+      "minLength": 1,
       "title": "Analysis Schema Version",
       "type": "string"
     },
     "taxonomy_version": {
+      "minLength": 1,
       "title": "Taxonomy Version",
       "type": "string"
     },

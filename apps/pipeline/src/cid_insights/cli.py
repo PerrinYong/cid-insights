@@ -12,6 +12,7 @@ from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
 )
+from cid_insights.owner_status import synchronize_owner_status
 from cid_insights.quality import (
     check_analysis_content_consistency,
     load_analysis_job,
@@ -19,13 +20,18 @@ from cid_insights.quality import (
 )
 from cid_insights.readme_summary import synchronize_readme_summary
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
+from cid_insights.workflows.coverage import inspect_analysis_coverage
 from cid_insights.workflows.daily import (
     bootstrap_source_baseline,
     create_daily_run_workspace,
     prepare_backfill_run,
     prepare_daily_run,
+    prepare_manual_review_run,
 )
-from cid_insights.workflows.publication import publish_daily_run
+from cid_insights.workflows.publication import (
+    publish_approved_maintenance_analyses,
+    publish_daily_run,
+)
 from cid_insights.workflows.review import process_analysis_outputs, resume_review_job
 from cid_insights.workflows.run_status import inspect_runs
 
@@ -38,6 +44,51 @@ def _format_validation_error(error: ValidationError | ValueError) -> str:
         ]
         return "\n".join(messages)
     return str(error)
+
+
+def _add_publication_arguments(command_parser: argparse.ArgumentParser) -> None:
+    command_parser.add_argument("--run-directory", type=Path, required=True)
+    command_parser.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    command_parser.add_argument(
+        "--serving-root",
+        type=Path,
+        default=Path("data/serving"),
+    )
+    command_parser.add_argument(
+        "--public-data-root",
+        type=Path,
+        default=Path("apps/web/public/data"),
+    )
+    command_parser.add_argument(
+        "--analytical-root",
+        type=Path,
+        default=Path("data/analytical"),
+    )
+    command_parser.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    command_parser.add_argument(
+        "--link-health-baseline",
+        type=Path,
+        default=Path("data/current/link-health.json"),
+    )
+    command_parser.add_argument(
+        "--identity-review-baseline",
+        type=Path,
+        default=Path("data/current/identity-review.json"),
+    )
+    command_parser.add_argument("--taxonomy-version", default="2026.1")
+    command_parser.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -65,6 +116,37 @@ def build_parser() -> argparse.ArgumentParser:
     inspect.add_argument("--root", type=Path, default=Path("data/runs"))
     inspect.add_argument("--active-only", action="store_true")
     inspect.add_argument("--limit", type=int, default=20)
+
+    inspect_coverage = subparsers.add_parser(
+        "inspect-coverage",
+        help="Report formal Insight coverage under the active model provenance policy",
+    )
+    inspect_coverage.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    inspect_coverage.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    inspect_coverage.add_argument(
+        "--runs-root",
+        type=Path,
+        default=Path("data/runs"),
+    )
+    inspect_coverage.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    inspect_coverage.add_argument(
+        "--schedule",
+        type=Path,
+        default=Path("config/schedules/daily.json"),
+        help="Daily operating contract used to calculate the minimum remaining cycles",
+    )
 
     prepare = subparsers.add_parser(
         "prepare-run",
@@ -145,6 +227,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("data/analysis-artifacts"),
     )
+    backfill.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
     backfill.add_argument("--taxonomy-version", default="2026.1")
     backfill.add_argument("--limit", type=int, default=5)
     backfill.add_argument(
@@ -165,6 +252,25 @@ def build_parser() -> argparse.ArgumentParser:
             "recent_first prioritizes newest records; stable_sample uses project identity "
             "order and prefers one project per developer"
         ),
+    )
+
+    manual_review = subparsers.add_parser(
+        "prepare-review",
+        help="Create an explicit reanalysis queue for owner-selected projects",
+    )
+    manual_review.add_argument("--run-id", required=True)
+    manual_review.add_argument("--root", type=Path, default=Path("data/runs"))
+    manual_review.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    manual_review.add_argument("--taxonomy-version", default="2026.1")
+    manual_review.add_argument(
+        "--project-id",
+        action="append",
+        required=True,
+        dest="project_ids",
     )
 
     validate = subparsers.add_parser(
@@ -272,52 +378,40 @@ def build_parser() -> argparse.ArgumentParser:
         help="Fail without writing when the generated README summary is stale",
     )
 
-    publication = subparsers.add_parser(
-        "publish-run",
-        help="Promote approved analyses and atomically publish a completed daily run",
+    owner_status = subparsers.add_parser(
+        "render-owner-status",
+        help="Synchronize the bounded Owner status summary from verified web data",
     )
-    publication.add_argument("--run-directory", type=Path, required=True)
-    publication.add_argument(
-        "--analysis-root",
-        type=Path,
-        default=Path("data/analysis-artifacts"),
-    )
-    publication.add_argument(
-        "--serving-root",
-        type=Path,
-        default=Path("data/serving"),
-    )
-    publication.add_argument(
+    owner_status.add_argument(
         "--public-data-root",
         type=Path,
         default=Path("apps/web/public/data"),
     )
-    publication.add_argument(
-        "--analytical-root",
+    owner_status.add_argument(
+        "--document",
         type=Path,
-        default=Path("data/analytical"),
+        default=Path("docs/planning/current-state.md"),
     )
-    publication.add_argument(
-        "--baseline",
-        type=Path,
-        default=Path("data/current/source-snapshot.json"),
+    owner_status.add_argument(
+        "--check",
+        action="store_true",
+        help="Fail without writing when the generated Owner status summary is stale",
     )
-    publication.add_argument(
-        "--link-health-baseline",
-        type=Path,
-        default=Path("data/current/link-health.json"),
+
+    publication = subparsers.add_parser(
+        "publish-run",
+        help="Promote approved analyses and atomically publish a completed daily run",
     )
-    publication.add_argument(
-        "--identity-review-baseline",
-        type=Path,
-        default=Path("data/current/identity-review.json"),
+    _add_publication_arguments(publication)
+
+    partial_publication = subparsers.add_parser(
+        "publish-approved",
+        help=(
+            "Publish approved maintenance analyses while preserving pending jobs "
+            "and the source baseline"
+        ),
     )
-    publication.add_argument("--taxonomy-version", default="2026.1")
-    publication.add_argument(
-        "--quality-policy",
-        type=Path,
-        default=Path("config/quality/defaults.json"),
-    )
+    _add_publication_arguments(partial_publication)
     return parser
 
 
@@ -342,6 +436,21 @@ def main() -> None:
                 limit=args.limit,
             )
         except (ValidationError, ValueError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(report.model_dump_json(indent=2))
+        return
+
+    if args.command == "inspect-coverage":
+        try:
+            report = inspect_analysis_coverage(
+                baseline_path=args.baseline,
+                analysis_root=args.analysis_root,
+                runs_root=args.runs_root,
+                quality_policy_path=args.quality_policy,
+                schedule_path=args.schedule,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(report.model_dump_json(indent=2))
@@ -402,11 +511,32 @@ def main() -> None:
                 run_id=args.run_id,
                 baseline_path=args.baseline,
                 analysis_root=args.analysis_root,
+                quality_policy_path=args.quality_policy,
                 taxonomy_version=args.taxonomy_version,
                 limit=args.limit,
                 collected_from=args.collected_from,
                 collected_through=args.collected_through,
                 selection_strategy=args.selection_strategy,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "prepare-review":
+        try:
+            summary_path = prepare_manual_review_run(
+                runs_root=args.root,
+                run_id=args.run_id,
+                baseline_path=args.baseline,
+                taxonomy_version=args.taxonomy_version,
+                project_ids=args.project_ids,
             )
         except (
             ValidationError,
@@ -556,6 +686,25 @@ def main() -> None:
         print(f"{verb} README summary: {args.readme}")
         return
 
+    if args.command == "render-owner-status":
+        try:
+            result = synchronize_owner_status(
+                public_data_root=args.public_data_root,
+                document_path=args.document,
+                check=args.check,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        verb = "verified" if args.check else result
+        print(f"{verb} Owner status summary: {args.document}")
+        return
+
     if args.command == "build-analytical":
         try:
             manifest_path = build_analytical_snapshot(
@@ -583,6 +732,32 @@ def main() -> None:
                 public_data_root=args.public_data_root,
                 analytical_root=args.analytical_root,
                 baseline_path=args.baseline,
+                link_health_baseline_path=args.link_health_baseline,
+                identity_review_baseline_path=args.identity_review_baseline,
+                taxonomy_version=args.taxonomy_version,
+                quality_policy_path=args.quality_policy,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileExistsError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "publish-approved":
+        try:
+            summary_path = publish_approved_maintenance_analyses(
+                run_directory=args.run_directory,
+                baseline_path=args.baseline,
+                analysis_root=args.analysis_root,
+                serving_root=args.serving_root,
+                public_data_root=args.public_data_root,
+                analytical_root=args.analytical_root,
                 link_health_baseline_path=args.link_health_baseline,
                 identity_review_baseline_path=args.identity_review_baseline,
                 taxonomy_version=args.taxonomy_version,

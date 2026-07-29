@@ -12,7 +12,6 @@ from pydantic import Field
 
 from cid_insights.analysis_jobs import create_analysis_job_for_record, create_analysis_jobs
 from cid_insights.changes import detect_project_changes
-from cid_insights.contracts.analysis import AnalysisJob
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.source import (
     IssueSeverity,
@@ -34,7 +33,12 @@ from cid_insights.link_health import (
     probe_project_url,
 )
 from cid_insights.source_markdown import parse_upstream_snapshot
+from cid_insights.source_records import representative_source_record
 from cid_insights.upstream import capture_upstream_snapshot, load_source_manifest
+from cid_insights.workflows.coverage import (
+    active_queued_project_ids,
+    current_analysis_project_ids,
+)
 
 
 class DailyPhase(str, Enum):
@@ -124,6 +128,17 @@ class BackfillRunSummary(ContractModel):
     parsed_snapshot_path: str
 
 
+class ManualReviewRunSummary(ContractModel):
+    schema_version: str = "1.0"
+    run_id: str
+    source_snapshot_id: str
+    source_revision: str
+    requested_project_ids: list[str] = Field(min_length=1)
+    selected_project_count: int = Field(ge=1)
+    analysis_job_count: int = Field(ge=1)
+    parsed_snapshot_path: str
+
+
 @dataclass(frozen=True)
 class _BackfillCandidate:
     record: SourceRecord
@@ -188,6 +203,23 @@ def _load_baseline(
     )
 
 
+def _source_parse_error_keys(
+    snapshot: ParsedSourceSnapshot,
+) -> set[tuple[str, str, str, str]]:
+    # Line numbers are intentionally excluded: inserting unrelated source lines
+    # must not turn an unchanged parser error into a false new/resolved pair.
+    return {
+        (
+            issue.source_id,
+            issue.source_path,
+            issue.code,
+            issue.raw_markdown.strip(),
+        )
+        for issue in snapshot.issues
+        if issue.severity is IssueSeverity.ERROR
+    }
+
+
 def bootstrap_source_baseline(
     *,
     baseline_path: Path,
@@ -229,37 +261,10 @@ def bootstrap_source_baseline(
     return baseline_path
 
 
-def _queued_project_ids(runs_root: Path, current_run_id: str) -> set[str]:
-    queued_project_ids: set[str] = set()
-    for job_path in runs_root.glob("*/**/analysis-job.json"):
-        relative_job_path = job_path.relative_to(runs_root)
-        if relative_job_path.parts[0] == current_run_id:
-            continue
-        try:
-            job = AnalysisJob.model_validate_json(job_path.read_text(encoding="utf-8"))
-        except (ValueError, OSError):
-            continue
-        queued_project_ids.add(job.project_id)
-    return queued_project_ids
-
-
-def _representative_record(records: list[SourceRecord]) -> SourceRecord:
-    return min(
-        records,
-        key=lambda record: (
-            record.archived_source,
-            not bool(record.project_description),
-            -(record.collected_on.toordinal() if record.collected_on else 0),
-            record.source_path,
-            record.line_start,
-        ),
-    )
-
-
 def _backfill_candidate(records: list[SourceRecord]) -> _BackfillCandidate:
     collected_dates = [record.collected_on for record in records if record.collected_on is not None]
     return _BackfillCandidate(
-        record=_representative_record(records),
+        record=representative_source_record(records),
         first_collected_on=min(collected_dates, default=None),
     )
 
@@ -270,6 +275,7 @@ def prepare_backfill_run(
     run_id: str,
     baseline_path: Path,
     analysis_root: Path,
+    quality_policy_path: Path,
     taxonomy_version: str,
     limit: int,
     collected_from: date | None = None,
@@ -305,12 +311,15 @@ def prepare_backfill_run(
     baseline = _load_baseline(baseline_path)
     if baseline is None:
         raise ValueError("backfill requires an initialized source baseline")
-    analyzed_project_ids = {
-        project_directory.name
-        for project_directory in analysis_root.glob("project-*")
-        if project_directory.is_dir()
-    }
-    queued_project_ids = _queued_project_ids(runs_root, run_id)
+    analyzed_project_ids = current_analysis_project_ids(
+        baseline,
+        analysis_root=analysis_root,
+        quality_policy_path=quality_policy_path,
+    )
+    queued_project_ids = active_queued_project_ids(
+        runs_root,
+        current_run_id=run_id,
+    )
     records_by_project: dict[str, list[SourceRecord]] = {}
     for record in baseline.records:
         records_by_project.setdefault(record.project_id, []).append(record)
@@ -419,6 +428,96 @@ def prepare_backfill_run(
     return summary_path
 
 
+def prepare_manual_review_run(
+    *,
+    runs_root: Path,
+    run_id: str,
+    baseline_path: Path,
+    taxonomy_version: str,
+    project_ids: list[str],
+) -> Path:
+    """Create an explicit reanalysis queue for projects selected by the owner."""
+    requested_project_ids = sorted(set(project_ids))
+    if not requested_project_ids:
+        raise ValueError("manual review requires at least one project id")
+
+    run_directory = create_daily_run_workspace(runs_root, run_id)
+    summary_path = run_directory / "manual-review-summary.json"
+    if summary_path.is_file():
+        existing_summary = ManualReviewRunSummary.model_validate_json(
+            summary_path.read_text(encoding="utf-8")
+        )
+        if existing_summary.requested_project_ids != requested_project_ids:
+            raise ValueError("manual review run already exists for different projects")
+        return summary_path
+
+    baseline = _load_baseline(baseline_path)
+    if baseline is None:
+        raise ValueError("manual review requires an initialized source baseline")
+    records_by_project: dict[str, list[SourceRecord]] = {}
+    for record in baseline.records:
+        records_by_project.setdefault(record.project_id, []).append(record)
+    missing_project_ids = [
+        project_id for project_id in requested_project_ids if project_id not in records_by_project
+    ]
+    if missing_project_ids:
+        raise ValueError(
+            "manual review projects are absent from the source baseline: "
+            + ", ".join(missing_project_ids)
+        )
+    queued_project_ids = active_queued_project_ids(
+        runs_root,
+        current_run_id=run_id,
+    )
+    conflicting_project_ids = sorted(set(requested_project_ids) & queued_project_ids)
+    if conflicting_project_ids:
+        raise ValueError(
+            "manual review projects are already queued in another active run: "
+            + ", ".join(conflicting_project_ids)
+        )
+
+    selected_records = [
+        representative_source_record(records_by_project[project_id])
+        for project_id in requested_project_ids
+    ]
+    jobs = [
+        create_analysis_job_for_record(
+            run_id=run_id,
+            run_directory=run_directory,
+            taxonomy_version=taxonomy_version,
+            record=record,
+            reason="manual_review",
+        )
+        for record in selected_records
+    ]
+    parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
+    _write_contract(parsed_snapshot_path, baseline)
+    for job in jobs:
+        job_directory = run_directory / "jobs" / "pending" / job.job_id
+        _write_contract(job_directory / "analysis-job.json", job)
+        (job_directory / "output").mkdir(parents=True, exist_ok=True)
+
+    summary = ManualReviewRunSummary(
+        run_id=run_id,
+        source_snapshot_id=baseline.source_snapshot_id,
+        source_revision=baseline.source_revision,
+        requested_project_ids=requested_project_ids,
+        selected_project_count=len(selected_records),
+        analysis_job_count=len(jobs),
+        parsed_snapshot_path=parsed_snapshot_path.as_posix(),
+    )
+    _write_contract(summary_path, summary)
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    run_state.transition(
+        DailyPhase.PREPARED,
+        f"Queued {len(jobs)} owner-selected analyses for manual quality review.",
+    )
+    run_state.job_counts["pending"] = len(jobs)
+    _write_contract(state_path, run_state)
+    return summary_path
+
+
 def prepare_daily_run(
     *,
     runs_root: Path,
@@ -456,12 +555,13 @@ def prepare_daily_run(
     identity_review_path = run_directory / "quality" / "identity" / "review.json"
     _write_contract(identity_review_path, identity_review)
 
+    baseline_snapshot = _load_baseline(
+        baseline_path,
+        identity_policy_path=identity_policy_path,
+    )
     change_set = detect_project_changes(
         current=parsed_snapshot,
-        baseline=_load_baseline(
-            baseline_path,
-            identity_policy_path=identity_policy_path,
-        ),
+        baseline=baseline_snapshot,
     )
     link_check_count = 0
     confirmed_unreachable_count = 0
@@ -514,6 +614,10 @@ def prepare_daily_run(
         + "\n",
         encoding="utf-8",
     )
+    current_error_keys = _source_parse_error_keys(parsed_snapshot)
+    baseline_error_keys = (
+        _source_parse_error_keys(baseline_snapshot) if baseline_snapshot is not None else None
+    )
     summary = PreparedRunSummary(
         run_id=run_id,
         source_snapshot_id=source_snapshot.snapshot_id,
@@ -527,7 +631,20 @@ def prepare_daily_run(
             else 1
         ),
         issue_count=len(parsed_snapshot.issues),
-        error_count=sum(issue.severity is IssueSeverity.ERROR for issue in parsed_snapshot.issues),
+        error_count=len(current_error_keys),
+        baseline_error_count=(
+            len(baseline_error_keys) if baseline_error_keys is not None else None
+        ),
+        new_error_count=(
+            len(current_error_keys - baseline_error_keys)
+            if baseline_error_keys is not None
+            else None
+        ),
+        resolved_error_count=(
+            len(baseline_error_keys - current_error_keys)
+            if baseline_error_keys is not None
+            else None
+        ),
         change_count=len(change_set.changes),
         analysis_job_count=len(jobs),
         link_check_count=link_check_count,
@@ -536,9 +653,16 @@ def prepare_daily_run(
         active_identity_decision_count=(
             identity_review.summary.active_merge_decision_count
             + identity_review.summary.active_keep_separate_decision_count
+            + identity_review.summary.active_source_identity_decision_count
         ),
         unresolved_identity_candidate_count=(identity_review.summary.unresolved_candidate_count),
         source_identity_conflict_count=(identity_review.summary.source_identity_conflict_count),
+        unresolved_source_identity_conflict_count=(
+            identity_review.summary.unresolved_source_identity_conflict_count
+        ),
+        unmatched_source_identity_decision_count=(
+            identity_review.summary.unmatched_source_identity_decision_count
+        ),
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),
         change_set_path=change_set_path.as_posix(),
     )

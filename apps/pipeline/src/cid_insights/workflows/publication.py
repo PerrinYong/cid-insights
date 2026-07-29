@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -15,6 +16,16 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
+
+
+@dataclass(frozen=True)
+class PublishedOutputs:
+    promoted_analysis_count: int
+    serving_manifest_path: Path
+    analytical_manifest_path: Path
+    frontend_manifest_path: Path
+    effective_link_health_path: Path | None
+    effective_identity_review_path: Path | None
 
 
 def _write_json(path: Path, value: dict) -> None:
@@ -57,6 +68,7 @@ def _promote_validated_analyses(
         if destination.exists():
             if not _same_analysis_bundle(source_directory, destination):
                 raise FileExistsError(f"analysis version has conflicting content: {destination}")
+            promoted_count += 1
             continue
 
         temporary_destination = destination.with_name(f".{destination.name}.tmp")
@@ -156,32 +168,19 @@ def _resolve_identity_review(
     return candidate_path
 
 
-def publish_daily_run(
+def _publish_validated_outputs(
     *,
     run_directory: Path,
+    parsed_snapshot_path: Path,
     analysis_root: Path,
     serving_root: Path,
     public_data_root: Path,
-    baseline_path: Path,
     taxonomy_version: str,
     quality_policy_path: Path,
-    link_health_baseline_path: Path | None = None,
-    identity_review_baseline_path: Path | None = None,
-    analytical_root: Path | None = None,
-) -> Path:
-    """Promote one validated run and atomically advance all public pointers."""
-    summary_path = run_directory / "publication-summary.json"
-    state_path = run_directory / "run-state.json"
-    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
-    if run_state.phase is DailyPhase.COMPLETED and summary_path.is_file():
-        return summary_path
-    if run_state.phase is not DailyPhase.AGGREGATING:
-        raise ValueError(
-            "run must resolve pending, rejected, and review-required jobs before publication: "
-            f"{run_state.phase.value}"
-        )
-
-    parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
+    link_health_baseline_path: Path | None,
+    identity_review_baseline_path: Path | None,
+    analytical_root: Path | None,
+) -> PublishedOutputs:
     run_link_health_path = run_directory / "quality" / "link-health" / "snapshot.json"
     identity_review_path = run_directory / "quality" / "identity" / "review.json"
     effective_link_health_path = _resolve_link_health_snapshot(
@@ -218,6 +217,141 @@ def publish_daily_run(
         serving_manifest_path=serving_manifest_path,
         public_data_root=public_data_root,
     )
+    return PublishedOutputs(
+        promoted_analysis_count=promoted_analysis_count,
+        serving_manifest_path=serving_manifest_path,
+        analytical_manifest_path=analytical_manifest_path,
+        frontend_manifest_path=frontend_manifest_path,
+        effective_link_health_path=effective_link_health_path,
+        effective_identity_review_path=effective_identity_review_path,
+    )
+
+
+def _job_directory_count(path: Path) -> int:
+    return sum(entry.is_dir() for entry in path.iterdir()) if path.is_dir() else 0
+
+
+def _validated_analysis_count(validated_root: Path) -> int:
+    return sum(1 for _ in validated_root.glob("project-*/analysis-*/project-analysis.json"))
+
+
+def publish_approved_maintenance_analyses(
+    *,
+    run_directory: Path,
+    baseline_path: Path,
+    analysis_root: Path,
+    serving_root: Path,
+    public_data_root: Path,
+    taxonomy_version: str,
+    quality_policy_path: Path,
+    link_health_baseline_path: Path | None = None,
+    identity_review_baseline_path: Path | None = None,
+    analytical_root: Path | None = None,
+) -> Path:
+    """Publish approved maintenance results without completing the active run."""
+    if not any(
+        (run_directory / summary_name).is_file()
+        for summary_name in ("backfill-summary.json", "manual-review-summary.json")
+    ):
+        raise ValueError("partial publication is limited to backfill or manual-review runs")
+
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    if run_state.phase is not DailyPhase.PARTIAL:
+        raise ValueError(
+            "maintenance run must be partial before approved analyses can be published: "
+            f"{run_state.phase.value}"
+        )
+
+    pending_count = _job_directory_count(run_directory / "jobs" / "pending")
+    review_required_count = _job_directory_count(run_directory / "review-queue")
+    rejected_count = _job_directory_count(run_directory / "jobs" / "failed")
+    approved_count = _job_directory_count(run_directory / "jobs" / "completed")
+    if not pending_count:
+        raise ValueError("partial publication requires at least one pending maintenance job")
+    if review_required_count or rejected_count:
+        raise ValueError("resolve review-required and rejected jobs before partial publication")
+    if not approved_count:
+        raise ValueError("partial publication requires at least one approved maintenance job")
+    validated_count = _validated_analysis_count(run_directory / "validated")
+    if validated_count != approved_count:
+        raise ValueError(
+            "approved maintenance jobs and validated analyses must match before publication: "
+            f"{approved_count} approved, {validated_count} validated"
+        )
+
+    outputs = _publish_validated_outputs(
+        run_directory=run_directory,
+        parsed_snapshot_path=baseline_path,
+        analysis_root=analysis_root,
+        serving_root=serving_root,
+        public_data_root=public_data_root,
+        taxonomy_version=taxonomy_version,
+        quality_policy_path=quality_policy_path,
+        link_health_baseline_path=link_health_baseline_path,
+        identity_review_baseline_path=identity_review_baseline_path,
+        analytical_root=analytical_root,
+    )
+    summary_path = run_directory / "partial-publication-summary.json"
+    _write_json(
+        summary_path,
+        {
+            "schema_version": "1.0",
+            "run_id": run_directory.name,
+            "published_at": datetime.now(timezone.utc).isoformat(),
+            "approved_analysis_count": approved_count,
+            "pending_analysis_count": pending_count,
+            "promoted_analysis_count": outputs.promoted_analysis_count,
+            "serving_manifest_path": outputs.serving_manifest_path.as_posix(),
+            "analytical_manifest_path": outputs.analytical_manifest_path.as_posix(),
+            "frontend_manifest_path": outputs.frontend_manifest_path.as_posix(),
+            "baseline_path": baseline_path.as_posix(),
+            "source_baseline_advanced": False,
+        },
+    )
+    return summary_path
+
+
+def publish_daily_run(
+    *,
+    run_directory: Path,
+    analysis_root: Path,
+    serving_root: Path,
+    public_data_root: Path,
+    baseline_path: Path,
+    taxonomy_version: str,
+    quality_policy_path: Path,
+    link_health_baseline_path: Path | None = None,
+    identity_review_baseline_path: Path | None = None,
+    analytical_root: Path | None = None,
+) -> Path:
+    """Promote one validated run and atomically advance all public pointers."""
+    summary_path = run_directory / "publication-summary.json"
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    if run_state.phase is DailyPhase.COMPLETED and summary_path.is_file():
+        return summary_path
+    if run_state.phase is not DailyPhase.AGGREGATING:
+        raise ValueError(
+            "run must resolve pending, rejected, and review-required jobs before publication: "
+            f"{run_state.phase.value}"
+        )
+
+    parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
+    run_link_health_path = run_directory / "quality" / "link-health" / "snapshot.json"
+    identity_review_path = run_directory / "quality" / "identity" / "review.json"
+    outputs = _publish_validated_outputs(
+        run_directory=run_directory,
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=analysis_root,
+        serving_root=serving_root,
+        public_data_root=public_data_root,
+        taxonomy_version=taxonomy_version,
+        quality_policy_path=quality_policy_path,
+        link_health_baseline_path=link_health_baseline_path,
+        identity_review_baseline_path=identity_review_baseline_path,
+        analytical_root=analytical_root,
+    )
     _promote_source_baseline(
         parsed_snapshot_path=parsed_snapshot_path,
         baseline_path=baseline_path,
@@ -247,19 +381,20 @@ def publish_daily_run(
         "schema_version": "1.0",
         "run_id": run_directory.name,
         "published_at": datetime.now(timezone.utc).isoformat(),
-        "promoted_analysis_count": promoted_analysis_count,
-        "serving_manifest_path": serving_manifest_path.as_posix(),
-        "analytical_manifest_path": analytical_manifest_path.as_posix(),
-        "frontend_manifest_path": frontend_manifest_path.as_posix(),
+        "promoted_analysis_count": outputs.promoted_analysis_count,
+        "serving_manifest_path": outputs.serving_manifest_path.as_posix(),
+        "analytical_manifest_path": outputs.analytical_manifest_path.as_posix(),
+        "frontend_manifest_path": outputs.frontend_manifest_path.as_posix(),
         "baseline_path": baseline_path.as_posix(),
         "link_health_baseline_path": (
             link_health_baseline_path.as_posix()
-            if effective_link_health_path is not None and link_health_baseline_path is not None
+            if outputs.effective_link_health_path is not None
+            and link_health_baseline_path is not None
             else None
         ),
         "identity_review_baseline_path": (
             identity_review_baseline_path.as_posix()
-            if effective_identity_review_path is not None
+            if outputs.effective_identity_review_path is not None
             and identity_review_baseline_path is not None
             else None
         ),

@@ -1,0 +1,180 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-cbc688af93d9e3bf7107-20260729-0820",
+  "project_id": "project-cbc688af93d9e3bf7107",
+  "analyzed_at": "2026-07-29T08:20:45Z",
+  "identity": {
+    "project_name": "月可",
+    "developer_name": "糖醋陈皮",
+    "primary_url": "https://onereco.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望分享和发现优质文章的读者，通过为文章或链接编写短总结与推荐，降低他人判断内容是否值得阅读的成本。",
+    "short_summary": "月可（onereco.com）是一个已经关闭的历史网页项目，核心概念是把读者看到的文章或链接整理成短总结并推荐给他人。现有公开资料能够确认其定位和关闭状态，但不足以还原完整交互和内容治理机制。",
+    "why_it_matters": "它把“推荐链接”向前推进了一步：先要求贡献者提炼为什么值得读，再把摘要作为浏览入口。这种结构能降低内容判断成本，但也依赖稳定的优质内容供给和清晰的摘要标准。",
+    "key_takeaways": [
+      "推荐内容时先解释价值，比只分享链接更能帮助读者决策",
+      "短摘要既是内容消费入口，也是贡献者对推荐质量的承诺",
+      "历史资料不足时应保留未知，避免把概念描述扩写成并不存在的功能"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望发现优质文章的普通读者",
+      "愿意整理并推荐文章的内容贡献者"
+    ],
+    "usage_contexts": [
+      "看到值得分享的文章或链接时",
+      "希望在阅读全文前先理解推荐理由时"
+    ],
+    "jobs_to_be_done": [
+      "用短总结记录并推荐优质内容",
+      "在阅读全文前快速判断内容价值"
+    ],
+    "pain_points": [
+      "单独分享链接不能解释内容为什么值得读",
+      "读者需要打开并浏览全文后才能判断是否相关",
+      "优质内容和推荐理由容易散落在不同渠道"
+    ],
+    "existing_alternatives": [
+      "社交平台转发链接",
+      "个人书签与阅读列表",
+      "人工编辑的文章推荐"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "modern_browser"
+    ],
+    "core_capabilities": [
+      "文章与链接收录",
+      "短总结",
+      "内容推荐"
+    ],
+    "workflow": [
+      "贡献者选择一篇文章或链接",
+      "编写短总结和推荐理由",
+      "读者浏览摘要后决定是否访问原文"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "现有公开资料未说明历史数据处理方式"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "把短总结作为链接推荐的必要上下文",
+      "同时服务内容贡献和阅读前判断"
+    ],
+    "tradeoffs": [
+      "人工短总结比直接转发更有解释力，但贡献成本更高",
+      "摘要质量直接影响读者对推荐的信任"
+    ],
+    "limitations": [
+      "项目已经关闭，原站无法用于核验",
+      "没有公开完整功能、界面、审核机制或用户规模",
+      "工作流是基于开发者定位和上游描述形成的合理推断"
+    ],
+    "comparable_projects": [
+      "社交平台链接推荐",
+      "文章书签与稍后读工具",
+      "人工编辑的内容聚合站"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "unknown"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": [
+      "productivity"
+    ],
+    "primary_jtbd": "organize_knowledge",
+    "capability_tags": [
+      "editing",
+      "aggregation",
+      "publishing"
+    ],
+    "user_tags": [
+      "general_users",
+      "content_creators"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-onereco-purpose",
+      "kind": "source_fact",
+      "statement": "开发者将月可描述为用于总结看到的好内容，例如文章或链接。",
+      "evidence_ids": [
+        "ev-onereco-developer-blog"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-onereco-short-recommendation",
+      "kind": "source_fact",
+      "statement": "上游归档将项目概括为“写短总结推荐好文”。",
+      "evidence_ids": [
+        "ev-onereco-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-onereco-closed",
+      "kind": "source_fact",
+      "statement": "开发者已明确将项目标记为关闭，并记录服务器到期后没有继续维护。",
+      "evidence_ids": [
+        "ev-onereco-developer-blog",
+        "ev-onereco-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-onereco-workflow",
+      "kind": "reasoned_inference",
+      "statement": "项目很可能通过文章或链接、短总结和原文访问入口组成主要内容单元。",
+      "evidence_ids": [
+        "ev-onereco-developer-blog",
+        "ev-onereco-upstream"
+      ],
+      "confidence": 0.78
+    },
+    {
+      "claim_id": "claim-onereco-insight",
+      "kind": "editorial_interpretation",
+      "statement": "用短总结说明推荐价值，比只转发链接更能帮助读者做阅读决策。",
+      "evidence_ids": [
+        "ev-onereco-developer-blog",
+        "ev-onereco-upstream"
+      ],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.8,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "历史界面与完整功能",
+      "账号、收藏、互动和内容审核机制",
+      "技术栈",
+      "开源与定价情况",
+      "用户规模"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

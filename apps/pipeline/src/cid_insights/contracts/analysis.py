@@ -300,10 +300,10 @@ class AgentRun(ContractModel):
     project_id: str
     source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
     agent: Literal["codex", "chatgpt"]
-    model: str
-    prompt_version: str
-    analysis_schema_version: str
-    taxonomy_version: str
+    model: str = Field(min_length=1)
+    prompt_version: str = Field(min_length=1)
+    analysis_schema_version: str = Field(min_length=1)
+    taxonomy_version: str = Field(min_length=1)
     started_at: datetime
     completed_at: datetime
     status: Literal["success", "needs_review", "failed"]

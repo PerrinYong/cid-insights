@@ -2,16 +2,17 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import statistics
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
+from cid_insights.analysis_catalog import load_latest_eligible_analysis_bundles
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.analytics import build_analytics_payload
 from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
-from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.link_health import LinkHealthSnapshot
 from cid_insights.contracts.metrics import SimilarProject
@@ -50,9 +51,11 @@ from cid_insights.identity_review import (
     identity_review_matches_source,
 )
 from cid_insights.link_health import link_health_snapshot_matches_source
+from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
 SERVING_GENERATOR_VERSION = "2.7"
+FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -70,34 +73,6 @@ def _json_bytes(value: dict) -> bytes:
 def _write_json(path: Path, value: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(_json_bytes(value))
-
-
-def _record_preference(record: SourceRecord) -> tuple[bool, bool, str, int]:
-    return (
-        record.archived_source,
-        record.project_status.value == "closed",
-        record.source_id,
-        record.line_start,
-    )
-
-
-def _load_latest_analyses(analysis_root: Path) -> dict[str, AnalysisBundle]:
-    analyses_by_project: dict[str, list[AnalysisBundle]] = {}
-    if not analysis_root.exists():
-        return {}
-    for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
-        bundle = load_analysis_bundle(analysis_path.parent)
-        analyses_by_project.setdefault(bundle.analysis.project_id, []).append(bundle)
-    return {
-        project_id: max(
-            project_analyses,
-            key=lambda bundle: (
-                bundle.analysis.analyzed_at,
-                bundle.analysis.analysis_id,
-            ),
-        )
-        for project_id, project_analyses in analyses_by_project.items()
-    }
 
 
 def _data_version(
@@ -168,14 +143,14 @@ def build_canonical_dataset(
     link_health_snapshot: LinkHealthSnapshot | None = None,
     identity_review: IdentityReviewReport | None = None,
 ) -> CanonicalDataset:
-    analyses = _load_latest_analyses(analysis_root)
+    analyses = load_latest_eligible_analysis_bundles(analysis_root, quality_policy)
     grouped_records: dict[str, list[SourceRecord]] = {}
     for record in parsed_snapshot.records:
         grouped_records.setdefault(record.project_id, []).append(record)
 
     projects: list[CanonicalProject] = []
     for project_id, project_records in sorted(grouped_records.items()):
-        representative = min(project_records, key=_record_preference)
+        representative = representative_source_record(project_records)
         collected_dates = [record.collected_on for record in project_records if record.collected_on]
         analysis_bundle = analyses.get(project_id)
         analysis_status = "not_analyzed"
@@ -280,6 +255,11 @@ def _project_list_item(project: CanonicalProject) -> ProjectListItem:
             )
             if analysis is not None
             else 0
+        ),
+        analysis_agent=project.analysis_run.agent if project.analysis_run is not None else None,
+        analysis_model=project.analysis_run.model if project.analysis_run is not None else None,
+        analysis_prompt_version=(
+            project.analysis_run.prompt_version if project.analysis_run is not None else None
         ),
     )
 
@@ -746,6 +726,9 @@ def _data_health(
         source_identity_conflict_count = sum(
             issue.code == "duplicate_project_identity" for issue in parsed_snapshot.issues
         )
+        unresolved_source_identity_conflict_count = source_identity_conflict_count
+        unmatched_source_identity_decision_count = 0
+        active_source_identity_decision_count = 0
         raw_identity_count = len(dataset.projects)
     else:
         identity_summary = identity_review.summary
@@ -755,6 +738,15 @@ def _data_health(
             identity_candidate_count - unresolved_identity_candidate_count
         )
         source_identity_conflict_count = identity_summary.source_identity_conflict_count
+        unresolved_source_identity_conflict_count = (
+            identity_summary.unresolved_source_identity_conflict_count
+        )
+        unmatched_source_identity_decision_count = (
+            identity_summary.unmatched_source_identity_decision_count
+        )
+        active_source_identity_decision_count = (
+            identity_summary.active_source_identity_decision_count
+        )
         raw_identity_count = identity_summary.raw_project_count
     if link_health_snapshot is None:
         checked_count = 0
@@ -832,11 +824,27 @@ def _data_health(
             ),
             AnalysisHealthMetric(
                 metric_id="source_identity_conflicts",
-                label="来源身份冲突",
+                label="已识别同 URL 身份冲突",
                 value=source_identity_conflict_count,
                 unit="count",
                 numerator=source_identity_conflict_count,
                 denominator=raw_identity_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unresolved_source_identity_conflicts",
+                label="待裁决同 URL 身份冲突",
+                value=unresolved_source_identity_conflict_count,
+                unit="count",
+                numerator=unresolved_source_identity_conflict_count,
+                denominator=source_identity_conflict_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unmatched_source_identity_decisions",
+                label="需更新的来源身份裁决",
+                value=unmatched_source_identity_decision_count,
+                unit="count",
+                numerator=unmatched_source_identity_decision_count,
+                denominator=active_source_identity_decision_count,
             ),
             AnalysisHealthMetric(
                 metric_id="link_check_coverage",
@@ -1077,6 +1085,59 @@ def _write_current_version(
     current_temporary_path.replace(serving_root / "current.json")
 
 
+def _promote_staged_directory(
+    staged_directory: Path,
+    version_directory: Path,
+) -> None:
+    """Publish a complete, unreferenced version before the current pointer changes."""
+    try:
+        staged_directory.replace(version_directory)
+        return
+    except PermissionError:
+        # Windows file watchers can hold the parent directory open and reject a
+        # directory rename even though individual files remain readable. The
+        # version is still private at this point, so a checked copy preserves
+        # the atomic boundary at the current.json pointer.
+        if version_directory.exists():
+            raise
+
+    version_directory.mkdir(parents=False, exist_ok=False)
+    try:
+        for source_path in staged_directory.iterdir():
+            destination_path = version_directory / source_path.name
+            if source_path.is_dir():
+                shutil.copytree(source_path, destination_path)
+            else:
+                shutil.copy2(source_path, destination_path)
+    except Exception:
+        shutil.rmtree(version_directory, ignore_errors=True)
+        raise
+    else:
+        shutil.rmtree(staged_directory)
+
+
+def _prune_obsolete_frontend_versions(
+    *,
+    public_data_root: Path,
+    current_data_version: str,
+) -> None:
+    for candidate in public_data_root.iterdir():
+        if (
+            candidate.name == current_data_version
+            or not FRONTEND_DATA_VERSION_PATTERN.fullmatch(candidate.name)
+            or not candidate.is_dir()
+            or candidate.is_symlink()
+        ):
+            continue
+        try:
+            shutil.rmtree(candidate)
+        except PermissionError:
+            # A local preview may still hold an obsolete directory open on
+            # Windows. The current pointer is already valid, so retry cleanup
+            # on the next idempotent publication instead of failing the release.
+            continue
+
+
 def publish_frontend_bundle(
     *,
     serving_manifest_path: Path,
@@ -1114,6 +1175,10 @@ def publish_frontend_bundle(
             serving_root=public_data_root,
             data_version=manifest.data_version,
         )
+        _prune_obsolete_frontend_versions(
+            public_data_root=public_data_root,
+            current_data_version=manifest.data_version,
+        )
         return published_manifest_path
     if version_directory.exists():
         raise FileExistsError(
@@ -1124,6 +1189,7 @@ def publish_frontend_bundle(
     if temporary_directory.exists():
         shutil.rmtree(temporary_directory)
     temporary_directory.mkdir(parents=True, exist_ok=False)
+    promoted = False
     try:
         for relative_path in browser_payload_paths:
             source_path = serving_directory / relative_path
@@ -1149,14 +1215,22 @@ def publish_frontend_bundle(
             published_manifest.model_dump(mode="json"),
         )
         public_data_root.mkdir(parents=True, exist_ok=True)
-        temporary_directory.replace(version_directory)
+        _promote_staged_directory(temporary_directory, version_directory)
+        promoted = True
+        _validate_serving_manifest(version_directory, published_manifest)
     except Exception:
         shutil.rmtree(temporary_directory, ignore_errors=True)
+        if promoted:
+            shutil.rmtree(version_directory, ignore_errors=True)
         raise
 
     _write_current_version(
         serving_root=public_data_root,
         data_version=manifest.data_version,
+    )
+    _prune_obsolete_frontend_versions(
+        public_data_root=public_data_root,
+        current_data_version=manifest.data_version,
     )
     return published_manifest_path
 
@@ -1219,6 +1293,7 @@ def build_serving_bundle(
     if temporary_directory.exists():
         shutil.rmtree(temporary_directory)
     temporary_directory.mkdir(parents=True, exist_ok=False)
+    promoted = False
     try:
         meta = _serving_meta(dataset)
         overview = _overview(dataset)
@@ -1295,9 +1370,13 @@ def build_serving_bundle(
             manifest.model_dump(mode="json"),
         )
         serving_root.mkdir(parents=True, exist_ok=True)
-        temporary_directory.replace(version_directory)
+        _promote_staged_directory(temporary_directory, version_directory)
+        promoted = True
+        _validate_serving_manifest(version_directory, manifest)
     except Exception:
         shutil.rmtree(temporary_directory, ignore_errors=True)
+        if promoted:
+            shutil.rmtree(version_directory, ignore_errors=True)
         raise
 
     _write_current_version(

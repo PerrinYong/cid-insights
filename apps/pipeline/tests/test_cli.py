@@ -72,6 +72,48 @@ def test_prepare_and_publish_commands_route_identity_paths_to_correct_workflows(
     assert publish_arguments["analytical_root"] == analytical_root
 
 
+def test_prepare_review_command_routes_selected_projects(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    captured_arguments = {}
+
+    def fake_prepare_review(**arguments):
+        captured_arguments.update(arguments)
+        return tmp_path / "manual-review-summary.json"
+
+    monkeypatch.setattr(cli_module, "prepare_manual_review_run", fake_prepare_review)
+    baseline_path = tmp_path / "source-snapshot.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "prepare-review",
+            "--run-id",
+            "quality-repair",
+            "--baseline",
+            str(baseline_path),
+            "--project-id",
+            "project-a",
+            "--project-id",
+            "project-b",
+        ],
+    )
+
+    main()
+
+    assert captured_arguments == {
+        "runs_root": Path("data/runs"),
+        "run_id": "quality-repair",
+        "baseline_path": baseline_path,
+        "taxonomy_version": "2026.1",
+        "project_ids": ["project-a", "project-b"],
+    }
+    assert Path(capsys.readouterr().out.strip()) == (tmp_path / "manual-review-summary.json")
+
+
 def test_validate_bundle_command_keeps_public_output(monkeypatch, capsys) -> None:
     monkeypatch.setattr(
         sys,
@@ -163,6 +205,44 @@ def test_render_readme_summary_command_routes_paths_and_check_mode(
         "check": True,
     }
     assert capsys.readouterr().out == f"verified README summary: {readme_path}\n"
+
+
+def test_render_owner_status_command_routes_paths_and_check_mode(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    captured_arguments = {}
+
+    def fake_synchronize(**arguments):
+        captured_arguments.update(arguments)
+        return "unchanged"
+
+    monkeypatch.setattr(cli_module, "synchronize_owner_status", fake_synchronize)
+    public_data_root = tmp_path / "public-data"
+    document_path = tmp_path / "current-state.md"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "render-owner-status",
+            "--public-data-root",
+            str(public_data_root),
+            "--document",
+            str(document_path),
+            "--check",
+        ],
+    )
+
+    main()
+
+    assert captured_arguments == {
+        "public_data_root": public_data_root,
+        "document_path": document_path,
+        "check": True,
+    }
+    assert capsys.readouterr().out == (f"verified Owner status summary: {document_path}\n")
 
 
 def test_validate_bundle_command_rejects_content_drift(

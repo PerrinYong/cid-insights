@@ -39,6 +39,55 @@
         "source_id": {
           "title": "Source Id",
           "type": "string"
+        },
+        "source_path": {
+          "default": "",
+          "title": "Source Path",
+          "type": "string"
+        },
+        "line_start": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line Start"
+        },
+        "line_end": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line End"
+        },
+        "collected_on": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Collected On"
+        },
+        "project_description": {
+          "default": "",
+          "title": "Project Description",
+          "type": "string"
         }
       },
       "required": [
@@ -110,6 +159,24 @@
         "source_identity_conflict_count": {
           "minimum": 0,
           "title": "Source Identity Conflict Count",
+          "type": "integer"
+        },
+        "unresolved_source_identity_conflict_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Unresolved Source Identity Conflict Count",
+          "type": "integer"
+        },
+        "active_source_identity_decision_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Active Source Identity Decision Count",
+          "type": "integer"
+        },
+        "unmatched_source_identity_decision_count": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Unmatched Source Identity Decision Count",
           "type": "integer"
         },
         "resolved_identity_fingerprint": {
@@ -208,6 +275,66 @@
       ],
       "title": "ProjectIdentityCandidate",
       "type": "object"
+    },
+    "SourceIdentityConflict": {
+      "additionalProperties": false,
+      "properties": {
+        "conflict_id": {
+          "pattern": "^source-identity-conflict-[a-f0-9]+$",
+          "title": "Conflict Id",
+          "type": "string"
+        },
+        "canonical_project_url": {
+          "title": "Canonical Project Url",
+          "type": "string"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/IdentityCandidateRecord"
+          },
+          "minItems": 2,
+          "title": "Records",
+          "type": "array"
+        },
+        "decision_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decision Id"
+        },
+        "disposition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/IdentityDisposition"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "resolved_project_ids": {
+          "items": {
+            "pattern": "^project-[a-f0-9]+$",
+            "type": "string"
+          },
+          "title": "Resolved Project Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "conflict_id",
+        "canonical_project_url",
+        "records"
+      ],
+      "title": "SourceIdentityConflict",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -243,6 +370,13 @@
         "$ref": "#/$defs/ProjectIdentityCandidate"
       },
       "title": "Candidates",
+      "type": "array"
+    },
+    "source_identity_conflicts": {
+      "items": {
+        "$ref": "#/$defs/SourceIdentityConflict"
+      },
+      "title": "Source Identity Conflicts",
       "type": "array"
     }
   },

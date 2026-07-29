@@ -252,7 +252,22 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             <dl>
               <div><dt>Schema</dt><dd>{{ analysis.schema_version }}</dd></div>
               <div><dt>Analysis</dt><dd>{{ analysis.analysis_id }}</dd></div>
-              <div><dt>Taxonomy</dt><dd>{{ detail?.meta.taxonomy_version }}</dd></div>
+              <div><dt>Agent</dt><dd>{{ detail?.project.analysis_run?.agent ?? '未知' }}</dd></div>
+              <div><dt>LLM 模型</dt><dd>{{ detail?.project.analysis_run?.model ?? '未知' }}</dd></div>
+              <div>
+                <dt>Prompt</dt>
+                <dd>{{ detail?.project.analysis_run?.prompt_version ?? '未知' }}</dd>
+              </div>
+              <div>
+                <dt>Taxonomy</dt>
+                <dd>
+                  {{ detail?.project.analysis_run?.taxonomy_version ?? detail?.meta.taxonomy_version }}
+                </dd>
+              </div>
+              <div>
+                <dt>完成时间</dt>
+                <dd>{{ detail?.project.analysis_run?.completed_at ?? analysis.analyzed_at }}</dd>
+              </div>
               <div><dt>审核状态</dt><dd>自动质量审查通过</dd></div>
             </dl>
           </section>

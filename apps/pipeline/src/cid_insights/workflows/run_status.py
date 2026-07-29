@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -16,6 +17,7 @@ from cid_insights.workflows.daily import DailyPhase, DailyRunState
 class RunKind(str, Enum):
     DAILY = "daily"
     BACKFILL = "backfill"
+    MANUAL_REVIEW = "manual_review"
     UNKNOWN = "unknown"
 
 
@@ -57,7 +59,7 @@ class RunInspection(ContractModel):
 
 
 class RunInspectionReport(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.1"] = "1.1"
     generated_at: datetime
     runs_root: str
     run_count: int = Field(ge=0)
@@ -67,6 +69,8 @@ class RunInspectionReport(ContractModel):
     returned_run_count: int = Field(ge=0)
     safe_to_start_daily_run: bool
     selected_active_run_id: str | None
+    selected_maintenance_run_id: str | None
+    selected_maintenance_run_kind: RunKind | None
     operator_attention_required: bool
     issues: list[RunStatusIssue] = Field(default_factory=list)
     runs: list[RunInspection] = Field(default_factory=list)
@@ -77,6 +81,8 @@ def _run_kind(run_directory: Path) -> RunKind:
         return RunKind.DAILY
     if (run_directory / "backfill-summary.json").is_file():
         return RunKind.BACKFILL
+    if (run_directory / "manual-review-summary.json").is_file():
+        return RunKind.MANUAL_REVIEW
     return RunKind.UNKNOWN
 
 
@@ -172,10 +178,55 @@ def _has_blocking_issue(inspection: RunInspection) -> bool:
     )
 
 
+def _prepared_source_quality_issues(run_directory: Path) -> list[RunStatusIssue]:
+    summary_path = run_directory / "prepared-summary.json"
+    if not summary_path.is_file():
+        return []
+    try:
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return []
+    issues: list[RunStatusIssue] = []
+    new_error_count = summary.get("new_error_count")
+    if (
+        not isinstance(new_error_count, bool)
+        and isinstance(new_error_count, int)
+        and new_error_count > 0
+    ):
+        issues.append(
+            RunStatusIssue(
+                severity="warning",
+                code="new_source_parse_errors",
+                message=(
+                    f"{new_error_count} source parse error(s) are new relative to the "
+                    "published baseline; inspect quality/parse-issues.json"
+                ),
+            )
+        )
+    unmatched_identity_decision_count = summary.get("unmatched_source_identity_decision_count")
+    if (
+        not isinstance(unmatched_identity_decision_count, bool)
+        and isinstance(unmatched_identity_decision_count, int)
+        and unmatched_identity_decision_count > 0
+    ):
+        issues.append(
+            RunStatusIssue(
+                severity="error",
+                code="stale_source_identity_decisions",
+                message=(
+                    f"{unmatched_identity_decision_count} active source identity "
+                    "decision(s) no longer match a complete current conflict group; "
+                    "inspect quality/identity/review.json"
+                ),
+            )
+        )
+    return issues
+
+
 def inspect_run_directory(run_directory: Path) -> RunInspection:
     actual_counts, ready_count, incomplete_count = _actual_job_counts(run_directory)
     state_path = run_directory / "run-state.json"
-    issues: list[RunStatusIssue] = []
+    issues = _prepared_source_quality_issues(run_directory)
     try:
         run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
     except (ValidationError, ValueError, OSError) as error:
@@ -317,6 +368,18 @@ def inspect_runs(
         for inspection in active_runs
         if inspection.run_kind in {RunKind.DAILY, RunKind.UNKNOWN}
     ]
+    maintenance_candidates = [
+        inspection
+        for inspection in active_runs
+        if inspection.run_kind in {RunKind.BACKFILL, RunKind.MANUAL_REVIEW}
+    ]
+    maintenance_candidates.sort(
+        key=lambda inspection: (
+            0 if inspection.run_kind is RunKind.MANUAL_REVIEW else 1,
+            inspection.last_event_at or datetime.min.replace(tzinfo=timezone.utc),
+            inspection.run_id,
+        )
+    )
     report_issues: list[RunStatusIssue] = []
     if len(daily_candidates) > 1:
         report_issues.append(
@@ -331,6 +394,7 @@ def inspect_runs(
         )
 
     selected_run = daily_candidates[0] if len(daily_candidates) == 1 else None
+    selected_maintenance_run = maintenance_candidates[0] if maintenance_candidates else None
     operator_attention_required = bool(report_issues) or any(
         inspection.run_kind in {RunKind.DAILY, RunKind.UNKNOWN} and _has_blocking_issue(inspection)
         for inspection in inspections
@@ -347,6 +411,21 @@ def inspect_runs(
                 inspection
                 for inspection in selected_inspections
                 if inspection.run_id != selected_run.run_id
+            ],
+        ]
+    if active_only and selected_maintenance_run is not None:
+        leading_run_ids = {
+            inspection.run_id
+            for inspection in (selected_run, selected_maintenance_run)
+            if inspection is not None
+        }
+        selected_inspections = [
+            *([selected_run] if selected_run is not None else []),
+            selected_maintenance_run,
+            *[
+                inspection
+                for inspection in selected_inspections
+                if inspection.run_id not in leading_run_ids
             ],
         ]
     selected_inspections = selected_inspections[:limit]
@@ -366,6 +445,12 @@ def inspect_runs(
             not daily_candidates and not report_issues and not blocking_historical_issue
         ),
         selected_active_run_id=selected_run.run_id if selected_run is not None else None,
+        selected_maintenance_run_id=(
+            selected_maintenance_run.run_id if selected_maintenance_run is not None else None
+        ),
+        selected_maintenance_run_kind=(
+            selected_maintenance_run.run_kind if selected_maintenance_run is not None else None
+        ),
         operator_attention_required=operator_attention_required,
         issues=report_issues,
         runs=selected_inspections,

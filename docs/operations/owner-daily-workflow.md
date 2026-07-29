@@ -1,6 +1,6 @@
 # 项目 Owner 日常维护与发布手册
 
-> 适用版本：V1.1
+> 适用版本：V1.4
 >
 > 适用环境：Windows、本地 ChatGPT / Codex 桌面应用、Python 3.12、Node.js 24
 >
@@ -29,6 +29,7 @@ README 摘要 + 本地网页预览 + 静态站点或 ECS
 - 只有新增或实质变化才生成 Analysis Job；
 - 已发布且输入未变化的项目复用原 Analysis Artifact；
 - ChatGPT 一次只研究任务清单中指定的项目；
+- 只有 `codex` / `chatgpt` 使用 GPT-5.6 或后续模型生成的 Insight 才能进入正式数据；
 - 聚合程序只重新构建受当前正式资产决定的确定性结果；
 - 失败运行不推进基线，也不替换当前公开版本。
 
@@ -66,13 +67,15 @@ uv run python -m cid_insights bootstrap-baseline
 
 ### 配置本地 ChatGPT 定时任务
 
-在 ChatGPT / Codex 桌面应用中创建独立 Scheduled task：
+当前 ChatGPT / Codex 桌面应用中的独立 Scheduled task 已配置为：
 
-- 项目目录选择本仓库；
-- 推荐每天 01:00（Asia/Shanghai）运行；
+- 任务 ID：`cid-insights`，状态为 `ACTIVE`；
+- 执行环境：本地项目，目录选择本仓库；
+- 运行时间：每天 01:00（Asia/Shanghai）；
+- 执行模型：`gpt-5.6-sol`，推理强度 `high`；
+- 通知策略：只通知失败运行；
 - Prompt 使用
   [`automation/prompts/daily-production-cycle.md`](../../automation/prompts/daily-production-cycle.md)；
-- 使用本地项目模式，以便复用 `data/current` 与未完成运行；
 - 机器需要保持开机，桌面应用需要保持运行，项目路径需要可访问；
 - 先手动试跑 Prompt，并人工检查最初几次结果；
 - 使用完成任务所需的最小文件与网络权限。
@@ -82,8 +85,11 @@ ChatGPT 网页端的任务不能直接使用本机文件夹；本项目的日常
 [OpenAI Scheduled tasks](https://learn.chatgpt.com/docs/automations.md)。
 
 仓库日程配置位于
-[`config/schedules/daily.json`](../../config/schedules/daily.json)。它是项目期望节奏，
-真正的触发器由 ChatGPT 桌面应用管理，不由 GitHub Actions 代替。
+[`config/schedules/daily.json`](../../config/schedules/daily.json)。它是可审计、可评审的
+期望运行契约；真正的触发器仍由 ChatGPT 桌面应用管理，不由 GitHub Actions 代替。
+修改运行时间、模型或 Prompt 后，必须同时检查桌面任务与仓库配置，避免二者漂移。
+配置中的模型代表任务宿主的预设；每次研究产物的 `agent-run.json` 仍必须记录该次运行
+实际报告的模型标识，不能机械复制配置值或在宿主未提供时猜测。
 
 ## 4. 日常流程
 
@@ -104,7 +110,9 @@ review required 与 rejected 数量。它不会修改任何运行。
 .\automation\scripts\daily-production.ps1 -Phase Inspect
 ```
 
-只有输出中 `safe_to_start_daily_run=true` 才能新建日常运行。出现
+只有输出中 `safe_to_start_daily_run=true` 才能新建日常运行。`selected_active_run_id`
+表示需要先恢复的日常来源运行；`selected_maintenance_run_id` 表示日常运行完成后应恢复的
+人工复核或历史回填运行。维护运行不会阻止新的日常同步。出现
 `operator_attention_required=true` 时保留现场，不手工改写状态文件。
 
 ### Step 1：程序清洗、格式化和生成增量任务
@@ -122,6 +130,8 @@ review required 与 rejected 数量。它不会修改任何运行。
 
 - Python + Pydantic；
 - URL 和项目身份使用确定性规则；
+- `prepared-summary.json` 同时记录当前、基线、新增和已解决解析错误；没有基线时差异字段
+  为 `null`；
 - 原始与格式化快照保存在 `data/runs/{run_id}/input` 和 `parsed`；
 - 每个待研究项目拥有独立的
   `jobs/pending/{job_id}/analysis-job.json`；
@@ -136,7 +146,27 @@ review required 与 rejected 数量。它不会修改任何运行。
 ```
 
 脚本先执行只读巡检、检查增量基线，再调用 `prepare-run`。业务规则仍在 Python
-CLI 中，PowerShell 只提供 Owner 入口，不复制解析和变化逻辑。
+CLI 中，PowerShell 只提供 Owner 入口，不复制解析和变化逻辑。固定本次来源后，脚本立即
+再巡检一次；新出现的 `repair`、`review` 或全局 operator issue 会在任何 Agent 研究前
+阻断。
+
+如果巡检出现 `new_source_parse_errors`，先查看
+`data/runs/{run_id}/quality/parse-issues.json`，确认新增错误是否意味着项目记录没有
+进入结构化数据。该问题会显式提醒 Owner，但在其余 Analysis Job 完整时不自动阻塞
+ChatGPT 研究；这样可隔离单条上游异常，同时不让已知历史错误掩盖新的格式回归。
+上游条目存在、但 Markdown 项目链接为空时，程序以 `missing_project_url` 警告保留原文，
+并把它计入“未结构化项目项”；这不是解析器格式回归，也不会通过开发者主页或猜测 URL
+制造项目身份。Owner 应优先推动上游补充可验证入口，补齐前不为该条目创建 Insight 任务。
+
+`quality/identity/review.json` 会列出每一组同 URL 身份冲突及其完整来源记录。指标中的
+“已识别冲突”是审计总量，“待裁决冲突”才是 Owner 的处理队列。确认是域名易主、多个
+项目误填同一主页等情况时，在 `config/identity/project-decisions.json` 新增
+`source_record_decisions`；不要修改原始 Source Record，也不要在解析器中加入域名特例。
+裁决需要记录固定 revision 的上游证据、理由、执行者和时间。重新执行 Prepare 后，程序
+会确定性拆分身份，并为新增的正式项目身份生成 Insight 任务。“需更新的来源身份裁决”
+大于 0 表示来源记录集合已变化，旧裁决不再完整匹配；应重新复核，而不是让新增记录静默
+继承旧身份。程序不会应用该裁决中的任何部分，`inspect-runs` 会返回
+`stale_source_identity_decisions` 和 `repair`，在 Owner 更新或撤销裁决前阻断研究与发布。
 
 ### Step 2：本地 ChatGPT 增量研究单个项目
 
@@ -162,9 +192,14 @@ agent-run.json
 - 任务边界来自 `analysis-job.json`，不是由 ChatGPT 自行扫描全部项目；
 - 固定研究规范位于
   [`config/prompts/project-research-v2.md`](../../config/prompts/project-research-v2.md)；
-- 每次最多处理 5 个任务，剩余任务留在同一运行中下次继续；
+- 每个日常循环最多研究 5 个项目；新增与变化项目先使用额度，剩余额度才用于人工复核或
+  历史回填；
 - 每个项目失败彼此隔离；
 - ChatGPT 只能写当前 Job 的 `output/`；
+- `agent-run.json` 必须记录实际 `agent`、LLM `model`、Prompt、Schema、Taxonomy
+  和真实 UTC 时间；模型标识来自执行宿主，不能猜测或留空；
+- 质量策略 `1.2` 的最低模型门槛是 `gpt-5.6`。DeepSeek、GPT-5、未知模型和缺少
+  Agent Run 证明的结果全部作废，不能进入正式聚合；
 - 完成后对单个 Bundle 执行 Schema、证据、快照和 taxonomy 校验。
 
 **如何启动**
@@ -179,11 +214,12 @@ agent-run.json
 
 1. 校验 Agent 产物的 Schema、身份、证据引用、来源快照、taxonomy 和 Markdown/JSON
    一致性；
-2. 将任务分流为 approved、review required、rejected 或 pending；
-3. 只晋级 approved 资产；
-4. 构建 Canonical、Enriched、Metrics 和 Insight Candidate；
-5. 生成 DuckDB / Parquet 分析快照并执行 SQL 对账；
-6. 生成不可变 Serving 版本、浏览器最小数据和原子 current 指针。
+2. 校验执行者和模型是否满足 `config/quality/defaults.json` 的分析来源门槛；
+3. 将任务分流为 approved、review required、rejected 或 pending；
+4. 只晋级 approved 资产；
+5. 构建 Canonical、Enriched、Metrics 和 Insight Candidate；
+6. 生成 DuckDB / Parquet 分析快照并执行 SQL 对账；
+7. 生成不可变 Serving 版本、浏览器最小数据和原子 current 指针。
 
 这里的“编译”是确定性数据编译，不调用 LLM 计算项目数、占比、排序或趋势。
 
@@ -198,12 +234,63 @@ agent-run.json
 脚本先运行 `process-run`，再根据巡检结果：
 
 - `publish`：自动调用 `publish-run`；
-- `research`：保留 pending，等待下次 ChatGPT 继续；
+- `research`：保留 pending，等待下次 ChatGPT 继续；如果这是人工复核或历史回填运行，
+  且已经产生 approved 结果，则先调用 `publish-approved` 增量发布这些正式资产；
 - `review`：停止，交给 Owner；
 - `repair`：停止并保留现场。
 
+`publish-approved` 不把维护运行标记为完成，也不推进来源、链接健康或身份审计基线。
+它只把本次已经通过确定性校验的项目资产晋级，并重新生成 DuckDB / Parquet、Serving、
+网页数据和 README 摘要。未研究 Job 留在原目录，下次继续；重复执行得到相同数据版本。
+日常来源运行仍必须完整解决本批次任务后才能使用 `publish-run` 推进来源基线。
+
 人工复核完成后使用 `resume-review` 记录说明，再重新执行 `Finalize`。不得通过编辑
 状态文件绕过质量门禁。
+
+### Step 3.5：用剩余额度持续补齐历史 Insight
+
+**做什么**
+
+日常来源运行成功完成后，自动任务使用当天尚未消耗的研究额度恢复人工复核或历史回填；
+没有未完成维护运行时，再创建最多一个新的有界回填。这样每日新增不会被历史数据阻塞，
+历史覆盖也不会因为无人手工建批次而永久停滞。
+
+**如何做**
+
+1. `inspect-runs --active-only` 分别选择日常运行和维护运行；
+2. 人工复核运行优先于普通回填，同类运行优先恢复最早未完成者；
+3. `inspect-coverage` 按当前质量策略和最新来源输入计算正式覆盖、旧模型无效资产、过期
+   分析、活动队列与未排队项目，并按日程中的统一研究额度计算理论最少完整循环数；
+4. 只有没有未完成维护运行且仍有未覆盖项目时，按 `stable_sample` 创建有界回填；
+5. 已完成运行中的旧 Job 不再占用队列；DeepSeek、GPT-5、其他不满足当前模型门槛的资产，
+   以及输入指纹不再匹配当前项目记录的过期分析，都视为未覆盖；
+6. 维护运行中的 approved 结果不等待同批次全部研究完成：`publish-approved` 会在保留
+   pending 和 `partial` 状态的同时更新正式分析、指标、README 摘要和网页数据；
+7. 维护运行最终全部解决后仍由 `publish-run` 收口运行，但不改变其固定来源快照。
+
+**如何启动**
+
+通常由 Scheduled task 在日常运行完成后自动处理。Owner 需要手工补齐时可以执行：
+
+```powershell
+.\automation\scripts\daily-production.ps1 `
+  -Phase Backfill `
+  -RunId 2026-07-29
+```
+
+默认额度来自 `config/schedules/daily.json.research_budget_per_cycle`。Owner 需要做一次
+有界容量试验时可以显式传入 `-Limit`，但这不会修改日程配置或后续自动任务。该入口会先
+检查日常与维护运行，再按当前模型策略计算剩余覆盖，不会创建重复队列。检查完整覆盖状态：
+
+```powershell
+uv run python -m cid_insights inspect-coverage
+```
+
+输出中的 `remaining_project_count` 包括已经排队和尚未排队、但仍缺少合格正式 Insight 的
+项目；`minimum_full_budget_cycle_count` 是按当前每轮研究额度向上取整的理论下限。它假设
+每轮额度全部成功用于研究，不考虑未来新增、人工复核、失败重试、停机或日常任务挤占，不能
+当作完成日期承诺。Owner 应在最初几轮根据实际耗时、复核率和单项目成本调整日程预算，而
+不是在 Prompt、脚本和文档中分别修改固定数字。
 
 ### Step 4：README 与网页呈现
 
@@ -223,10 +310,13 @@ README 面向第一次进入仓库的人，展示项目定位、当前真实数�
 
 ```powershell
 uv run python -m cid_insights render-readme-summary
+uv run python -m cid_insights render-owner-status
 ```
 
-CI 和 `Verify` 使用 `--check` 检测漂移但不写文件。ChatGPT 不计算或改写区块内数字；
-区块外的定位、设计和运行说明仍由 Owner 维护。
+第二个命令同步 `docs/planning/current-state.md` 中的受控公开数据区块。CI 和 `Verify`
+使用 `--check` 检测漂移但不写文件。ChatGPT 不计算或自由改写这些区块内数字；区块外的
+定位、设计和运行说明仍由 Owner 维护。活动运行、维护队列和剩余覆盖是本地实时状态，
+只通过 `inspect-runs` 与 `inspect-coverage` 查看，不复制到持久文档。
 
 **网页**
 
@@ -237,6 +327,10 @@ CI 和 `Verify` 使用 `--check` 检测漂移但不写文件。ChatGPT 不计算
 - Trends / Landscape：确定性趋势候选与交叉矩阵；
 - Reports：审核样本报告；
 - Methodology：数据健康、Agent 生产健康和跨版本数据资产成熟度。
+
+项目卡片显示执行 Agent / 模型；项目详情的“分析版本”同时显示 Agent、LLM 模型、
+Prompt、Schema、Taxonomy 和完成时间。用户不需要读取内部运行目录就能判断结论由哪个
+模型版本生成。
 
 **本地预览**
 
@@ -267,6 +361,7 @@ GitHub Actions 当前负责代码质量和可选静态部署，不负责本地 C
 - Analysis Job 数、完成数、待处理数和失败数；
 - 当前 source revision 与 data version；
 - 分析覆盖、声明证据覆盖、链接检查覆盖和异常；
+- 所有正式分析的 Agent / 模型标识是否存在且达到 GPT-5.6 门槛；
 - `render-readme-summary --check` 是否确认 README 与当前发布一致；
 - 本地网页的首页、项目详情、趋势和方法页是否正常。
 
@@ -281,9 +376,9 @@ Playwright 桌面/移动端/axe 回归。
 
 **Git**
 
-日常生产只提交新的正式 Analysis Artifact、浏览器 Serving 数据和确定性生成的 README
-摘要。`data/runs`、`data/current`、`data/serving`、`data/analytical`、缓存和构建产物不
-提交。推荐提交信息：
+日常生产只提交新的正式 Analysis Artifact、浏览器 Serving 数据，以及确定性生成的
+README 和 Owner 状态摘要。`data/runs`、`data/current`、`data/serving`、
+`data/analytical`、缓存和构建产物不提交。推荐提交信息：
 
 ```text
 data: publish CID Insights daily update YYYY-MM-DD
@@ -295,17 +390,26 @@ Serving 版本不可变。发布失败不会移动 current 指针；已发布版
 current 指针切回上一稳定版本并记录原因，不删除失败批次。方法页的版本历史用于比较数据
 生产成熟度和确认回滚目标，不应解释成独立开发者生态趋势。
 
+浏览器公开目录只保留 `current.json` 指向的可部署数据包；发布器在新版本完整校验并切换
+指针后自动清理旧包。紧凑版本历史仍保存在当前数据包中，完整文件可通过 Git 恢复。不要
+把 `apps/web/public/data` 当作长期对象存储或依赖旧目录做线上回滚。
+
 ## 5. 运行状态速查
 
 | 状态 / 建议动作 | Owner 应做什么 |
 | --- | --- |
-| `safe_to_start_daily_run=true` | 执行 `Prepare` |
+| `safe_to_start_daily_run=true` | 可以执行 `Prepare`；维护运行不阻塞日常同步 |
+| `selected_active_run_id` | 优先恢复日常来源运行 |
+| `selected_maintenance_run_id` | 日常完成后恢复人工复核或历史回填 |
 | `research` | 让本地 ChatGPT 继续同一运行 |
 | `process` | 执行 `Finalize` |
 | `review` | 阅读 `review-queue`，修订后 `resume-review` |
 | `publish` | `Finalize` 会自动发布 |
 | `repair` | 停止自动化，按 `issues` 修复状态或文件 |
-| `partial` 且只有 pending | 正常增量积压，不推进发布 |
+| `new_source_parse_errors` | 检查本次新增解析错误及缺失记录；其余研究任务可以继续 |
+| `stale_source_identity_decisions` | 旧裁决与当前完整冲突组不匹配；重新复核身份策略后重建运行 |
+| 维护运行 `partial` 且有 approved | `Finalize` 增量发布 approved，保留 pending 和来源基线 |
+| 日常运行 `partial` 且只有 pending | 正常增量积压，不推进来源基线 |
 | completed | 检查发布摘要、网页与 Git 变化 |
 
 ## 6. 文件和结果去哪里
@@ -315,6 +419,7 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 | 运行现场 | `data/runs/{run_id}` | 否 |
 | 最近成功增量基线 | `data/current` | 否 |
 | 正式项目分析资产 | `data/analysis-artifacts/{project_id}` | 是 |
+| 作废分析审计记录 | `data/quarantine/analysis-artifacts/{project_id}` | 是 |
 | 完整 Serving | `data/serving/{data_version}` | 否 |
 | DuckDB / Parquet | `data/analytical/{data_version}` | 否 |
 | 浏览器发布数据 | `apps/web/public/data/{data_version}` | 是 |
@@ -329,7 +434,21 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 | 每周 | 程序汇总，Owner 审阅 | 新增项目观察与弱信号 |
 | 每月 | 程序比较完整窗口，Owner 审阅 | 满足样本门槛的趋势和月度报告 |
 | 按需 | Owner | Taxonomy、身份冲突、Prompt、质量策略和部署变更 |
-| 有界回填 | 本地 ChatGPT + Owner | 逐批提升历史项目分析覆盖，不挤占每日新增 |
+| 有界回填 | 本地 ChatGPT；Owner 看异常 | 使用每日剩余研究额度提升历史覆盖，不挤占新增 |
+
+### 历史项目全部覆盖
+
+“所有项目最终至少有一份 GPT-5.6 或后续模型 Insight”是覆盖目标，不等于一次性创建
+数千个任务。每天新增链路优先；空闲容量由 Scheduled task 自动用于有界回填。Owner
+可以只读检查：
+
+```powershell
+uv run python -m cid_insights inspect-coverage
+```
+
+同一个循环的总研究额度是 5，而不是日常 5 个再额外回填 5 个。重复运行
+`prepare-backfill` 会跳过已有合格且输入新鲜的正式资产与活动队列；旧 DeepSeek、GPT-5、
+隔离资产和过期分析不计入覆盖，因此会重新入队，直到正式分析覆盖达到项目总数。
 
 ## 8. 当前已实现与明确未实现
 
@@ -338,9 +457,11 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 - 四板面同步、格式化、稳定身份与增量变化检测；
 - 本地 ChatGPT 可执行的 Scheduled task Prompt；
 - 单项目证据化 Analysis Artifact；
+- GPT-5.6 最低模型来源门槛和前端逐项目模型标识；
 - 任务分流、人工复核审计、幂等恢复与原子发布；
 - DuckDB / Parquet、确定性指标、报告、网页和版本历史；
 - 受控 README 数据摘要生成、幂等更新和 CI 漂移检查；
+- 模型策略感知的覆盖巡检、日常与维护双队列选择、剩余额度自动回填；
 - 本地预览、完整验证和可选 GitHub Pages 发布框架。
 
 尚未实现：

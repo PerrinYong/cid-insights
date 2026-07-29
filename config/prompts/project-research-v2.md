@@ -83,6 +83,9 @@
   不得直接给本地墙上时间追加 `Z`。
 - 只有宿主明确提供 token 或费用时才写入 `agent-run.json.usage`。无法取得时使用
   `unavailable` 并留空数值；没有明确模型价格版本时不得自行估算费用。
+- `agent-run.json` 必须记录实际执行 Insight 的 `agent` 和宿主明确提供的 `model`
+  标识，以及 Prompt、Analysis Schema 和 Taxonomy 版本。不得根据界面名称猜测模型，
+  也不得把模型留空；宿主无法提供精确快照时，记录其可验证的最具体模型标识。
 
 ## 完成前自检
 

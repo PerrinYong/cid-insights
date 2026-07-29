@@ -19,8 +19,9 @@ ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = Path("config/quality/defaults.json")
 TAXONOMY = Path("config/taxonomy/2026.1.json")
 REAL_ANALYSIS_JOB = Path("tests/fixtures/opentypeless-analysis-job.json")
-REAL_ANALYSIS_ARTIFACT = Path(
-    "data/analysis-artifacts/project-31c289066f0b7a4c2552/analysis-opentypeless-20260729-b0062ac"
+LEGACY_ANALYSIS_ARTIFACT = Path(
+    "data/quarantine/analysis-artifacts/"
+    "project-31c289066f0b7a4c2552/analysis-opentypeless-20260729-b0062ac"
 )
 FORMAL_ANALYSIS_ARTIFACTS = Path("data/analysis-artifacts")
 
@@ -214,17 +215,17 @@ def test_review_resolution_is_fingerprinted_and_persisted_with_validated_analysi
     )
 
 
-def test_real_opentypeless_analysis_passes_automated_quality_review() -> None:
+def test_legacy_gpt5_analysis_is_rejected_by_publication_policy() -> None:
     decision, bundle = validate_analysis_job_output(
         job=load_analysis_job(REAL_ANALYSIS_JOB),
-        output_directory=REAL_ANALYSIS_ARTIFACT,
+        output_directory=LEGACY_ANALYSIS_ARTIFACT,
         policy=load_quality_policy(QUALITY_POLICY),
         taxonomy=load_taxonomy(TAXONOMY),
     )
 
     assert bundle is not None
-    assert decision.disposition is ReviewDisposition.APPROVED
-    assert decision.reasons == []
+    assert decision.disposition is ReviewDisposition.REJECTED
+    assert any("minimum model family is gpt-5.6" in reason for reason in decision.reasons)
 
 
 def test_uncontrolled_semantic_tags_cannot_silently_enter_metrics(
@@ -408,6 +409,36 @@ def test_evidence_access_time_must_fall_within_agent_run(tmp_path: Path) -> None
     assert any(
         check.check_id == "evidence_access_times_within_agent_run"
         and check.status.value == "failed"
+        for check in decision.checks
+    )
+
+
+def test_agent_run_completion_must_not_be_in_the_future(tmp_path: Path) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "future-agent-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="future-agent-time-check",
+    )
+    agent_run_path = output_directory / "agent-run.json"
+    agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
+    agent_run["completed_at"] = "2099-07-29T00:30:00Z"
+    agent_run_path.write_text(
+        json.dumps(agent_run, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(
+            run_directory / "jobs/pending/future-agent-time-check/analysis-job.json"
+        ),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    assert any(
+        check.check_id == "agent_run_not_in_future" and check.status.value == "failed"
         for check in decision.checks
     )
 

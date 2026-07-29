@@ -11,6 +11,7 @@ uv sync --extra dev --locked
 uv run python -m cid_insights export-schemas
 uv run python -m cid_insights bootstrap-baseline
 uv run python -m cid_insights inspect-runs --active-only
+uv run python -m cid_insights inspect-coverage
 uv run python -m cid_insights scaffold-run --run-id local-demo
 uv run python -m cid_insights prepare-backfill --run-id backfill-local --limit 5
 uv run python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
@@ -18,17 +19,23 @@ uv run python -m cid_insights prepare-run --run-id local-demo
 uv run python -m cid_insights process-run --run-directory data/runs/local-demo
 uv run python -m cid_insights resume-review --run-directory data/runs/local-demo --job-id <job-id> --note "<review decision>"
 uv run python -m cid_insights publish-run --run-directory data/runs/local-demo
+uv run python -m cid_insights publish-approved --run-directory data/runs/backfill-local
+uv run python -m cid_insights render-readme-summary
+uv run python -m cid_insights render-owner-status
 ```
 
-`bootstrap-baseline` 只初始化增量比较起点；`prepare-backfill` 从尚无正式分析的项目中
-按最近收录时间生成有界队列。`resume-review` 保留首次分流原因、复核前后 Bundle
+`bootstrap-baseline` 只初始化增量比较起点；`inspect-coverage` 按当前模型来源策略
+计算合格分析、失效正式资产、活动队列和未排队项目；`prepare-backfill` 只从仍需正式
+Insight 且未处于活动队列的项目中生成有界任务。`resume-review` 保留首次分流原因、复核前后 Bundle
 指纹、修正状态与人工说明，再把已编辑任务送回同一套 Schema、证据、taxonomy 和
 置信度校验；多轮复核不会覆盖最初审计起点。
 
 `inspect-runs` 输出机器可读 JSON，使用磁盘上的任务目录重新计算 pending、approved、
-review required 和 rejected 数量，并识别完整待校验 Bundle。Scheduled task 必须先读取
-该报告；`operator_attention_required=true` 时不得自行越过人工复核或修复门槛。
+review required 和 rejected 数量，并分别选择日常来源运行与维护运行。Scheduled task
+必须先读取该报告；`operator_attention_required=true` 时不得自行越过人工复核或修复门槛。
 
 `publish-run` 在浏览器数据和来源基线推进前构建分析快照并执行 SQL 对账；分析快照
 失败时运行保持 `aggregating`。已有 serving 可通过 `build-analytical` 独立重建，
-输出位于 `data/analytical/{data_version}`。
+输出位于 `data/analytical/{data_version}`。`publish-approved` 只用于仍有 pending 的
+人工复核或历史回填运行：它晋级已批准资产并重建公开数据，但不关闭运行或推进来源基线。
+两个 `render-*` 命令分别同步 README 与 Owner 当前状态中的受控生成区块。

@@ -45,12 +45,18 @@ class PublicationGuardrails(ContractModel):
         return self
 
 
+class AnalysisProvenancePolicy(ContractModel):
+    eligible_agents: list[Literal["codex", "chatgpt"]] = Field(min_length=1)
+    minimum_model_family: str = Field(min_length=1)
+
+
 class QualityPolicy(ContractModel):
     version: str
     blocking: QualityBlockingRules
     review_thresholds: ReviewThresholds
     trend_guardrails: TrendGuardrails
     publication_guardrails: PublicationGuardrails
+    analysis_provenance: AnalysisProvenancePolicy
 
 
 class TaxonomyRules(ContractModel):

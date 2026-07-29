@@ -42,7 +42,8 @@ defineProps<{
   font-family: var(--font-mono);
   font-size: clamp(28px, 3vw, 40px);
   font-weight: 600;
-  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
   line-height: 1;
 }
 

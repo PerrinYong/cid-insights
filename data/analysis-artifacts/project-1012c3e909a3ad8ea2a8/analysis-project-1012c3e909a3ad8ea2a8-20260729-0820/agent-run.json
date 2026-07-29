@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "job_id": "2026-07-29-1510-project-1012c3e909a3ad8ea2a8-project_added",
+  "project_id": "project-1012c3e909a3ad8ea2a8",
+  "source_fingerprint": "45fe680bd97cb5fe82aafa4b2c18ba89add470aa152151ac791b111d376d6722",
+  "agent": "codex",
+  "model": "gpt-5.6-sol",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T08:17:00Z",
+  "completed_at": "2026-07-29T08:24:30Z",
+  "status": "success",
+  "sources_visited": [
+    "https://ruby-china.org/topics/30260",
+    "https://1c7.me/my-project-chinese/",
+    "https://github.com/1c7/chinese-independent-developer/blob/d642cee1e40d5573ada07f4d6b3cf0e0a10049a6/pages/README-2018-2020.md#L1544"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "cost_measurement": "unavailable",
+    "note": "当前 Codex 桌面任务未提供逐项目 token 与费用遥测。"
+  }
+}
