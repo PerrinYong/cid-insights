@@ -170,6 +170,29 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   expect(consoleErrors).toEqual([])
 })
 
+test('headline and percentage displays remain legible across viewports', async ({
+  page,
+}) => {
+  await page.goto('/')
+
+  const headlineContinuation = page.locator('.hero__continuation')
+  await expect(headlineContinuation).toHaveCSS('display', 'block')
+  await expect(page.locator('.hero__nowrap')).toHaveCSS('white-space', 'nowrap')
+
+  const metricValues = page.locator('.metric-card__value')
+  await expect(metricValues.first()).toBeVisible()
+  expect(await metricValues.evaluateAll((elements) =>
+    elements.map((element) => getComputedStyle(element).letterSpacing),
+  )).toEqual(Array.from({ length: await metricValues.count() }, () => 'normal'))
+
+  await page.goto('/trends')
+  const coverageValues = page.locator('.trend-window > strong')
+  await expect(coverageValues.first()).toBeVisible()
+  expect(await coverageValues.evaluateAll((elements) =>
+    elements.map((element) => getComputedStyle(element).letterSpacing),
+  )).toEqual(Array.from({ length: await coverageValues.count() }, () => 'normal'))
+})
+
 test('chart data is available without hover and exports the published values', async ({
   page,
 }) => {

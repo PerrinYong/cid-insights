@@ -166,7 +166,12 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
     <section class="hero">
       <div class="hero__copy">
         <p class="eyebrow">Chinese Independent Developer Insights</p>
-        <h1>看见项目，也看见<br />项目背后的需求与趋势。</h1>
+        <h1>
+          <span>看见项目，也看见</span>
+          <span class="hero__continuation">
+            项目背后的需求与<span class="hero__nowrap">趋势。</span>
+          </span>
+        </h1>
         <p>把公开项目资料转化为可追踪、可比较、可用于行动的产品与技术洞察。</p>
         <div class="hero__actions">
           <RouterLink class="button button--primary" to="/discover">浏览已分析项目</RouterLink>
@@ -349,6 +354,14 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
   font-weight: 570;
   letter-spacing: -0.065em;
   line-height: 1.04;
+}
+
+.hero__continuation {
+  display: block;
+}
+
+.hero__nowrap {
+  white-space: nowrap;
 }
 
 .hero__copy > p:not(.eyebrow) {
@@ -550,7 +563,7 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
   }
 
   .hero__copy h1 {
-    font-size: 46px;
+    font-size: 40px;
   }
 
   .signal__index {

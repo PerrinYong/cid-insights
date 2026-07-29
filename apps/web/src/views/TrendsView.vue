@@ -393,7 +393,8 @@ const statusOption = computed<EChartsCoreOption>(() => {
   margin: 16px 0 2px;
   font-family: var(--font-mono);
   font-size: 42px;
-  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
 }
 
 .trend-window ul {
