@@ -1,34 +1,34 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-61410da21988d7911423",
+  "data_version": "data-f4756e608f4507b94fbd",
   "source_revision": "a1960bb68f3db20d8111bfee4ad7ac44d4434eef",
-  "data_generated_at": "2026-07-29T15:49:27.978627Z",
+  "data_generated_at": "2026-07-29T16:11:29.646964Z",
   "viewport": {
     "width": 1440,
     "height": 900,
     "device_scale_factor": 1
   },
   "preview_project": {
-    "project_id": "project-01f05bf85251d65d9ca7",
-    "project_name": "Telegram AI助手",
+    "project_id": "project-029999680ce6a54f573f",
+    "project_name": "iMessage AI 助手",
     "analysis_agent": "codex",
     "analysis_model": "gpt-5.6-sol"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 144295,
-      "sha256": "101a67379543950a1a23b9729178c14066ac239d6d7028744685557e1d303256"
+      "byte_count": 143517,
+      "sha256": "9ce797ab2c4fbf8e956c1c6f547eefb8314e0a992779dfe5fd9f69904e989ba8"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 157343,
-      "sha256": "6e56c49277bcf295619f3ac66d56c7cfd715aab8d68c475c5354f68366823252"
+      "byte_count": 157572,
+      "sha256": "609afc1b3371cbdbfd7c671fd42f611370df9c3c37cc556b0774c3f4aa8fbf18"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 127596,
-      "sha256": "44fe445e4197fda2cb76f7040bc7b1f1a13882e5a2726396d5bf35e34eda820c"
+      "byte_count": 133444,
+      "sha256": "c5662027bf31428b8ebabf8a5ee2a30ac65ac561e8a34b08cb78abe75ca72a48"
     }
   ]
 }

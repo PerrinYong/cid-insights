@@ -1,0 +1,196 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0227db0f0611432597a4-20260729-a1960bb6",
+  "project_id": "project-0227db0f0611432597a4",
+  "analyzed_at": "2026-07-29T16:00:00Z",
+  "identity": {
+    "project_name": "JetBrains Maple Mono",
+    "developer_name": "Space Time",
+    "primary_url": "https://github.com/SpaceTimee/Fusion-JetBrainsMapleMono",
+    "repository_url": "https://github.com/SpaceTimee/Fusion-JetBrainsMapleMono"
+  },
+  "editorial": {
+    "one_sentence": "面向需要中英文等宽代码字体的开发者，通过自动融合 JetBrains Mono 与 Maple Mono，提供 2:1 对齐、连字、Nerd Font 和多种渲染变体。",
+    "short_summary": "JetBrains Maple Mono 是采用 OFL-1.1 发布的开源合成字体，以 JetBrains Mono 的非中日字形和 Maple Mono 的中日字形为基础，强调中英文 2:1 等宽、高可读性、智能连字、Nerd Font 与 Hint 支持。项目通过 GitHub Workflows 定期检查上游更新，自动构建、优化并发布多个可选变体。",
+    "why_it_matters": "它解决了程序员在中英文混排代码和终端界面中的字形覆盖、对齐与渲染问题，并把持续追踪两个上游字体的维护成本转化为自动化发布流程。",
+    "key_takeaways": [
+      "组合成熟上游资产可以解决单个项目覆盖不完整的具体体验问题",
+      "用可解释的文件命名暴露 Nerd Font、窄字宽、连字和 Hint 等关键权衡",
+      "持续同步型衍生项目需要把上游检查、构建、优化和发布做成自动化链路"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要中英文混排代码字体的开发者",
+      "使用终端、代码编辑器和 IDE 的用户",
+      "希望兼顾连字、图标和低分辨率渲染的人"
+    ],
+    "usage_contexts": [
+      "在代码编辑器中阅读中英文混排代码和注释",
+      "在终端中使用 Nerd Font 图标",
+      "为低分辨率屏幕选择 Hinted 版本",
+      "按需要启用或禁用连字与窄字宽"
+    ],
+    "jobs_to_be_done": [
+      "获得字形覆盖完整、等宽对齐且适配开发工具的中英文字体"
+    ],
+    "pain_points": [
+      "西文字体常缺少中日字形，需要系统回退导致风格和字宽不一致",
+      "中英文宽度不稳定会破坏代码、表格和终端布局",
+      "连字、Nerd Font、窄字宽和 Hint 之间存在不同使用权衡"
+    ],
+    "existing_alternatives": [
+      "单独使用 JetBrains Mono 并依赖系统中文回退字体",
+      "单独使用 Maple Mono",
+      "其他中英文合成编程字体"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "library"
+    ],
+    "platforms": [
+      "跨平台字体文件"
+    ],
+    "core_capabilities": [
+      "融合 JetBrains Mono 与 Maple Mono 字形",
+      "保持中英文 2:1 等宽对齐",
+      "提供智能连字、Nerd Font、No Ligatures、CN Narrow 与 Hinted 变体",
+      "自动检查上游、构建、优化并发布 Release"
+    ],
+    "workflow": [
+      "根据 NF、NR、NL 和 HT 标记选择字体包",
+      "下载并安装对应 Release",
+      "在编辑器或终端中选择字体并按需配置连字",
+      "项目自动检查上游更新并生成新版本"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "offline",
+      "local_first"
+    ],
+    "privacy_characteristics": [
+      "字体安装后在本地离线使用"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "用 Maple Mono 补充 JetBrains Mono 的中日字形空缺",
+      "明确以中英文 2:1 对齐为目标",
+      "通过多个命名变体让用户选择图标、字宽、连字和 Hint",
+      "持续自动追踪两个上游并发布合成结果"
+    ],
+    "tradeoffs": [
+      "CN Narrow 会破坏中英文 2:1 完美对齐",
+      "Nerd Font 会增加字体文件体积",
+      "Hinted 版本改善低分辨率均匀度，但可能让高分辨率渲染略显模糊",
+      "合成字体依赖两个上游字体的许可证、字形与版本变化"
+    ],
+    "limitations": [
+      "不同编辑器的字体渲染和连字设置仍需用户调整",
+      "自动合成和优化流程完整执行时间较长",
+      "项目路线仍包含可变字重和更多字体格式等未完成方向"
+    ],
+    "comparable_projects": [
+      "JetBrains Mono",
+      "Maple Mono",
+      "其他中英文合成编程字体"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "GitHub Workflows",
+        "category": "automation",
+        "evidence_ids": [
+          "ev-jetbrains-maple-readme"
+        ]
+      },
+      {
+        "name": "Bash",
+        "category": "automation",
+        "evidence_ids": [
+          "ev-jetbrains-maple-readme"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [],
+    "primary_jtbd": "build_software",
+    "capability_tags": [
+      "automation",
+      "publishing",
+      "other"
+    ],
+    "user_tags": [
+      "developers",
+      "designers"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-jetbrains-maple-composition",
+      "kind": "source_fact",
+      "statement": "项目将 JetBrains Mono 与 Maple Mono 合成为跨平台字体，并用 Maple Mono 补充中日字形。",
+      "evidence_ids": [
+        "ev-jetbrains-maple-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-jetbrains-maple-features",
+      "kind": "source_fact",
+      "statement": "项目强调中英文 2:1 等宽对齐，并提供连字、Nerd Font、No Ligatures、CN Narrow 与 Hinted 变体。",
+      "evidence_ids": [
+        "ev-jetbrains-maple-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-jetbrains-maple-automation",
+      "kind": "source_fact",
+      "statement": "GitHub Workflows 定期检查两个上游的 Release 和 Commit，变化后自动构建、优化并发布合成字体。",
+      "evidence_ids": [
+        "ev-jetbrains-maple-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-jetbrains-maple-license",
+      "kind": "source_fact",
+      "statement": "项目以 OFL-1.1 许可证发布。",
+      "evidence_ids": [
+        "ev-jetbrains-maple-readme"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-jetbrains-maple-product-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "自动追踪与重新合成把依赖两个上游字体的持续维护成本转化为可重复发布流程。",
+      "evidence_ids": [
+        "ev-jetbrains-maple-readme"
+      ],
+      "confidence": 0.96
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.97,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "不同平台和渲染器的完整兼容性",
+      "所有字形的人工质量检查范围"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

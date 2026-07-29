@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-01f9585e9b67746d5b52",
+  "snapshots": [
+    {
+      "snapshot_id": "source-chinese-name-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L3918",
+      "captured_at": "2026-07-29T15:57:00Z",
+      "content_path": "source-snapshots/source-chinese-name-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "4e304eb54061b9f0c290a51f93bd296aa252d4b8edc4f1a32792a735a48c5019",
+      "byte_count": 249,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-chinese-name-homepage",
+      "source_url": "https://chinese-name-generator.com/",
+      "captured_at": "2026-07-29T15:57:20Z",
+      "content_path": "source-snapshots/source-chinese-name-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "c55738ae182ed481577b30bb431367bc272d3bbbe6f145130dd27161bdfaf090",
+      "byte_count": 1568,
+      "truncated": true
+    }
+  ]
+}

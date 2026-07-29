@@ -61,7 +61,7 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 # 本地 ChatGPT / Codex 按 Analysis Job 完成研究
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29 -Limit 5
+.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Verify
 .\automation\scripts\daily-production.ps1 -Phase Preview
 ```
@@ -82,7 +82,7 @@ python -m cid_insights inspect-coverage
 python -m cid_insights scaffold-run --run-id 2026-07-29
 python -m cid_insights prepare-backfill `
   --run-id backfill-2026-07-29-01 `
-  --limit 5
+  --limit 8
 python -m cid_insights prepare-run `
   --run-id 2026-07-29 `
   --sources config/sources/sources.json `
@@ -232,7 +232,9 @@ data/runs/{run_id}/
 `data/analysis-artifacts/`；同一 analysis ID 内容冲突时拒绝覆盖。可重建分析快照
 位于 `data/analytical/`，每个版本同时包含 catalog、Parquet 和校验 manifest。
 
-新建 Analysis Job 使用契约 1.1 和 Prompt 2.1，并要求 Evidence 1.1 来源快照。
+新建 Analysis Job 使用契约 1.1 和 Prompt 2.2，并要求 Evidence 1.1 来源快照。Prompt
+2.2 将 `taxonomy_suggestions` 收敛为例外机制：只有受控词表无法表达可跨项目复用的核心
+概念时才提交建议；具体实现名词和单项目描述不触发 Owner 治理复核。
 Agent 输出中的 `source-snapshots.json` 与其引用的有界 UTF-8 文本会参与 Bundle
 SHA-256、自动校验、人工复核指纹和不可变晋级。缺失快照的任务保持“研究未完成”，
 不会被误判为可校验；旧 Analysis Job 1.0 资产继续按显式兼容模式读取。

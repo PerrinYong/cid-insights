@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-02028c24cf678c9e6779",
+  "snapshots": [
+    {
+      "snapshot_id": "source-zen-clock-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-2018-2020.md#L455",
+      "captured_at": "2026-07-29T15:57:30Z",
+      "content_path": "source-snapshots/source-zen-clock-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "2975b07daff83b77b05faac2c7f6955e7d2a8a386e9a02954dd37207b0315801",
+      "byte_count": 313,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-zen-clock-app-store",
+      "source_url": "https://apps.apple.com/cn/app/zen-flip-clock-minimal-timer/id1265404088?l=en-GB&platform=ipad",
+      "captured_at": "2026-07-29T15:57:45Z",
+      "content_path": "source-snapshots/source-zen-clock-app-store.md",
+      "content_format": "markdown",
+      "content_sha256": "6185f22bdc05ffc8ead563a58be408032ad64d2292c86cc212ab2af4df4799bc",
+      "byte_count": 937,
+      "truncated": true
+    }
+  ]
+}

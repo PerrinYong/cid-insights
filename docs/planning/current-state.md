@@ -1,7 +1,7 @@
 # 当前状态
 
 > 更新时间：2026-07-29
-> 实施基线：V1.4
+> 实施基线：V1.5
 
 ## 1. 当前结论
 
@@ -33,13 +33,13 @@
 | --- | ---: | --- |
 | 正式项目 / 开发者 | 2,725 / 1,635 | 规范化并完成项目身份去重 |
 | Source Record | 2,762 / 2,763 | 1 条未结构化记录 |
-| 正式分析覆盖 | 71 / 2,725（2.6%） | 只统计质量与输入新鲜度均合格的资产 |
-| 声明证据覆盖 | 335 / 335（100.0%） | 211 条 Evidence |
-| 证据来源快照覆盖 | 121 / 211（57.3%） | 保存并校验当时读取的来源内容 |
+| 正式分析覆盖 | 79 / 2,725（2.9%） | 只统计质量与输入新鲜度均合格的资产 |
+| 声明证据覆盖 | 373 / 373（100.0%） | 226 条 Evidence |
+| 证据来源快照覆盖 | 136 / 226（60.2%） | 保存并校验当时读取的来源内容 |
 | 链接检查覆盖 | 2,725 / 2,725（100.0%） | 2,162 / 2,725 站点存在或限制自动检查；563 待复查 |
 | 达到门槛的变化候选 | 0 | 低覆盖或小样本时由程序抑制 |
 
-数据版本 `data-61410da21988d7911423` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.2` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-07-29T15:49:27Z`
+数据版本 `data-f4756e608f4507b94fbd` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.2` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-07-29T16:11:29Z`
 <!-- cid-insights:owner-status:end -->
 
 README 的“当前公开数据摘要”由当前 Serving 版本确定性生成，是公开数字的首要入口。
@@ -163,7 +163,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - 本地 `Verify` 同时执行 `check-semantic-regression`，防止 Prompt、模型或编辑迭代在
   结构仍合法时悄然改变代表性项目的稳定语义；
 - 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；
-- 每日研究额度由单一日程配置约束，新增优先，剩余容量自动恢复或创建有界回填；
+- 每日研究额度由单一日程配置约束；当前统一额度为 8，新增优先，剩余容量自动恢复或
+  创建有界回填；
 - 运行状态、覆盖状态、恢复建议和发布摘要；
 - 维护批次已批准结果的检查点发布；有 pending 时保留批次，全部解决后收口批次，两个
   阶段都不推进来源基线；
@@ -185,7 +186,7 @@ Owner 入口：
 .\automation\scripts\daily-production.ps1 -Phase Review
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29 -Limit 5
+.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Verify
 .\automation\scripts\daily-production.ps1 -Phase Preview
 ```
