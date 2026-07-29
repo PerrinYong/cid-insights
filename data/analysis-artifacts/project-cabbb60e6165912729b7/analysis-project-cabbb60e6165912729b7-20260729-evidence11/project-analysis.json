@@ -1,0 +1,186 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-cabbb60e6165912729b7-20260729-evidence11",
+  "project_id": "project-cabbb60e6165912729b7",
+  "analyzed_at": "2026-07-29T01:05:15Z",
+  "identity": {
+    "project_name": "Pulse",
+    "developer_name": "fatwang2",
+    "primary_url": "https://www.pulseticker.app/",
+    "repository_url": "https://github.com/fatwang2/Pulse"
+  },
+  "editorial": {
+    "one_sentence": "面向需要低干扰关注市场的 macOS 用户，通过菜单栏自选行情、持仓盈亏和多数据源切换，解决频繁打开交易终端查看状态的问题。",
+    "short_summary": "Pulse 是一款开源 macOS 菜单栏行情工具，覆盖美股、港股、A 股、加密货币、指数和 ETF。它把自选、持仓盈亏、行情详情和图表压缩在菜单栏弹窗中，并按市场路由和故障切换多个公开或用户授权的数据源。",
+    "why_it_matters": "它围绕“快速看一眼”主动缩小功能边界，而不是复制交易终端；同时把多市场数据差异、刷新节奏、来源标记和隐私边界作为产品基础，适合研究单一高频任务如何形成可靠桌面工具。",
+    "key_takeaways": [
+      "以菜单栏和低干扰展示聚焦高频查看任务，比堆叠交易功能更符合产品定位。",
+      "跨市场产品需要把数据源路由、缓存、延迟和故障切换设计为一等能力。",
+      "明确列出遥测事件和不会上传的敏感字段，有助于建立本地工具的信任。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "工作时需要快速查看自选行情的 macOS 用户",
+      "希望跟踪持仓盈亏但不需要完整交易终端的个人投资者",
+      "同时关注多个市场与资产类别的普通用户"
+    ],
+    "usage_contexts": [
+      "工作过程中从菜单栏快速查看自选标的",
+      "检查持仓当日与累计盈亏",
+      "查看单一标的的分时或周期图表",
+      "在不同市场交易时段观察实时或延迟行情"
+    ],
+    "jobs_to_be_done": [
+      "不离开当前工作即可了解关注标的和持仓变化",
+      "在一个轻量入口聚合多个市场的行情",
+      "理解当前报价的来源、时间和实时性"
+    ],
+    "pain_points": [
+      "频繁打开网页或交易终端会打断当前工作",
+      "不同市场和资产需要切换多个行情来源",
+      "只看价格难以快速理解持仓盈亏",
+      "免费行情可能存在延迟、限流或源站故障"
+    ],
+    "existing_alternatives": [
+      "券商或交易所客户端",
+      "财经网站和移动行情应用",
+      "浏览器行情标签页",
+      "macOS 菜单栏股票小组件"
+    ]
+  },
+  "product_model": {
+    "product_forms": ["desktop"],
+    "platforms": ["macOS"],
+    "core_capabilities": [
+      "菜单栏自选行情",
+      "多市场标的搜索与跟踪",
+      "持仓市值和盈亏计算",
+      "分时与周期 K 线图",
+      "按市场路由、缓存和故障切换数据源",
+      "显示行情来源与实时或延迟状态"
+    ],
+    "workflow": [
+      "安装并从菜单栏打开 Pulse",
+      "按代码、名称或拼音添加自选标的",
+      "可选录入持仓数量和成本",
+      "在菜单栏查看价格、涨跌与盈亏",
+      "展开标的详情查看图表、来源和时间",
+      "按需连接 Longbridge 获取支持市场的实时行情"
+    ],
+    "ai_role": "none",
+    "delivery_mode": ["local_first"],
+    "privacy_characteristics": [
+      "README 称匿名产品交互遥测默认开启但可关闭",
+      "README 称自选、持仓、搜索文本、行情响应和 Longbridge 凭据不进入遥测事件",
+      "Longbridge 凭据保存在本地 Keychain"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "明确定位为轻量行情观察工具而非交易终端",
+      "在 macOS 菜单栏内同时呈现行情与持仓盈亏",
+      "覆盖多市场并公开显示具体数据源和延迟状态",
+      "数据提供者可按市场路由、缓存并自动故障切换"
+    ],
+    "tradeoffs": [
+      "轻量定位意味着不提供下单、组合分析等完整交易功能",
+      "数据质量和实时性受不同第三方提供者约束",
+      "匿名遥测默认开启，重视最小数据收集的用户需要主动关闭"
+    ],
+    "limitations": [
+      "行情不构成投资建议，且不同市场覆盖和延迟不同",
+      "未实际连接各数据源验证故障切换与刷新功耗",
+      "当前主要产品形态为 macOS，未确认其他平台计划",
+      "未验证签名、自动更新和长期数据源稳定性"
+    ],
+    "comparable_projects": [
+      "TradingView",
+      "Yahoo Finance",
+      "券商桌面客户端",
+      "macOS Stocks 小组件"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": ["free"],
+    "technology_facts": [
+      {
+        "name": "Swift",
+        "category": "language",
+        "evidence_ids": ["ev-readme-technology"]
+      },
+      {
+        "name": "SwiftUI",
+        "category": "desktop UI",
+        "evidence_ids": ["ev-readme-technology"]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "life_services",
+    "secondary_domains": ["productivity"],
+    "primary_jtbd": "monitor_systems",
+    "capability_tags": ["monitoring", "aggregation", "visualization", "search"],
+    "user_tags": ["general_users"],
+    "technology_tags": ["swift"],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游在 2026-07-21 将 Pulse 记录为支持多市场自选与持仓盈亏的免费开源 macOS 菜单栏行情工具。",
+      "evidence_ids": ["ev-upstream-record"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-purpose",
+      "kind": "source_fact",
+      "statement": "Pulse 将自身定位为轻量市场观察工具而非交易终端，目标是在不离开当前工作的情况下快速查看标的与持仓变化。",
+      "evidence_ids": ["ev-readme-purpose"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-market-coverage",
+      "kind": "source_fact",
+      "statement": "自选列表覆盖美股、港股、A 股、加密货币、指数和 ETF。",
+      "evidence_ids": ["ev-readme-coverage"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-privacy",
+      "kind": "source_fact",
+      "statement": "README 称自选、持仓、搜索文本、行情响应和 Longbridge 凭据等用户内容不会加入遥测事件。",
+      "evidence_ids": ["ev-readme-privacy"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-technology",
+      "kind": "code_fact",
+      "statement": "项目以 Swift 实现核心模型和数据层，并使用 SwiftUI 构建共享界面组件。",
+      "evidence_ids": ["ev-readme-technology"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-editorial-value",
+      "kind": "editorial_interpretation",
+      "statement": "该项目的可借鉴点是围绕单一高频查看任务收缩交互，同时把跨市场数据可靠性和来源透明度做成产品能力。",
+      "evidence_ids": ["ev-readme-purpose", "ev-readme-coverage"],
+      "confidence": 0.93
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.94,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "各市场实际数据延迟与长期稳定性",
+      "多数据源故障切换的真实成功率",
+      "用户规模和使用频率",
+      "未来平台覆盖"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

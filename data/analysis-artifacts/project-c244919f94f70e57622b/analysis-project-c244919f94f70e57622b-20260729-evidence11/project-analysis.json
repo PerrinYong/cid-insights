@@ -1,0 +1,150 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-c244919f94f70e57622b-20260729-evidence11",
+  "project_id": "project-c244919f94f70e57622b",
+  "analyzed_at": "2026-07-29T01:05:05Z",
+  "identity": {
+    "project_name": "EloLin Domains",
+    "developer_name": "DevEloLin",
+    "primary_url": "https://domains.elolin.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向需要快速建立公开入口的开发者和个人，通过免费子域名申领与自助 DNS 管理，解决购买域名和配置解析的启动门槛。",
+    "short_summary": "EloLin Domains 提供免费的 `name.domains.elolin.com` 子域名。用户登录、邀请一位新用户解锁名额后，可在控制台管理 A、CNAME、TXT 和 MX 记录，并把子域名指向自有服务、GitHub Pages 或 Vercel 等入口。",
+    "why_it_matters": "它把域名、SSL 和 DNS 配置压缩成一个低门槛的自助流程，适合作为个人页面、原型和小型独立项目的首次公开入口，也展示了用推荐机制约束免费资源供给的产品设计。",
+    "key_takeaways": [
+      "将子域名申领、SSL 和常用 DNS 记录放在一个流程中，可显著缩短项目首次上线路径。",
+      "以一次有效邀请换取长期免费名额，把增长机制直接嵌入资源分配。",
+      "支持 A、CNAME、TXT 和 MX，使免费入口不局限于静态跳转页。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要为个人项目快速建立公开地址的开发者",
+      "尚不准备购买独立域名的个人用户",
+      "验证早期原型的小团队"
+    ],
+    "usage_contexts": [
+      "为新项目或个人页面配置可分享地址",
+      "把子域名指向 GitHub Pages、Vercel 或自有服务器",
+      "为邮件、验证或服务发现配置 TXT、MX 等记录"
+    ],
+    "jobs_to_be_done": [
+      "快速获得并启用一个可公开访问的子域名",
+      "自行配置常用 DNS 记录而不处理域名续费",
+      "以较低成本验证项目公开上线流程"
+    ],
+    "pain_points": [
+      "购买和续费独立域名会增加早期项目成本",
+      "域名、SSL 和 DNS 配置分散在不同服务",
+      "原型阶段仍需要一个稳定、可分享的入口"
+    ],
+    "existing_alternatives": [
+      "购买独立域名并使用域名商 DNS",
+      "使用托管平台提供的默认子域名",
+      "使用短链接或个人主页服务"
+    ]
+  },
+  "product_model": {
+    "product_forms": ["web"],
+    "platforms": ["Web browser"],
+    "core_capabilities": [
+      "申领免费子域名",
+      "自动配置 SSL 与边缘解析",
+      "管理 A、CNAME、TXT 和 MX 记录",
+      "通过有效邀请增加子域名名额"
+    ],
+    "workflow": [
+      "通过 Google OAuth 或邮箱 magic link 登录",
+      "选择符合规则的子域名名称",
+      "邀请一位用户完成解锁",
+      "激活子域名并等待解析生效",
+      "在控制台配置所需 DNS 记录"
+    ],
+    "ai_role": "none",
+    "delivery_mode": ["cloud"],
+    "privacy_characteristics": [
+      "登录依赖 EloLin Account；本次未审计其账户数据和日志保留实现"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "将免费子域名、SSL 和常用 DNS 记录管理组合为自助产品",
+      "以一次有效邀请作为免费资源的解锁条件",
+      "允许指向用户自己的服务器与第三方托管平台"
+    ],
+    "tradeoffs": [
+      "用户获得的是平台域名下的子域名，而非可完全控制的独立域名",
+      "名额增长依赖推荐机制，额外子域名并非无条件提供",
+      "账户、解析与域名持续性依赖平台运营"
+    ],
+    "limitations": [
+      "未独立测量解析生效时间与全球可达性",
+      "未找到公开仓库，无法验证实现与开源状态",
+      "未验证保留名称、滥用处置和长期服务承诺"
+    ],
+    "comparable_projects": [
+      "GitHub Pages 默认域名",
+      "Vercel 默认域名",
+      "DuckDNS"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": ["free", "referral_gated"],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": ["productivity"],
+    "primary_jtbd": "deploy_software",
+    "capability_tags": ["deployment", "automation"],
+    "user_tags": ["developers", "general_users", "small_teams"],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游在 2026-07-21 将 EloLin Domains 记录为提供免费子域名和自助 DNS 管理的项目。",
+      "evidence_ids": ["ev-upstream-record"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-offer",
+      "kind": "source_fact",
+      "statement": "官网称用户邀请一位新用户后可解锁一个免续费、无需信用卡的子域名。",
+      "evidence_ids": ["ev-homepage-offer"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-dns-management",
+      "kind": "source_fact",
+      "statement": "控制台支持添加 A、CNAME、TXT 和 MX 记录，并可指向自有服务器或第三方托管平台。",
+      "evidence_ids": ["ev-homepage-dns"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-editorial-value",
+      "kind": "editorial_interpretation",
+      "statement": "该产品的可借鉴点是把上线所需的地址、SSL 和 DNS 管理收敛成低门槛流程，并以推荐机制约束免费资源。",
+      "evidence_ids": ["ev-homepage-offer", "ev-homepage-dns"],
+      "confidence": 0.9
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.88,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "开源状态与完整技术栈",
+      "解析速度和长期可用性",
+      "账户数据处理与滥用治理",
+      "用户规模与运营成本"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

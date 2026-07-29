@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-c3cf77e80faf5d391f4a",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L158",
+      "captured_at": "2026-07-29T01:01:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "1195c5fed3d2fa32b2c65e7d602ceebc49543137997fd1b65b1315882b7e8c86",
+      "byte_count": 388,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-readme",
+      "source_url": "https://github.com/jaychouchannel/PlotCraft",
+      "captured_at": "2026-07-29T01:02:00Z",
+      "content_path": "source-snapshots/source-official-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "37fdaf964b3e786aebe1c589b6e8472e1a5c38af137361ff17ebb083a9ebdb57",
+      "byte_count": 1689,
+      "truncated": true
+    }
+  ]
+}

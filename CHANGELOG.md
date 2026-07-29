@@ -6,6 +6,10 @@
 
 ### Framework
 
+- 完成第九批 EloLin Domains、PlotCraft、Pulse、Onrix AI 与 FocusLens 的 Evidence
+  1.1 有界研究、确定性审核和幂等发布；正式样本达到 57 个项目、273 条声明和
+  189 条 Evidence，公开版本更新为 `data-0de183ce8a4020003cad`，开发者 × 构建软件
+  首次达到 n=5 的图谱发布门槛。
 - 建立 Analytical Snapshot 1.0：每个 serving 数据版本生成 15 张 Canonical /
   Enriched / Metrics Parquet、可直接查询的 DuckDB catalog、逐文件 SHA-256 和原子
   current 指针；10 项 SQL 对账失败会阻断浏览器发布与来源基线推进。真实

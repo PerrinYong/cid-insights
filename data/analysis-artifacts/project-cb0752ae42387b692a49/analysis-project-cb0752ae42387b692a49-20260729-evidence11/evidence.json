@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-cb0752ae42387b692a49",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L143",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T01:04:00Z",
+      "supports": ["claims.claim-upstream-record", "identity"],
+      "excerpt": "* :white_check_mark: [FocusLens-屏幕截图聚焦编辑器](https://getfocuslens.com/)：给图片局部添加放大镜效果，放大展示、聚焦引起注意",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-positioning",
+      "source_type": "official_homepage",
+      "source_url": "https://getfocuslens.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T01:05:00Z",
+      "supports": ["claims.claim-positioning", "problem_model.target_users", "problem_model.jobs_to_be_done"],
+      "excerpt": "FocusLens is a browser-based screenshot spotlight editor for product teams, founders, designers, and technical writers. Import a screenshot, move the focus lens, adjust blur and zoom, then export a polished image.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-capabilities",
+      "source_type": "official_homepage",
+      "source_url": "https://getfocuslens.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T01:05:00Z",
+      "supports": ["claims.claim-capabilities", "product_model.core_capabilities", "product_model.workflow"],
+      "excerpt": "Move a circular or elliptical lens to keep one area sharp.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-privacy",
+      "source_type": "official_homepage",
+      "source_url": "https://getfocuslens.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T01:05:00Z",
+      "supports": ["claims.claim-browser-session", "product_model.privacy_characteristics"],
+      "excerpt": "Keep the workflow privacy-friendly inside the browser session.",
+      "strength": "explicit"
+    }
+  ]
+}
