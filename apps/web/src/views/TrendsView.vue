@@ -3,6 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onMounted, ref } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import InsightCandidateGroups from '@/components/trends/InsightCandidateGroups.vue'
 import {
   loadAnalytics,
@@ -19,6 +20,7 @@ const projectIndex = ref<ProjectIndexPayload>()
 const loadError = ref('')
 const projectIndexError = ref('')
 const selectedMonths = ref<12 | 24 | 0>(12)
+const dataReady = computed(() => Boolean(overview.value && analytics.value))
 
 onMounted(async () => {
   try {
@@ -177,13 +179,17 @@ const statusOption = computed<EChartsCoreOption>(() => {
     </header>
 
     <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <DataLoadingNotice v-else-if="!dataReady" message="正在读取趋势与比较窗口…" />
     <div v-else-if="overview" class="data-notice">
       样本 n={{ overview.meta.sample_size.toLocaleString('zh-CN') }} ·
       已审核分析 n={{ overview.meta.analyzed_sample_size }} ·
       收录日期不是发布日期
     </div>
 
-    <section v-if="!analytics?.insight_candidates.length" class="trend-callout">
+    <section
+      v-if="dataReady && !analytics?.insight_candidates.length"
+      class="trend-callout"
+    >
       <span class="trend-callout__number">{{ overview?.meta.analyzed_sample_size ?? '—' }}</span>
       <div>
         <p class="eyebrow">Interpretation threshold</p>
@@ -205,13 +211,17 @@ const statusOption = computed<EChartsCoreOption>(() => {
     </section>
 
     <InsightCandidateGroups
-      v-else
-      :candidates="analytics.insight_candidates"
+      v-else-if="dataReady"
+      :candidates="analytics?.insight_candidates ?? []"
       :projects="projectIndex?.projects ?? []"
       :project-index-error="projectIndexError"
     />
 
-    <section v-if="trendWindows.length" class="trend-coverage" aria-labelledby="trend-coverage-title">
+    <section
+      v-if="dataReady && trendWindows.length"
+      class="trend-coverage"
+      aria-labelledby="trend-coverage-title"
+    >
       <header>
         <p class="eyebrow">Comparison readiness</p>
         <h2 id="trend-coverage-title">语义趋势的时间窗口覆盖</h2>
@@ -260,7 +270,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
       </div>
     </section>
 
-    <div class="chart-grid">
+    <div v-if="dataReady" class="chart-grid">
       <ChartPanel
         class="span-7"
         title="每月项目收录量"

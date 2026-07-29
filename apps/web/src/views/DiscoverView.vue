@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
   formatGeneratedAt,
@@ -41,19 +42,20 @@ onMounted(async () => {
     </header>
 
     <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
-    <div v-else-if="overview" class="data-notice">
+    <DataLoadingNotice v-else-if="!overview" message="正在读取已审核项目…" />
+    <div v-else class="data-notice">
       数据版本 {{ overview.meta.data_version }} ·
       更新于 {{ formatGeneratedAt(overview.meta.generated_at) }}
     </div>
 
-    <section v-if="analyzedProjects.length" class="project-grid">
+    <section v-if="overview && analyzedProjects.length" class="project-grid">
       <ProjectCard
         v-for="project in analyzedProjects"
         :key="project.id"
         :project="project"
       />
     </section>
-    <section v-else class="empty-state panel">
+    <section v-else-if="overview" class="empty-state panel">
       <p class="eyebrow">No approved analyses</p>
       <h2>尚无达到发布门槛的项目分析。</h2>
       <p>项目仍可在项目库浏览；这里不会用未经验证的自动摘要填充内容。</p>

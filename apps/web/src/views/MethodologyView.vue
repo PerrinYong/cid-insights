@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
 import VersionHistory from '@/components/methodology/VersionHistory.vue'
 import {
@@ -142,7 +143,11 @@ function formatAttemptHistory(run: AnalysisHealthPayload['recent_runs'][number])
     </header>
 
     <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
-    <div v-else-if="overview" class="data-notice">
+    <DataLoadingNotice
+      v-else-if="!overview || !analysisHealth || !dataHealth || !versionHistory"
+      message="正在读取方法与生产健康数据…"
+    />
+    <div v-else class="data-notice">
       当前公开样本 n={{ overview.meta.sample_size.toLocaleString('zh-CN') }} ·
       已审核分析 n={{ overview.meta.analyzed_sample_size }} ·
       {{ overview.meta.limitations[0] }}

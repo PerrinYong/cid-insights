@@ -6,6 +6,10 @@
 
 ### Framework
 
+- 统一全部主要数据页面的可访问首次加载状态，并用桌面 / 移动端延迟请求回归证明
+  Discover、Trends、Landscape 与 Reports 不会再把“数据尚未加载”短暂表达为无分析、
+  样本不足或未达到发布门槛；加载组件统一使用 `role=status`、`aria-live` 与
+  `aria-busy`，Project、Overview 和 Projects 也复用同一语义。
 - 新增本地只读 Owner 复核工作台与 `Review` 入口：从真实 review / rejected 队列集中呈现
   项目、实际 Agent / Model、质量信号、校验原因、文件路径和 `resume-review` 命令；
   pending 研究任务不混入复核，页面不写回任务、不暴露 Evidence 摘录，并由 Git 忽略，

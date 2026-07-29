@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
   formatGeneratedAt,
@@ -50,7 +51,8 @@ function formatPercent(value: number): string {
     </header>
 
     <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
-    <div v-else-if="payload" class="data-notice">
+    <DataLoadingNotice v-else-if="!payload" message="正在读取审核报告…" />
+    <div v-else class="data-notice">
       数据版本 {{ payload.meta.data_version }} · 已审核分析 n={{
         payload.meta.analyzed_sample_size
       }}

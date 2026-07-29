@@ -192,6 +192,52 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   expect(consoleErrors).toEqual([])
 })
 
+test('data pages distinguish loading from empty or insufficient samples', async ({ page }) => {
+  const loadingCases = [
+    {
+      path: '/discover',
+      message: '正在读取已审核项目…',
+      prematureConclusion: '尚无达到发布门槛的项目分析。',
+    },
+    {
+      path: '/trends',
+      message: '正在读取趋势与比较窗口…',
+      prematureConclusion: '语义样本不足，暂不发布“增长最快领域”或“最大占比变化”。',
+    },
+    {
+      path: '/landscape',
+      message: '正在读取图谱与样本门槛…',
+      prematureConclusion: '用户 × Job To Be Done 图谱尚未达到发布门槛。',
+    },
+    {
+      path: '/reports',
+      message: '正在读取审核报告…',
+      prematureConclusion: '审核样本尚未达到报告发布门槛。',
+    },
+    {
+      path: '/methodology',
+      message: '正在读取方法与生产健康数据…',
+    },
+  ]
+
+  await page.route('**/data/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 350))
+    await route.continue()
+  })
+
+  for (const loadingCase of loadingCases) {
+    await page.goto(loadingCase.path)
+    const loadingNotice = page.getByTestId('data-loading')
+    await expect(loadingNotice).toHaveText(loadingCase.message)
+    await expect(loadingNotice).toHaveAttribute('role', 'status')
+    await expect(loadingNotice).toHaveAttribute('aria-busy', 'true')
+    if (loadingCase.prematureConclusion) {
+      await expect(page.getByText(loadingCase.prematureConclusion, { exact: true })).toHaveCount(0)
+    }
+    await expect(loadingNotice).toHaveCount(0, { timeout: 5_000 })
+  }
+})
+
 test('headline and percentage displays remain legible across viewports', async ({
   page,
 }) => {

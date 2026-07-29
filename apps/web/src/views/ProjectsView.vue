@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
 import { downloadCsv } from '@/data/csv'
 import { loadProjects, toProjectSummary, type ProjectIndexPayload } from '@/data/serving'
@@ -264,7 +265,7 @@ function exportFilteredProjects(): void {
     </header>
 
     <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
-    <div v-else-if="!projectIndex" class="data-notice" aria-live="polite">正在读取项目索引…</div>
+    <DataLoadingNotice v-else-if="!projectIndex" message="正在读取项目索引…" />
     <div v-else class="data-notice">
       {{ projectIndex.meta.sample_size.toLocaleString('zh-CN') }} 个去重项目 ·
       {{ projectIndex.meta.analyzed_sample_size }} 个已完成分析 ·

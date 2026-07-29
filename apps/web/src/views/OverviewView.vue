@@ -3,6 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onMounted, ref } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import MetricCard from '@/components/data/MetricCard.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
@@ -155,7 +156,7 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
 <template>
   <div class="page overview">
     <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
-    <div v-else-if="!overview" class="data-notice" aria-live="polite">正在读取发布数据…</div>
+    <DataLoadingNotice v-else-if="!overview" message="正在读取发布数据…" />
     <div v-else class="data-notice">
       真实上游 revision {{ overview.meta.source_revision.slice(0, 8) }} ·
       {{ overview.meta.sample_size.toLocaleString('zh-CN') }} 个去重项目 ·

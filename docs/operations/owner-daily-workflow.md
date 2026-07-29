@@ -548,11 +548,12 @@ uv run python -m cid_insights inspect-coverage
 - DuckDB / Parquet、确定性指标、报告、网页和版本历史；
 - 受控 README 数据摘要生成、幂等更新和 CI 漂移检查；
 - 模型策略感知的覆盖巡检、日常与维护双队列选择、剩余额度自动回填；
+- 本地只读 Owner 复核工作台，集中展示真实 review / rejected 队列与恢复命令；
 - 本地预览、完整验证和可选 GitHub Pages 发布框架。
 
 尚未实现：
 
-- 图形化人工复核界面；
+- 可在浏览器中直接编辑或批准的写入型复核界面；
 - ECS 部署脚本与生产域名；
 - 大规模历史项目覆盖；
 - 将本地 ChatGPT 研究替换为云端 API 或 GitHub Actions Agent。

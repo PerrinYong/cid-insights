@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
 import { formatReaderText, formatTargetUser } from '@/content/reader-text'
@@ -85,8 +86,8 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 
 <template>
   <div class="page project-detail">
-    <div v-if="loading" class="data-notice" aria-live="polite">正在读取项目与证据…</div>
-    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <DataLoadingNotice v-if="loading" message="正在读取项目与证据…" />
+    <div v-else-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
 
     <template v-if="projectItem && summary">
       <header class="project-hero">
