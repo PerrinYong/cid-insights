@@ -19,6 +19,7 @@ from cid_insights.quality import (
 )
 from cid_insights.readme_summary import synchronize_readme_summary
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
+from cid_insights.workflows.coverage import inspect_analysis_coverage
 from cid_insights.workflows.daily import (
     bootstrap_source_baseline,
     create_daily_run_workspace,
@@ -66,6 +67,31 @@ def build_parser() -> argparse.ArgumentParser:
     inspect.add_argument("--root", type=Path, default=Path("data/runs"))
     inspect.add_argument("--active-only", action="store_true")
     inspect.add_argument("--limit", type=int, default=20)
+
+    inspect_coverage = subparsers.add_parser(
+        "inspect-coverage",
+        help="Report formal Insight coverage under the active model provenance policy",
+    )
+    inspect_coverage.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    inspect_coverage.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    inspect_coverage.add_argument(
+        "--runs-root",
+        type=Path,
+        default=Path("data/runs"),
+    )
+    inspect_coverage.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
 
     prepare = subparsers.add_parser(
         "prepare-run",
@@ -145,6 +171,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--analysis-root",
         type=Path,
         default=Path("data/analysis-artifacts"),
+    )
+    backfill.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
     )
     backfill.add_argument("--taxonomy-version", default="2026.1")
     backfill.add_argument("--limit", type=int, default=5)
@@ -367,6 +398,20 @@ def main() -> None:
         print(report.model_dump_json(indent=2))
         return
 
+    if args.command == "inspect-coverage":
+        try:
+            report = inspect_analysis_coverage(
+                baseline_path=args.baseline,
+                analysis_root=args.analysis_root,
+                runs_root=args.runs_root,
+                quality_policy_path=args.quality_policy,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(report.model_dump_json(indent=2))
+        return
+
     if args.command == "prepare-run":
         try:
             summary_path = prepare_daily_run(
@@ -422,6 +467,7 @@ def main() -> None:
                 run_id=args.run_id,
                 baseline_path=args.baseline,
                 analysis_root=args.analysis_root,
+                quality_policy_path=args.quality_policy,
                 taxonomy_version=args.taxonomy_version,
                 limit=args.limit,
                 collected_from=args.collected_from,

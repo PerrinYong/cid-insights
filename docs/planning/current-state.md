@@ -1,7 +1,7 @@
 # 当前状态
 
 > 更新时间：2026-07-29
-> 实施基线：V1.2
+> 实施基线：V1.3
 > 当前来源 revision：`a9658bae599b93af5429bd8dc9506755c23c56f8`
 > 当前公开数据版本：`data-84868fe201647423ad4e`
 
@@ -22,7 +22,7 @@
 当前重点不是继续扩展宽泛标签，而是：
 
 1. 让所有历史项目逐批获得 GPT-5.6 或后续模型的证据化 Insight；
-2. 保持每日新增优先、每批最多 5 个项目的增量节奏；
+2. 保持每日新增优先、每个循环总研究额度最多 5 个项目的增量节奏；
 3. 提升分析覆盖后，再恢复满足双期覆盖门槛的趋势结论；
 4. 完成生产部署、复核界面和持续运营。
 
@@ -35,6 +35,8 @@
 | Source Record | 2,756 | 来自四个上游板面 |
 | 正式分析 | 35 | 全部为 `codex / gpt-5.6` |
 | 正式分析覆盖 | 1.3% | 35 / 2,715 |
+| 当前维护队列 | 5 | `quality-repair-2026-07-29`，等待本地 Agent 研究 |
+| 尚未排队覆盖 | 2,675 | 已扣除 35 份合格分析与 5 个活动任务 |
 | 有证据声明 | 161 | 声明证据覆盖 100% |
 | Evidence | 90 | 公开来源记录 |
 | 链接检查覆盖 | 1,000 / 2,715 | 789 个可达 |
@@ -85,6 +87,7 @@ Insight。仓库正式目录当前只保留 35 份符合最低模型门槛的资
 - approved、review required、rejected、pending 四路分流；
 - `prepare-review` Owner 定向复核；
 - `prepare-backfill` 有界历史回填；
+- `inspect-coverage` 按当前模型来源策略计算合格、失效、排队与剩余覆盖；
 - 幂等恢复和单项目失败隔离。
 
 ### 确定性分析与发布
@@ -111,8 +114,11 @@ Insight。仓库正式目录当前只保留 35 份符合最低模型门槛的资
 ### 日常运行
 
 - 本地 Codex 自动任务 `cid-insights`，Asia/Shanghai 每天 01:00；
-- `Inspect → Prepare → 本地 Agent 研究 → Finalize → Verify → Preview` Owner 入口；
-- 运行状态巡检、恢复建议和发布摘要；
+- `Inspect → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
+  Owner 入口；
+- 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；
+- 每日统一 5 个研究额度，新增优先，剩余容量自动恢复或创建有界回填；
+- 运行状态、覆盖状态、恢复建议和发布摘要；
 - GitHub Actions 负责质量与可选 Pages，不承担本地 ChatGPT 研究；
 - ECS 仍是后续部署选项。
 
@@ -124,6 +130,7 @@ Owner 入口：
 .\automation\scripts\daily-production.ps1 -Phase Inspect
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
+.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29 -Limit 5
 .\automation\scripts\daily-production.ps1 -Phase Verify
 .\automation\scripts\daily-production.ps1 -Phase Preview
 ```
@@ -131,10 +138,7 @@ Owner 入口：
 有界历史覆盖：
 
 ```powershell
-uv run python -m cid_insights prepare-backfill `
-  --run-id backfill-2026-07-29-01 `
-  --limit 5 `
-  --selection-strategy stable_sample
+uv run python -m cid_insights inspect-coverage
 ```
 
 Owner 指定项目复核：
@@ -156,6 +160,8 @@ uv run python -m cid_insights prepare-review `
 - 不合格 GPT-5 / DeepSeek / unknown 模型判断；
 - 未来 Agent 时间与分析区间阻断；
 - 模型门槛变化后正式分析从 77 收敛为 35，README 与网页数字一致；
+- 已完成运行不再永久占用回填队列，失效模型资产会重新进入待覆盖集合；
+- 运行巡检能独立选择日常来源运行与人工复核 / 历史回填维护运行；
 - Serving、Analytical Snapshot、README 和网页共享同一数据版本；
 - Windows Vite watcher 占用公开父目录时仍可保持原子指针发布；
 - Python 单元与集成测试、Web 单元、TypeScript、生产构建和 Playwright 浏览器回归。
@@ -167,7 +173,7 @@ uv run python -m cid_insights prepare-review `
 ### 重要但不阻塞
 
 - 正式 Insight 只覆盖 35 / 2,715 个项目；
-- 其余项目需要按每日优先、每批最多 5 个的方式逐步回填；
+- 其余项目需要在每日新增使用额度后，以剩余容量逐步回填；
 - 当前覆盖不足以支持可靠双期趋势，因此变化候选为 0；
 - 仍有大量项目链接尚未完成连续健康检查；
 - 人工复核仍通过文件与 CLI，没有图形化队列。

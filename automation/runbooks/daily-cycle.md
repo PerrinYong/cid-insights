@@ -54,6 +54,7 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 # 本地 ChatGPT / Codex 按 Analysis Job 完成研究
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
+.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29 -Limit 5
 .\automation\scripts\daily-production.ps1 -Phase Verify
 .\automation\scripts\daily-production.ps1 -Phase Preview
 ```
@@ -68,6 +69,7 @@ $env:PYTHONPATH = "apps/pipeline/src"
 python -m cid_insights export-schemas
 python -m cid_insights bootstrap-baseline
 python -m cid_insights inspect-runs --active-only
+python -m cid_insights inspect-coverage
 python -m cid_insights scaffold-run --run-id 2026-07-29
 python -m cid_insights prepare-backfill `
   --run-id backfill-2026-07-29-01 `
@@ -98,11 +100,13 @@ npm run test:e2e
 
 `scaffold-run` 只建立幂等目录和初始状态，不伪造来源变化或 Agent 结果。
 `inspect-runs` 是所有自动恢复之前的只读门禁。它从任务目录重新计算 pending、approved、
-review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并返回下一步
-动作和可执行命令。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数漂移都会
-显式进入问题列表；历史 backfill 与日常来源同步分开判断。
-`prepare-backfill` 只从当前基线中选择尚无正式分析且未被其他运行排队的项目；
-默认最近优先且限制为 5 条，避免历史回填挤占每日新增研究。
+review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并分别返回
+日常来源运行与维护运行。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数
+漂移都会显式进入问题列表；历史 backfill 与日常来源同步分开判断。
+`inspect-coverage` 依据当前质量策略中的 Agent 与最低模型版本，计算合格正式分析、
+不合格正式资产、活动队列和未排队项目。`prepare-backfill` 只从仍缺少合格正式 Insight 且
+未被活动运行排队的项目中选择；Scheduled task 每个循环最多研究 5 个项目，日常新增优先，
+剩余额度才使用 `stable_sample` 回填历史。
 `prepare-run` 固定上游 revision、保存原始文件、解析来源记录、生成身份候选审计、
 应用 active 身份决策、输出质量问题与变化事件，并创建幂等 Analysis Job。身份决策
 来自 `config/identity/project-decisions.json`；`merge` 合并 canonical 身份但保留原始
@@ -191,6 +195,8 @@ review queue，后续复核仍保留最初审计起点；只有通过确定性�
 - 凭据只来自环境或平台密钥，不写入任务产物；
 - 每轮首先执行 `inspect-runs --active-only`；只有
   `safe_to_start_daily_run=true` 才能创建新日常运行；
+- 日常运行成功完成后才恢复 `selected_maintenance_run_id`，没有维护运行时通过
+  `inspect-coverage` 决定是否创建一个有界回填；
 - `operator_attention_required=true` 时保留现场并停止，禁止手工改写
   `run-state.json` 来跳过异常；
 - 同一 `job_id` 重试不得产生第二个逻辑结果；

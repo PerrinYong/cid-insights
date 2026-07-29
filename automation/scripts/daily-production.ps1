@@ -1,10 +1,13 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Inspect", "Prepare", "Finalize", "Verify", "Preview")]
+    [ValidateSet("Inspect", "Prepare", "Backfill", "Finalize", "Verify", "Preview")]
     [string]$Phase,
 
-    [string]$RunId = (Get-Date -Format "yyyy-MM-dd")
+    [string]$RunId = (Get-Date -Format "yyyy-MM-dd"),
+
+    [ValidateRange(1, 5)]
+    [int]$Limit = 5
 )
 
 $ErrorActionPreference = "Stop"
@@ -32,6 +35,14 @@ function Read-RunInspection {
         throw "Unable to inspect existing runs."
     }
     return $inspectionJson | ConvertFrom-Json
+}
+
+function Read-AnalysisCoverage {
+    $coverageJson = & uv run python -m cid_insights inspect-coverage
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unable to inspect formal Insight coverage."
+    }
+    return $coverageJson | ConvertFrom-Json
 }
 
 try {
@@ -63,6 +74,48 @@ try {
                 "--sources", "config/sources/sources.json",
                 "--identity-decisions", "config/identity/project-decisions.json",
                 "--baseline", "data/current/source-snapshot.json"
+            )
+        }
+
+        "Backfill" {
+            $baselinePath = Join-Path $repositoryRoot "data\current\source-snapshot.json"
+            if (-not (Test-Path -LiteralPath $baselinePath -PathType Leaf)) {
+                throw "Incremental baseline is missing. Bootstrap the baseline before preparing historical research."
+            }
+
+            $inspection = Read-RunInspection
+            if ($null -ne $inspection.selected_active_run_id) {
+                throw "Finish the active daily run '$($inspection.selected_active_run_id)' before preparing backfill."
+            }
+            if ($null -ne $inspection.selected_maintenance_run_id) {
+                throw "Resume maintenance run '$($inspection.selected_maintenance_run_id)' before creating another backfill."
+            }
+
+            $coverage = Read-AnalysisCoverage
+            if ($coverage.coverage_complete) {
+                Write-Host "Formal Insight coverage is complete under model policy $($coverage.minimum_model_family)."
+                break
+            }
+
+            $boundedLimit = [Math]::Min(
+                $Limit,
+                [int]$coverage.remaining_unqueued_project_count
+            )
+            $backfillRunId = if ($RunId.StartsWith("backfill-")) {
+                $RunId
+            }
+            else {
+                "backfill-$RunId"
+            }
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "prepare-backfill",
+                "--run-id", $backfillRunId,
+                "--baseline", "data/current/source-snapshot.json",
+                "--analysis-root", "data/analysis-artifacts",
+                "--quality-policy", "config/quality/defaults.json",
+                "--selection-strategy", "stable_sample",
+                "--limit", $boundedLimit.ToString()
             )
         }
 

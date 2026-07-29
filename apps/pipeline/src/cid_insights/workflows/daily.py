@@ -12,7 +12,6 @@ from pydantic import Field
 
 from cid_insights.analysis_jobs import create_analysis_job_for_record, create_analysis_jobs
 from cid_insights.changes import detect_project_changes
-from cid_insights.contracts.analysis import AnalysisJob
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.source import (
     IssueSeverity,
@@ -35,6 +34,10 @@ from cid_insights.link_health import (
 )
 from cid_insights.source_markdown import parse_upstream_snapshot
 from cid_insights.upstream import capture_upstream_snapshot, load_source_manifest
+from cid_insights.workflows.coverage import (
+    active_queued_project_ids,
+    eligible_analysis_project_ids,
+)
 
 
 class DailyPhase(str, Enum):
@@ -240,20 +243,6 @@ def bootstrap_source_baseline(
     return baseline_path
 
 
-def _queued_project_ids(runs_root: Path, current_run_id: str) -> set[str]:
-    queued_project_ids: set[str] = set()
-    for job_path in runs_root.glob("*/**/analysis-job.json"):
-        relative_job_path = job_path.relative_to(runs_root)
-        if relative_job_path.parts[0] == current_run_id:
-            continue
-        try:
-            job = AnalysisJob.model_validate_json(job_path.read_text(encoding="utf-8"))
-        except (ValueError, OSError):
-            continue
-        queued_project_ids.add(job.project_id)
-    return queued_project_ids
-
-
 def _representative_record(records: list[SourceRecord]) -> SourceRecord:
     return min(
         records,
@@ -281,6 +270,7 @@ def prepare_backfill_run(
     run_id: str,
     baseline_path: Path,
     analysis_root: Path,
+    quality_policy_path: Path,
     taxonomy_version: str,
     limit: int,
     collected_from: date | None = None,
@@ -316,12 +306,14 @@ def prepare_backfill_run(
     baseline = _load_baseline(baseline_path)
     if baseline is None:
         raise ValueError("backfill requires an initialized source baseline")
-    analyzed_project_ids = {
-        project_directory.name
-        for project_directory in analysis_root.glob("project-*")
-        if project_directory.is_dir()
-    }
-    queued_project_ids = _queued_project_ids(runs_root, run_id)
+    analyzed_project_ids = eligible_analysis_project_ids(
+        analysis_root,
+        quality_policy_path=quality_policy_path,
+    )
+    queued_project_ids = active_queued_project_ids(
+        runs_root,
+        current_run_id=run_id,
+    )
     records_by_project: dict[str, list[SourceRecord]] = {}
     for record in baseline.records:
         records_by_project.setdefault(record.project_id, []).append(record)
@@ -467,7 +459,10 @@ def prepare_manual_review_run(
             "manual review projects are absent from the source baseline: "
             + ", ".join(missing_project_ids)
         )
-    queued_project_ids = _queued_project_ids(runs_root, run_id)
+    queued_project_ids = active_queued_project_ids(
+        runs_root,
+        current_run_id=run_id,
+    )
     conflicting_project_ids = sorted(set(requested_project_ids) & queued_project_ids)
     if conflicting_project_ids:
         raise ValueError(

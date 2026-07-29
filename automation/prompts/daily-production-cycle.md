@@ -21,7 +21,7 @@
 9. 读取 `config/quality/defaults.json.analysis_provenance`。当前执行 Agent 或宿主提供的
    模型标识不满足最低门槛时，停止研究并报告；不得调用低版本模型后改写 `model` 字段。
 
-## 2. 选择或准备运行
+## 2. 日常同步优先
 
 1. 先执行确定性运行巡检，不自行遍历目录推断恢复路径：
 
@@ -31,7 +31,8 @@
 
 2. `operator_attention_required=true` 时报告全局和对应运行的 `issues`、目录及任务计数后
    停止；不得猜测批准、修改状态文件或绕过多运行冲突。
-3. `selected_active_run_id` 非空时，严格按照该运行的 `recommended_action` 恢复：
+3. `selected_active_run_id` 只表示未完成的日常来源运行。非空时，严格按照该运行的
+   `recommended_action` 恢复：
    - `research`：继续该目录中尚未完成的 pending 任务；
    - `process` 或 `publish`：执行报告给出的 `recommended_command`；
    - `review` 或 `repair`：停止并交给维护者；
@@ -46,15 +47,18 @@
      --baseline data/current/source-snapshot.json
    ```
 
-5. 未完成的历史回填不会阻止新的日常同步；不得把 backfill 运行误当成日常来源基线。
+5. 未完成的历史回填或人工复核运行不会阻止新的日常同步；不得把维护运行误当成日常来源
+   基线。
 6. 即使本次没有 Analysis Job，也必须继续执行确定性处理和发布，使来源 revision 与运行状态
    正常推进。
 
-## 3. 研究任务
+## 3. 统一研究额度
 
-每次最多处理 5 个 `jobs/pending/*/analysis-job.json`，其余任务留待下次从同一运行恢复。
+本次循环最多研究 5 个项目，日常新增或变化项目优先使用该额度。记录
+`remaining_research_budget = 5 - 本次已研究项目数`，不得分别为日常和历史回填各使用 5 个
+额度。
 
-对每个任务：
+对每个研究任务：
 
 1. 只研究该任务指定项目，优先阅读上游原文、官网、官方 GitHub README 和官方文档。
 2. 按 `config/prompts/project-research-v2.md` 生成：
@@ -78,9 +82,9 @@
 
 10. 一个项目失败不得删除其他项目产物，也不得编造内容补齐。
 
-## 4. 确定性审核与发布
+## 4. 完成日常运行
 
-研究阶段结束后始终执行：
+日常研究阶段结束后始终执行：
 
 ```powershell
 python -m cid_insights process-run --run-directory data/runs/<run_id>
@@ -95,7 +99,51 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
   `python -m cid_insights render-readme-summary`；
 - 其他异常状态：停止并报告，不手工篡改状态。
 
-发布后验证：
+日常运行成功发布后，才允许使用剩余研究额度处理维护队列。日常运行处于 `partial`、
+`review_pending`、`failed` 或其他未完成状态时，本次不创建新的历史回填运行。
+
+## 5. 使用剩余额度持续补齐历史覆盖
+
+日常运行完成后重新执行：
+
+```powershell
+python -m cid_insights inspect-runs --active-only
+```
+
+1. `remaining_research_budget` 为 0 时结束维护阶段。
+2. `selected_maintenance_run_id` 非空时，优先恢复该运行。`manual_review` 优先于
+   `backfill`，同类运行优先恢复最早未完成者：
+   - `research`：在剩余额度内继续 pending 任务；
+   - `process` 或 `publish`：执行报告给出的确定性命令；这两步不消耗研究额度；
+   - `review` 或 `repair`：报告给维护者，不得绕过或另建重复回填。
+3. 没有未完成维护运行时执行：
+
+   ```powershell
+   python -m cid_insights inspect-coverage
+   ```
+
+4. 只有 `coverage_complete=false` 且 `remaining_unqueued_project_count > 0` 时，创建
+   `backfill-YYYY-MM-DD`；`--limit` 取剩余研究额度和未排队项目数的较小值：
+
+   ```powershell
+   python -m cid_insights prepare-backfill `
+     --run-id backfill-<YYYY-MM-DD> `
+     --baseline data/current/source-snapshot.json `
+     --analysis-root data/analysis-artifacts `
+     --quality-policy config/quality/defaults.json `
+     --selection-strategy stable_sample `
+     --limit <bounded_limit>
+   ```
+
+5. 研究完成后对维护运行执行 `process-run`；只有进入 `aggregating` 才执行
+   `publish-run`。历史回填发布只更新正式分析、指标与 serving，不得更新来源基线。
+6. 已完成运行中的旧任务不再占用队列；当前质量策略不认可的旧模型结论视为未覆盖，必须由
+   符合 `analysis_provenance` 的实际模型重新研究。
+7. 不在同一循环连续创建多个回填运行；剩余历史项目由后续每日循环渐进处理。
+
+## 6. 发布后验证
+
+日常或维护运行发布后验证：
 
 1. `publication-summary.json` 存在；
 2. `apps/web/public/data/current.json` 指向的 manifest 及所有 SHA-256、字节数一致；
@@ -108,7 +156,7 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
 6. `python -m cid_insights render-readme-summary --check` 通过；
 7. `git diff --check` 通过。
 
-## 5. Git 边界与报告
+## 7. Git 边界与报告
 
 - 不修改源码、taxonomy、质量策略、Prompt 或历史分析来“让本次任务通过”。
 - 不提交 `data/runs`、`data/current`、`data/serving`、`data/analytical`、缓存、
@@ -116,4 +164,5 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
 - 若发布产生了新的正式 Analysis Artifact 或前端 serving 数据，提交这些确定性产物并推送
   当前分支；若没有已跟踪变化，不创建空提交。
 - 提交信息使用：`data: publish CID Insights daily update YYYY-MM-DD`。
-- 最终报告来源 revision、变化数、完成/待处理/复核/失败数、发布数据版本、测试结果和提交。
+- 最终报告来源 revision、日常与维护运行、变化数、完成/待处理/复核/失败数、正式 Insight
+  覆盖率、实际 Agent/模型版本、发布数据版本、测试结果和提交。

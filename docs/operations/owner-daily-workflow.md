@@ -1,6 +1,6 @@
 # 项目 Owner 日常维护与发布手册
 
-> 适用版本：V1.2
+> 适用版本：V1.3
 >
 > 适用环境：Windows、本地 ChatGPT / Codex 桌面应用、Python 3.12、Node.js 24
 >
@@ -105,7 +105,9 @@ review required 与 rejected 数量。它不会修改任何运行。
 .\automation\scripts\daily-production.ps1 -Phase Inspect
 ```
 
-只有输出中 `safe_to_start_daily_run=true` 才能新建日常运行。出现
+只有输出中 `safe_to_start_daily_run=true` 才能新建日常运行。`selected_active_run_id`
+表示需要先恢复的日常来源运行；`selected_maintenance_run_id` 表示日常运行完成后应恢复的
+人工复核或历史回填运行。维护运行不会阻止新的日常同步。出现
 `operator_attention_required=true` 时保留现场，不手工改写状态文件。
 
 ### Step 1：程序清洗、格式化和生成增量任务
@@ -163,7 +165,8 @@ agent-run.json
 - 任务边界来自 `analysis-job.json`，不是由 ChatGPT 自行扫描全部项目；
 - 固定研究规范位于
   [`config/prompts/project-research-v2.md`](../../config/prompts/project-research-v2.md)；
-- 每次最多处理 5 个任务，剩余任务留在同一运行中下次继续；
+- 每个日常循环最多研究 5 个项目；新增与变化项目先使用额度，剩余额度才用于人工复核或
+  历史回填；
 - 每个项目失败彼此隔离；
 - ChatGPT 只能写当前 Job 的 `output/`；
 - `agent-run.json` 必须记录实际 `agent`、LLM `model`、Prompt、Schema、Taxonomy
@@ -210,6 +213,42 @@ agent-run.json
 
 人工复核完成后使用 `resume-review` 记录说明，再重新执行 `Finalize`。不得通过编辑
 状态文件绕过质量门禁。
+
+### Step 3.5：用剩余额度持续补齐历史 Insight
+
+**做什么**
+
+日常来源运行成功完成后，自动任务使用当天尚未消耗的研究额度恢复人工复核或历史回填；
+没有未完成维护运行时，再创建最多一个新的有界回填。这样每日新增不会被历史数据阻塞，
+历史覆盖也不会因为无人手工建批次而永久停滞。
+
+**如何做**
+
+1. `inspect-runs --active-only` 分别选择日常运行和维护运行；
+2. 人工复核运行优先于普通回填，同类运行优先恢复最早未完成者；
+3. `inspect-coverage` 按当前质量策略计算正式覆盖、旧模型无效资产、活动队列与未排队项目；
+4. 只有没有未完成维护运行且仍有未覆盖项目时，按 `stable_sample` 创建有界回填；
+5. 已完成运行中的旧 Job 不再占用队列；DeepSeek、GPT-5 或其他不满足当前模型门槛的资产
+   视为未覆盖；
+6. 回填发布不推进来源基线，只更新正式分析、指标、README 摘要和网页数据。
+
+**如何启动**
+
+通常由 Scheduled task 在日常运行完成后自动处理。Owner 需要手工补齐时可以执行：
+
+```powershell
+.\automation\scripts\daily-production.ps1 `
+  -Phase Backfill `
+  -RunId 2026-07-29 `
+  -Limit 5
+```
+
+该入口会先检查日常与维护运行，再按当前模型策略计算剩余覆盖，不会创建重复队列。检查完整
+覆盖状态：
+
+```powershell
+uv run python -m cid_insights inspect-coverage
+```
 
 ### Step 4：README 与网页呈现
 
@@ -310,7 +349,9 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 
 | 状态 / 建议动作 | Owner 应做什么 |
 | --- | --- |
-| `safe_to_start_daily_run=true` | 执行 `Prepare` |
+| `safe_to_start_daily_run=true` | 可以执行 `Prepare`；维护运行不阻塞日常同步 |
+| `selected_active_run_id` | 优先恢复日常来源运行 |
+| `selected_maintenance_run_id` | 日常完成后恢复人工复核或历史回填 |
 | `research` | 让本地 ChatGPT 继续同一运行 |
 | `process` | 执行 `Finalize` |
 | `review` | 阅读 `review-queue`，修订后 `resume-review` |
@@ -341,24 +382,21 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 | 每周 | 程序汇总，Owner 审阅 | 新增项目观察与弱信号 |
 | 每月 | 程序比较完整窗口，Owner 审阅 | 满足样本门槛的趋势和月度报告 |
 | 按需 | Owner | Taxonomy、身份冲突、Prompt、质量策略和部署变更 |
-| 有界回填 | 本地 ChatGPT + Owner | 逐批提升历史项目分析覆盖，不挤占每日新增 |
+| 有界回填 | 本地 ChatGPT；Owner 看异常 | 使用每日剩余研究额度提升历史覆盖，不挤占新增 |
 
 ### 历史项目全部覆盖
 
 “所有项目最终至少有一份 GPT-5.6 或后续模型 Insight”是覆盖目标，不等于一次性创建
-数千个任务。每天新增链路优先；空闲容量使用有界回填：
+数千个任务。每天新增链路优先；空闲容量由 Scheduled task 自动用于有界回填。Owner
+可以只读检查：
 
 ```powershell
-uv run python -m cid_insights prepare-backfill `
-  --run-id backfill-2026-07-29-01 `
-  --limit 5 `
-  --selection-strategy stable_sample
+uv run python -m cid_insights inspect-coverage
 ```
 
-随后让本地 ChatGPT 按同一个 Scheduled task 研究该运行，再执行 `process-run` 和
-`publish-run`。重复运行 `prepare-backfill` 会跳过已有合格正式资产；旧 DeepSeek、
-GPT-5 和隔离资产不计入覆盖，因此会重新入队。每批最多 5 个，直到网页和 README 的
-正式分析覆盖达到项目总数。
+同一个循环的总研究额度是 5，而不是日常 5 个再额外回填 5 个。重复运行
+`prepare-backfill` 会跳过已有合格正式资产与活动队列；旧 DeepSeek、GPT-5 和隔离资产
+不计入覆盖，因此会重新入队，直到正式分析覆盖达到项目总数。
 
 ## 8. 当前已实现与明确未实现
 
@@ -371,6 +409,7 @@ GPT-5 和隔离资产不计入覆盖，因此会重新入队。每批最多 5 �
 - 任务分流、人工复核审计、幂等恢复与原子发布；
 - DuckDB / Parquet、确定性指标、报告、网页和版本历史；
 - 受控 README 数据摘要生成、幂等更新和 CI 漂移检查；
+- 模型策略感知的覆盖巡检、日常与维护双队列选择、剩余额度自动回填；
 - 本地预览、完整验证和可选 GitHub Pages 发布框架。
 
 尚未实现：

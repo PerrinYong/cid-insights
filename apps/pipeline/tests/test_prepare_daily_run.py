@@ -1,10 +1,11 @@
 import json
 import shutil
 import subprocess
-from datetime import date
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import pytest
+from cid_insights.contracts.analysis import AgentRun, ValidationSummary
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
 from cid_insights.contracts.source import PreparedRunSummary
 from cid_insights.workflows.daily import (
@@ -17,6 +18,40 @@ from cid_insights.workflows.daily import (
 )
 
 FIXTURE_ROOT = Path("tests/fixtures/upstream-sample")
+QUALITY_POLICY_PATH = Path(__file__).resolve().parents[3] / "config" / "quality" / "defaults.json"
+
+
+def _write_analysis_run(
+    analysis_root: Path,
+    project_id: str,
+    *,
+    model: str = "gpt-5.6",
+) -> None:
+    run_directory = analysis_root / project_id / "analysis-existing"
+    run_directory.mkdir(parents=True)
+    completed_at = datetime.now(timezone.utc)
+    run = AgentRun(
+        job_id="job-existing",
+        project_id=project_id,
+        source_fingerprint="a" * 64,
+        agent="codex",
+        model=model,
+        prompt_version="project-research-2.0",
+        analysis_schema_version="2.0",
+        taxonomy_version="2026.1",
+        started_at=completed_at,
+        completed_at=completed_at,
+        status="success",
+        validation_summary=ValidationSummary(
+            json_valid=True,
+            required_fields_complete=True,
+            unsupported_claims=0,
+        ),
+    )
+    (run_directory / "agent-run.json").write_text(
+        run.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
 
 
 def _git(repository: Path, *arguments: str) -> None:
@@ -349,7 +384,7 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
     baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
     analyzed_project_id = baseline["records"][0]["project_id"]
     analysis_root = tmp_path / "analysis-artifacts"
-    (analysis_root / analyzed_project_id / "analysis-existing").mkdir(parents=True)
+    _write_analysis_run(analysis_root, analyzed_project_id)
     runs_root = tmp_path / "runs"
 
     first_summary_path = prepare_backfill_run(
@@ -357,6 +392,7 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
         run_id="backfill-1",
         baseline_path=baseline_path,
         analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
         taxonomy_version="2026.1",
         limit=2,
     )
@@ -373,6 +409,7 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
         run_id="backfill-2",
         baseline_path=baseline_path,
         analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
         taxonomy_version="2026.1",
         limit=2,
     )
@@ -394,6 +431,41 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
     assert second_summary.analysis_job_count == 2
     assert first_project_ids.isdisjoint(second_project_ids)
     assert second_summary.skipped_queued_count == 2
+
+
+def test_backfill_reselects_formal_analysis_below_the_model_policy(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    ineligible_project_id = baseline["records"][0]["project_id"]
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(analysis_root, ineligible_project_id, model="gpt-5")
+
+    prepare_backfill_run(
+        runs_root=tmp_path / "runs",
+        run_id="replace-old-model",
+        baseline_path=baseline_path,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        taxonomy_version="2026.1",
+        limit=10,
+        selection_strategy="stable_sample",
+    )
+    selected_project_ids = {
+        json.loads(job_path.read_text(encoding="utf-8"))["project_id"]
+        for job_path in (tmp_path / "runs" / "replace-old-model" / "jobs" / "pending").glob(
+            "*/analysis-job.json"
+        )
+    }
+
+    assert ineligible_project_id in selected_project_ids
 
 
 def test_manual_review_queue_targets_existing_projects_and_is_idempotent(
@@ -462,6 +534,7 @@ def test_backfill_queue_can_target_a_collection_date_window(tmp_path: Path) -> N
         run_id="historical-window",
         baseline_path=baseline_path,
         analysis_root=tmp_path / "analysis-artifacts",
+        quality_policy_path=QUALITY_POLICY_PATH,
         taxonomy_version="2026.1",
         limit=5,
         collected_from=date(2020, 1, 1),
@@ -517,6 +590,7 @@ def test_backfill_window_uses_the_project_first_collection_date(tmp_path: Path) 
         run_id="first-collection-window",
         baseline_path=baseline_path,
         analysis_root=tmp_path / "analysis-artifacts",
+        quality_policy_path=QUALITY_POLICY_PATH,
         taxonomy_version="2026.1",
         limit=5,
         collected_from=date(2020, 1, 1),
@@ -548,6 +622,7 @@ def test_backfill_rejects_an_invalid_or_changed_selection_window(tmp_path: Path)
         "run_id": "bounded-window",
         "baseline_path": baseline_path,
         "analysis_root": tmp_path / "analysis-artifacts",
+        "quality_policy_path": QUALITY_POLICY_PATH,
         "taxonomy_version": "2026.1",
         "limit": 2,
     }
