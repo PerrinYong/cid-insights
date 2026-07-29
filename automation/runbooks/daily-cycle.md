@@ -125,6 +125,9 @@ review required 和 rejected 数量，识别 pending 输出是否已经形成完
 尝试返回 `wait`，超时尝试返回 `research` 并在重新开始时记为 interrupted，达到重试上限
 则返回 `repair`。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数漂移都会
 显式进入问题列表；历史 backfill 与日常来源同步分开判断。
+Owner `Finalize` 在调用 `process-run` 前再次读取该报告：`wait` 表示 Agent 仍可能写入
+任务目录，因此脚本直接返回，不并发读取或移动输出；`review` 和 `repair` 也在任何处理
+写入前阻断。
 新建日常运行后必须再次巡检，因为身份裁决失配等问题只能在固定本次来源 revision 后判定；
 Owner `Prepare` 脚本和 Scheduled task 都在任何 Agent 研究前执行这道运行后门禁。
 `inspect-coverage` 依据当前质量策略中的 Agent、最低模型版本和当前规范来源输入，计算

@@ -270,11 +270,14 @@ uv run python -m cid_insights authorize-research-retry `
   -RunId 2026-07-29
 ```
 
-脚本先运行 `process-run`，再根据巡检结果：
+脚本先巡检目标运行。`wait` 表示 Agent 仍可能写入 `output/`，此时不执行
+`process-run`，也不读取、移动或发布任务文件；`review` 和 `repair` 同样在任何处理写入前
+阻断。其余状态才执行确定性处理，再根据新的巡检结果：
 
 - `publish`：自动调用 `publish-run`；
 - `research`：保留 pending，等待下次 ChatGPT 继续；如果这是人工复核或历史回填运行，
   且已经产生 approved 结果，则先调用 `publish-approved` 增量发布这些正式资产；
+- `wait`：研究状态在两次巡检间发生变化，停止本次 Finalize，不发布；
 - `review`：停止，交给 Owner；
 - `repair`：停止并保留现场。
 

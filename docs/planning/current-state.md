@@ -130,6 +130,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - 未完成日常与维护运行由 `inspect-runs --active-only` 确定性选择和恢复，不在持久文档中
   复制易漂移的本地队列数量；巡检同时区分 active、超时、失败和重试耗尽的研究任务，
   分别返回 `wait`、`research` 或 `repair`；
+- Owner `Finalize` 在任何处理写入前巡检目标运行，`wait`、`review` 和 `repair` 不会与
+  Agent 并发读取、移动或发布任务输出；
 - `Preflight → Inspect → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
   Owner 入口；
 - 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；

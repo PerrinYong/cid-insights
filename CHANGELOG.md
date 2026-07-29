@@ -10,6 +10,9 @@
   返回并阻止并发，超时尝试记为 interrupted，失败输出在重试前归档；`inspect-runs`
   公开尝试、失败、active、超时和耗尽计数，并在达到上限后强制 Owner 审阅和留痕授权，
   避免无人值守任务无限重试或覆盖失败现场。
+- Owner `Finalize` 现在先巡检目标运行，再执行任何确定性写入；`wait`、`review` 或
+  `repair` 会在 `process-run` 前停止，避免维护者与仍在写 Analysis Bundle 的本地 Agent
+  并发读取、移动或发布同一任务目录。
 - 将 Codex Desktop 实际 `automation.toml` 纳入生产 Preflight：确定性核对任务 ID、
   ACTIVE 状态、每日时间、模型及 GPT-5.6 最低门槛、推理强度、通知策略、本地执行环境、
   具体 Codex 项目、唯一仓库目录和版本化 Prompt 引用；仓库日程与真正触发器漂移时不再

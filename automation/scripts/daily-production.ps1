@@ -160,6 +160,28 @@ try {
                 throw "Run directory does not exist: $runDirectory"
             }
 
+            $initialInspection = Read-RunInspection
+            $initialRun = $initialInspection.runs |
+                Where-Object { $_.run_id -eq $RunId } |
+                Select-Object -First 1
+            if ($null -ne $initialRun) {
+                switch ($initialRun.recommended_action) {
+                    "wait" {
+                        Write-Host "Run $RunId has an active research attempt. Finalize did not process files while the Agent may still be writing."
+                        break
+                    }
+                    "review" {
+                        throw "Run $RunId requires human review. Inspect data/runs/$RunId/review-queue before processing or publishing."
+                    }
+                    "repair" {
+                        throw "Run $RunId requires operator repair. Run the Inspect phase before processing or publishing."
+                    }
+                }
+                if ($initialRun.recommended_action -eq "wait") {
+                    break
+                }
+            }
+
             Invoke-Checked "uv" @(
                 "run", "python", "-m", "cid_insights",
                 "process-run", "--run-directory", $runDirectory
@@ -192,6 +214,9 @@ try {
                             $summaryReady = $true
                         }
                         Write-Host "Run $RunId still has pending research jobs. The next local ChatGPT task should continue this run."
+                    }
+                    "wait" {
+                        Write-Host "Run $RunId has an active research attempt. Finalize stopped without publishing."
                     }
                     "review" {
                         throw "Run $RunId requires human review. Inspect data/runs/$RunId/review-queue before publishing."
