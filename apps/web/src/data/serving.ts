@@ -613,6 +613,23 @@ const dimensionLabels: Record<string, Record<string, string>> = {
   technology: technologyLabels,
 }
 
+const dimensionNameLabels: Record<string, string> = {
+  primary_domain: '主领域',
+  product_form: '产品形态',
+  ai_role: 'AI 角色',
+  status: '项目状态',
+  source_board: '来源板面',
+  target_user: '目标用户',
+  primary_jtbd: '用户任务',
+  delivery_mode: '交付方式',
+  capability: '核心能力',
+  technology: '明确技术',
+}
+
+export function labelDimension(dimension: string): string {
+  return dimensionNameLabels[dimension] ?? dimension
+}
+
 export function labelDimensionValue(dimension: string, value: string): string {
   return dimensionLabels[dimension]?.[value] ?? value
 }

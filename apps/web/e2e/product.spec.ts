@@ -21,6 +21,19 @@ interface PublishedMatrix {
 
 interface PublishedAnalytics {
   matrices: PublishedMatrix[]
+  insight_candidates: Array<{
+    insight_id: string
+    dimension: string
+    representative_project_ids: string[]
+    limitations: string[]
+  }>
+}
+
+interface PublishedProjectIndex {
+  projects: Array<{
+    project_id: string
+    project_name: string
+  }>
 }
 
 interface PublishedMetric {
@@ -248,6 +261,67 @@ test('landscape publishes only matrix cells that meet the sample guardrail', asy
   )
   await expect(page.locator('.explorer__summary')).toContainText(
     `找到 ${contentGenerationCell.count} 个项目`,
+  )
+})
+
+test('trend candidates compare both windows and link to representative projects', async ({
+  page,
+}) => {
+  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics.json')
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const candidate = analytics.insight_candidates[0]
+  if (!candidate) throw new Error('Published trend candidates are required for this path')
+  const representativeProject = projectIndex.projects.find(
+    (project) => project.project_id === candidate.representative_project_ids[0],
+  )
+  if (!representativeProject) {
+    throw new Error('Trend representative project is missing from the project index')
+  }
+
+  await page.goto('/trends')
+
+  await expect(page.locator('.insight-group')).toHaveCount(
+    new Set(analytics.insight_candidates.map((item) => item.dimension)).size,
+  )
+  await expect(page.locator('.signal-row')).toHaveCount(
+    analytics.insight_candidates.length,
+  )
+  await expect(page.locator('.share-track')).toHaveCount(
+    analytics.insight_candidates.length,
+  )
+  await expect(
+    page.getByText(candidate.limitations[0], { exact: true }),
+  ).toHaveCount(1)
+
+  const projectLink = page
+    .getByRole('link', { name: representativeProject.project_name, exact: true })
+    .first()
+  await expect(projectLink).toBeVisible()
+  await projectLink.click()
+  await expect(
+    page.getByRole('heading', { name: representativeProject.project_name }),
+  ).toBeVisible()
+})
+
+test('trend numbers remain available when representative project lookup fails', async ({
+  page,
+}) => {
+  await page.route('**/projects.json', async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({ error: 'temporary project index failure' }),
+    })
+  })
+
+  await page.goto('/trends')
+
+  await expect(
+    page.getByRole('heading', { name: '达到样本门槛的语义变化' }),
+  ).toBeVisible()
+  await expect(page.locator('.signal-row').first()).toBeVisible()
+  await expect(page.getByRole('status')).toContainText(
+    '趋势数字仍可用，但代表项目索引加载失败',
   )
 })
 

@@ -3,24 +3,34 @@ import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onMounted, ref } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
+import InsightCandidateGroups from '@/components/trends/InsightCandidateGroups.vue'
 import {
-  labelDimensionValue,
   loadAnalytics,
   loadOverview,
+  loadProjects,
   type AnalyticsPayload,
   type OverviewPayload,
+  type ProjectIndexPayload,
 } from '@/data/serving'
 
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()
+const projectIndex = ref<ProjectIndexPayload>()
 const loadError = ref('')
+const projectIndexError = ref('')
 const selectedMonths = ref<12 | 24 | 0>(12)
 
 onMounted(async () => {
   try {
-    ;[overview.value, analytics.value] = await Promise.all([
+    const projectIndexPromise = loadProjects().catch((error: unknown) => {
+      projectIndexError.value =
+        error instanceof Error ? error.message : '代表项目索引暂时不可用。'
+      return undefined
+    })
+    ;[overview.value, analytics.value, projectIndex.value] = await Promise.all([
       loadOverview(),
       loadAnalytics(),
+      projectIndexPromise,
     ])
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取趋势数据。'
@@ -137,7 +147,8 @@ const statusOption = computed<EChartsCoreOption>(() => {
         <p class="eyebrow">Trends</p>
         <h1 class="page-title">先准确描述收录变化，再解释产品趋势。</h1>
         <p class="page-lede">
-      当前提供全量收录时间序列与状态构成；语义趋势将在已审核分析样本达到门槛后发布。
+          当前展示全量收录时间序列，并把达到门槛的语义变化作为待验证信号；
+          每条信号同时保留两期样本、代表项目与解释边界。
         </p>
       </div>
       <div class="period-switch">
@@ -193,54 +204,12 @@ const statusOption = computed<EChartsCoreOption>(() => {
       </div>
     </section>
 
-    <section v-else class="insight-candidates">
-      <header>
-        <p class="eyebrow">Evidence-qualified changes</p>
-        <h2>达到样本门槛的语义变化</h2>
-      </header>
-      <article
-        v-for="candidate in analytics.insight_candidates"
-        :key="candidate.insight_id"
-        class="panel insight-candidate"
-      >
-        <div>
-          <span>{{ candidate.strength === 'moderate' ? '中等信号' : '弱信号' }}</span>
-          <h3>
-            {{ labelDimensionValue(candidate.dimension, candidate.value) }}
-            {{ candidate.direction === 'increasing' ? '占比上升' : '占比下降' }}
-          </h3>
-        </div>
-        <dl>
-          <div>
-            <dt>近期</dt>
-            <dd>
-              {{ candidate.metrics.recent_count }} /
-              {{ candidate.metrics.recent_sample_size }}
-            </dd>
-          </div>
-          <div>
-            <dt>对照期</dt>
-            <dd>
-              {{ candidate.metrics.previous_count }} /
-              {{ candidate.metrics.previous_sample_size }}
-            </dd>
-          </div>
-          <div>
-            <dt>占比变化</dt>
-            <dd>
-              {{
-                new Intl.NumberFormat('zh-CN', {
-                  style: 'percent',
-                  maximumFractionDigits: 1,
-                  signDisplay: 'always',
-                }).format(candidate.metrics.share_change)
-              }}
-            </dd>
-          </div>
-        </dl>
-        <p>{{ candidate.limitations.join(' ') }}</p>
-      </article>
-    </section>
+    <InsightCandidateGroups
+      v-else
+      :candidates="analytics.insight_candidates"
+      :projects="projectIndex?.projects ?? []"
+      :project-index-error="projectIndexError"
+    />
 
     <section v-if="trendWindows.length" class="trend-coverage" aria-labelledby="trend-coverage-title">
       <header>
@@ -363,47 +332,6 @@ const statusOption = computed<EChartsCoreOption>(() => {
   color: var(--ink-soft);
 }
 
-.insight-candidates {
-  display: grid;
-  gap: 16px;
-}
-
-.insight-candidate {
-  display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(320px, 1fr);
-  gap: 24px;
-  padding: 24px;
-}
-
-.insight-candidate h3 {
-  margin-top: 6px;
-  font-size: 24px;
-}
-
-.insight-candidate span,
-.insight-candidate p,
-.insight-candidate dt {
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.insight-candidate dl {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  margin: 0;
-}
-
-.insight-candidate dd {
-  margin: 4px 0 0;
-  font-family: var(--font-mono);
-  font-size: 18px;
-}
-
-.insight-candidate p {
-  grid-column: 1 / -1;
-  margin: 0;
-}
-
 .trend-coverage {
   display: grid;
   gap: 18px;
@@ -479,10 +407,6 @@ const statusOption = computed<EChartsCoreOption>(() => {
 
 @media (max-width: 720px) {
   .trend-callout {
-    grid-template-columns: 1fr;
-  }
-
-  .insight-candidate {
     grid-template-columns: 1fr;
   }
 
