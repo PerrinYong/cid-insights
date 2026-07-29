@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-129f297948928edf1d78",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1784",
+      "captured_at": "2026-07-29T02:03:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "af31928b0995f240be4b59fba5298564d72632af2e471a11a868462e5171720d",
+      "byte_count": 655,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-homepage",
+      "source_url": "https://leaf-resume.com/",
+      "captured_at": "2026-07-29T02:04:00Z",
+      "content_path": "source-snapshots/source-official-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "ab42936de4459925ffb13e5b66f975c174da51f779aa632ecc1a256d0b774419",
+      "byte_count": 625,
+      "truncated": true
+    }
+  ]
+}

@@ -6,11 +6,18 @@
 
 ### Framework
 
+- 完成第十二批 LeafResume、Parseword、Octopus、SVGView 与 xinsight智创汇的
+  Evidence 1.1 有界研究和确定性发布；正式样本达到 72 个项目、340 条有证据声明和
+  239 条 Evidence，31 个资产具备可复现来源快照。对照窗口达到 15/235（6.4%），
+  仍未达到 10% 趋势门槛，公开版本更新为 `data-5e516b2bd77fa1441ddf`。
+- 修复历史回填按代表记录日期而趋势按项目首次收录日期统计的口径错位，并以第十一批
+  trans、Gliss、热点智读、Create a Caricature of Me 与 nano banana2 验证；对照窗口
+  从 5/235 提升到 10/235，且低覆盖时继续保持 0 条趋势候选。
 - 增加历史回填收录日期窗口与 `stable_sample` 选择策略，稳定排序并优先覆盖不同
   开发者；相同 run ID 若复用不同窗口或策略会被拒绝。
 - 趋势候选新增双期分析覆盖率门槛，并将每期已分析数、总项目数、覆盖率和可比较状态
-  写入 serving、DuckDB / Parquet 与前端趋势页；当前近期为 57/489（11.7%），对照期
-  为 5/235（2.1%），因此不发布伪趋势。
+  写入 serving、DuckDB / Parquet 与前端趋势页；门槛建立时近期为 57/489（11.7%），
+  对照期为 5/235（2.1%），因此不发布伪趋势。
 - 完成第十批回声笔AI、Stock Scope、Movart.ai、banana-PPT 与 seedance2 的
   Evidence 1.1 有界研究、四项人工边界复核和幂等发布；正式样本达到 62 个项目、
   296 条声明和 204 条 Evidence，公开版本更新为 `data-ea32f8792f3830eefcf6`。

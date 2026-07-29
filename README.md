@@ -182,7 +182,7 @@ py -3.12 -m cid_insights build-analytical `
 3 条因没有可用主链接而作为
 明确质量错误保留。相同 revision 再运行时产生 0 个变化和 0 个 Agent 任务。
 
-仓库包含 62 个真实、固定证据版本的项目分析资产，包括 OpenTypeless、Waggle、
+仓库包含 72 个真实、固定证据版本的项目分析资产，包括 OpenTypeless、Waggle、
 PilotDeck、CrewBee、intro3d、氛寸、薪跳、独立星选、Chrome Renamer、OptPulse、
 摸鱼解压玩具、str-emoji-hash、Vibe Roaster、AISeedance25、FluxDown 和 Scribix。
 第四批又加入 Site Guard、OpenFiles、算了么、FileTags 与 CelebrateYou。
@@ -198,7 +198,7 @@ Evidence 1.1 资产包括 AI故事书生成器，以及随后回填的 supergeo.
 Semaphore、AI杂志生成器与 Palworld Breeding Calculator；它们的上游记录、官网、
 README 或文档研究文本以有界、带 SHA-256 的来源快照随 Bundle 保存，证据摘录必须
 能在对应快照中复现。
-最新一批 Evidence 1.1 回填加入诗经阅读、Voor AI、TomlJump、diffMaster 与
+较早一批 Evidence 1.1 回填加入诗经阅读、Voor AI、TomlJump、diffMaster 与
 CodeScope；五个项目的 taxonomy 建议均经过人工治理复核，未将单样本自由词直接
 写入受控分类体系。
 第九批加入 EloLin Domains、PlotCraft、Pulse、Onrix AI 与 FocusLens；其中
@@ -207,20 +207,25 @@ Pulse 的金融内容只描述行情观察机制，不提供投资判断。
 第十批首次按对照时间窗口和稳定样本策略回填，加入回声笔AI、Stock Scope、
 Movart.ai、banana-PPT 与 seedance2，覆盖五位不同开发者；涉及学术诚信、金融信息、
 不可访问部署、基础开源项目归因和模型供应关系的边界均经过人工复核。
+第十一批加入 trans、Gliss、热点智读、Create a Caricature of Me 与 nano banana2，
+并修复回填窗口和趋势窗口对项目收录日期的口径错位。
+第十二批加入 LeafResume、Parseword、Octopus、SVGView 与 xinsight智创汇；所有项目
+均保存可复现官网或 README 快照，并对未经独立验证的广泛能力、趋势与机会判断保留
+明确限制。
 它们已经通过 Schema、项目身份、证据引用、来源访问、受控 taxonomy 和质量阈值
 检查；这些资产用于验证日常与有界回填闭环，不代表全量历史项目已经完成 Agent
 分析。
 
 当前前端读取真实、版本化的上游项目索引与确定性指标；只有通过审核的分析才显示
 项目级洞察。分析覆盖率目前仍很低，页面会明确呈现“待分析”状态，不把上游简介
-包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前 62 个审核分析
-使用户 × 任务图谱有 6 个单元格达到 n≥5，其余低样本单元格继续抑制。趋势比较还
+包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前 72 个审核分析
+在六组矩阵中产生 255 个单元格，其中 49 个达到 n≥5，其余低样本单元格继续抑制。趋势比较还
 要求两期各自至少 10 个已分析项目且分析覆盖率达到 10%：近期窗口为 57/489
-（11.7%），对照窗口仅为 5/235（2.1%），因此当前仍发布 0 条聚合趋势结论。
+（11.7%），对照窗口为 15/235（6.4%），因此当前仍发布 0 条聚合趋势结论。
 
-报告页已发布首份“近期完成审核的项目观察”：它从 62 个 approved 分析中确定性选择
+报告页已发布首份“近期完成审核的项目观察”：它从 72 个 approved 分析中确定性选择
 最近 12 个，汇总 49 条声明、100% 声明证据覆盖率、主领域和 AI 角色构成，并提供
-项目详情下钻。方法页同时展示正式分析数、记录中位耗时、来源数、204 条证据记录、
+项目详情下钻。方法页同时展示正式分析数、记录中位耗时、来源数、239 条证据记录、
 模型与 Prompt 分布、人工复核率、复核修正率，以及逐运行 token / 费用遥测覆盖率。
 当前宿主没有提供逐项目
 token 与费用，因此覆盖率诚实显示为 0%，不通过模型定价猜测。该报告只描述当前审核

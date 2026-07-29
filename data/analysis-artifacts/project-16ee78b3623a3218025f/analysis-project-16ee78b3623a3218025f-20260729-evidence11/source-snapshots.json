@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-16ee78b3623a3218025f",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1216",
+      "captured_at": "2026-07-29T02:03:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "20c17ba93971b96084d3f13577d29dac034b1729b4d91dbc8d7992c1c4f7314c",
+      "byte_count": 288,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-homepage",
+      "source_url": "https://www.aiext.co/",
+      "captured_at": "2026-07-29T02:04:30Z",
+      "content_path": "source-snapshots/source-official-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "dc3a781e72693bb02e5b42e068320d2ac9f64479fa990cdf2dc4768069bda948",
+      "byte_count": 962,
+      "truncated": true
+    }
+  ]
+}
