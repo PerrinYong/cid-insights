@@ -1,0 +1,106 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-a4942d7b64ba63b8ff02",
+  "evidence": [
+    {
+      "evidence_id": "ev-fin-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a9658bae599b93af5429bd8dc9506755c23c56f8/README.md#L80",
+      "source_snapshot_id": "source-fin-agent-upstream",
+      "accessed_at": "2026-07-29T13:54:05Z",
+      "supports": [
+        "identity",
+        "claims.claim-fin-purpose"
+      ],
+      "excerpt": "帮助投资者对投资标的进行专业分析",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-fin-homepage-purpose",
+      "source_type": "official_homepage",
+      "source_url": "https://www.fin-agent.chat/",
+      "source_snapshot_id": "source-fin-agent-homepage",
+      "accessed_at": "2026-07-29T13:54:20Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model.ai_role",
+        "claims.claim-fin-purpose"
+      ],
+      "excerpt": "Fin-Agent 是一个基于 DeepSeek 等大模型和 Tushare 金融数据的智能金融分析助手，支持自然语言交互、智能选股、策略回测等功能。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-fin-homepage-backtest",
+      "source_type": "official_homepage",
+      "source_url": "https://www.fin-agent.chat/",
+      "source_snapshot_id": "source-fin-agent-homepage",
+      "accessed_at": "2026-07-29T13:54:20Z",
+      "supports": [
+        "product_model.workflow",
+        "product_model.core_capabilities",
+        "differentiation",
+        "claims.claim-fin-workflows",
+        "claims.claim-fin-interpretation"
+      ],
+      "excerpt": "无需编写代码，用中文描述即可完成专业级策略回测。支持历史数据验证，自动生成收益率、夏普比率、最大回撤等绩效指标。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-fin-homepage-local",
+      "source_type": "official_homepage",
+      "source_url": "https://www.fin-agent.chat/",
+      "source_snapshot_id": "source-fin-agent-homepage",
+      "accessed_at": "2026-07-29T13:54:20Z",
+      "supports": [
+        "product_model.delivery_mode",
+        "business_and_technology.technology_facts",
+        "claims.claim-fin-architecture"
+      ],
+      "excerpt": "本地部署：Ollama、LM Studio、私有化部署",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-fin-readme-capabilities",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/YUHAI0/fin-agent-desktop/master/README.md",
+      "source_snapshot_id": "source-fin-agent-readme",
+      "accessed_at": "2026-07-29T13:54:30Z",
+      "supports": [
+        "product_model",
+        "differentiation",
+        "claims.claim-fin-workflows",
+        "claims.claim-fin-interpretation"
+      ],
+      "excerpt": "策略回测：内置回测引擎，支持多种日线策略验证；`run_backtest` 成功时客户端可展示累计收益曲线。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-fin-readme-architecture",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/YUHAI0/fin-agent-desktop/master/README.md",
+      "source_snapshot_id": "source-fin-agent-readme",
+      "accessed_at": "2026-07-29T13:54:30Z",
+      "supports": [
+        "identity.repository_url",
+        "business_and_technology",
+        "claims.claim-fin-architecture"
+      ],
+      "excerpt": "Fin-Agent Desktop 是一款基于 Electron + Python 的智能金融助手桌面应用。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-fin-license",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/YUHAI0/fin-agent-desktop/master/README.md",
+      "source_snapshot_id": "source-fin-agent-readme",
+      "accessed_at": "2026-07-29T13:54:30Z",
+      "supports": [
+        "business_and_technology.open_source",
+        "claims.claim-fin-license"
+      ],
+      "excerpt": "本项目采用 MIT 许可证。",
+      "strength": "explicit"
+    }
+  ]
+}

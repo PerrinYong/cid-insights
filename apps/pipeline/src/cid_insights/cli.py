@@ -516,10 +516,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     partial_publication = subparsers.add_parser(
         "publish-approved",
-        help=(
-            "Publish approved maintenance analyses while preserving pending jobs "
-            "and the source baseline"
-        ),
+        help=("Publish approved maintenance analyses while preserving the source baseline"),
     )
     _add_publication_arguments(partial_publication)
     return parser

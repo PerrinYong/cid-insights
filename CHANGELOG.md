@@ -6,12 +6,24 @@
 
 ### Framework
 
+- 完成维护研究批次 `quality-repair-2026-07-29`：使用 Codex / `gpt-5.6-sol`、Prompt
+  2.1 与 Evidence 1.1 研究并复核 Invoice-Downloader、Fin-Agent 和 moyu-fish。三项
+  Insight 均保存实际 Agent / Model、来源内容快照和 Review Resolution；Invoice-
+  Downloader 不再把上游“自动开票”误写成官方已证明能力，Fin-Agent 不把营销能力解释
+  为投资结果保证，moyu-fish 明确区分“Claude Code 风格”与 AI 能力。当前公开数据为
+  2,725 个项目、46 份正式 Insight、217 / 217 条声明有证据、53 / 143 条 Evidence
+  具备内容快照，发布为 `data-a9d3cc5697c4e8318130`。
+- 修复维护批次全部完成时误走日常发布、从而可能用旧维护快照回退来源基线的问题。发布模块
+  现在拒绝把人工复核或历史回填运行交给 `publish-run`；Owner 脚本按 `run_kind` 分流，
+  `publish-approved` 同时负责维护批次的检查点发布和最终收口，两个阶段都只基于当前成功
+  来源基线重建结果且不会推进它。新增回归覆盖部分发布、完整维护发布、重复发布、基线保持
+  和日常发布硬拒绝。
 - 完成真实日常增量运行 `2026-07-29-link-policy-11`：固定上游 revision
   `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` 后，使用 Codex / `gpt-5.6-sol`、
   Prompt 2.1 与 Evidence 1.1 研究并发布 FLUX 3 AI Image Generator、FLUX 3 Video
   Generator 和小游戏大集合。3 次研究尝试全部成功，每条 Evidence 均保存本次实际读取的
   来源内容；小游戏项目提出的非必要新标签由 Owner 复核后收敛到现有受控 Taxonomy，并通过
-  `resume-review` 留痕。当前公开数据为 2,725 个项目、43 份正式 Insight、201 / 201 条
+  `resume-review` 留痕。该次公开数据为 2,725 个项目、43 份正式 Insight、201 / 201 条
   声明有证据、28 / 118 条 Evidence 具备内容快照；新增来源任务已清零，结果发布为
   `data-b5ed299ec71e26c8d115`。
 - 分析健康现在把“声明有 Evidence 支持”与“Evidence 已保存当时来源内容”拆成两个

@@ -235,6 +235,13 @@ def _validated_analysis_count(validated_root: Path) -> int:
     return sum(1 for _ in validated_root.glob("project-*/analysis-*/project-analysis.json"))
 
 
+def _is_maintenance_run(run_directory: Path) -> bool:
+    return any(
+        (run_directory / summary_name).is_file()
+        for summary_name in ("backfill-summary.json", "manual-review-summary.json")
+    )
+
+
 def publish_approved_maintenance_analyses(
     *,
     run_directory: Path,
@@ -248,18 +255,19 @@ def publish_approved_maintenance_analyses(
     identity_review_baseline_path: Path | None = None,
     analytical_root: Path | None = None,
 ) -> Path:
-    """Publish approved maintenance results without completing the active run."""
-    if not any(
-        (run_directory / summary_name).is_file()
-        for summary_name in ("backfill-summary.json", "manual-review-summary.json")
-    ):
-        raise ValueError("partial publication is limited to backfill or manual-review runs")
+    """Publish approved maintenance results without advancing the source baseline."""
+    if not _is_maintenance_run(run_directory):
+        raise ValueError("maintenance publication is limited to backfill or manual-review runs")
 
     state_path = run_directory / "run-state.json"
     run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
-    if run_state.phase is not DailyPhase.PARTIAL:
+    if run_state.phase not in {
+        DailyPhase.PARTIAL,
+        DailyPhase.AGGREGATING,
+        DailyPhase.COMPLETED,
+    }:
         raise ValueError(
-            "maintenance run must be partial before approved analyses can be published: "
+            "maintenance run must be partial, aggregating, or completed before publication: "
             f"{run_state.phase.value}"
         )
 
@@ -267,12 +275,14 @@ def publish_approved_maintenance_analyses(
     review_required_count = _job_directory_count(run_directory / "review-queue")
     rejected_count = _job_directory_count(run_directory / "jobs" / "failed")
     approved_count = _job_directory_count(run_directory / "jobs" / "completed")
-    if not pending_count:
-        raise ValueError("partial publication requires at least one pending maintenance job")
     if review_required_count or rejected_count:
-        raise ValueError("resolve review-required and rejected jobs before partial publication")
+        raise ValueError("resolve review-required and rejected jobs before maintenance publication")
     if not approved_count:
-        raise ValueError("partial publication requires at least one approved maintenance job")
+        raise ValueError("maintenance publication requires at least one approved job")
+    if pending_count and run_state.phase is not DailyPhase.PARTIAL:
+        raise ValueError("maintenance runs with pending jobs must remain partial")
+    if not pending_count and run_state.phase is DailyPhase.PARTIAL:
+        raise ValueError("fully resolved maintenance runs must be aggregating before publication")
     validated_count = _validated_analysis_count(run_directory / "validated")
     if validated_count != approved_count:
         raise ValueError(
@@ -292,7 +302,22 @@ def publish_approved_maintenance_analyses(
         identity_review_baseline_path=identity_review_baseline_path,
         analytical_root=analytical_root,
     )
-    summary_path = run_directory / "partial-publication-summary.json"
+    is_partial_publication = bool(pending_count)
+    summary_path = run_directory / (
+        "partial-publication-summary.json"
+        if is_partial_publication
+        else "maintenance-publication-summary.json"
+    )
+    if not is_partial_publication and run_state.phase is DailyPhase.AGGREGATING:
+        run_state.transition(
+            DailyPhase.PUBLICATION_READY,
+            "Approved maintenance analyses were published against the current source baseline.",
+        )
+        run_state.transition(
+            DailyPhase.COMPLETED,
+            "Maintenance run completed without advancing the source baseline.",
+        )
+        _write_json(state_path, run_state.model_dump(mode="json"))
     _write_json(
         summary_path,
         {
@@ -307,6 +332,7 @@ def publish_approved_maintenance_analyses(
             "frontend_manifest_path": outputs.frontend_manifest_path.as_posix(),
             "baseline_path": baseline_path.as_posix(),
             "source_baseline_advanced": False,
+            "run_completed": not is_partial_publication,
         },
     )
     return summary_path
@@ -326,6 +352,12 @@ def publish_daily_run(
     analytical_root: Path | None = None,
 ) -> Path:
     """Promote one validated run and atomically advance all public pointers."""
+    if _is_maintenance_run(run_directory):
+        raise ValueError(
+            "daily publication cannot publish a backfill or manual-review run; "
+            "use maintenance publication to preserve the source baseline"
+        )
+
     summary_path = run_directory / "publication-summary.json"
     state_path = run_directory / "run-state.json"
     run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))

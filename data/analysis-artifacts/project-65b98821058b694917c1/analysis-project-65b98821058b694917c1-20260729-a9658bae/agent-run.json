@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0",
+  "job_id": "quality-repair-2026-07-29-project-65b98821058b694917c1-manual_review",
+  "project_id": "project-65b98821058b694917c1",
+  "source_fingerprint": "e7b688bdcb81812c439e4cf40ecb66f4863c0338520eeb0ac0ac6448f27377f8",
+  "agent": "codex",
+  "model": "gpt-5.6-sol",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T13:53:36Z",
+  "completed_at": "2026-07-29T13:56:20Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/EthanYoQ/Invoice-Downloader",
+    "https://raw.githubusercontent.com/EthanYoQ/Invoice-Downloader/main/README.md",
+    "https://github.com/1c7/chinese-independent-developer/blob/a9658bae599b93af5429bd8dc9506755c23c56f8/README.md#L84"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "cost_measurement": "unavailable",
+    "note": "当前 Codex 桌面任务未提供逐项目 token 与费用遥测。"
+  }
+}

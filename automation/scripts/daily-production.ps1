@@ -260,10 +260,18 @@ try {
             else {
                 switch ($run.recommended_action) {
                     "publish" {
-                        Invoke-Checked "uv" @(
-                            "run", "python", "-m", "cid_insights",
-                            "publish-run", "--run-directory", $runDirectory
-                        )
+                        if ($run.run_kind -in @("manual_review", "backfill")) {
+                            Invoke-Checked "uv" @(
+                                "run", "python", "-m", "cid_insights",
+                                "publish-approved", "--run-directory", $runDirectory
+                            )
+                        }
+                        else {
+                            Invoke-Checked "uv" @(
+                                "run", "python", "-m", "cid_insights",
+                                "publish-run", "--run-directory", $runDirectory
+                            )
+                        }
                         $summaryReady = $true
                     }
                     "research" {

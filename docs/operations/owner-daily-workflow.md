@@ -292,17 +292,20 @@ uv run python -m cid_insights authorize-research-retry `
 `process-run`，也不读取、移动或发布任务文件；`review` 和 `repair` 同样在任何处理写入前
 阻断。其余状态才执行确定性处理，再根据新的巡检结果：
 
-- `publish`：自动调用 `publish-run`；
+- `publish`：日常来源运行调用 `publish-run`；人工复核和历史回填运行调用
+  `publish-approved`；
 - `research`：保留 pending，等待下次 ChatGPT 继续；如果这是人工复核或历史回填运行，
   且已经产生 approved 结果，则先调用 `publish-approved` 增量发布这些正式资产；
 - `wait`：研究状态在两次巡检间发生变化，停止本次 Finalize，不发布；
 - `review`：停止，交给 Owner；
 - `repair`：停止并保留现场。
 
-`publish-approved` 不把维护运行标记为完成，也不推进来源、链接健康或身份审计基线。
-它只把本次已经通过确定性校验的项目资产晋级，并重新生成 DuckDB / Parquet、Serving、
-网页数据和 README 摘要。未研究 Job 留在原目录，下次继续；重复执行得到相同数据版本。
-日常来源运行仍必须完整解决本批次任务后才能使用 `publish-run` 推进来源基线。
+`publish-approved` 始终不推进来源、链接健康或身份审计基线。它只把本次已经通过
+确定性校验的项目资产晋级，并以当前成功来源基线重新生成 DuckDB / Parquet、Serving、
+网页数据和 README 摘要。存在未研究 Job 时，运行保持 `partial`，下次继续；全部 Job
+解决后，维护运行由同一个命令收口为 `completed`，但来源基线仍保持不变。重复执行得到
+相同数据版本。`publish-run` 只接受日常来源运行，并且只有完整解决本批次任务后才推进
+来源基线；把维护运行传给它会被程序拒绝。
 
 人工复核前可执行 `Review` 生成本地只读索引。修正任务文件后使用页面给出的
 `resume-review` 命令记录说明，再重新执行 `Finalize`。工作台不提供直接批准按钮，
@@ -328,7 +331,8 @@ uv run python -m cid_insights authorize-research-retry `
    以及输入指纹不再匹配当前项目记录的过期分析，都视为未覆盖；
 6. 维护运行中的 approved 结果不等待同批次全部研究完成：`publish-approved` 会在保留
    pending 和 `partial` 状态的同时更新正式分析、指标、README 摘要和网页数据；
-7. 维护运行最终全部解决后仍由 `publish-run` 收口运行，但不改变其固定来源快照。
+7. 维护运行最终全部解决后仍由 `publish-approved` 收口为 `completed`；结果始终基于
+   当前成功来源基线，且不会推进来源、链接健康或身份审计基线。
 
 **如何启动**
 
@@ -494,6 +498,7 @@ uv run python -m cid_insights inspect-runs --limit 20
 | `new_source_parse_errors` | 检查本次新增解析错误及缺失记录；其余研究任务可以继续 |
 | `stale_source_identity_decisions` | 旧裁决与当前完整冲突组不匹配；重新复核身份策略后重建运行 |
 | 维护运行 `partial` 且有 approved | `Finalize` 增量发布 approved，保留 pending 和来源基线 |
+| 维护运行全部解决且为 `publish` | `Finalize` 完成维护运行，保留当前来源基线 |
 | 日常运行 `partial` 且只有 pending | 正常增量积压，不推进来源基线 |
 | completed | 检查发布摘要、网页与 Git 变化 |
 

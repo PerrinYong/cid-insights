@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.0",
+  "job_id": "quality-repair-2026-07-29-project-a71705f0739af3cbff1e-manual_review",
+  "run_id": "quality-repair-2026-07-29",
+  "project_id": "project-a71705f0739af3cbff1e",
+  "base_max_attempts": 3,
+  "attempt_timeout_minutes": 120,
+  "attempts": [
+    {
+      "attempt_number": 1,
+      "started_at": "2026-07-29T13:53:36.619708Z",
+      "completed_at": "2026-07-29T14:00:25.190255Z",
+      "outcome": "success",
+      "failure_code": null,
+      "failure_message": null,
+      "archived_output_directory": null
+    }
+  ],
+  "retry_authorizations": []
+}

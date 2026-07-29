@@ -1,34 +1,34 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-b5ed299ec71e26c8d115",
+  "data_version": "data-a9d3cc5697c4e8318130",
   "source_revision": "a1960bb68f3db20d8111bfee4ad7ac44d4434eef",
-  "data_generated_at": "2026-07-29T13:47:41.429203Z",
+  "data_generated_at": "2026-07-29T14:06:30.339195Z",
   "viewport": {
     "width": 1440,
     "height": 900,
     "device_scale_factor": 1
   },
   "preview_project": {
-    "project_id": "project-9aa8ae68804c4ae2120b",
-    "project_name": "小游戏大集合",
+    "project_id": "project-a71705f0739af3cbff1e",
+    "project_name": "moyu-fish",
     "analysis_agent": "codex",
     "analysis_model": "gpt-5.6-sol"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 143631,
-      "sha256": "355be27d7c3338ea6f17a99756fd75c2f7392f52a6ad060aa373437968414a8e"
+      "byte_count": 143942,
+      "sha256": "f8c34b6c6439a7baf0a81525684364c158389a3c08c4a21d6000837544125e82"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 157031,
-      "sha256": "ca74c6a9bbac4b63b0160f66204c0ee3b0956509c4e37a6c10bb0e45feadaf06"
+      "byte_count": 157009,
+      "sha256": "e72a6f09c249ffd36a9a4b6857e6e8b1b76c2f84ef40b85e41ab986ae527dc27"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 145596,
-      "sha256": "5169a920bc8a9e832acdf6c0dbd3c9187c23298eb34d4df9930828b3973e60f2"
+      "byte_count": 139933,
+      "sha256": "0ebdc6363bcd028b38acc401f5f66eb8002a05f458b59eb50e4fb6c636631668"
     }
   ]
 }

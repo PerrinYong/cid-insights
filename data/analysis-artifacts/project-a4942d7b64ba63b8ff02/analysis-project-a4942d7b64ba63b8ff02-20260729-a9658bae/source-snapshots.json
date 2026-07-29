@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-a4942d7b64ba63b8ff02",
+  "snapshots": [
+    {
+      "snapshot_id": "source-fin-agent-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a9658bae599b93af5429bd8dc9506755c23c56f8/README.md#L80",
+      "captured_at": "2026-07-29T13:54:05Z",
+      "content_path": "source-snapshots/source-fin-agent-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "d040a3af09886bcf582e00fbb82f15388556c91f769fe834bff15cc8544061e8",
+      "byte_count": 343,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-fin-agent-homepage",
+      "source_url": "https://www.fin-agent.chat/",
+      "captured_at": "2026-07-29T13:54:20Z",
+      "content_path": "source-snapshots/source-fin-agent-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "cadb13854b877d180b52236dcbedee3516f9bf30ee13a1644645836bfce87c7e",
+      "byte_count": 1584,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-fin-agent-readme",
+      "source_url": "https://raw.githubusercontent.com/YUHAI0/fin-agent-desktop/master/README.md",
+      "captured_at": "2026-07-29T13:54:30Z",
+      "content_path": "source-snapshots/source-fin-agent-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "28340c5feb0930843ec3caaf40f9e9f4dd447463fccf99a8b7d785219f3e07ab",
+      "byte_count": 1276,
+      "truncated": true
+    }
+  ]
+}
