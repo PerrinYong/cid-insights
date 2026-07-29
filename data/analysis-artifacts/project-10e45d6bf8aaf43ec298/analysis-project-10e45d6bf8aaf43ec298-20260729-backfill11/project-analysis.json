@@ -1,0 +1,71 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-10e45d6bf8aaf43ec298-20260729-backfill11",
+  "project_id": "project-10e45d6bf8aaf43ec298",
+  "analyzed_at": "2026-07-29T01:59:00Z",
+  "identity": {
+    "project_name": "nano banana2",
+    "developer_name": "hanshs474",
+    "primary_url": "https://www.ainanobanana2.pro/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望通过 Nano Banana 系列模型生成图片的普通用户和内容创作者，计划通过网页生成界面降低模型使用门槛，但当前官方部署不可访问，实际流程与能力尚无法核验。",
+    "short_summary": "上游记录把 nano banana2 描述为支持 Nano Banana 系列模型的 AI 图片生成网页。研究时该域名返回 Vercel DEPLOYMENT_NOT_FOUND，无法确认当前产品页面、输入方式、模型选项、定价或输出授权，因此本档案只保留可追溯的历史定位和当前可访问性事实。",
+    "why_it_matters": "它提醒独立产品分析不能把历史收录描述当作当前可用能力。链接失效本身是生命周期信号，应与原始产品定位同时展示，并在恢复访问或获得官方资料后再补充产品机制判断。",
+    "key_takeaways": [
+      "历史收录事实与当前在线状态必须分开记录。",
+      "官网不可访问时应收缩分析范围，而不是依据名称补全功能。",
+      "部署健康度需要持续检查，并触发复核或重新研究。"
+    ]
+  },
+  "problem_model": {
+    "target_users": ["AI 图片生成用户", "内容创作者"],
+    "usage_contexts": ["通过网页尝试 Nano Banana 系列模型生成图片"],
+    "jobs_to_be_done": ["无需自行接入模型即可生成图片"],
+    "pain_points": ["直接接入图片模型需要配置服务", "当前产品入口不可访问，无法完成任务"],
+    "existing_alternatives": ["其他 AI 图片生成网页", "直接调用模型服务", "本地图片生成工具"]
+  },
+  "product_model": {
+    "product_forms": ["web"],
+    "platforms": ["Web"],
+    "core_capabilities": ["AI 图片生成"],
+    "workflow": ["访问产品网页", "当前部署不可访问，后续步骤无法核验"],
+    "ai_role": "core",
+    "delivery_mode": ["unknown"],
+    "privacy_characteristics": ["无法核验是否需要上传图片或保存提示词", "无法核验数据保留与训练使用政策"]
+  },
+  "differentiation": {
+    "distinctive_points": ["上游记录称支持 Nano Banana 系列模型"],
+    "tradeoffs": ["网页封装可能降低模型接入门槛，但当前不可访问导致价值无法兑现"],
+    "limitations": ["官方网站当前返回部署不存在", "无法核验实际模型、生成流程、质量和速度", "无法核验定价、授权、隐私和运营状态", "未找到公开实现仓库"],
+    "comparable_projects": ["其他 AI 图片生成网页", "直接调用图片模型的服务"]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": ["unknown"],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "ai_tools",
+    "secondary_domains": ["content_creation"],
+    "primary_jtbd": "generate_content",
+    "capability_tags": ["generation"],
+    "user_tags": ["general_users", "content_creators"],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {"claim_id": "claim-upstream", "kind": "structured_extraction", "statement": "上游在 2026-03-01 将 nano banana2 记录为支持 Nano Banana 系列模型的 AI 图片生成工具。", "evidence_ids": ["ev-upstream"], "confidence": 1.0},
+    {"claim_id": "claim-unreachable", "kind": "source_fact", "statement": "研究时官方域名返回 Vercel DEPLOYMENT_NOT_FOUND，当前产品页面不可访问。", "evidence_ids": ["ev-homepage-status"], "confidence": 1.0},
+    {"claim_id": "claim-analysis-boundary", "kind": "editorial_interpretation", "statement": "由于当前入口不可访问，本档案不应根据产品名推断具体模型、工作流或商业能力。", "evidence_ids": ["ev-upstream", "ev-homepage-status"], "confidence": 0.99}
+  ],
+  "quality": {
+    "analysis_confidence": 0.78,
+    "evidence_coverage": 1.0,
+    "unknown_fields": ["当前运营状态", "实际生成流程与模型", "质量和速度", "定价与授权", "隐私政策", "技术实现"],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

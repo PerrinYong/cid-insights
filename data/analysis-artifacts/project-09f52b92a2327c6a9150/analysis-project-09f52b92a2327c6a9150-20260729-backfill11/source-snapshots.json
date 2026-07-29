@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-09f52b92a2327c6a9150",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1803",
+      "captured_at": "2026-07-29T01:47:00Z",
+      "content_path": "source-snapshots/source-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "64331d02616f7f879674a6f8a4d5ff3514dfb26e2b45325ae9c3fd9830e4d315",
+      "byte_count": 336,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-homepage",
+      "source_url": "https://www.gliss.pro/",
+      "captured_at": "2026-07-29T01:50:00Z",
+      "content_path": "source-snapshots/source-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "ce4fa20b4700bc172013194868d80695eeb3b9538718eed7d6b5fac1f7f7bda3",
+      "byte_count": 521,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-pricing",
+      "source_url": "https://www.gliss.pro/pricing",
+      "captured_at": "2026-07-29T01:51:00Z",
+      "content_path": "source-snapshots/source-pricing.md",
+      "content_format": "markdown",
+      "content_sha256": "80a3f0859516bdf69debf3329896f60cf1bbd7aa653479137504214b1fd8a5e8",
+      "byte_count": 281,
+      "truncated": true
+    }
+  ]
+}

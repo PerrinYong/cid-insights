@@ -1,0 +1,72 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-09f52b92a2327c6a9150-20260729-backfill11",
+  "project_id": "project-09f52b92a2327c6a9150",
+  "analyzed_at": "2026-07-29T01:56:00Z",
+  "identity": {
+    "project_name": "Gliss",
+    "developer_name": "jjleng",
+    "primary_url": "https://www.gliss.pro/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向音乐创作者和音频工作者，通过歌曲生成、MIDI 编辑、分轨、母带和封面制作的一体化 AI 工作流，解决创作过程需要在多个专用工具之间切换的问题。",
+    "short_summary": "Gliss 是面向音乐制作流程的网页 AI Agent，把歌曲生成、翻唱、MIDI 编辑、音频分离、母带和封面艺术放在同一产品中。官网还提供分轨、Audio to MIDI、对齐、母带与 BPM/调性识别等独立工具，并按积分提供免费和订阅方案。",
+    "why_it_matters": "它不是只提供单次音乐生成，而是围绕从想法到成品的连续任务组织能力。这种以用户工作流为主线、同时暴露可单独使用工具的产品结构，值得垂直 AI 产品借鉴。",
+    "key_takeaways": [
+      "以完整创作流程组织模型能力，比堆叠互不相连的生成按钮更容易形成持续使用。",
+      "Agent 工作流与独立小工具并存，可以同时承接探索型和确定型任务。",
+      "免费日额度降低试用门槛，订阅档位用输出格式和支持能力区分。"
+    ]
+  },
+  "problem_model": {
+    "target_users": ["音乐创作者", "独立音乐人", "音频编辑者", "内容创作者"],
+    "usage_contexts": ["从描述快速生成歌曲草稿", "编辑旋律与 MIDI", "提取人声或乐器分轨", "完成母带与封面素材"],
+    "jobs_to_be_done": ["从想法生成可继续编辑的音乐素材", "在一个工作区完成多阶段音频处理", "把已有音频拆分或转换为后续制作素材"],
+    "pain_points": ["歌曲制作需要跨多个工具传递文件", "没有录音棚或乐手时制作人声与伴奏成本较高", "分轨、MIDI 和母带处理各有学习成本"],
+    "existing_alternatives": ["数字音频工作站与插件", "单功能 AI 音乐生成器", "独立分轨和母带服务"]
+  },
+  "product_model": {
+    "product_forms": ["web"],
+    "platforms": ["Web"],
+    "core_capabilities": ["歌曲与翻唱生成", "MIDI 创建和编辑", "音频元素分离", "音频母带", "封面艺术生成", "BPM 与调性识别"],
+    "workflow": ["从歌曲想法或已有音频开始", "选择 Agent 工作流或独立工具", "生成、分离或编辑音乐素材", "继续完成母带和封面", "按所选方案导出音频"],
+    "ai_role": "agentic",
+    "delivery_mode": ["cloud"],
+    "privacy_characteristics": ["音频与创作输入需要由云端服务处理", "本次研究未核验上传内容保存期限和训练使用政策"]
+  },
+  "differentiation": {
+    "distinctive_points": ["覆盖歌曲生成到母带和封面的连续流程", "提供 MIDI 编辑与细粒度元素提取", "Agent 工作流之外保留多个独立音频工具"],
+    "tradeoffs": ["一体化减少工具切换，但专业制作深度可能不及专用 DAW 与插件", "积分模式便于控制试用成本，但不同操作的消耗透明度需在使用中确认"],
+    "limitations": ["未实际生成或导出音频，无法验证质量与速度", "免版税表述的具体授权边界需以服务条款为准", "未找到公开实现仓库"],
+    "comparable_projects": ["AI 歌曲生成服务", "在线音频分轨工具", "数字音频工作站与 AI 插件"]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": ["free", "subscription", "usage_based"],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "media_processing",
+    "secondary_domains": ["content_creation", "ai_tools"],
+    "primary_jtbd": "process_media",
+    "capability_tags": ["generation", "editing", "extraction", "conversion"],
+    "user_tags": ["content_creators", "general_users"],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {"claim_id": "claim-upstream", "kind": "structured_extraction", "statement": "上游将 Gliss 描述为覆盖歌曲生成、翻唱、MIDI 编辑、母带、封面与分轨的 AI Music Agent。", "evidence_ids": ["ev-upstream"], "confidence": 1.0},
+    {"claim_id": "claim-workflows", "kind": "source_fact", "statement": "官网展示歌曲生成、MIDI 创建与编辑、音频元素分离，并列出母带、Audio to MIDI 和 BPM/调性识别等工具。", "evidence_ids": ["ev-homepage"], "confidence": 1.0},
+    {"claim_id": "claim-pricing", "kind": "source_fact", "statement": "定价页提供每天 6 积分的免费方案，以及每月 8 美元、800 积分的 Creator 方案。", "evidence_ids": ["ev-pricing"], "confidence": 1.0},
+    {"claim_id": "claim-workflow-product", "kind": "editorial_interpretation", "statement": "Gliss 的产品重点是把多个模型能力组织为连续音乐工作流，而不只是提供单次生成。", "evidence_ids": ["ev-homepage"], "confidence": 0.94}
+  ],
+  "quality": {
+    "analysis_confidence": 0.91,
+    "evidence_coverage": 1.0,
+    "unknown_fields": ["实际音频质量和处理速度", "积分消耗明细", "上传内容保存与训练使用政策", "免版税授权的具体范围"],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

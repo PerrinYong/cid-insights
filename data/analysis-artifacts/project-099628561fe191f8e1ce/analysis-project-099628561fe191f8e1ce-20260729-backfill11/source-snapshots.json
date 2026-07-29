@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-099628561fe191f8e1ce",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/pages/README-Programmer-Edition.md#L351",
+      "captured_at": "2026-07-29T01:47:00Z",
+      "content_path": "source-snapshots/source-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "42f8edd93da8251151ba2e3449e06be30f74c2fccba18be4eb6790ab61c0c57e",
+      "byte_count": 278,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-readme",
+      "source_url": "https://github.com/lian-yang/trans",
+      "captured_at": "2026-07-29T01:50:00Z",
+      "content_path": "source-snapshots/source-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "09a8b1525a2d45d8877db5e6771a7c00a238713bcc0116bf43ef45f10f15e569",
+      "byte_count": 773,
+      "truncated": true
+    }
+  ]
+}

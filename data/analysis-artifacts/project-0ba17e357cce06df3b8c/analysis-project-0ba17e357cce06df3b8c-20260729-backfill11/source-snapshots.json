@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-0ba17e357cce06df3b8c",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1337",
+      "captured_at": "2026-07-29T01:48:00Z",
+      "content_path": "source-snapshots/source-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "c86da978a5fc6f7411dcc01240f030375186eebe6df2a5830acf74c3e4501fe3",
+      "byte_count": 240,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-homepage",
+      "source_url": "https://ainsight.aiext.co/",
+      "captured_at": "2026-07-29T01:51:00Z",
+      "content_path": "source-snapshots/source-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "4b4eb66040d0a8b9279c0190a02abb2d564328ee412f0669817aa200baf1dce0",
+      "byte_count": 499,
+      "truncated": true
+    }
+  ]
+}

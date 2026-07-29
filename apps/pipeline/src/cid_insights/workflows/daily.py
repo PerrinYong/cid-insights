@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import tempfile
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
@@ -121,6 +122,12 @@ class BackfillRunSummary(ContractModel):
     skipped_queued_count: int = Field(ge=0)
     analysis_job_count: int = Field(ge=0)
     parsed_snapshot_path: str
+
+
+@dataclass(frozen=True)
+class _BackfillCandidate:
+    record: SourceRecord
+    first_collected_on: date | None
 
 
 def create_daily_run_workspace(runs_root: Path, run_id: str) -> Path:
@@ -249,6 +256,14 @@ def _representative_record(records: list[SourceRecord]) -> SourceRecord:
     )
 
 
+def _backfill_candidate(records: list[SourceRecord]) -> _BackfillCandidate:
+    collected_dates = [record.collected_on for record in records if record.collected_on is not None]
+    return _BackfillCandidate(
+        record=_representative_record(records),
+        first_collected_on=min(collected_dates, default=None),
+    )
+
+
 def prepare_backfill_run(
     *,
     runs_root: Path,
@@ -299,50 +314,59 @@ def prepare_backfill_run(
     records_by_project: dict[str, list[SourceRecord]] = {}
     for record in baseline.records:
         records_by_project.setdefault(record.project_id, []).append(record)
-    representatives = [
-        _representative_record(project_records)
+    candidates = [
+        _backfill_candidate(project_records)
         for project_id, project_records in records_by_project.items()
         if project_id not in analyzed_project_ids
     ]
-    window_records = [
-        record
-        for record in representatives
-        if (collected_from is None or record.collected_on is not None)
-        and (collected_from is None or record.collected_on >= collected_from)
-        and (collected_through is None or record.collected_on is not None)
-        and (collected_through is None or record.collected_on <= collected_through)
+    window_candidates = [
+        candidate
+        for candidate in candidates
+        if (collected_from is None or candidate.first_collected_on is not None)
+        and (collected_from is None or candidate.first_collected_on >= collected_from)
+        and (collected_through is None or candidate.first_collected_on is not None)
+        and (collected_through is None or candidate.first_collected_on <= collected_through)
     ]
-    eligible_records = [
-        record for record in window_records if record.project_id not in queued_project_ids
+    eligible_candidates = [
+        candidate
+        for candidate in window_candidates
+        if candidate.record.project_id not in queued_project_ids
     ]
     if selection_strategy == "recent_first":
-        eligible_records.sort(
-            key=lambda record: (
-                record.collected_on or date.min,
-                record.project_id,
+        eligible_candidates.sort(
+            key=lambda candidate: (
+                candidate.first_collected_on or date.min,
+                candidate.record.project_id,
             ),
             reverse=True,
         )
-        selected_records = eligible_records[:limit]
+        selected_candidates = eligible_candidates[:limit]
     else:
-        stable_records = sorted(eligible_records, key=lambda record: record.project_id)
-        selected_records = []
+        stable_candidates = sorted(
+            eligible_candidates,
+            key=lambda candidate: candidate.record.project_id,
+        )
+        selected_candidates = []
         selected_project_ids: set[str] = set()
         selected_developer_ids: set[str] = set()
-        for record in stable_records:
+        for candidate in stable_candidates:
+            record = candidate.record
             developer_key = record.developer_id or f"unknown:{record.project_id}"
             if developer_key in selected_developer_ids:
                 continue
-            selected_records.append(record)
+            selected_candidates.append(candidate)
             selected_project_ids.add(record.project_id)
             selected_developer_ids.add(developer_key)
-            if len(selected_records) == limit:
+            if len(selected_candidates) == limit:
                 break
-        if len(selected_records) < limit:
-            selected_records.extend(
-                record for record in stable_records if record.project_id not in selected_project_ids
+        if len(selected_candidates) < limit:
+            selected_candidates.extend(
+                candidate
+                for candidate in stable_candidates
+                if candidate.record.project_id not in selected_project_ids
             )
-            selected_records = selected_records[:limit]
+            selected_candidates = selected_candidates[:limit]
+    selected_records = [candidate.record for candidate in selected_candidates]
     jobs = [
         create_analysis_job_for_record(
             run_id=run_id,
@@ -368,15 +392,15 @@ def prepare_backfill_run(
         collected_through=collected_through,
         selection_strategy=selection_strategy,
         requested_limit=limit,
-        candidate_project_count=len(window_records),
+        candidate_project_count=len(window_candidates),
         selected_project_count=len(selected_records),
         selected_developer_count=len(
             {record.developer_id or record.project_id for record in selected_records}
         ),
-        remaining_unanalyzed_count=max(0, len(window_records) - len(selected_records)),
-        total_unanalyzed_count=len(representatives),
-        skipped_outside_window_count=len(representatives) - len(window_records),
-        skipped_queued_count=len(window_records) - len(eligible_records),
+        remaining_unanalyzed_count=max(0, len(window_candidates) - len(selected_records)),
+        total_unanalyzed_count=len(candidates),
+        skipped_outside_window_count=len(candidates) - len(window_candidates),
+        skipped_queued_count=len(window_candidates) - len(eligible_candidates),
         analysis_job_count=len(jobs),
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),
     )

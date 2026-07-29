@@ -433,6 +433,54 @@ def test_backfill_queue_can_target_a_collection_date_window(tmp_path: Path) -> N
     assert selected_job["source_record"]["name"] == "Archive Example"
 
 
+def test_backfill_window_uses_the_project_first_collection_date(tmp_path: Path) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    archive_record = next(
+        record for record in baseline["records"] if record["project_name"] == "Archive Example"
+    )
+    earlier_record = {
+        **archive_record,
+        "source_record_id": "record-aaaaaaaaaaaaaaaa",
+        "collected_on": "2019-12-31",
+        "line_start": archive_record["line_start"] + 100,
+        "line_end": archive_record["line_end"] + 100,
+    }
+    baseline["records"].append(earlier_record)
+    baseline_path.write_text(
+        json.dumps(baseline, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    summary_path = prepare_backfill_run(
+        runs_root=tmp_path / "runs",
+        run_id="first-collection-window",
+        baseline_path=baseline_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        taxonomy_version="2026.1",
+        limit=5,
+        collected_from=date(2020, 1, 1),
+        collected_through=date(2020, 12, 31),
+        selection_strategy="stable_sample",
+    )
+    summary = BackfillRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+
+    assert summary.candidate_project_count == 0
+    assert summary.selected_project_count == 0
+    assert summary.analysis_job_count == 0
+    assert not list(
+        (tmp_path / "runs" / "first-collection-window" / "jobs" / "pending").glob(
+            "*/analysis-job.json"
+        )
+    )
+
+
 def test_backfill_rejects_an_invalid_or_changed_selection_window(tmp_path: Path) -> None:
     repository, manifest_path = _create_source_repository(tmp_path)
     baseline_path = tmp_path / "current" / "source-snapshot.json"

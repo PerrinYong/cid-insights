@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-0ba17e357cce06df3b8c",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1337",
+      "source_snapshot_id": "source-upstream",
+      "accessed_at": "2026-07-29T01:48:00Z",
+      "supports": ["claims.claim-upstream", "identity"],
+      "excerpt": "不止看热点，更是懂逻辑；2分钟，看趋势，见未来",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://ainsight.aiext.co/",
+      "source_snapshot_id": "source-homepage",
+      "accessed_at": "2026-07-29T01:51:00Z",
+      "supports": ["claims.claim-archive", "claims.claim-categories", "claims.claim-content-design", "product_model.core_capabilities"],
+      "excerpt": "AI驱动的全球热点资讯深度分析，按日期浏览历史报告",
+      "strength": "explicit"
+    }
+  ]
+}
