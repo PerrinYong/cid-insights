@@ -6,6 +6,13 @@
 
 ### Framework
 
+- 完成 supergeo.info、8码快传、Semaphore、AI杂志生成器与 Palworld Breeding
+  Calculator 的 Evidence 1.1 有界研究回填，使正式分析达到 47 个、219 条有证据声明
+  和 137 条 Evidence；当前 6 个 Evidence 1.1 资产均保存可复现的来源快照。
+- 将 Playwright 中随发布数据增长而变化的矩阵、分析健康与链接健康断言改为从当前
+  不可变发布数据读取预期值，保留契约验证并避免合法日常更新造成快照式误报。
+- 第九次有界链接检查累计覆盖 900 / 2,714 个项目，其中 709 个可达、191 个单次失败、
+  0 个确认失效。
 - 将 Analysis Job 升级为 1.1：新任务强制 Evidence 1.1 和有界研究来源快照，保留
   Job/Evidence 1.0 历史兼容读取。
 - 增加研究来源快照清单、路径边界、单文件/总大小、SHA-256、UTF-8、URL、引用、

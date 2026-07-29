@@ -3,6 +3,63 @@ import { readFile } from 'node:fs/promises'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
+interface PublishedDataPointer {
+  data_version: string
+}
+
+interface PublishedMatrix {
+  matrix_id: string
+  eligible_cell_count: number
+  suppressed_cell_count: number
+  cells: Array<{
+    count: number
+    eligible_for_insight: boolean
+    x_value: string
+    y_value: string
+  }>
+}
+
+interface PublishedAnalytics {
+  matrices: PublishedMatrix[]
+}
+
+interface PublishedMetric {
+  metric_id: string
+  value: number
+}
+
+interface PublishedDistribution {
+  dimension: string
+  items: Array<{ count: number; value: string }>
+}
+
+interface PublishedAnalysisHealth {
+  metrics: PublishedMetric[]
+  distributions: PublishedDistribution[]
+}
+
+interface PublishedDataHealth {
+  metrics: PublishedMetric[]
+}
+
+async function loadPublishedPayload<T>(fileName: string): Promise<T> {
+  const pointer = JSON.parse(
+    await readFile(new URL('../public/data/current.json', import.meta.url), 'utf8'),
+  ) as PublishedDataPointer
+  return JSON.parse(
+    await readFile(
+      new URL(`../public/data/${pointer.data_version}/${fileName}`, import.meta.url),
+      'utf8',
+    ),
+  ) as T
+}
+
+function requireMetric(metrics: PublishedMetric[], metricId: string): PublishedMetric {
+  const metric = metrics.find((candidate) => candidate.metric_id === metricId)
+  if (!metric) throw new Error(`Missing published metric: ${metricId}`)
+  return metric
+}
+
 test('overview renders the real serving snapshot without demo claims', async ({ page }) => {
   const consoleErrors: string[] = []
   page.on('console', (message) => {
@@ -152,21 +209,46 @@ test('advanced project filters and sorting remain URL-addressable', async ({ pag
 test('landscape publishes only matrix cells that meet the sample guardrail', async ({
   page,
 }) => {
+  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics.json')
+  const userTaskMatrix = analytics.matrices.find(
+    (matrix) => matrix.matrix_id === 'target_user__primary_jtbd',
+  )
+  if (!userTaskMatrix) throw new Error('Missing published target-user × task matrix')
+  const contentGenerationCell = userTaskMatrix.cells.find(
+    (cell) =>
+      cell.x_value === 'content_creators' &&
+      cell.y_value === 'generate_content' &&
+      cell.eligible_for_insight,
+  )
+  if (!contentGenerationCell) {
+    throw new Error('Content creator × generate content must meet the sample guardrail')
+  }
+
   await page.goto('/landscape')
 
   await expect(page.getByText('哪些用户任务正在形成项目聚集？')).toBeVisible()
-  await expect(page.getByText(/已展示 2 个单元格/)).toBeVisible()
-  await expect(page.getByText(/抑制 44 个低样本单元格/)).toBeVisible()
+  await expect(
+    page.getByText(`已展示 ${userTaskMatrix.eligible_cell_count} 个单元格`, {
+      exact: false,
+    }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(`抑制 ${userTaskMatrix.suppressed_cell_count} 个低样本单元格`, {
+      exact: false,
+    }),
+  ).toBeVisible()
   await expect(page.locator('.matrix-panel')).toBeVisible()
   const publishedCell = page.getByRole('link', {
-    name: '内容创作者与生成内容：6 个项目',
+    name: `内容创作者与生成内容：${contentGenerationCell.count} 个项目`,
   })
   await expect(publishedCell).toBeVisible()
   await publishedCell.click()
   await expect(page).toHaveURL(
     /user=content_creators.*jtbd=generate_content.*analysis=approved/,
   )
-  await expect(page.locator('.explorer__summary')).toContainText('找到 6 个项目')
+  await expect(page.locator('.explorer__summary')).toContainText(
+    `找到 ${contentGenerationCell.count} 个项目`,
+  )
 })
 
 test('reports publish a deterministic digest of approved project analyses', async ({
@@ -185,40 +267,127 @@ test('reports publish a deterministic digest of approved project analyses', asyn
 })
 
 test('methodology exposes deterministic Agent production health', async ({ page }) => {
+  const analysisHealth =
+    await loadPublishedPayload<PublishedAnalysisHealth>('analysis-health.json')
+  const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
+  const publishedAnalyses = requireMetric(
+    analysisHealth.metrics,
+    'published_analyses',
+  ).value
+  const evidenceCoverage = requireMetric(
+    analysisHealth.metrics,
+    'claim_evidence_coverage',
+  ).value
+  const medianDuration = requireMetric(
+    analysisHealth.metrics,
+    'median_analysis_duration',
+  ).value
+  const evidenceItems = requireMetric(analysisHealth.metrics, 'evidence_items').value
+  const usageCoverage = requireMetric(
+    analysisHealth.metrics,
+    'usage_telemetry_coverage',
+  ).value
+  const humanReviewRate = requireMetric(
+    analysisHealth.metrics,
+    'human_review_rate',
+  ).value
+  const correctionRate = requireMetric(
+    analysisHealth.metrics,
+    'review_correction_rate',
+  ).value
+  const agentModels = analysisHealth.distributions.find(
+    (distribution) => distribution.dimension === 'agent_model',
+  )
+  const gpt56Count =
+    agentModels?.items.find((item) => item.value === 'gpt-5.6')?.count ?? 0
+  const sourceParseCoverage = requireMetric(
+    dataHealth.metrics,
+    'source_parse_coverage',
+  ).value
+  const identityReviewCoverage = requireMetric(
+    dataHealth.metrics,
+    'identity_candidate_review_coverage',
+  ).value
+  const unresolvedIdentityCandidates = requireMetric(
+    dataHealth.metrics,
+    'unresolved_identity_candidates',
+  ).value
+  const sourceIdentityConflicts = requireMetric(
+    dataHealth.metrics,
+    'source_identity_conflicts',
+  ).value
+  const linkCheckCoverage = requireMetric(
+    dataHealth.metrics,
+    'link_check_coverage',
+  ).value
+  const reachableLinkShare = requireMetric(
+    dataHealth.metrics,
+    'reachable_link_share',
+  ).value
+  const confirmedUnreachableLinks = requireMetric(
+    dataHealth.metrics,
+    'confirmed_unreachable_links',
+  ).value
+  const formatPercent = (value: number) =>
+    new Intl.NumberFormat('zh-CN', {
+      style: 'percent',
+      maximumFractionDigits: 1,
+    }).format(value)
+
   await page.goto('/methodology')
 
   await expect(
     page.getByRole('heading', { name: 'Agent 分析生产健康' }),
   ).toBeVisible()
   await expect(page.getByText('正式分析', { exact: true }).locator('..')).toContainText(
-    '42',
+    String(publishedAnalyses),
   )
-  await expect(page.getByText('声明证据覆盖率').locator('..')).toContainText('100%')
-  await expect(page.getByText('记录中位耗时').locator('..')).toContainText('6 分钟')
-  await expect(page.getByText('证据记录').locator('..')).toContainText('114')
-  await expect(page.getByText('用量遥测覆盖率').locator('..')).toContainText('0%')
-  await expect(page.getByText('人工复核率', { exact: true }).locator('..')).toContainText(
-    '2.4%',
+  await expect(page.getByText('声明证据覆盖率').locator('..')).toContainText(
+    formatPercent(evidenceCoverage),
   )
-  await expect(page.getByText('复核修正率', { exact: true }).locator('..')).toContainText(
-    '100%',
+  await expect(page.getByText('记录中位耗时').locator('..')).toContainText(
+    `${Math.round(medianDuration / 60)} 分钟`,
   )
+  await expect(page.getByText('证据记录').locator('..')).toContainText(
+    String(evidenceItems),
+  )
+  await expect(page.getByText('用量遥测覆盖率').locator('..')).toContainText(
+    formatPercent(usageCoverage),
+  )
+  await expect(
+    page.getByText('人工复核率', { exact: true }).locator('..'),
+  ).toContainText(formatPercent(humanReviewRate))
+  await expect(
+    page.getByText('复核修正率', { exact: true }).locator('..'),
+  ).toContainText(formatPercent(correctionRate))
   await expect(page.getByRole('link', { name: 'Fin-Agent' })).toBeVisible()
   await expect(page.getByText('已复核 · 有修正')).toBeVisible()
   await expect(page.getByText('未提供').first()).toBeVisible()
-  await expect(page.getByText('gpt-5.6 · 40')).toBeVisible()
+  await expect(page.getByText(`gpt-5.6 · ${gpt56Count}`)).toBeVisible()
   await expect(
     page.getByRole('heading', { name: '来源、身份与链接健康' }),
   ).toBeVisible()
-  await expect(page.getByText('来源解析覆盖率').locator('..')).toContainText('99.9%')
-  await expect(page.getByText('身份候选复核覆盖率').locator('..')).toContainText('100%')
-  await expect(page.getByText('待复核身份候选').locator('..')).toContainText('0')
+  await expect(page.getByText('来源解析覆盖率').locator('..')).toContainText(
+    formatPercent(sourceParseCoverage),
+  )
+  await expect(page.getByText('身份候选复核覆盖率').locator('..')).toContainText(
+    formatPercent(identityReviewCoverage),
+  )
+  await expect(page.getByText('待复核身份候选').locator('..')).toContainText(
+    String(unresolvedIdentityCandidates),
+  )
   await expect(
     page.getByText('来源身份冲突', { exact: true }).locator('..'),
-  ).toContainText('24')
-  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText('29.5%')
-  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText('78.5%')
-  await expect(page.getByText('已确认失效链接').locator('..')).toContainText('0')
+  ).toContainText(String(sourceIdentityConflicts))
+  await expect(page.getByText('链接检查覆盖率').locator('..')).toContainText(
+    formatPercent(linkCheckCoverage),
+  )
+  await expect(page.getByText('已检查链接可达率').locator('..')).toContainText(
+    formatPercent(reachableLinkShare),
+  )
+  await expect(page.getByText('已确认失效链接').locator('..')).toContainText(
+    String(confirmedUnreachableLinks),
+  )
 })
 
 test('core pages have no serious automated accessibility violations', async ({ page }) => {

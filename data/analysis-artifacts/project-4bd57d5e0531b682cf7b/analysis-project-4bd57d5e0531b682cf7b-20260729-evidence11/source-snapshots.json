@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-4bd57d5e0531b682cf7b",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L86",
+      "captured_at": "2026-07-28T23:59:30Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "11c2d50b2c67860ee6554aa7729b9262fb15334315de69964e371069645d88d1",
+      "byte_count": 250,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-homepage",
+      "source_url": "https://magazinemaker.org/",
+      "captured_at": "2026-07-29T00:00:00Z",
+      "content_path": "source-snapshots/source-official-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "3cf38de0767376ff814a6e6ffde3abadaa4b85bfd38b3f449a535ddcde837958",
+      "byte_count": 2026,
+      "truncated": true
+    }
+  ]
+}

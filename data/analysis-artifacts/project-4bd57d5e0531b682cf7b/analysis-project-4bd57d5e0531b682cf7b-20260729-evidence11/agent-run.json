@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-11-project-4bd57d5e0531b682cf7b-historical_backfill",
+  "project_id": "project-4bd57d5e0531b682cf7b",
+  "source_fingerprint": "ddef3a93bc8c36253fb56987a05c7b59731ef0a201f43e42b2656ceee39f7e9e",
+  "agent": "codex",
+  "model": "gpt-5",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-28T23:58:00Z",
+  "completed_at": "2026-07-29T00:01:10Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L86",
+    "https://magazinemaker.org/"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "input_tokens": null,
+    "cached_input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null,
+    "cost_measurement": "unavailable",
+    "cost_usd": null,
+    "note": "The host did not expose per-project token or cost telemetry."
+  }
+}
