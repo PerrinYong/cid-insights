@@ -130,6 +130,11 @@ rejected 或 pending。一个任务失败不会阻断其他已完成任务。
 review-required 任务时不会
 推进发布和来源基线，必须先解决或做出明确复核决定。
 
+发布成功后执行 `render-readme-summary`。该命令验证浏览器 Serving manifest 和校验和，
+只替换 README 中受标记约束的数据摘要区块；`--check` 用于 CI 和本地验证，不会写文件。
+Scheduled task 与 Owner `Finalize` 入口都执行同一命令，避免 README 和网页出现两套
+手工维护数字。
+
 前端 `dist/` 是 `npm run build` 时对 `public/data` 的快照。`publish-run` 成功后必须
 重新构建，再执行浏览器回归或部署；否则本地预览可能仍显示上一 serving 版本。
 

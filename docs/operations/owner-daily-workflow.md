@@ -210,12 +210,23 @@ agent-run.json
 **README**
 
 README 面向第一次进入仓库的人，展示项目定位、当前真实数据摘要、分析覆盖、质量边界和
-主要入口。当前实现中的摘要由 Owner 在正式发布后按 `overview.json`、
-`analysis-health.json`、`data-health.json` 和 `reports.json` 更新；程序尚未自动改写
-README，避免无人值守任务覆盖人工维护的项目说明。
+主要入口。`render-readme-summary` 先验证当前浏览器 Serving manifest、全部文件校验和
+和跨 Payload 数据版本，再从 Overview、Analytics、Reports、分析健康、数据健康和版本
+历史确定性生成摘要。它只替换下面两个注释之间的区块，不接触其他人工维护内容：
 
-后续功能迭代可增加“只替换有明确标记的生成区块”的确定性命令。在该命令落地前，
-README 数字必须与当前发布版本人工对账，不能由 ChatGPT 自由改写。
+```text
+<!-- cid-insights:summary:start -->
+<!-- cid-insights:summary:end -->
+```
+
+`Finalize` 成功发布后会自动执行：
+
+```powershell
+uv run python -m cid_insights render-readme-summary
+```
+
+CI 和 `Verify` 使用 `--check` 检测漂移但不写文件。ChatGPT 不计算或改写区块内数字；
+区块外的定位、设计和运行说明仍由 Owner 维护。
 
 **网页**
 
@@ -256,7 +267,7 @@ GitHub Actions 当前负责代码质量和可选静态部署，不负责本地 C
 - Analysis Job 数、完成数、待处理数和失败数；
 - 当前 source revision 与 data version；
 - 分析覆盖、声明证据覆盖、链接检查覆盖和异常；
-- README 摘要是否仍与当前发布一致；
+- `render-readme-summary --check` 是否确认 README 与当前发布一致；
 - 本地网页的首页、项目详情、趋势和方法页是否正常。
 
 **一键验证**
@@ -270,7 +281,7 @@ Playwright 桌面/移动端/axe 回归。
 
 **Git**
 
-日常生产只提交新的正式 Analysis Artifact、浏览器 Serving 数据和经 Owner 确认的 README
+日常生产只提交新的正式 Analysis Artifact、浏览器 Serving 数据和确定性生成的 README
 摘要。`data/runs`、`data/current`、`data/serving`、`data/analytical`、缓存和构建产物不
 提交。推荐提交信息：
 
@@ -329,15 +340,15 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 - 单项目证据化 Analysis Artifact；
 - 任务分流、人工复核审计、幂等恢复与原子发布；
 - DuckDB / Parquet、确定性指标、报告、网页和版本历史；
+- 受控 README 数据摘要生成、幂等更新和 CI 漂移检查；
 - 本地预览、完整验证和可选 GitHub Pages 发布框架。
 
 尚未实现：
 
-- README 生成区块的确定性自动更新；
 - 图形化人工复核界面；
 - ECS 部署脚本与生产域名；
 - 大规模历史项目覆盖；
 - 将本地 ChatGPT 研究替换为云端 API 或 GitHub Actions Agent。
 
-这些缺口不应通过文档措辞伪装成已经自动化。下一轮功能方案可以分别决定 README
-生成器、ECS 部署和复核 UI 的实现优先级。
+这些缺口不应通过文档措辞伪装成已经自动化。下一轮功能方案可以分别决定 ECS 部署、
+复核 UI 和更大规模历史覆盖的实现优先级。

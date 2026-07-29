@@ -127,6 +127,44 @@ def test_build_analytical_command_routes_versioned_paths(
     )
 
 
+def test_render_readme_summary_command_routes_paths_and_check_mode(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    captured_arguments = {}
+
+    def fake_synchronize(**arguments):
+        captured_arguments.update(arguments)
+        return "unchanged"
+
+    monkeypatch.setattr(cli_module, "synchronize_readme_summary", fake_synchronize)
+    public_data_root = tmp_path / "public-data"
+    readme_path = tmp_path / "README.md"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "render-readme-summary",
+            "--public-data-root",
+            str(public_data_root),
+            "--readme",
+            str(readme_path),
+            "--check",
+        ],
+    )
+
+    main()
+
+    assert captured_arguments == {
+        "public_data_root": public_data_root,
+        "readme_path": readme_path,
+        "check": True,
+    }
+    assert capsys.readouterr().out == f"verified README summary: {readme_path}\n"
+
+
 def test_validate_bundle_command_rejects_content_drift(
     monkeypatch,
     capsys,

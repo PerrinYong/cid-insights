@@ -27,6 +27,8 @@ jobs:
         run: uv run python -m cid_insights export-schemas
       - name: Check generated contracts
         run: git diff --exit-code -- packages/contracts/schema
+      - name: Check README data summary
+        run: uv run python -m cid_insights render-readme-summary --check
       - name: Lint pipeline
         run: uv run ruff check apps/pipeline/src apps/pipeline/tests
       - name: Check pipeline formatting

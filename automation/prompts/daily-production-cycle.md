@@ -87,7 +87,8 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
 - `partial` 且只有 pending：本次成功结束，报告剩余数量，下次继续；
 - `review_pending` 或存在 rejected：停止发布，报告准确目录；
 - `aggregating`：执行
-  `python -m cid_insights publish-run --run-directory data/runs/<run_id>`；
+  `python -m cid_insights publish-run --run-directory data/runs/<run_id>`，成功后执行
+  `python -m cid_insights render-readme-summary`；
 - 其他异常状态：停止并报告，不手工篡改状态。
 
 发布后验证：
@@ -100,7 +101,8 @@ python -m cid_insights process-run --run-directory data/runs/<run_id>
 4. 检查 `quality/identity/review.json`：记录候选、决策和来源身份冲突；存在待复核
    候选时只报告，不得自动合并；
 5. `python -m pytest -q` 通过；
-6. `git diff --check` 通过。
+6. `python -m cid_insights render-readme-summary --check` 通过；
+7. `git diff --check` 通过。
 
 ## 5. Git 边界与报告
 

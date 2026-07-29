@@ -17,6 +17,7 @@ from cid_insights.quality import (
     load_analysis_job,
     load_quality_policy,
 )
+from cid_insights.readme_summary import synchronize_readme_summary
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
 from cid_insights.workflows.daily import (
     bootstrap_source_baseline,
@@ -249,6 +250,26 @@ def build_parser() -> argparse.ArgumentParser:
         "--output",
         type=Path,
         default=Path("apps/web/public/data"),
+    )
+
+    readme_summary = subparsers.add_parser(
+        "render-readme-summary",
+        help="Synchronize the bounded README data summary from verified web data",
+    )
+    readme_summary.add_argument(
+        "--public-data-root",
+        type=Path,
+        default=Path("apps/web/public/data"),
+    )
+    readme_summary.add_argument(
+        "--readme",
+        type=Path,
+        default=Path("README.md"),
+    )
+    readme_summary.add_argument(
+        "--check",
+        action="store_true",
+        help="Fail without writing when the generated README summary is stale",
     )
 
     publication = subparsers.add_parser(
@@ -514,6 +535,25 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(manifest_path)
+        return
+
+    if args.command == "render-readme-summary":
+        try:
+            result = synchronize_readme_summary(
+                public_data_root=args.public_data_root,
+                readme_path=args.readme,
+                check=args.check,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        verb = "verified" if args.check else result
+        print(f"{verb} README summary: {args.readme}")
         return
 
     if args.command == "build-analytical":

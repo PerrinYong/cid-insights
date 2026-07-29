@@ -40,6 +40,29 @@ Vue 数据产品与日报、周报、月报、专题
 
 完整方案见[数据聚合、分析与结果呈现设计](docs/design/data-aggregation-analysis-presentation.md)。
 
+<!-- cid-insights:summary:start -->
+## 当前公开数据摘要
+
+> 本区块由当前已校验 Serving 版本确定性生成；数字来自程序计算，不由 ChatGPT 自由撰写。
+
+| 指标 | 当前结果 | 口径 |
+| --- | ---: | --- |
+| 正式项目 / 开发者 | 2,714 / 1,630 | 规范化并完成项目身份去重 |
+| 最近 30 天收录 | 311 | 上游收录日期，不是项目发布日期 |
+| 正式分析覆盖 | 81 / 2,714（3.0%） | 仅统计通过质量审查且输入仍然新鲜的分析 |
+| 声明证据覆盖 | 385 / 385（100.0%） | 279 条 Evidence 记录 |
+| 可追溯人工复核 | 15 / 81（18.5%） | 只统计随正式分析保存的 Review Resolution |
+| 链接检查覆盖 | 900 / 2,714（33.2%） | 已检查链接中 709 / 900 可达（78.8%） |
+| 达到门槛的变化候选 | 16 | 同时披露两期基数、占比、覆盖率和样本限制 |
+| 已校验发布版本 | 5 | 版本历史描述数据资产成熟度，不是生态趋势 |
+
+**近期审核样本：** 当前发布版本中，最近完成证据审核的 12 个项目覆盖 7 个主领域，其中 4 个项目以 AI 为核心能力或采用 Agentic 工作流。以下内容只描述已审核样本，不代表完整生态分布。
+
+数据版本 `data-06f7c20988f728b71675` · 来源 revision `19d37429` · Taxonomy `2026.1` · 质量策略 `1.1` · 生成时间 `2026-07-29T05:36:24Z`
+
+**解释边界：** 收录日期表示项目进入上游列表的日期，不是项目发布日期。
+<!-- cid-insights:summary:end -->
+
 ## 已建立的框架
 
 ### 数据与 Agent 契约
@@ -81,6 +104,7 @@ Vue 数据产品与日报、周报、月报、专题
 ```powershell
 uv sync --extra dev --locked
 uv run python -m cid_insights export-schemas
+uv run python -m cid_insights render-readme-summary --check
 uv run python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
 uv run pytest
 ```

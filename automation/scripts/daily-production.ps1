@@ -67,6 +67,7 @@ try {
         }
 
         "Finalize" {
+            $summaryReady = $false
             $runDirectory = "data/runs/$RunId"
             if (-not (Test-Path -LiteralPath $runDirectory -PathType Container)) {
                 throw "Run directory does not exist: $runDirectory"
@@ -81,32 +82,45 @@ try {
             $run = $inspection.runs | Where-Object { $_.run_id -eq $RunId } | Select-Object -First 1
             if ($null -eq $run) {
                 Write-Host "Run $RunId is already complete."
-                break
+                $summaryReady = $true
+            }
+            else {
+                switch ($run.recommended_action) {
+                    "publish" {
+                        Invoke-Checked "uv" @(
+                            "run", "python", "-m", "cid_insights",
+                            "publish-run", "--run-directory", $runDirectory
+                        )
+                        $summaryReady = $true
+                    }
+                    "research" {
+                        Write-Host "Run $RunId still has pending research jobs. The next local ChatGPT task should continue this run."
+                    }
+                    "review" {
+                        throw "Run $RunId requires human review. Inspect data/runs/$RunId/review-queue before publishing."
+                    }
+                    "repair" {
+                        throw "Run $RunId requires operator repair. Run the Inspect phase for the recorded issues."
+                    }
+                    default {
+                        throw "Run $RunId cannot be finalized from action '$($run.recommended_action)'."
+                    }
+                }
             }
 
-            switch ($run.recommended_action) {
-                "publish" {
-                    Invoke-Checked "uv" @(
-                        "run", "python", "-m", "cid_insights",
-                        "publish-run", "--run-directory", $runDirectory
-                    )
-                }
-                "research" {
-                    Write-Host "Run $RunId still has pending research jobs. The next local ChatGPT task should continue this run."
-                }
-                "review" {
-                    throw "Run $RunId requires human review. Inspect data/runs/$RunId/review-queue before publishing."
-                }
-                "repair" {
-                    throw "Run $RunId requires operator repair. Run the Inspect phase for the recorded issues."
-                }
-                default {
-                    throw "Run $RunId cannot be finalized from action '$($run.recommended_action)'."
-                }
+            if ($summaryReady) {
+                Invoke-Checked "uv" @(
+                    "run", "python", "-m", "cid_insights",
+                    "render-readme-summary"
+                )
             }
         }
 
         "Verify" {
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "render-readme-summary", "--check"
+            )
             Invoke-Checked "uv" @("run", "ruff", "check", "apps/pipeline/src", "apps/pipeline/tests")
             Invoke-Checked "uv" @("run", "ruff", "format", "--check", "apps/pipeline/src", "apps/pipeline/tests")
             Invoke-Checked "uv" @("run", "pytest", "-q")
