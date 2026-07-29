@@ -1,6 +1,6 @@
 # 项目 Owner 日常维护与发布手册
 
-> 适用版本：V1.4
+> 适用版本：V1.5
 >
 > 适用环境：Windows、本地 ChatGPT / Codex 桌面应用、Python 3.12、Node.js 24
 >
@@ -120,6 +120,17 @@ review required 与 rejected 数量。恢复动作只由 pending 任务决定，
 .\automation\scripts\daily-production.ps1 -Phase Preflight
 .\automation\scripts\daily-production.ps1 -Phase Inspect
 ```
+
+当巡检报告 `review`，或 Owner 需要集中查看异常任务时，生成本地只读工作台：
+
+```powershell
+.\automation\scripts\daily-production.ps1 -Phase Review
+```
+
+打开 `data/owner/review-workspace.html`。页面从真实 `review-queue` 与
+`jobs/failed` 读取项目、Agent / Model、置信度、证据覆盖、校验原因、本地文件路径和
+精确恢复命令；pending 研究任务不会被误列为人工复核。该文件仅供本机使用，受 Git 忽略，
+不进入 Serving、README 或公开网站，也不包含 Evidence 摘录、失败尝试消息或人工备注。
 
 只有预检输出 `safe_to_start=true`，且运行巡检输出
 `safe_to_start_daily_run=true`，才能新建日常运行。预检失败时按照 `issues` 修复，禁止用
@@ -293,8 +304,9 @@ uv run python -m cid_insights authorize-research-retry `
 网页数据和 README 摘要。未研究 Job 留在原目录，下次继续；重复执行得到相同数据版本。
 日常来源运行仍必须完整解决本批次任务后才能使用 `publish-run` 推进来源基线。
 
-人工复核完成后使用 `resume-review` 记录说明，再重新执行 `Finalize`。不得通过编辑
-状态文件绕过质量门禁。
+人工复核前可执行 `Review` 生成本地只读索引。修正任务文件后使用页面给出的
+`resume-review` 命令记录说明，再重新执行 `Finalize`。工作台不提供直接批准按钮，
+不得通过编辑状态文件绕过质量门禁。
 
 ### Step 3.5：用剩余额度持续补齐历史 Insight
 
@@ -475,7 +487,7 @@ uv run python -m cid_insights inspect-runs --limit 20
 | `research` | 让本地 ChatGPT 继续同一运行 |
 | `wait` | 已有未超时研究尝试在执行；不并发启动、不重复消耗额度 |
 | `process` | 执行 `Finalize` |
-| `review` | 阅读 `review-queue`，修订后 `resume-review` |
+| `review` | 执行 `Review`，按本地工作台定位文件，修订后 `resume-review` |
 | `publish` | `Finalize` 会自动发布 |
 | `repair` | 停止自动化，按 `issues` 修复状态或文件 |
 | `research_retry_limit_reached` | 审阅尝试账本和归档输出；只有故障原因改变后才显式授权一次重试 |
@@ -490,6 +502,7 @@ uv run python -m cid_insights inspect-runs --limit 20
 | 内容 | 路径 | 是否提交 Git |
 | --- | --- | --- |
 | 运行现场 | `data/runs/{run_id}` | 否 |
+| Owner 本地复核工作台 | `data/owner/review-workspace.html` | 否 |
 | 最近成功增量基线 | `data/current` | 否 |
 | 正式项目分析资产 | `data/analysis-artifacts/{project_id}` | 是 |
 | 作废分析审计记录 | `data/quarantine/analysis-artifacts/{project_id}` | 是 |

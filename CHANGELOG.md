@@ -6,6 +6,10 @@
 
 ### Framework
 
+- 新增本地只读 Owner 复核工作台与 `Review` 入口：从真实 review / rejected 队列集中呈现
+  项目、实际 Agent / Model、质量信号、校验原因、文件路径和 `resume-review` 命令；
+  pending 研究任务不混入复核，页面不写回任务、不暴露 Evidence 摘录，并由 Git 忽略，
+  不进入 README、Serving 或公开网站。
 - 为单项目 Agent 研究建立有界尝试账本：默认最多 3 次、单次 120 分钟，active 尝试幂等
   返回并阻止并发，超时尝试记为 interrupted，失败输出在重试前归档；`inspect-runs`
   公开尝试、失败、active、超时和耗尽计数，并在达到上限后强制 Owner 审阅和留痕授权，

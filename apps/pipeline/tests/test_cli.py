@@ -414,3 +414,39 @@ def test_inspect_runs_command_outputs_machine_readable_recovery_status(
     report = json.loads(capsys.readouterr().out)
     assert report["selected_active_run_id"] == "2026-07-29"
     assert report["runs"][0]["recommended_action"] == "publish"
+
+
+def test_render_review_workspace_command_routes_local_paths(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    captured_arguments = {}
+
+    def fake_write(**arguments):
+        captured_arguments.update(arguments)
+        return arguments["output_path"]
+
+    monkeypatch.setattr(cli_module, "write_owner_review_workspace", fake_write)
+    runs_root = tmp_path / "runs"
+    output_path = tmp_path / "owner" / "review-workspace.html"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "render-review-workspace",
+            "--runs-root",
+            str(runs_root),
+            "--output",
+            str(output_path),
+        ],
+    )
+
+    main()
+
+    assert captured_arguments == {
+        "runs_root": runs_root,
+        "output_path": output_path,
+    }
+    assert Path(capsys.readouterr().out.strip()) == output_path

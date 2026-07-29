@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Preflight", "Inspect", "Prepare", "Backfill", "Finalize", "Verify", "Preview")]
+    [ValidateSet("Preflight", "Inspect", "Review", "Prepare", "Backfill", "Finalize", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$RunId = (Get-Date -Format "yyyy-MM-dd"),
@@ -73,6 +73,16 @@ try {
                 "run", "python", "-m", "cid_insights",
                 "inspect-runs", "--active-only"
             )
+        }
+
+        "Review" {
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "render-review-workspace",
+                "--runs-root", "data/runs",
+                "--output", "data/owner/review-workspace.html"
+            )
+            Write-Host "Open data/owner/review-workspace.html in a browser. The file is local-only and ignored by Git."
         }
 
         "Prepare" {

@@ -57,6 +57,7 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 ```powershell
 .\automation\scripts\daily-production.ps1 -Phase Preflight
 .\automation\scripts\daily-production.ps1 -Phase Inspect
+.\automation\scripts\daily-production.ps1 -Phase Review
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 # 本地 ChatGPT / Codex 按 Analysis Job 完成研究
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
@@ -76,6 +77,7 @@ python -m cid_insights export-schemas
 python -m cid_insights bootstrap-baseline
 python -m cid_insights inspect-production-readiness
 python -m cid_insights inspect-runs --active-only
+python -m cid_insights render-review-workspace
 python -m cid_insights inspect-coverage
 python -m cid_insights scaffold-run --run-id 2026-07-29
 python -m cid_insights prepare-backfill `
@@ -126,6 +128,10 @@ review required 和 rejected 数量，识别 pending 输出是否已经形成完
 目录累计总尝试、明确失败、中断、发生重试的 Job 和 Owner 授权次数，使任务移动后仍保留
 生产审计。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数漂移都会显式
 进入问题列表；历史 backfill 与日常来源同步分开判断。
+`render-review-workspace` 把同一真实运行现场中的 `review-queue` 与 `jobs/failed`
+渲染为 `data/owner/review-workspace.html`。页面只用于 Owner 定位异常、核对实际 Agent /
+Model 与执行恢复命令，不写回任务、不读取或公开 Evidence 摘录，也不会把 pending
+研究积压解释成人工复核任务。该本地文件受 Git 忽略，不属于产品网页。
 Owner `Finalize` 在调用 `process-run` 前再次读取该报告：`wait` 表示 Agent 仍可能写入
 任务目录，因此脚本直接返回，不并发读取或移动输出；`review` 和 `repair` 也在任何处理
 写入前阻断。
@@ -169,7 +175,8 @@ Analysis Artifact，并参与 Bundle SHA-256。方法页只公开尝试次数、
 授权的聚合结果，不公开失败消息或归档输出；2026-07-29 前没有账本的资产保持“未知”，
 不得回填为零。
 处于 `partial` 的运行可以在下次任务中继续处理；累计完成数量不会因重试被清零。
-复核人员修改 review queue 中的输出后，必须执行 `resume-review` 并记录理由；任务会
+复核人员先运行 `Review` 生成本地只读索引，修改其中指向的任务输出后，必须执行
+`resume-review` 并记录理由；任务会
 返回 pending，再经过完整确定性校验。该命令不会提供绕过 taxonomy 或证据门禁的批准。
 `publish-run` 晋级 approved 产物，构建不可变 serving 与
 `data/analytical/{data_version}` DuckDB / Parquet 快照，完成 SQL 对账后发布浏览器

@@ -137,7 +137,10 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
   覆盖率、未成功尝试率、重试分析占比与 Owner 追加授权，契约上线前资产保持“未知”而非零；
 - Owner `Finalize` 在任何处理写入前巡检目标运行，`wait`、`review` 和 `repair` 不会与
   Agent 并发读取、移动或发布任务输出；
-- `Preflight → Inspect → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
+- 本地只读 Owner 复核工作台从真实 review / rejected 队列生成，集中显示项目、
+  Agent / Model、质量信号、原因、文件路径与恢复命令；pending 不混入复核，工作台不进入
+  Git 或公开产品，修改与批准继续由现有文件和 `resume-review` 留痕完成；
+- `Preflight → Inspect / Review → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
   Owner 入口；
 - 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；
 - 每日研究额度由单一日程配置约束，新增优先，剩余容量自动恢复或创建有界回填；
@@ -158,6 +161,7 @@ Owner 入口：
 ```powershell
 .\automation\scripts\daily-production.ps1 -Phase Preflight
 .\automation\scripts\daily-production.ps1 -Phase Inspect
+.\automation\scripts\daily-production.ps1 -Phase Review
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29 -Limit 5

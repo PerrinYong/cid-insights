@@ -12,6 +12,7 @@ uv run python -m cid_insights export-schemas
 uv run python -m cid_insights bootstrap-baseline
 uv run python -m cid_insights inspect-production-readiness
 uv run python -m cid_insights inspect-runs --active-only
+uv run python -m cid_insights render-review-workspace
 uv run python -m cid_insights inspect-coverage
 uv run python -m cid_insights scaffold-run --run-id local-demo
 uv run python -m cid_insights prepare-backfill --run-id backfill-local --limit 5
@@ -47,6 +48,9 @@ review required 和 rejected 数量，并分别选择日常来源运行与维护
 中断、发生重试的 Job 和 Owner 授权统计。去掉 `--active-only` 可以审计已完成运行，不会
 因为 Job 已移动到 completed、review queue 或 rejected 而丢失尝试历史。
 `operator_attention_required=true` 时不得自行越过人工复核或修复门槛。
+`render-review-workspace` 只读取本地 review / rejected 队列并生成
+`data/owner/review-workspace.html`；它不写回任务、不暴露 Evidence 摘录，也不进入 Git
+或公开 Serving。Owner 修订任务文件后仍必须使用 `resume-review` 留痕并重新通过完整校验。
 
 `begin-research-attempt` 为一个 Analysis Job 建立幂等、有上限的研究尝试；未超时的
 active 尝试不会重复开始，超时尝试会记为 interrupted，重试前的部分输出会保存到

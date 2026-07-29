@@ -13,6 +13,7 @@ from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
 )
+from cid_insights.owner_review_workspace import write_owner_review_workspace
 from cid_insights.owner_status import synchronize_owner_status
 from cid_insights.quality import (
     check_analysis_content_consistency,
@@ -123,6 +124,21 @@ def build_parser() -> argparse.ArgumentParser:
     inspect.add_argument("--root", type=Path, default=Path("data/runs"))
     inspect.add_argument("--active-only", action="store_true")
     inspect.add_argument("--limit", type=int, default=20)
+
+    review_workspace = subparsers.add_parser(
+        "render-review-workspace",
+        help="Render the local read-only Owner review workspace from run queues",
+    )
+    review_workspace.add_argument(
+        "--runs-root",
+        type=Path,
+        default=Path("data/runs"),
+    )
+    review_workspace.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/owner/review-workspace.html"),
+    )
 
     inspect_readiness = subparsers.add_parser(
         "inspect-production-readiness",
@@ -533,6 +549,18 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(report.model_dump_json(indent=2))
+        return
+
+    if args.command == "render-review-workspace":
+        try:
+            output_path = write_owner_review_workspace(
+                runs_root=args.runs_root,
+                output_path=args.output,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(output_path)
         return
 
     if args.command == "inspect-production-readiness":
