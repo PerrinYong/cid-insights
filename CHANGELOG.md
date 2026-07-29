@@ -10,6 +10,9 @@
   Discover、Trends、Landscape 与 Reports 不会再把“数据尚未加载”短暂表达为无分析、
   样本不足或未达到发布门槛；加载组件统一使用 `role=status`、`aria-live` 与
   `aria-busy`，Project、Overview 和 Projects 也复用同一语义。
+- 为全部主要数据页面增加统一、可键盘操作的错误重试状态；版本指针或 Payload 请求失败
+  后会释放被拒绝的 Promise，用户可在同一路由重新加载而无需刷新整页。桌面 / 移动端
+  回归覆盖首次 `current.json` 返回 503、错误呈现、重试与真实数据恢复。
 - 新增本地只读 Owner 复核工作台与 `Review` 入口：从真实 review / rejected 队列集中呈现
   项目、实际 Agent / Model、质量信号、校验原因、文件路径和 `resume-review` 命令；
   pending 研究任务不混入复核，页面不写回任务、不暴露 Evidence 摘录，并由 Git 忽略，

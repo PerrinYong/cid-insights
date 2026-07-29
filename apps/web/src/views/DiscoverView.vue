@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
@@ -16,13 +17,17 @@ const analyzedProjects = computed(
   () => overview.value?.highlighted_analyses.map(toProjectSummary) ?? [],
 )
 
-onMounted(async () => {
+async function loadPageData(): Promise<void> {
+  loadError.value = ''
+  overview.value = undefined
   try {
     overview.value = await loadOverview()
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取发现数据。'
   }
-})
+}
+
+onMounted(loadPageData)
 </script>
 
 <template>
@@ -41,7 +46,11 @@ onMounted(async () => {
       </div>
     </header>
 
-    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <DataLoadErrorNotice
+      v-if="loadError"
+      :message="loadError"
+      @retry="loadPageData"
+    />
     <DataLoadingNotice v-else-if="!overview" message="正在读取已审核项目…" />
     <div v-else class="data-notice">
       数据版本 {{ overview.meta.data_version }} ·

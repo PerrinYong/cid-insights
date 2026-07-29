@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import {
   loadAnalytics,
@@ -16,7 +17,10 @@ const analytics = ref<AnalyticsPayload>()
 const loadError = ref('')
 const dataReady = computed(() => Boolean(overview.value && analytics.value))
 
-onMounted(async () => {
+async function loadPageData(): Promise<void> {
+  loadError.value = ''
+  overview.value = undefined
+  analytics.value = undefined
   try {
     ;[overview.value, analytics.value] = await Promise.all([
       loadOverview(),
@@ -25,7 +29,9 @@ onMounted(async () => {
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取图谱数据。'
   }
-})
+}
+
+onMounted(loadPageData)
 
 const userTaskMatrix = computed(() =>
   analytics.value?.matrices.find(
@@ -60,7 +66,11 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
       </div>
     </header>
 
-    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <DataLoadErrorNotice
+      v-if="loadError"
+      :message="loadError"
+      @retry="loadPageData"
+    />
     <DataLoadingNotice v-else-if="!dataReady" message="正在读取图谱与样本门槛…" />
     <div v-else-if="overview" class="data-notice">
       当前已审核分析 n={{ overview.meta.analyzed_sample_size }} ·

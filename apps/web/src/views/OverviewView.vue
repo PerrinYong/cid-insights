@@ -3,6 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onMounted, ref } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
+import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import MetricCard from '@/components/data/MetricCard.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
@@ -25,7 +26,11 @@ const analytics = ref<AnalyticsPayload>()
 const reports = ref<ReportsPayload>()
 const loadError = ref('')
 
-onMounted(async () => {
+async function loadPageData(): Promise<void> {
+  loadError.value = ''
+  overview.value = undefined
+  analytics.value = undefined
+  reports.value = undefined
   try {
     ;[overview.value, analytics.value, reports.value] = await Promise.all([
       loadOverview(),
@@ -35,7 +40,9 @@ onMounted(async () => {
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取发布数据。'
   }
-})
+}
+
+onMounted(loadPageData)
 
 const metrics = computed(() => overview.value?.metrics.map(toOverviewMetric) ?? [])
 const highlightedProjects = computed(
@@ -155,7 +162,11 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
 
 <template>
   <div class="page overview">
-    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <DataLoadErrorNotice
+      v-if="loadError"
+      :message="loadError"
+      @retry="loadPageData"
+    />
     <DataLoadingNotice v-else-if="!overview" message="正在读取发布数据…" />
     <div v-else class="data-notice">
       真实上游 revision {{ overview.meta.source_revision.slice(0, 8) }} ·

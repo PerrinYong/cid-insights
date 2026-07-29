@@ -3,6 +3,7 @@ import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onMounted, ref } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
+import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import InsightCandidateGroups from '@/components/trends/InsightCandidateGroups.vue'
 import {
@@ -22,7 +23,12 @@ const projectIndexError = ref('')
 const selectedMonths = ref<12 | 24 | 0>(12)
 const dataReady = computed(() => Boolean(overview.value && analytics.value))
 
-onMounted(async () => {
+async function loadPageData(): Promise<void> {
+  loadError.value = ''
+  projectIndexError.value = ''
+  overview.value = undefined
+  analytics.value = undefined
+  projectIndex.value = undefined
   try {
     const projectIndexPromise = loadProjects().catch((error: unknown) => {
       projectIndexError.value =
@@ -37,7 +43,9 @@ onMounted(async () => {
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取趋势数据。'
   }
-})
+}
+
+onMounted(loadPageData)
 
 const visiblePoints = computed(() => {
   const points = overview.value?.monthly_collection ?? []
@@ -178,7 +186,11 @@ const statusOption = computed<EChartsCoreOption>(() => {
       </div>
     </header>
 
-    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <DataLoadErrorNotice
+      v-if="loadError"
+      :message="loadError"
+      @retry="loadPageData"
+    />
     <DataLoadingNotice v-else-if="!dataReady" message="正在读取趋势与比较窗口…" />
     <div v-else-if="overview" class="data-notice">
       样本 n={{ overview.meta.sample_size.toLocaleString('zh-CN') }} ·

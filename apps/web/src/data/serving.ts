@@ -431,6 +431,17 @@ let analysisHealthPromise: Promise<AnalysisHealthPayload> | undefined
 let dataHealthPromise: Promise<DataHealthPayload> | undefined
 let versionHistoryPromise: Promise<VersionHistoryPayload> | undefined
 
+function cacheUntilRejected<T>(
+  cachedRequest: Promise<T> | undefined,
+  createRequest: () => Promise<T>,
+  clearRequest: () => void,
+): Promise<T> {
+  if (cachedRequest) return cachedRequest
+  const request = createRequest()
+  void request.catch(clearRequest)
+  return request
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
   const response = await fetch(url)
   if (!response.ok) {
@@ -440,7 +451,13 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 async function loadCurrentVersion(): Promise<CurrentServingVersion> {
-  currentVersionPromise ??= fetchJson<CurrentServingVersion>(`${dataRoot}/current.json`)
+  currentVersionPromise = cacheUntilRejected(
+    currentVersionPromise,
+    () => fetchJson<CurrentServingVersion>(`${dataRoot}/current.json`),
+    () => {
+      currentVersionPromise = undefined
+    },
+  )
   return currentVersionPromise
 }
 
@@ -450,50 +467,85 @@ async function versionedDataUrl(relativePath: string): Promise<string> {
 }
 
 export async function loadOverview(): Promise<OverviewPayload> {
-  overviewPromise ??= versionedDataUrl('overview.json').then((url) =>
-    fetchJson<OverviewPayload>(url),
+  overviewPromise = cacheUntilRejected(
+    overviewPromise,
+    () => versionedDataUrl('overview.json').then((url) => fetchJson<OverviewPayload>(url)),
+    () => {
+      overviewPromise = undefined
+    },
   )
   return overviewPromise
 }
 
 export async function loadProjects(): Promise<ProjectIndexPayload> {
-  projectsPromise ??= versionedDataUrl('projects.json').then((url) =>
-    fetchJson<ProjectIndexPayload>(url),
+  projectsPromise = cacheUntilRejected(
+    projectsPromise,
+    () => versionedDataUrl('projects.json').then((url) => fetchJson<ProjectIndexPayload>(url)),
+    () => {
+      projectsPromise = undefined
+    },
   )
   return projectsPromise
 }
 
 export async function loadAnalytics(): Promise<AnalyticsPayload> {
-  analyticsPromise ??= versionedDataUrl('analytics.json').then((url) =>
-    fetchJson<AnalyticsPayload>(url),
+  analyticsPromise = cacheUntilRejected(
+    analyticsPromise,
+    () => versionedDataUrl('analytics.json').then((url) => fetchJson<AnalyticsPayload>(url)),
+    () => {
+      analyticsPromise = undefined
+    },
   )
   return analyticsPromise
 }
 
 export async function loadReports(): Promise<ReportsPayload> {
-  reportsPromise ??= versionedDataUrl('reports.json').then((url) =>
-    fetchJson<ReportsPayload>(url),
+  reportsPromise = cacheUntilRejected(
+    reportsPromise,
+    () => versionedDataUrl('reports.json').then((url) => fetchJson<ReportsPayload>(url)),
+    () => {
+      reportsPromise = undefined
+    },
   )
   return reportsPromise
 }
 
 export async function loadAnalysisHealth(): Promise<AnalysisHealthPayload> {
-  analysisHealthPromise ??= versionedDataUrl('analysis-health.json').then((url) =>
-    fetchJson<AnalysisHealthPayload>(url),
+  analysisHealthPromise = cacheUntilRejected(
+    analysisHealthPromise,
+    () =>
+      versionedDataUrl('analysis-health.json').then((url) =>
+        fetchJson<AnalysisHealthPayload>(url),
+      ),
+    () => {
+      analysisHealthPromise = undefined
+    },
   )
   return analysisHealthPromise
 }
 
 export async function loadDataHealth(): Promise<DataHealthPayload> {
-  dataHealthPromise ??= versionedDataUrl('data-health.json').then((url) =>
-    fetchJson<DataHealthPayload>(url),
+  dataHealthPromise = cacheUntilRejected(
+    dataHealthPromise,
+    () =>
+      versionedDataUrl('data-health.json').then((url) => fetchJson<DataHealthPayload>(url)),
+    () => {
+      dataHealthPromise = undefined
+    },
   )
   return dataHealthPromise
 }
 
 export async function loadVersionHistory(): Promise<VersionHistoryPayload> {
-  versionHistoryPromise ??= versionedDataUrl('version-history.json').then((url) =>
-    fetchJson<VersionHistoryPayload>(url),
+  versionHistoryPromise = cacheUntilRejected(
+    versionHistoryPromise,
+    () =>
+      versionedDataUrl('version-history.json').then((url) =>
+        fetchJson<VersionHistoryPayload>(url),
+      ),
+    () => {
+      versionHistoryPromise = undefined
+    },
   )
   return versionHistoryPromise
 }

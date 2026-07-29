@@ -166,6 +166,42 @@ h3 {
   flex: 0 0 auto;
 }
 
+.data-notice--error {
+  border-color: #d6aaa2;
+  color: #7b2f28;
+  background: #fbefed;
+}
+
+.data-notice--error::before {
+  background: #a3443e;
+}
+
+.data-notice__message {
+  flex: 1;
+}
+
+.data-notice__action {
+  min-height: 32px;
+  margin-left: auto;
+  padding: 5px 11px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
+
+.data-notice__action:hover {
+  background: rgb(163 68 62 / 0.08);
+}
+
+.data-notice__action:focus-visible {
+  outline: 3px solid rgb(163 68 62 / 0.22);
+  outline-offset: 2px;
+}
+
 .panel {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
@@ -15,13 +16,17 @@ const payload = ref<ReportsPayload>()
 const loadError = ref('')
 const report = computed(() => payload.value?.reports[0])
 
-onMounted(async () => {
+async function loadPageData(): Promise<void> {
+  loadError.value = ''
+  payload.value = undefined
   try {
     payload.value = await loadReports()
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取报告状态。'
   }
-})
+}
+
+onMounted(loadPageData)
 
 function formatDate(value?: string | null): string {
   if (!value) return '日期未知'
@@ -50,7 +55,11 @@ function formatPercent(value: number): string {
       </div>
     </header>
 
-    <div v-if="loadError" class="data-notice" role="alert">{{ loadError }}</div>
+    <DataLoadErrorNotice
+      v-if="loadError"
+      :message="loadError"
+      @retry="loadPageData"
+    />
     <DataLoadingNotice v-else-if="!payload" message="正在读取审核报告…" />
     <div v-else class="data-notice">
       数据版本 {{ payload.meta.data_version }} · 已审核分析 n={{

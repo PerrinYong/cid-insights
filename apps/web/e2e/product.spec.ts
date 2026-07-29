@@ -238,6 +238,38 @@ test('data pages distinguish loading from empty or insufficient samples', async 
   }
 })
 
+test('a transient serving failure can be retried without reloading the page', async ({
+  page,
+}) => {
+  let pointerRequestCount = 0
+  await page.route('**/data/current.json', async (route) => {
+    pointerRequestCount += 1
+    if (pointerRequestCount === 1) {
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: 'synthetic transient failure' }),
+      })
+      return
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    await route.continue()
+  })
+
+  await page.goto('/discover')
+
+  const errorNotice = page.getByRole('alert')
+  await expect(errorNotice).toContainText('数据请求失败（503）')
+  await expect(errorNotice.getByRole('button', { name: '重新加载数据' })).toBeVisible()
+  await errorNotice.getByRole('button', { name: '重新加载数据' }).click()
+
+  await expect(page.getByTestId('data-loading')).toBeVisible()
+  await expect(errorNotice).toHaveCount(0)
+  await expect(page.getByText(/数据版本 data-/)).toBeVisible()
+  await expect(page).toHaveURL(/\/discover$/)
+  expect(pointerRequestCount).toBe(2)
+})
+
 test('headline and percentage displays remain legible across viewports', async ({
   page,
 }) => {
