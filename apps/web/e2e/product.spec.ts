@@ -333,6 +333,8 @@ test('methodology exposes deterministic Agent production health', async ({ page 
       style: 'percent',
       maximumFractionDigits: 1,
     }).format(value)
+  const formatMinutes = (seconds: number) =>
+    `${new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(seconds / 60)} 分钟`
 
   await page.goto('/methodology')
 
@@ -346,7 +348,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     formatPercent(evidenceCoverage),
   )
   await expect(page.getByText('记录中位耗时').locator('..')).toContainText(
-    `${Math.round(medianDuration / 60)} 分钟`,
+    formatMinutes(medianDuration),
   )
   await expect(page.getByText('证据记录').locator('..')).toContainText(
     String(evidenceItems),

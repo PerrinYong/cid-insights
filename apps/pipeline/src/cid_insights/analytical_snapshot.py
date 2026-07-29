@@ -497,6 +497,21 @@ def _metrics_relations(
         )
         for similarity in analytics.similar_projects
     )
+    trend_window_rows = tuple(
+        (
+            dataset.data_version,
+            window.window,
+            window.start,
+            window.end,
+            window.total_project_count,
+            window.analyzed_project_count,
+            window.analysis_coverage,
+            window.minimum_project_count_met,
+            window.minimum_analysis_coverage_met,
+            window.eligible_for_comparison,
+        )
+        for window in analytics.trend_windows
+    )
     insight_rows = tuple(
         (
             dataset.data_version,
@@ -628,6 +643,23 @@ def _metrics_relations(
                 ("shared_signals_json", "JSON"),
             ),
             rows=similarity_rows,
+        ),
+        _RelationSpec(
+            layer="metrics",
+            name="trend_window_coverage",
+            columns=(
+                ("data_version", "VARCHAR"),
+                ("window_name", "VARCHAR"),
+                ("start_date", "DATE"),
+                ("end_date", "DATE"),
+                ("total_project_count", "BIGINT"),
+                ("analyzed_project_count", "BIGINT"),
+                ("analysis_coverage", "DOUBLE"),
+                ("minimum_project_count_met", "BOOLEAN"),
+                ("minimum_analysis_coverage_met", "BOOLEAN"),
+                ("eligible_for_comparison", "BOOLEAN"),
+            ),
+            rows=trend_window_rows,
         ),
         _RelationSpec(
             layer="metrics",
@@ -775,6 +807,11 @@ def _reconcile(
             "eligible_matrix_cell_count",
             sum(matrix.eligible_cell_count for matrix in analytics.matrices),
             "SELECT count(*) FROM matrix_cells WHERE eligible_for_insight",
+        ),
+        (
+            "trend_window_count",
+            len(analytics.trend_windows),
+            "SELECT count(*) FROM trend_window_coverage",
         ),
         (
             "publication_count",

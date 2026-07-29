@@ -163,6 +163,12 @@ def test_analytics_builds_explainable_matrices_rules_similarity_and_change() -> 
         for rule in analytics.association_rules
     )
     assert analytics.similar_projects
+    assert [window.window for window in analytics.trend_windows] == [
+        "recent",
+        "comparison",
+    ]
+    assert all(window.analysis_coverage == 1 for window in analytics.trend_windows)
+    assert all(window.eligible_for_comparison for window in analytics.trend_windows)
     assert all(similarity.shared_signals for similarity in analytics.similar_projects)
     assert (
         max(
@@ -210,3 +216,42 @@ def test_analytics_suppresses_small_samples_instead_of_emitting_insights() -> No
     assert analytics.association_rules == []
     assert all(matrix.eligible_cell_count == 0 for matrix in analytics.matrices)
     assert all(matrix.suppressed_cell_count > 0 for matrix in analytics.matrices)
+    assert not all(window.eligible_for_comparison for window in analytics.trend_windows)
+
+
+def test_analytics_requires_period_coverage_before_emitting_change_candidates() -> None:
+    analyzed_projects = [
+        _project(
+            index=index,
+            collected_on=(date(2026, 1, 10 + index) if index < 10 else date(2026, 4, index)),
+            domain="ai_tools",
+            ai_role="core",
+        )
+        for index in range(20)
+    ]
+    unanalyzed_projects = [
+        _project(
+            index=100 + index,
+            collected_on=(date(2026, 1, 10 + index) if index < 10 else date(2026, 4, index)),
+            domain="developer_tools",
+            ai_role="none",
+        ).model_copy(update={"analysis_status": "not_analyzed", "latest_analysis": None})
+        for index in range(20)
+    ]
+    stricter_guardrails = GUARDRAILS.model_copy(
+        update={"minimum_analysis_coverage_per_period": 0.6}
+    )
+
+    analytics = build_analytics_payload(
+        dataset=_dataset([*analyzed_projects, *unanalyzed_projects]),
+        guardrails=stricter_guardrails,
+        limitations=["test limitation"],
+    )
+
+    assert analytics.insight_candidates == []
+    assert {window.analysis_coverage for window in analytics.trend_windows} == {0.5}
+    assert all(window.minimum_project_count_met for window in analytics.trend_windows)
+    assert all(
+        not window.minimum_analysis_coverage_met and not window.eligible_for_comparison
+        for window in analytics.trend_windows
+    )

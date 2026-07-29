@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-10-project-06093a2d297b86bc2d5f-historical_backfill",
+  "project_id": "project-06093a2d297b86bc2d5f",
+  "source_fingerprint": "74b3712ad1b5ef4d32aeae24726495e15ef9e89d7b91eb7c022f3b1403ec60d1",
+  "agent": "codex",
+  "model": "gpt-5",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T01:27:00Z",
+  "completed_at": "2026-07-29T01:35:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1238",
+    "https://invest.fishisnow.xyz/"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "input_tokens": null,
+    "cached_input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null,
+    "cost_measurement": "unavailable",
+    "cost_usd": null,
+    "note": "The host did not expose per-project token or cost telemetry."
+  }
+}

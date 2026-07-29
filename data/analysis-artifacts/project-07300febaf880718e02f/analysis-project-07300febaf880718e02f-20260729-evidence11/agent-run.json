@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-10-project-07300febaf880718e02f-historical_backfill",
+  "project_id": "project-07300febaf880718e02f",
+  "source_fingerprint": "110bb8ba841a93ff49c1a9ab3f81974177fdb1950080fba24d43e62ed35247d7",
+  "agent": "codex",
+  "model": "gpt-5",
+  "prompt_version": "project-research-2.1",
+  "analysis_schema_version": "2.0",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-07-29T01:28:00Z",
+  "completed_at": "2026-07-29T01:44:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1425",
+    "https://seedances2.org/",
+    "https://seedances2.org/updates"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "input_tokens": null,
+    "cached_input_tokens": null,
+    "output_tokens": null,
+    "total_tokens": null,
+    "cost_measurement": "unavailable",
+    "cost_usd": null,
+    "note": "The host did not expose per-project token or cost telemetry."
+  }
+}

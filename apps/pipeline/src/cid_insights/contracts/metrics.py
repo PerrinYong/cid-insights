@@ -14,6 +14,19 @@ class AnalyticsGuardrails(ContractModel):
     recent_window_days: int = Field(ge=1)
     comparison_window_days: int = Field(ge=1)
     minimum_projects_per_period: int = Field(ge=1)
+    minimum_analysis_coverage_per_period: float = Field(ge=0, le=1)
+
+
+class TrendWindowCoverage(ContractModel):
+    window: Literal["recent", "comparison"]
+    start: date
+    end: date
+    total_project_count: int = Field(ge=0)
+    analyzed_project_count: int = Field(ge=0)
+    analysis_coverage: float = Field(ge=0, le=1)
+    minimum_project_count_met: bool
+    minimum_analysis_coverage_met: bool
+    eligible_for_comparison: bool
 
 
 class CrossTabCell(ContractModel):
@@ -97,6 +110,7 @@ class AnalyticsPayload(ContractModel):
     schema_version: Literal["1.0"] = "1.0"
     meta: AnalyticsMeta
     guardrails: AnalyticsGuardrails
+    trend_windows: list[TrendWindowCoverage]
     matrices: list[CrossTabulation]
     association_rules: list[AssociationRule]
     similar_projects: list[SimilarProject]

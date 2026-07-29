@@ -6,6 +6,14 @@
 
 ### Framework
 
+- 增加历史回填收录日期窗口与 `stable_sample` 选择策略，稳定排序并优先覆盖不同
+  开发者；相同 run ID 若复用不同窗口或策略会被拒绝。
+- 趋势候选新增双期分析覆盖率门槛，并将每期已分析数、总项目数、覆盖率和可比较状态
+  写入 serving、DuckDB / Parquet 与前端趋势页；当前近期为 57/489（11.7%），对照期
+  为 5/235（2.1%），因此不发布伪趋势。
+- 完成第十批回声笔AI、Stock Scope、Movart.ai、banana-PPT 与 seedance2 的
+  Evidence 1.1 有界研究、四项人工边界复核和幂等发布；正式样本达到 62 个项目、
+  296 条声明和 204 条 Evidence，公开版本更新为 `data-ea32f8792f3830eefcf6`。
 - 完成第九批 EloLin Domains、PlotCraft、Pulse、Onrix AI 与 FocusLens 的 Evidence
   1.1 有界研究、确定性审核和幂等发布；正式样本达到 57 个项目、273 条声明和
   189 条 Evidence，公开版本更新为 `data-0de183ce8a4020003cad`，开发者 × 构建软件

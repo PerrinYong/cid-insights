@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-03888867297e75ed1eba",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1412",
+      "captured_at": "2026-07-29T01:27:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "434d1bd92ef961b69da81e18b1f3b517abcd693a5f9943ba62b9dfe0d08424f2",
+      "byte_count": 275,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-documentation",
+      "source_url": "https://llmapi.fit/docs/api/reduce",
+      "captured_at": "2026-07-29T01:28:00Z",
+      "content_path": "source-snapshots/source-official-documentation.md",
+      "content_format": "markdown",
+      "content_sha256": "62fc1f050f21e323154e06292651289905c207fe8d8caad1a1480d4d8d9f9353",
+      "byte_count": 1079,
+      "truncated": true
+    }
+  ]
+}

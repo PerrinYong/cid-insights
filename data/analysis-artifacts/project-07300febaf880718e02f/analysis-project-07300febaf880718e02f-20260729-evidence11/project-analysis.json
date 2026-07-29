@@ -1,0 +1,168 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-07300febaf880718e02f-20260729-evidence11",
+  "project_id": "project-07300febaf880718e02f",
+  "analyzed_at": "2026-07-29T01:43:30Z",
+  "identity": {
+    "project_name": "seedance2",
+    "developer_name": "rain",
+    "primary_url": "https://seedances2.org/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向需要从文本、图片或多模态参考快速制作短视频的创作者，通过 SeedX 运营的 Web 工作区调用 Seedance 标识模型和配套视频工具，解决创意试作与素材处理链路分散的问题。",
+    "short_summary": "seedances2.org 提供文本生成视频、图片生成视频、首尾帧与多模态参考等入口，并把视频增强、裁剪、口型同步和音频提取等工具放在同一站点。页面页脚品牌为 SeedX；研究材料不足以证明网站与 Seedance 模型原厂存在官方隶属或授权关系，因此只记录网站自身公开呈现。",
+    "why_it_matters": "它展示了围绕热门模型名称构建垂直创作站的常见路径：先用单一生成入口吸引用户，再扩展到素材处理工具和积分订阅。独立开发者应把模型来源、运营主体和能力验证说清楚，避免品牌名称替代可信说明。",
+    "key_takeaways": [
+      "首尾帧与多模态参考把视频生成从单提示词试抽卡推进到更可控的创作流程。",
+      "生成器旁增加增强、裁剪和音频工具，可承接用户生成后的连续任务。",
+      "使用第三方模型名称做产品入口时，应公开运营主体、供应关系和非官方边界。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "短视频与视觉内容创作者",
+      "需要快速制作广告或社交素材的营销人员",
+      "进行故事板和镜头预演的设计师"
+    ],
+    "usage_contexts": [
+      "从文本提示生成短视频草稿",
+      "把参考图片或草图转成动态镜头",
+      "用首尾帧控制镜头起止状态",
+      "为生成视频补充增强、裁剪或音频处理",
+      "在社交或营销内容制作中快速试作"
+    ],
+    "jobs_to_be_done": [
+      "从文本或参考素材生成可预览的视频",
+      "用多种参考输入提高镜头可控性",
+      "在同一网站完成生成后的基础处理"
+    ],
+    "pain_points": [
+      "纯提示词视频生成结果难以稳定控制",
+      "参考图片、音频和视频常需要在不同工具间传递",
+      "生成后的增强、裁剪和音频处理链路分散",
+      "第三方站点的模型来源、性能和长期可用性不易判断"
+    ],
+    "existing_alternatives": [
+      "模型原厂或其他 Seedance 接入平台",
+      "其他文本或图片生成视频服务",
+      "传统视频编辑与后期工具",
+      "组合多个单用途在线视频工具"
+    ]
+  },
+  "product_model": {
+    "product_forms": ["web"],
+    "platforms": ["Web"],
+    "core_capabilities": [
+      "文本生成视频",
+      "图片生成视频",
+      "首尾帧控制",
+      "多模态参考输入",
+      "音画同步生成",
+      "视频增强与基础处理"
+    ],
+    "workflow": [
+      "登录并领取或购买积分",
+      "输入提示词，或上传图片、视频和音频参考",
+      "选择画面比例、质量、时长与模型入口",
+      "生成并预览视频",
+      "导出结果或继续增强、裁剪与处理音频"
+    ],
+    "ai_role": "core",
+    "delivery_mode": ["cloud"],
+    "privacy_characteristics": [
+      "上传参考素材和生成任务在云端处理",
+      "未找到足够证据确认素材保留期限、训练使用、删除和供应商共享方式"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "同时提供文本、图片和多模态参考的视频生成入口",
+      "强调首尾帧、草图转视频和音画同步等控制方式",
+      "站点把生成与增强、裁剪、口型同步和音频提取连接起来"
+    ],
+    "tradeoffs": [
+      "多模态参考提高控制力，也增加素材准备、上传隐私和积分消耗",
+      "配套工具减少站点切换，但各功能质量和底层模型可能不一致",
+      "依赖热门模型名称有利于发现，却容易让用户误认网站与模型原厂的关系"
+    ],
+    "limitations": [
+      "未实际生成视频，无法验证页面所称性能、音画同步和输出规格",
+      "未确认 Seedance 标识模型的底层供应、版本或授权关系",
+      "页面的用户评价、性能和商业用途陈述未独立验证",
+      "价格、积分消耗与可用模型会随页面更新变化",
+      "素材隐私、数据保留和训练使用方式仍需使用者确认"
+    ],
+    "comparable_projects": [
+      "Seedance 模型原厂入口",
+      "MovArt",
+      "Runway",
+      "其他多模态 AI 视频生成平台"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": ["free_trial", "subscription", "usage_based"],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": ["media_processing", "ai_tools"],
+    "primary_jtbd": "generate_content",
+    "capability_tags": ["generation", "editing", "conversion"],
+    "user_tags": ["content_creators", "marketers", "designers"],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游在 2026-04-06 将 seedance2 记录为可体验 Seedance 视频生成模型的 AI 视频生成平台。",
+      "evidence_ids": ["ev-upstream-record"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-generation-workflow",
+      "kind": "source_fact",
+      "statement": "官方首页描述了登录领取积分、输入提示词或上传参考图片、设置生成参数、预览并导出视频的流程。",
+      "evidence_ids": ["ev-homepage-workflow"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-capabilities",
+      "kind": "source_fact",
+      "statement": "官方首页列出首尾帧、多模态参考、音画同步，以及增强、裁剪、口型同步和音频提取等相关工具。",
+      "evidence_ids": ["ev-homepage-capabilities"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-product-evolution",
+      "kind": "source_fact",
+      "statement": "官方更新日志记录了 2026 年 4 月接入 Seedance 2.0、草图转视频和视频增强等功能。",
+      "evidence_ids": ["ev-official-updates"],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-provider-boundary",
+      "kind": "editorial_interpretation",
+      "statement": "网站呈现 Seedance 标识模型并不能单独证明其与模型原厂的隶属、授权或底层供应关系。",
+      "evidence_ids": ["ev-homepage-workflow", "ev-official-updates"],
+      "confidence": 0.96
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.9,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "模型底层供应、版本与授权关系",
+      "实际生成质量、速度和稳定性",
+      "上传素材与生成结果的数据处理政策",
+      "开源状态与技术栈",
+      "价格和模型清单的长期稳定性"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

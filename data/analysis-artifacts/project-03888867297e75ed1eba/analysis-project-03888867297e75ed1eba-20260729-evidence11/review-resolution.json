@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-10-project-03888867297e75ed1eba-historical_backfill",
+  "run_id": "backfill-2026-07-29-10",
+  "project_id": "project-03888867297e75ed1eba",
+  "resolution": "requeue_after_review",
+  "reviewer_note": "人工复核确认：正文已明确学术诚信风险、服务限制和非效果背书边界；保留这些限制后批准。",
+  "initial_disposition": "review_required",
+  "initial_reasons": [
+    "Agent marked the analysis as requiring human review."
+  ],
+  "initial_bundle_sha256": "02ddb500af7d2effed11616018e4a257aa21b178c177939c45ea3f745fd6b0da",
+  "resolved_bundle_sha256": "2ab943d71ebc64750856a8d5e78271d1de421f9259a2b8ff51580d537a22cf82",
+  "content_changed": true,
+  "resolved_at": "2026-07-29T01:35:30.030390Z"
+}

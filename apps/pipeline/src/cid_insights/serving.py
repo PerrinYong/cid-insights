@@ -50,7 +50,7 @@ from cid_insights.identity_review import (
 from cid_insights.link_health import link_health_snapshot_matches_source
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "2.4"
+SERVING_GENERATOR_VERSION = "2.5"
 
 
 def _json_bytes(value: dict) -> bytes:

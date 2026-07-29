@@ -15,6 +15,7 @@ from cid_insights.contracts.metrics import (
     InsightCandidate,
     InsightPeriodMetrics,
     SimilarProject,
+    TrendWindowCoverage,
 )
 from cid_insights.contracts.review import TrendGuardrails
 from cid_insights.contracts.serving import CanonicalDataset, CanonicalProject
@@ -311,22 +312,12 @@ def _period_projects(
     ]
 
 
-def _insight_id(
-    *,
-    dimension: str,
-    value: str,
-    recent_end: date,
-) -> str:
-    identity = f"share-change-v1\n{dimension}\n{value}\n{recent_end.isoformat()}"
-    return f"insight-{hashlib.sha256(identity.encode()).hexdigest()[:20]}"
-
-
-def _insight_candidates(
+def _trend_window_coverage(
     *,
     dataset: CanonicalDataset,
     analyzed_projects: list[CanonicalProject],
     guardrails: TrendGuardrails,
-) -> list[InsightCandidate]:
+) -> list[TrendWindowCoverage]:
     collection_dates = [
         project.first_collected_on
         for project in dataset.projects
@@ -340,6 +331,64 @@ def _insight_candidates(
     comparison_start = comparison_end - timedelta(
         days=guardrails.default_comparison_window_days - 1
     )
+    minimum_project_count = guardrails.minimum_projects_per_cell * 2
+    windows: list[TrendWindowCoverage] = []
+    for window, start, end in (
+        ("recent", recent_start, recent_end),
+        ("comparison", comparison_start, comparison_end),
+    ):
+        total_count = len(_period_projects(dataset.projects, start=start, end=end))
+        analyzed_count = len(_period_projects(analyzed_projects, start=start, end=end))
+        analysis_coverage = analyzed_count / total_count if total_count else 0
+        minimum_project_count_met = analyzed_count >= minimum_project_count
+        minimum_analysis_coverage_met = (
+            analysis_coverage >= guardrails.minimum_analysis_coverage_per_period
+        )
+        windows.append(
+            TrendWindowCoverage(
+                window=window,
+                start=start,
+                end=end,
+                total_project_count=total_count,
+                analyzed_project_count=analyzed_count,
+                analysis_coverage=analysis_coverage,
+                minimum_project_count_met=minimum_project_count_met,
+                minimum_analysis_coverage_met=minimum_analysis_coverage_met,
+                eligible_for_comparison=(
+                    minimum_project_count_met and minimum_analysis_coverage_met
+                ),
+            )
+        )
+    return windows
+
+
+def _insight_id(
+    *,
+    dimension: str,
+    value: str,
+    recent_end: date,
+) -> str:
+    identity = f"share-change-v1\n{dimension}\n{value}\n{recent_end.isoformat()}"
+    return f"insight-{hashlib.sha256(identity.encode()).hexdigest()[:20]}"
+
+
+def _insight_candidates(
+    *,
+    analyzed_projects: list[CanonicalProject],
+    guardrails: TrendGuardrails,
+    trend_windows: list[TrendWindowCoverage],
+) -> list[InsightCandidate]:
+    if len(trend_windows) != 2 or not all(
+        window.eligible_for_comparison for window in trend_windows
+    ):
+        return []
+    windows_by_name = {window.window: window for window in trend_windows}
+    recent_window = windows_by_name["recent"]
+    comparison_window = windows_by_name["comparison"]
+    recent_start = recent_window.start
+    recent_end = recent_window.end
+    comparison_start = comparison_window.start
+    comparison_end = comparison_window.end
     recent_projects = _period_projects(
         analyzed_projects,
         start=recent_start,
@@ -350,13 +399,6 @@ def _insight_candidates(
         start=comparison_start,
         end=comparison_end,
     )
-    minimum_period_sample = guardrails.minimum_projects_per_cell * 2
-    if (
-        len(recent_projects) < minimum_period_sample
-        or len(previous_projects) < minimum_period_sample
-    ):
-        return []
-
     candidates: list[InsightCandidate] = []
     for dimension in INSIGHT_DIMENSIONS:
         recent_by_value: dict[str, list[CanonicalProject]] = defaultdict(list)
@@ -445,6 +487,11 @@ def build_analytics_payload(
     limitations: list[str],
 ) -> AnalyticsPayload:
     analyzed_projects = _analyzed_projects(dataset)
+    trend_windows = _trend_window_coverage(
+        dataset=dataset,
+        analyzed_projects=analyzed_projects,
+        guardrails=guardrails,
+    )
     matrices = [
         _cross_tabulation(
             projects=analyzed_projects,
@@ -473,7 +520,9 @@ def build_analytics_payload(
             recent_window_days=guardrails.default_recent_window_days,
             comparison_window_days=guardrails.default_comparison_window_days,
             minimum_projects_per_period=guardrails.minimum_projects_per_cell * 2,
+            minimum_analysis_coverage_per_period=(guardrails.minimum_analysis_coverage_per_period),
         ),
+        trend_windows=trend_windows,
         matrices=matrices,
         association_rules=_association_rules(
             projects=analyzed_projects,
@@ -482,8 +531,8 @@ def build_analytics_payload(
         ),
         similar_projects=_similar_projects(analyzed_projects),
         insight_candidates=_insight_candidates(
-            dataset=dataset,
             analyzed_projects=analyzed_projects,
             guardrails=guardrails,
+            trend_windows=trend_windows,
         ),
     )

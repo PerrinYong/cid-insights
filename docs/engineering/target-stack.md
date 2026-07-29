@@ -95,8 +95,8 @@ DuckDB 可直接、高效读取 Parquet：
 
 当前数据规模下，版本化、确定性的交叉矩阵、关联规则、相似度和洞察候选仍由经过
 契约测试的 Python 领域逻辑生成。发布流程已将 Canonical、Enriched 和 Metrics
-规范化为 15 张 DuckDB / Parquet 关系表，并从 SQL 独立对账项目、开发者、分析、
-声明、证据、矩阵和报告数量，不改变现有 Analytics Payload 契约。跨版本预置查询及
+规范化为 16 张 DuckDB / Parquet 关系表，并从 SQL 独立对账项目、开发者、分析、
+声明、证据、矩阵、趋势窗口和报告数量，不改变现有 Analytics Payload 契约。跨版本预置查询及
 更多指标的 SQL 等价迁移将在具有双算回归证据后逐项进行。
 
 ## 4. Agent 研究

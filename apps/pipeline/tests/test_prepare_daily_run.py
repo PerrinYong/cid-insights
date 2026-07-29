@@ -1,8 +1,10 @@
 import json
 import shutil
 import subprocess
+from datetime import date
 from pathlib import Path
 
+import pytest
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
 from cid_insights.contracts.source import PreparedRunSummary
 from cid_insights.workflows.daily import (
@@ -381,7 +383,88 @@ def test_backfill_queue_is_bounded_and_skips_analyzed_or_already_queued_projects
     }
 
     assert first_summary.analysis_job_count == 2
+    assert first_summary.requested_limit == 2
+    assert first_summary.selection_strategy == "recent_first"
+    assert first_summary.candidate_project_count == 5
+    assert first_summary.total_unanalyzed_count == 5
+    assert first_summary.skipped_outside_window_count == 0
     assert analyzed_project_id not in first_project_ids
     assert second_summary.analysis_job_count == 2
     assert first_project_ids.isdisjoint(second_project_ids)
     assert second_summary.skipped_queued_count == 2
+
+
+def test_backfill_queue_can_target_a_collection_date_window(tmp_path: Path) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+
+    summary_path = prepare_backfill_run(
+        runs_root=tmp_path / "runs",
+        run_id="historical-window",
+        baseline_path=baseline_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        taxonomy_version="2026.1",
+        limit=5,
+        collected_from=date(2020, 1, 1),
+        collected_through=date(2020, 12, 31),
+        selection_strategy="stable_sample",
+    )
+    summary = BackfillRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    job_paths = list(
+        (tmp_path / "runs" / "historical-window" / "jobs" / "pending").glob("*/analysis-job.json")
+    )
+
+    assert summary.collected_from == date(2020, 1, 1)
+    assert summary.collected_through == date(2020, 12, 31)
+    assert summary.selection_strategy == "stable_sample"
+    assert summary.candidate_project_count == 1
+    assert summary.selected_project_count == 1
+    assert summary.selected_developer_count == 1
+    assert summary.remaining_unanalyzed_count == 0
+    assert summary.total_unanalyzed_count == 6
+    assert summary.skipped_outside_window_count == 5
+    assert len(job_paths) == 1
+    selected_job = json.loads(job_paths[0].read_text(encoding="utf-8"))
+    assert selected_job["source_record"]["name"] == "Archive Example"
+
+
+def test_backfill_rejects_an_invalid_or_changed_selection_window(tmp_path: Path) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    arguments = {
+        "runs_root": tmp_path / "runs",
+        "run_id": "bounded-window",
+        "baseline_path": baseline_path,
+        "analysis_root": tmp_path / "analysis-artifacts",
+        "taxonomy_version": "2026.1",
+        "limit": 2,
+    }
+
+    with pytest.raises(ValueError, match="must not be later"):
+        prepare_backfill_run(
+            **arguments,
+            collected_from=date(2026, 7, 29),
+            collected_through=date(2026, 7, 1),
+        )
+
+    prepare_backfill_run(
+        **arguments,
+        collected_from=date(2026, 7, 1),
+        collected_through=date(2026, 7, 31),
+    )
+    with pytest.raises(ValueError, match="different selection request"):
+        prepare_backfill_run(
+            **arguments,
+            collected_from=date(2020, 1, 1),
+            collected_through=date(2020, 12, 31),
+        )

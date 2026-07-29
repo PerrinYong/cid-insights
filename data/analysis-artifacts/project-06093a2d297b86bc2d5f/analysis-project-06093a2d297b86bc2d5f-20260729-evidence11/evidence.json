@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-06093a2d297b86bc2d5f",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L1238",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T01:27:30Z",
+      "supports": [
+        "claims.claim-upstream-record",
+        "claims.claim-product-mechanism",
+        "claims.claim-editorial-boundary",
+        "identity",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "* :white_check_mark: [Stock Scope](https://invest.fishisnow.xyz/)：在一个平台中，快速看清投资机会、市场宽度、今日强势榜单。",
+      "strength": "explicit"
+    }
+  ]
+}

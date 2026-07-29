@@ -318,13 +318,15 @@ Methodology
 - 每日运行状态机、可重试发布和来源基线推进；
 - Agent Prompt 与运行手册；
 - 基础指标、交叉矩阵、关联规则、可解释相似度和洞察候选；
-- 15 张 Canonical / Enriched / Metrics DuckDB + Parquet 关系表、不可变分析快照和
-  跨项目、开发者、声明、证据、矩阵与报告的 SQL 对账；
+- 16 张 Canonical / Enriched / Metrics DuckDB + Parquet 关系表、不可变分析快照和
+  跨项目、开发者、声明、证据、矩阵、趋势窗口与报告的 SQL 对账；
 - 分析输入指纹、过期分析状态和质量策略版本；
 - 带校验和的不可变 serving bundle；
 - Vue 真实数据页面、ECharts 图表、组合筛选、分页与 URL 状态；
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
-- 57 个固定官方证据版本的真实分析，其中 16 个采用 Evidence 1.1 来源快照完整闭环。
+- 62 个固定官方证据版本的真实分析，其中 21 个采用 Evidence 1.1 来源快照完整闭环；
+- 可按收录日期限定范围、优先覆盖不同开发者的稳定样本回填，以及要求两期分别达到
+  n≥10 和 10% 分析覆盖率的趋势发布门槛。
 
 后续实现：
 

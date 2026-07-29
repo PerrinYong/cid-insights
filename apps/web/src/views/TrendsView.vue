@@ -46,6 +46,11 @@ const statusRows = computed(() => {
     count: item.count,
   }))
 })
+const trendWindows = computed(() => analytics.value?.trend_windows ?? [])
+const percentage = new Intl.NumberFormat('zh-CN', {
+  style: 'percent',
+  maximumFractionDigits: 1,
+})
 
 const collectionColumns = [
   { key: 'month', label: '收录月份' },
@@ -175,8 +180,15 @@ const statusOption = computed<EChartsCoreOption>(() => {
         <p>
           每个对比窗口至少需要
           {{ analytics?.guardrails.minimum_projects_per_period ?? 10 }}
-          个已审核项目，单一分类至少需要
-          {{ analytics?.guardrails.minimum_projects_per_cell ?? 5 }} 个项目。
+          个已审核项目、达到
+          {{
+            percentage.format(
+              analytics?.guardrails.minimum_analysis_coverage_per_period ?? 0.1,
+            )
+          }}
+          的分析覆盖率；单一分类至少需要
+          {{ analytics?.guardrails.minimum_projects_per_cell ?? 5 }} 个项目。当前不会用偏向近期的
+          研究样本生成趋势结论。
         </p>
       </div>
     </section>
@@ -228,6 +240,55 @@ const statusOption = computed<EChartsCoreOption>(() => {
         </dl>
         <p>{{ candidate.limitations.join(' ') }}</p>
       </article>
+    </section>
+
+    <section v-if="trendWindows.length" class="trend-coverage" aria-labelledby="trend-coverage-title">
+      <header>
+        <p class="eyebrow">Comparison readiness</p>
+        <h2 id="trend-coverage-title">语义趋势的时间窗口覆盖</h2>
+        <p>
+          覆盖率分母是该收录窗口内的全部项目，分子是已通过审核的项目分析。两个窗口都达到门槛后，
+          程序才会生成占比变化候选。
+        </p>
+      </header>
+      <div class="trend-coverage__grid">
+        <article
+          v-for="window in trendWindows"
+          :key="window.window"
+          class="panel trend-window"
+        >
+          <div class="trend-window__heading">
+            <div>
+              <p class="eyebrow">
+                {{ window.window === 'recent' ? 'Recent window' : 'Comparison window' }}
+              </p>
+              <h3>{{ window.window === 'recent' ? '近期窗口' : '对照窗口' }}</h3>
+            </div>
+            <span
+              class="trend-window__status"
+              :class="{ 'trend-window__status--ready': window.eligible_for_comparison }"
+            >
+              {{ window.eligible_for_comparison ? '可比较' : '样本不足' }}
+            </span>
+          </div>
+          <p class="trend-window__period">{{ window.start }}—{{ window.end }}</p>
+          <strong>{{ percentage.format(window.analysis_coverage) }}</strong>
+          <p>
+            已审核 {{ window.analyzed_project_count }} /
+            {{ window.total_project_count }} 个收录项目
+          </p>
+          <ul>
+            <li>
+              数量门槛：
+              {{ window.minimum_project_count_met ? '已达到' : '未达到' }}
+            </li>
+            <li>
+              覆盖率门槛：
+              {{ window.minimum_analysis_coverage_met ? '已达到' : '未达到' }}
+            </li>
+          </ul>
+        </article>
+      </div>
     </section>
 
     <div class="chart-grid">
@@ -343,12 +404,89 @@ const statusOption = computed<EChartsCoreOption>(() => {
   margin: 0;
 }
 
+.trend-coverage {
+  display: grid;
+  gap: 18px;
+}
+
+.trend-coverage > header {
+  max-width: 760px;
+}
+
+.trend-coverage > header p:last-child {
+  margin-bottom: 0;
+  color: var(--ink-soft);
+}
+
+.trend-coverage__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.trend-window {
+  padding: 24px;
+}
+
+.trend-window__heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.trend-window h3 {
+  margin-top: 4px;
+  font-size: 21px;
+}
+
+.trend-window__status {
+  padding: 5px 9px;
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  color: #765814;
+  font-size: 12px;
+}
+
+.trend-window__status--ready {
+  border-color: #80a69a;
+  color: #256152;
+}
+
+.trend-window__period,
+.trend-window > p,
+.trend-window li {
+  color: var(--ink-faint);
+  font-size: 12px;
+}
+
+.trend-window > strong {
+  display: block;
+  margin: 16px 0 2px;
+  font-family: var(--font-mono);
+  font-size: 42px;
+  letter-spacing: -0.06em;
+}
+
+.trend-window ul {
+  display: flex;
+  gap: 16px;
+  margin: 18px 0 0;
+  padding: 14px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
 @media (max-width: 720px) {
   .trend-callout {
     grid-template-columns: 1fr;
   }
 
   .insight-candidate {
+    grid-template-columns: 1fr;
+  }
+
+  .trend-coverage__grid {
     grid-template-columns: 1fr;
   }
 }

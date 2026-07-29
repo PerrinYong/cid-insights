@@ -135,8 +135,15 @@ python -m cid_insights publish-run --run-directory data/runs/2026-07-29
 ```powershell
 python -m cid_insights prepare-backfill `
   --run-id backfill-2026-07-29-01 `
-  --limit 5
+  --limit 5 `
+  --collected-from 2026-01-31 `
+  --collected-through 2026-04-30 `
+  --selection-strategy stable_sample
 ```
+
+时间边界使用上游收录日期而非项目发布日期。`stable_sample` 以稳定项目身份排序并优先
+覆盖不同开发者，降低“最近项目”或单一开发者集中进入样本的选择偏差；它不等同于
+随机抽样，也不能单独证明样本具有全量代表性。
 
 当质量门禁要求人工复核或拒绝可返修的任务时，维护者修改并确认任务产物后，用
 `resume-review` 记录复核原因并返回确定性校验；不能直接绕过门禁。
@@ -175,7 +182,7 @@ py -3.12 -m cid_insights build-analytical `
 3 条因没有可用主链接而作为
 明确质量错误保留。相同 revision 再运行时产生 0 个变化和 0 个 Agent 任务。
 
-仓库包含 57 个真实、固定证据版本的项目分析资产，包括 OpenTypeless、Waggle、
+仓库包含 62 个真实、固定证据版本的项目分析资产，包括 OpenTypeless、Waggle、
 PilotDeck、CrewBee、intro3d、氛寸、薪跳、独立星选、Chrome Renamer、OptPulse、
 摸鱼解压玩具、str-emoji-hash、Vibe Roaster、AISeedance25、FluxDown 和 Scribix。
 第四批又加入 Site Guard、OpenFiles、算了么、FileTags 与 CelebrateYou。
@@ -197,18 +204,23 @@ CodeScope；五个项目的 taxonomy 建议均经过人工治理复核，未将�
 第九批加入 EloLin Domains、PlotCraft、Pulse、Onrix AI 与 FocusLens；其中
 PlotCraft 明确保留许可证呈现冲突，Onrix AI 不根据平台模型名称推断底层供应关系，
 Pulse 的金融内容只描述行情观察机制，不提供投资判断。
+第十批首次按对照时间窗口和稳定样本策略回填，加入回声笔AI、Stock Scope、
+Movart.ai、banana-PPT 与 seedance2，覆盖五位不同开发者；涉及学术诚信、金融信息、
+不可访问部署、基础开源项目归因和模型供应关系的边界均经过人工复核。
 它们已经通过 Schema、项目身份、证据引用、来源访问、受控 taxonomy 和质量阈值
 检查；这些资产用于验证日常与有界回填闭环，不代表全量历史项目已经完成 Agent
 分析。
 
 当前前端读取真实、版本化的上游项目索引与确定性指标；只有通过审核的分析才显示
 项目级洞察。分析覆盖率目前仍很低，页面会明确呈现“待分析”状态，不把上游简介
-包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前 57 个审核分析
-使用户 × 任务图谱有 3 个单元格达到 n≥5，另外 57 个低样本单元格继续抑制。
+包装成完整研究结论。语义矩阵、关联和趋势候选遵守样本门槛；当前 62 个审核分析
+使用户 × 任务图谱有 6 个单元格达到 n≥5，其余低样本单元格继续抑制。趋势比较还
+要求两期各自至少 10 个已分析项目且分析覆盖率达到 10%：近期窗口为 57/489
+（11.7%），对照窗口仅为 5/235（2.1%），因此当前仍发布 0 条聚合趋势结论。
 
-报告页已发布首份“近期完成审核的项目观察”：它从 57 个 approved 分析中确定性选择
+报告页已发布首份“近期完成审核的项目观察”：它从 62 个 approved 分析中确定性选择
 最近 12 个，汇总 49 条声明、100% 声明证据覆盖率、主领域和 AI 角色构成，并提供
-项目详情下钻。方法页同时展示正式分析数、记录中位耗时、来源数、189 条证据记录、
+项目详情下钻。方法页同时展示正式分析数、记录中位耗时、来源数、204 条证据记录、
 模型与 Prompt 分布、人工复核率、复核修正率，以及逐运行 token / 费用遥测覆盖率。
 当前宿主没有提供逐项目
 token 与费用，因此覆盖率诚实显示为 0%，不通过模型定价猜测。该报告只描述当前审核

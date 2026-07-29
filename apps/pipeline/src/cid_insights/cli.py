@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import date
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -129,7 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     backfill = subparsers.add_parser(
         "prepare-backfill",
-        help="Create a bounded recent-first queue for projects without analysis assets",
+        help="Create a bounded queue for projects without analysis assets",
     )
     backfill.add_argument("--run-id", required=True)
     backfill.add_argument("--root", type=Path, default=Path("data/runs"))
@@ -145,6 +146,25 @@ def build_parser() -> argparse.ArgumentParser:
     )
     backfill.add_argument("--taxonomy-version", default="2026.1")
     backfill.add_argument("--limit", type=int, default=5)
+    backfill.add_argument(
+        "--collected-from",
+        type=date.fromisoformat,
+        help="Only select projects collected on or after this YYYY-MM-DD date",
+    )
+    backfill.add_argument(
+        "--collected-through",
+        type=date.fromisoformat,
+        help="Only select projects collected on or before this YYYY-MM-DD date",
+    )
+    backfill.add_argument(
+        "--selection-strategy",
+        choices=("recent_first", "stable_sample"),
+        default="recent_first",
+        help=(
+            "recent_first prioritizes newest records; stable_sample uses project identity "
+            "order and prefers one project per developer"
+        ),
+    )
 
     validate = subparsers.add_parser(
         "validate-bundle",
@@ -363,6 +383,9 @@ def main() -> None:
                 analysis_root=args.analysis_root,
                 taxonomy_version=args.taxonomy_version,
                 limit=args.limit,
+                collected_from=args.collected_from,
+                collected_through=args.collected_through,
+                selection_strategy=args.selection_strategy,
             )
         except (
             ValidationError,

@@ -27,6 +27,12 @@
           "minimum": 1,
           "title": "Minimum Projects Per Period",
           "type": "integer"
+        },
+        "minimum_analysis_coverage_per_period": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Minimum Analysis Coverage Per Period",
+          "type": "number"
         }
       },
       "required": [
@@ -34,7 +40,8 @@
         "minimum_periods_for_line_chart",
         "recent_window_days",
         "comparison_window_days",
-        "minimum_projects_per_period"
+        "minimum_projects_per_period",
+        "minimum_analysis_coverage_per_period"
       ],
       "title": "AnalyticsGuardrails",
       "type": "object"
@@ -445,6 +452,70 @@
       ],
       "title": "SimilarProject",
       "type": "object"
+    },
+    "TrendWindowCoverage": {
+      "additionalProperties": false,
+      "properties": {
+        "window": {
+          "enum": [
+            "recent",
+            "comparison"
+          ],
+          "title": "Window",
+          "type": "string"
+        },
+        "start": {
+          "format": "date",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "format": "date",
+          "title": "End",
+          "type": "string"
+        },
+        "total_project_count": {
+          "minimum": 0,
+          "title": "Total Project Count",
+          "type": "integer"
+        },
+        "analyzed_project_count": {
+          "minimum": 0,
+          "title": "Analyzed Project Count",
+          "type": "integer"
+        },
+        "analysis_coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Analysis Coverage",
+          "type": "number"
+        },
+        "minimum_project_count_met": {
+          "title": "Minimum Project Count Met",
+          "type": "boolean"
+        },
+        "minimum_analysis_coverage_met": {
+          "title": "Minimum Analysis Coverage Met",
+          "type": "boolean"
+        },
+        "eligible_for_comparison": {
+          "title": "Eligible For Comparison",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "window",
+        "start",
+        "end",
+        "total_project_count",
+        "analyzed_project_count",
+        "analysis_coverage",
+        "minimum_project_count_met",
+        "minimum_analysis_coverage_met",
+        "eligible_for_comparison"
+      ],
+      "title": "TrendWindowCoverage",
+      "type": "object"
     }
   },
   "additionalProperties": false,
@@ -460,6 +531,13 @@
     },
     "guardrails": {
       "$ref": "#/$defs/AnalyticsGuardrails"
+    },
+    "trend_windows": {
+      "items": {
+        "$ref": "#/$defs/TrendWindowCoverage"
+      },
+      "title": "Trend Windows",
+      "type": "array"
     },
     "matrices": {
       "items": {
@@ -493,6 +571,7 @@
   "required": [
     "meta",
     "guardrails",
+    "trend_windows",
     "matrices",
     "association_rules",
     "similar_projects",

@@ -330,6 +330,18 @@ export interface InsightCandidate {
   limitations: string[]
 }
 
+export interface TrendWindowCoverage {
+  window: 'recent' | 'comparison'
+  start: string
+  end: string
+  total_project_count: number
+  analyzed_project_count: number
+  analysis_coverage: number
+  minimum_project_count_met: boolean
+  minimum_analysis_coverage_met: boolean
+  eligible_for_comparison: boolean
+}
+
 export interface AnalyticsPayload {
   schema_version: '1.0'
   meta: ServingMeta
@@ -339,7 +351,9 @@ export interface AnalyticsPayload {
     recent_window_days: number
     comparison_window_days: number
     minimum_projects_per_period: number
+    minimum_analysis_coverage_per_period: number
   }
+  trend_windows: TrendWindowCoverage[]
   matrices: CrossTabulation[]
   association_rules: Array<{
     antecedent_dimension: string

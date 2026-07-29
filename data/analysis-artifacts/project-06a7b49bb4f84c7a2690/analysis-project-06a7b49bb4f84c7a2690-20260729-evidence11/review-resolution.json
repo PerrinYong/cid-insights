@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-10-project-06a7b49bb4f84c7a2690-historical_backfill",
+  "run_id": "backfill-2026-07-29-10",
+  "project_id": "project-06a7b49bb4f84c7a2690",
+  "resolution": "requeue_after_review",
+  "reviewer_note": "人工复核确认：已严格区分托管实例与 banana-slides 基础项目，未把基础能力和许可证直接归因给实例；批准。",
+  "initial_disposition": "review_required",
+  "initial_reasons": [
+    "Agent marked the analysis as requiring human review."
+  ],
+  "initial_bundle_sha256": "41b5c5155fb90f5da78b79f2b75b183b366068f5c231f19a595fe2f93bfef352",
+  "resolved_bundle_sha256": "38968c571b126a1820b8010283bfbd5f34c71bf15f54eb2c473b1041e3ccc64c",
+  "content_changed": true,
+  "resolved_at": "2026-07-29T01:35:30.564996Z"
+}

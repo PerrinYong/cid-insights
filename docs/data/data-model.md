@@ -283,7 +283,7 @@ Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapsh
 
 多标签统计中，标签数量之和可能大于项目数量，必须显式说明。
 
-当前实现将 Canonical、Enriched 和 Metrics 对象按 `data_version` 写入 15 张
+当前实现将 Canonical、Enriched 和 Metrics 对象按 `data_version` 写入 16 张
 Parquet 关系表和同结构 DuckDB catalog。关系、行数、文件校验和与跨层对账由
 Analytical Snapshot 1.0 manifest 约束；详见
 [DuckDB / Parquet 分析快照](analytical-snapshot.md)。该快照可重建，不替代原始

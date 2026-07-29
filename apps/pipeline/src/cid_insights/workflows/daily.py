@@ -5,6 +5,7 @@ import tempfile
 from datetime import date, datetime, timezone
 from enum import Enum
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 
@@ -103,12 +104,20 @@ class DailyRunState(ContractModel):
 
 
 class BackfillRunSummary(ContractModel):
-    schema_version: str = "1.0"
+    schema_version: str = "1.1"
     run_id: str
     source_snapshot_id: str
     source_revision: str
+    collected_from: date | None = None
+    collected_through: date | None = None
+    selection_strategy: Literal["recent_first", "stable_sample"]
+    requested_limit: int = Field(ge=1)
+    candidate_project_count: int = Field(ge=0)
     selected_project_count: int = Field(ge=0)
+    selected_developer_count: int = Field(ge=0)
     remaining_unanalyzed_count: int = Field(ge=0)
+    total_unanalyzed_count: int = Field(ge=0)
+    skipped_outside_window_count: int = Field(ge=0)
     skipped_queued_count: int = Field(ge=0)
     analysis_job_count: int = Field(ge=0)
     parsed_snapshot_path: str
@@ -248,13 +257,34 @@ def prepare_backfill_run(
     analysis_root: Path,
     taxonomy_version: str,
     limit: int,
+    collected_from: date | None = None,
+    collected_through: date | None = None,
+    selection_strategy: Literal["recent_first", "stable_sample"] = "recent_first",
 ) -> Path:
-    """Create a bounded, recent-first queue for projects without an analysis asset."""
+    """Create a bounded queue for unanalyzed projects, optionally within a date window."""
     if limit < 1:
         raise ValueError("backfill limit must be at least 1")
+    if selection_strategy not in {"recent_first", "stable_sample"}:
+        raise ValueError(f"unsupported backfill selection strategy: {selection_strategy}")
+    if (
+        collected_from is not None
+        and collected_through is not None
+        and collected_from > collected_through
+    ):
+        raise ValueError("collected_from must not be later than collected_through")
     run_directory = create_daily_run_workspace(runs_root, run_id)
     summary_path = run_directory / "backfill-summary.json"
     if summary_path.is_file():
+        existing_summary = BackfillRunSummary.model_validate_json(
+            summary_path.read_text(encoding="utf-8")
+        )
+        if (
+            existing_summary.collected_from != collected_from
+            or existing_summary.collected_through != collected_through
+            or existing_summary.selection_strategy != selection_strategy
+            or existing_summary.requested_limit != limit
+        ):
+            raise ValueError("backfill run already exists with a different selection request")
         return summary_path
 
     baseline = _load_baseline(baseline_path)
@@ -274,17 +304,45 @@ def prepare_backfill_run(
         for project_id, project_records in records_by_project.items()
         if project_id not in analyzed_project_ids
     ]
-    eligible_records = [
-        record for record in representatives if record.project_id not in queued_project_ids
+    window_records = [
+        record
+        for record in representatives
+        if (collected_from is None or record.collected_on is not None)
+        and (collected_from is None or record.collected_on >= collected_from)
+        and (collected_through is None or record.collected_on is not None)
+        and (collected_through is None or record.collected_on <= collected_through)
     ]
-    eligible_records.sort(
-        key=lambda record: (
-            record.collected_on or date.min,
-            record.project_id,
-        ),
-        reverse=True,
-    )
-    selected_records = eligible_records[:limit]
+    eligible_records = [
+        record for record in window_records if record.project_id not in queued_project_ids
+    ]
+    if selection_strategy == "recent_first":
+        eligible_records.sort(
+            key=lambda record: (
+                record.collected_on or date.min,
+                record.project_id,
+            ),
+            reverse=True,
+        )
+        selected_records = eligible_records[:limit]
+    else:
+        stable_records = sorted(eligible_records, key=lambda record: record.project_id)
+        selected_records = []
+        selected_project_ids: set[str] = set()
+        selected_developer_ids: set[str] = set()
+        for record in stable_records:
+            developer_key = record.developer_id or f"unknown:{record.project_id}"
+            if developer_key in selected_developer_ids:
+                continue
+            selected_records.append(record)
+            selected_project_ids.add(record.project_id)
+            selected_developer_ids.add(developer_key)
+            if len(selected_records) == limit:
+                break
+        if len(selected_records) < limit:
+            selected_records.extend(
+                record for record in stable_records if record.project_id not in selected_project_ids
+            )
+            selected_records = selected_records[:limit]
     jobs = [
         create_analysis_job_for_record(
             run_id=run_id,
@@ -306,9 +364,19 @@ def prepare_backfill_run(
         run_id=run_id,
         source_snapshot_id=baseline.source_snapshot_id,
         source_revision=baseline.source_revision,
+        collected_from=collected_from,
+        collected_through=collected_through,
+        selection_strategy=selection_strategy,
+        requested_limit=limit,
+        candidate_project_count=len(window_records),
         selected_project_count=len(selected_records),
-        remaining_unanalyzed_count=max(0, len(representatives) - len(selected_records)),
-        skipped_queued_count=len(representatives) - len(eligible_records),
+        selected_developer_count=len(
+            {record.developer_id or record.project_id for record in selected_records}
+        ),
+        remaining_unanalyzed_count=max(0, len(window_records) - len(selected_records)),
+        total_unanalyzed_count=len(representatives),
+        skipped_outside_window_count=len(representatives) - len(window_records),
+        skipped_queued_count=len(window_records) - len(eligible_records),
         analysis_job_count=len(jobs),
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),
     )
