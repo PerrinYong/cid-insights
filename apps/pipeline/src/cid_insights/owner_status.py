@@ -62,6 +62,10 @@ def render_owner_status(public_data_root: Path) -> str:
     checked_links, link_total = _fraction(link_check_coverage)
     reachable_link_share = _metric(data_health.metrics, "reachable_link_share")
     reachable_links, checked_link_denominator = _fraction(reachable_link_share)
+    provisional_unreachable_links = _metric(
+        data_health.metrics,
+        "provisional_unreachable_links",
+    )
     generated_at = overview.meta.generated_at.isoformat(timespec="seconds").replace("+00:00", "Z")
 
     lines = [
@@ -94,7 +98,8 @@ def render_owner_status(public_data_root: Path) -> str:
         (
             f"| 链接检查覆盖 | {_count(checked_links)} / {_count(link_total)}"
             f"（{_ratio(link_check_coverage.value)}） | "
-            f"{_count(reachable_links)} / {_count(checked_link_denominator)} 可达 |"
+            f"{_count(reachable_links)} / {_count(checked_link_denominator)} 可达；"
+            f"{_count(provisional_unreachable_links.value)} 待复查 |"
         ),
         (
             f"| 达到门槛的变化候选 | {_count(len(analytics.insight_candidates))} | "

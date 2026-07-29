@@ -797,9 +797,9 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(dataHealthSection.getByText('已确认失效链接').locator('..')).toContainText(
     String(confirmedUnreachableLinks),
   )
-  await expect(dataHealthSection.getByText('待复查异常链接').locator('..')).toContainText(
-    String(provisionalUnreachableLinksMetric.value),
-  )
+  await expect(
+    dataHealthSection.getByText('待复查异常链接', { exact: true }).locator('..'),
+  ).toContainText(String(provisionalUnreachableLinksMetric.value))
   expect(
     reachableLinkShareMetric.numerator! +
       confirmedUnreachableLinksMetric.value +

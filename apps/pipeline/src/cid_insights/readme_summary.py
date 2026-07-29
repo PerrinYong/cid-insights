@@ -156,6 +156,10 @@ def render_readme_summary(public_data_root: Path) -> str:
     reviewed_count, reviewed_denominator = _metric_fraction(human_review_rate)
     link_check_coverage = _health_metric(data_health, "link_check_coverage")
     reachable_link_share = _health_metric(data_health, "reachable_link_share")
+    provisional_unreachable_links = _health_metric(
+        data_health,
+        "provisional_unreachable_links",
+    )
     checked_links, link_total = _metric_fraction(link_check_coverage)
     reachable_links, checked_link_denominator = _metric_fraction(reachable_link_share)
 
@@ -208,7 +212,8 @@ def render_readme_summary(public_data_root: Path) -> str:
             f"{_format_count(link_total)}（{_format_ratio(link_check_coverage.value)}） | "
             f"已检查链接中 {_format_count(reachable_links)} / "
             f"{_format_count(checked_link_denominator)} 可达"
-            f"（{_format_ratio(reachable_link_share.value)}） |"
+            f"（{_format_ratio(reachable_link_share.value)}）；"
+            f"{_format_count(provisional_unreachable_links.value)} 待复查 |"
         ),
         (
             f"| 达到门槛的变化候选 | {_format_count(len(analytics.insight_candidates))} | "

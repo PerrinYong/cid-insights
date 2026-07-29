@@ -1,7 +1,11 @@
 from pathlib import Path
 
 import pytest
-from cid_insights.contracts.serving import CurrentServingVersion, OverviewPayload
+from cid_insights.contracts.serving import (
+    CurrentServingVersion,
+    DataHealthPayload,
+    OverviewPayload,
+)
 from cid_insights.readme_summary import (
     SUMMARY_END_MARKER,
     SUMMARY_START_MARKER,
@@ -21,6 +25,15 @@ def _current_overview() -> OverviewPayload:
     )
 
 
+def _current_data_health() -> DataHealthPayload:
+    pointer = CurrentServingVersion.model_validate_json(
+        (PUBLIC_DATA_ROOT / "current.json").read_text(encoding="utf-8")
+    )
+    return DataHealthPayload.model_validate_json(
+        (PUBLIC_DATA_ROOT / pointer.data_version / "data-health.json").read_text(encoding="utf-8")
+    )
+
+
 def test_readme_summary_is_derived_from_the_verified_publication() -> None:
     summary = render_readme_summary(PUBLIC_DATA_ROOT)
     overview = _current_overview()
@@ -33,6 +46,11 @@ def test_readme_summary_is_derived_from_the_verified_publication() -> None:
     analysis_coverage = next(
         metric for metric in overview.metrics if metric.metric_id == "analysis_coverage"
     )
+    provisional_unreachable_links = next(
+        metric
+        for metric in _current_data_health().metrics
+        if metric.metric_id == "provisional_unreachable_links"
+    )
 
     assert summary.startswith(SUMMARY_START_MARKER)
     assert summary.endswith(SUMMARY_END_MARKER)
@@ -44,6 +62,7 @@ def test_readme_summary_is_derived_from_the_verified_publication() -> None:
         f"{analysis_coverage.denominator:,}（{analysis_coverage.value:.1%}） |"
     ) in summary
     assert f"`{overview.meta.data_version}`" in summary
+    assert f"{provisional_unreachable_links.value:,.0f} 待复查" in summary
     assert "所有数字均可由公开数据复算，不是由 ChatGPT 估算" in summary
 
 
