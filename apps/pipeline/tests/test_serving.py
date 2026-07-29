@@ -6,6 +6,11 @@ import cid_insights.serving as serving_module
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.analysis import AgentRun
 from cid_insights.contracts.identity import IdentityReviewReport, IdentityReviewSummary
+from cid_insights.contracts.link_health import (
+    LinkHealthSnapshot,
+    LinkHealthSummary,
+    ProjectLinkHealth,
+)
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.research import (
     RESEARCH_ATTEMPT_LEDGER_FILENAME,
@@ -348,6 +353,51 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         research_attempts.model_dump_json(indent=2) + "\n",
         encoding="utf-8",
     )
+    link_health_snapshot = LinkHealthSnapshot(
+        snapshot_id="link-health-aaaaaaaaaaaaaaaaaaaa",
+        source_snapshot_id=parsed_snapshot.source_snapshot_id,
+        source_revision=parsed_snapshot.source_revision,
+        policy_version="test",
+        project_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
+        generated_at="2026-07-29T00:30:00Z",
+        records=[
+            ProjectLinkHealth(
+                project_id="project-deadbeef",
+                url="https://example.com/",
+                status="healthy",
+                checked_at="2026-07-29T00:30:00Z",
+                status_code=200,
+                response_time_ms=10,
+                consecutive_failures=0,
+            ),
+            ProjectLinkHealth(
+                project_id="project-cafebabe",
+                url="https://other.example.com/",
+                status="unreachable",
+                checked_at="2026-07-29T00:30:00Z",
+                response_time_ms=20,
+                error_kind="timeout",
+                consecutive_failures=1,
+            ),
+        ],
+        summary=LinkHealthSummary(
+            total_project_count=2,
+            checked_project_count=2,
+            checked_this_run_count=2,
+            reachable_project_count=1,
+            failing_project_count=1,
+            confirmed_unreachable_count=0,
+            provisional_unreachable_count=1,
+            unsafe_url_count=0,
+            check_coverage=1,
+            reachable_share=0.5,
+        ),
+    )
+    link_health_snapshot_path = tmp_path / "link-health.json"
+    link_health_snapshot_path.write_text(
+        link_health_snapshot.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
     serving_root = tmp_path / "serving"
 
     manifest_path = build_serving_bundle(
@@ -356,6 +406,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         serving_root=serving_root,
         taxonomy_version="2026.1",
         quality_policy=quality_policy,
+        link_health_snapshot_path=link_health_snapshot_path,
     )
     manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
     overview = OverviewPayload.model_validate_json(
@@ -406,7 +457,10 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert reports.reports[0].projects[0].project_id == "project-deadbeef"
     assert analysis_health.meta.analyzed_sample_size == 1
     assert "research_attempts" not in project_detail["project"]
-    assert data_health.link_health_snapshot_id is None
+    assert data_health.link_health_snapshot_id == link_health_snapshot.snapshot_id
+    data_health_metrics = {metric.metric_id: metric for metric in data_health.metrics}
+    assert data_health_metrics["provisional_unreachable_links"].value == 1
+    assert data_health_metrics["provisional_unreachable_links"].denominator == 2
     assert version_history.current_data_version == manifest.data_version
     assert len(version_history.versions) == 1
     assert version_history.versions[0].project_count == 2
@@ -500,6 +554,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         serving_root=serving_root,
         taxonomy_version="2026.1",
         quality_policy=quality_policy,
+        link_health_snapshot_path=link_health_snapshot_path,
     )
 
     assert repeated_manifest_path == manifest_path

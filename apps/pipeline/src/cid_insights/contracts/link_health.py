@@ -86,9 +86,24 @@ class LinkHealthSummary(ContractModel):
     reachable_project_count: int = Field(ge=0)
     failing_project_count: int = Field(ge=0)
     confirmed_unreachable_count: int = Field(ge=0)
+    provisional_unreachable_count: int = Field(default=0, ge=0)
     unsafe_url_count: int = Field(ge=0)
     check_coverage: float = Field(ge=0, le=1)
     reachable_share: float | None = Field(default=None, ge=0, le=1)
+
+    @model_validator(mode="after")
+    def unreachable_counts_are_reconcilable(self) -> LinkHealthSummary:
+        if self.confirmed_unreachable_count > self.failing_project_count:
+            raise ValueError("confirmed unreachable count cannot exceed failing count")
+        expected_provisional_count = self.failing_project_count - self.confirmed_unreachable_count
+        if "provisional_unreachable_count" not in self.model_fields_set:
+            # Link health 1.0 snapshots predate the explicit provisional count.
+            self.provisional_unreachable_count = expected_provisional_count
+        elif self.provisional_unreachable_count != expected_provisional_count:
+            raise ValueError(
+                "provisional unreachable count must reconcile failing and confirmed counts"
+            )
+        return self
 
 
 class LinkHealthSnapshot(ContractModel):

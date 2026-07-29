@@ -650,18 +650,29 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     dataHealth.metrics,
     'source_identity_conflicts',
   )
-  const linkCheckCoverage = requireMetric(
+  const linkCheckCoverageMetric = requireMetric(
     dataHealth.metrics,
     'link_check_coverage',
-  ).value
-  const reachableLinkShare = requireMetric(
+  )
+  const reachableLinkShareMetric = requireMetric(
     dataHealth.metrics,
     'reachable_link_share',
-  ).value
-  const confirmedUnreachableLinks = requireMetric(
+  )
+  const confirmedUnreachableLinksMetric = requireMetric(
     dataHealth.metrics,
     'confirmed_unreachable_links',
-  ).value
+  )
+  const provisionalUnreachableLinksMetric = requireMetric(
+    dataHealth.metrics,
+    'provisional_unreachable_links',
+  )
+  const unsafeLinkTargetsMetric = requireMetric(
+    dataHealth.metrics,
+    'unsafe_link_targets',
+  )
+  const linkCheckCoverage = linkCheckCoverageMetric.value
+  const reachableLinkShare = reachableLinkShareMetric.value
+  const confirmedUnreachableLinks = confirmedUnreachableLinksMetric.value
   const baselineVersion = versionHistory.versions[0]
   const targetVersion = versionHistory.versions.find(
     (version) => version.data_version === versionHistory.current_data_version,
@@ -786,6 +797,15 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(dataHealthSection.getByText('已确认失效链接').locator('..')).toContainText(
     String(confirmedUnreachableLinks),
   )
+  await expect(dataHealthSection.getByText('待复查异常链接').locator('..')).toContainText(
+    String(provisionalUnreachableLinksMetric.value),
+  )
+  expect(
+    reachableLinkShareMetric.numerator! +
+      confirmedUnreachableLinksMetric.value +
+      provisionalUnreachableLinksMetric.value +
+      unsafeLinkTargetsMetric.value,
+  ).toBe(linkCheckCoverageMetric.numerator)
   await expect(
     page.getByRole('heading', { name: '数据资产如何逐版成熟' }),
   ).toBeVisible()

@@ -424,6 +424,10 @@ def build_link_health_snapshot(
         reachable_project_count=reachable_count,
         failing_project_count=failing_count,
         confirmed_unreachable_count=sum(record.confirmed_unreachable for record in records),
+        provisional_unreachable_count=sum(
+            record.status == "unreachable" and not record.confirmed_unreachable
+            for record in records
+        ),
         unsafe_url_count=unsafe_count,
         check_coverage=(
             len(records) / len(current_source_records) if current_source_records else 1

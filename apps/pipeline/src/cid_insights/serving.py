@@ -832,6 +832,7 @@ def _data_health(
         reachable_count = 0
         reachable_denominator = 0
         confirmed_unreachable_count = 0
+        provisional_unreachable_count = 0
         unsafe_count = 0
         recent_events: list[LinkHealthEventSummary] = []
     else:
@@ -841,6 +842,7 @@ def _data_health(
         reachable_count = summary.reachable_project_count
         reachable_denominator = summary.reachable_project_count + summary.failing_project_count
         confirmed_unreachable_count = summary.confirmed_unreachable_count
+        provisional_unreachable_count = summary.provisional_unreachable_count
         unsafe_count = summary.unsafe_url_count
         recent_events = [
             LinkHealthEventSummary(
@@ -949,6 +951,14 @@ def _data_health(
                 denominator=checked_count,
             ),
             AnalysisHealthMetric(
+                metric_id="provisional_unreachable_links",
+                label="待复查异常链接",
+                value=provisional_unreachable_count,
+                unit="count",
+                numerator=provisional_unreachable_count,
+                denominator=checked_count,
+            ),
+            AnalysisHealthMetric(
                 metric_id="unsafe_link_targets",
                 label="安全跳过链接",
                 value=unsafe_count,
@@ -961,7 +971,7 @@ def _data_health(
         limitations=[
             "链接健康采用有界轮询，不等同于一次运行内检查全部项目。",
             "3xx、401、403、405 与 429 视为站点存在但限制自动访问，不计为失效。",
-            "只有连续失败达到策略阈值才生成失效变化；单次超时或 5xx 不触发项目重分析。",
+            "待复查异常链接尚未达到连续失败门槛；只有确认失效才生成变化并触发项目重分析。",
             "本地、私有和保留网络目标会在发起 HTTP 请求前被安全跳过。",
             "项目别名只依据版本化人工决策合并；共享仓库不会自动视为同一产品。",
             "来源身份冲突表示同一主 URL 的项目名或开发者不一致，保留为质量问题而不静默覆盖。",

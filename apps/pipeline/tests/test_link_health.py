@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 import cid_insights.link_health as link_health
+import pytest
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
 from cid_insights.link_health import (
@@ -89,6 +90,7 @@ def test_link_failure_requires_two_runs_and_recovery_creates_an_event() -> None:
 
     assert first.summary.checked_this_run_count == 1
     assert first.summary.check_coverage == 0.5
+    assert first.summary.provisional_unreachable_count == 1
     assert first.records[0].consecutive_failures == 1
     assert not first.records[0].confirmed_unreachable
     assert first.events == []
@@ -102,6 +104,7 @@ def test_link_failure_requires_two_runs_and_recovery_creates_an_event() -> None:
     )
 
     assert second.records[0].confirmed_unreachable
+    assert second.summary.provisional_unreachable_count == 0
     assert [event.kind for event in second.events] == ["confirmed_unreachable"]
     changes = link_health_project_changes(
         snapshot=second,
@@ -127,6 +130,7 @@ def test_link_failure_requires_two_runs_and_recovery_creates_an_event() -> None:
     )
 
     assert recovered.records[0].consecutive_failures == 0
+    assert recovered.summary.provisional_unreachable_count == 0
     assert [event.kind for event in recovered.events] == ["recovered"]
     assert [
         change.kind.value
@@ -151,6 +155,7 @@ def test_unexpected_probe_failure_is_isolated_to_one_project() -> None:
 
     assert snapshot.summary.checked_this_run_count == 2
     assert snapshot.summary.failing_project_count == 2
+    assert snapshot.summary.provisional_unreachable_count == 2
     assert {record.error_kind for record in snapshot.records} == {"probe_failure"}
 
 
@@ -183,7 +188,42 @@ def test_new_confirmations_are_bounded_per_run() -> None:
     )
 
     assert sum(record.confirmed_unreachable for record in second.records) == 1
+    assert second.summary.provisional_unreachable_count == 1
     assert [event.kind for event in second.events] == ["confirmed_unreachable"]
+
+
+def test_legacy_summary_derives_the_provisional_failure_count() -> None:
+    summary = link_health.LinkHealthSummary.model_validate(
+        {
+            "total_project_count": 4,
+            "checked_project_count": 4,
+            "checked_this_run_count": 0,
+            "reachable_project_count": 1,
+            "failing_project_count": 3,
+            "confirmed_unreachable_count": 1,
+            "unsafe_url_count": 0,
+            "check_coverage": 1,
+            "reachable_share": 0.25,
+        }
+    )
+
+    assert summary.provisional_unreachable_count == 2
+
+
+def test_summary_rejects_unreconciled_failure_counts() -> None:
+    with pytest.raises(ValueError, match="must reconcile"):
+        link_health.LinkHealthSummary(
+            total_project_count=4,
+            checked_project_count=4,
+            checked_this_run_count=0,
+            reachable_project_count=1,
+            failing_project_count=3,
+            confirmed_unreachable_count=1,
+            provisional_unreachable_count=1,
+            unsafe_url_count=0,
+            check_coverage=1,
+            reachable_share=0.25,
+        )
 
 
 def test_probe_rejects_private_network_targets_without_requesting_them() -> None:
