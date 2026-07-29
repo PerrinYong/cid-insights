@@ -180,6 +180,7 @@ def _publish_validated_outputs(
     link_health_baseline_path: Path | None,
     identity_review_baseline_path: Path | None,
     analytical_root: Path | None,
+    require_quality_baselines: bool = False,
 ) -> PublishedOutputs:
     run_link_health_path = run_directory / "quality" / "link-health" / "snapshot.json"
     identity_review_path = run_directory / "quality" / "identity" / "review.json"
@@ -193,6 +194,16 @@ def _publish_validated_outputs(
         run_review_path=identity_review_path,
         baseline_path=identity_review_baseline_path,
     )
+    if require_quality_baselines and effective_link_health_path is None:
+        raise ValueError(
+            "maintenance publication requires a link health snapshot that matches "
+            "the current source baseline"
+        )
+    if require_quality_baselines and effective_identity_review_path is None:
+        raise ValueError(
+            "maintenance publication requires an identity review that matches "
+            "the current source baseline"
+        )
     quality_policy = load_quality_policy(quality_policy_path)
     promoted_analysis_count = _promote_validated_analyses(
         validated_root=run_directory / "validated",
@@ -301,6 +312,7 @@ def publish_approved_maintenance_analyses(
         link_health_baseline_path=link_health_baseline_path,
         identity_review_baseline_path=identity_review_baseline_path,
         analytical_root=analytical_root,
+        require_quality_baselines=True,
     )
     is_partial_publication = bool(pending_count)
     summary_path = run_directory / (

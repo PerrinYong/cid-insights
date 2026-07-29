@@ -27,6 +27,60 @@ def _write_json(path: Path, value: dict) -> None:
     )
 
 
+def _write_quality_baselines(
+    *,
+    root: Path,
+    parsed_snapshot: ParsedSourceSnapshot,
+) -> tuple[Path, Path]:
+    project_count = len({record.project_id for record in parsed_snapshot.records})
+    link_health_path = root / "link-health.json"
+    _write_json(
+        link_health_path,
+        LinkHealthSnapshot(
+            snapshot_id="link-health-aaaaaaaaaaaaaaaaaaaa",
+            source_snapshot_id=parsed_snapshot.source_snapshot_id,
+            source_revision=parsed_snapshot.source_revision,
+            policy_version="test",
+            project_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
+            generated_at="2026-07-29T01:00:00Z",
+            records=[],
+            events=[],
+            summary=LinkHealthSummary(
+                total_project_count=project_count,
+                checked_project_count=0,
+                checked_this_run_count=0,
+                reachable_project_count=0,
+                failing_project_count=0,
+                confirmed_unreachable_count=0,
+                unsafe_url_count=0,
+                check_coverage=0,
+            ),
+        ).model_dump(mode="json"),
+    )
+    identity_review_path = root / "identity-review.json"
+    _write_json(
+        identity_review_path,
+        IdentityReviewReport(
+            source_snapshot_id=parsed_snapshot.source_snapshot_id,
+            source_revision=parsed_snapshot.source_revision,
+            policy_version="test",
+            generated_at="2026-07-29T01:00:00Z",
+            summary=IdentityReviewSummary(
+                source_record_count=len(parsed_snapshot.records),
+                raw_project_count=project_count,
+                resolved_project_count=project_count,
+                candidate_count=0,
+                unresolved_candidate_count=0,
+                active_merge_decision_count=0,
+                active_keep_separate_decision_count=0,
+                source_identity_conflict_count=0,
+                resolved_identity_fingerprint=project_identity_fingerprint(parsed_snapshot),
+            ),
+        ).model_dump(mode="json"),
+    )
+    return link_health_path, identity_review_path
+
+
 def test_analysis_promotion_count_is_stable_when_publication_retries(tmp_path: Path) -> None:
     validated_directory = (
         tmp_path / "validated" / "project-deadbeef" / "analysis-project-deadbeef-20260729"
@@ -375,6 +429,10 @@ def test_partial_maintenance_publication_preserves_pending_work_and_is_idempoten
         source_baseline_path,
         baseline_snapshot.model_dump(mode="json"),
     )
+    link_health_baseline_path, identity_review_baseline_path = _write_quality_baselines(
+        root=tmp_path / "current",
+        parsed_snapshot=baseline_snapshot,
+    )
     original_baseline = source_baseline_path.read_bytes()
 
     summary_path = publish_approved_maintenance_analyses(
@@ -384,6 +442,8 @@ def test_partial_maintenance_publication_preserves_pending_work_and_is_idempoten
         serving_root=serving_root,
         analytical_root=analytical_root,
         public_data_root=public_data_root,
+        link_health_baseline_path=link_health_baseline_path,
+        identity_review_baseline_path=identity_review_baseline_path,
         taxonomy_version="2026.1",
         quality_policy_path=Path("config/quality/defaults.json"),
     )
@@ -413,6 +473,8 @@ def test_partial_maintenance_publication_preserves_pending_work_and_is_idempoten
         serving_root=serving_root,
         analytical_root=analytical_root,
         public_data_root=public_data_root,
+        link_health_baseline_path=link_health_baseline_path,
+        identity_review_baseline_path=identity_review_baseline_path,
         taxonomy_version="2026.1",
         quality_policy_path=Path("config/quality/defaults.json"),
     )
@@ -435,6 +497,8 @@ def test_partial_maintenance_publication_preserves_pending_work_and_is_idempoten
         serving_root=serving_root,
         analytical_root=analytical_root,
         public_data_root=public_data_root,
+        link_health_baseline_path=link_health_baseline_path,
+        identity_review_baseline_path=identity_review_baseline_path,
         taxonomy_version="2026.1",
         quality_policy_path=Path("config/quality/defaults.json"),
     )
@@ -454,6 +518,96 @@ def test_partial_maintenance_publication_preserves_pending_work_and_is_idempoten
     assert completed_state.phase is DailyPhase.COMPLETED
     assert source_baseline_path.read_bytes() == original_baseline
     assert completed_overview["meta"]["source_revision"] == baseline_snapshot.source_revision
+
+
+def _prepare_maintenance_quality_guard_test(
+    *,
+    tmp_path: Path,
+) -> tuple[Path, Path, ParsedSourceSnapshot]:
+    run_directory = tmp_path / "runs" / "maintenance-quality-guard"
+    _write_json(
+        run_directory / "run-state.json",
+        DailyRunState(
+            run_id="maintenance-quality-guard",
+            phase=DailyPhase.AGGREGATING,
+        ).model_dump(mode="json"),
+    )
+    _write_json(run_directory / "backfill-summary.json", {"schema_version": "1.0"})
+    (run_directory / "jobs/completed/job-approved").mkdir(parents=True)
+    shutil.copytree(
+        ANALYSIS_BUNDLE_FIXTURE,
+        run_directory
+        / "validated"
+        / "project-deadbeef"
+        / "analysis-project-deadbeef-20260729",
+    )
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=0,
+        records=[],
+    )
+    baseline_path = tmp_path / "current/source-snapshot.json"
+    _write_json(baseline_path, parsed_snapshot.model_dump(mode="json"))
+    return run_directory, baseline_path, parsed_snapshot
+
+
+def test_maintenance_publication_rejects_missing_link_health_baseline(
+    tmp_path: Path,
+) -> None:
+    run_directory, baseline_path, _parsed_snapshot = (
+        _prepare_maintenance_quality_guard_test(tmp_path=tmp_path)
+    )
+    analysis_root = tmp_path / "analysis-artifacts"
+    public_data_root = tmp_path / "public-data"
+
+    with pytest.raises(ValueError, match="requires a link health snapshot"):
+        publish_approved_maintenance_analyses(
+            run_directory=run_directory,
+            baseline_path=baseline_path,
+            analysis_root=analysis_root,
+            serving_root=tmp_path / "serving",
+            public_data_root=public_data_root,
+            link_health_baseline_path=tmp_path / "current/missing-link-health.json",
+            identity_review_baseline_path=tmp_path / "current/missing-identity-review.json",
+            taxonomy_version="2026.1",
+            quality_policy_path=Path("config/quality/defaults.json"),
+        )
+
+    assert not analysis_root.exists()
+    assert not (public_data_root / "current.json").exists()
+
+
+def test_maintenance_publication_rejects_missing_identity_review_baseline(
+    tmp_path: Path,
+) -> None:
+    run_directory, baseline_path, parsed_snapshot = (
+        _prepare_maintenance_quality_guard_test(tmp_path=tmp_path)
+    )
+    link_health_path, identity_review_path = _write_quality_baselines(
+        root=tmp_path / "current",
+        parsed_snapshot=parsed_snapshot,
+    )
+    identity_review_path.unlink()
+    analysis_root = tmp_path / "analysis-artifacts"
+    public_data_root = tmp_path / "public-data"
+
+    with pytest.raises(ValueError, match="requires an identity review"):
+        publish_approved_maintenance_analyses(
+            run_directory=run_directory,
+            baseline_path=baseline_path,
+            analysis_root=analysis_root,
+            serving_root=tmp_path / "serving",
+            public_data_root=public_data_root,
+            link_health_baseline_path=link_health_path,
+            identity_review_baseline_path=identity_review_path,
+            taxonomy_version="2026.1",
+            quality_policy_path=Path("config/quality/defaults.json"),
+        )
+
+    assert not analysis_root.exists()
+    assert not (public_data_root / "current.json").exists()
 
 
 def test_partial_maintenance_publication_requires_every_approved_bundle(
