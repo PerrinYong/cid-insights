@@ -186,23 +186,41 @@ def _prepared_source_quality_issues(run_directory: Path) -> list[RunStatusIssue]
         summary = json.loads(summary_path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError):
         return []
+    issues: list[RunStatusIssue] = []
     new_error_count = summary.get("new_error_count")
     if (
-        isinstance(new_error_count, bool)
-        or not isinstance(new_error_count, int)
-        or new_error_count <= 0
+        not isinstance(new_error_count, bool)
+        and isinstance(new_error_count, int)
+        and new_error_count > 0
     ):
-        return []
-    return [
-        RunStatusIssue(
-            severity="warning",
-            code="new_source_parse_errors",
-            message=(
-                f"{new_error_count} source parse error(s) are new relative to the "
-                "published baseline; inspect quality/parse-issues.json"
-            ),
+        issues.append(
+            RunStatusIssue(
+                severity="warning",
+                code="new_source_parse_errors",
+                message=(
+                    f"{new_error_count} source parse error(s) are new relative to the "
+                    "published baseline; inspect quality/parse-issues.json"
+                ),
+            )
         )
-    ]
+    unmatched_identity_decision_count = summary.get("unmatched_source_identity_decision_count")
+    if (
+        not isinstance(unmatched_identity_decision_count, bool)
+        and isinstance(unmatched_identity_decision_count, int)
+        and unmatched_identity_decision_count > 0
+    ):
+        issues.append(
+            RunStatusIssue(
+                severity="error",
+                code="stale_source_identity_decisions",
+                message=(
+                    f"{unmatched_identity_decision_count} active source identity "
+                    "decision(s) no longer match a complete current conflict group; "
+                    "inspect quality/identity/review.json"
+                ),
+            )
+        )
+    return issues
 
 
 def inspect_run_directory(run_directory: Path) -> RunInspection:

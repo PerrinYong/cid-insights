@@ -34,6 +34,9 @@
    若运行仅包含 warning `new_source_parse_errors`，报告新增错误数量和
    `quality/parse-issues.json` 路径后继续处理其余有效任务；不得把该 warning 误报为
    已完成修复，也不得为未解析条目自行伪造 Analysis Job。
+   `stale_source_identity_decisions` 是阻断错误：来源记录集合已与 active 裁决不一致，
+   旧裁决不会部分生效。报告 `quality/identity/review.json` 后停止，不得继续研究或
+   自动修改身份策略。
 3. `selected_active_run_id` 只表示未完成的日常来源运行。非空时，严格按照该运行的
    `recommended_action` 恢复：
    - `research`：继续该目录中尚未完成的 pending 任务；
@@ -50,9 +53,12 @@
      --baseline data/current/source-snapshot.json
    ```
 
-5. 未完成的历史回填或人工复核运行不会阻止新的日常同步；不得把维护运行误当成日常来源
+5. `prepare-run` 返回后必须立即再次执行 `inspect-runs --active-only`。新运行出现
+   `operator_attention_required=true`、`review` 或 `repair` 时，在开始任何研究前停止；
+   这样，本次来源才暴露的身份裁决失配和其他阻断问题不会绕过首次预检。
+6. 未完成的历史回填或人工复核运行不会阻止新的日常同步；不得把维护运行误当成日常来源
    基线。
-6. 即使本次没有 Analysis Job，也必须继续执行确定性处理和发布，使来源 revision 与运行状态
+7. 即使本次没有 Analysis Job，也必须继续执行确定性处理和发布，使来源 revision 与运行状态
    正常推进。
 
 ## 3. 统一研究额度

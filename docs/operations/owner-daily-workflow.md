@@ -146,7 +146,9 @@ review required 与 rejected 数量。它不会修改任何运行。
 ```
 
 脚本先执行只读巡检、检查增量基线，再调用 `prepare-run`。业务规则仍在 Python
-CLI 中，PowerShell 只提供 Owner 入口，不复制解析和变化逻辑。
+CLI 中，PowerShell 只提供 Owner 入口，不复制解析和变化逻辑。固定本次来源后，脚本立即
+再巡检一次；新出现的 `repair`、`review` 或全局 operator issue 会在任何 Agent 研究前
+阻断。
 
 如果巡检出现 `new_source_parse_errors`，先查看
 `data/runs/{run_id}/quality/parse-issues.json`，确认新增错误是否意味着项目记录没有
@@ -160,7 +162,8 @@ ChatGPT 研究；这样可隔离单条上游异常，同时不让已知历史错
 裁决需要记录固定 revision 的上游证据、理由、执行者和时间。重新执行 Prepare 后，程序
 会确定性拆分身份，并为新增的正式项目身份生成 Insight 任务。“需更新的来源身份裁决”
 大于 0 表示来源记录集合已变化，旧裁决不再完整匹配；应重新复核，而不是让新增记录静默
-继承旧身份。
+继承旧身份。程序不会应用该裁决中的任何部分，`inspect-runs` 会返回
+`stale_source_identity_decisions` 和 `repair`，在 Owner 更新或撤销裁决前阻断研究与发布。
 
 ### Step 2：本地 ChatGPT 增量研究单个项目
 
@@ -380,6 +383,7 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 | `publish` | `Finalize` 会自动发布 |
 | `repair` | 停止自动化，按 `issues` 修复状态或文件 |
 | `new_source_parse_errors` | 检查本次新增解析错误及缺失记录；其余研究任务可以继续 |
+| `stale_source_identity_decisions` | 旧裁决与当前完整冲突组不匹配；重新复核身份策略后重建运行 |
 | `partial` 且只有 pending | 正常增量积压，不推进发布 |
 | completed | 检查发布摘要、网页与 Git 变化 |
 

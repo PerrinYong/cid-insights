@@ -409,11 +409,11 @@ def test_identity_report_exposes_source_decision_that_no_longer_matches_source()
         assignments=[
             SourceIdentityAssignment(
                 source_record_id=first_record.source_record_id,
-                project_id=PROJECT_A,
+                project_id=PROJECT_B,
             ),
             SourceIdentityAssignment(
                 source_record_id="record-" + "f" * 20,
-                project_id=PROJECT_B,
+                project_id=PROJECT_A,
             ),
         ],
         reason="Previous source group.",
@@ -422,15 +422,19 @@ def test_identity_report_exposes_source_decision_that_no_longer_matches_source()
         decided_by="test-reviewer",
     )
 
+    raw_snapshot = _snapshot(first_record, second_record)
+    policy = ProjectIdentityPolicy(
+        policy_version="test",
+        source_record_decisions=[stale_decision],
+    )
+    resolved = apply_project_identity_policy(raw_snapshot, policy)
     report = build_identity_review_report(
-        raw_snapshot=_snapshot(first_record, second_record),
-        policy=ProjectIdentityPolicy(
-            policy_version="test",
-            source_record_decisions=[stale_decision],
-        ),
+        raw_snapshot=raw_snapshot,
+        policy=policy,
         generated_at=DECIDED_AT,
     )
 
+    assert {record.project_id for record in resolved.records} == {PROJECT_A}
     assert report.summary.unresolved_source_identity_conflict_count == 1
     assert report.summary.unmatched_source_identity_decision_count == 1
     assert report.source_identity_conflicts[0].decision_id is None

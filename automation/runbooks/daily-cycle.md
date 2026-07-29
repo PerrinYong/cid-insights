@@ -107,6 +107,8 @@ npm run test:e2e
 review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并分别返回
 日常来源运行与维护运行。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数
 漂移都会显式进入问题列表；历史 backfill 与日常来源同步分开判断。
+新建日常运行后必须再次巡检，因为身份裁决失配等问题只能在固定本次来源 revision 后判定；
+Owner `Prepare` 脚本和 Scheduled task 都在任何 Agent 研究前执行这道运行后门禁。
 `inspect-coverage` 依据当前质量策略中的 Agent、最低模型版本和当前规范来源输入，计算
 合格正式分析、不合格资产、过期分析、活动队列和未排队项目。`prepare-backfill` 只从仍
 缺少合格且输入新鲜的正式 Insight、且未被活动运行排队的项目中选择；Scheduled task 每个
@@ -115,6 +117,9 @@ review required 和 rejected 数量，识别 pending 输出是否已经形成完
 应用 active 身份决策、输出质量问题与变化事件，并创建幂等 Analysis Job。身份决策
 来自 `config/identity/project-decisions.json`；`merge` 合并 canonical 身份但保留原始
 记录，`keep_separate` 关闭共享仓库等已复核误报，`reverted` 停止应用但保留历史。
+同 URL 的来源级身份裁决只有在分配的 Source Record 集合与当前完整冲突组精确匹配时
+才会生效；部分缺失、出现新增记录或 URL 不一致都会产生
+`stale_source_identity_decisions` 阻断错误，避免旧裁决只改写部分项目身份。
 它还读取 `config/quality/link-health.json` 和
 `data/current/link-health.json`，每次最多检查 100 个到期主链接；首次建立基线时
 省略 `--baseline`。
@@ -203,6 +208,8 @@ review queue，后续复核仍保留最初审计起点；只有通过确定性�
   `inspect-coverage` 决定是否创建一个有界回填；
 - `operator_attention_required=true` 时保留现场并停止，禁止手工改写
   `run-state.json` 来跳过异常；
+- `stale_source_identity_decisions` 必须由 Owner 依据当前来源重新裁决；无人值守任务
+  不研究、不发布，也不让旧裁决部分生效；
 - 同一 `job_id` 重试不得产生第二个逻辑结果；
 - 发布失败不回滚已完成研究，也不替换当前公开版本；
 - 发布失败不推进来源基线；修复后可从同一运行目录重试；

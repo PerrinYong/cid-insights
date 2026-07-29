@@ -75,6 +75,21 @@ try {
                 "--identity-decisions", "config/identity/project-decisions.json",
                 "--baseline", "data/current/source-snapshot.json"
             )
+
+            $preparedInspection = Read-RunInspection
+            $preparedRun = $preparedInspection.runs |
+                Where-Object { $_.run_id -eq $RunId } |
+                Select-Object -First 1
+            if ($null -eq $preparedRun) {
+                throw "Prepared run '$RunId' is absent from run inspection."
+            }
+            if (
+                $preparedInspection.operator_attention_required -or
+                $preparedRun.recommended_action -in @("review", "repair")
+            ) {
+                $issueCodes = @($preparedRun.issues | ForEach-Object { $_.code }) -join ", "
+                throw "Prepared run '$RunId' requires operator attention: $issueCodes"
+            }
         }
 
         "Backfill" {
