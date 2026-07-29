@@ -45,6 +45,7 @@ from cid_insights.contracts.serving import (
     ServingManifest,
     ServingMeta,
     ServingVersionSnapshot,
+    UnstructuredSourceEntry,
     UsageStatus,
     VersionHistoryPayload,
 )
@@ -57,8 +58,18 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "3.3"
+SERVING_GENERATOR_VERSION = "3.5"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
+UNSTRUCTURED_SOURCE_ISSUE_CODES = frozenset(
+    {
+        "invalid_project_entry",
+        "missing_project_url",
+        "project_missing_context",
+    }
+)
+MAX_PUBLIC_UNSTRUCTURED_SOURCE_ENTRIES = 50
+MAX_PUBLIC_SOURCE_ISSUE_MESSAGE_LENGTH = 1000
+MAX_PUBLIC_SOURCE_MARKDOWN_LENGTH = 4000
 
 
 def _json_bytes(value: dict) -> bytes:
@@ -826,6 +837,22 @@ def _data_health(
     detected_count = parsed_snapshot.detected_project_entry_count
     parsed_count = len(parsed_snapshot.records)
     parse_coverage = parsed_count / detected_count if detected_count else 1
+    unstructured_source_issues = sorted(
+        (
+            issue
+            for issue in parsed_snapshot.issues
+            if issue.code in UNSTRUCTURED_SOURCE_ISSUE_CODES
+        ),
+        key=lambda issue: (
+            issue.source_path,
+            issue.line_number,
+            issue.issue_id,
+        ),
+    )
+    if len(unstructured_source_issues) != parsed_snapshot.unparsed_project_entry_count:
+        raise ValueError(
+            "unstructured source issue count does not match the parsed snapshot summary"
+        )
     projects_by_id = {project.project_id: project.project_name for project in dataset.projects}
     if identity_review is None:
         reviewed_identity_candidate_count = 0
@@ -1009,7 +1036,30 @@ def _data_health(
             )
         ],
         recent_link_events=recent_events,
+        unstructured_source_entries=[
+            UnstructuredSourceEntry(
+                issue_id=issue.issue_id,
+                source_id=issue.source_id,
+                source_path=issue.source_path,
+                line_number=issue.line_number,
+                severity=issue.severity,
+                code=issue.code,
+                message=issue.message[:MAX_PUBLIC_SOURCE_ISSUE_MESSAGE_LENGTH],
+                raw_markdown=issue.raw_markdown[:MAX_PUBLIC_SOURCE_MARKDOWN_LENGTH],
+                raw_markdown_truncated=(
+                    len(issue.raw_markdown) > MAX_PUBLIC_SOURCE_MARKDOWN_LENGTH
+                ),
+            )
+            for issue in unstructured_source_issues[:MAX_PUBLIC_UNSTRUCTURED_SOURCE_ENTRIES]
+        ],
+        unstructured_source_entries_truncated=(
+            len(unstructured_source_issues) > MAX_PUBLIC_UNSTRUCTURED_SOURCE_ENTRIES
+        ),
         limitations=[
+            (
+                "未结构化来源项保留上游文件、行号、原因和原文；系统不会为缺失 URL 的记录"
+                "编造项目身份。"
+            ),
             "链接健康采用有界轮询，不等同于一次运行内检查全部项目。",
             "3xx、401、403、405 与 429 视为站点存在但限制自动访问，不计为失效。",
             "待复查异常链接尚未达到连续失败门槛；只有确认失效才生成变化并触发项目重分析。",

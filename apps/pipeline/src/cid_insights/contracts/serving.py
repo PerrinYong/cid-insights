@@ -11,7 +11,7 @@ from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.link_health import LinkHealthEventKind, LinkHealthStatus
 from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.review import ReviewDisposition, ReviewResolutionKind
-from cid_insights.contracts.source import ProjectStatus, SourceRecord
+from cid_insights.contracts.source import IssueSeverity, ProjectStatus, SourceRecord
 
 UsageStatus = Literal["reported", "estimated", "partial", "unavailable"]
 PrimaryLinkHealthStatus = Literal[
@@ -293,13 +293,30 @@ class ProjectLinkHealthSummary(ContractModel):
     checked_at: datetime
 
 
+class UnstructuredSourceEntry(ContractModel):
+    issue_id: str
+    source_id: str
+    source_path: str
+    line_number: int = Field(ge=1)
+    severity: IssueSeverity
+    code: str
+    message: str = Field(max_length=1000)
+    raw_markdown: str = Field(max_length=4000)
+    raw_markdown_truncated: bool = False
+
+
 class DataHealthPayload(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.1"
     meta: ServingMeta
     link_health_snapshot_id: str | None = None
     metrics: list[AnalysisHealthMetric]
     project_links: list[ProjectLinkHealthSummary] = Field(default_factory=list)
     recent_link_events: list[LinkHealthEventSummary]
+    unstructured_source_entries: list[UnstructuredSourceEntry] = Field(
+        default_factory=list,
+        max_length=50,
+    )
+    unstructured_source_entries_truncated: bool = False
     limitations: list[str]
 
 

@@ -109,6 +109,9 @@ interface PublishedAnalysisHealth {
 
 interface PublishedDataHealth {
   metrics: PublishedMetric[]
+  meta: {
+    source_revision: string
+  }
   project_links: Array<{
     project_id: string
     status:
@@ -119,6 +122,15 @@ interface PublishedDataHealth {
       | 'confirmed_unreachable'
       | 'unsafe'
     checked_at: string
+  }>
+  unstructured_source_entries?: Array<{
+    issue_id: string
+    source_path: string
+    line_number: number
+    code: string
+    message: string
+    raw_markdown: string
+    raw_markdown_truncated?: boolean
   }>
 }
 
@@ -1122,6 +1134,31 @@ test('methodology exposes deterministic Agent production health', async ({ page 
       provisionalUnreachableLinksMetric.value +
       unsafeLinkTargetsMetric.value,
   ).toBe(linkCheckCoverageMetric.numerator)
+  const firstUnstructuredEntry = dataHealth.unstructured_source_entries?.[0]
+  if (firstUnstructuredEntry) {
+    const sourceIssuePanel = dataHealthSection.locator('.source-issues')
+    await expect(
+      sourceIssuePanel.getByRole('heading', { name: '未结构化来源项' }),
+    ).toBeVisible()
+    if (firstUnstructuredEntry.code === 'missing_project_url') {
+      await expect(sourceIssuePanel).toContainText('缺少项目 URL')
+      await expect(sourceIssuePanel).toContainText(
+        '上游项目链接为空，无法建立可验证的项目入口。',
+      )
+    }
+    await expect(sourceIssuePanel).toContainText(firstUnstructuredEntry.raw_markdown)
+    const sourceLink = sourceIssuePanel.getByRole('link', {
+      name: new RegExp(
+        `${firstUnstructuredEntry.source_path}:${firstUnstructuredEntry.line_number}`,
+      ),
+    })
+    await expect(sourceLink).toHaveAttribute(
+      'href',
+      new RegExp(
+        `${dataHealth.meta.source_revision}/.*#L${firstUnstructuredEntry.line_number}$`,
+      ),
+    )
+  }
   await expect(
     page.getByRole('heading', { name: '数据资产如何逐版成熟' }),
   ).toBeVisible()

@@ -137,6 +137,40 @@ function formatAttemptHistory(run: AnalysisHealthPayload['recent_runs'][number])
   if (run.retry_authorization_count) parts.push(`授权 ${run.retry_authorization_count}`)
   return parts.join(' · ')
 }
+
+function sourceEntryUrl(
+  entry: NonNullable<DataHealthPayload['unstructured_source_entries']>[number],
+): string {
+  const encodedPath = entry.source_path
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/')
+  return `https://github.com/1c7/chinese-independent-developer/blob/${encodeURIComponent(dataHealth.value?.meta.source_revision ?? '')}/${encodedPath}#L${entry.line_number}`
+}
+
+function sourceEntryLabel(
+  entry: NonNullable<DataHealthPayload['unstructured_source_entries']>[number],
+): string {
+  if (entry.code === 'missing_project_url') return '缺少项目 URL'
+  if (entry.code === 'project_missing_context') return '缺少收录上下文'
+  if (entry.code === 'invalid_project_entry') return '项目条目格式无效'
+  return '来源条目异常'
+}
+
+function sourceEntryReason(
+  entry: NonNullable<DataHealthPayload['unstructured_source_entries']>[number],
+): string {
+  if (entry.code === 'missing_project_url') {
+    return '上游项目链接为空，无法建立可验证的项目入口。'
+  }
+  if (entry.code === 'project_missing_context') {
+    return '条目缺少收录日期上下文，无法确定记录边界。'
+  }
+  if (entry.code === 'invalid_project_entry') {
+    return '项目条目格式无效，无法在不猜测字段的前提下安全解析。'
+  }
+  return entry.message
+}
 </script>
 
 <template>
@@ -236,6 +270,49 @@ function formatAttemptHistory(run: AnalysisHealthPayload['recent_runs'][number])
             <time :datetime="event.occurred_at">{{ formatCompletedAt(event.occurred_at) }}</time>
           </li>
         </ul>
+      </article>
+
+      <article
+        v-if="dataHealth.unstructured_source_entries?.length"
+        class="panel source-issues"
+        aria-labelledby="source-issues-heading"
+      >
+        <div class="source-issues__heading">
+          <div>
+            <p class="eyebrow">Unstructured source entries</p>
+            <h3 id="source-issues-heading">未结构化来源项</h3>
+          </div>
+          <span>{{ dataHealth.unstructured_source_entries.length }} 条公开明细</span>
+        </div>
+        <p class="source-issues__intro">
+          这些上游记录缺少建立稳定项目身份所需的信息，因此未进入项目目录。系统保留原文与位置，不补造 URL 或项目事实。
+        </p>
+        <ul>
+          <li
+            v-for="entry in dataHealth.unstructured_source_entries"
+            :key="entry.issue_id"
+          >
+            <div class="source-issues__meta">
+              <span :title="entry.code">{{ sourceEntryLabel(entry) }}</span>
+              <a
+                :href="sourceEntryUrl(entry)"
+                target="_blank"
+                rel="noreferrer"
+              >
+                {{ entry.source_path }}:{{ entry.line_number }} ↗
+              </a>
+            </div>
+            <p>{{ sourceEntryReason(entry) }}</p>
+            <small>{{ entry.raw_markdown_truncated ? '上游原文节选' : '上游原文' }}</small>
+            <code>{{ entry.raw_markdown }}</code>
+          </li>
+        </ul>
+        <p
+          v-if="dataHealth.unstructured_source_entries_truncated"
+          class="source-issues__truncated"
+        >
+          明细采用有界发布；完整问题列表保留在来源快照中。
+        </p>
       </article>
 
       <details class="health-limitations panel">
@@ -554,6 +631,94 @@ function formatAttemptHistory(run: AnalysisHealthPayload['recent_runs'][number])
   color: var(--ink-soft);
 }
 
+.source-issues {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+}
+
+.source-issues__heading {
+  display: flex;
+  gap: 24px;
+  align-items: start;
+  justify-content: space-between;
+}
+
+.source-issues h3 {
+  font-size: 22px;
+}
+
+.source-issues__heading > span,
+.source-issues__intro,
+.source-issues__truncated {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.source-issues__heading > span {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.source-issues__intro {
+  max-width: 760px;
+  margin: 0;
+}
+
+.source-issues ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.source-issues li {
+  display: grid;
+  gap: 9px;
+  padding-block: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.source-issues__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.source-issues__meta > span {
+  color: var(--gold);
+}
+
+.source-issues__meta a {
+  color: var(--blue);
+}
+
+.source-issues li > p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.source-issues li > small {
+  color: var(--ink-faint);
+  font-size: 10px;
+}
+
+.source-issues code {
+  padding: 12px 14px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  background: var(--surface-muted);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: pre-wrap;
+}
+
 .health-context h3,
 .health-runs h3 {
   margin-bottom: 18px;
@@ -656,6 +821,11 @@ function formatAttemptHistory(run: AnalysisHealthPayload['recent_runs'][number])
   .link-events li {
     grid-template-columns: 1fr;
     gap: 4px;
+  }
+
+  .source-issues__heading {
+    display: grid;
+    gap: 8px;
   }
 }
 </style>

@@ -307,6 +307,73 @@ def test_identity_review_is_published_as_data_health_and_versions_output(
     assert metrics["unmatched_source_identity_decisions"].value == 0
 
 
+def test_unstructured_source_entries_are_published_with_source_context(
+    tmp_path: Path,
+) -> None:
+    missing_url_issue = SourceParseIssue(
+        issue_id="issue-deadbeef",
+        source_id="archive_2018_2020",
+        source_path="pages/README-2018-2020.md",
+        line_number=1424,
+        severity=IssueSeverity.WARNING,
+        code="missing_project_url",
+        message="project entry was not structured because the upstream project URL is empty",
+        raw_markdown="* :x: [Key Master]()：iOS 密码管理工具",
+    )
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=2,
+        unparsed_project_entry_count=1,
+        records=[
+            _source_record(
+                project_id="project-deadbeef",
+                project_name="示例项目",
+                project_url="https://example.com",
+                collected_on="2026-07-29",
+                line_number=10,
+            )
+        ],
+        issues=[missing_url_issue],
+    )
+    parsed_snapshot_path = tmp_path / "parsed-source-snapshot.json"
+    parsed_snapshot_path.write_text(
+        parsed_snapshot.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    manifest_path = build_serving_bundle(
+        parsed_snapshot_path=parsed_snapshot_path,
+        analysis_root=tmp_path / "analysis-artifacts",
+        serving_root=tmp_path / "serving",
+        taxonomy_version="2026.1",
+        quality_policy=QUALITY_POLICY,
+    )
+    data_health = DataHealthPayload.model_validate_json(
+        (manifest_path.parent / "data-health.json").read_text(encoding="utf-8")
+    )
+
+    assert data_health.schema_version == "1.1"
+    assert data_health.unstructured_source_entries_truncated is False
+    assert [entry.model_dump(mode="json") for entry in data_health.unstructured_source_entries] == [
+        {
+            "issue_id": missing_url_issue.issue_id,
+            "source_id": missing_url_issue.source_id,
+            "source_path": missing_url_issue.source_path,
+            "line_number": missing_url_issue.line_number,
+            "severity": missing_url_issue.severity,
+            "code": missing_url_issue.code,
+            "message": missing_url_issue.message,
+            "raw_markdown": missing_url_issue.raw_markdown,
+            "raw_markdown_truncated": False,
+        }
+    ]
+    metrics = {metric.metric_id: metric for metric in data_health.metrics}
+    assert metrics["source_parse_coverage"].value == 0.5
+    assert metrics["unparsed_source_entries"].value == 1
+
+
 def _source_record(
     *,
     project_id: str,

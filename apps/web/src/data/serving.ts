@@ -180,7 +180,7 @@ export interface LinkHealthEventSummary {
 }
 
 export interface DataHealthPayload {
-  schema_version: '1.0'
+  schema_version: '1.0' | '1.1'
   meta: ServingMeta
   link_health_snapshot_id?: string | null
   metrics: AnalysisHealthMetric[]
@@ -190,6 +190,18 @@ export interface DataHealthPayload {
     checked_at: string
   }>
   recent_link_events: LinkHealthEventSummary[]
+  unstructured_source_entries?: Array<{
+    issue_id: string
+    source_id: string
+    source_path: string
+    line_number: number
+    severity: 'info' | 'warning' | 'error'
+    code: string
+    message: string
+    raw_markdown: string
+    raw_markdown_truncated?: boolean
+  }>
+  unstructured_source_entries_truncated?: boolean
   limitations: string[]
 }
 
