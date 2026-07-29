@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Inspect", "Prepare", "Backfill", "Finalize", "Verify", "Preview")]
+    [ValidateSet("Preflight", "Inspect", "Prepare", "Backfill", "Finalize", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$RunId = (Get-Date -Format "yyyy-MM-dd"),
@@ -61,6 +61,13 @@ try {
     Set-Location $repositoryRoot
 
     switch ($Phase) {
+        "Preflight" {
+            Invoke-Checked "uv" @(
+                "run", "python", "-m", "cid_insights",
+                "inspect-production-readiness"
+            )
+        }
+
         "Inspect" {
             Invoke-Checked "uv" @(
                 "run", "python", "-m", "cid_insights",

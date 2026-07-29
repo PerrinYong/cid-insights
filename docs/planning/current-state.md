@@ -121,9 +121,11 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 - 本地 Codex 自动任务 `cid-insights` 已启用，使用 `gpt-5.6-sol`、`high` 推理强度，
   Asia/Shanghai 每天 01:00 执行，只通知失败运行；
+- `inspect-production-readiness` 在任何无人值守写入前确定性验证仓库、完整 Git 工作区、
+  来源基线、关键配置以及链接健康 / 身份审计兼容性，失败时非零退出；
 - 未完成日常与维护运行由 `inspect-runs --active-only` 确定性选择和恢复，不在持久文档中
   复制易漂移的本地队列数量；
-- `Inspect → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
+- `Preflight → Inspect → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
   Owner 入口；
 - 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；
 - 每日研究额度由单一日程配置约束，新增优先，剩余容量自动恢复或创建有界回填；
@@ -141,6 +143,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 Owner 入口：
 
 ```powershell
+.\automation\scripts\daily-production.ps1 -Phase Preflight
 .\automation\scripts\daily-production.ps1 -Phase Inspect
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 .\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29

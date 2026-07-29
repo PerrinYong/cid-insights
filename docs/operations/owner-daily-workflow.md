@@ -101,16 +101,24 @@ ChatGPT 网页端的任务不能直接使用本机文件夹；本项目的日常
 
 **如何做**
 
-`inspect-runs` 对照 `run-state.json` 和真实任务目录，重新计算 pending、approved、
+`inspect-production-readiness` 先验证当前目录确实是仓库根、工作区没有未提交且未被 Git
+忽略的修改、
+增量来源基线存在，以及来源、身份、链接健康、质量、Taxonomy 和日程配置能够解析。已有
+链接健康与身份审计状态还必须与当前来源基线兼容。它只读检查，不会静默重建损坏状态。
+
+随后 `inspect-runs` 对照 `run-state.json` 和真实任务目录，重新计算 pending、approved、
 review required 与 rejected 数量。它不会修改任何运行。
 
 **如何启动**
 
 ```powershell
+.\automation\scripts\daily-production.ps1 -Phase Preflight
 .\automation\scripts\daily-production.ps1 -Phase Inspect
 ```
 
-只有输出中 `safe_to_start_daily_run=true` 才能新建日常运行。`selected_active_run_id`
+只有预检输出 `safe_to_start=true`，且运行巡检输出
+`safe_to_start_daily_run=true`，才能新建日常运行。预检失败时按照 `issues` 修复，禁止用
+参数绕过未提交修改或损坏基线。`selected_active_run_id`
 表示需要先恢复的日常来源运行；`selected_maintenance_run_id` 表示日常运行完成后应恢复的
 人工复核或历史回填运行。维护运行不会阻止新的日常同步。出现
 `operator_attention_required=true` 时保留现场，不手工改写状态文件。

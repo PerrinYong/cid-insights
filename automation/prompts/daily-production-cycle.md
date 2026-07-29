@@ -6,19 +6,20 @@
 
 ## 1. 安全预检
 
-1. 确认当前目录是本项目，读取 `git status --short`。
-2. 如果存在本任务开始前遗留的已跟踪未提交修改，立即停止并报告；不得覆盖用户工作。
-3. 设置 `PYTHONPATH=apps/pipeline/src`。
-4. 必须存在且能够解析 `data/current/source-snapshot.json`。如果缺失，停止并提示维护者
-   手动运行 `python -m cid_insights bootstrap-baseline`；定时任务不得自行跳过历史变化。
-5. `data/current/link-health.json` 可以在首次健康检查前不存在；存在时必须可解析，
-   损坏时停止而不是静默重建连续失败状态。
-6. `config/identity/project-decisions.json` 必须通过公共契约；不得在无人值守任务中
-   自动创建合并或保持独立决策。
-7. `data/current/identity-review.json` 在首次身份审计前可以不存在；存在时必须可解析，
-   历史回填发布只复用与当前来源和正式身份集合兼容的报告。
-8. 不读取、输出或提交凭据；只访问公开项目资料。
-9. 读取 `config/quality/defaults.json.analysis_provenance`。当前执行 Agent 或宿主提供的
+1. 设置 `PYTHONPATH=apps/pipeline/src`，然后执行：
+
+   ```powershell
+   python -m cid_insights inspect-production-readiness
+   ```
+
+2. `safe_to_start=false` 或命令非零退出时，逐项报告 `issues` 后立即停止。不得覆盖任何
+   未提交且未被 Git 忽略的修改，不得自行初始化缺失基线，也不得静默重建损坏或与来源不兼容的链接健康、
+   身份审计状态。该命令同时校验仓库根、当前 Git commit、来源基线、来源清单、身份策略、
+   链接健康策略、质量策略、Taxonomy 与日程配置。
+3. `data/current/link-health.json` 和 `data/current/identity-review.json` 在各自首次运行前
+   可以不存在；存在时必须与当前来源基线兼容。
+4. 不读取、输出或提交凭据；只访问公开项目资料。
+5. 读取 `config/quality/defaults.json.analysis_provenance`。当前执行 Agent 或宿主提供的
    模型标识不满足最低门槛时，停止研究并报告；不得调用低版本模型后改写 `model` 字段。
 
 ## 2. 日常同步优先

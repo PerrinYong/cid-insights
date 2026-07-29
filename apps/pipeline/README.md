@@ -10,6 +10,7 @@ JSON Schema 导出。Codex / ChatGPT 负责研究任务；程序将每个通过�
 uv sync --extra dev --locked
 uv run python -m cid_insights export-schemas
 uv run python -m cid_insights bootstrap-baseline
+uv run python -m cid_insights inspect-production-readiness
 uv run python -m cid_insights inspect-runs --active-only
 uv run python -m cid_insights inspect-coverage
 uv run python -m cid_insights scaffold-run --run-id local-demo
@@ -31,6 +32,10 @@ npm --prefix apps/web run capture:previews
 项目中生成有界任务。`resume-review` 保留首次分流原因、复核前后 Bundle
 指纹、修正状态与人工说明，再把已编辑任务送回同一套 Schema、证据、taxonomy 和
 置信度校验；多轮复核不会覆盖最初审计起点。
+
+`inspect-production-readiness` 在任何无人值守写入前验证仓库根、完整 Git 工作区、来源
+基线、关键配置以及链接健康 / 身份审计状态兼容性；失败时输出机器可读 `issues` 并非零
+退出，不会修改或重建状态。
 
 `inspect-runs` 输出机器可读 JSON，使用磁盘上的任务目录重新计算 pending、approved、
 review required 和 rejected 数量，并分别选择日常来源运行与维护运行。Scheduled task

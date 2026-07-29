@@ -54,6 +54,7 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 脚本：
 
 ```powershell
+.\automation\scripts\daily-production.ps1 -Phase Preflight
 .\automation\scripts\daily-production.ps1 -Phase Inspect
 .\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
 # 本地 ChatGPT / Codex 按 Analysis Job 完成研究
@@ -72,6 +73,7 @@ $env:PYTHONPATH = "apps/pipeline/src"
 
 python -m cid_insights export-schemas
 python -m cid_insights bootstrap-baseline
+python -m cid_insights inspect-production-readiness
 python -m cid_insights inspect-runs --active-only
 python -m cid_insights inspect-coverage
 python -m cid_insights scaffold-run --run-id 2026-07-29
@@ -105,6 +107,10 @@ npm run test:e2e
 允许使用 `--force`。定时任务发现基线缺失必须停止，不得自行初始化。
 
 `scaffold-run` 只建立幂等目录和初始状态，不伪造来源变化或 Agent 结果。
+`inspect-production-readiness` 是任何无人值守写入前的只读门禁：它验证仓库根和当前
+commit、阻断所有未提交且未被 Git 忽略的变化，解析增量基线与全部关键生产配置，并检查已有链接健康和
+身份审计状态是否仍与来源基线兼容。任何失败都以 `safe_to_start=false` 和非零退出返回，
+不得由 Agent 自行忽略或重建状态。
 `inspect-runs` 是所有自动恢复之前的只读门禁。它从任务目录重新计算 pending、approved、
 review required 和 rejected 数量，识别 pending 输出是否已经形成完整 Bundle，并分别返回
 日常来源运行与维护运行。多条未完成日常运行、损坏状态、完成运行仍有遗留任务或状态计数
@@ -219,7 +225,8 @@ review queue，后续复核仍保留最初审计起点；只有通过确定性�
 
 - Scheduled task 使用最窄可行权限；
 - 凭据只来自环境或平台密钥，不写入任务产物；
-- 每轮首先执行 `inspect-runs --active-only`；只有
+- 每轮首先执行 `inspect-production-readiness`；只有 `safe_to_start=true` 才能继续；
+- 随后执行 `inspect-runs --active-only`；只有
   `safe_to_start_daily_run=true` 才能创建新日常运行；
 - 日常运行成功完成后才恢复 `selected_maintenance_run_id`，没有维护运行时通过
   `inspect-coverage` 决定是否创建一个有界回填；

@@ -28,6 +28,7 @@ from cid_insights.workflows.daily import (
     prepare_daily_run,
     prepare_manual_review_run,
 )
+from cid_insights.workflows.preflight import inspect_production_readiness
 from cid_insights.workflows.publication import (
     publish_approved_maintenance_analyses,
     publish_daily_run,
@@ -116,6 +117,57 @@ def build_parser() -> argparse.ArgumentParser:
     inspect.add_argument("--root", type=Path, default=Path("data/runs"))
     inspect.add_argument("--active-only", action="store_true")
     inspect.add_argument("--limit", type=int, default=20)
+
+    inspect_readiness = subparsers.add_parser(
+        "inspect-production-readiness",
+        help="Validate the local repository and immutable inputs before unattended work",
+    )
+    inspect_readiness.add_argument("--repository-root", type=Path, default=Path("."))
+    inspect_readiness.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    inspect_readiness.add_argument(
+        "--link-health-snapshot",
+        type=Path,
+        default=Path("data/current/link-health.json"),
+    )
+    inspect_readiness.add_argument(
+        "--identity-review",
+        type=Path,
+        default=Path("data/current/identity-review.json"),
+    )
+    inspect_readiness.add_argument(
+        "--sources",
+        type=Path,
+        default=Path("config/sources/sources.json"),
+    )
+    inspect_readiness.add_argument(
+        "--identity-policy",
+        type=Path,
+        default=Path("config/identity/project-decisions.json"),
+    )
+    inspect_readiness.add_argument(
+        "--link-health-policy",
+        type=Path,
+        default=Path("config/quality/link-health.json"),
+    )
+    inspect_readiness.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    inspect_readiness.add_argument(
+        "--taxonomy",
+        type=Path,
+        default=Path("config/taxonomy/2026.1.json"),
+    )
+    inspect_readiness.add_argument(
+        "--schedule",
+        type=Path,
+        default=Path("config/schedules/daily.json"),
+    )
 
     inspect_coverage = subparsers.add_parser(
         "inspect-coverage",
@@ -439,6 +491,24 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(report.model_dump_json(indent=2))
+        return
+
+    if args.command == "inspect-production-readiness":
+        report = inspect_production_readiness(
+            repository_root=args.repository_root,
+            baseline_path=args.baseline,
+            link_health_snapshot_path=args.link_health_snapshot,
+            identity_review_path=args.identity_review,
+            source_manifest_path=args.sources,
+            identity_policy_path=args.identity_policy,
+            link_health_policy_path=args.link_health_policy,
+            quality_policy_path=args.quality_policy,
+            taxonomy_path=args.taxonomy,
+            schedule_path=args.schedule,
+        )
+        print(report.model_dump_json(indent=2))
+        if not report.safe_to_start:
+            raise SystemExit(1)
         return
 
     if args.command == "inspect-coverage":

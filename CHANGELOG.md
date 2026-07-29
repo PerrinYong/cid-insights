@@ -6,6 +6,10 @@
 
 ### Framework
 
+- 新增只读 `inspect-production-readiness` 门禁和 Owner `Preflight` 入口：Scheduled task
+  在任何同步、研究或发布前确定性验证仓库根、当前 commit、完整 Git 工作区、来源基线、关键
+  配置，以及链接健康 / 身份审计状态与来源的兼容性；失败时输出机器可读问题并非零退出，
+  不再只依赖 Agent 阅读 Prompt 后自行完成安全检查。
 - `inspect-coverage` 新增基于正式、输入新鲜 Agent Run 的容量规划：公开耗时样本数、
   中位研究耗时、当前循环预计占用时间和剩余总研究时间，并按版本化日程配置输出
   30 / 90 / 180 / 365 天覆盖情景；没有宿主 token / 费用遥测时保持未知，不从墙钟耗时
