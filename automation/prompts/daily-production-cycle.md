@@ -146,8 +146,13 @@ python -m cid_insights inspect-runs --active-only
      --limit <bounded_limit>
    ```
 
-5. 研究完成后对维护运行执行 `process-run`；只有进入 `aggregating` 才执行
-   `publish-run`。历史回填发布只更新正式分析、指标与 serving，不得更新来源基线。
+5. 研究完成后对维护运行执行 `process-run`：
+   - 进入 `aggregating` 时执行 `publish-run`，完成该运行；
+   - 保持 `partial`、只有 pending 且至少有一个 approved 时，执行
+     `publish-approved --run-directory data/runs/<run_id>`，使已批准资产立即进入正式
+     分析、指标与 Serving，同时保留 pending、运行状态和来源基线；
+   - 存在 review required、rejected 或 repair issue 时不得部分发布。
+   两种维护发布都不得更新来源基线。
 6. 已完成运行中的旧任务不再占用队列；当前质量策略不认可的旧模型结论，以及输入指纹不再
    匹配当前规范来源记录的过期分析，都视为未覆盖，必须由符合
    `analysis_provenance` 的实际模型重新研究。
@@ -157,7 +162,8 @@ python -m cid_insights inspect-runs --active-only
 
 日常或维护运行发布后验证：
 
-1. `publication-summary.json` 存在；
+1. 完整发布时 `publication-summary.json` 存在；维护批次的中途增量发布时
+   `partial-publication-summary.json` 存在且 `source_baseline_advanced=false`；
 2. `apps/web/public/data/current.json` 指向的 manifest 及所有 SHA-256、字节数一致；
 3. 若本次生成链接健康快照，确认 `link_check_count` 不超过策略上限，
    `newly_confirmed_unreachable_count` 不超过单次新增确认上限；不要用累计

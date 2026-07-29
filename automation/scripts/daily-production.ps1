@@ -174,6 +174,16 @@ try {
                         $summaryReady = $true
                     }
                     "research" {
+                        if (
+                            $run.run_kind -in @("manual_review", "backfill") -and
+                            [int]$run.actual_job_counts.approved -gt 0
+                        ) {
+                            Invoke-Checked "uv" @(
+                                "run", "python", "-m", "cid_insights",
+                                "publish-approved", "--run-directory", $runDirectory
+                            )
+                            $summaryReady = $true
+                        }
                         Write-Host "Run $RunId still has pending research jobs. The next local ChatGPT task should continue this run."
                     }
                     "review" {

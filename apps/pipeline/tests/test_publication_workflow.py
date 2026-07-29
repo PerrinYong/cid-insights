@@ -12,6 +12,7 @@ from cid_insights.identity_review import project_identity_fingerprint
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 from cid_insights.workflows.publication import (
     _promote_validated_analyses,
+    publish_approved_maintenance_analyses,
     publish_daily_run,
 )
 
@@ -250,6 +251,175 @@ def test_publish_run_does_not_advance_an_incomplete_run(tmp_path: Path) -> None:
         )
 
     assert not (tmp_path / "current/source-snapshot.json").exists()
+
+
+def test_partial_maintenance_publication_preserves_pending_work_and_is_idempotent(
+    tmp_path: Path,
+) -> None:
+    run_directory = tmp_path / "runs" / "maintenance-run"
+    parsed_snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+        source_revision="a" * 40,
+        parsed_at="2026-07-29T00:00:00Z",
+        detected_project_entry_count=1,
+        records=[
+            SourceRecord(
+                source_record_id="record-deadbeef",
+                source_snapshot_id="source-aaaaaaaaaaaaaaaa",
+                source_revision="a" * 40,
+                source_id="consumer",
+                source_path="README.md",
+                source_board="general",
+                archived_source=False,
+                line_start=10,
+                line_end=10,
+                collected_on="2026-07-29",
+                developer_id="developer-deadbeef",
+                developer_name="示例开发者",
+                developer_links=[],
+                project_id="project-deadbeef",
+                project_name="示例项目",
+                project_url="https://example.com",
+                canonical_project_url="https://example.com/",
+                project_status="active",
+                project_description="示例项目说明",
+                more_information_urls=[],
+                raw_markdown="* 示例项目",
+            )
+        ],
+    )
+    _write_json(
+        run_directory / "parsed/source-snapshot.json",
+        parsed_snapshot.model_dump(mode="json"),
+    )
+    _write_json(
+        run_directory / "run-state.json",
+        DailyRunState(
+            run_id="maintenance-run",
+            phase=DailyPhase.PARTIAL,
+        ).model_dump(mode="json"),
+    )
+    _write_json(run_directory / "manual-review-summary.json", {"schema_version": "1.0"})
+    (run_directory / "jobs/completed/job-approved").mkdir(parents=True)
+    (run_directory / "jobs/pending/job-pending").mkdir(parents=True)
+
+    validated_directory = (
+        run_directory / "validated/project-deadbeef/analysis-project-deadbeef-20260729"
+    )
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, validated_directory)
+    analysis_path = validated_directory / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["project_id"] = "project-deadbeef"
+    analysis["analysis_id"] = "analysis-project-deadbeef-20260729"
+    _write_json(analysis_path, analysis)
+    for filename in ("evidence.json", "agent-run.json"):
+        artifact_path = validated_directory / filename
+        artifact = json.loads(artifact_path.read_text(encoding="utf-8"))
+        artifact["project_id"] = "project-deadbeef"
+        if filename == "agent-run.json":
+            artifact["source_fingerprint"] = analysis_input_fingerprint(
+                source_record_input(parsed_snapshot.records[0])
+            )
+        _write_json(artifact_path, artifact)
+    source_snapshots_path = validated_directory / "source-snapshots.json"
+    source_snapshots = json.loads(source_snapshots_path.read_text(encoding="utf-8"))
+    source_snapshots["project_id"] = "project-deadbeef"
+    _write_json(source_snapshots_path, source_snapshots)
+
+    analysis_root = tmp_path / "analysis-artifacts"
+    serving_root = tmp_path / "serving"
+    analytical_root = tmp_path / "analytical"
+    public_data_root = tmp_path / "public-data"
+    source_baseline_path = tmp_path / "current/source-snapshot.json"
+    baseline_snapshot = parsed_snapshot.model_copy(
+        update={
+            "source_snapshot_id": "source-bbbbbbbbbbbbbbbb",
+            "source_revision": "b" * 40,
+            "records": [
+                parsed_snapshot.records[0].model_copy(
+                    update={
+                        "source_snapshot_id": "source-bbbbbbbbbbbbbbbb",
+                        "source_revision": "b" * 40,
+                    }
+                )
+            ],
+        }
+    )
+    _write_json(
+        source_baseline_path,
+        baseline_snapshot.model_dump(mode="json"),
+    )
+    original_baseline = source_baseline_path.read_bytes()
+
+    summary_path = publish_approved_maintenance_analyses(
+        run_directory=run_directory,
+        baseline_path=source_baseline_path,
+        analysis_root=analysis_root,
+        serving_root=serving_root,
+        analytical_root=analytical_root,
+        public_data_root=public_data_root,
+        taxonomy_version="2026.1",
+        quality_policy_path=Path("config/quality/defaults.json"),
+    )
+
+    partial_state = DailyRunState.model_validate_json(
+        (run_directory / "run-state.json").read_text(encoding="utf-8")
+    )
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    first_current = json.loads((public_data_root / "current.json").read_text(encoding="utf-8"))
+    assert partial_state.phase is DailyPhase.PARTIAL
+    assert (run_directory / "jobs/pending/job-pending").is_dir()
+    assert summary["approved_analysis_count"] == 1
+    assert summary["pending_analysis_count"] == 1
+    assert summary["source_baseline_advanced"] is False
+    assert source_baseline_path.read_bytes() == original_baseline
+    serving_overview = json.loads(
+        (Path(summary["serving_manifest_path"]).parent / "overview.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert serving_overview["meta"]["source_revision"] == baseline_snapshot.source_revision
+
+    repeated_summary_path = publish_approved_maintenance_analyses(
+        run_directory=run_directory,
+        baseline_path=source_baseline_path,
+        analysis_root=analysis_root,
+        serving_root=serving_root,
+        analytical_root=analytical_root,
+        public_data_root=public_data_root,
+        taxonomy_version="2026.1",
+        quality_policy_path=Path("config/quality/defaults.json"),
+    )
+    repeated_current = json.loads((public_data_root / "current.json").read_text(encoding="utf-8"))
+    assert repeated_summary_path == summary_path
+    assert repeated_current["data_version"] == first_current["data_version"]
+
+
+def test_partial_maintenance_publication_requires_every_approved_bundle(
+    tmp_path: Path,
+) -> None:
+    run_directory = tmp_path / "runs" / "maintenance-run"
+    _write_json(
+        run_directory / "run-state.json",
+        DailyRunState(
+            run_id="maintenance-run",
+            phase=DailyPhase.PARTIAL,
+        ).model_dump(mode="json"),
+    )
+    _write_json(run_directory / "backfill-summary.json", {"schema_version": "1.0"})
+    (run_directory / "jobs/completed/job-approved").mkdir(parents=True)
+    (run_directory / "jobs/pending/job-pending").mkdir(parents=True)
+
+    with pytest.raises(ValueError, match="approved maintenance jobs and validated analyses"):
+        publish_approved_maintenance_analyses(
+            run_directory=run_directory,
+            baseline_path=tmp_path / "current/source-snapshot.json",
+            analysis_root=tmp_path / "analysis-artifacts",
+            serving_root=tmp_path / "serving",
+            public_data_root=tmp_path / "public-data",
+            taxonomy_version="2026.1",
+            quality_policy_path=Path("config/quality/defaults.json"),
+        )
 
 
 def test_publish_run_does_not_advance_when_analytical_snapshot_fails(

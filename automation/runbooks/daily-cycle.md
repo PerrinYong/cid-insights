@@ -91,6 +91,8 @@ python -m cid_insights resume-review `
   --note "<what was reviewed and changed>"
 python -m cid_insights publish-run `
   --run-directory data/runs/2026-07-29
+python -m cid_insights publish-approved `
+  --run-directory data/runs/backfill-2026-07-29
 python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
 
 cd apps/web
@@ -143,8 +145,11 @@ rejected 或 pending。一个任务失败不会阻断其他已完成任务。
 `data/current/link-health.json`，日常身份审计同时推进
 `data/current/identity-review.json`；没有新快照的历史回填只会复用与来源 revision、
 正式项目 ID 和全部规范 URL 身份指纹兼容的现有健康与身份基线。存在 pending、rejected 或
-review-required 任务时不会
-推进发布和来源基线，必须先解决或做出明确复核决定。
+review-required 任务时不会推进完整运行或来源基线，必须先解决或做出明确复核决定。
+人工复核和历史回填运行处于 `partial`、不存在 review-required / rejected、同时已有
+approved 资产时，可以使用 `publish-approved` 晋级这些资产并重建分析快照与公开数据。
+该检查点发布不改变运行状态、不移动来源、链接健康或身份审计基线，pending Job 继续留在
+原运行中；重复执行保持同一数据版本。日常来源运行不使用该入口。
 
 发布成功后执行 `render-readme-summary`。该命令验证浏览器 Serving manifest 和校验和，
 只替换 README 中受标记约束的数据摘要区块；`--check` 用于 CI 和本地验证，不会写文件。

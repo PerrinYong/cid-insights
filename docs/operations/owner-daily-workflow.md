@@ -1,6 +1,6 @@
 # 项目 Owner 日常维护与发布手册
 
-> 适用版本：V1.3
+> 适用版本：V1.4
 >
 > 适用环境：Windows、本地 ChatGPT / Codex 桌面应用、Python 3.12、Node.js 24
 >
@@ -234,9 +234,15 @@ agent-run.json
 脚本先运行 `process-run`，再根据巡检结果：
 
 - `publish`：自动调用 `publish-run`；
-- `research`：保留 pending，等待下次 ChatGPT 继续；
+- `research`：保留 pending，等待下次 ChatGPT 继续；如果这是人工复核或历史回填运行，
+  且已经产生 approved 结果，则先调用 `publish-approved` 增量发布这些正式资产；
 - `review`：停止，交给 Owner；
 - `repair`：停止并保留现场。
+
+`publish-approved` 不把维护运行标记为完成，也不推进来源、链接健康或身份审计基线。
+它只把本次已经通过确定性校验的项目资产晋级，并重新生成 DuckDB / Parquet、Serving、
+网页数据和 README 摘要。未研究 Job 留在原目录，下次继续；重复执行得到相同数据版本。
+日常来源运行仍必须完整解决本批次任务后才能使用 `publish-run` 推进来源基线。
 
 人工复核完成后使用 `resume-review` 记录说明，再重新执行 `Finalize`。不得通过编辑
 状态文件绕过质量门禁。
@@ -258,7 +264,9 @@ agent-run.json
 4. 只有没有未完成维护运行且仍有未覆盖项目时，按 `stable_sample` 创建有界回填；
 5. 已完成运行中的旧 Job 不再占用队列；DeepSeek、GPT-5、其他不满足当前模型门槛的资产，
    以及输入指纹不再匹配当前项目记录的过期分析，都视为未覆盖；
-6. 回填发布不推进来源基线，只更新正式分析、指标、README 摘要和网页数据。
+6. 维护运行中的 approved 结果不等待同批次全部研究完成：`publish-approved` 会在保留
+   pending 和 `partial` 状态的同时更新正式分析、指标、README 摘要和网页数据；
+7. 维护运行最终全部解决后仍由 `publish-run` 收口运行，但不改变其固定来源快照。
 
 **如何启动**
 
@@ -393,7 +401,8 @@ current 指针切回上一稳定版本并记录原因，不删除失败批次。
 | `repair` | 停止自动化，按 `issues` 修复状态或文件 |
 | `new_source_parse_errors` | 检查本次新增解析错误及缺失记录；其余研究任务可以继续 |
 | `stale_source_identity_decisions` | 旧裁决与当前完整冲突组不匹配；重新复核身份策略后重建运行 |
-| `partial` 且只有 pending | 正常增量积压，不推进发布 |
+| 维护运行 `partial` 且有 approved | `Finalize` 增量发布 approved，保留 pending 和来源基线 |
+| 日常运行 `partial` 且只有 pending | 正常增量积压，不推进来源基线 |
 | completed | 检查发布摘要、网页与 Git 变化 |
 
 ## 6. 文件和结果去哪里

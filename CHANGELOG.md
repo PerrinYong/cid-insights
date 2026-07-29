@@ -6,6 +6,12 @@
 
 ### Framework
 
+- 维护批次新增安全检查点发布：人工复核或历史回填运行仍有 pending、但已产生 approved
+  资产时，`publish-approved` 会立即晋级已验证 Insight 并重建分析、Serving、网页数据和
+  README 摘要，同时保留运行 `partial` 状态、待研究任务和全部来源基线；重复执行保持
+  同一数据版本，避免单项目成果被同批次剩余任务阻塞。首个真实检查点已发布
+  agent-xiaohongshu-workbench 与 shex，正式覆盖达到 40 / 2,722，188 / 188 条声明具有
+  104 条 Evidence，公开版本更新为 `data-e1d4403d6cc66cb2bb4e`。
 - 核验上游 2018 年原始提交后，确认 `Key Master` 的项目链接从首次提交起即为空；解析器
   现将其归类为 `missing_project_url` 来源质量警告，保留未结构化计数但不虚构项目入口、
   项目身份或 Agent 任务。相同来源 revision 的确定性重跑将解析错误从 1 降为 0，

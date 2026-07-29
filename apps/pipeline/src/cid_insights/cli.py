@@ -27,7 +27,10 @@ from cid_insights.workflows.daily import (
     prepare_daily_run,
     prepare_manual_review_run,
 )
-from cid_insights.workflows.publication import publish_daily_run
+from cid_insights.workflows.publication import (
+    publish_approved_maintenance_analyses,
+    publish_daily_run,
+)
 from cid_insights.workflows.review import process_analysis_outputs, resume_review_job
 from cid_insights.workflows.run_status import inspect_runs
 
@@ -40,6 +43,51 @@ def _format_validation_error(error: ValidationError | ValueError) -> str:
         ]
         return "\n".join(messages)
     return str(error)
+
+
+def _add_publication_arguments(command_parser: argparse.ArgumentParser) -> None:
+    command_parser.add_argument("--run-directory", type=Path, required=True)
+    command_parser.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    command_parser.add_argument(
+        "--serving-root",
+        type=Path,
+        default=Path("data/serving"),
+    )
+    command_parser.add_argument(
+        "--public-data-root",
+        type=Path,
+        default=Path("apps/web/public/data"),
+    )
+    command_parser.add_argument(
+        "--analytical-root",
+        type=Path,
+        default=Path("data/analytical"),
+    )
+    command_parser.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    command_parser.add_argument(
+        "--link-health-baseline",
+        type=Path,
+        default=Path("data/current/link-health.json"),
+    )
+    command_parser.add_argument(
+        "--identity-review-baseline",
+        type=Path,
+        default=Path("data/current/identity-review.json"),
+    )
+    command_parser.add_argument("--taxonomy-version", default="2026.1")
+    command_parser.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -333,48 +381,16 @@ def build_parser() -> argparse.ArgumentParser:
         "publish-run",
         help="Promote approved analyses and atomically publish a completed daily run",
     )
-    publication.add_argument("--run-directory", type=Path, required=True)
-    publication.add_argument(
-        "--analysis-root",
-        type=Path,
-        default=Path("data/analysis-artifacts"),
+    _add_publication_arguments(publication)
+
+    partial_publication = subparsers.add_parser(
+        "publish-approved",
+        help=(
+            "Publish approved maintenance analyses while preserving pending jobs "
+            "and the source baseline"
+        ),
     )
-    publication.add_argument(
-        "--serving-root",
-        type=Path,
-        default=Path("data/serving"),
-    )
-    publication.add_argument(
-        "--public-data-root",
-        type=Path,
-        default=Path("apps/web/public/data"),
-    )
-    publication.add_argument(
-        "--analytical-root",
-        type=Path,
-        default=Path("data/analytical"),
-    )
-    publication.add_argument(
-        "--baseline",
-        type=Path,
-        default=Path("data/current/source-snapshot.json"),
-    )
-    publication.add_argument(
-        "--link-health-baseline",
-        type=Path,
-        default=Path("data/current/link-health.json"),
-    )
-    publication.add_argument(
-        "--identity-review-baseline",
-        type=Path,
-        default=Path("data/current/identity-review.json"),
-    )
-    publication.add_argument("--taxonomy-version", default="2026.1")
-    publication.add_argument(
-        "--quality-policy",
-        type=Path,
-        default=Path("config/quality/defaults.json"),
-    )
+    _add_publication_arguments(partial_publication)
     return parser
 
 
@@ -676,6 +692,32 @@ def main() -> None:
                 public_data_root=args.public_data_root,
                 analytical_root=args.analytical_root,
                 baseline_path=args.baseline,
+                link_health_baseline_path=args.link_health_baseline,
+                identity_review_baseline_path=args.identity_review_baseline,
+                taxonomy_version=args.taxonomy_version,
+                quality_policy_path=args.quality_policy,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileExistsError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "publish-approved":
+        try:
+            summary_path = publish_approved_maintenance_analyses(
+                run_directory=args.run_directory,
+                baseline_path=args.baseline,
+                analysis_root=args.analysis_root,
+                serving_root=args.serving_root,
+                public_data_root=args.public_data_root,
+                analytical_root=args.analytical_root,
                 link_health_baseline_path=args.link_health_baseline,
                 identity_review_baseline_path=args.identity_review_baseline,
                 taxonomy_version=args.taxonomy_version,

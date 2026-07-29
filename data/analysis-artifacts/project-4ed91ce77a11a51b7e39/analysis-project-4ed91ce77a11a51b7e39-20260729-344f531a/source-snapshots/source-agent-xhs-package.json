@@ -1,0 +1,32 @@
+{
+  "name": "agent-xiaohongshu-workbench",
+  "version": "0.2.0",
+  "description": "由 Codex Agent 驱动的小红书图文内容工作台：热点研究、拆解、原创文稿、去 AI 味、品牌配图与人工确认发布。",
+  "license": "MIT",
+  "author": "EthanYoQ",
+  "private": false,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "dev": "node server/index.mjs",
+    "build": "vite build",
+    "start": "node server/index.mjs --production",
+    "package:win": "npm run build && npm run make:desktop-icon && electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "@jackwener/opencli": "1.8.6",
+    "@vitejs/plugin-react": "5.0.4",
+    "express": "5.1.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "sharp": "0.34.4",
+    "vite": "6.4.2"
+  },
+  "devDependencies": {
+    "electron": "^38.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "main": "desktop/main.cjs"
+}
