@@ -2,7 +2,7 @@ import hashlib
 import shutil
 from pathlib import Path
 
-from cid_insights.contracts.source import SourceFileSnapshot, UpstreamSnapshot
+from cid_insights.contracts.source import IssueSeverity, SourceFileSnapshot, UpstreamSnapshot
 from cid_insights.source_markdown import parse_upstream_snapshot
 
 FIXTURE_ROOT = Path("tests/fixtures/upstream-sample")
@@ -80,3 +80,37 @@ def test_parser_reports_unsupported_project_shapes_instead_of_silently_dropping(
     invalid_entries = [issue for issue in parsed.issues if issue.code == "invalid_project_entry"]
     assert len(invalid_entries) == 1
     assert "unlinked-project.example" in invalid_entries[0].raw_markdown
+
+
+def test_parser_warns_when_a_retained_project_has_no_developer_heading(
+    tmp_path: Path,
+) -> None:
+    snapshot, snapshots_root = _fixture_snapshot(tmp_path)
+    consumer_path = snapshots_root / snapshot.snapshot_id / "files" / "README.md"
+    consumer_markdown = consumer_path.read_text(encoding="utf-8")
+    consumer_path.write_text(
+        consumer_markdown.replace(
+            "### 2026 年 7 月 28 号添加\n",
+            (
+                "### 2026 年 7 月 28 号添加\n\n"
+                "* :white_check_mark: [Unattributed Tool](https://example.com/unattributed)："
+                "保留但无法确认开发者归属\n"
+            ),
+            1,
+        ),
+        encoding="utf-8",
+    )
+
+    parsed = parse_upstream_snapshot(snapshot=snapshot, snapshots_root=snapshots_root)
+
+    unattributed = next(
+        record for record in parsed.records if record.project_name == "Unattributed Tool"
+    )
+    issue = next(issue for issue in parsed.issues if issue.code == "missing_developer_attribution")
+    assert unattributed.developer_name == "Unknown developer"
+    assert issue.severity is IssueSeverity.WARNING
+    assert not any(
+        candidate.severity is IssueSeverity.ERROR
+        and candidate.code == "missing_developer_attribution"
+        for candidate in parsed.issues
+    )

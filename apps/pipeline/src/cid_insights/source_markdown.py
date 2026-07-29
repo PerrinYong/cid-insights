@@ -470,7 +470,7 @@ def _parse_source_file(
                 _issue(
                     source_file=source_file,
                     line_number=line_number,
-                    severity=IssueSeverity.ERROR,
+                    severity=IssueSeverity.WARNING,
                     code="missing_developer_attribution",
                     message="project was retained with an explicit unknown developer",
                     raw_markdown="\n".join(project_lines),
