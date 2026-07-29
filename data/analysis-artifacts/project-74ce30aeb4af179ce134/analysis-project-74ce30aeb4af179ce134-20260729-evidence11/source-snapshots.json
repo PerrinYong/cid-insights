@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-74ce30aeb4af179ce134",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L115",
+      "captured_at": "2026-07-29T00:20:00Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "db796abe400e76df5971f39a7377524ae4d91ebc94c821d451043f13005c5656",
+      "byte_count": 418,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-readme",
+      "source_url": "https://raw.githubusercontent.com/song-of-books/song-of-books.github.io/main/README.md",
+      "captured_at": "2026-07-29T00:20:10Z",
+      "content_path": "source-snapshots/source-official-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "27e7b12561596fdfdaa83a4d988fc0d967c192dcd8e28e5b71c88fbcd7607e2a",
+      "byte_count": 299,
+      "truncated": true
+    }
+  ]
+}

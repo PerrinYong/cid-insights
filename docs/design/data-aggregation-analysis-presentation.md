@@ -322,7 +322,7 @@ Methodology
 - 带校验和的不可变 serving bundle；
 - Vue 真实数据页面、ECharts 图表、组合筛选、分页与 URL 状态；
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
-- 47 个固定官方证据版本的真实分析，其中 6 个采用 Evidence 1.1 来源快照完整闭环。
+- 52 个固定官方证据版本的真实分析，其中 11 个采用 Evidence 1.1 来源快照完整闭环。
 
 后续实现：
 

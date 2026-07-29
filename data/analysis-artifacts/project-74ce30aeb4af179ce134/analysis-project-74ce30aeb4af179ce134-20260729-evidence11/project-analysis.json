@@ -1,0 +1,167 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-74ce30aeb4af179ce134-20260729-evidence11",
+  "project_id": "project-74ce30aeb4af179ce134",
+  "analyzed_at": "2026-07-29T00:21:30Z",
+  "identity": {
+    "project_name": "诗经阅读",
+    "developer_name": "wisemonkey1990",
+    "primary_url": "https://song-of-books.github.io/",
+    "repository_url": "https://github.com/song-of-books/song-of-books.github.io"
+  },
+  "editorial": {
+    "one_sentence": "面向希望系统阅读《诗经》的学生与普通读者，通过完整篇目、分类、搜索、拼音和收藏，把分散的原文与阅读辅助集中到一个古风网页中。",
+    "short_summary": "诗经阅读（仓库标题为“诗三百”）是一款收录《诗经》305 篇的网页阅读产品。它用分类浏览、关键词搜索、拼音标注、收藏与分享降低查找和持续阅读成本，并通过 GitHub Pages 提供无需安装的访问入口。",
+    "why_it_matters": "它展示了内容型独立产品的一个克制路径：不把经典文本包装成复杂课程，而是围绕查找、辨音、回访和分享这些连续阅读动作补齐轻量工具。",
+    "key_takeaways": [
+      "内容产品可以先围绕查找、阅读和回访形成短而完整的任务链。",
+      "把拼音、收藏和分享放在原文附近，比单独堆叠学习模块更贴近实际阅读。",
+      "公共内容与静态托管结合，可以降低产品持续开放的基础设施负担。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "阅读或学习《诗经》的学生",
+      "希望查找特定篇目或关键词的普通读者",
+      "需要拼音辅助阅读古典文本的用户"
+    ],
+    "usage_contexts": [
+      "按篇目或分类连续阅读《诗经》",
+      "搜索含有特定词句的篇目",
+      "借助拼音辨读并收藏之后要重读的内容"
+    ],
+    "jobs_to_be_done": [
+      "在一个入口浏览完整《诗经》篇目",
+      "快速定位目标篇目或关键词",
+      "保留感兴趣的篇目并向他人分享"
+    ],
+    "pain_points": [
+      "原文、拼音与阅读辅助常分散在不同资料中",
+      "线性长列表不利于定位具体篇目",
+      "一次阅读后缺少轻量的回访入口"
+    ],
+    "existing_alternatives": [
+      "纸质《诗经》读本",
+      "通用古诗文网站",
+      "搜索引擎逐篇查找"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web browser"
+    ],
+    "core_capabilities": [
+      "收录并展示《诗经》305 篇",
+      "按分类浏览篇目",
+      "按关键词搜索",
+      "显示拼音标注",
+      "收藏和分享篇目"
+    ],
+    "workflow": [
+      "打开网页并从分类或搜索进入篇目",
+      "阅读原文并按需查看拼音",
+      "收藏感兴趣的篇目",
+      "继续浏览或分享当前内容"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "只围绕《诗经》305 篇组织专门阅读体验",
+      "把分类、搜索、拼音、收藏和分享组合成连续阅读工作流",
+      "使用静态网页提供低门槛访问"
+    ],
+    "tradeoffs": [
+      "聚焦单一经典能够保持界面简单，但不覆盖更广泛的古诗文需求",
+      "收藏等浏览器端体验的跨设备同步能力未从公开资料确认"
+    ],
+    "limitations": [
+      "官方 README 没有说明注释、译文的来源与校订方法",
+      "本次没有系统验证全部 305 篇的完整性和文本准确性",
+      "没有公开的无障碍、离线或账户同步说明"
+    ],
+    "comparable_projects": [
+      "通用古诗文阅读网站",
+      "电子版经典读本"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "partial",
+    "pricing_model": [],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "education",
+    "secondary_domains": [],
+    "primary_jtbd": "learn_skill",
+    "capability_tags": [
+      "search",
+      "filtering",
+      "publishing"
+    ],
+    "user_tags": [
+      "students",
+      "general_users"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游在 2026-07-22 将诗经阅读记录为包含全文、拼音、收藏与搜索的《诗经》阅读产品。",
+      "evidence_ids": [
+        "ev-upstream-record"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-reading-features",
+      "kind": "source_fact",
+      "statement": "官方 README 说明产品收录《诗经》305 篇，并支持分类浏览、关键词搜索、拼音标注、收藏和分享。",
+      "evidence_ids": [
+        "ev-readme-features"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-deployment",
+      "kind": "code_fact",
+      "statement": "官方 README 说明项目通过 GitHub Actions 自动部署到 GitHub Pages。",
+      "evidence_ids": [
+        "ev-readme-deployment"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-editorial-value",
+      "kind": "editorial_interpretation",
+      "statement": "该项目值得借鉴之处是围绕单一内容集合，把查找、辨读、收藏和分享组织成一条轻量阅读链。",
+      "evidence_ids": [
+        "ev-readme-features"
+      ],
+      "confidence": 0.92
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.9,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "注释与译文来源",
+      "全文校订方法",
+      "收藏数据是否跨设备同步",
+      "用户规模"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

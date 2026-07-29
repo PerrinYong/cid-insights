@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-f7885da9321a4aa93014",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/pages/README-Programmer-Edition.md#L77",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T00:20:00Z",
+      "supports": [
+        "claims.claim-upstream-record",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [CodeScope](https://github.com/Timwood0x10/CodeScope)：代码图引擎 + MCP 协议工具链，让 AI 验证代码是否符合声明，支持 C/C++、Rust、Python、Go、JS/TS、Java 等 8 种语言，提供 40+ MCP 工具，可接入 Claude Desktop / Cursor - [Release](https://github.com/Timwood0x10/CodeScope/releases/tag/v0.2.3)",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-positioning",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Timwood0x10/CodeScope/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:21:00Z",
+      "supports": [
+        "claims.claim-positioning",
+        "claims.claim-editorial-value",
+        "editorial.why_it_matters"
+      ],
+      "excerpt": "It transforms source code into verifiable facts, understandable models, and inspectable evidence — enabling AI to validate claims against reality instead of hallucinating.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-tools",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Timwood0x10/CodeScope/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:21:00Z",
+      "supports": [
+        "claims.claim-language-tools",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "It indexes source code into a structured code graph (call graph + reference graph + module knowledge), then exposes **42 MCP tools** that let AI agents locate symbols, trace call paths, verify claims, detect documentation drift, and analyze architecture.",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-languages",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Timwood0x10/CodeScope/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:21:00Z",
+      "supports": [
+        "claims.claim-language-tools",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "| Python | ✅ | ✅ | ✅ | | Go | ✅ | ✅ | ✅ | | C | ✅ | ✅ | ✅ | | C++ | ✅ | ✅ | ✅ | | Rust | ✅ | ✅ | ✅ | | JavaScript | ✅ | ✅ | ✅ | | TypeScript | ✅ | ✅ | ✅ | | Java | ✅ | ✅ | ✅ |",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-parser",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Timwood0x10/CodeScope/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:21:00Z",
+      "supports": [
+        "claims.claim-technology",
+        "business_and_technology.technology_facts"
+      ],
+      "excerpt": "| Parser | tree-sitter (unified AST IR, 8 languages) |",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-indexer",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Timwood0x10/CodeScope/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:21:00Z",
+      "supports": [
+        "claims.claim-technology",
+        "business_and_technology.technology_facts"
+      ],
+      "excerpt": "| Indexer | C++23 (Clang 17+), SQLite (WAL mode, FTS5) |",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-server",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Timwood0x10/CodeScope/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:21:00Z",
+      "supports": [
+        "claims.claim-technology",
+        "business_and_technology.technology_facts"
+      ],
+      "excerpt": "| Server | Rust 2024 Edition, MCP Protocol (JSON-RPC 2.0, stdio transport) |",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-verification",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Timwood0x10/CodeScope/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:21:00Z",
+      "supports": [
+        "claims.claim-verification",
+        "claims.claim-editorial-value",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "| `verify_integrity` | Check README-promised features actually exist in code. | | `verify_claim` | Verify a single claim (capability_exists / contract_holds / architecture_follows). | | `verify_summary` | Parse natural-language summary and verify each claim. | | `verify_review` | Verify code review comment claims. | | `verify_reality` | Verify a single AI statement against code evidence. |",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-boundary",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Timwood0x10/CodeScope/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:21:00Z",
+      "supports": [
+        "claims.claim-boundary",
+        "differentiation.limitations"
+      ],
+      "excerpt": "| **Windows** ⚠️ **Beta** | MinGW-w64 14.0.0+, Rust `x86_64-pc-windows-gnu` target, cmake. LadybugDB/Cypher not available (SQLite-only). |",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme-license",
+      "source_type": "official_readme",
+      "source_url": "https://raw.githubusercontent.com/Timwood0x10/CodeScope/main/README.md",
+      "source_snapshot_id": "source-official-readme",
+      "accessed_at": "2026-07-29T00:21:00Z",
+      "supports": [
+        "business_and_technology.open_source"
+      ],
+      "excerpt": "**Version**: v0.2.4 | **License**: Apache 2.0",
+      "strength": "explicit"
+    }
+  ]
+}

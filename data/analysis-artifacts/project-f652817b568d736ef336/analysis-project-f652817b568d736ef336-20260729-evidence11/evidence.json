@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-f652817b568d736ef336",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream-record",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/19d37429297097edd466d0674390a9e0bbdac493/README.md#L155",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-07-29T00:20:00Z",
+      "supports": [
+        "claims.claim-upstream-record",
+        "identity"
+      ],
+      "excerpt": "* :white_check_mark: [diffMaster](https://diff.boyeye.com)：支持多格式的文档比对",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-positioning",
+      "source_type": "official_homepage",
+      "source_url": "https://diff.boyeye.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:20:50Z",
+      "supports": [
+        "claims.claim-local-privacy",
+        "claims.claim-editorial-value",
+        "product_model.privacy_characteristics"
+      ],
+      "excerpt": "DiffMaster 支持文档、文件多格式在线差异比对，包括 PDF、Word、Excel、代码、Markdown 等。数据完全本地处理，不上传服务器，隐私安全有保障。免登录、免注册，拖拽上传即用。提供 Chrome 扩展，随处可用。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-formats",
+      "source_type": "official_homepage",
+      "source_url": "https://diff.boyeye.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:20:50Z",
+      "supports": [
+        "claims.claim-formats",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "支持 TXT、MD、HTML、JS/CSS、PDF、DOC、DOCX、PPTX、JSON 等文本格式文件对比。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-diff-view",
+      "source_type": "official_homepage",
+      "source_url": "https://diff.boyeye.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:20:50Z",
+      "supports": [
+        "claims.claim-diff-view",
+        "claims.claim-editorial-value",
+        "product_model.core_capabilities"
+      ],
+      "excerpt": "字符级差异高亮，逐行标注增删内容。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage-extension",
+      "source_type": "official_homepage",
+      "source_url": "https://diff.boyeye.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-07-29T00:20:50Z",
+      "supports": [
+        "claims.claim-extension",
+        "product_model.product_forms"
+      ],
+      "excerpt": "提供 Chrome 扩展，可从页面唤起。",
+      "strength": "explicit"
+    }
+  ]
+}

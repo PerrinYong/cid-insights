@@ -361,7 +361,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     page.getByText('复核修正率', { exact: true }).locator('..'),
   ).toContainText(formatPercent(correctionRate))
   await expect(page.getByRole('link', { name: 'Fin-Agent' })).toBeVisible()
-  await expect(page.getByText('已复核 · 有修正')).toBeVisible()
+  await expect(page.getByText('已复核 · 有修正').first()).toBeVisible()
   await expect(page.getByText('未提供').first()).toBeVisible()
   await expect(page.getByText(`gpt-5.6 · ${gpt56Count}`)).toBeVisible()
   await expect(

@@ -1,0 +1,217 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-da634b9c635fddc72b4f-20260729-evidence11",
+  "project_id": "project-da634b9c635fddc72b4f",
+  "analyzed_at": "2026-07-29T00:21:30Z",
+  "identity": {
+    "project_name": "TomlJump",
+    "developer_name": "hongshuo-wang",
+    "primary_url": "https://github.com/hongshuo-wang/TomlJump",
+    "repository_url": "https://github.com/hongshuo-wang/TomlJump"
+  },
+  "editorial": {
+    "one_sentence": "面向维护 TOML 配置项目的开发者，通过可信的双向定义跳转，把配置表、键、文件路径和源码声明连接起来，减少在编辑器中手工搜索配置实现的成本。",
+    "short_summary": "TomlJump 是面向 JetBrains、VS Code 及兼容编辑器的开源导航扩展。它在 TOML table、key、项目文件、Python entry point 与 Go、Python、Java、TypeScript、JavaScript 源码声明之间建立双向跳转，并在歧义或低置信关系下选择不提供结果。",
+    "why_it_matters": "它展示了开发工具差异化不一定来自覆盖更多功能：明确不做语法高亮、格式化和补全，把产品边界集中在保守导航，反而更容易与现有语言工具协作并建立可信预期。",
+    "key_takeaways": [
+      "开发工具可以围绕一个高频编辑动作同时覆盖多种宿主，而不是复制完整语言服务器。",
+      "对歧义关系保持安静，是比提高表面命中率更重要的可信度设计。",
+      "明确列出“不做什么”，有助于界定与相邻插件的组合关系。"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "维护 TOML 配置与源码映射的开发者",
+      "使用 JetBrains 或 VS Code 兼容编辑器的多语言项目团队",
+      "维护 pyproject.toml 入口定义的 Python 开发者"
+    ],
+    "usage_contexts": [
+      "从 TOML table 或 key 定位实现它的源码声明",
+      "从源码字段反向回到对应配置",
+      "从 TOML 相对路径打开项目文件",
+      "从 pyproject.toml entry point 定位 Python callable"
+    ],
+    "jobs_to_be_done": [
+      "在配置与实现之间快速导航",
+      "确认同名配置字段属于哪个源码容器",
+      "在不同编辑器中保持一致的配置导航能力"
+    ],
+    "pain_points": [
+      "配置键与源码字段之间缺少编辑器原生链接",
+      "同名字段和嵌套配置容易产生错误跳转",
+      "手工全文搜索会混入测试、文档和无关声明"
+    ],
+    "existing_alternatives": [
+      "编辑器全文搜索",
+      "TOML 语言服务器提供的通用能力",
+      "手工在配置文件和源码之间切换"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "plugin"
+    ],
+    "platforms": [
+      "JetBrains IDEs",
+      "Visual Studio Code",
+      "Open VSX compatible editors"
+    ],
+    "core_capabilities": [
+      "从 TOML table 和 key 跳转到源码声明",
+      "从源码声明反向跳转到 TOML",
+      "解析 TOML 相对项目文件路径",
+      "解析 pyproject.toml Python entry point",
+      "在多目标时使用编辑器原生选择器",
+      "在语法错误、歧义或低可信关系下拒绝猜测"
+    ],
+    "workflow": [
+      "在受支持的编辑器中安装扩展",
+      "在 TOML 或源码声明上调用原生 Go to Definition/Declaration",
+      "扩展根据配置容器、键和语言声明寻找可信目标",
+      "单一目标直接跳转，多目标交给编辑器选择器",
+      "无法建立可信关系时保持原有编辑器行为"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "local_first",
+      "offline"
+    ],
+    "privacy_characteristics": [
+      "官方 README 声明不包含遥测",
+      "项目文件与导航数据在本地匹配，不通过网络发送"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "同时提供 JetBrains 与 VS Code 兼容扩展",
+      "围绕 TOML 与源码的双向链接而非通用 TOML 编辑功能",
+      "在歧义和低可信场景中主动不生成跳转"
+    ],
+    "tradeoffs": [
+      "保守匹配降低误跳转，也会放弃部分可猜测但无法确认的关系",
+      "跨编辑器交付扩大覆盖面，同时增加两套宿主集成的维护成本"
+    ],
+    "limitations": [
+      "不提供语法高亮、格式化、schema 校验、诊断、补全、Find Usages 或重命名",
+      "配置源码匹配目前只覆盖公开列出的五种语言",
+      "Inline table、部分 dotted key 和局部或嵌套声明等低可信关系不产生跳转"
+    ],
+    "comparable_projects": [
+      "编辑器原生 Go to Definition",
+      "TOML 语言服务器",
+      "配置 schema 导航插件"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "yes",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "Kotlin",
+        "category": "programming_language",
+        "evidence_ids": [
+          "ev-readme-technology"
+        ]
+      },
+      {
+        "name": "TypeScript",
+        "category": "programming_language",
+        "evidence_ids": [
+          "ev-readme-technology"
+        ]
+      }
+    ],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "developer_tools",
+    "secondary_domains": [
+      "productivity"
+    ],
+    "primary_jtbd": "build_software",
+    "capability_tags": [
+      "search",
+      "debugging",
+      "privacy_protection"
+    ],
+    "user_tags": [
+      "developers"
+    ],
+    "technology_tags": [
+      "kotlin",
+      "typescript"
+    ],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-upstream-record",
+      "kind": "structured_extraction",
+      "statement": "上游将 TomlJump 记录为连接 TOML、项目文件和五种语言源码声明的 JetBrains 与 VS Code 导航插件。",
+      "evidence_ids": [
+        "ev-upstream-record"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-navigation",
+      "kind": "source_fact",
+      "statement": "官方 README 说明扩展在 TOML table、key 与源码声明之间建立双向链接，并支持项目文件和 Python entry point。",
+      "evidence_ids": [
+        "ev-readme-navigation"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-conservative",
+      "kind": "source_fact",
+      "statement": "官方 README 明确说明在语法错误、歧义或不受支持时不产生推测性跳转。",
+      "evidence_ids": [
+        "ev-readme-conservative"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-privacy",
+      "kind": "source_fact",
+      "statement": "官方 README 声明扩展没有遥测，且不会通过网络发送项目文件或导航数据。",
+      "evidence_ids": [
+        "ev-readme-privacy"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-technology-license",
+      "kind": "code_fact",
+      "statement": "官方 README 说明核心使用 Kotlin、VS Code 扩展使用 TypeScript，并以 MIT License 发布。",
+      "evidence_ids": [
+        "ev-readme-technology",
+        "ev-readme-license"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-editorial-value",
+      "kind": "editorial_interpretation",
+      "statement": "TomlJump 的可借鉴点是用保守失败策略和明确非目标，把导航准确性置于功能覆盖率之前。",
+      "evidence_ids": [
+        "ev-readme-conservative",
+        "ev-readme-boundary"
+      ],
+      "confidence": 0.96
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.97,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "真实项目中的命中率与误跳转率",
+      "不同兼容编辑器的行为差异",
+      "实际用户规模"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

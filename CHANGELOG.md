@@ -6,6 +6,10 @@
 
 ### Framework
 
+- 完成诗经阅读、Voor AI、TomlJump、diffMaster 与 CodeScope 的 Evidence 1.1
+  有界研究和 taxonomy 人工治理复核，使正式分析达到 52 个、248 条有证据声明和
+  169 条 Evidence；当前 11 个 Evidence 1.1 资产均保存可复现的来源快照，公开版本
+  更新为 `data-21816ab36c4cc96da187`。
 - 完成 supergeo.info、8码快传、Semaphore、AI杂志生成器与 Palworld Breeding
   Calculator 的 Evidence 1.1 有界研究回填，使正式分析达到 47 个、219 条有证据声明
   和 137 条 Evidence；当前 6 个 Evidence 1.1 资产均保存可复现的来源快照。

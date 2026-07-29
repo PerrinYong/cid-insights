@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-2026-07-29-12-project-d9fa368b9aa1336eec64-historical_backfill",
+  "run_id": "backfill-2026-07-29-12",
+  "project_id": "project-d9fa368b9aa1336eec64",
+  "resolution": "requeue_after_review",
+  "reviewer_note": "Rejected single-sample multi_model_workspace suggestion; existing content_creation, ai_tools, generation and automation terms cover the product without taxonomy expansion.",
+  "initial_disposition": "review_required",
+  "initial_reasons": [
+    "New taxonomy suggestions require human review."
+  ],
+  "initial_bundle_sha256": "8526f2b2e306f90947ef42fa35a3f90b42cca81f31ecaf54916fefd15dc39a13",
+  "resolved_bundle_sha256": "86e9ecd68284a93666f2454fcf4813b16542146cb66aae9e14bb494e49d4fad1",
+  "content_changed": true,
+  "resolved_at": "2026-07-29T00:30:13.215485Z"
+}
