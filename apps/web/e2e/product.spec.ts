@@ -575,6 +575,26 @@ test('project details expose the published primary-link health state', async ({ 
   )
 })
 
+test('closed projects identify their primary URL as a historical entry', async ({ page }) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
+  const closedProject = projectIndex.projects.find(
+    (project) =>
+      project.status === 'closed' &&
+      project.primary_url &&
+      dataHealth.project_links.find((item) => item.project_id === project.project_id)?.status !==
+        'unsafe',
+  )
+  if (!closedProject) throw new Error('Published data needs one closed project with a safe URL')
+
+  await page.goto(`/projects/${closedProject.project_id}`)
+
+  await expect(page.getByRole('link', { name: '查看历史入口' })).toHaveAttribute(
+    'href',
+    closedProject.primary_url,
+  )
+})
+
 test('unsafe primary links are visible as evidence but cannot be opened', async ({ page }) => {
   const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
   const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')

@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-0077cb289c87566c6dfe",
+  "snapshots": [
+    {
+      "snapshot_id": "source-chatgpt-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L5742-L5743",
+      "captured_at": "2026-07-29T14:39:00Z",
+      "content_path": "source-snapshots/source-chatgpt-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "66e40c46e88f3229c1bdf3064f59923be588fa2dd2d56560db2ea93c1c6826c8",
+      "byte_count": 645,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-chatgpt-current-readme",
+      "source_url": "https://github.com/lencx/ChatGPT/blob/v2-dev/README.md",
+      "captured_at": "2026-07-29T14:39:15Z",
+      "content_path": "source-snapshots/source-chatgpt-current-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "d66c9e9b209b65138255575f41918d83108d404a6ae262ecc3cf63778986ec98",
+      "byte_count": 572,
+      "truncated": true
+    },
+    {
+      "snapshot_id": "source-chatgpt-release-readme",
+      "source_url": "https://github.com/lencx/ChatGPT/blob/release-v1.1.0/README.md",
+      "captured_at": "2026-07-29T14:39:30Z",
+      "content_path": "source-snapshots/source-chatgpt-release-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "e95af8288936e0af2935419275781f069964ff0a6dc744f5fa08b96350368287",
+      "byte_count": 670,
+      "truncated": true
+    }
+  ]
+}

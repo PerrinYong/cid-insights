@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-00fd18cdda39d3f50651",
+  "evidence": [
+    {
+      "evidence_id": "ev-coloring-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L3170",
+      "source_snapshot_id": "source-coloring-upstream",
+      "accessed_at": "2026-07-29T14:40:35Z",
+      "supports": [
+        "identity",
+        "editorial",
+        "differentiation.limitations",
+        "claims.claim-coloring-library"
+      ],
+      "excerpt": "提供各种类型的着色图，支持收藏和PDF下载，所有着色图均是用AI生成",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-coloring-home",
+      "source_type": "official_homepage",
+      "source_url": "https://ai-coloring-pages.art/",
+      "source_snapshot_id": "source-coloring-home",
+      "accessed_at": "2026-07-29T14:40:50Z",
+      "supports": [
+        "editorial",
+        "problem_model",
+        "product_model",
+        "differentiation",
+        "claims.claim-coloring-library",
+        "claims.claim-coloring-categories",
+        "claims.claim-coloring-workflow",
+        "claims.claim-coloring-audiences",
+        "claims.claim-coloring-pattern"
+      ],
+      "excerpt": "Discover free, printable AI coloring pages for kids and adults—from fun cartoons to relaxing mandalas.",
+      "strength": "explicit"
+    }
+  ]
+}

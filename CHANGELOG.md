@@ -6,6 +6,15 @@
 
 ### Framework
 
+- 完成维护研究批次 `backfill-2026-07-29-03`：使用 Codex / `gpt-5.6-sol`、Prompt 2.1
+  与 Evidence 1.1 发布 lencx/ChatGPT、AIInLink、诗雨、AIColoringPages 和 SVG to
+  PNG。对历史项目保留关闭与未知边界；其中 SVG to PNG 明确识别为原域名已被其他业务
+  重新利用，避免把 HTTP 可访问误判为原产品仍可用。正式 Insight 提升至 56 / 2,725，
+  本批 24 / 24 条声明均有 Evidence，12 / 12 条 Evidence 均保存可复核来源快照；当前
+  发布为 `data-3ae1ebc8516aaf1ee18a`。
+- 关闭项目的详情页不再把原始 URL 表述为“访问产品”，统一改为“查看历史入口”；链接与
+  数据协议保持不变，并以真实关闭项目补充浏览器回归，避免域名转手后形成仍在推荐产品的
+  错觉。
 - 完成维护研究批次 `backfill-2026-07-29-02`：使用 Codex / `gpt-5.6-sol`、Prompt 2.1
   与 Evidence 1.1 发布芦苇、SiYuan、MoreiTunesConnect_iOS、共鸣 Chat 和幸运硬币。
   对下架或失联项目只保留可验证的历史定位与未知项，不把旧产品介绍写成当前能力。正式

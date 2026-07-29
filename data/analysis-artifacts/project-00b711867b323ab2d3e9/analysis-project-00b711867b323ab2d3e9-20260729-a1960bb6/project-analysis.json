@@ -1,0 +1,186 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-00b711867b323ab2d3e9-20260729-a1960bb6",
+  "project_id": "project-00b711867b323ab2d3e9",
+  "analyzed_at": "2026-07-29T14:43:00Z",
+  "identity": {
+    "project_name": "AIInLink",
+    "developer_name": "jankarong",
+    "primary_url": "https://aiinlink.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向寻找 AI 工具与独立产品的创作者、开发者和小团队，通过人工审核的分类目录与项目提交入口降低发现和筛选成本。",
+    "short_summary": "AIInLink 是一个面向 AI 工具、SaaS 和 vibe coding 项目的策展目录。首页提供项目列表、分类浏览与提交入口；About 页面说明每个工具上线前经过审核，并不接受联盟佣金、付费排名或赞助展示。",
+    "why_it_matters": "它把目录产品的核心从“收录更多链接”收敛到明确选品视角、人工审核与利益关系披露，展示了小型策展产品如何通过可信筛选而非复杂功能建立价值。",
+    "key_takeaways": [
+      "清晰限定收录对象，能让目录形成可识别的策展视角",
+      "公开审核规则和商业关系有助于建立推荐可信度",
+      "浏览与提交形成内容供给闭环，但持续价值取决于稳定审核与更新"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "寻找 AI 工具的创作者",
+      "研究独立产品的开发者",
+      "需要筛选 SaaS 工具的小团队",
+      "希望提交产品的 maker"
+    ],
+    "usage_contexts": [
+      "按主题浏览 AI 工具与 maker 项目",
+      "寻找由 vibe coding 构建的产品案例",
+      "提交已上线的 AI 工具等待审核"
+    ],
+    "jobs_to_be_done": [
+      "从经过筛选的目录中发现适合当前任务的 AI 工具或独立产品"
+    ],
+    "pain_points": [
+      "AI 工具信息分散且重复",
+      "普通目录难以判断收录是否经过审核",
+      "付费排名或联盟佣金可能影响推荐可信度"
+    ],
+    "existing_alternatives": [
+      "通用 AI 工具导航站",
+      "Product Hunt 等产品发布社区",
+      "搜索引擎和社交媒体推荐"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "现代浏览器"
+    ],
+    "core_capabilities": [
+      "工具与项目目录",
+      "分类浏览",
+      "项目详情入口",
+      "人工审核",
+      "项目提交"
+    ],
+    "workflow": [
+      "访问首页或分类入口",
+      "浏览经过筛选的 AI 工具、SaaS 与 maker 项目",
+      "进入项目详情或外部产品",
+      "开发者登录后提交已上线工具等待审核"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "提交功能要求登录并与账号关联",
+      "公开页面提供隐私政策入口"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "聚焦 vibe coding 产品、AI 工具和 maker 项目",
+      "公开说明所有工具上线前经过人工审核",
+      "声明不接受联盟佣金、付费排名或赞助展示"
+    ],
+    "tradeoffs": [
+      "人工策展能提升一致性，但审核吞吐和更新速度受维护能力限制",
+      "聚焦 vibe coding 形成鲜明视角，也会缩小覆盖面",
+      "目录能降低发现成本，但对工具效果的验证深度仍有限"
+    ],
+    "limitations": [
+      "未找到公开源码或技术实现说明",
+      "未验证每个目录项目的持续可用性",
+      "本次研究未确认收藏和评论功能在当前版本中的可用状态"
+    ],
+    "comparable_projects": [
+      "AI 工具导航站",
+      "Product Hunt",
+      "独立开发者项目目录"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "ai_tools",
+    "secondary_domains": [
+      "developer_tools"
+    ],
+    "primary_jtbd": "search_information",
+    "capability_tags": [
+      "aggregation",
+      "filtering",
+      "publishing"
+    ],
+    "user_tags": [
+      "content_creators",
+      "developers",
+      "small_teams"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-aiinlink-directory",
+      "kind": "source_fact",
+      "statement": "AIInLink 提供 AI 工具、SaaS 与 maker 项目的在线浏览和提交入口。",
+      "evidence_ids": [
+        "ev-aiinlink-home",
+        "ev-aiinlink-upstream"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-aiinlink-focus",
+      "kind": "source_fact",
+      "statement": "当前首页将 vibe coding 产品作为主要策展视角。",
+      "evidence_ids": [
+        "ev-aiinlink-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-aiinlink-review",
+      "kind": "source_fact",
+      "statement": "About 页面说明每个工具上线前都会经过审核。",
+      "evidence_ids": [
+        "ev-aiinlink-about"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-aiinlink-independence",
+      "kind": "source_fact",
+      "statement": "项目声明不接受联盟佣金、付费排名或赞助展示。",
+      "evidence_ids": [
+        "ev-aiinlink-about"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-aiinlink-pattern",
+      "kind": "editorial_interpretation",
+      "statement": "明确的选品边界、人工审核与利益关系披露共同构成该目录的主要信任机制。",
+      "evidence_ids": [
+        "ev-aiinlink-home",
+        "ev-aiinlink-about"
+      ],
+      "confidence": 0.97
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.97,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "公开源码",
+      "当前收藏和评论功能状态",
+      "目录项目持续可用性检查机制"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

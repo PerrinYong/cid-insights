@@ -42,6 +42,11 @@ const primaryLinkHealth = computed(() => {
   return publishedHealth ?? { status: 'not_checked' as const }
 })
 const primaryLinkIsSafe = computed(() => primaryLinkHealth.value.status !== 'unsafe')
+const primaryLinkLabel = computed(() => {
+  if (projectItem.value?.status === 'closed') return '查看历史入口 ↗'
+  if (primaryLinkHealth.value.status === 'confirmed_unreachable') return '尝试访问 ↗'
+  return '访问产品 ↗'
+})
 const analysis = computed(() => detail.value?.project.latest_analysis)
 const evidence = computed(() => detail.value?.project.evidence?.evidence ?? [])
 const relatedProjects = computed(() =>
@@ -144,11 +149,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
               target="_blank"
               rel="noreferrer"
             >
-              {{
-                primaryLinkHealth.status === 'confirmed_unreachable'
-                  ? '尝试访问 ↗'
-                  : '访问产品 ↗'
-              }}
+              {{ primaryLinkLabel }}
             </a>
             <button v-else class="button button--disabled" type="button" disabled>
               已阻止不安全地址

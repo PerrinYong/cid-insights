@@ -1,34 +1,34 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-f321b0d9e795bdbb030b",
+  "data_version": "data-3ae1ebc8516aaf1ee18a",
   "source_revision": "a1960bb68f3db20d8111bfee4ad7ac44d4434eef",
-  "data_generated_at": "2026-07-29T14:32:48.325719Z",
+  "data_generated_at": "2026-07-29T14:46:01.362788Z",
   "viewport": {
     "width": 1440,
     "height": 900,
     "device_scale_factor": 1
   },
   "preview_project": {
-    "project_id": "project-006a87ee288207993adb",
-    "project_name": "幸运硬币",
+    "project_id": "project-00fed10649d3e8a590be",
+    "project_name": "SVG to PNG",
     "analysis_agent": "codex",
     "analysis_model": "gpt-5.6-sol"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 143812,
-      "sha256": "197328ad9ff921a1e26df3390ffde392d3b6c402fd9d23f0cd30f714f1c68c77"
+      "byte_count": 143703,
+      "sha256": "e94449e6e6488ae418922f7c8e474dd8bce202e31688bdff77632b47ad92fdf9"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 157127,
-      "sha256": "4098d24b204c79726653643ba57374f60211b5b6dd6a58681e38493f708a72a7"
+      "byte_count": 157149,
+      "sha256": "8bca7e7d1c6bd4d4072f74df0daef74a8f04b5cb9b98feb493bbe11e06359e91"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 121551,
-      "sha256": "5000fe5f9600fed2a557e07696366461ebfe5f68daafcfe17bac239df84c00b5"
+      "byte_count": 117638,
+      "sha256": "d6b3a7524a6671d30831e9dd875f542e7b30cc0514e12f9763b6e97f2a156927"
     }
   ]
 }

@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-00c4b4a086cd0171c2e0",
+  "snapshots": [
+    {
+      "snapshot_id": "source-shiyu-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-2018-2020.md#L606",
+      "captured_at": "2026-07-29T14:40:10Z",
+      "content_path": "source-snapshots/source-shiyu-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "74cc082388a3e23d3199a4c3eaeefca12589fac26f987c81b51fa229b08c185d",
+      "byte_count": 325,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-shiyu-introduction",
+      "source_url": "https://meta.appinn.net/t/topic/9059",
+      "captured_at": "2026-07-29T14:40:25Z",
+      "content_path": "source-snapshots/source-shiyu-introduction.md",
+      "content_format": "markdown",
+      "content_sha256": "dd904d504ed83e1fd431f017e12001b19d85d65491a228bd26037645829bb546",
+      "byte_count": 755,
+      "truncated": true
+    }
+  ]
+}
