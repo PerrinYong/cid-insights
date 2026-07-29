@@ -50,12 +50,17 @@ interface PublishedProjectIndex {
 
 interface PublishedProjectDetail {
   project: {
+    project_id: string
+    project_name: string
     latest_analysis?: {
       problem_model: {
         pain_points: string[]
       }
     } | null
   }
+  similar_projects: Array<{
+    similar_project_id: string
+  }>
 }
 
 interface PublishedOverview {
@@ -423,6 +428,69 @@ test('project search reaches approved analysis details', async ({ page }) => {
     approvedProject.analysis_model!,
   )
   await expect(page.getByText(/source_fact/)).toHaveCount(0)
+})
+
+test('project route changes never retain the previous project while loading', async ({
+  page,
+}) => {
+  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  let navigationPair:
+    | {
+        source: PublishedProjectIndex['projects'][number]
+        target: PublishedProjectIndex['projects'][number]
+      }
+    | undefined
+
+  for (const source of projectIndex.projects.filter(
+    (project) => project.analysis_status !== 'not_analyzed',
+  )) {
+    const detail = await loadPublishedPayload<PublishedProjectDetail>(
+      `projects/${source.project_id}.json`,
+    )
+    const target = projectIndex.projects.find(
+      (project) =>
+        project.analysis_status !== 'not_analyzed' &&
+        detail.similar_projects.some(
+          (similar) => similar.similar_project_id === project.project_id,
+        ),
+    )
+    if (target) {
+      navigationPair = { source, target }
+      break
+    }
+  }
+  if (!navigationPair) {
+    throw new Error('Published data needs two related projects with analysis details')
+  }
+
+  let releaseTargetRequest: (() => void) | undefined
+  const targetRequestReleased = new Promise<void>((resolve) => {
+    releaseTargetRequest = resolve
+  })
+  await page.route(
+    `**/projects/${navigationPair.target.project_id}.json`,
+    async (route) => {
+      await targetRequestReleased
+      await route.continue()
+    },
+  )
+  await page.goto(`/projects/${navigationPair.source.project_id}`)
+  await expect(
+    page.getByRole('heading', { name: navigationPair.source.project_name }),
+  ).toBeVisible()
+
+  await page
+    .getByRole('link', { name: navigationPair.target.project_name, exact: false })
+    .click()
+  await expect(page.getByText('正在读取项目与证据…')).toBeVisible()
+  await expect(
+    page.getByRole('heading', { name: navigationPair.source.project_name }),
+  ).toHaveCount(0)
+
+  releaseTargetRequest?.()
+  await expect(
+    page.getByRole('heading', { name: navigationPair.target.project_name }),
+  ).toBeVisible()
 })
 
 test('project details expose the published primary-link health state', async ({ page }) => {

@@ -75,6 +75,7 @@ function evidenceUrl(evidenceIds: string[]): string | undefined {
 async function loadCurrentProject(): Promise<void> {
   loading.value = true
   loadError.value = ''
+  projectItem.value = undefined
   detail.value = undefined
   const projectId = String(route.params.id)
   try {
