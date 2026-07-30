@@ -51,7 +51,7 @@
 保存参与系统运行的版本化 Prompt：
 
 - `daily-production.md`：本地定时生产任务的编排指令；
-- `manual-insight.md`：Owner 针对一个运行生成的有界研究交接模板；
+- `research-run.md`：CLI 与 ChatGPT Desktop Session 共同使用的有界运行 Prompt；
 - `project-insight.md`：单项目 Insight 的研究、证据和输出规范。
 
 Prompt 的变更与代码变更采用相同审查标准。Prompt 版本必须写入 Agent Run，不能通过
@@ -74,8 +74,9 @@ scripts\cid-insights.bat <phase>
 ```
 
 三种入口调用同一个 `scripts/cid_insights.py`，阶段、默认值、校验、退出码和命令组合
-只有一份实现。Shell 和 BAT 使用 `--run-id`、`--limit`、`--execute-agent`；PowerShell
-保留 `-RunId`、`-Limit`、`-ExecuteAgent` 的原生参数风格。
+只有一份实现。Shell 和 BAT 使用 `--run-id`、`--limit`、`--project-id`、
+`--execute-agent`；PowerShell 保留 `-RunId`、`-Limit`、`-ProjectId`、
+`-ExecuteAgent` 的原生参数风格。`Analyze` 统一提供指定项目和增量 N 两种入口。
 
 它负责：
 
@@ -108,7 +109,7 @@ Agent 负责语义研究，Python 负责确定性解析、校验、统计、编�
 - `runs/`：增量运行、任务、复核和失败现场；
 - `serving/`：面向产品消费的完整版本化数据；
 - `analytical/`：DuckDB、Canonical / Enriched / Metrics Parquet 和 SQL 对账；
-- `owner/`：本地清单、交接和复核工作区。
+- `owner/`：本地清单、逐项目分析历史、交接和复核工作区。
 
 除正式 Insight 和隔离审计资产外，其余数据默认可重建并由 `.gitignore` 排除。
 `apps/web/public/data` 是 Serving 的部署适配副本，不是新的事实来源。

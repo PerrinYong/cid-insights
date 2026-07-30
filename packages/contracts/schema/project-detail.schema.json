@@ -49,6 +49,36 @@
           "title": "Model",
           "type": "string"
         },
+        "execution_surface": {
+          "anyOf": [
+            {
+              "enum": [
+                "codex_cli",
+                "chatgpt_desktop_session",
+                "chatgpt_desktop_scheduled_task"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Execution Surface"
+        },
+        "orchestration_prompt": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Orchestration Prompt"
+        },
         "reasoning_effort": {
           "anyOf": [
             {

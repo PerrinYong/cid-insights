@@ -113,7 +113,7 @@ class DailyRunState(ContractModel):
 
 
 class BackfillRunSummary(ContractModel):
-    schema_version: str = "1.2"
+    schema_version: str = "1.3"
     run_id: str
     source_snapshot_id: str
     source_revision: str
@@ -130,17 +130,20 @@ class BackfillRunSummary(ContractModel):
     skipped_queued_count: int = Field(ge=0)
     analysis_job_count: int = Field(ge=0)
     parsed_snapshot_path: str
+    triggered_via: str = "legacy_unknown"
 
 
 class ManualReviewRunSummary(ContractModel):
-    schema_version: str = "1.0"
+    schema_version: str = "1.1"
     run_id: str
     source_snapshot_id: str
     source_revision: str
     requested_project_ids: list[str] = Field(min_length=1)
-    selected_project_count: int = Field(ge=1)
-    analysis_job_count: int = Field(ge=1)
+    selected_project_count: int = Field(ge=0)
+    skipped_analyzed_project_ids: list[str] = Field(default_factory=list)
+    analysis_job_count: int = Field(ge=0)
     parsed_snapshot_path: str
+    triggered_via: str = "pipeline_cli"
 
 
 def create_daily_run_workspace(runs_root: Path, run_id: str) -> Path:
@@ -279,6 +282,7 @@ def prepare_backfill_run(
     collected_from: date | None = None,
     collected_through: date | None = None,
     selection_strategy: BackfillSelectionStrategy = "recent_first",
+    triggered_via: str = "pipeline_cli",
 ) -> Path:
     """Create a bounded queue for unanalyzed projects, optionally within a date window."""
     if limit < 1:
@@ -302,6 +306,10 @@ def prepare_backfill_run(
             or existing_summary.collected_through != collected_through
             or existing_summary.selection_strategy != selection_strategy
             or existing_summary.requested_limit != limit
+            or (
+                existing_summary.schema_version == "1.3"
+                and existing_summary.triggered_via != triggered_via
+            )
         ):
             raise ValueError("backfill run already exists with a different selection request")
         return summary_path
@@ -359,6 +367,8 @@ def prepare_backfill_run(
             taxonomy_version=taxonomy_version,
             record=record,
             reason="historical_backfill",
+            trigger_mode="incremental_queue",
+            triggered_via=triggered_via,
         )
         for record in selected_records
     ]
@@ -388,6 +398,7 @@ def prepare_backfill_run(
         skipped_queued_count=len(window_candidates) - len(eligible_candidates),
         analysis_job_count=len(jobs),
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),
+        triggered_via=triggered_via,
     )
     _write_contract(summary_path, summary)
     state_path = run_directory / "run-state.json"
@@ -411,8 +422,11 @@ def prepare_manual_review_run(
     baseline_path: Path,
     taxonomy_version: str,
     project_ids: list[str],
+    analysis_root: Path = Path("data/analysis-artifacts"),
+    quality_policy_path: Path = Path("config/quality/defaults.json"),
+    triggered_via: str = "pipeline_cli",
 ) -> Path:
-    """Create an explicit reanalysis queue for projects selected by the owner."""
+    """Create a duplicate-safe queue for projects explicitly selected by the owner."""
     requested_project_ids = sorted(set(project_ids))
     if not requested_project_ids:
         raise ValueError("manual review requires at least one project id")
@@ -425,6 +439,8 @@ def prepare_manual_review_run(
         )
         if existing_summary.requested_project_ids != requested_project_ids:
             raise ValueError("manual review run already exists for different projects")
+        if existing_summary.triggered_via != triggered_via:
+            raise ValueError("manual review run already exists with a different trigger")
         return summary_path
 
     baseline = _load_baseline(baseline_path)
@@ -451,10 +467,19 @@ def prepare_manual_review_run(
             "manual review projects are already queued in another active run: "
             + ", ".join(conflicting_project_ids)
         )
+    analyzed_project_ids = current_analysis_project_ids(
+        baseline,
+        analysis_root=analysis_root,
+        quality_policy_path=quality_policy_path,
+    )
+    skipped_analyzed_project_ids = sorted(set(requested_project_ids) & analyzed_project_ids)
+    selectable_project_ids = [
+        project_id for project_id in requested_project_ids if project_id not in analyzed_project_ids
+    ]
 
     selected_records = [
         representative_source_record(records_by_project[project_id])
-        for project_id in requested_project_ids
+        for project_id in selectable_project_ids
     ]
     jobs = [
         create_analysis_job_for_record(
@@ -463,6 +488,8 @@ def prepare_manual_review_run(
             taxonomy_version=taxonomy_version,
             record=record,
             reason="manual_review",
+            trigger_mode="specified_projects",
+            triggered_via=triggered_via,
         )
         for record in selected_records
     ]
@@ -479,15 +506,20 @@ def prepare_manual_review_run(
         source_revision=baseline.source_revision,
         requested_project_ids=requested_project_ids,
         selected_project_count=len(selected_records),
+        skipped_analyzed_project_ids=skipped_analyzed_project_ids,
         analysis_job_count=len(jobs),
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),
+        triggered_via=triggered_via,
     )
     _write_contract(summary_path, summary)
     state_path = run_directory / "run-state.json"
     run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
     run_state.transition(
         DailyPhase.PREPARED,
-        f"Queued {len(jobs)} owner-selected analyses for manual quality review.",
+        (
+            f"Queued {len(jobs)} owner-selected analyses and skipped "
+            f"{len(skipped_analyzed_project_ids)} current analyses."
+        ),
     )
     run_state.job_counts["pending"] = len(jobs)
     _write_contract(state_path, run_state)
@@ -507,6 +539,9 @@ def prepare_daily_run(
     link_probe: LinkProbe = probe_project_url,
     repository_url: str | None = None,
     local_repository: Path | None = None,
+    triggered_via: str = "pipeline_cli",
+    analysis_root: Path = Path("data/analysis-artifacts"),
+    quality_policy_path: Path = Path("config/quality/defaults.json"),
 ) -> Path:
     existing_state_path = runs_root / run_id / "run-state.json"
     if existing_state_path.is_file():
@@ -576,12 +611,34 @@ def prepare_daily_run(
     change_set_path = run_directory / "change-events" / "change-set.json"
     _write_contract(change_set_path, change_set)
 
-    jobs = create_analysis_jobs(
+    candidate_jobs = create_analysis_jobs(
         run_id=run_id,
         run_directory=run_directory,
         taxonomy_version=taxonomy_version,
         change_set=change_set,
         parsed_snapshot=parsed_snapshot,
+        triggered_via=triggered_via,
+    )
+    analyzed_project_ids = current_analysis_project_ids(
+        parsed_snapshot,
+        analysis_root=analysis_root,
+        quality_policy_path=quality_policy_path,
+    )
+    queued_project_ids = active_queued_project_ids(
+        runs_root,
+        current_run_id=run_id,
+    )
+    jobs = [
+        job
+        for job in candidate_jobs
+        if job.project_id not in analyzed_project_ids and job.project_id not in queued_project_ids
+    ]
+    skipped_analyzed_project_count = sum(
+        job.project_id in analyzed_project_ids for job in candidate_jobs
+    )
+    skipped_queued_project_count = sum(
+        job.project_id not in analyzed_project_ids and job.project_id in queued_project_ids
+        for job in candidate_jobs
     )
     for job in jobs:
         job_directory = run_directory / "jobs" / "pending" / job.job_id
@@ -631,6 +688,9 @@ def prepare_daily_run(
         ),
         change_count=len(change_set.changes),
         analysis_job_count=len(jobs),
+        skipped_analyzed_project_count=skipped_analyzed_project_count,
+        skipped_queued_project_count=skipped_queued_project_count,
+        triggered_via=triggered_via,
         link_check_count=link_check_count,
         confirmed_unreachable_count=confirmed_unreachable_count,
         newly_confirmed_unreachable_count=newly_confirmed_unreachable_count,

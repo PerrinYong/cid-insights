@@ -1,13 +1,15 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Finalize", "Compile", "Verify", "Preview")]
+    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "Finalize", "Compile", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$RunId,
 
     [ValidateRange(1, 100)]
     [int]$Limit,
+
+    [string[]]$ProjectId,
 
     [switch]$ExecuteAgent
 )
@@ -25,6 +27,11 @@ if ($PSBoundParameters.ContainsKey("Limit")) {
 }
 if ($ExecuteAgent) {
     $arguments += "--execute-agent"
+}
+if ($PSBoundParameters.ContainsKey("ProjectId")) {
+    foreach ($selectedProjectId in $ProjectId) {
+        $arguments += @("--project-id", $selectedProjectId)
+    }
 }
 
 Push-Location $repositoryRoot

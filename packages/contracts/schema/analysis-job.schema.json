@@ -81,7 +81,8 @@
       "default": "1.1",
       "enum": [
         "1.0",
-        "1.1"
+        "1.1",
+        "1.2"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -166,6 +167,53 @@
     "output_directory": {
       "title": "Output Directory",
       "type": "string"
+    },
+    "trigger_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "incremental_change",
+            "incremental_queue",
+            "specified_projects"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Trigger Mode"
+    },
+    "triggered_via": {
+      "anyOf": [
+        {
+          "enum": [
+            "pipeline_cli",
+            "owner_control",
+            "scheduled_task"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Triggered Via"
+    },
+    "requested_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Requested At"
     }
   },
   "required": [

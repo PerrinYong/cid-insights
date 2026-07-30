@@ -1,0 +1,149 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "analysis_id": {
+      "title": "Analysis Id",
+      "type": "string"
+    },
+    "project_id": {
+      "title": "Project Id",
+      "type": "string"
+    },
+    "job_id": {
+      "title": "Job Id",
+      "type": "string"
+    },
+    "run_id": {
+      "title": "Run Id",
+      "type": "string"
+    },
+    "source_fingerprint": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Source Fingerprint",
+      "type": "string"
+    },
+    "trigger_mode": {
+      "enum": [
+        "incremental_change",
+        "incremental_queue",
+        "specified_projects",
+        "legacy_unknown"
+      ],
+      "title": "Trigger Mode",
+      "type": "string"
+    },
+    "triggered_via": {
+      "enum": [
+        "pipeline_cli",
+        "owner_control",
+        "scheduled_task",
+        "legacy_unknown"
+      ],
+      "title": "Triggered Via",
+      "type": "string"
+    },
+    "requested_at": {
+      "format": "date-time",
+      "title": "Requested At",
+      "type": "string"
+    },
+    "reason": {
+      "title": "Reason",
+      "type": "string"
+    },
+    "agent": {
+      "enum": [
+        "codex",
+        "chatgpt"
+      ],
+      "title": "Agent",
+      "type": "string"
+    },
+    "model": {
+      "minLength": 1,
+      "title": "Model",
+      "type": "string"
+    },
+    "execution_surface": {
+      "enum": [
+        "codex_cli",
+        "chatgpt_desktop_session",
+        "chatgpt_desktop_scheduled_task",
+        "legacy_unknown"
+      ],
+      "title": "Execution Surface",
+      "type": "string"
+    },
+    "orchestration_prompt": {
+      "title": "Orchestration Prompt",
+      "type": "string"
+    },
+    "reasoning_effort": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reasoning Effort"
+    },
+    "prompt_version": {
+      "minLength": 1,
+      "title": "Prompt Version",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "completed_at": {
+      "format": "date-time",
+      "title": "Completed At",
+      "type": "string"
+    },
+    "artifact_directory": {
+      "title": "Artifact Directory",
+      "type": "string"
+    },
+    "result_files": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Result Files",
+      "type": "array"
+    }
+  },
+  "required": [
+    "analysis_id",
+    "project_id",
+    "job_id",
+    "run_id",
+    "source_fingerprint",
+    "trigger_mode",
+    "triggered_via",
+    "requested_at",
+    "reason",
+    "agent",
+    "model",
+    "execution_surface",
+    "orchestration_prompt",
+    "prompt_version",
+    "started_at",
+    "completed_at",
+    "artifact_directory",
+    "result_files"
+  ],
+  "title": "AnalysisExecutionRecord",
+  "type": "object"
+}

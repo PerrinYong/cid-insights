@@ -161,8 +161,11 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     first_job_path = next((runs_root / "initial" / "jobs" / "pending").glob("*/analysis-job.json"))
     first_job = json.loads(first_job_path.read_text(encoding="utf-8"))
     assert first_job["output_directory"].startswith((runs_root / "initial").as_posix())
-    assert first_job["schema_version"] == "1.1"
-    assert first_job["prompt_version"] == "project-research-2.2"
+    assert first_job["schema_version"] == "1.2"
+    assert first_job["trigger_mode"] == "incremental_change"
+    assert first_job["triggered_via"] == "pipeline_cli"
+    assert first_job["requested_at"]
+    assert first_job["prompt_version"] == "project-research-2.3"
     assert first_job["evidence_snapshot_requirement"] == "required"
 
     repeated = _prepare(
@@ -179,6 +182,12 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     assert repeated.error_count == 1
     assert repeated.new_error_count == 0
     assert repeated.resolved_error_count == 0
+
+    for run_id in ("initial", "repeated"):
+        state_path = runs_root / run_id / "run-state.json"
+        state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+        state.phase = DailyPhase.COMPLETED
+        state_path.write_text(state.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
     readme_path = repository / "README.md"
     readme_path.write_text(
@@ -241,6 +250,101 @@ def test_prepare_run_rejects_completed_run_id_before_writing(tmp_path: Path) -> 
         if path.is_file()
     }
     assert files_after == files_before
+
+
+def test_daily_change_queue_skips_active_and_already_analyzed_projects(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    baseline_path = tmp_path / "current/source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    readme_path = repository / "README.md"
+    readme_path.write_text(
+        readme_path.read_text(encoding="utf-8").replace(
+            "本地文件处理工具",
+            "本地批量文件处理工具",
+        ),
+        encoding="utf-8",
+    )
+    _git(repository, "add", "README.md")
+    _git(repository, "commit", "-m", "changed project")
+
+    probe_summary_path = prepare_daily_run(
+        runs_root=runs_root,
+        run_id="probe",
+        source_manifest_path=manifest_path,
+        taxonomy_version="2026.1",
+        baseline_path=baseline_path,
+        local_repository=repository,
+        analysis_root=tmp_path / "analysis-artifacts",
+        quality_policy_path=QUALITY_POLICY_PATH,
+    )
+    probe_summary = PreparedRunSummary.model_validate_json(
+        probe_summary_path.read_text(encoding="utf-8")
+    )
+    assert probe_summary.analysis_job_count == 1
+
+    queued_summary_path = prepare_daily_run(
+        runs_root=runs_root,
+        run_id="queued-skip",
+        source_manifest_path=manifest_path,
+        taxonomy_version="2026.1",
+        baseline_path=baseline_path,
+        local_repository=repository,
+        analysis_root=tmp_path / "analysis-artifacts",
+        quality_policy_path=QUALITY_POLICY_PATH,
+    )
+    queued_summary = PreparedRunSummary.model_validate_json(
+        queued_summary_path.read_text(encoding="utf-8")
+    )
+    assert queued_summary.analysis_job_count == 0
+    assert queued_summary.skipped_queued_project_count == 1
+
+    probe_state_path = runs_root / "probe/run-state.json"
+    probe_state = DailyRunState.model_validate_json(probe_state_path.read_text(encoding="utf-8"))
+    probe_state.phase = DailyPhase.COMPLETED
+    probe_state_path.write_text(
+        probe_state.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    queued_state_path = runs_root / "queued-skip/run-state.json"
+    queued_state = DailyRunState.model_validate_json(queued_state_path.read_text(encoding="utf-8"))
+    queued_state.phase = DailyPhase.COMPLETED
+    queued_state_path.write_text(
+        queued_state.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    changed_snapshot = json.loads(
+        (runs_root / "probe/parsed/source-snapshot.json").read_text(encoding="utf-8")
+    )
+    changed_record = next(
+        SourceRecord.model_validate(record)
+        for record in changed_snapshot["records"]
+        if record["project_description"].startswith("本地批量文件处理工具")
+    )
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(analysis_root, changed_record)
+
+    analyzed_summary_path = prepare_daily_run(
+        runs_root=runs_root,
+        run_id="analyzed-skip",
+        source_manifest_path=manifest_path,
+        taxonomy_version="2026.1",
+        baseline_path=baseline_path,
+        local_repository=repository,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+    )
+    analyzed_summary = PreparedRunSummary.model_validate_json(
+        analyzed_summary_path.read_text(encoding="utf-8")
+    )
+    assert analyzed_summary.analysis_job_count == 0
+    assert analyzed_summary.skipped_analyzed_project_count == 1
 
 
 def test_prepare_run_reports_new_and_resolved_parse_errors_against_baseline(
@@ -668,6 +772,8 @@ def test_manual_review_queue_targets_existing_projects_and_is_idempotent(
         baseline_path=baseline_path,
         taxonomy_version="2026.1",
         project_ids=[requested_project_ids[1], *requested_project_ids],
+        analysis_root=tmp_path / "analysis-artifacts",
+        quality_policy_path=QUALITY_POLICY_PATH,
     )
     repeated_summary_path = prepare_manual_review_run(
         runs_root=runs_root,
@@ -675,6 +781,8 @@ def test_manual_review_queue_targets_existing_projects_and_is_idempotent(
         baseline_path=baseline_path,
         taxonomy_version="2026.1",
         project_ids=requested_project_ids,
+        analysis_root=tmp_path / "analysis-artifacts",
+        quality_policy_path=QUALITY_POLICY_PATH,
     )
     summary = ManualReviewRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
     jobs = [
@@ -688,6 +796,7 @@ def test_manual_review_queue_targets_existing_projects_and_is_idempotent(
     assert summary.analysis_job_count == 2
     assert {job["project_id"] for job in jobs} == set(requested_project_ids)
     assert {job["reason"] for job in jobs} == {"manual_review"}
+    assert {job["trigger_mode"] for job in jobs} == {"specified_projects"}
     assert all(job["evidence_snapshot_requirement"] == "required" for job in jobs)
 
     with pytest.raises(ValueError, match="different projects"):
@@ -697,7 +806,51 @@ def test_manual_review_queue_targets_existing_projects_and_is_idempotent(
             baseline_path=baseline_path,
             taxonomy_version="2026.1",
             project_ids=[requested_project_ids[0]],
+            analysis_root=tmp_path / "analysis-artifacts",
+            quality_policy_path=QUALITY_POLICY_PATH,
         )
+
+
+def test_selected_project_queue_skips_current_formal_analysis(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    records = {
+        record.project_id: record
+        for record in map(SourceRecord.model_validate, baseline["records"])
+    }
+    requested_project_ids = sorted(records)[:2]
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(analysis_root, records[requested_project_ids[0]])
+
+    summary_path = prepare_manual_review_run(
+        runs_root=tmp_path / "runs",
+        run_id="specified-projects",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.1",
+        project_ids=requested_project_ids,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        triggered_via="owner_control",
+    )
+    summary = ManualReviewRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    jobs = [
+        json.loads(path.read_text(encoding="utf-8"))
+        for path in (tmp_path / "runs/specified-projects/jobs/pending").glob("*/analysis-job.json")
+    ]
+
+    assert summary.skipped_analyzed_project_ids == [requested_project_ids[0]]
+    assert summary.selected_project_count == 1
+    assert summary.analysis_job_count == 1
+    assert {job["project_id"] for job in jobs} == {requested_project_ids[1]}
+    assert {job["triggered_via"] for job in jobs} == {"owner_control"}
 
 
 def test_backfill_queue_can_target_a_collection_date_window(tmp_path: Path) -> None:

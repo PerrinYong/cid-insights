@@ -1,7 +1,34 @@
-# CID Insights 手动项目 Insight 任务
+# CID Insights 项目 Insight 运行任务
 
-在当前本地仓库中，只处理运行 `{{RUN_ID}}` 的待研究项目，本次最多处理
-`{{RESEARCH_LIMIT}}` 个 Job。
+工程根目录的绝对路径是：
+
+```text
+{{WORKSPACE_ROOT}}
+```
+
+先将工作目录切换到该目录。本文后续所有工程内路径均相对于这个工程根目录解析，不把
+机器相关的绝对路径写入 Analysis Artifact。
+
+只处理运行 `{{RUN_ID}}` 的待研究项目，本次最多处理 `{{RESEARCH_LIMIT}}` 个 Job。
+本次执行界面是 `{{EXECUTION_SURFACE}}`。
+
+命令行宿主会同时提供以下环境变量；ChatGPT Desktop Session 没有这些环境变量时，使用
+上面的绝对工程根目录和本文中的相对路径，语义完全相同：
+
+```text
+CID_INSIGHTS_WORKSPACE_ROOT
+CID_INSIGHTS_RUN_ID
+CID_INSIGHTS_RUN_DIRECTORY
+CID_INSIGHTS_PENDING_JOBS_DIRECTORY
+CID_INSIGHTS_RESEARCH_PROMPT
+CID_INSIGHTS_ORCHESTRATION_PROMPT
+CID_INSIGHTS_HANDOFF_PATH
+CID_INSIGHTS_RESEARCH_LIMIT
+CID_INSIGHTS_EXECUTION_SURFACE
+CID_INSIGHTS_AGENT_MODEL
+CID_INSIGHTS_REASONING_EFFORT
+PYTHONPATH
+```
 
 开始前完整读取并严格执行：
 
@@ -19,9 +46,12 @@
    不执行历史回填。
 3. 每个项目开始前执行 `begin-research-attempt`；只有
    `started_new_attempt=true` 才开始访问公开资料和写入。
+   如果程序报告当前输入已经存在正式分析，必须跳过该项目，不得以任何方式绕过检查。
 4. 按固定 Schema 生成项目分析、Brief、Evidence、来源快照和 Agent Run 1.1。
    `agent-run.json` 必须记录实际 `agent`、`model`、`reasoning_effort`、Prompt、
-   Schema、Taxonomy、输入指纹和真实 UTC 时间。
+   Schema、Taxonomy、输入指纹、`execution_surface` 和真实 UTC 时间。执行界面必须
+   使用本文声明的 `{{EXECUTION_SURFACE}}`，`orchestration_prompt` 必须写为
+   `prompts/research-run.md`；不得根据 Agent 名称猜测。
 5. 对每个 Bundle 执行带 Analysis Job 的 `validate-bundle`。通过后执行
    `finish-research-attempt --outcome success`；明确失败时使用受控错误码完成失败尝试，
    不覆盖其他项目。

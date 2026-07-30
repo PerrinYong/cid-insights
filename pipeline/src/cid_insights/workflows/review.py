@@ -7,8 +7,14 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from cid_insights.contracts.analysis import AnalysisBundle
+from cid_insights.contracts.analysis import (
+    AnalysisBundle,
+    AnalysisExecutionRecord,
+    AnalysisJob,
+)
 from cid_insights.contracts.files import (
+    ANALYSIS_EXECUTION_RECORD_FILENAME,
+    ANALYSIS_JOB_FILENAME,
     analysis_bundle_relative_paths,
     analysis_bundle_sha256,
     analysis_output_is_complete,
@@ -173,6 +179,8 @@ def _publish_validated_bundle(
 ) -> Path:
     destination = validated_root / bundle.analysis.project_id / bundle.analysis.analysis_id
     review_resolution_path = source_directory.parent / "review-resolution.json"
+    job_path = source_directory.parent / ANALYSIS_JOB_FILENAME
+    job = AnalysisJob.model_validate_json(job_path.read_text(encoding="utf-8"))
     source_files = {
         relative_path: source_directory / relative_path
         for relative_path in analysis_bundle_relative_paths(source_directory)
@@ -182,11 +190,45 @@ def _publish_validated_bundle(
         source_files[Path(RESEARCH_ATTEMPT_LEDGER_FILENAME)] = research_attempt_ledger_path
     if review_resolution_path.is_file():
         source_files[Path("review-resolution.json")] = review_resolution_path
+    source_files[Path(ANALYSIS_JOB_FILENAME)] = job_path
+    result_files = sorted(
+        [
+            *(relative_path.as_posix() for relative_path in source_files),
+            ANALYSIS_EXECUTION_RECORD_FILENAME,
+        ]
+    )
+    execution = AnalysisExecutionRecord(
+        analysis_id=bundle.analysis.analysis_id,
+        project_id=bundle.analysis.project_id,
+        job_id=bundle.run.job_id,
+        run_id=job.run_id,
+        source_fingerprint=bundle.run.source_fingerprint,
+        trigger_mode=job.trigger_mode or "legacy_unknown",
+        triggered_via=job.triggered_via or "legacy_unknown",
+        requested_at=job.requested_at or bundle.run.started_at,
+        reason=job.reason,
+        agent=bundle.run.agent,
+        model=bundle.run.model,
+        execution_surface=bundle.run.execution_surface or "legacy_unknown",
+        orchestration_prompt=bundle.run.orchestration_prompt or "legacy_unknown",
+        reasoning_effort=bundle.run.reasoning_effort,
+        prompt_version=bundle.run.prompt_version,
+        started_at=bundle.run.started_at,
+        completed_at=bundle.run.completed_at,
+        artifact_directory=(f"{bundle.analysis.project_id}/{bundle.analysis.analysis_id}"),
+        result_files=result_files,
+    )
+    execution_content = execution.model_dump_json(indent=2) + "\n"
     if destination.exists():
-        if all(
-            (destination / relative_path).is_file()
-            and (destination / relative_path).read_bytes() == source_path.read_bytes()
-            for relative_path, source_path in source_files.items()
+        if (
+            all(
+                (destination / relative_path).is_file()
+                and (destination / relative_path).read_bytes() == source_path.read_bytes()
+                for relative_path, source_path in source_files.items()
+            )
+            and (destination / ANALYSIS_EXECUTION_RECORD_FILENAME).is_file()
+            and (destination / ANALYSIS_EXECUTION_RECORD_FILENAME).read_text(encoding="utf-8")
+            == execution_content
         ):
             return destination
         raise FileExistsError(f"validated analysis has conflicting content: {destination}")
@@ -202,6 +244,10 @@ def _publish_validated_bundle(
                 source_path,
                 destination_path,
             )
+        (temporary_destination / ANALYSIS_EXECUTION_RECORD_FILENAME).write_text(
+            execution_content,
+            encoding="utf-8",
+        )
         destination.parent.mkdir(parents=True, exist_ok=True)
         temporary_destination.replace(destination)
     except Exception:

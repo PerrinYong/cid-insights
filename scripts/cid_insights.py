@@ -6,6 +6,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,9 @@ from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 SCHEDULE_PATH = REPOSITORY_ROOT / "config/schedules/daily.json"
+RESEARCH_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/research-run.md"
+RESEARCH_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/analysis-run-request.md"
+AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
 
 
 class ControlPlaneError(RuntimeError):
@@ -60,6 +64,7 @@ def inspect_coverage() -> dict[str, Any]:
 
 
 def phase_status() -> None:
+    run_pipeline("write-analysis-history")
     coverage = inspect_coverage()
     public_data_root = REPOSITORY_ROOT / "apps/web/public/data"
     pointer_path = public_data_root / "current.json"
@@ -157,6 +162,8 @@ def phase_prepare(run_id: str) -> None:
         "config/identity/project-decisions.json",
         "--baseline",
         "data/current/source-snapshot.json",
+        "--triggered-via",
+        "owner_control",
     )
     prepared = inspect_runs()
     selected = next(
@@ -175,14 +182,72 @@ def phase_prepare(run_id: str) -> None:
         )
 
 
-def run_codex_research(handoff_path: Path) -> None:
+def research_launch_environment(
+    *,
+    run_id: str,
+    research_limit: int,
+    execution_surface: str,
+    handoff_path: Path,
+) -> dict[str, str]:
+    run_directory = REPOSITORY_ROOT / "data/runs" / run_id
+    environment = os.environ.copy()
+    pipeline_source = str(REPOSITORY_ROOT / "pipeline/src")
+    existing_python_path = environment.get("PYTHONPATH")
+    environment["PYTHONPATH"] = (
+        pipeline_source
+        if not existing_python_path
+        else f"{pipeline_source}{os.pathsep}{existing_python_path}"
+    )
+    environment.update(
+        {
+            "CID_INSIGHTS_WORKSPACE_ROOT": str(REPOSITORY_ROOT),
+            "CID_INSIGHTS_RUN_ID": run_id,
+            "CID_INSIGHTS_RUN_DIRECTORY": str(run_directory),
+            "CID_INSIGHTS_PENDING_JOBS_DIRECTORY": str(run_directory / "jobs/pending"),
+            "CID_INSIGHTS_RESEARCH_PROMPT": str(REPOSITORY_ROOT / "prompts/project-insight.md"),
+            "CID_INSIGHTS_ORCHESTRATION_PROMPT": str(RESEARCH_RUN_PROMPT_PATH),
+            "CID_INSIGHTS_HANDOFF_PATH": str(handoff_path),
+            "CID_INSIGHTS_AGENT_SUMMARY_PATH": str(AGENT_SUMMARY_PATH),
+            "CID_INSIGHTS_RESEARCH_LIMIT": str(research_limit),
+            "CID_INSIGHTS_EXECUTION_SURFACE": execution_surface,
+            "CID_INSIGHTS_AGENT_MODEL": "gpt-5.6-sol",
+            "CID_INSIGHTS_REASONING_EFFORT": "medium",
+        }
+    )
+    return environment
+
+
+def render_research_handoff(
+    *,
+    run_id: str,
+    research_limit: int,
+    execution_surface: str,
+) -> str:
+    handoff = RESEARCH_RUN_PROMPT_PATH.read_text(encoding="utf-8")
+    replacements = {
+        "{{WORKSPACE_ROOT}}": REPOSITORY_ROOT.as_posix(),
+        "{{RUN_ID}}": run_id,
+        "{{RESEARCH_LIMIT}}": str(research_limit),
+        "{{EXECUTION_SURFACE}}": execution_surface,
+    }
+    for placeholder, value in replacements.items():
+        handoff = handoff.replace(placeholder, value)
+    if "{{" in handoff or "}}" in handoff:
+        raise ControlPlaneError("Research run Prompt contains an unresolved placeholder.")
+    return handoff
+
+
+def run_codex_research(
+    handoff_path: Path,
+    *,
+    environment: dict[str, str],
+) -> None:
     executable = shutil.which("codex")
     if executable is None:
         raise ControlPlaneError(
             "Codex CLI is unavailable. Install or expose 'codex', then retry; "
-            f"the generated manual handoff remains at {handoff_path}."
+            f"the generated shared research Prompt remains at {handoff_path}."
         )
-    summary_path = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
     arguments = [
         executable,
         "exec",
@@ -199,7 +264,7 @@ def run_codex_research(handoff_path: Path) -> None:
         "--sandbox",
         "workspace-write",
         "--output-last-message",
-        str(summary_path),
+        str(AGENT_SUMMARY_PATH),
         "-",
     ]
     subprocess.run(
@@ -208,9 +273,10 @@ def run_codex_research(handoff_path: Path) -> None:
         input=handoff_path.read_text(encoding="utf-8"),
         text=True,
         encoding="utf-8",
+        env=environment,
         check=True,
     )
-    print(f"Codex research finished. Agent summary: {summary_path}")
+    print(f"Codex research finished. Agent summary: {AGENT_SUMMARY_PATH}")
     print(
         "Run Finalize separately so deterministic validation and publication "
         "remain an explicit owner action."
@@ -226,24 +292,34 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
     if not pending_jobs:
         raise ControlPlaneError(f"Run '{run_id}' has no pending Insight jobs.")
 
-    template_path = REPOSITORY_ROOT / "prompts/manual-insight.md"
     owner_directory = REPOSITORY_ROOT / "data/owner"
     owner_directory.mkdir(parents=True, exist_ok=True)
-    handoff_path = owner_directory / "manual-insight-request.md"
-    handoff = template_path.read_text(encoding="utf-8")
-    handoff = handoff.replace("{{RUN_ID}}", run_id)
-    handoff = handoff.replace("{{RESEARCH_LIMIT}}", str(min(limit, len(pending_jobs))))
-    handoff_path.write_text(handoff, encoding="utf-8")
+    research_limit = min(limit, len(pending_jobs))
+    execution_surface = "codex_cli" if execute_agent else "chatgpt_desktop_session"
+    handoff = render_research_handoff(
+        run_id=run_id,
+        research_limit=research_limit,
+        execution_surface=execution_surface,
+    )
+    RESEARCH_HANDOFF_PATH.write_text(handoff, encoding="utf-8")
+    environment = research_launch_environment(
+        run_id=run_id,
+        research_limit=research_limit,
+        execution_surface=execution_surface,
+        handoff_path=RESEARCH_HANDOFF_PATH,
+    )
 
-    print(f"Manual ChatGPT handoff: {handoff_path}")
+    print(f"Shared research Prompt: {RESEARCH_HANDOFF_PATH.resolve()}")
+    print(f"Workspace root: {REPOSITORY_ROOT.resolve()}")
+    print(f"Execution surface: {execution_surface}")
     print("Configured Agent: gpt-5.6-sol / medium")
     print("The Agent will only research pending jobs; run Finalize separately afterward.")
     if execute_agent:
-        run_codex_research(handoff_path)
+        run_codex_research(RESEARCH_HANDOFF_PATH, environment=environment)
     else:
         print(
             "Run this phase again with --execute-agent to invoke 'codex exec', "
-            "or execute the handoff in ChatGPT Desktop."
+            f"or ask ChatGPT Desktop to execute {RESEARCH_HANDOFF_PATH.resolve()}."
         )
 
 
@@ -270,6 +346,9 @@ def phase_backfill(run_id: str, limit: int, selection_strategy: str) -> None:
             f"{coverage['minimum_model_family']}."
         )
         return
+    if coverage["remaining_unqueued_project_count"] == 0:
+        print("Every remaining project is already reserved by an active analysis run.")
+        return
     bounded_limit = min(limit, coverage["remaining_unqueued_project_count"])
     backfill_run_id = run_id if run_id.startswith("backfill-") else f"backfill-{run_id}"
     run_pipeline(
@@ -286,7 +365,53 @@ def phase_backfill(run_id: str, limit: int, selection_strategy: str) -> None:
         selection_strategy,
         "--limit",
         str(bounded_limit),
+        "--triggered-via",
+        "owner_control",
     )
+
+
+def phase_analyze(
+    *,
+    run_id: str,
+    limit: int,
+    project_ids: list[str],
+    execute_agent: bool,
+    selection_strategy: str,
+) -> None:
+    require_baseline(
+        "Incremental baseline is missing. Bootstrap the baseline before requesting analysis."
+    )
+    if project_ids:
+        effective_run_id = run_id if run_id.startswith("analysis-") else f"analysis-{run_id}"
+        command_arguments = [
+            "prepare-projects",
+            "--run-id",
+            effective_run_id,
+            "--triggered-via",
+            "owner_control",
+        ]
+        for project_id in project_ids:
+            command_arguments.extend(["--project-id", project_id])
+        run_pipeline(*command_arguments)
+        summary_path = (
+            REPOSITORY_ROOT / "data/runs" / effective_run_id / "manual-review-summary.json"
+        )
+    else:
+        effective_run_id = run_id if run_id.startswith("backfill-") else f"backfill-{run_id}"
+        phase_backfill(effective_run_id, limit, selection_strategy)
+        summary_path = REPOSITORY_ROOT / "data/runs" / effective_run_id / "backfill-summary.json"
+        if not summary_path.is_file():
+            return
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if summary["analysis_job_count"] == 0:
+        print(
+            "No Analysis Job was created. Every requested project already has a reusable analysis."
+        )
+        skipped = summary.get("skipped_analyzed_project_ids", [])
+        if skipped:
+            print("Skipped analyzed projects: " + ", ".join(skipped))
+        return
+    phase_research(effective_run_id, limit, execute_agent)
 
 
 def find_run(inspection: dict[str, Any], run_id: str) -> dict[str, Any] | None:
@@ -301,6 +426,7 @@ def publish_run(run: dict[str, Any], run_directory: str) -> None:
 
 
 def render_public_summaries() -> None:
+    run_pipeline("write-analysis-history")
     run_pipeline("render-readme-summary")
     run_pipeline("render-owner-status")
     run_command("npm", "--prefix", "apps/web", "run", "capture:previews")
@@ -475,6 +601,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
             "prepare",
             "research",
             "backfill",
+            "analyze",
             "finalize",
             "compile",
             "verify",
@@ -484,6 +611,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--limit", type=int, choices=range(1, 101))
     parser.add_argument("--execute-agent", action="store_true")
+    parser.add_argument("--project-id", action="append", default=[])
     return parser
 
 
@@ -494,8 +622,10 @@ def main() -> int:
         from datetime import date
 
         run_id = date.today().isoformat()
-    if arguments.execute_agent and arguments.phase != "research":
-        raise ControlPlaneError("--execute-agent is only valid with the Research phase.")
+    if arguments.execute_agent and arguments.phase not in {"research", "analyze"}:
+        raise ControlPlaneError("--execute-agent is only valid with the Research or Analyze phase.")
+    if arguments.project_id and arguments.phase != "analyze":
+        raise ControlPlaneError("--project-id is only valid with the Analyze phase.")
 
     schedule = json.loads(SCHEDULE_PATH.read_text(encoding="utf-8"))
     configured_limit = schedule["research_budget_per_cycle"]
@@ -519,6 +649,13 @@ def main() -> int:
         "prepare": lambda: phase_prepare(run_id),
         "research": lambda: phase_research(run_id, limit, arguments.execute_agent),
         "backfill": lambda: phase_backfill(run_id, limit, selection_strategy),
+        "analyze": lambda: phase_analyze(
+            run_id=run_id,
+            limit=limit,
+            project_ids=arguments.project_id,
+            execute_agent=arguments.execute_agent,
+            selection_strategy=selection_strategy,
+        ),
         "finalize": lambda: phase_finalize(run_id),
         "compile": phase_compile,
         "verify": phase_verify,

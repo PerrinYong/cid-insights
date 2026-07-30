@@ -177,7 +177,8 @@ active 裁决控制；`keep_separate` 必须实际产生至少两个项目身份
 
 Agent 不负责扫描全库或判断什么项目发生变化。
 
-Analysis Job 1.1 默认要求 Evidence 1.1 和来源快照。1.0 只用于读取历史资产的显式
+Analysis Job 1.2 默认要求 Evidence 1.1 和来源快照，并记录触发模式、触发入口和请求
+时间。1.0 / 1.1 只用于读取历史资产的显式
 兼容路径，新任务不得降级生成缺少快照的 Evidence。
 
 ## 9. AnalysisArtifact
@@ -202,6 +203,20 @@ Analysis Job 1.1 默认要求 Evidence 1.1 和来源快照。1.0 只用于读取
 | `review_status` | enum | `pending` / `approved` / `rejected` / `needs_review` |
 
 技术事实和技术推断不得合并到同一无类型数组。
+
+### 9.1 AnalysisExecutionRecord
+
+正式 Analysis Artifact 同时保存 `analysis-job.json` 和 `analysis-execution.json`。
+后者不是另一份分析正文，而是一次成功执行的审计索引，记录：
+
+- `analysis_id`、`project_id`、`job_id`、`run_id` 与来源输入指纹；
+- `trigger_mode`、`triggered_via`、请求时间和触发原因；
+- 实际 Agent、精确 LLM model、推理强度与 Prompt 版本；
+- 开始、完成时间；
+- 正式结果目录和结果文件清单。
+
+Owner 的 JSON / CSV 分析历史由这些不可变记录确定性重建。旧资产缺少执行记录时可以读取，
+但未知触发信息必须标为 `legacy_unknown`，不得猜测。
 
 实现契约见 `pipeline/src/cid_insights/contracts/analysis.py`。
 
@@ -242,9 +257,11 @@ Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapsh
 
 ## 12. AgentRun
 
-记录 Agent、模型、推理强度、Prompt、Schema、taxonomy、时间、访问来源、状态和校验
-摘要。Agent Run 1.1 要求 `reasoning_effort`；旧 1.0 资产没有该字段时保持未记录，不做
-猜测性回填。运行记录描述“如何产生”，不等于内容本身已审核。
+记录 Agent、模型、执行界面、推理强度、Prompt、Schema、taxonomy、时间、访问来源、状态
+和校验摘要。Agent Run 1.1 要求 `reasoning_effort`；Analysis Job 1.2 的新结果还必须记录
+`execution_surface`：`codex_cli`、`chatgpt_desktop_session` 或
+`chatgpt_desktop_scheduled_task`，并以工程内相对路径记录 `orchestration_prompt`。旧资产
+缺少字段时保持未记录，不做猜测性回填。运行记录描述“如何产生”，不等于内容本身已审核。
 
 ## 13. ProcessingBatch
 

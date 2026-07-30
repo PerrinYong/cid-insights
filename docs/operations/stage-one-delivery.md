@@ -43,8 +43,9 @@
 | 当前分析覆盖率 | 4.1% | 只描述内容覆盖，不代表系统完成度 |
 
 当前 111 个正式 Insight 均由 `codex` / `chatgpt` 使用 GPT-5.6 或后续模型产生。新的标准
-执行配置是 `gpt-5.6-sol`、推理强度 `medium`。Agent Run 1.1 会同时记录 Agent、模型和
-推理强度；旧 Agent Run 1.0 没有推理强度字段时显示“历史运行未记录”，不会事后伪造。
+执行配置是 `gpt-5.6-sol`、推理强度 `medium`。新任务的 Agent Run 会同时记录 Agent、
+模型、执行界面和推理强度；旧 Agent Run 没有相应字段时显示“历史运行未记录”，不会
+事后伪造。
 
 文档不复制 2,725 行容易过期的项目名单。执行：
 
@@ -56,11 +57,14 @@
 
 ```text
 data/owner/analysis-progress.csv
+data/owner/analysis-history.json
+data/owner/analysis-history.csv
 ```
 
-每一行包含项目 ID、名称、开发者、`analysis_status`、Agent、模型、Prompt、收录日期、
-项目状态、URL 和来源板面。`approved` 表示已经完成正式 Insight，`not_analyzed` 表示尚未
-完成；网页 Projects 页也可以按分析状态筛选并导出当前结果。
+进度 CSV 每一行包含项目 ID、名称、开发者、`analysis_status`、Agent、模型、Prompt、
+收录日期、项目状态、URL 和来源板面。两份历史索引逐项记录正式分析时间、任务触发方式、
+Agent、精确 LLM 模型、正式结果目录和文件清单。`approved` 表示已经完成正式 Insight，
+`not_analyzed` 表示尚未完成；网页 Projects 页也可以按分析状态筛选并导出当前结果。
 
 `data/owner` 是本地 Owner 工作区，不提交 Git。清单由当前正式覆盖和当前 Web 项目索引
 对账生成，不是人工维护的进度表。
@@ -101,53 +105,38 @@ data/owner/analysis-progress.csv
 
 ### Step 2：驱动 ChatGPT / Codex 研究
 
-推荐直接由脚本启动本地 Codex 非交互研究：
+先选择任务，再选择 LLM 执行方式：
+
+| 任务 | 命令 |
+| --- | --- |
+| 每日新增与变化 | `Research -RunId <run_id>` |
+| 指定项目 | `Analyze -RunId <run_id> -ProjectId <id...>` |
+| 接下来 N 个未分析项目 | `Analyze -RunId <run_id> -Limit <N>` |
+
+| 执行方式 | 操作 |
+| --- | --- |
+| Codex CLI | 增加 `-ExecuteAgent` |
+| ChatGPT Desktop Session | 省略 `-ExecuteAgent`，执行 `data/owner/analysis-run-request.md` |
+| ChatGPT Desktop Scheduled task | 启用使用 `prompts/daily-production.md` 的本地日程 |
+
+示例：
 
 ```powershell
-.\scripts\cid-insights.ps1 `
-  -Phase Research `
-  -RunId 2026-07-30 `
+.\scripts\cid-insights.ps1 -Phase Analyze `
+  -RunId analysis-selected-2026-07-30 `
+  -ProjectId project-abc,project-def `
+  -ExecuteAgent
+
+.\scripts\cid-insights.ps1 -Phase Analyze `
+  -RunId backfill-2026-07-30-01 `
+  -Limit 8 `
   -ExecuteAgent
 ```
 
-脚本固定使用 `gpt-5.6-sol`、推理强度 `medium`、`workspace-write` 沙箱和实时 Web
-检索，执行完成摘要保存在 `data/owner/agent-last-message.md`。本机需已安装 Codex CLI
-并完成登录；脚本不会接收或保存 API Key。
-
-如果当前 ChatGPT Desktop 宿主不能调用 `codex` 命令，则先只生成研究交接文件：
-
-```powershell
-.\scripts\cid-insights.ps1 `
-  -Phase Research `
-  -RunId 2026-07-30
-```
-
-脚本会验证运行中存在 pending Job，并生成：
-
-```text
-data/owner/manual-insight-request.md
-```
-
-在本地 ChatGPT / Codex 中打开本仓库，选择：
-
-```text
-模型：gpt-5.6-sol
-推理强度：medium
-```
-
-然后要求它完整执行 `data/owner/manual-insight-request.md`。Agent 只完成研究，不执行
-聚合和发布。它会逐项目：
-
-1. 开始一个可审计的研究尝试；
-2. 阅读上游记录、官网、官方 README 和文档；
-3. 生成 Project Analysis、Brief、Evidence、来源快照和 Agent Run；
-4. 记录实际 Agent、模型、推理强度和各契约版本；
-5. 执行单 Bundle 校验；
-6. 完成成功或失败尝试。
-
-PowerShell 脚本只负责准备、约束和启动任务，不会在本地模拟 LLM。无论采用直接启动还是
-Desktop 交接，真正的语义研究都由选定的 `gpt-5.6-sol` / `medium` Agent 执行，正式结果
-必须携带 Agent Run 1.1 证明。
+所有入口都由程序去重；只有来源实质变化或现有结果不满足 GPT-5.6 质量门槛时才会重新
+分析。CLI 与 Desktop Session 复用同一份生成 Prompt，固定使用
+`gpt-5.6-sol` / `medium`；正式结果记录模型、执行界面、Prompt、时间和结果文件。完整
+操作见 [Owner 日常维护与交付流程](owner-daily-workflow.md)。
 
 ### Step 3：程序审核、晋级、分析和编译
 
@@ -237,12 +226,7 @@ DuckDB/Parquet 和浏览器 JSON 共同承担：
 
 ```powershell
 .\scripts\cid-insights.ps1 `
-  -Phase Backfill `
-  -RunId 2026-07-30-01 `
-  -Limit 8
-
-.\scripts\cid-insights.ps1 `
-  -Phase Research `
+  -Phase Analyze `
   -RunId backfill-2026-07-30-01 `
   -Limit 8 `
   -ExecuteAgent
@@ -252,16 +236,17 @@ DuckDB/Parquet 和浏览器 JSON 共同承担：
   -RunId backfill-2026-07-30-01
 ```
 
-`Backfill` 只选择尚无合格、输入新鲜 Insight 且未在其他运行排队的项目。它不会修改来源
-增量基线，也不会使历史覆盖阻塞每日新增。
+`Analyze -Limit N` 只选择尚无合格、输入新鲜 Insight 且未在其他运行排队的 N 个项目。
+它不会修改来源增量基线，也不会使历史覆盖阻塞每日新增。
 
 ## 6. 本阶段已经交付的能力
 
 - 四板面公开数据同步、清洗、格式化和稳定身份；
 - 增量变化检测和无变化跳过；
-- 独立 Analysis Job、单项目写入边界和幂等研究尝试；
+- Analysis Job 1.2、指定项目 / 增量 N 双入口、单项目写入边界和幂等研究尝试；
 - GPT-5.6+ 来源门槛，新的 `gpt-5.6-sol` / `medium` 标准配置；
-- Agent、模型、推理强度、Prompt、Schema、Taxonomy 和输入指纹审计；
+- 触发方式、时间、Agent、精确模型、推理强度、Prompt、Schema、Taxonomy、输入指纹、
+  结果目录和文件清单审计；
 - 事实、代码事实、推断、编辑洞察和未知信息分离；
 - Evidence 1.1、可复现来源快照和哈希校验；
 - 自动审核、人工复核队列、失败隔离和恢复；

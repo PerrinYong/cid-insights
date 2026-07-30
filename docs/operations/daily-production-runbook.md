@@ -64,6 +64,8 @@ PowerShell 形式：
 # 若当前宿主不能调用 Codex CLI，则省略 -ExecuteAgent，并在
 # gpt-5.6-sol / medium 的 ChatGPT Desktop 中执行生成的交接文件。
 .\scripts\cid-insights.ps1 -Phase Finalize -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId analysis-selected-2026-07-29 -ProjectId project-abc -ExecuteAgent
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-29-01 -Limit 8 -ExecuteAgent
 .\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Compile
 .\scripts\cid-insights.ps1 -Phase Verify
@@ -77,6 +79,8 @@ scripts\cid-insights.bat status
 scripts\cid-insights.bat prepare --run-id 2026-07-29
 scripts\cid-insights.bat research --run-id 2026-07-29 --execute-agent
 scripts\cid-insights.bat finalize --run-id 2026-07-29
+scripts\cid-insights.bat analyze --run-id analysis-selected-2026-07-29 --project-id project-abc --execute-agent
+scripts\cid-insights.bat analyze --run-id backfill-2026-07-29-01 --limit 8 --execute-agent
 ```
 
 macOS / Linux 使用：
@@ -86,10 +90,12 @@ macOS / Linux 使用：
 ./scripts/cid-insights.sh prepare --run-id 2026-07-29
 ./scripts/cid-insights.sh research --run-id 2026-07-29 --execute-agent
 ./scripts/cid-insights.sh finalize --run-id 2026-07-29
+./scripts/cid-insights.sh analyze --run-id analysis-selected-2026-07-29 --project-id project-abc --execute-agent
+./scripts/cid-insights.sh analyze --run-id backfill-2026-07-29-01 --limit 8 --execute-agent
 ```
 
 三个入口最终执行同一个 `scripts/cid_insights.py`，不会形成三份编排逻辑。系统需要
-Python 3.12、`uv`、Node.js 24 和 npm；只有 `Research --execute-agent` 需要可用的
+Python 3.12、`uv`、Node.js 24 和 npm；只有 `Research / Analyze --execute-agent` 需要可用的
 Codex CLI。
 
 每个阶段的 Owner 语义、输入输出、README 与部署边界见
@@ -109,6 +115,9 @@ python -m cid_insights scaffold-run --run-id 2026-07-29
 python -m cid_insights prepare-backfill `
   --run-id backfill-2026-07-29-01 `
   --limit 8
+python -m cid_insights prepare-projects `
+  --run-id analysis-selected-2026-07-29 `
+  --project-id project-abc
 python -m cid_insights prepare-run `
   --run-id 2026-07-29 `
   --sources config/sources/sources.json `
@@ -162,10 +171,16 @@ Owner `Finalize` 在调用 `process-run` 前再次读取该报告：`wait` 表�
 任务目录，因此脚本直接返回，不并发读取或移动输出；`review` 和 `repair` 也在任何处理
 写入前阻断。
 `Status` 将当前质量策略下的正式覆盖与当前 Web 项目索引对账，并生成本地
-`data/owner/analysis-progress.csv`。`Research` 从版本化研究 Prompt 生成只针对指定
-运行的本地交接文件；传入 `-ExecuteAgent` 时，它通过 Codex CLI 固定
+`data/owner/analysis-progress.csv`、`analysis-history.json` 和 `analysis-history.csv`。
+后两份历史索引逐项目记录正式分析时间、任务触发方式、Agent、精确模型版本、执行界面、
+编排 Prompt、结果目录和文件清单。`Research` 从 `prompts/research-run.md` 生成只针对
+指定运行、包含
+唯一绝对工程根目录的共享 Prompt；工程内路径仍全部使用相对路径。传入
+`-ExecuteAgent` 时，它通过 Codex CLI 固定
 `gpt-5.6-sol` / `medium`、工作区写入沙箱和实时 Web 检索执行研究。省略该参数时只生成
-供 ChatGPT Desktop 执行的交接文件。两种模式都不执行发布。`Compile` 从当前来源基线和正式
+供 ChatGPT Desktop Session 执行的同一份 Prompt。CLI 子进程通过 `CID_INSIGHTS_*`
+环境变量接收工程根、运行目录、pending 输入、Prompt、交接文件、结果摘要、额度、模型和
+执行界面。两种模式都不执行发布。`Compile` 从当前来源基线和正式
 Analysis Artifact 重建 Serving、DuckDB / Parquet 和 Web JSON，适用于不需要晋级运行
 产物的数据重编译。
 新建日常运行后必须再次巡检，因为身份裁决失配等问题只能在固定本次来源 revision 后判定；
@@ -177,6 +192,11 @@ Owner `Prepare` 脚本和 Scheduled task 都在任何 Agent 研究前执行这�
 Agent Run 的实际起止时间计算中位耗时和日研究时间，不根据墙钟耗时猜测 token 或费用。
 这些估算假设每天执行一个完整循环、当前中位数可代表剩余项目，且未计入未来新增、复核、
 失败、重分析、停机或并行执行，因此只用于 Owner 调整额度，不是完成日期承诺。
+`Analyze` 是 Owner 的统一分析入口：带一个或多个 `--project-id` 时执行指定项目模式，
+不带项目 ID、带 `--limit N` 时从确定性覆盖队列选择接下来的 N 个项目。底层分别使用
+`prepare-projects` 和 `prepare-backfill`。两个入口和日常 `prepare-run` 都会排除已有
+可复用正式分析和活动队列；`begin-research-attempt` 在 Agent 开始前再次检查正式资产，
+防止任务创建与执行之间发生重复。
 `prepare-backfill` 只从仍缺少合格且输入新鲜的正式 Insight、且未被活动运行排队的项目中
 选择；Scheduled task 的循环研究额度以日程配置为唯一来源，日常新增优先，剩余额度才使用
 日程指定的 `trend_balanced` 补齐历史：先轮转覆盖两个趋势窗口内欠覆盖的 30 天分段，
@@ -266,9 +286,12 @@ data/runs/{run_id}/
 `data/analysis-artifacts/`；同一 analysis ID 内容冲突时拒绝覆盖。可重建分析快照
 位于 `data/analytical/`，每个版本同时包含 catalog、Parquet 和校验 manifest。
 
-新建 Analysis Job 使用契约 1.1 和 Prompt 2.2，并要求 Evidence 1.1 来源快照。Prompt
-2.2 将 `taxonomy_suggestions` 收敛为例外机制：只有受控词表无法表达可跨项目复用的核心
-概念时才提交建议；具体实现名词和单项目描述不触发 Owner 治理复核。
+新建 Analysis Job 使用契约 1.2 和 Prompt 2.3，并要求 Evidence 1.1 来源快照。契约 1.2
+固定记录触发模式、触发入口和请求时间；正式发布时同时保存原 Job 与
+`analysis-execution.json`，后者连接运行、模型、执行界面、完成时间、正式结果目录和文件
+清单。Prompt 2.3 保留 `taxonomy_suggestions` 的例外约束，并要求记录实际执行界面；只有
+受控词表无法表达可跨项目复用的核心概念时才提交建议，具体实现名词和单项目描述不触发
+Owner 治理复核。
 Agent 输出中的 `source-snapshots.json` 与其引用的有界 UTF-8 文本会参与 Bundle
 SHA-256、自动校验、人工复核指纹和不可变晋级。缺失快照的任务保持“研究未完成”，
 不会被误判为可校验；旧 Analysis Job 1.0 资产继续按显式兼容模式读取。

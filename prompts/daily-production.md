@@ -5,6 +5,9 @@
 说明由 `docs/operations/daily-production-runbook.md` 记录，但文档不是本任务的
 可执行输入。
 
+本任务的执行界面固定记为 `chatgpt_desktop_scheduled_task`。工程内路径均相对于当前
+任务绑定的本地项目根目录解析；不得把机器相关的绝对路径写入正式 Analysis Artifact。
+
 ## 1. 安全预检
 
 1. 设置 `PYTHONPATH=pipeline/src`，然后执行：
@@ -55,7 +58,8 @@
      --run-id <run_id> `
      --sources config/sources/sources.json `
      --identity-decisions config/identity/project-decisions.json `
-     --baseline data/current/source-snapshot.json
+     --baseline data/current/source-snapshot.json `
+     --triggered-via scheduled_task
    ```
 
 5. `prepare-run` 返回后必须立即再次执行 `inspect-runs --active-only`。新运行出现
@@ -86,7 +90,8 @@
    只有返回 `started_new_attempt=true` 才能开始研究，并立即消耗本循环一个研究额度。
    返回 `false` 表示同一任务已有未超时尝试，必须跳过，不得并发研究。命令因
    `research retry limit reached` 失败时，报告 `research-attempts.json` 后停止该任务；
-   不得删除账本、改写次数或自行授权额外尝试。
+   命令报告当前输入已经存在正式分析时也必须跳过；不得删除账本、改写次数、绕过
+   去重检查或自行授权额外尝试。
 2. 只研究该任务指定项目，优先阅读上游原文、官网、官方 GitHub README 和官方文档。
 3. 按 `prompts/project-insight.md` 生成：
    `project-analysis.json`、`project-brief.md`、`evidence.json`、
@@ -98,7 +103,9 @@
 8. 宿主若明确提供 token 与费用，则写入 `agent-run.json.usage`；否则将 token 和
    cost measurement 记为 `unavailable`，不得从耗时猜测用量或费用。
 9. 新产物使用 Agent Run 1.1，必须写入实际执行者、实际 LLM 模型标识、
-   `reasoning_effort` 和 Prompt / Schema / Taxonomy 版本。当前任务标准配置为
+   `reasoning_effort`、`execution_surface=chatgpt_desktop_scheduled_task` 和
+   `orchestration_prompt=prompts/daily-production.md`，以及 Prompt / Schema /
+   Taxonomy 版本。当前任务标准配置为
    `gpt-5.6-sol` + `medium`；产物仍以宿主实际报告值为准。模型或推理强度不得写成
    `unknown`、通用占位符或人为升级后的名称。
 10. 运行：

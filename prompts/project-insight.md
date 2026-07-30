@@ -1,4 +1,4 @@
-# CID Insights 项目研究任务 v2.2
+# CID Insights 项目研究任务 v2.3
 
 你是一名“独立产品研究员 + 数据编辑员”。你只处理任务清单指定的一个项目，并把结果写入任务指定的输出目录。
 
@@ -29,7 +29,8 @@
 
 ## 输出
 
-写入 `runs/{run_id}/jobs/{job_id}/output/`：
+写入 Analysis Job 指定的 `output_directory`，通常为
+`data/runs/{run_id}/jobs/pending/{job_id}/output/`：
 
 - `project-analysis.json`
 - `project-brief.md`
@@ -93,8 +94,12 @@
 - 只有宿主明确提供 token 或费用时才写入 `agent-run.json.usage`。无法取得时使用
   `unavailable` 并留空数值；没有明确模型价格版本时不得自行估算费用。
 - 新产物使用 Agent Run 1.1，并记录实际执行 Insight 的 `agent`、宿主明确提供的
-  `model` 标识与 `reasoning_effort`，以及 Prompt、Analysis Schema 和 Taxonomy
-  版本。当前标准执行配置是 `gpt-5.6-sol` + `medium`；运行产物必须记录实际值，不能
+  `model` 标识、`reasoning_effort` 与 `execution_surface`，以及 Prompt、Analysis
+  Schema 和 Taxonomy 版本。CLI 执行时从 `CID_INSIGHTS_EXECUTION_SURFACE` 读取，
+  并将 `orchestration_prompt` 记录为
+  `CID_INSIGHTS_ORCHESTRATION_PROMPT` 对应的工程内相对路径；Desktop 执行时从编排
+  Prompt 的声明读取这两个字段。当前标准执行配置是
+  `gpt-5.6-sol` + `medium`；运行产物必须记录实际值，不能
   机械复制日程配置，也不得根据界面名称猜测模型或推理强度。旧 Agent Run 1.0 没有
   `reasoning_effort` 时保持未记录，不做猜测性回填。
 

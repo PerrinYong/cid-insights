@@ -1,6 +1,6 @@
 # 当前状态
 
-> 更新时间：2026-07-29
+> 更新时间：2026-07-30
 > 实施基线：V1.5
 
 ## 1. 当前结论
@@ -86,7 +86,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### Agent 生产
 
-- Analysis Job 1.1；
+- Analysis Job 1.2，记录触发模式、触发入口和请求时间；
 - Project Analysis 2.0、Evidence 1.1、Agent Run 1.1；旧 Agent Run 1.0 保持只读兼容；
 - 有界研究来源快照和 SHA-256；
 - 固定项目 Brief；
@@ -94,8 +94,16 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - GPT-5.6 最低模型来源门槛；
 - UTC 时间边界和未来时间检查；
 - approved、review required、rejected、pending 四路分流；
-- `prepare-review` Owner 定向复核；
+- `Analyze --project-id` / `prepare-projects` Owner 指定项目分析，已有合格结果自动跳过；
 - `prepare-backfill` 有界历史回填；
+- 指定项目、历史回填和每日变化三类任务统一排除正式已分析项目与活动队列，Agent 开始前
+  再执行一次来源指纹和质量策略检查；
+- 正式资产保存 `analysis-job.json` 和 `analysis-execution.json`，可追溯任务、触发方式、
+  时间、Agent、精确 LLM 模型、执行界面、结果目录和文件清单；
+- CLI 与 ChatGPT Desktop Session 复用 `prompts/research-run.md`；CLI 通过
+  `CID_INSIGHTS_*` 环境变量接收绝对工作区和输入输出路径，Desktop Prompt 只注入一次
+  绝对工程根，工程内路径继续使用相对路径；
+- `Status` 生成本地 `analysis-history.json` / `.csv` 逐项目分析历史索引；
 - 代表性项目语义回归集：固定主领域、主任务、AI 角色、声明类型、证据门槛和关键编辑
   概念，并将 Agent 筛选与 Owner 人工批准分开记录；
 - 单 Job 研究尝试账本：默认最多 3 次、120 分钟超时、active 幂等等待、失败现场归档和
@@ -193,6 +201,8 @@ Owner 入口：
 .\scripts\cid-insights.ps1 -Phase Prepare -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Research -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Finalize -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId analysis-selected-2026-07-29 -ProjectId project-abc
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-29-01 -Limit 8
 .\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Compile
 .\scripts\cid-insights.ps1 -Phase Verify
@@ -205,12 +215,21 @@ Owner 入口：
 uv run python -m cid_insights inspect-coverage
 ```
 
-Owner 指定项目复核：
+Owner 指定项目分析：
 
 ```powershell
-uv run python -m cid_insights prepare-review `
-  --run-id review-2026-07-29-01 `
+uv run python -m cid_insights prepare-projects `
+  --run-id analysis-selected-2026-07-29 `
   --project-id <project_id>
+```
+
+Owner 分析接下来 N 个未覆盖项目：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase Analyze `
+  -RunId backfill-2026-07-29-01 `
+  -Limit 8 `
+  -ExecuteAgent
 ```
 
 完整说明见

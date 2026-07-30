@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
+from cid_insights.analysis_catalog import completed_analysis_directory_for_job
 from cid_insights.contracts.analysis import AnalysisJob
 from cid_insights.contracts.files import analysis_output_is_complete
 from cid_insights.contracts.research import (
@@ -17,6 +18,7 @@ from cid_insights.contracts.research import (
     ResearchRetryAuthorization,
     ResearchRetryPolicy,
 )
+from cid_insights.quality import load_quality_policy
 
 
 def load_research_retry_policy(schedule_path: Path) -> ResearchRetryPolicy:
@@ -134,10 +136,22 @@ def begin_research_attempt(
     *,
     job_directory: Path,
     schedule_path: Path,
+    analysis_root: Path = Path("data/analysis-artifacts"),
+    quality_policy_path: Path = Path("config/quality/defaults.json"),
     now: datetime | None = None,
 ) -> ResearchAttemptStartResult:
     current_time = now or datetime.now(timezone.utc)
     job = _load_job(job_directory)
+    completed_directory = completed_analysis_directory_for_job(
+        job=job,
+        analysis_root=analysis_root,
+        quality_policy=load_quality_policy(quality_policy_path),
+    )
+    if completed_directory is not None:
+        raise ValueError(
+            "analysis already completed for the current project input: "
+            f"{completed_directory.as_posix()}"
+        )
     policy = load_research_retry_policy(schedule_path)
     ledger = load_research_attempt_ledger(job_directory)
     if ledger is None:
@@ -237,7 +251,10 @@ def research_output_is_ready_for_processing(job_directory: Path) -> bool:
     """Close a recoverable active attempt and reject output from a failed attempt."""
     ledger = load_research_attempt_ledger(job_directory)
     if ledger is None:
-        # Jobs created before attempt tracking remain processable.
+        job = _load_job(job_directory)
+        if job.schema_version == "1.2":
+            raise ValueError("Analysis Job 1.2 requires a program-opened research attempt")
+        # Jobs created before mandatory attempt tracking remain processable.
         return True
     if ledger.has_active_attempt:
         finish_research_attempt(job_directory=job_directory, outcome="success")

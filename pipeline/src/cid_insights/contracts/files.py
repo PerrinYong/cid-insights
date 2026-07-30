@@ -7,6 +7,7 @@ from pathlib import Path
 from cid_insights.contracts.analysis import (
     AgentRun,
     AnalysisBundle,
+    AnalysisExecutionRecord,
     AnalysisJob,
     EvidenceCollection,
     ProjectAnalysis,
@@ -44,11 +45,14 @@ ANALYSIS_BUNDLE_FILENAMES = (
     "evidence.json",
     "agent-run.json",
 )
+ANALYSIS_JOB_FILENAME = "analysis-job.json"
+ANALYSIS_EXECUTION_RECORD_FILENAME = "analysis-execution.json"
 RESEARCH_SOURCE_SNAPSHOT_MANIFEST = "source-snapshots.json"
 MAX_RESEARCH_SOURCE_SNAPSHOT_TOTAL_BYTES = 1_500_000
 
 PUBLIC_SCHEMA_MODELS = {
     "analysis-job.schema.json": AnalysisJob,
+    "analysis-execution.schema.json": AnalysisExecutionRecord,
     "project-analysis.schema.json": ProjectAnalysis,
     "evidence.schema.json": EvidenceCollection,
     "research-source-snapshots.schema.json": ResearchSourceSnapshotCollection,
@@ -152,8 +156,13 @@ def analysis_bundle_relative_paths(directory: Path) -> tuple[Path, ...]:
         if (directory / RESEARCH_ATTEMPT_LEDGER_FILENAME).is_file()
         else ()
     )
+    provenance_paths = tuple(
+        Path(filename)
+        for filename in (ANALYSIS_JOB_FILENAME, ANALYSIS_EXECUTION_RECORD_FILENAME)
+        if (directory / filename).is_file()
+    )
     if snapshots is None:
-        return (*core_paths, *attempt_ledger_paths)
+        return (*core_paths, *attempt_ledger_paths, *provenance_paths)
     snapshot_paths = tuple(
         Path(snapshot.content_path)
         for snapshot in sorted(
@@ -164,6 +173,7 @@ def analysis_bundle_relative_paths(directory: Path) -> tuple[Path, ...]:
     return (
         *core_paths,
         *attempt_ledger_paths,
+        *provenance_paths,
         Path(RESEARCH_SOURCE_SNAPSHOT_MANIFEST),
         *snapshot_paths,
     )
@@ -190,6 +200,18 @@ def load_analysis_bundle(directory: Path) -> AnalysisBundle:
         (directory / "evidence.json").read_text(encoding="utf-8")
     )
     run = AgentRun.model_validate_json((directory / "agent-run.json").read_text(encoding="utf-8"))
+    job_path = directory / ANALYSIS_JOB_FILENAME
+    job = (
+        AnalysisJob.model_validate_json(job_path.read_text(encoding="utf-8"))
+        if job_path.is_file()
+        else None
+    )
+    execution_path = directory / ANALYSIS_EXECUTION_RECORD_FILENAME
+    execution = (
+        AnalysisExecutionRecord.model_validate_json(execution_path.read_text(encoding="utf-8"))
+        if execution_path.is_file()
+        else None
+    )
     attempt_ledger_path = directory / RESEARCH_ATTEMPT_LEDGER_FILENAME
     research_attempts = (
         ResearchAttemptLedger.model_validate_json(attempt_ledger_path.read_text(encoding="utf-8"))
@@ -212,6 +234,8 @@ def load_analysis_bundle(directory: Path) -> AnalysisBundle:
         analysis=analysis,
         evidence=evidence,
         run=run,
+        job=job,
+        execution=execution,
         source_snapshots=source_snapshots,
         research_attempts=research_attempts,
         review_resolution=review_resolution,

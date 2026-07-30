@@ -110,6 +110,9 @@ def test_prepare_review_command_routes_selected_projects(
         "baseline_path": baseline_path,
         "taxonomy_version": "2026.1",
         "project_ids": ["project-a", "project-b"],
+        "analysis_root": Path("data/analysis-artifacts"),
+        "quality_policy_path": Path("config/quality/defaults.json"),
+        "triggered_via": "pipeline_cli",
     }
     assert Path(capsys.readouterr().out.strip()) == (tmp_path / "manual-review-summary.json")
 
@@ -354,6 +357,7 @@ def test_export_schemas_command_keeps_public_filenames(
     expected_filenames = {
         "agent-run.schema.json",
         "analysis-job.schema.json",
+        "analysis-execution.schema.json",
         "evidence.schema.json",
         "project-analysis.schema.json",
         "source-manifest.schema.json",

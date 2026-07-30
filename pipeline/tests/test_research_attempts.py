@@ -1,4 +1,5 @@
 import json
+import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -14,12 +15,16 @@ from cid_insights.research_attempts import (
     research_output_is_ready_for_processing,
 )
 
+ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
+QUALITY_POLICY_PATH = Path(__file__).resolve().parents[2] / "config/quality/defaults.json"
 
-def _job_directory(tmp_path: Path) -> Path:
+
+def _job_directory(tmp_path: Path, *, schema_version: str = "1.1") -> Path:
     job_directory = tmp_path / "runs" / "daily" / "jobs" / "pending" / "job-demo"
     output_directory = job_directory / "output"
     output_directory.mkdir(parents=True)
     job = AnalysisJob(
+        schema_version=schema_version,
         job_id="job-demo",
         run_id="daily",
         project_id="project-demo",
@@ -35,6 +40,11 @@ def _job_directory(tmp_path: Path) -> Path:
         research_targets=["upstream_record"],
         taxonomy_version="2026.1",
         output_directory=output_directory.as_posix(),
+        trigger_mode="specified_projects" if schema_version == "1.2" else None,
+        triggered_via="owner_control" if schema_version == "1.2" else None,
+        requested_at=(
+            datetime(2026, 7, 29, tzinfo=timezone.utc) if schema_version == "1.2" else None
+        ),
     )
     (job_directory / "analysis-job.json").write_text(
         job.model_dump_json(indent=2) + "\n",
@@ -87,6 +97,27 @@ def test_begin_is_idempotent_while_an_attempt_is_active(tmp_path: Path) -> None:
     assert not repeated.started_new_attempt
     assert repeated.attempt_number == 1
     assert load_research_attempt_ledger(job_directory).attempts[0].started_at == started_at
+
+
+def test_begin_rejects_a_job_when_the_exact_analysis_is_already_published(
+    tmp_path: Path,
+) -> None:
+    job_directory = _job_directory(tmp_path)
+    analysis_root = tmp_path / "analysis-artifacts"
+    shutil.copytree(
+        ANALYSIS_BUNDLE_FIXTURE,
+        analysis_root / "project-demo" / "analysis-existing",
+    )
+
+    with pytest.raises(ValueError, match="analysis already completed"):
+        begin_research_attempt(
+            job_directory=job_directory,
+            schedule_path=_schedule(tmp_path),
+            analysis_root=analysis_root,
+            quality_policy_path=QUALITY_POLICY_PATH,
+        )
+
+    assert not (job_directory / "research-attempts.json").exists()
 
 
 def test_failed_attempt_output_is_archived_before_retry(tmp_path: Path) -> None:
@@ -310,3 +341,13 @@ def test_failed_attempt_output_is_not_ready_for_processing(tmp_path: Path) -> No
     )
 
     assert not research_output_is_ready_for_processing(job_directory)
+
+
+def test_new_jobs_cannot_be_processed_without_a_program_opened_attempt(
+    tmp_path: Path,
+) -> None:
+    job_directory = _job_directory(tmp_path, schema_version="1.2")
+    _write_complete_output(job_directory)
+
+    with pytest.raises(ValueError, match="program-opened research attempt"):
+        research_output_is_ready_for_processing(job_directory)

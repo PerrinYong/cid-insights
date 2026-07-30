@@ -2,10 +2,10 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import Enum
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Literal
 
-from pydantic import Field, HttpUrl, model_validator
+from pydantic import AwareDatetime, Field, HttpUrl, model_validator
 
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.research import ResearchAttemptLedger
@@ -50,7 +50,7 @@ class SourceRecordInput(ContractModel):
 
 
 class AnalysisJob(ContractModel):
-    schema_version: Literal["1.0", "1.1"] = "1.1"
+    schema_version: Literal["1.0", "1.1", "1.2"] = "1.1"
     job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
@@ -81,6 +81,19 @@ class AnalysisJob(ContractModel):
     evidence_snapshot_requirement: Literal["optional", "required"] = "optional"
     taxonomy_version: str
     output_directory: str
+    trigger_mode: (
+        Literal["incremental_change", "incremental_queue", "specified_projects"] | None
+    ) = None
+    triggered_via: Literal["pipeline_cli", "owner_control", "scheduled_task"] | None = None
+    requested_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def versioned_trigger_metadata(self) -> AnalysisJob:
+        if self.schema_version == "1.2" and (
+            self.trigger_mode is None or self.triggered_via is None or self.requested_at is None
+        ):
+            raise ValueError("Analysis Job 1.2 requires complete trigger metadata")
+        return self
 
 
 class ProjectIdentity(ContractModel):
@@ -302,6 +315,15 @@ class AgentRun(ContractModel):
     source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
     agent: Literal["codex", "chatgpt"]
     model: str = Field(min_length=1)
+    execution_surface: (
+        Literal[
+            "codex_cli",
+            "chatgpt_desktop_session",
+            "chatgpt_desktop_scheduled_task",
+        ]
+        | None
+    ) = None
+    orchestration_prompt: str | None = Field(default=None, min_length=1)
     reasoning_effort: (
         Literal[
             "none",
@@ -334,10 +356,64 @@ class AgentRun(ContractModel):
         return self
 
 
+class AnalysisExecutionRecord(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    analysis_id: str
+    project_id: str
+    job_id: str
+    run_id: str
+    source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    trigger_mode: Literal[
+        "incremental_change",
+        "incremental_queue",
+        "specified_projects",
+        "legacy_unknown",
+    ]
+    triggered_via: Literal[
+        "pipeline_cli",
+        "owner_control",
+        "scheduled_task",
+        "legacy_unknown",
+    ]
+    requested_at: AwareDatetime
+    reason: str
+    agent: Literal["codex", "chatgpt"]
+    model: str = Field(min_length=1)
+    execution_surface: Literal[
+        "codex_cli",
+        "chatgpt_desktop_session",
+        "chatgpt_desktop_scheduled_task",
+        "legacy_unknown",
+    ]
+    orchestration_prompt: str
+    reasoning_effort: str | None = None
+    prompt_version: str = Field(min_length=1)
+    started_at: AwareDatetime
+    completed_at: AwareDatetime
+    artifact_directory: str
+    result_files: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_execution_record(self) -> AnalysisExecutionRecord:
+        if self.started_at > self.completed_at:
+            raise ValueError("execution completed_at must not precede started_at")
+        if self.requested_at > self.completed_at:
+            raise ValueError("execution completed_at must not precede requested_at")
+        if len(self.result_files) != len(set(self.result_files)):
+            raise ValueError("execution result_files must be unique")
+        for value in [self.artifact_directory, *self.result_files]:
+            path = PurePosixPath(value)
+            if path.is_absolute() or ".." in path.parts or not value.strip():
+                raise ValueError("execution paths must be non-empty safe relative paths")
+        return self
+
+
 class AnalysisBundle(ContractModel):
     analysis: ProjectAnalysis
     evidence: EvidenceCollection
     run: AgentRun
+    job: AnalysisJob | None = None
+    execution: AnalysisExecutionRecord | None = None
     source_snapshots: ResearchSourceSnapshotCollection | None = None
     research_attempts: ResearchAttemptLedger | None = None
     review_resolution: HumanReviewResolution | None = None
@@ -356,8 +432,48 @@ class AnalysisBundle(ContractModel):
             project_ids.add(self.review_resolution.project_id)
         if self.research_attempts is not None:
             project_ids.add(self.research_attempts.project_id)
+        if self.job is not None:
+            project_ids.add(self.job.project_id)
+        if self.execution is not None:
+            project_ids.add(self.execution.project_id)
         if len(project_ids) != 1:
             raise ValueError("project_id must match across the analysis bundle")
+        if self.job is not None and self.job.job_id != self.run.job_id:
+            raise ValueError("Analysis Job job_id must match the Agent run")
+        if self.execution is not None:
+            if self.execution.analysis_id != self.analysis.analysis_id:
+                raise ValueError("execution record analysis_id must match the analysis")
+            if self.execution.job_id != self.run.job_id:
+                raise ValueError("execution record job_id must match the Agent run")
+            if self.execution.source_fingerprint != self.run.source_fingerprint:
+                raise ValueError("execution source_fingerprint must match the Agent run")
+            if self.execution.agent != self.run.agent:
+                raise ValueError("execution record agent must match the Agent run")
+            if self.execution.model != self.run.model:
+                raise ValueError("execution record model must match the Agent run")
+            if self.execution.execution_surface != (self.run.execution_surface or "legacy_unknown"):
+                raise ValueError("execution surface must match the Agent run")
+            if self.execution.orchestration_prompt != (
+                self.run.orchestration_prompt or "legacy_unknown"
+            ):
+                raise ValueError("execution orchestration prompt must match the Agent run")
+            if self.execution.reasoning_effort != self.run.reasoning_effort:
+                raise ValueError("execution reasoning_effort must match the Agent run")
+            if self.execution.prompt_version != self.run.prompt_version:
+                raise ValueError("execution prompt_version must match the Agent run")
+            if self.execution.started_at != self.run.started_at:
+                raise ValueError("execution started_at must match the Agent run")
+            if self.execution.completed_at != self.run.completed_at:
+                raise ValueError("execution completed_at must match the Agent run")
+            if self.job is not None:
+                if self.execution.run_id != self.job.run_id:
+                    raise ValueError("execution run_id must match the Analysis Job")
+                if self.execution.trigger_mode != (self.job.trigger_mode or "legacy_unknown"):
+                    raise ValueError("execution trigger_mode must match the Analysis Job")
+                if self.execution.triggered_via != (self.job.triggered_via or "legacy_unknown"):
+                    raise ValueError("execution triggered_via must match the Analysis Job")
+                if self.execution.reason != self.job.reason:
+                    raise ValueError("execution reason must match the Analysis Job")
         if self.review_resolution is not None and self.review_resolution.job_id != self.run.job_id:
             raise ValueError("review resolution job_id must match the Agent run")
         if self.research_attempts is not None:

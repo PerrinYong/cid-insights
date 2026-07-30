@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from cid_insights.analysis_provenance import analysis_run_meets_provenance_policy
-from cid_insights.contracts.analysis import AnalysisBundle
+from cid_insights.contracts.analysis import AnalysisBundle, AnalysisJob
 from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.review import QualityPolicy
 
@@ -36,3 +36,35 @@ def load_latest_eligible_analysis_bundles(
         )
         for project_id, project_analyses in analyses_by_project.items()
     }
+
+
+def completed_analysis_directory_for_job(
+    *,
+    job: AnalysisJob,
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+) -> Path | None:
+    """Find a published eligible result for the exact job input."""
+    project_root = analysis_root / job.project_id
+    matches: list[tuple[AnalysisBundle, Path]] = []
+    if not project_root.is_dir():
+        return None
+    for analysis_path in project_root.glob("analysis-*/project-analysis.json"):
+        bundle = load_analysis_bundle(analysis_path.parent)
+        if (
+            bundle.run.source_fingerprint == job.source_fingerprint
+            and analysis_run_meets_provenance_policy(
+                bundle.run,
+                quality_policy.analysis_provenance,
+            )
+        ):
+            matches.append((bundle, analysis_path.parent))
+    if not matches:
+        return None
+    return max(
+        matches,
+        key=lambda item: (
+            item[0].analysis.analyzed_at,
+            item[0].analysis.analysis_id,
+        ),
+    )[1]

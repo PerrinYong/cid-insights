@@ -248,6 +248,18 @@ def review_analysis_bundle(
     )
     checks.append(
         _check(
+            "execution_context_recorded",
+            job.schema_version != "1.2"
+            or (
+                bundle.run.execution_surface is not None
+                and bundle.run.orchestration_prompt is not None
+            ),
+            "Agent Run records the actual execution surface and orchestration Prompt.",
+            "Analysis Job 1.2 requires the execution surface and orchestration Prompt.",
+        )
+    )
+    checks.append(
+        _check(
             "contract_versions_match_job",
             bundle.run.analysis_schema_version == "2.0"
             and bundle.run.taxonomy_version == job.taxonomy_version

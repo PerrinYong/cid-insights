@@ -34,12 +34,14 @@ def _create_job(
     run_directory: Path,
     job_id: str,
     with_output: bool = True,
+    schema_version: str = "1.1",
+    execution_surface: str | None = None,
 ) -> Path:
     job_directory = run_directory / "jobs" / "pending" / job_id
     output_directory = job_directory / "output"
     output_directory.mkdir(parents=True)
     job = AnalysisJob(
-        schema_version="1.1",
+        schema_version=schema_version,
         job_id=job_id,
         run_id=run_directory.name,
         project_id="project-demo",
@@ -58,6 +60,11 @@ def _create_job(
         evidence_snapshot_requirement="required",
         taxonomy_version="2026.1",
         output_directory=output_directory.as_posix(),
+        trigger_mode="specified_projects" if schema_version == "1.2" else None,
+        triggered_via="owner_control" if schema_version == "1.2" else None,
+        requested_at=(
+            datetime(2026, 7, 29, tzinfo=timezone.utc) if schema_version == "1.2" else None
+        ),
     )
     (job_directory / "analysis-job.json").write_text(
         json.dumps(job.model_dump(mode="json"), ensure_ascii=False, indent=2),
@@ -72,11 +79,60 @@ def _create_job(
         agent_run_path = output_directory / "agent-run.json"
         agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
         agent_run["job_id"] = job_id
+        if execution_surface is not None:
+            agent_run["execution_surface"] = execution_surface
+            agent_run["orchestration_prompt"] = "prompts/research-run.md"
         agent_run_path.write_text(
             json.dumps(agent_run, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
     return output_directory
+
+
+def test_new_analysis_jobs_require_the_actual_execution_surface(tmp_path: Path) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "execution-surface-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="missing-execution-surface",
+        schema_version="1.2",
+    )
+    job = load_analysis_job(
+        run_directory / "jobs/pending/missing-execution-surface/analysis-job.json"
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=job,
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    assert any(
+        check.check_id == "execution_context_recorded" and check.status.value == "failed"
+        for check in decision.checks
+    )
+
+    recorded_output = _create_job(
+        run_directory=run_directory,
+        job_id="recorded-execution-surface",
+        schema_version="1.2",
+        execution_surface="codex_cli",
+    )
+    recorded_job = load_analysis_job(
+        run_directory / "jobs/pending/recorded-execution-surface/analysis-job.json"
+    )
+    recorded_decision, _ = validate_analysis_job_output(
+        job=recorded_job,
+        output_directory=recorded_output,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert any(
+        check.check_id == "execution_context_recorded" and check.status.value == "passed"
+        for check in recorded_decision.checks
+    )
 
 
 def test_processing_routes_approved_review_rejected_and_pending_jobs(
@@ -160,6 +216,16 @@ def test_processing_persists_successful_research_attempt_history(
     assert bundle.research_attempts is not None
     assert bundle.research_attempts.succeeded
     assert len(bundle.research_attempts.attempts) == 1
+    assert bundle.job is not None
+    assert bundle.execution is not None
+    assert bundle.execution.model == bundle.run.model
+    assert bundle.execution.execution_surface == "legacy_unknown"
+    assert bundle.execution.orchestration_prompt == "legacy_unknown"
+    assert bundle.execution.completed_at == bundle.run.completed_at
+    assert bundle.execution.artifact_directory == ("project-demo/analysis-project-demo-20260729")
+    assert "project-analysis.json" in bundle.execution.result_files
+    assert "analysis-job.json" in bundle.execution.result_files
+    assert "analysis-execution.json" in bundle.execution.result_files
 
 
 def test_review_resolution_is_fingerprinted_and_persisted_with_validated_analysis(

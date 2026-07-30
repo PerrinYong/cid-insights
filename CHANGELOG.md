@@ -6,6 +6,18 @@
 
 ### Framework
 
+- 统一所有项目 Insight 入口的程序化去重与审计：Analysis Job 1.2 记录触发模式、入口和
+  请求时间；每日变化、指定项目和增量 N 队列均跳过当前合格正式分析与活动队列，
+  `begin-research-attempt` 在 Agent 开始前再次按项目、来源指纹和质量策略拦截重复研究。
+  新增跨平台 `Analyze` 控制面、`prepare-projects` 指定项目入口、正式
+  `analysis-execution.json`，以及可重建的 Owner JSON / CSV 分析历史索引，逐项目连接
+  分析时间、触发方式、Agent、精确模型版本、结果目录和文件清单。
+- CLI 与 ChatGPT Desktop Session 统一复用 `prompts/research-run.md`：生成后的 Prompt
+  只注入一次绝对工程根，工程内输入输出使用相对路径；Codex CLI 额外通过
+  `CID_INSIGHTS_*` 环境变量获得工作区、运行、pending Job、Prompt、结果摘要、额度和模型
+  上下文。Agent Run 与正式执行记录新增 `execution_surface`，区分 `codex_cli`、
+  `chatgpt_desktop_session` 和 `chatgpt_desktop_scheduled_task`；项目研究 Prompt 升级为
+  2.3。
 - 收敛第一阶段 Owner 控制面：PowerShell、BAT 和 POSIX Shell 三个薄入口共享
   `scripts/cid_insights.py`，统一提供 `Status`、`Prepare`、`Research`、`Finalize`、
   `Compile`、`Verify` 和 `Preview`，其中

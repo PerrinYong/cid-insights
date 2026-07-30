@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -69,11 +70,14 @@ def create_analysis_job_for_record(
     taxonomy_version: str,
     record: SourceRecord,
     reason: str,
+    trigger_mode: str,
+    triggered_via: str,
+    requested_at: datetime | None = None,
 ) -> AnalysisJob:
     job_id = f"{run_id}-{record.project_id}-{reason}"
     job_source_record = source_record_input(record)
     return AnalysisJob(
-        schema_version="1.1",
+        schema_version="1.2",
         job_id=job_id,
         run_id=run_id,
         project_id=record.project_id,
@@ -81,10 +85,13 @@ def create_analysis_job_for_record(
         reason=reason,
         source_record=job_source_record,
         research_targets=_research_targets(record),
-        prompt_version="project-research-2.2",
+        prompt_version="project-research-2.3",
         evidence_snapshot_requirement="required",
         taxonomy_version=taxonomy_version,
         output_directory=(run_directory / "jobs" / "pending" / job_id / "output").as_posix(),
+        trigger_mode=trigger_mode,
+        triggered_via=triggered_via,
+        requested_at=requested_at or datetime.now(timezone.utc),
     )
 
 
@@ -95,6 +102,7 @@ def create_analysis_jobs(
     taxonomy_version: str,
     change_set: ChangeSet,
     parsed_snapshot: ParsedSourceSnapshot,
+    triggered_via: str = "pipeline_cli",
 ) -> list[AnalysisJob]:
     records_by_project = representative_source_records(parsed_snapshot)
     triggering_changes_by_project: dict[str, list[ProjectChange]] = {}
@@ -103,6 +111,7 @@ def create_analysis_jobs(
             triggering_changes_by_project.setdefault(change.project_id, []).append(change)
 
     jobs: list[AnalysisJob] = []
+    requested_at = datetime.now(timezone.utc)
     for project_id, changes in sorted(triggering_changes_by_project.items()):
         selected_change = min(
             changes,
@@ -116,6 +125,9 @@ def create_analysis_jobs(
                 taxonomy_version=taxonomy_version,
                 record=record,
                 reason=selected_change.kind.value,
+                trigger_mode="incremental_change",
+                triggered_via=triggered_via,
+                requested_at=requested_at,
             )
         )
     return jobs

@@ -146,7 +146,7 @@ class ChangeSet(ContractModel):
 
 
 class PreparedRunSummary(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.1"
     run_id: str
     source_snapshot_id: str
     source_revision: str
@@ -161,6 +161,9 @@ class PreparedRunSummary(ContractModel):
     resolved_error_count: int | None = Field(default=None, ge=0)
     change_count: int = Field(ge=0)
     analysis_job_count: int = Field(ge=0)
+    skipped_analyzed_project_count: int = Field(default=0, ge=0)
+    skipped_queued_project_count: int = Field(default=0, ge=0)
+    triggered_via: str = "legacy_unknown"
     link_check_count: int = Field(default=0, ge=0)
     confirmed_unreachable_count: int = Field(default=0, ge=0)
     newly_confirmed_unreachable_count: int = Field(default=0, ge=0)
