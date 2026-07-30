@@ -11,7 +11,7 @@ RDS 保存四类长期数据：
 | 原始数据 | `cid_raw` | 上游 revision、原始 Markdown 文件、SHA-256 和采集时间 |
 | 清洗与格式化数据 | `cid_core` | 开发者、项目、规范 URL、状态、来源记录、属性和解析问题 |
 | LLM Insight | `cid_insight` | Project Analysis、Agent、精确 Model、Prompt、Evidence、来源快照和审核 |
-| 编译与呈现数据 | `cid_analytics` | 发布版本、Web JSON、指标快照、关联/趋势数据和 Insight Candidate |
+| 编译与呈现数据 | `cid_analytics` | 发布版本、Web JSON、指标快照、关联/趋势数据、Insight Candidate；后续加入聚合级 Macro Insight Job / Report |
 
 `cid_ops` 记录数据库迁移和每次同步的状态、版本、计数与失败原因。
 
@@ -121,3 +121,7 @@ Required 模式还会在编译或晋级写入前先执行 Migration 与连接检
 的本地 PostgreSQL / Docker，因此尚未执行真实 RDS Migration 和全量数据同步。实例就绪后
 必须依次运行 `DatabaseMigrate → DatabaseSync → DatabaseStatus`，并对行数、版本和备份
 进行首次验收。
+
+当前 Migration 尚未包含聚合级 Macro Insight 表。其 Job、报告、指标引用和 Agent Run
+契约完成后，再通过新版本 Migration 加入 `cid_analytics`；不得提前以自由 JSON 或手工
+报告绕过正式契约。

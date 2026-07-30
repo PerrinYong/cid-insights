@@ -1,18 +1,20 @@
 # 目标技术栈
 
 > 状态：已接受，并已建立框架<br>
-> 决策基线：V1.1 数据聚合、分析与结果呈现设计
+> 决策基线：V1.2 数据聚合、分析与结果呈现设计
 
 ## 1. 总体选择
 
 ```text
 Python deterministic pipeline
     ↓
-Codex / ChatGPT scheduled project research
+Codex / ChatGPT project insight research
     ↓
 Pydantic + JSON Schema quality gates
     ↓
 DuckDB + Parquet canonical analytics
+    ↓
+Codex / ChatGPT macro insight research
     ↓
 Alibaba Cloud RDS for PostgreSQL production persistence
     ↓
@@ -118,14 +120,16 @@ RDS 是生产事实持久化和未来服务端查询基础；DuckDB / Parquet �
 SQL 对账、交换和本地研究。两者职责互补，不维护两套独立业务口径。操作方法见
 [RDS 数据存储](../data/rds-storage.md)。
 
-## 4. Agent 研究
+## 4. 两级 Agent Insight
 
-Codex / ChatGPT 是日常项目研究者，不是逐行标签 API：
+### 项目级 Insight Agent
+
+Codex / ChatGPT 是单项目研究者，不是逐行标签 API：
 
 - 由程序生成 Analysis Job；
 - 只处理新增、实质变化和待复核项目；
 - 读取上游记录、官网、官方 GitHub 和文档；
-- 输出固定 Schema 的四个文件；
+- 输出标签、项目现状、业务与产品、商业模式、技术实现等固定 Schema 资产；
 - 关键事实绑定证据；
 - 推断保留置信度；
 - 只能写入单任务输出目录；
@@ -135,6 +139,19 @@ Codex / ChatGPT 是日常项目研究者，不是逐行标签 API：
 [每日运行手册](../operations/daily-production-runbook.md)。
 
 旧 DeepSeek `step3_analyze` 正式退出目标主链路。
+
+### 聚合级 Macro Insight Agent
+
+聚合级 Agent 在 DuckDB / Parquet 完成统计并冻结输入后运行：
+
+- 输入 Metric Snapshot、Insight Candidate、交叉矩阵、代表项目和方法限制；
+- 输出业务、商业、社会与技术趋势的宏观解释；
+- 每项结论引用指标和必要的代表项目；
+- 不扫描原始项目集合，不重新计算或修改统计数字；
+- 使用独立 Prompt、Schema、Agent Run 和质量门槛；
+- 周、月、季度或专题触发，首阶段公开前人工复核。
+
+该部分是目标技术框架，当前仍需实现 Macro Insight Job、报告契约和引用校验。
 
 ## 5. 内容与审核
 
@@ -171,9 +188,10 @@ Vite 生成静态 HTML、CSS、JavaScript 和数据资源。发布失败不替�
 
 ## 7. 自动化
 
-- Codex / ChatGPT Scheduled task：项目研究；
+- Codex / ChatGPT Scheduled task：项目级增量研究；
+- Codex / ChatGPT 周期任务：聚合级宏观研判；
 - GitHub Actions：代码、Schema、测试和构建质量；
-- 确定性 CLI：同步、校验、聚合、浏览器数据发布和来源基线推进；
+- 确定性 CLI：同步、校验、聚合、宏观输入冻结、报告引用校验、浏览器数据发布和来源基线推进；
 - 生产托管在正式调度与部署环境确定后启用。
 
 ## 8. 工程质量

@@ -30,8 +30,10 @@ SourceSnapshot
 
 ProcessingBatch
     ├── ChangeSet
-    ├── MetricSnapshot
-    ├── InsightUnit
+├── MetricSnapshot
+├── MacroInsightJob
+├── MacroInsightReport
+├── InsightUnit
     └── Publication
 ```
 
@@ -335,7 +337,44 @@ Analytical Snapshot 1.0 manifest 约束；详见
 [DuckDB / Parquet 分析快照](analytical-snapshot.md)。该快照可重建，不替代原始
 Source Record 与正式 Analysis Artifact。
 
-## 17. InsightUnit 与 Publication
+## 17. MacroInsightJob 与 MacroInsightReport
+
+聚合级 Agent 不直接读取未冻结的全库数据。程序先生成 `MacroInsightJob`：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `macro_job_id` | string | 宏观分析任务标识 |
+| `data_version` | string | 冻结的数据版本 |
+| `report_type` | enum | `weekly` / `monthly` / `quarterly` / `topic` |
+| `period_start` / `period_end` | date | 观察窗口 |
+| `comparison_windows` | array | 对照窗口 |
+| `metric_ids` | array | 允许引用的指标 |
+| `insight_candidate_ids` | array | 允许解释的候选洞察 |
+| `project_ids` | array | 已审核代表项目 |
+| `methodology_version` | string | 统计方法版本 |
+| `prompt_version` / `schema_version` | string | Agent 契约版本 |
+| `limitations` | array | 输入已知限制 |
+
+`MacroInsightReport` 保存聚合级结论：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `macro_report_id` | string | 报告标识 |
+| `macro_job_id` | string | 对应冻结任务 |
+| `claims` | array | 业务、商业、社会与技术层面的类型化结论 |
+| `metric_references` | array | 每项结论使用的指标和值 |
+| `project_references` | array | 支撑或反驳结论的项目 |
+| `alternative_explanations` | array | 替代解释 |
+| `limitations` | array | 样本、方法和解释限制 |
+| `watch_signals` | array | 后续应继续观察的信号 |
+| `agent_run` | object | Agent、精确模型、Prompt、时间和状态 |
+| `review_status` | enum | `pending` / `approved` / `rejected` / `needs_review` |
+
+程序必须验证报告中的数值、时间窗口和引用均存在于 MacroInsightJob；Agent 不得重算或
+修改 Metric Snapshot。该实体是目标契约，当前尚未实现。实现后归入
+`cid_analytics`，与 `cid_insight` 中的单项目分析分开。
+
+## 18. InsightUnit 与 Publication
 
 周报、月报、专题或编辑洞察。
 
@@ -352,7 +391,7 @@ Source Record 与正式 Analysis Artifact。
 | `project_ids` | array | 代表项目 |
 | `status` | enum | `draft` / `review` / `published` / `archived` |
 
-## 18. 发布数据契约
+## 19. 发布数据契约
 
 前端不应直接依赖内部处理目录或中文 CSV 文件名。目标发布层至少提供：
 
@@ -371,7 +410,7 @@ methodology
 
 每次发布必须先写完整版本，再原子切换“当前版本”，避免前端读取到一半新、一半旧的数据。
 
-## 19. RDS 生产映射
+## 20. RDS 生产映射
 
 领域契约仍由 Pydantic、JSON Schema 和版本化文件定义；RDS 是这些已校验资产的生产
 持久化投影，不反向成为 Agent 输出协议。
@@ -381,14 +420,14 @@ methodology
 | 原始 | `cid_raw` | Source Snapshot、原始文件、内容哈希 |
 | 规范 | `cid_core` | Developer、Project、Source Record、Parse Issue |
 | Insight | `cid_insight` | Analysis Artifact、Agent / Model、Evidence、来源快照 |
-| 编译 | `cid_analytics` | Publication、Serving 文档、Metric Snapshot、Insight Candidate |
+| 编译 | `cid_analytics` | Publication、Serving 文档、Metric Snapshot、Insight Candidate；后续加入 Macro Insight Job / Report |
 | 运维 | `cid_ops` | Schema Migration 和同步运行 |
 
 同一 `project_id`、`analysis_id` 和 `data_version` 在文件、DuckDB / Parquet、RDS 和
 Serving 层保持一致。数据库表只接受程序校验后的结果；Agent 不直接写表。详细结构和运行
 方法见 [RDS 数据存储](rds-storage.md)。
 
-## 20. 版本与兼容
+## 21. 版本与兼容
 
 - 破坏字段语义或结构：提升主版本；
 - 新增可选字段：提升次版本；

@@ -6,6 +6,11 @@
 
 ### Framework
 
+- 接受 ADR 0009：将 LLM Insight 拆分为项目级结构化研究与聚合级宏观研判，两者之间
+  由 Python 确定性统计隔离。项目级结果覆盖分类、现状、业务、商业模式和技术实现；
+  聚合级 Agent 只解释冻结的 Metric Snapshot、Insight Candidate 和代表项目，不重新
+  计算数字。定位、总体设计、架构、数据模型、RDS 归属、内容运营、路线图和当前状态
+  已同步；Macro Insight Job、报告 Schema、引用校验和运行入口明确列为下一阶段实现。
 - 接受 ADR 0008：生产持久化采用阿里云 RDS for PostgreSQL 17，并以 `cid_raw`、
   `cid_core`、`cid_insight`、`cid_analytics`、`cid_ops` 五个 Schema 分离原始数据、
   规范实体、LLM Insight、最终编译结果和运行审计。新增 Psycopg 3 存储模块、版本化 SQL

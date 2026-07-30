@@ -271,6 +271,7 @@ Alibaba Cloud RDS PostgreSQL
 - 个人博客子域名、CDN、缓存和访问日志；
 - ECS 自动部署；
 - RDS 生产实例开通、网络与凭据配置、首次真实同步验收；
+- 聚合级 Macro Insight Job、报告 Schema、指标引用校验和运行入口；
 - 写入型后端 API；
 - 浏览器内人工复核后台；
 - 订阅、收藏、个性化和公开访问 API。
@@ -323,6 +324,8 @@ Alibaba Cloud RDS PostgreSQL
 
 ### 仍需实现
 
+- 建立聚合级 Macro Insight Agent：冻结统计输入、生成业务 / 社会 / 技术宏观报告，并由
+  程序校验指标、时间窗口和代表项目引用；
 - 定义 Web 公开字段与私有字段；
 - 配置个人博客子域名和正式部署；
 - 开通 RDS 实例，完成 VPC、白名单、TLS、密钥和首次全量同步验收；

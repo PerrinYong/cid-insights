@@ -30,8 +30,13 @@
 └──────────────────────┬──────────────────────┘
                        │ approved data and content
 ┌──────────────────────▼──────────────────────┐
+│ Macro Insight Research                     │
+│ Frozen metrics · Macro report · References │
+└──────────────────────┬──────────────────────┘
+                       │ validated macro interpretation
+┌──────────────────────▼──────────────────────┐
 │ Content & Metrics                          │
-│ Aggregates · Trends · Findings · Reports   │
+│ Aggregates · Trends · Candidates · Inputs  │
 └──────────────────────┬──────────────────────┘
                        │ compiled datasets
 ┌──────────────────────▼──────────────────────┐
@@ -45,7 +50,7 @@
 └──────────────────────┬──────────────────────┘
                        │ facts and inferred insights
 ┌──────────────────────▼──────────────────────┐
-│ Agent Research                             │
+│ Project Insight Research                   │
 │ Job · Public evidence · Analysis Artifact  │
 └──────────────────────┬──────────────────────┘
                        │ normalized changes
@@ -99,12 +104,12 @@
 - 识别新增、修改、移除、移动、状态和链接变化；
 - “来源中移除”和“项目关闭”是不同事件。
 
-### Agent research
+### Project insight research
 
 - 程序先生成 Analysis Job，Agent 不扫描全库；
 - Codex / ChatGPT 只处理新增、实质变化和待复核项目；
 - 读取上游记录、官网、官方 GitHub、文档等公开证据；
-- 输出固定 Schema 的项目分析、可读简报、证据和运行记录；
+- 输出固定 Schema 的项目分析、业务与商业模式、技术实现、可读简报、证据和运行记录；
 - 全局幂等键至少包括输入哈希、Prompt、Schema 和标签版本；
 - Agent 只能写入任务输出目录。
 
@@ -124,8 +129,18 @@
 ### Content
 
 - 发现、统计和代表项目形成明确引用关系；
+- 将指标、候选洞察、代表项目、方法和限制冻结为 Macro Insight Job；
 - 报告内容有草稿、审核、发布状态；
 - 编辑解释不能覆盖计算结果。
+
+### Macro insight research
+
+- 只读取冻结的 Metric Snapshot、Insight Candidate、交叉矩阵和已审核项目分析；
+- 从业务、商业、社会与技术视角解释整体结构和变化；
+- 每项结论绑定指标、候选洞察和必要的代表项目；
+- 不重新计算或修改统计数字，不把相关性写成因果；
+- 输出独立的宏观分析、可读报告、引用映射和 Agent Run；
+- 程序校验数字、时间窗口和引用后，公开报告再进入人工复核。
 
 ### Production persistence
 
@@ -190,10 +205,12 @@ created
 
 ### 派生层
 
-指标、趋势、报告草稿和质量结果。当前由版本化 Python 领域逻辑生成 Metrics
+指标、趋势、候选洞察、宏观分析输入和质量结果。当前由版本化 Python 领域逻辑生成 Metrics
 Parquet，并由 DuckDB SQL 独立对账关键数量；具备等价回归证据后再逐项迁移计算，
 不同时维护两套未经验证的口径。通过校验的发布文档、指标和 Insight Candidate 同步到
-`cid_analytics`，为未来 API 和产品查询提供稳定生产数据。
+`cid_analytics`，为未来 API 和产品查询提供稳定生产数据。聚合级 Macro Insight
+实现后，其 Job、报告、指标引用和 Agent Run 也归入 `cid_analytics`，与单项目
+`cid_insight` 资产分开。
 
 ### 发布层
 
@@ -211,6 +228,9 @@ RDS 是生产持久化系统，不取代文件契约、DuckDB 分析快照或 Se
 ### 确定性主链路
 
 获取、解析、身份、变化和基础统计不能依赖 LLM 才能完成。
+
+项目级 Agent 负责理解单个项目，Python 负责所有全局计算，聚合级 Agent 只解释冻结的
+统计事实。任何宏观报告中的数值都必须能回到 Metric Snapshot。
 
 ### 幂等
 
@@ -297,6 +317,7 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - 发布文件分片大小和搜索索引实现；
 - 首次历史回填范围；
 - Agent 研究评估集、定时任务配置和 Prompt 版本；
+- Macro Insight Job、报告 Schema、指标引用校验、周期触发和人工复核；
 - 个人博客子域名、静态托管平台和凭据配置；
 - Web 公开字段与私有字段；
 - 公开成果摘要的受控更新方式；

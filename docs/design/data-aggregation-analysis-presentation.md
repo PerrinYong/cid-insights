@@ -1,7 +1,7 @@
 # 数据聚合、分析与结果呈现设计
 
-> 版本：V1.1<br>
-> 日期：2026-07-29<br>
+> 版本：V1.2<br>
+> 日期：2026-07-30<br>
 > 状态：已接受，并已建立工程框架<br>
 > 替代：基于 DeepSeek 的逐项目批量标签与自由报告方案
 
@@ -9,9 +9,9 @@
 
 CID Insights 采用：
 
-> Agent 驱动内容生产，程序驱动数据分析，产品驱动价值呈现。
+> 项目级 Agent 理解单个项目，Python 计算整体事实，聚合级 Agent 解释宏观信号，产品负责价值呈现。
 
-每天由 Codex / ChatGPT 研究新增或实质变化项目，读取上游记录、官网、官方 GitHub、文档等公开证据，输出固定格式项目分析资产。确定性程序负责变化检测、Schema 校验、证据解析、合并、指标、趋势、报告数据和发布。
+每天由 Codex / ChatGPT 研究新增或实质变化项目，读取上游记录、官网、官方 GitHub、文档等公开证据，输出固定格式项目分析资产。确定性程序负责变化检测、校验、合并、指标、趋势和统计输入包。随后由独立的聚合级 Agent 基于冻结统计结果形成业务、社会与技术层面的宏观解释；程序验证其数字和引用后再进入报告与发布。
 
 旧 `step3_analyze` 及其 DeepSeek 逐项目标签结果只作历史参考，不再进入目标主链路。
 
@@ -23,21 +23,23 @@ CID Insights 采用：
 - 公开仓库 `PerrinYong/chinese-independent-developer-insights` 只发布成果摘要和网站入口；
 - 周报、公众号和其他自媒体内容从已审核的数据版本生成。
 
-## 2. 三层系统
+## 2. 四个连续阶段
 
-### Agent 内容生产
+### 2.1 项目级 Agent Insight
 
 输出：
 
 - 项目事实与来源；
 - 用户、情境、问题和 Job To Be Done；
 - 产品形态、能力和工作流；
+- 业务价值、商业模式、定价、开放与交付方式；
+- 语言、框架、平台、AI 角色、数据存储和部署等技术事实或推断；
 - 差异、权衡、限制与可借鉴点；
 - 事实、推断和编辑解释；
 - 受控 taxonomy 标注；
 - 证据覆盖、置信度和复核原因。
 
-### 程序分析
+### 2.2 Python 确定性分析
 
 负责：
 
@@ -48,7 +50,19 @@ CID Insights 采用：
 - Metric Snapshot、Insight Candidate 与 serving bundle；
 - 将通过校验的四层数据同步到阿里云 RDS PostgreSQL。
 
-### 产品呈现
+### 2.3 聚合级 Agent Insight
+
+输入是程序冻结的统计包，不是原始项目集合。Agent 负责：
+
+- 解释产品方向、用户问题和商业模式变化；
+- 结合社会环境与工作方式变化提出有边界的可能解释；
+- 解释技术栈、架构、AI 角色和交付方式的变化；
+- 识别反例、替代解释、局限和后续观察信号；
+- 为每项结论引用 `metric_id`、`insight_id` 和必要的 `project_id`。
+
+Agent 不重新计算或修改数字，不将相关性写成因果，不绕过已审核的项目级分析。
+
+### 2.4 产品呈现
 
 页面围绕三个能力组织：
 
@@ -81,6 +95,15 @@ review queue or canonical merge
     ↓
 DuckDB metrics + insight candidates
     ↓
+frozen macro insight input
+    ↓
+Codex / ChatGPT macro research
+    ↓
+macro-insight.json + macro-report.md
++ metric-evidence-map.json + agent-run.json
+    ↓
+numeric and reference validation + review
+    ↓
 versioned serving bundle
     ↓
 RDS PostgreSQL production persistence
@@ -88,18 +111,17 @@ RDS PostgreSQL production persistence
 Vue product + reports
 ```
 
-## 4. Agent 与程序的边界
+## 4. 两级 Agent 与程序的边界
 
-| Agent | 程序 |
-|---|---|
-| 阅读和综合公开资料 | 发现新增与变化 |
-| 理解问题、用户与机制 | 稳定 ID、去重与版本 |
-| 形成项目级解释 | Schema 与证据校验 |
-| 标注不确定性 | 精确计数、比例、窗口 |
-| 提议 taxonomy 新词 | 聚合、排序与图表数据 |
-| 生成项目级可读内容 | 报告模板与 serving bundle |
+| 项目级 Agent | Python 程序 | 聚合级 Agent |
+|---|---|---|
+| 阅读单项目公开资料 | 发现新增、变化与重复 | 读取冻结统计包 |
+| 理解用户、问题与产品机制 | 校验、合并和版本化 | 解释整体结构与变化 |
+| 分析业务、商业和技术实现 | 精确计算数量、比例和窗口 | 形成业务、社会和技术趋势判断 |
+| 标注事实、推断和未知 | 生成矩阵、候选与代表项目 | 提出反例、限制和观察信号 |
+| 输出项目结构化资产 | 验证宏观报告数字和引用 | 输出带指标引用的宏观报告 |
 
-Agent 不计算全局指标，不直接更新生产数据，不修改 taxonomy，不发布。程序不通过关键词规则冒充产品理解。
+两级 Agent 均不直接更新生产数据、不修改 taxonomy、不发布。项目级 Agent 不计算全局指标；聚合级 Agent 不重新计算统计数字；程序不通过关键词规则冒充产品理解。
 
 ## 5. 固定分析资产
 
@@ -245,6 +267,8 @@ Agent 直接生成并经过校验：
 - 为什么值得关注；
 - 真实问题与用户情境；
 - 产品机制与差异；
+- 业务价值和商业模式；
+- 技术实现、AI 角色和技术栈；
 - 可复用设计；
 - 权衡、限制和未知。
 
@@ -258,7 +282,25 @@ Agent 直接生成并经过校验：
 - 代表项目；
 - 样本限制。
 
-日报和周报默认由固定模板组装。月报与专题可以安排 Agent 编辑，但输入只包含已计算指标、已审核项目分析、明确结构和限制；Agent 不重新计算数字。
+程序将 Metric Snapshot、Insight Candidate、交叉矩阵、代表项目、已审核项目分析、方法版本和限制冻结为 Macro Insight Job。聚合级 Agent 输出：
+
+```text
+macro-insight.json
+macro-report.md
+metric-evidence-map.json
+agent-run.json
+```
+
+宏观报告至少覆盖：
+
+- 业务问题和产品方向变化；
+- 商业模式和交付方式变化；
+- 可能相关的社会与工作方式变化；
+- 技术栈、架构与 AI 角色变化；
+- 对独立开发者的意义；
+- 反例、替代解释、样本限制和后续观察信号。
+
+每项结论必须绑定指标和必要的代表项目。程序逐一核验报告中的数值、时间窗口和引用；公开宏观报告在首阶段还需要人工复核。日报数字摘要可以继续使用固定模板，周报、月报、季度报告和专题按数据版本或信号阈值触发聚合级 Agent。
 
 ## 10. 页面与阅读层级
 
@@ -331,6 +373,7 @@ Methodology
 - 覆盖计算必须应用当前 Agent / 模型来源策略，旧模型资产和隔离资产不计入正式覆盖；
 - 在启用无人值守前手动测试 Prompt 并审核最初几次运行；
 - GitHub Actions 负责代码和契约质量，不冒充本地研究 Agent。
+- 聚合级 Agent 使用独立任务、独立 Prompt 和独立运行记录；其幂等键至少包含数据版本、报告类型、时间窗口、Prompt 和 Schema 版本。
 
 ## 14. 当前实现边界
 
@@ -357,10 +400,12 @@ Methodology
 - 可按收录日期限定范围、优先覆盖不同开发者的稳定样本回填，以及要求两期分别达到
   n≥10 和 10% 分析覆盖率的趋势发布门槛。
 - 模型策略感知的覆盖巡检、日常与维护双队列选择，以及使用每日剩余研究额度的持续回填。
+- 项目级 Agent Insight、确定性统计、Metric Snapshot 和 Insight Candidate 主链路。
 
 后续实现：
 
 - taxonomy 词表完整治理；
+- Macro Insight Job、宏观报告 Schema、指标引用校验、周期触发与公开前复核；
 - RDS 生产实例、VPC、白名单、TLS、密钥和首次真实同步验收；
 - 跨版本预置查询与更多指标的 SQL 双算迁移；
 - 批量历史分析、历史 Evidence 1.0 快照迁移和二次语义校验；
