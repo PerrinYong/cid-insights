@@ -168,6 +168,8 @@ created
 开发者、项目、观察、变化、Agent 分析、断言和证据。以 JSON 作为 Agent 边界，每个
 数据版本生成 Canonical / Enriched Parquet 和可查询 DuckDB catalog。
 
+该层属于私有生产资产，只保存在 `PerrinYong/cid-insights` 及其受控备份中。
+
 ### 派生层
 
 指标、趋势、报告草稿和质量结果。当前由版本化 Python 领域逻辑生成 Metrics
@@ -178,7 +180,8 @@ Parquet，并由 DuckDB SQL 独立对账关键数量；具备等价回归证据�
 
 Vue/Vite 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告和搜索索引。
 
-禁止前端绕过发布层读取内部 CSV。
+发布层是唯一允许进入公开 Web 的数据投影。禁止前端或公开摘要仓库绕过发布层读取内部
+CSV、Analysis Artifact、Evidence 或运行记录。
 
 ## 6. 关键架构规则
 
@@ -240,10 +243,13 @@ Vue/Vite 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告
 1. 数据流水线生成不可变发布目录；
 2. Vue/Vite 在构建时读取该目录；
 3. 输出静态 HTML、CSS、JavaScript 和数据资源；
-4. 发布到静态主机或 CDN；
+4. 发布到 Project Owner 个人博客子域名；
 5. 以部署版本完成原子切换和回滚。
 
-不同时维护语义重复的 Express API 或 FastAPI。未来增加在线 API 时，API 也必须消费同一规范模型和发布契约。
+静态主机/CDN 或 ECS 是子域名的技术承载方式，不改变私有生产边界。公开成果仓库通过
+`public/chinese-independent-developer-insights` 子模块接入，只保存定位、摘要、产品截图和
+网站入口，不是生产数据库或 Web 构建源。不同时维护语义重复的 Express API 或 FastAPI；
+未来增加在线 API 时，API 也必须消费同一规范模型和发布契约，并保留在私有仓库。
 
 ## 10. 已确定和待细化
 
@@ -253,8 +259,10 @@ Vue/Vite 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告
 - DuckDB + Parquet；
 - Vue 3 + TypeScript + Vite + Apache ECharts；
 - 静态优先发布；
-- Git-backed 人工审核；
+- 私有 Git-backed 人工审核；
 - GitHub Actions 自动化；
+- 私有生产仓库、公开摘要仓库与公开 Web 分离；
+- 公开成果仓库以 Git submodule 保持独立历史和权限；
 - 遗留原型不作为兼容目标。
 
 实施方案仍需细化：
@@ -262,5 +270,7 @@ Vue/Vite 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告
 - 发布文件分片大小和搜索索引实现；
 - 首次历史回填范围；
 - Agent 研究评估集、定时任务配置和 Prompt 版本；
-- 静态托管平台和凭据配置；
+- 个人博客子域名、静态托管平台和凭据配置；
+- Web 公开字段与私有字段；
+- 公开成果摘要的受控更新方式；
 - 每项质量规则的真实基线阈值。

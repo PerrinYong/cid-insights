@@ -1,6 +1,6 @@
 # 项目定位对齐矩阵
 
-> 目的：确认 V1.0 定位与 V1.1 实施设计都有明确承载，并区分“框架已建立”和“业务功能已实现”。
+> 目的：确认 V1.1 定位与实施设计都有明确承载，并区分“框架已建立”和“业务功能已实现”。
 
 ## 状态说明
 
@@ -28,15 +28,15 @@
 | 15. 下一阶段方向 | [路线图](roadmap.md) | 已对齐 | 持续真实回填、周期报告与生产托管激活 |
 | 16. 日常内容维护 | [内容运营](../operations/content-operations.md)、[运行手册](../operations/daily-production-runbook.md) | 已对齐 | 本地定时任务、恢复门禁、复核和原子发布已运行 |
 | 17. 结果呈现升级 | [V1.1 设计](../design/data-aggregation-analysis-presentation.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 真实数据页面、图表、下钻和报告样本已实现 |
-| 18. 产品设计原则 | [项目定位](../product/positioning.md#14-产品设计原则)、根 README | 已对齐 | 核心页面已完成桌面、移动端、无障碍与载荷回归 |
+| 18. 产品设计原则 | [项目定位](../product/positioning.md#15-产品设计原则)、根 README | 已对齐 | 核心页面已完成桌面、移动端、无障碍与载荷回归 |
 | 19. 差异化定位 | [项目定位](../product/positioning.md#2-背景与上游关系)、[产品范围](../product/product-scope.md#4-明确非目标) | 已对齐 | 待产品验证 |
 | 20. 内容质量标准 | [来源、推断与质量](../data/provenance-and-quality.md)、[内容运营](../operations/content-operations.md) | 已对齐 | Schema、证据、来源快照、taxonomy 与人工复核门槛已运行 |
-| 21. 成功指标 | [项目定位](../product/positioning.md#16-成功指标) | 已对齐 | 待埋点方案 |
+| 21. 成功指标 | [项目定位](../product/positioning.md#17-成功指标) | 已对齐 | 待埋点方案 |
 | 22. 阶段规划 | [路线图](roadmap.md) | 已对齐 | 阶段 0 完成，阶段 1 持续扩大覆盖和运营稳定性 |
-| 23. 当前优先级 | [产品范围](../product/product-scope.md)、[路线图](roadmap.md) | 已对齐 | P0 主链路完成；Pages 发布框架已就绪，生产激活与内容覆盖仍未完成 |
-| 24. 品牌与表达 | [项目定位](../product/positioning.md#19-品牌与表达)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 视觉框架已实现 |
-| 25. 对外介绍 | 根 [README](../../README.md)、[项目定位](../product/positioning.md#20-对外表达) | 已对齐 | 已用于文档 |
-| 26. 定位总结 | [项目定位](../product/positioning.md#21-定位总结)、[ADR 0001](../adr/0001-positioning-as-decision-baseline.md) | 已对齐 | 长期 |
+| 23. 当前优先级 | [产品范围](../product/product-scope.md)、[路线图](roadmap.md) | 已对齐 | P0 主链路与公开成果仓库已建立；个人博客子域名和受控摘要更新待实现 |
+| 24. 品牌与表达 | [项目定位](../product/positioning.md#20-品牌与表达)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 视觉框架已实现 |
+| 25. 对外介绍 | 根 [README](../../README.md)、[项目定位](../product/positioning.md#21-对外表达) | 已对齐 | 已用于文档 |
+| 26. 定位总结 | [项目定位](../product/positioning.md#22-定位总结)、[ADR 0001](../adr/0001-positioning-as-decision-baseline.md) | 已对齐 | 长期 |
 
 ## 横向规范
 
@@ -48,6 +48,7 @@
 | 标签定义与迁移 | [标签治理](../data/taxonomy-governance.md) |
 | 模块和数据流 | [系统架构](../engineering/architecture.md) |
 | 目标技术选型 | [目标技术栈](../engineering/target-stack.md)、[ADR 0004](../adr/0004-static-first-data-product.md) |
+| 私有生产与公开成果边界 | [ADR 0007](../adr/0007-private-production-public-publication.md) |
 | 目录边界 | [目标仓库结构](../engineering/repository-structure.md) |
 | 自动化验证 | [测试策略](../engineering/testing.md) |
 | 批次、发布和回滚 | [发布管理](../operations/release-management.md) |

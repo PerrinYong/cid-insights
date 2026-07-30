@@ -91,9 +91,13 @@
 
 内部运行日志可以更详细，但不得包含凭据和不必要的个人信息。
 
-## 8. GitHub Pages 网站发布
+## 8. 公开 Web 发布
 
-当前静态网站发布框架位于 `.github/workflows/quality.yml`：
+正式 Web 产品使用 Project Owner 个人博客子域名。私有仓库是构建源，部署物只包含
+`apps/web/dist` 和经过发布策略筛选的公开 Web 数据；完整代码、Prompt、Analysis Artifact、
+Evidence 和运行记录不得进入公开摘要仓库或部署包。
+
+GitHub Pages 是当前候选静态托管方式，发布框架位于 `.github/workflows/quality.yml`：
 
 1. 所有分支都会构建 Pages 子路径产物并运行 404 深链浏览器回归；
 2. 只有 `main` 的 push、Python 与 Web 质量任务全部成功，才允许进入部署任务；
@@ -103,22 +107,46 @@
    能从嵌套路由启动应用；`.nojekyll` 避免静态资源被 Jekyll 处理；
 6. `VITE_BASE_PATH` 决定静态资源、Vue Router 和 serving data 的共同仓库子路径。
 
-部署默认关闭，避免在仓库尚未选择生产托管方式时意外公开站点。首次启用需要仓库
-管理员完成：
+部署默认关闭，避免在个人博客子域名和公开数据边界完成前意外发布。选择 GitHub Pages
+时由仓库管理员完成：
 
 1. 在 **Settings → Pages → Build and deployment** 选择 **GitHub Actions**；
 2. 创建 Repository variable `CID_INSIGHTS_PAGES_ENABLED=true`；
 3. 为 `github-pages` Environment 限制只允许默认分支部署；
 4. 将通过审核的变更合并到 `main`，观察 `Framework quality` 的
    `pages-package` 与 `pages-deploy`；
-5. 首次发布后检查仓库 Pages URL，再决定是否设置 custom domain、canonical 与
-   sitemap。
+5. 配置个人博客子域名、根路径、HTTPS、canonical 与 sitemap；
+6. 检查部署包不包含私有分析资产、Source Map、内部日志或未发布数据。
 
-关闭自动部署时删除或改为 `false` 上述 Repository variable。现有线上版本不会因此
-自动删除；需要在 GitHub Pages 设置中另行处理。回滚网站代码采用回退 `main` 提交并
-重新通过相同质量门槛，数据回滚仍使用不可变 serving 指针。
+关闭自动部署时删除或改为 `false` 上述 Repository variable。现有线上版本不会因此自动
+删除；需要在 GitHub Pages 设置中另行处理。回滚网站代码采用回退私有仓库 `main` 提交并
+重新部署，数据回滚仍使用不可变 serving 指针。
 
-## 9. 发布前检查
+## 9. 公开成果仓库更新
+
+公开成果仓库以 `public/chinese-independent-developer-insights` submodule 接入。允许发布的
+内容限于项目定位、经过审核的摘要、产品截图、更新说明和 Web 入口；禁止复制生产代码、
+Prompt、Schema、原始数据、完整 Analysis Artifact、Evidence、内部日志或部署凭据。
+
+首次拉取私有仓库后初始化：
+
+```powershell
+git submodule update --init --recursive
+```
+
+更新公开内容时，先在子模块中独立提交并推送，再更新私有仓库记录的 commit pointer：
+
+```powershell
+git -C public/chinese-independent-developer-insights add README.md assets
+git -C public/chinese-independent-developer-insights commit -m "docs: update public insights"
+git -C public/chinese-independent-developer-insights push
+git add public/chinese-independent-developer-insights
+```
+
+提交前必须人工检查 `git -C public/chinese-independent-developer-insights status --short` 和
+待发布文件清单。当前更新是人工受控流程；自动筛选与发布尚未实现。
+
+## 10. 发布前检查
 
 - [ ] 必需来源成功。
 - [ ] 质量门槛通过。
@@ -129,6 +157,8 @@
 - [ ] 代表项目引用有效。
 - [ ] 前端核心路径可用。
 - [ ] Pages 仓库子路径、静态资源和 404 深链回归通过。
+- [ ] 部署包只包含公开 Web 数据，不包含私有生产资产。
+- [ ] 个人博客子域名、HTTPS、canonical 和 sitemap 正确。
 - [ ] 更新时间、样本和限制可见。
 - [ ] 版本历史包含当前版本，且来源、Taxonomy 和质量策略兼容性被明确披露。
 - [ ] 上一版本可回滚。

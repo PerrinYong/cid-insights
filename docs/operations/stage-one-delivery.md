@@ -204,10 +204,10 @@ apps/web/public/data/{data_version}
 
 | 层 | 路径 | 用途 | 是否正式输入 |
 | --- | --- | --- | --- |
-| Analysis Artifact | `data/analysis-artifacts` | 经审核的长期项目 Insight 资产 | 是 |
+| Analysis Artifact | `data/analysis-artifacts` | 经审核的长期项目 Insight 私有资产 | 是 |
 | Serving | `data/serving/{data_version}` | 完整 Canonical、指标、报告和项目详情 | 可重建 |
 | Analytical | `data/analytical/{data_version}` | DuckDB、Parquet、SQL 对账与数据清单 | 可重建 |
-| Web data | `apps/web/public/data/{data_version}` | 当前 Vue 产品直接读取的静态 JSON | 是 |
+| Web data | `apps/web/public/data/{data_version}` | 当前 Vue 产品读取的公开数据投影 | 是 |
 | Web build | `apps/web/dist` | 可部署的前端静态产物 | 可重建 |
 
 当前系统已经编译到 Web 产品可以直接消费的程度。现阶段的“产品数据库”由不可变 Serving、
@@ -218,7 +218,8 @@ DuckDB/Parquet 和浏览器 JSON 共同承担：
 - `current.json` 是原子版本指针；
 - 所有数据包带 manifest、SHA-256、数据版本、来源 revision 和口径版本。
 
-在尚未决定 ECS、静态托管和多用户写入需求前，不应提前引入长期数据库服务。
+私有生产仓库保存完整实现和数据；Web 只消费公开数据投影。是否引入长期数据库服务仍由
+多用户写入、服务端查询或账户需求决定，不因仓库私有化而提前建设。
 
 ## 5. 历史项目的按需处理
 
@@ -261,12 +262,12 @@ DuckDB/Parquet 和浏览器 JSON 共同承担：
 
 - 2,725 个项目全部完成 Insight；
 - 低覆盖下强行生成趋势；
-- 生产域名、CDN、缓存和访问日志；
+- 个人博客子域名、CDN、缓存和访问日志；
 - ECS 自动部署；
 - 长期在线数据库；
 - 写入型后端 API；
 - 浏览器内人工复核后台；
-- 订阅、收藏、个性化和开放 API。
+- 订阅、收藏、个性化和公开访问 API。
 
 这些能力需要新的产品与部署决策，不应被包装成当前系统缺陷或为了“框架完整”提前实现。
 
@@ -300,24 +301,22 @@ DuckDB/Parquet 和浏览器 JSON 共同承担：
 剩余 12 分主要来自内容样本覆盖仍低、成本遥测未被所有宿主提供，以及生产部署、长期
 数据库和写入型后端尚未决策。它们不会阻止当前系统作为第一阶段框架交付。
 
-## 9. 下一阶段需要 Owner 决策
+## 9. 下一阶段实施边界
 
-### 部署方式
+### 已确定
 
-- **静态站点**：结构最简单，直接部署 `apps/web/dist` 和版本化 JSON；适合公开只读产品。
-- **ECS**：适合需要服务端缓存、访问控制、定时任务、数据库和管理后台的阶段。
+- `PerrinYong/cid-insights` 是私有生产仓库；
+- `PerrinYong/chinese-independent-developer-insights` 是公开摘要和引流仓库；
+- 公开仓库已作为 `public/chinese-independent-developer-insights` submodule 接入，独立
+  保存 Git 历史和发布权限；
+- Web 产品发布到 Project Owner 个人博客子域名；
+- 完整代码、后端、Prompt 和分析数据不进入公开仓库；
+- 周报、公众号和其他自媒体承担持续内容分发。
 
-### 数据存储
+### 仍需实现
 
-- 继续使用 Git + JSON + DuckDB / Parquet；
-- 或引入 PostgreSQL 等长期数据库；
-- 需要先明确写入者、更新频率、查询规模、审计、备份和回滚要求。
-
-### 前后端边界
-
-- 静态产品可以继续由 Vue 直接读取 Web JSON；
-- 需要搜索服务、账户、复核写入或订阅时，再建立后端 API；
-- 数据库和 API 应消费现有 Canonical / Analysis Artifact 契约，不重新定义另一套业务事实。
-
-下一阶段方案应先完成以上选择，再实现部署、数据库和前后端产品能力。本阶段已经为这些
-选择提供稳定、可迁移的数据和工程边界。
+- 定义 Web 公开字段与私有字段；
+- 配置个人博客子域名和正式部署；
+- 建立公开成果摘要的自动筛选与更新流程；
+- 需要搜索服务、账户、复核写入或订阅时再建立私有后端 API；
+- 数据库和 API 继续消费现有 Canonical / Analysis Artifact 契约。

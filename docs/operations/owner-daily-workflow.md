@@ -20,7 +20,7 @@
   ↓ 程序
 校验、复核分流、聚合、统计、报告与版本化数据
   ↓
-README 摘要 + 本地网页预览 + 静态站点或 ECS
+README 摘要 + 本地网页预览 + 个人博客子域名
 ```
 
 日常流程不是“每天重新分析全部项目”。增量是所有步骤的共同约束：
@@ -456,12 +456,15 @@ build` 后再使用 `npm --prefix apps/web run preview`。
 | 方式 | 当前用途 | 启动方式 |
 | --- | --- | --- |
 | 本地 Vite | 开发、Owner 验收 | `-Phase Preview` |
-| GitHub Pages | 静态公开站点 | 合并到 `main`，启用仓库 Pages，并设置 Repository variable `CID_INSIGHTS_PAGES_ENABLED=true` |
-| ECS 静态站点 | 后续自主管理域名、缓存和访问日志 | 构建 `apps/web/dist`，由 Nginx/Caddy 托管；部署脚本尚未实现 |
+| 个人博客子域名 | 正式公开 Web 产品 | 只部署 `apps/web/dist` 和公开 Web 数据投影；托管实现待完成 |
+| GitHub Pages | 子域名的候选静态托管 | 私有仓库构建并发布 Artifact，不公开源码仓库 |
+| ECS | 需要私有后端、数据库或服务端能力时使用 | 部署脚本尚未实现 |
 
-GitHub Actions 当前负责代码质量和可选静态部署，不负责本地 ChatGPT 研究。未来即使把
-同步、校验、聚合和部署迁入 CI，Step 2 仍需明确的 Agent 执行环境和本地文件边界，不能
-把 API 或云端 Agent 能力视为已经配置。
+私有仓库保存完整代码、Prompt 和分析数据。公开成果仓库位于
+`public/chinese-independent-developer-insights` submodule，只发布成果摘要、产品截图和
+网站入口，不能作为生产数据库或构建源。公开内容在子模块中独立提交和推送后，再由私有
+仓库记录新的 submodule commit pointer。GitHub Actions 当前负责代码质量和可选静态部署，
+不负责本地 ChatGPT 研究。
 
 ### Step 5：Owner 复核、验证、提交与回滚
 
@@ -499,8 +502,8 @@ Analysis Artifact、Evidence 和来源快照后，才把
 
 **Git**
 
-日常生产只提交新的正式 Analysis Artifact、浏览器 Serving 数据，以及确定性生成的
-README 和 Owner 状态摘要。`data/runs`、`data/current`、`data/serving`、
+日常生产只向私有仓库提交新的正式 Analysis Artifact、浏览器 Serving 数据，以及确定性
+生成的 README 和 Owner 状态摘要。`data/runs`、`data/current`、`data/serving`、
 `data/analytical`、缓存和构建产物不提交。推荐提交信息：
 
 ```text
@@ -558,11 +561,11 @@ uv run python -m cid_insights inspect-runs --limit 20
 | Owner 本地复核工作台 | `data/owner/review-workspace.html` | 否 |
 | Owner 分析历史索引 | `data/owner/analysis-history.{json,csv}` | 否 |
 | 最近成功增量基线 | `data/current` | 否 |
-| 正式项目分析资产 | `data/analysis-artifacts/{project_id}` | 是 |
-| 作废分析审计记录 | `data/quarantine/analysis-artifacts/{project_id}` | 是 |
+| 正式项目分析资产 | `data/analysis-artifacts/{project_id}` | 是，仅私有仓库 |
+| 作废分析审计记录 | `data/quarantine/analysis-artifacts/{project_id}` | 是，仅私有仓库 |
 | 完整 Serving | `data/serving/{data_version}` | 否 |
 | DuckDB / Parquet | `data/analytical/{data_version}` | 否 |
-| 浏览器发布数据 | `apps/web/public/data/{data_version}` | 是 |
+| 浏览器发布数据 | `apps/web/public/data/{data_version}` | 是，仅私有仓库；部署后公开 |
 | Web 构建 | `apps/web/dist` | 否 |
 | 稳定配置与 Prompt | `config`、`prompts` | 是 |
 
@@ -606,14 +609,16 @@ uv run python -m cid_insights inspect-coverage
 - 模型策略感知的覆盖巡检、日常与维护双队列选择、剩余额度自动回填；
 - 本地只读 Owner 复核工作台，集中展示真实 review / rejected 队列与恢复命令；
 - 代表性项目语义回归集及 Agent 筛选 / Owner 批准状态分离；
-- 本地预览、完整验证和可选 GitHub Pages 发布框架。
+- 本地预览、完整验证和可选 GitHub Pages 发布框架；
+- 私有生产仓库与公开成果分发的决策边界。
 
 尚未实现：
 
 - 可在浏览器中直接编辑或批准的写入型复核界面；
-- ECS 部署脚本与生产域名；
+- 个人博客子域名与正式部署脚本；
+- 公开成果摘要的自动筛选与更新流程；
 - 大规模历史项目覆盖；
 - 将本地 ChatGPT 研究替换为云端 API 或 GitHub Actions Agent。
 
-这些缺口不应通过文档措辞伪装成已经自动化。下一轮功能方案可以分别决定 ECS 部署、
-复核 UI 和更大规模历史覆盖的实现优先级。
+这些缺口不应通过文档措辞伪装成已经自动化。下一轮功能方案应优先完成公开数据投影、
+个人博客子域名和成果摘要的受控更新，再评估 ECS、复核 UI 和更大规模历史覆盖。

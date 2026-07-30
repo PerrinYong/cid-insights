@@ -1,6 +1,7 @@
 # CID Insights 文档中心
 
-本文档中心是仓库内产品、数据、工程和运营规范的统一入口。
+本文档中心是私有生产仓库 `PerrinYong/cid-insights` 的产品、数据、工程和运营规范统一
+入口。公开摘要仓库不复制这些内部实现文档。
 
 ## 文档权威顺序
 
@@ -58,6 +59,7 @@
 ## 决策与术语
 
 - [ADR 索引](adr/README.md)
+- [私有生产系统与公开成果分发](adr/0007-private-production-public-publication.md)
 - [项目术语表](glossary.md)
 
 ## 文档维护规则

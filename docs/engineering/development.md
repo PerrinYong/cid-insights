@@ -28,11 +28,13 @@ GitHub Pages 使用仓库子路径构建，并为不支持路由重写的静态�
 恢复页面：
 
 ```powershell
-$env:VITE_BASE_PATH = "/chinese-independent-developer-insights/"
+$env:VITE_BASE_PATH = "/cid-insights/"
 npm run build:pages
 npm run test:pages
 Remove-Item Env:VITE_BASE_PATH
 ```
+
+个人博客子域名使用根路径 `/`；仓库子路径只用于 Pages 兼容性验证或备用托管。
 
 ## 2. 配置
 

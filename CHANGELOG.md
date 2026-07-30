@@ -6,6 +6,11 @@
 
 ### Framework
 
+- 接受 ADR 0007：`PerrinYong/cid-insights` 作为私有生产仓库保存完整工程与分析资产；
+  公开仓库 `PerrinYong/chinese-independent-developer-insights` 只发布成果摘要、产品截图
+  和网站入口，并以 `public/chinese-independent-developer-insights` submodule 接入；
+  正式 Web 发布到 Project Owner 个人博客子域名，周报、公众号和其他自媒体作为持续传播
+  与业务化渠道。仓库许可证同步改为私有、保留所有权利。
 - 统一所有项目 Insight 入口的程序化去重与审计：Analysis Job 1.2 记录触发模式、入口和
   请求时间；每日变化、指定项目和增量 N 队列均跳过当前合格正式分析与活动队列，
   `begin-research-attempt` 在 Agent 开始前再次按项目、来源指纹和质量策略拦截重复研究。

@@ -15,6 +15,14 @@ CID Insights 采用：
 
 旧 `step3_analyze` 及其 DeepSeek 逐项目标签结果只作历史参考，不再进入目标主链路。
 
+### 资产与发布边界
+
+- 私有仓库 `PerrinYong/cid-insights` 保存完整生产实现和分析资产；
+- 发布程序从正式资产生成公开 Web 数据投影；
+- Web 产品在 Project Owner 个人博客子域名呈现；
+- 公开仓库 `PerrinYong/chinese-independent-developer-insights` 只发布成果摘要和网站入口；
+- 周报、公众号和其他自媒体内容从已审核的数据版本生成。
+
 ## 2. 三层系统
 
 ### Agent 内容生产

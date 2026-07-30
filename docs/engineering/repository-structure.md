@@ -24,13 +24,16 @@
 ├── packages/contracts/schema/       # 生成的跨语言 JSON Schema
 ├── tests/fixtures/                  # 合成且可审计的测试输入
 ├── docs/                            # 人类与 Agent 阅读的工程文档
+├── public/
+│   └── chinese-independent-developer-insights/
+│                                      # 独立公开成果仓库的 Git submodule
 └── .github/workflows/               # CI 与部署工作流
 ```
 
 目录名称按“它本质上是什么”划分，而不是按使用者或开发阶段划分。Prompt 会影响系统行为，
 因此与代码一样属于实现资产；运行手册解释如何操作系统，因此属于文档。
 
-## 2. 六个一级边界
+## 2. 七个一级边界
 
 ### `docs/`：知识与操作说明
 
@@ -128,6 +131,16 @@ Agent 负责语义研究，Python 负责确定性解析、校验、统计、编�
 数据库查询等真实职责时，新建独立 `apps/api`，让它消费相同的 Canonical 与公开契约；
 前端不得直接依赖数据库表结构。
 
+### `public/chinese-independent-developer-insights/`：公开成果子模块
+
+该目录是独立公开仓库
+[`PerrinYong/chinese-independent-developer-insights`](https://github.com/PerrinYong/chinese-independent-developer-insights)
+的 Git submodule，只保存项目定位、经过筛选的结果摘要、Web 截图和网站入口。
+
+它不属于流水线输入、Serving 数据目录或 Web 构建源，不能保存生产代码、Prompt、Schema、
+运行配置、原始数据、完整 Analysis Artifact、Evidence、内部日志或后端实现。公开内容先在
+子模块仓库独立提交和推送，再由私有仓库提交新的 submodule commit pointer。
+
 ## 3. 依赖方向
 
 ```text
@@ -139,6 +152,7 @@ pipeline ──────→ packages/contracts/schema
 pipeline ──────→ serving / analytical / web data
 pipeline ──────→ README / Owner-facing status summaries
 apps/web ──────→ versioned web data
+publication review ──────→ public showcase submodule
 docs ──────────→ describes every boundary; never serves as runtime input
 ```
 
@@ -150,7 +164,8 @@ docs ──────────→ describes every boundary; never serves as
 4. `pipeline` 不依赖 Web 组件或浏览器状态；
 5. Web 不读取运行目录、内部 CSV 或 Python 对象；
 6. 公共协议由 `packages/contracts/schema` 表达；
-7. 没有第二个真实实现前，不引入仓储接口、插件层或通用 `service` 层。
+7. 公开成果子模块不读取 `data`、`pipeline`、`prompts` 或 `apps/web` 源码；
+8. 没有第二个真实实现前，不引入仓储接口、插件层或通用 `service` 层。
 
 ## 4. 数据目标结构
 
