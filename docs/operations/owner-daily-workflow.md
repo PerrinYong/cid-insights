@@ -2,7 +2,7 @@
 
 > 适用版本：V1.5
 >
-> 适用环境：Windows、本地 ChatGPT / Codex 桌面应用、Python 3.12、Node.js 24
+> 适用环境：Windows、macOS、Linux，本地 ChatGPT / Codex、Python 3.12、Node.js 24
 >
 > 目标：用一条可恢复、可审计的增量链路，把上游公开记录变成项目洞察、确定性分析、
 > README 摘要和产品化网页。
@@ -51,13 +51,27 @@ README 摘要 + 本地网页预览 + 静态站点或 ECS
 本阶段不以历史覆盖率为验收目标。Owner 手动驱动一批真实数据时，优先使用：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Status
-.\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-30
-.\automation\scripts\daily-production.ps1 -Phase Research -RunId 2026-07-30 -ExecuteAgent
-.\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-30
-.\automation\scripts\daily-production.ps1 -Phase Verify
-.\automation\scripts\daily-production.ps1 -Phase Preview
+.\scripts\cid-insights.ps1 -Phase Status
+.\scripts\cid-insights.ps1 -Phase Prepare -RunId 2026-07-30
+.\scripts\cid-insights.ps1 -Phase Research -RunId 2026-07-30 -ExecuteAgent
+.\scripts\cid-insights.ps1 -Phase Finalize -RunId 2026-07-30
+.\scripts\cid-insights.ps1 -Phase Verify
+.\scripts\cid-insights.ps1 -Phase Preview
 ```
+
+macOS / Linux 使用等价入口：
+
+```sh
+./scripts/cid-insights.sh status
+./scripts/cid-insights.sh prepare --run-id 2026-07-30
+./scripts/cid-insights.sh research --run-id 2026-07-30 --execute-agent
+./scripts/cid-insights.sh finalize --run-id 2026-07-30
+./scripts/cid-insights.sh verify
+./scripts/cid-insights.sh preview
+```
+
+Windows CMD 使用 `scripts\cid-insights.bat`，参数形式与 SH 相同。三个系统入口共享同一
+控制逻辑；本文后续以 PowerShell 示例为主，不代表流程仅支持 Windows。
 
 `Research -ExecuteAgent` 先生成受当前运行约束的本地 Agent 交接文件，再通过官方
 `codex exec` 非交互入口固定 `gpt-5.6-sol` / `medium` 执行。省略 `-ExecuteAgent` 时
@@ -95,7 +109,7 @@ uv run python -m cid_insights bootstrap-baseline
 - 执行模型：`gpt-5.6-sol`，推理强度 `medium`；
 - 通知策略：只通知失败运行；
 - Prompt 使用
-  [`automation/prompts/daily-production-cycle.md`](../../automation/prompts/daily-production-cycle.md)；
+  [`prompts/daily-production.md`](../../prompts/daily-production.md)；
 - 机器需要保持开机，桌面应用需要保持运行，项目路径需要可访问；
 - 先手动试跑 Prompt，并人工检查最初几次结果；
 - 使用完成任务所需的最小文件与网络权限。
@@ -137,14 +151,14 @@ review required 与 rejected 数量。恢复动作只由 pending 任务决定，
 **如何启动**
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Preflight
-.\automation\scripts\daily-production.ps1 -Phase Inspect
+.\scripts\cid-insights.ps1 -Phase Preflight
+.\scripts\cid-insights.ps1 -Phase Inspect
 ```
 
 当巡检报告 `review`，或 Owner 需要集中查看异常任务时，生成本地只读工作台：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Review
+.\scripts\cid-insights.ps1 -Phase Review
 ```
 
 打开 `data/owner/review-workspace.html`。页面从真实 `review-queue` 与
@@ -184,7 +198,7 @@ review required 与 rejected 数量。恢复动作只由 pending 任务决定，
 **如何启动**
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Prepare `
   -RunId 2026-07-29
 ```
@@ -235,7 +249,7 @@ agent-run.json
 
 - 任务边界来自 `analysis-job.json`，不是由 ChatGPT 自行扫描全部项目；
 - 固定研究规范位于
-  [`config/prompts/project-research-v2.md`](../../config/prompts/project-research-v2.md)；
+  [`prompts/project-insight.md`](../../prompts/project-insight.md)；
 - 每个日常循环最多研究 8 个项目；新增与变化项目先使用额度，剩余额度才用于人工复核或
   历史回填；
 - 每次真正开始的研究尝试消耗一个循环额度；重复检查仍在执行的尝试不重复计费；
@@ -262,7 +276,7 @@ agent-run.json
 **如何启动**
 
 正常情况由本地 Scheduled task 自动启动。手动调试时，在 ChatGPT / Codex 中打开本仓库，
-提交 `automation/prompts/daily-production-cycle.md` 的完整内容。不要用普通 Python
+提交 `prompts/daily-production.md` 的完整内容。不要用普通 Python
 脚本假装完成这一步，也不要恢复旧的批量 DeepSeek API 调用。
 
 Agent 对单个 Job 开始和结束研究时使用：
@@ -308,7 +322,7 @@ uv run python -m cid_insights authorize-research-retry `
 **如何启动**
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Finalize `
   -RunId 2026-07-29
 ```
@@ -367,7 +381,7 @@ uv run python -m cid_insights authorize-research-retry `
 通常由 Scheduled task 在日常运行完成后自动处理。Owner 需要手工补齐时可以执行：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Backfill `
   -RunId 2026-07-29
 ```
@@ -438,7 +452,7 @@ Prompt、Schema、Taxonomy 和完成时间。用户不需要读取内部运行�
 **本地预览**
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Preview
+.\scripts\cid-insights.ps1 -Phase Preview
 ```
 
 这会启动 Vite 开发服务器。发布后如果只查看生产构建，可执行 `npm --prefix apps/web run
@@ -472,7 +486,7 @@ GitHub Actions 当前负责代码质量和可选静态部署，不负责本地 C
 **一键验证**
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Verify
+.\scripts\cid-insights.ps1 -Phase Verify
 ```
 
 该入口先检查 README / Owner 状态与当前发布一致，并执行代表性项目语义回归；随后运行
@@ -556,7 +570,7 @@ uv run python -m cid_insights inspect-runs --limit 20
 | DuckDB / Parquet | `data/analytical/{data_version}` | 否 |
 | 浏览器发布数据 | `apps/web/public/data/{data_version}` | 是 |
 | Web 构建 | `apps/web/dist` | 否 |
-| 稳定配置与 Prompt | `config`、`automation` | 是 |
+| 稳定配置与 Prompt | `config`、`prompts` | 是 |
 
 ## 7. 推荐节奏
 

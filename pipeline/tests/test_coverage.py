@@ -21,8 +21,8 @@ from cid_insights.workflows.coverage import (
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
-QUALITY_POLICY_PATH = Path(__file__).resolve().parents[3] / "config" / "quality" / "defaults.json"
-DAILY_SCHEDULE_PATH = Path(__file__).resolve().parents[3] / "config" / "schedules" / "daily.json"
+QUALITY_POLICY_PATH = Path(__file__).resolve().parents[2] / "config" / "quality" / "defaults.json"
+DAILY_SCHEDULE_PATH = Path(__file__).resolve().parents[2] / "config" / "schedules" / "daily.json"
 
 
 def _write_baseline(path: Path) -> ParsedSourceSnapshot:

@@ -22,11 +22,11 @@ dev = [
 cid-insights = "cid_insights.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["apps/pipeline/src/cid_insights"]
+packages = ["pipeline/src/cid_insights"]
 
 [tool.pytest.ini_options]
-pythonpath = ["apps/pipeline/src"]
-testpaths = ["apps/pipeline/tests"]
+pythonpath = ["pipeline/src"]
+testpaths = ["pipeline/tests"]
 addopts = "-ra"
 
 [tool.ruff]

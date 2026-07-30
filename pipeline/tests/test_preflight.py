@@ -6,7 +6,7 @@ from pathlib import Path
 from cid_insights.contracts.source import ParsedSourceSnapshot
 from cid_insights.workflows.preflight import inspect_production_readiness
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def _initialize_repository(repository_root: Path) -> None:
@@ -58,7 +58,7 @@ def _write_local_automation(
                 'id = "cid-insights"',
                 'kind = "cron"',
                 'status = "ACTIVE"',
-                ('prompt = "Read and execute automation/prompts/daily-production-cycle.md."'),
+                ('prompt = "Read and execute prompts/daily-production.md."'),
                 f"rrule = {json.dumps(rrule)}",
                 f"model = {json.dumps(model)}",
                 'reasoning_effort = "medium"',

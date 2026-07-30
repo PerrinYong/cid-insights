@@ -1,0 +1,545 @@
+"""Cross-platform owner control plane for CID Insights."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Any
+
+REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+SCHEDULE_PATH = REPOSITORY_ROOT / "config/schedules/daily.json"
+
+
+class ControlPlaneError(RuntimeError):
+    """An actionable error at the human-operated control boundary."""
+
+
+def run_command(command: str, *arguments: str) -> None:
+    executable = shutil.which(command)
+    if executable is None:
+        raise ControlPlaneError(f"Required command is unavailable: {command}")
+    subprocess.run([executable, *arguments], cwd=REPOSITORY_ROOT, check=True)
+
+
+def read_command_json(command: str, *arguments: str) -> dict[str, Any]:
+    executable = shutil.which(command)
+    if executable is None:
+        raise ControlPlaneError(f"Required command is unavailable: {command}")
+    completed = subprocess.run(
+        [executable, *arguments],
+        cwd=REPOSITORY_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    return json.loads(completed.stdout)
+
+
+def run_pipeline(*arguments: str) -> None:
+    run_command("uv", "run", "python", "-m", "cid_insights", *arguments)
+
+
+def read_pipeline_json(*arguments: str) -> dict[str, Any]:
+    return read_command_json("uv", "run", "python", "-m", "cid_insights", *arguments)
+
+
+def inspect_runs() -> dict[str, Any]:
+    return read_pipeline_json("inspect-runs", "--active-only")
+
+
+def inspect_coverage() -> dict[str, Any]:
+    return read_pipeline_json("inspect-coverage")
+
+
+def phase_status() -> None:
+    coverage = inspect_coverage()
+    public_data_root = REPOSITORY_ROOT / "apps/web/public/data"
+    pointer_path = public_data_root / "current.json"
+    if not pointer_path.is_file():
+        raise ControlPlaneError("Published web data is missing. Run the Compile phase first.")
+
+    pointer = json.loads(pointer_path.read_text(encoding="utf-8"))
+    projects_path = public_data_root / pointer["data_version"] / "projects.json"
+    if not projects_path.is_file():
+        raise ControlPlaneError(f"Published project index is missing: {projects_path}")
+    project_index = json.loads(projects_path.read_text(encoding="utf-8"))
+    projects = project_index["projects"]
+    approved_count = sum(project["analysis_status"] == "approved" for project in projects)
+    if (
+        len(projects) != coverage["project_count"]
+        or approved_count != coverage["eligible_analyzed_project_count"]
+    ):
+        raise ControlPlaneError(
+            "Published project status does not match the current formal coverage inspection."
+        )
+
+    owner_directory = REPOSITORY_ROOT / "data/owner"
+    owner_directory.mkdir(parents=True, exist_ok=True)
+    inventory_path = owner_directory / "analysis-progress.csv"
+    field_names = [
+        "project_id",
+        "project_name",
+        "developer_name",
+        "analysis_status",
+        "analysis_agent",
+        "analysis_model",
+        "analysis_prompt_version",
+        "collected_on",
+        "status",
+        "primary_url",
+        "source_boards",
+    ]
+    with inventory_path.open("w", encoding="utf-8-sig", newline="") as inventory_file:
+        writer = csv.DictWriter(inventory_file, fieldnames=field_names)
+        writer.writeheader()
+        for project in sorted(
+            projects,
+            key=lambda value: (
+                value.get("analysis_status") or "",
+                value.get("collected_on") or "",
+                value["project_id"],
+            ),
+        ):
+            row = {name: project.get(name) for name in field_names}
+            row["source_boards"] = "|".join(project.get("source_boards") or [])
+            writer.writerow(row)
+
+    print(json.dumps(coverage, ensure_ascii=False, indent=2))
+    print(f"Exact project inventory: {inventory_path}")
+    print(f"Approved Insight: {approved_count} / {len(projects)}")
+    print(f"Pending Insight: {len(projects) - approved_count}")
+
+
+def phase_review() -> None:
+    run_pipeline(
+        "render-review-workspace",
+        "--runs-root",
+        "data/runs",
+        "--output",
+        "data/owner/review-workspace.html",
+    )
+    print(
+        "Open data/owner/review-workspace.html in a browser. "
+        "The file is local-only and ignored by Git."
+    )
+
+
+def require_baseline(message: str) -> None:
+    if not (REPOSITORY_ROOT / "data/current/source-snapshot.json").is_file():
+        raise ControlPlaneError(message)
+
+
+def phase_prepare(run_id: str) -> None:
+    require_baseline(
+        "Incremental baseline is missing. Run "
+        "'uv run python -m cid_insights bootstrap-baseline' once as the owner."
+    )
+    inspection = inspect_runs()
+    if not inspection["safe_to_start_daily_run"]:
+        raise ControlPlaneError(
+            "A new daily run is not safe. Run Inspect and resolve the active run or operator issue."
+        )
+    run_pipeline(
+        "prepare-run",
+        "--run-id",
+        run_id,
+        "--sources",
+        "config/sources/sources.json",
+        "--identity-decisions",
+        "config/identity/project-decisions.json",
+        "--baseline",
+        "data/current/source-snapshot.json",
+    )
+    prepared = inspect_runs()
+    selected = next(
+        (run for run in prepared["runs"] if run["run_id"] == run_id),
+        None,
+    )
+    if selected is None:
+        raise ControlPlaneError(f"Prepared run '{run_id}' is absent from run inspection.")
+    if prepared["operator_attention_required"] or selected["recommended_action"] in {
+        "review",
+        "repair",
+    }:
+        issue_codes = ", ".join(issue["code"] for issue in selected["issues"])
+        raise ControlPlaneError(
+            f"Prepared run '{run_id}' requires operator attention: {issue_codes}"
+        )
+
+
+def run_codex_research(handoff_path: Path) -> None:
+    executable = shutil.which("codex")
+    if executable is None:
+        raise ControlPlaneError(
+            "Codex CLI is unavailable. Install or expose 'codex', then retry; "
+            f"the generated manual handoff remains at {handoff_path}."
+        )
+    summary_path = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
+    arguments = [
+        executable,
+        "exec",
+        "--cd",
+        str(REPOSITORY_ROOT),
+        "--model",
+        "gpt-5.6-sol",
+        "--config",
+        'model_reasoning_effort="medium"',
+        "--config",
+        'approval_policy="never"',
+        "--config",
+        'web_search="live"',
+        "--sandbox",
+        "workspace-write",
+        "--output-last-message",
+        str(summary_path),
+        "-",
+    ]
+    subprocess.run(
+        arguments,
+        cwd=REPOSITORY_ROOT,
+        input=handoff_path.read_text(encoding="utf-8"),
+        text=True,
+        encoding="utf-8",
+        check=True,
+    )
+    print(f"Codex research finished. Agent summary: {summary_path}")
+    print(
+        "Run Finalize separately so deterministic validation and publication "
+        "remain an explicit owner action."
+    )
+
+
+def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
+    run_directory = REPOSITORY_ROOT / "data/runs" / run_id
+    if not run_directory.is_dir():
+        raise ControlPlaneError(f"Run directory does not exist: {run_directory}")
+    pending_directory = run_directory / "jobs/pending"
+    pending_jobs = [path for path in pending_directory.iterdir() if path.is_dir()]
+    if not pending_jobs:
+        raise ControlPlaneError(f"Run '{run_id}' has no pending Insight jobs.")
+
+    template_path = REPOSITORY_ROOT / "prompts/manual-insight.md"
+    owner_directory = REPOSITORY_ROOT / "data/owner"
+    owner_directory.mkdir(parents=True, exist_ok=True)
+    handoff_path = owner_directory / "manual-insight-request.md"
+    handoff = template_path.read_text(encoding="utf-8")
+    handoff = handoff.replace("{{RUN_ID}}", run_id)
+    handoff = handoff.replace("{{RESEARCH_LIMIT}}", str(min(limit, len(pending_jobs))))
+    handoff_path.write_text(handoff, encoding="utf-8")
+
+    print(f"Manual ChatGPT handoff: {handoff_path}")
+    print("Configured Agent: gpt-5.6-sol / medium")
+    print("The Agent will only research pending jobs; run Finalize separately afterward.")
+    if execute_agent:
+        run_codex_research(handoff_path)
+    else:
+        print(
+            "Run this phase again with --execute-agent to invoke 'codex exec', "
+            "or execute the handoff in ChatGPT Desktop."
+        )
+
+
+def phase_backfill(run_id: str, limit: int, selection_strategy: str) -> None:
+    require_baseline(
+        "Incremental baseline is missing. Bootstrap the baseline before "
+        "preparing historical research."
+    )
+    inspection = inspect_runs()
+    if inspection["selected_active_run_id"] is not None:
+        raise ControlPlaneError(
+            f"Finish active daily run '{inspection['selected_active_run_id']}' "
+            "before preparing backfill."
+        )
+    if inspection["selected_maintenance_run_id"] is not None:
+        raise ControlPlaneError(
+            f"Resume maintenance run '{inspection['selected_maintenance_run_id']}' "
+            "before creating another backfill."
+        )
+    coverage = inspect_coverage()
+    if coverage["coverage_complete"]:
+        print(
+            "Formal Insight coverage is complete under model policy "
+            f"{coverage['minimum_model_family']}."
+        )
+        return
+    bounded_limit = min(limit, coverage["remaining_unqueued_project_count"])
+    backfill_run_id = run_id if run_id.startswith("backfill-") else f"backfill-{run_id}"
+    run_pipeline(
+        "prepare-backfill",
+        "--run-id",
+        backfill_run_id,
+        "--baseline",
+        "data/current/source-snapshot.json",
+        "--analysis-root",
+        "data/analysis-artifacts",
+        "--quality-policy",
+        "config/quality/defaults.json",
+        "--selection-strategy",
+        selection_strategy,
+        "--limit",
+        str(bounded_limit),
+    )
+
+
+def find_run(inspection: dict[str, Any], run_id: str) -> dict[str, Any] | None:
+    return next((run for run in inspection["runs"] if run["run_id"] == run_id), None)
+
+
+def publish_run(run: dict[str, Any], run_directory: str) -> None:
+    command = (
+        "publish-approved" if run["run_kind"] in {"manual_review", "backfill"} else "publish-run"
+    )
+    run_pipeline(command, "--run-directory", run_directory)
+
+
+def render_public_summaries() -> None:
+    run_pipeline("render-readme-summary")
+    run_pipeline("render-owner-status")
+    run_command("npm", "--prefix", "apps/web", "run", "capture:previews")
+
+
+def phase_finalize(run_id: str) -> None:
+    run_directory = f"data/runs/{run_id}"
+    if not (REPOSITORY_ROOT / run_directory).is_dir():
+        raise ControlPlaneError(f"Run directory does not exist: {run_directory}")
+    initial_run = find_run(inspect_runs(), run_id)
+    if initial_run is not None:
+        action = initial_run["recommended_action"]
+        if action == "wait":
+            print(
+                f"Run {run_id} has an active research attempt. Finalize did not "
+                "process files while the Agent may still be writing."
+            )
+            return
+        if action == "review":
+            raise ControlPlaneError(
+                f"Run {run_id} requires human review. Inspect "
+                f"data/runs/{run_id}/review-queue before processing or publishing."
+            )
+        if action == "repair":
+            raise ControlPlaneError(f"Run {run_id} requires operator repair. Run Inspect first.")
+
+    run_pipeline("process-run", "--run-directory", run_directory)
+    run = find_run(inspect_runs(), run_id)
+    summary_ready = False
+    if run is None:
+        print(f"Run {run_id} is already complete.")
+        summary_ready = True
+    else:
+        action = run["recommended_action"]
+        if action == "publish":
+            publish_run(run, run_directory)
+            summary_ready = True
+        elif action == "research":
+            if (
+                run["run_kind"] in {"manual_review", "backfill"}
+                and run["actual_job_counts"]["approved"] > 0
+            ):
+                run_pipeline("publish-approved", "--run-directory", run_directory)
+                summary_ready = True
+            print(
+                f"Run {run_id} still has pending research jobs. "
+                "The next local ChatGPT task should continue this run."
+            )
+        elif action == "wait":
+            print(
+                f"Run {run_id} has an active research attempt. Finalize stopped without publishing."
+            )
+        elif action == "review":
+            raise ControlPlaneError(
+                f"Run {run_id} requires human review. Inspect "
+                f"data/runs/{run_id}/review-queue before publishing."
+            )
+        elif action == "repair":
+            raise ControlPlaneError(
+                f"Run {run_id} requires operator repair. Run Inspect for the issues."
+            )
+        else:
+            raise ControlPlaneError(f"Run {run_id} cannot be finalized from action '{action}'.")
+    if summary_ready:
+        render_public_summaries()
+
+
+def phase_compile() -> None:
+    require_baseline("Incremental baseline is missing. Bootstrap or complete a daily run first.")
+    serving_arguments = [
+        "build-serving",
+        "--parsed-snapshot",
+        "data/current/source-snapshot.json",
+        "--analysis-root",
+        "data/analysis-artifacts",
+        "--output",
+        "data/serving",
+        "--taxonomy-version",
+        "2026.1",
+        "--quality-policy",
+        "config/quality/defaults.json",
+    ]
+    if (REPOSITORY_ROOT / "data/current/link-health.json").is_file():
+        serving_arguments.extend(["--link-health-snapshot", "data/current/link-health.json"])
+    if (REPOSITORY_ROOT / "data/current/identity-review.json").is_file():
+        serving_arguments.extend(["--identity-review", "data/current/identity-review.json"])
+    run_pipeline(*serving_arguments)
+    pointer = json.loads(
+        (REPOSITORY_ROOT / "data/serving/current.json").read_text(encoding="utf-8")
+    )
+    manifest_path = f"data/serving/{pointer['manifest_path']}"
+    run_pipeline(
+        "build-analytical",
+        "--serving-manifest",
+        manifest_path,
+        "--output",
+        "data/analytical",
+    )
+    run_pipeline(
+        "publish-web-data",
+        "--serving-manifest",
+        manifest_path,
+        "--output",
+        "apps/web/public/data",
+    )
+    render_public_summaries()
+    print(f"Compiled formal analyses to {manifest_path}, DuckDB/Parquet, and browser data.")
+
+
+def assert_generated_contracts_current() -> None:
+    committed_root = REPOSITORY_ROOT / "packages/contracts/schema"
+    with tempfile.TemporaryDirectory(prefix="cid-insights-contracts-") as directory:
+        temporary_root = Path(directory)
+        run_pipeline("export-schemas", "--output", str(temporary_root))
+        generated = {path.name: path for path in temporary_root.iterdir() if path.is_file()}
+        committed = {path.name: path for path in committed_root.iterdir() if path.is_file()}
+        if generated.keys() != committed.keys():
+            raise ControlPlaneError("Generated contracts differ from packages/contracts/schema.")
+        for name, generated_path in generated.items():
+            generated_hash = hashlib.sha256(generated_path.read_bytes()).digest()
+            committed_hash = hashlib.sha256(committed[name].read_bytes()).digest()
+            if generated_hash != committed_hash:
+                raise ControlPlaneError(
+                    f"Generated contract is stale: packages/contracts/schema/{name}"
+                )
+
+
+def phase_verify() -> None:
+    assert_generated_contracts_current()
+    run_pipeline("render-readme-summary", "--check")
+    run_pipeline("render-owner-status", "--check")
+    run_pipeline("check-semantic-regression")
+    run_command(
+        "uv",
+        "run",
+        "ruff",
+        "check",
+        "pipeline/src",
+        "pipeline/tests",
+        "scripts/cid_insights.py",
+    )
+    run_command(
+        "uv",
+        "run",
+        "ruff",
+        "format",
+        "--check",
+        "pipeline/src",
+        "pipeline/tests",
+        "scripts/cid_insights.py",
+    )
+    run_command("uv", "run", "pytest", "-q")
+    run_command("npm", "--prefix", "apps/web", "test")
+    run_command("npm", "--prefix", "apps/web", "run", "test:previews")
+    run_command("npm", "--prefix", "apps/web", "run", "typecheck")
+    run_command("npm", "--prefix", "apps/web", "run", "build")
+    run_command("npm", "--prefix", "apps/web", "run", "test:e2e")
+
+
+def create_argument_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Run an Owner-facing CID Insights production phase."
+    )
+    parser.add_argument(
+        "phase",
+        type=str.lower,
+        choices=[
+            "preflight",
+            "inspect",
+            "status",
+            "review",
+            "prepare",
+            "research",
+            "backfill",
+            "finalize",
+            "compile",
+            "verify",
+            "preview",
+        ],
+    )
+    parser.add_argument("--run-id", default=None)
+    parser.add_argument("--limit", type=int, choices=range(1, 101))
+    parser.add_argument("--execute-agent", action="store_true")
+    return parser
+
+
+def main() -> int:
+    arguments = create_argument_parser().parse_args()
+    run_id = arguments.run_id
+    if run_id is None:
+        from datetime import date
+
+        run_id = date.today().isoformat()
+    if arguments.execute_agent and arguments.phase != "research":
+        raise ControlPlaneError("--execute-agent is only valid with the Research phase.")
+
+    schedule = json.loads(SCHEDULE_PATH.read_text(encoding="utf-8"))
+    configured_limit = schedule["research_budget_per_cycle"]
+    if not isinstance(configured_limit, int) or configured_limit < 1:
+        raise ControlPlaneError(
+            "config/schedules/daily.json must define a positive research_budget_per_cycle."
+        )
+    selection_strategy = schedule["automatic_backfill"]["selection_strategy"]
+    if selection_strategy not in {"recent_first", "stable_sample", "trend_balanced"}:
+        raise ControlPlaneError(
+            "config/schedules/daily.json defines an unsupported automatic "
+            "backfill selection strategy."
+        )
+    limit = arguments.limit or configured_limit
+
+    phases = {
+        "preflight": lambda: run_pipeline("inspect-production-readiness"),
+        "inspect": lambda: run_pipeline("inspect-runs", "--active-only"),
+        "status": phase_status,
+        "review": phase_review,
+        "prepare": lambda: phase_prepare(run_id),
+        "research": lambda: phase_research(run_id, limit, arguments.execute_agent),
+        "backfill": lambda: phase_backfill(run_id, limit, selection_strategy),
+        "finalize": lambda: phase_finalize(run_id),
+        "compile": phase_compile,
+        "verify": phase_verify,
+        "preview": lambda: run_command(
+            "npm",
+            "--prefix",
+            "apps/web",
+            "run",
+            "dev",
+            "--",
+            "--host",
+            "127.0.0.1",
+        ),
+    }
+    phases[arguments.phase]()
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except (ControlPlaneError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
+        print(f"CID Insights control error: {error}", file=sys.stderr)
+        raise SystemExit(1) from error

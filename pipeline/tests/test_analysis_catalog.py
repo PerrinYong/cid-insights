@@ -7,7 +7,7 @@ from cid_insights.contracts.analysis import AgentRun, ProjectAnalysis
 from cid_insights.quality import load_quality_policy
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
-QUALITY_POLICY_PATH = Path(__file__).resolve().parents[3] / "config/quality/defaults.json"
+QUALITY_POLICY_PATH = Path(__file__).resolve().parents[2] / "config/quality/defaults.json"
 
 
 def _write_bundle(

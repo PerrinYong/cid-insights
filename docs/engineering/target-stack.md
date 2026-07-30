@@ -113,7 +113,7 @@ Codex / ChatGPT 是日常项目研究者，不是逐行标签 API：
 - 不计算全局指标，不修改正式数据或 taxonomy。
 
 本地 Scheduled task 可以在项目目录或隔离 worktree 中运行，但依赖机器开机和桌面应用运行。运行方式见
-[每日运行手册](../../automation/runbooks/daily-cycle.md)。
+[每日运行手册](../operations/daily-production-runbook.md)。
 
 旧 DeepSeek `step3_analyze` 正式退出目标主链路。
 

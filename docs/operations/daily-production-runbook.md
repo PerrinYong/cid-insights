@@ -1,7 +1,7 @@
 # 每日内容生产运行手册
 
 > 状态：prepare、确定性审核、恢复、晋级、聚合与前端数据发布可运行；正式
-> Scheduled task 使用 `automation/prompts/daily-production-cycle.md`。本地任务
+> Scheduled task 使用 `prompts/daily-production.md`。本地任务
 > `cid-insights` 已启用，每天 01:00（Asia/Shanghai）使用 `gpt-5.6-sol`、
 > `medium` 推理强度执行，只通知失败运行。
 
@@ -43,39 +43,61 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 - 在正式启用前先手动测试提示词，并检查最初几次运行。
 
 使用“独立 scheduled task”，而不是依赖长期聊天上下文。完整生命周期提示词使用
-`automation/prompts/daily-production-cycle.md`；单项目研究约束仍由
-`config/prompts/project-research-v2.md` 定义。任务选择当前本地仓库，以便在多次运行间
+`prompts/daily-production.md`；单项目研究约束仍由
+`prompts/project-insight.md` 定义。任务选择当前本地仓库，以便在多次运行间
 保留 `data/current` 和未完成运行；开始前必须检查工作树，避免覆盖维护者修改。
 
 参考：[OpenAI Scheduled tasks](https://learn.chatgpt.com/docs/automations.md)。
 
 ## 4. 本地框架命令
 
-项目 Owner 的日常入口已经收敛为一个只负责编排、不会复制业务规则的 PowerShell
-脚本：
+项目 Owner 的日常入口由一个共享控制面和三个薄系统适配脚本组成。以下是 Windows
+PowerShell 形式：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Preflight
-.\automation\scripts\daily-production.ps1 -Phase Inspect
-.\automation\scripts\daily-production.ps1 -Phase Status
-.\automation\scripts\daily-production.ps1 -Phase Review
-.\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Research -RunId 2026-07-29 -ExecuteAgent
+.\scripts\cid-insights.ps1 -Phase Preflight
+.\scripts\cid-insights.ps1 -Phase Inspect
+.\scripts\cid-insights.ps1 -Phase Status
+.\scripts\cid-insights.ps1 -Phase Review
+.\scripts\cid-insights.ps1 -Phase Prepare -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Research -RunId 2026-07-29 -ExecuteAgent
 # 若当前宿主不能调用 Codex CLI，则省略 -ExecuteAgent，并在
 # gpt-5.6-sol / medium 的 ChatGPT Desktop 中执行生成的交接文件。
-.\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Compile
-.\automation\scripts\daily-production.ps1 -Phase Verify
-.\automation\scripts\daily-production.ps1 -Phase Preview
+.\scripts\cid-insights.ps1 -Phase Finalize -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Compile
+.\scripts\cid-insights.ps1 -Phase Verify
+.\scripts\cid-insights.ps1 -Phase Preview
 ```
+
+Windows CMD 使用：
+
+```bat
+scripts\cid-insights.bat status
+scripts\cid-insights.bat prepare --run-id 2026-07-29
+scripts\cid-insights.bat research --run-id 2026-07-29 --execute-agent
+scripts\cid-insights.bat finalize --run-id 2026-07-29
+```
+
+macOS / Linux 使用：
+
+```sh
+./scripts/cid-insights.sh status
+./scripts/cid-insights.sh prepare --run-id 2026-07-29
+./scripts/cid-insights.sh research --run-id 2026-07-29 --execute-agent
+./scripts/cid-insights.sh finalize --run-id 2026-07-29
+```
+
+三个入口最终执行同一个 `scripts/cid_insights.py`，不会形成三份编排逻辑。系统需要
+Python 3.12、`uv`、Node.js 24 和 npm；只有 `Research --execute-agent` 需要可用的
+Codex CLI。
 
 每个阶段的 Owner 语义、输入输出、README 与部署边界见
 [`docs/operations/owner-daily-workflow.md`](../../docs/operations/owner-daily-workflow.md)。
 底层 CLI 仍是自动任务和故障诊断的权威入口：
 
 ```powershell
-$env:PYTHONPATH = "apps/pipeline/src"
+$env:PYTHONPATH = "pipeline/src"
 
 python -m cid_insights export-schemas
 python -m cid_insights bootstrap-baseline

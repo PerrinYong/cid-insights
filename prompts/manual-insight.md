@@ -5,7 +5,7 @@
 
 开始前完整读取并严格执行：
 
-- `config/prompts/project-research-v2.md`
+- `prompts/project-insight.md`
 - `config/schedules/daily.json`
 - 每个 Job 自己的 `analysis-job.json`
 - `packages/contracts/schema/agent-run.schema.json`

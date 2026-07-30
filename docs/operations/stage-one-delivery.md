@@ -49,7 +49,7 @@
 文档不复制 2,725 行容易过期的项目名单。执行：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Status
+.\scripts\cid-insights.ps1 -Phase Status
 ```
 
 即可生成本地精确清单：
@@ -70,9 +70,9 @@ data/owner/analysis-progress.csv
 ### Step 0：查看环境和当前进度
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Preflight
-.\automation\scripts\daily-production.ps1 -Phase Inspect
-.\automation\scripts\daily-production.ps1 -Phase Status
+.\scripts\cid-insights.ps1 -Phase Preflight
+.\scripts\cid-insights.ps1 -Phase Inspect
+.\scripts\cid-insights.ps1 -Phase Status
 ```
 
 - `Preflight` 检查仓库、基线、配置和本地 ChatGPT/Codex 任务契约；
@@ -82,7 +82,7 @@ data/owner/analysis-progress.csv
 ### Step 1：程序同步、清洗并生成增量任务
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Prepare `
   -RunId 2026-07-30
 ```
@@ -104,7 +104,7 @@ data/owner/analysis-progress.csv
 推荐直接由脚本启动本地 Codex 非交互研究：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Research `
   -RunId 2026-07-30 `
   -ExecuteAgent
@@ -117,7 +117,7 @@ data/owner/analysis-progress.csv
 如果当前 ChatGPT Desktop 宿主不能调用 `codex` 命令，则先只生成研究交接文件：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Research `
   -RunId 2026-07-30
 ```
@@ -152,7 +152,7 @@ Desktop 交接，真正的语义研究都由选定的 `gpt-5.6-sol` / `medium` A
 ### Step 3：程序审核、晋级、分析和编译
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Finalize `
   -RunId 2026-07-30
 ```
@@ -172,7 +172,7 @@ Desktop 交接，真正的语义研究都由选定的 `gpt-5.6-sol` / `medium` A
 如果有复核项：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Review
+.\scripts\cid-insights.ps1 -Phase Review
 ```
 
 然后打开 `data/owner/review-workspace.html`，按其中的项目路径和恢复命令处理。程序不提供
@@ -181,8 +181,8 @@ Desktop 交接，真正的语义研究都由选定的 `gpt-5.6-sol` / `medium` A
 ### Step 4：验证和本地预览
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Verify
-.\automation\scripts\daily-production.ps1 -Phase Preview
+.\scripts\cid-insights.ps1 -Phase Verify
+.\scripts\cid-insights.ps1 -Phase Preview
 ```
 
 `Verify` 执行 Schema 漂移、语义回归、Python、Web、TypeScript、生产构建、产品预览和
@@ -194,7 +194,7 @@ Desktop 交接，真正的语义研究都由选定的 `gpt-5.6-sol` / `medium` A
 创建或处理一个运行：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Compile
+.\scripts\cid-insights.ps1 -Phase Compile
 ```
 
 编译链路是：
@@ -236,18 +236,18 @@ DuckDB/Parquet 和浏览器 JSON 共同承担：
 历史覆盖不是本阶段验收条件。Owner 确认需要处理某一批历史项目时，可以显式执行：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Backfill `
   -RunId 2026-07-30-01 `
   -Limit 8
 
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Research `
   -RunId backfill-2026-07-30-01 `
   -Limit 8 `
   -ExecuteAgent
 
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Finalize `
   -RunId backfill-2026-07-30-01
 ```

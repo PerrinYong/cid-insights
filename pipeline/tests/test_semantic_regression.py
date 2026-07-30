@@ -5,7 +5,7 @@ from pathlib import Path
 
 from cid_insights.semantic_regression import inspect_semantic_regressions
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 REGRESSION_PATH = REPOSITORY_ROOT / "config/quality/semantic-regression.json"
 ANALYSIS_ROOT = REPOSITORY_ROOT / "data/analysis-artifacts"
 QUALITY_POLICY_PATH = REPOSITORY_ROOT / "config/quality/defaults.json"

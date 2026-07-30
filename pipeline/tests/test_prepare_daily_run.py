@@ -22,7 +22,7 @@ from cid_insights.workflows.daily import (
 
 FIXTURE_ROOT = Path("tests/fixtures/upstream-sample")
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
-QUALITY_POLICY_PATH = Path(__file__).resolve().parents[3] / "config" / "quality" / "defaults.json"
+QUALITY_POLICY_PATH = Path(__file__).resolve().parents[2] / "config" / "quality" / "defaults.json"
 
 
 def _write_analysis_run(

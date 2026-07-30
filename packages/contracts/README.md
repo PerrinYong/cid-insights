@@ -3,7 +3,7 @@
 `schema/` 由 Pydantic 模型生成，不能手工维护：
 
 ```bash
-$env:PYTHONPATH = "apps/pipeline/src"
+$env:PYTHONPATH = "pipeline/src"
 python -m cid_insights export-schemas
 ```
 

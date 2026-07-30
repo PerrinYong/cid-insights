@@ -186,17 +186,17 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 Owner 入口：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Preflight
-.\automation\scripts\daily-production.ps1 -Phase Inspect
-.\automation\scripts\daily-production.ps1 -Phase Status
-.\automation\scripts\daily-production.ps1 -Phase Review
-.\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Research -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Compile
-.\automation\scripts\daily-production.ps1 -Phase Verify
-.\automation\scripts\daily-production.ps1 -Phase Preview
+.\scripts\cid-insights.ps1 -Phase Preflight
+.\scripts\cid-insights.ps1 -Phase Inspect
+.\scripts\cid-insights.ps1 -Phase Status
+.\scripts\cid-insights.ps1 -Phase Review
+.\scripts\cid-insights.ps1 -Phase Prepare -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Research -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Finalize -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Compile
+.\scripts\cid-insights.ps1 -Phase Verify
+.\scripts\cid-insights.ps1 -Phase Preview
 ```
 
 有界历史覆盖：

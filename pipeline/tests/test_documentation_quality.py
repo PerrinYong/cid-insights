@@ -13,7 +13,7 @@ EVERGREEN_DOCUMENTS = (
 DOCUMENT_ROOTS = (
     Path("README.md"),
     Path("CHANGELOG.md"),
-    Path("apps/pipeline/README.md"),
+    Path("pipeline/README.md"),
 )
 PUBLIC_DATA_ROOT = Path("apps/web/public/data")
 

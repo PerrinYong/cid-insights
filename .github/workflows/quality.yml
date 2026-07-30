@@ -32,9 +32,9 @@ jobs:
       - name: Check Owner status summary
         run: uv run python -m cid_insights render-owner-status --check
       - name: Lint pipeline
-        run: uv run ruff check apps/pipeline/src apps/pipeline/tests
+        run: uv run ruff check pipeline/src pipeline/tests scripts/cid_insights.py
       - name: Check pipeline formatting
-        run: uv run ruff format --check apps/pipeline/src apps/pipeline/tests
+        run: uv run ruff format --check pipeline/src pipeline/tests scripts/cid_insights.py
       - name: Test pipeline
         run: uv run pytest
 

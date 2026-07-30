@@ -1,67 +1,157 @@
 # 仓库结构与模块边界
 
-> 状态：V1.1 框架已落地
+> 状态：当前工程结构的权威说明
 
-## 1. 当前结构
+## 1. 结构总览
 
 ```text
 .
 ├── apps/
-│   ├── pipeline/
-│   │   ├── src/cid_insights/
-│   │   │   ├── contracts/
-│   │   │   └── workflows/
-│   │   └── tests/
-│   └── web/
-│       ├── public/
-│       └── src/
-│           ├── charts/
-│           ├── components/
-│           ├── data/
-│           ├── router/
-│           ├── styles/
-│           ├── types/
-│           └── views/
-├── automation/
-│   ├── prompts/
-│   └── runbooks/
-├── config/
-│   ├── identity/
-│   ├── prompts/
-│   ├── quality/
-│   ├── schedules/
-│   ├── sources/
-│   └── taxonomy/
-├── packages/contracts/
-│   └── schema/
-├── tests/fixtures/
-├── data/                       # 运行数据，默认忽略
-├── docs/
-├── pyproject.toml
-├── package.json
-└── .github/workflows/
+│   └── web/                         # 面向用户的 Vue 数据产品
+├── pipeline/
+│   ├── src/cid_insights/            # Python 数据生产与编译实现
+│   │   ├── contracts/               # 数据契约与跨文件一致性
+│   │   └── workflows/               # 运行生命周期与状态流转
+│   └── tests/                       # 流水线行为与质量回归
+├── scripts/
+│   ├── cid-insights.ps1             # Windows PowerShell 入口
+│   ├── cid-insights.bat             # Windows CMD 入口
+│   ├── cid-insights.sh              # macOS / Linux POSIX Shell 入口
+│   └── cid_insights.py              # 三种入口共享的控制面编排
+├── prompts/                         # Agent 可执行的版本化指令
+├── config/                          # 版本化规则和运行配置
+├── data/                            # 数据资产与可重建运行数据
+├── packages/contracts/schema/       # 生成的跨语言 JSON Schema
+├── tests/fixtures/                  # 合成且可审计的测试输入
+├── docs/                            # 人类与 Agent 阅读的工程文档
+└── .github/workflows/               # CI 与部署工作流
 ```
 
-## 2. 边界
+目录名称按“它本质上是什么”划分，而不是按使用者或开发阶段划分。Prompt 会影响系统行为，
+因此与代码一样属于实现资产；运行手册解释如何操作系统，因此属于文档。
 
-- `apps/pipeline/src/cid_insights/contracts`：外部数据契约、跨文件一致性与契约文件读写；
-- `apps/pipeline/src/cid_insights/workflows`：每日运行生命周期和状态流转；
-- `apps/pipeline/src/cid_insights/cli.py`：命令行适配，不承载领域规则；
-- `apps/web`：只消费 serving bundle 的产品界面；
-- `apps/web/src/charts`：图表库注册和图表级适配；
-- `apps/web/src/components`：可复用展示组件及其紧邻状态定义；
-- `apps/web/src/data`：版本化 serving 协议的读取、缓存、标签映射和展示适配；
-- `apps/web/src/types`：展示层共享类型，不充当后端公共协议；
-- `packages/contracts`：机器可验证共享契约；
-- `config`：版本化业务定义，包括可撤销项目身份决策；
-- `automation`：Agent Prompt 和运行手册；
-- `tests/fixtures`：合成、可审计样本；
-- `data/analysis-artifacts`：通过审查的不可变分析资产，进入版本控制；
-- `data/quarantine`：已作废的只读审计资产，进入版本控制但永不参与聚合或展示；
-- `data` 其余目录：本地与 CI 可重建运行产物，默认不进入版本控制；
-- 旧原型不保留在当前工作树中；需要审计时使用 Git 历史。
+## 2. 六个一级边界
 
-## 3. 数据目标结构
+### `docs/`：知识与操作说明
+
+只保存需要被人类或 Agent 阅读的稳定说明：
+
+- 产品定位、范围与信息架构；
+- 系统架构、模块边界与技术决策；
+- 数据模型、质量口径和治理方法；
+- 开发、测试、发布、日常运行和故障恢复方法；
+- 当前阶段、路线图和交付说明。
+
+`docs/` 不保存会被自动任务直接执行的 Prompt、程序入口、原始运行产物或机器消费数据。
+允许保存面向 Owner 的状态摘要、交付记录和分析报告；这些内容是人的阅读视图，不是后续
+流水线的事实来源。
+
+### `prompts/`：Agent 执行资产
+
+保存参与系统运行的版本化 Prompt：
+
+- `daily-production.md`：本地定时生产任务的编排指令；
+- `manual-insight.md`：Owner 针对一个运行生成的有界研究交接模板；
+- `project-insight.md`：单项目 Insight 的研究、证据和输出规范。
+
+Prompt 的变更与代码变更采用相同审查标准。Prompt 版本必须写入 Agent Run，不能通过
+`docs/` 中的说明文字暗中改变生产行为。
+
+### `scripts/`：人类操作控制面
+
+保存 Owner、维护者和 CI 调用的薄入口。按操作系统选择入口：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase <Phase>
+```
+
+```bat
+scripts\cid-insights.bat <phase>
+```
+
+```sh
+./scripts/cid-insights.sh <phase>
+```
+
+三种入口调用同一个 `scripts/cid_insights.py`，阶段、默认值、校验、退出码和命令组合
+只有一份实现。Shell 和 BAT 使用 `--run-id`、`--limit`、`--execute-agent`；PowerShell
+保留 `-RunId`、`-Limit`、`-ExecuteAgent` 的原生参数风格。
+
+它负责：
+
+- 校验参数和运行前置条件；
+- 组合稳定的 Python CLI 与前端命令；
+- 明确阶段边界、失败退出和下一步提示；
+- 启动受约束的 Codex Agent；
+- 不重复实现解析、质量、聚合或发布规则。
+
+控制面应保持薄、可读和可审计。业务规则属于 `pipeline/`，不是 PowerShell。
+
+### `pipeline/`：数据生产与编译实现
+
+这是离线生产系统，不是用户应用，因此不放在 `apps/`：
+
+- `contracts/`：外部数据契约、跨文件一致性和契约文件读写；
+- `workflows/`：每日运行、回填、复核、覆盖检查和发布生命周期；
+- 顶层领域模块：来源解析、身份、变化、证据质量、指标、Serving 和分析快照；
+- `cli.py`：Python 命令行适配，只把命令映射到领域函数；
+- `tests/`：行为、质量门槛和兼容性验证。
+
+Agent 负责语义研究，Python 负责确定性解析、校验、统计、编译和发布。Python CLI 是
+控制面的执行接口，不是另一套 Owner 操作规范。
+
+### `data/`：数据资产
+
+- `analysis-artifacts/`：通过审查的不可变 Insight 资产，进入 Git；
+- `quarantine/`：已作废的只读审计资产，永不参与正式聚合；
+- `current/`：当前来源、身份和链接健康基线；
+- `runs/`：增量运行、任务、复核和失败现场；
+- `serving/`：面向产品消费的完整版本化数据；
+- `analytical/`：DuckDB、Canonical / Enriched / Metrics Parquet 和 SQL 对账；
+- `owner/`：本地清单、交接和复核工作区。
+
+除正式 Insight 和隔离审计资产外，其余数据默认可重建并由 `.gitignore` 排除。
+`apps/web/public/data` 是 Serving 的部署适配副本，不是新的事实来源。
+
+### `apps/web/`：面向用户的产品应用
+
+当前 Web 是 Vue 3 + TypeScript + Vite + ECharts 的静态优先前端：
+
+- `src/data` 只读取版本化 Web JSON，并处理加载、缓存与展示适配；
+- `src/components` 保存可复用的产品和可视化组件；
+- `src/views` 按用户任务组织页面；
+- `src/charts` 只负责图表库装配；
+- `public/data` 是编译后的只读发布数据。
+
+当前没有在线写入需求，因此不创建空后端。未来出现账户、订阅、在线复核、服务端搜索或
+数据库查询等真实职责时，新建独立 `apps/api`，让它消费相同的 Canonical 与公开契约；
+前端不得直接依赖数据库表结构。
+
+## 3. 依赖方向
+
+```text
+scripts ───────→ pipeline CLI ───────→ workflows / domain ───────→ contracts
+   │                    │                         │
+   └────→ prompts       └────→ data              └────→ data
+
+pipeline ──────→ packages/contracts/schema
+pipeline ──────→ serving / analytical / web data
+pipeline ──────→ README / Owner-facing status summaries
+apps/web ──────→ versioned web data
+docs ──────────→ describes every boundary; never serves as runtime input
+```
+
+必须遵守：
+
+1. `docs` 不成为运行时输入，生成到文档的状态摘要不得再被程序反向解析；
+2. `prompts` 不反向承载运维说明；
+3. `scripts` 不实现业务算法；
+4. `pipeline` 不依赖 Web 组件或浏览器状态；
+5. Web 不读取运行目录、内部 CSV 或 Python 对象；
+6. 公共协议由 `packages/contracts/schema` 表达；
+7. 没有第二个真实实现前，不引入仓储接口、插件层或通用 `service` 层。
+
+## 4. 数据目标结构
 
 ```text
 data/
@@ -81,28 +171,27 @@ data/
 ├── insights/
 ├── publications/
 ├── serving/
+├── current/
+├── owner/
 └── runs/
 ```
 
-当前已使用 `analysis-artifacts/`、`quarantine/`、`analytical/`、`serving/`、`current/` 与
-`runs/`。`analytical/{data_version}` 以一个原子版本目录同时保存 Canonical、
-Enriched 与 Metrics Parquet、可查询 DuckDB catalog 和对账 manifest，避免三个顶层
-目录分别切换造成跨层版本不一致。该目录可由正式资产与 serving 重建，不进入 Git。
-
-## 4. 依赖原则
-
-1. CLI 和文件系统适配可以依赖契约与工作流，契约不得反向依赖 CLI；
-2. 工作流只依赖契约和标准库，不依赖 Web 或未来存储实现；
-3. Web 组件依赖展示类型，不直接依赖 Python 内部模型；
-4. 图表注册只负责 ECharts 模块装配，不包含业务指标；
-5. 浏览器只读取已校验 serving 数据；样本不足必须显示限制而不是生成演示结论；
-6. 未出现第二个真实实现前，不引入抽象仓储、插件或通用 service 层；
-7. 不兼容旧 CLI、中文 CSV、DeepSeek 缓存和批次符号链接；
-8. 旧结果不是正确性权威，差异以来源事实和新契约解释。
+`analytical/{data_version}` 用一个原子版本目录同时保存 Parquet、DuckDB catalog 和对账
+manifest，避免多个顶层目录分别切换造成跨层版本不一致。
 
 ## 5. 配置边界
 
-- 环境变量：凭据、端点、运行环境；
-- 版本化配置：来源、项目身份、taxonomy、质量规则、Prompt、日程和统计定义；
-- 运行参数：run ID、阶段、调试范围；
-- 业务定义不得散落在视图组件或 Scheduled task 临时文本中。
+- 环境变量：凭据、端点和宿主环境；
+- `config/`：来源、项目身份、Taxonomy、质量规则、日程和统计定义；
+- `prompts/`：Agent 的可执行语义规范；
+- 运行参数：Run ID、阶段、额度和调试范围；
+- 业务定义不得散落在视图组件、控制脚本或 Scheduled task 的临时文字中。
+
+## 6. 命名与扩展原则
+
+- 目录以稳定职责命名，不使用 `common`、`helpers` 或泛化 `services`；
+- 控制面入口以项目名命名，阶段由参数表达；
+- Python 函数和模块以领域动作与结果命名；
+- 前端组件按读者任务和可视化职责命名；
+- 只有真实职责出现时才新增目录；
+- 新模块必须能说明输入、输出、所有者和禁止承担的职责。

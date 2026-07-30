@@ -203,7 +203,7 @@ Analysis Job 1.1 默认要求 Evidence 1.1 和来源快照。1.0 只用于读取
 
 技术事实和技术推断不得合并到同一无类型数组。
 
-实现契约见 `apps/pipeline/src/cid_insights/contracts/analysis.py`。
+实现契约见 `pipeline/src/cid_insights/contracts/analysis.py`。
 
 ## 10. Evidence
 

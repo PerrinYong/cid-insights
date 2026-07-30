@@ -1,12 +1,13 @@
 # Scheduled task: CID Insights daily production cycle
 
 在当前 CID Insights 本地 Git 项目中执行一次无人值守日常生产循环。严格遵守
-`automation/runbooks/daily-cycle.md`、`config/prompts/project-research-v2.md` 和
-公共 JSON Schema。
+`prompts/project-insight.md` 和公共 JSON Schema。运行方法、故障处理和人工复核
+说明由 `docs/operations/daily-production-runbook.md` 记录，但文档不是本任务的
+可执行输入。
 
 ## 1. 安全预检
 
-1. 设置 `PYTHONPATH=apps/pipeline/src`，然后执行：
+1. 设置 `PYTHONPATH=pipeline/src`，然后执行：
 
    ```powershell
    python -m cid_insights inspect-production-readiness
@@ -87,7 +88,7 @@
    `research retry limit reached` 失败时，报告 `research-attempts.json` 后停止该任务；
    不得删除账本、改写次数或自行授权额外尝试。
 2. 只研究该任务指定项目，优先阅读上游原文、官网、官方 GitHub README 和官方文档。
-3. 按 `config/prompts/project-research-v2.md` 生成：
+3. 按 `prompts/project-insight.md` 生成：
    `project-analysis.json`、`project-brief.md`、`evidence.json`、
    `source-snapshots.json`、受清单约束的 `source-snapshots/` 文本和 `agent-run.json`。
 4. 只写入 Analysis Job 的 `output_directory`。
