@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-217d07dc689ed4d21b09",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1693",
+      "source_snapshot_id": "source-217d07dc689ed4d21b09-upstream",
+      "accessed_at": "2026-07-29T17:36:00Z",
+      "supports": [
+        "identity"
+      ],
+      "excerpt": "汇聚智能手表应用资源，打造一站式智能手表应用资源平台，提供应用下载、教程分享和技术支持",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-home",
+      "source_type": "official_homepage",
+      "source_url": "https://watchgeek.cn/",
+      "source_snapshot_id": "source-217d07dc689ed4d21b09-home",
+      "accessed_at": "2026-07-29T17:36:00Z",
+      "supports": [
+        "product_model",
+        "business_and_technology.pricing_model",
+        "differentiation",
+        "claims.claim-resources",
+        "claims.claim-support",
+        "claims.claim-points",
+        "claims.claim-review",
+        "claims.claim-insight"
+      ],
+      "excerpt": "The official homepage describes a one-stop smart-watch application resource platform.",
+      "strength": "explicit"
+    }
+  ]
+}

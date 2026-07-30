@@ -103,8 +103,9 @@ data/analysis-artifacts/{project_id}/{analysis_version}/
 └── agent-run.json
 ```
 
-当前代码契约在 `apps/pipeline/src/cid_insights/contracts/analysis.py`，生成的公开 Schema 在 `packages/contracts/schema/`。
-Analysis Job 1.1 要求 Evidence 1.1：每条 Evidence 绑定带 URL、捕获时间、内容路径、
+当前代码契约在 `pipeline/src/cid_insights/contracts/analysis.py`，生成的公开 Schema 在
+`packages/contracts/schema/`。
+Analysis Job 1.2 要求 Evidence 1.1：每条 Evidence 绑定带 URL、捕获时间、内容路径、
 SHA-256、字节数和截断标记的有界来源快照。程序校验摘录可复现、快照文件边界和
 Agent Run 时间范围；历史 1.0 资产只通过显式兼容路径读取。
 
@@ -306,7 +307,7 @@ Methodology
 ## 13. 日常运行
 
 完整节奏、Scheduled task 边界与恢复策略见
-[每日内容生产运行手册](../../automation/runbooks/daily-cycle.md)。
+[每日内容生产运行手册](../operations/daily-production-runbook.md)。
 
 框架确认：
 

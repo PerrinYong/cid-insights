@@ -13,7 +13,7 @@
 uv sync --extra dev --locked
 uv run python -m cid_insights export-schemas
 uv run python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
-uv run ruff check apps/pipeline/src apps/pipeline/tests
+uv run ruff check pipeline/src pipeline/tests
 uv run pytest
 
 cd apps/web

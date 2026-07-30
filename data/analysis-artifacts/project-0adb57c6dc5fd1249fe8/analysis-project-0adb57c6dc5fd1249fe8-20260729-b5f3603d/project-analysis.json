@@ -1,0 +1,181 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0adb57c6dc5fd1249fe8-20260729-b5f3603d",
+  "project_id": "project-0adb57c6dc5fd1249fe8",
+  "analyzed_at": "2026-07-29T17:16:15Z",
+  "identity": {
+    "project_name": "8码快传",
+    "developer_name": "8码团队",
+    "primary_url": "https://t.8ma.co/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向临时跨设备或远程传送大文件的用户，通过浏览器点对点连接、链接、二维码和提取码直接完成传输。",
+    "short_summary": "8码快传是无需安装和登录的浏览器文件传输工具。发送方选择文件或文件夹后，可通过同一 WiFi 的附近分享、链接、二维码或 8 位提取码连接接收方；文件从发送设备直接传向接收设备，不保存为可长期下载的副本，双方需在传输期间保持页面打开。",
+    "why_it_matters": "它把大文件分享从“先上传、再通知、再下载”收敛为一次实时会话，并用多种低摩擦配对方式覆盖同网和远程场景，展示了浏览器工具如何以约束换取更少注册与存储成本。",
+    "key_takeaways": [
+      "把附近发现、链接、二维码和短码并列，可以适配面对面与远程传输",
+      "明确不做长期存储能形成隐私与成本差异，但必须清楚提示双方在线约束",
+      "文件夹结构、实时进度和超大文件上限比泛化的“极速”文案更能说明价值"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要临时跨设备传文件的普通用户",
+      "传送大型设计稿、视频或压缩包的创作者与小团队"
+    ],
+    "usage_contexts": [
+      "同一 WiFi 下在电脑和手机之间互传",
+      "通过链接、二维码或提取码远程交付文件",
+      "传输不便先上传到网盘的大文件或文件夹"
+    ],
+    "jobs_to_be_done": [
+      "不安装应用或注册账号即可连接两台设备",
+      "实时传输大文件并保留文件夹结构",
+      "在传输后不留下长期公开下载副本"
+    ],
+    "pain_points": [
+      "云盘通常需要账号、上传等待和存储空间",
+      "移动设备与电脑之间临时互传步骤繁琐",
+      "大型文件夹需要额外压缩或会丢失目录结构"
+    ],
+    "existing_alternatives": [
+      "云盘和对象存储分享",
+      "即时通讯附件",
+      "局域网传输应用",
+      "移动存储设备"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "现代桌面与移动浏览器",
+      "桌面 Chrome",
+      "桌面 Edge"
+    ],
+    "core_capabilities": [
+      "点对点实时文件传输",
+      "同 WiFi 附近分享",
+      "链接、二维码和 8 位提取码配对",
+      "文件夹与目录结构传输",
+      "实时速度和剩余时间",
+      "会话结束后分享失效"
+    ],
+    "workflow": [
+      "发送方在浏览器选择文件或文件夹",
+      "选择附近分享、链接、二维码或提取码",
+      "接收方在浏览器确认下载",
+      "双方保持页面打开并查看实时进度",
+      "传输完成后会话和分享失效"
+    ],
+    "ai_role": "none",
+    "delivery_mode": [
+      "local_first"
+    ],
+    "privacy_characteristics": [
+      "官网说明文件从发送设备直接传向接收设备",
+      "文件不会保存成可长期下载的副本",
+      "本次未核验连接信令、加密协议和中继条件"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "无需安装、注册或先上传到网盘",
+      "同时支持同网附近发现和远程配对",
+      "面向大文件与完整文件夹而非只传单个小附件"
+    ],
+    "tradeoffs": [
+      "不做长期存储减少等待和留存，但双方必须同时在线并保持页面打开",
+      "浏览器即用降低安装门槛，文件夹和超大文件能力仍受浏览器兼容性限制",
+      "点对点模式减少平台存储，实际速度仍依赖双方网络和连接路径"
+    ],
+    "limitations": [
+      "发送方或接收方关闭页面会中断实时传输",
+      "桌面浏览器的文件夹与超大文件能力不代表所有移动浏览器均等支持",
+      "本次未核验端到端加密、NAT 中继和失败续传机制",
+      "没有公开仓库可用于复核实现"
+    ],
+    "comparable_projects": [
+      "云盘临时分享",
+      "局域网文件互传工具",
+      "基于浏览器的点对点传输服务"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "productivity",
+    "secondary_domains": [],
+    "primary_jtbd": "collaborate",
+    "capability_tags": [
+      "synchronization",
+      "collaboration",
+      "privacy_protection"
+    ],
+    "user_tags": [
+      "general_users",
+      "content_creators",
+      "small_teams"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-pairing",
+      "kind": "source_fact",
+      "statement": "官网支持同 WiFi 附近分享，以及链接、二维码和 8 位提取码三种远程配对方式。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-direct",
+      "kind": "source_fact",
+      "statement": "官网说明文件从发送设备直接传向接收设备，不保存成可长期下载的副本。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-limits",
+      "kind": "source_fact",
+      "statement": "桌面 Chrome 和 Edge 单文件最高支持 200 GB，并支持最多 20,000 个文件的文件夹及目录结构。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-session",
+      "kind": "editorial_interpretation",
+      "statement": "以实时会话替代长期存储降低了注册和上传成本，但把双方在线与页面持续打开变成了明确约束。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 0.98
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.95,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "连接信令与中继条件",
+      "端到端加密实现",
+      "失败续传机制",
+      "技术栈和开源状态"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

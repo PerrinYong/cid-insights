@@ -1,0 +1,1607 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import shutil
+import statistics
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+from cid_insights.analysis_catalog import load_latest_eligible_analysis_bundles
+from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
+from cid_insights.analytics import build_analytics_payload
+from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
+from cid_insights.contracts.identity import IdentityReviewReport
+from cid_insights.contracts.link_health import LinkHealthSnapshot, ProjectLinkHealth
+from cid_insights.contracts.metrics import SimilarProject
+from cid_insights.contracts.research import ResearchAttemptOutcome
+from cid_insights.contracts.review import QualityPolicy
+from cid_insights.contracts.serving import (
+    AnalysisHealthMetric,
+    AnalysisHealthPayload,
+    AnalysisReviewAudit,
+    AnalysisRunRecord,
+    CanonicalDataset,
+    CanonicalProject,
+    CountMetric,
+    CurrentServingVersion,
+    DataHealthPayload,
+    Distribution,
+    DistributionItem,
+    LinkHealthEventSummary,
+    MonthlyCollectionPoint,
+    OverviewPayload,
+    PrimaryLinkHealth,
+    ProjectDetailPayload,
+    ProjectIndexPayload,
+    ProjectLinkHealthSummary,
+    ProjectListItem,
+    ProjectObservationReport,
+    ReportsPayload,
+    ReviewStatus,
+    ServingFile,
+    ServingManifest,
+    ServingMeta,
+    ServingVersionSnapshot,
+    UnstructuredSourceEntry,
+    UsageStatus,
+    VersionHistoryPayload,
+)
+from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
+from cid_insights.identity_review import (
+    identity_review_fingerprint,
+    identity_review_matches_source,
+)
+from cid_insights.link_health import link_health_snapshot_matches_source
+from cid_insights.source_records import representative_source_record
+
+# Bump whenever deterministic serving payload semantics or presentation metadata change.
+SERVING_GENERATOR_VERSION = "3.9"
+FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
+UNSTRUCTURED_SOURCE_ISSUE_CODES = frozenset(
+    {
+        "invalid_project_entry",
+        "missing_project_url",
+        "project_missing_context",
+    }
+)
+MAX_PUBLIC_UNSTRUCTURED_SOURCE_ENTRIES = 50
+MAX_PUBLIC_SOURCE_ISSUE_MESSAGE_LENGTH = 1000
+MAX_PUBLIC_SOURCE_MARKDOWN_LENGTH = 4000
+
+
+def _json_bytes(value: dict) -> bytes:
+    return (
+        json.dumps(
+            value,
+            ensure_ascii=False,
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n"
+    ).encode()
+
+
+def _write_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(_json_bytes(value))
+
+
+def _data_version(
+    *,
+    parsed_snapshot: ParsedSourceSnapshot,
+    taxonomy_version: str,
+    quality_policy: QualityPolicy,
+    analyses: dict[str, AnalysisBundle],
+    link_health_snapshot: LinkHealthSnapshot | None,
+    identity_review: IdentityReviewReport | None,
+) -> str:
+    source_records_fingerprint = hashlib.sha256(
+        json.dumps(
+            [
+                record.model_dump(mode="json")
+                for record in sorted(
+                    parsed_snapshot.records,
+                    key=lambda record: record.source_record_id,
+                )
+            ],
+            ensure_ascii=False,
+            sort_keys=True,
+        ).encode()
+    ).hexdigest()
+    analysis_fingerprints = [
+        hashlib.sha256(
+            json.dumps(
+                {
+                    "analysis": bundle.analysis.model_dump(mode="json"),
+                    "evidence": bundle.evidence.model_dump(mode="json"),
+                    "agent_run": bundle.run.model_dump(mode="json"),
+                    "source_snapshots": (
+                        bundle.source_snapshots.model_dump(mode="json")
+                        if bundle.source_snapshots is not None
+                        else None
+                    ),
+                    "research_attempts": (
+                        bundle.research_attempts.model_dump(mode="json")
+                        if bundle.research_attempts is not None
+                        else None
+                    ),
+                    "review_resolution": (
+                        bundle.review_resolution.model_dump(mode="json")
+                        if bundle.review_resolution is not None
+                        else None
+                    ),
+                },
+                ensure_ascii=False,
+                sort_keys=True,
+            ).encode()
+        ).hexdigest()
+        for bundle in analyses.values()
+    ]
+    identity = "\n".join(
+        [
+            SERVING_GENERATOR_VERSION,
+            parsed_snapshot.source_revision,
+            source_records_fingerprint,
+            taxonomy_version,
+            json.dumps(
+                quality_policy.model_dump(mode="json"),
+                sort_keys=True,
+            ),
+            link_health_snapshot.snapshot_id if link_health_snapshot else "no-link-health",
+            identity_review_fingerprint(identity_review),
+            *sorted(analysis_fingerprints),
+        ]
+    )
+    return f"data-{hashlib.sha256(identity.encode()).hexdigest()[:20]}"
+
+
+def build_canonical_dataset(
+    *,
+    parsed_snapshot: ParsedSourceSnapshot,
+    analysis_root: Path,
+    taxonomy_version: str,
+    quality_policy: QualityPolicy,
+    link_health_snapshot: LinkHealthSnapshot | None = None,
+    identity_review: IdentityReviewReport | None = None,
+) -> CanonicalDataset:
+    analyses = load_latest_eligible_analysis_bundles(analysis_root, quality_policy)
+    link_health_by_project = (
+        {record.project_id: record for record in link_health_snapshot.records}
+        if link_health_snapshot is not None
+        else {}
+    )
+    grouped_records: dict[str, list[SourceRecord]] = {}
+    for record in parsed_snapshot.records:
+        grouped_records.setdefault(record.project_id, []).append(record)
+
+    projects: list[CanonicalProject] = []
+    for project_id, project_records in sorted(grouped_records.items()):
+        representative = representative_source_record(project_records)
+        collected_dates = [record.collected_on for record in project_records if record.collected_on]
+        analysis_bundle = analyses.get(project_id)
+        analysis_status = "not_analyzed"
+        if analysis_bundle is not None:
+            current_fingerprint = analysis_input_fingerprint(source_record_input(representative))
+            analysis_status = (
+                "approved"
+                if analysis_bundle.run.source_fingerprint == current_fingerprint
+                else "stale"
+            )
+        projects.append(
+            CanonicalProject(
+                project_id=project_id,
+                project_name=representative.project_name,
+                developer_id=representative.developer_id,
+                developer_name=representative.developer_name,
+                primary_url=representative.project_url,
+                canonical_url=representative.canonical_project_url,
+                status=representative.project_status,
+                primary_link_health=_primary_link_health(link_health_by_project.get(project_id)),
+                first_collected_on=min(collected_dates) if collected_dates else None,
+                last_collected_on=max(collected_dates) if collected_dates else None,
+                source_boards=sorted({record.source_board for record in project_records}),
+                source_records=sorted(
+                    project_records,
+                    key=lambda record: (
+                        record.source_path,
+                        record.line_start,
+                    ),
+                ),
+                analysis_status=analysis_status,
+                latest_analysis=(analysis_bundle.analysis if analysis_bundle is not None else None),
+                evidence=(analysis_bundle.evidence if analysis_bundle is not None else None),
+                analysis_run=(analysis_bundle.run if analysis_bundle is not None else None),
+                review_audit=(
+                    AnalysisReviewAudit(
+                        resolution=analysis_bundle.review_resolution.resolution,
+                        initial_disposition=(
+                            analysis_bundle.review_resolution.initial_disposition.value
+                        ),
+                        resolved_at=analysis_bundle.review_resolution.resolved_at,
+                        content_changed=analysis_bundle.review_resolution.content_changed,
+                    )
+                    if analysis_bundle is not None and analysis_bundle.review_resolution is not None
+                    else None
+                ),
+            )
+        )
+
+    return CanonicalDataset(
+        data_version=_data_version(
+            parsed_snapshot=parsed_snapshot,
+            taxonomy_version=taxonomy_version,
+            quality_policy=quality_policy,
+            analyses=analyses,
+            link_health_snapshot=link_health_snapshot,
+            identity_review=identity_review,
+        ),
+        source_snapshot_id=parsed_snapshot.source_snapshot_id,
+        source_revision=parsed_snapshot.source_revision,
+        taxonomy_version=taxonomy_version,
+        quality_policy_version=quality_policy.version,
+        link_health_snapshot_id=(
+            link_health_snapshot.snapshot_id if link_health_snapshot else None
+        ),
+        source_snapshot_generated_at=parsed_snapshot.parsed_at,
+        generated_at=datetime.now(timezone.utc),
+        projects=projects,
+    )
+
+
+def _project_list_item(project: CanonicalProject) -> ProjectListItem:
+    analysis = project.latest_analysis
+    representative_description = project.source_records[0].project_description
+    return ProjectListItem(
+        project_id=project.project_id,
+        project_name=project.project_name,
+        developer_name=project.developer_name,
+        primary_url=project.primary_url,
+        status=project.status,
+        collected_on=project.last_collected_on,
+        source_boards=project.source_boards,
+        one_sentence=(
+            analysis.editorial.one_sentence if analysis is not None else representative_description
+        ),
+        why_it_matters=analysis.editorial.why_it_matters if analysis is not None else None,
+        analysis_status=project.analysis_status,
+        primary_domain=analysis.taxonomy.primary_domain if analysis is not None else None,
+        primary_jtbd=analysis.taxonomy.primary_jtbd if analysis is not None else None,
+        user_tags=analysis.taxonomy.user_tags if analysis is not None else [],
+        usage_contexts=(analysis.problem_model.usage_contexts if analysis is not None else []),
+        product_forms=(analysis.product_model.product_forms if analysis is not None else []),
+        ai_role=analysis.product_model.ai_role.value if analysis is not None else None,
+        delivery_modes=analysis.product_model.delivery_mode if analysis is not None else [],
+        technology_tags=analysis.taxonomy.technology_tags if analysis is not None else [],
+        evidence_coverage=(analysis.quality.evidence_coverage if analysis is not None else None),
+        capability_tags=analysis.taxonomy.capability_tags if analysis is not None else [],
+        key_takeaways=analysis.editorial.key_takeaways if analysis is not None else [],
+        evidence_count=len(project.evidence.evidence) if project.evidence is not None else 0,
+        inference_count=(
+            sum(
+                claim.kind.value in {"reasoned_inference", "editorial_interpretation"}
+                for claim in analysis.claims
+            )
+            if analysis is not None
+            else 0
+        ),
+        analysis_agent=project.analysis_run.agent if project.analysis_run is not None else None,
+        analysis_model=project.analysis_run.model if project.analysis_run is not None else None,
+        analysis_prompt_version=(
+            project.analysis_run.prompt_version if project.analysis_run is not None else None
+        ),
+    )
+
+
+def _primary_link_health(record: ProjectLinkHealth | None) -> PrimaryLinkHealth:
+    if record is None:
+        return PrimaryLinkHealth()
+    if record.status == "healthy":
+        status = "reachable"
+    elif record.status == "restricted":
+        status = "restricted"
+    elif record.status == "unsafe":
+        status = "unsafe"
+    elif record.confirmed_unreachable:
+        status = "confirmed_unreachable"
+    else:
+        status = "pending_recheck"
+    return PrimaryLinkHealth(
+        status=status,
+        checked_at=record.checked_at,
+        status_code=record.status_code,
+    )
+
+
+def _distribution(
+    *,
+    dimension: str,
+    values: list[str],
+) -> Distribution:
+    counts = Counter(values)
+    sample_size = sum(counts.values())
+    return Distribution(
+        dimension=dimension,
+        sample_size=sample_size,
+        items=[
+            DistributionItem(
+                value=value,
+                label=value,
+                count=count,
+                share=count / sample_size if sample_size else 0,
+            )
+            for value, count in sorted(
+                counts.items(),
+                key=lambda item: (-item[1], item[0]),
+            )
+        ],
+    )
+
+
+def _monthly_collection(projects: list[CanonicalProject]) -> list[MonthlyCollectionPoint]:
+    monthly_counts = Counter(
+        project.first_collected_on.strftime("%Y-%m")
+        for project in projects
+        if project.first_collected_on
+    )
+    return [
+        MonthlyCollectionPoint(month=month, count=count)
+        for month, count in sorted(monthly_counts.items())
+    ]
+
+
+def _serving_meta(dataset: CanonicalDataset) -> ServingMeta:
+    analyzed_count = sum(project.analysis_status == "approved" for project in dataset.projects)
+    return ServingMeta(
+        generated_at=dataset.generated_at,
+        source_snapshot_generated_at=dataset.source_snapshot_generated_at,
+        source_snapshot_id=dataset.source_snapshot_id,
+        source_revision=dataset.source_revision,
+        data_version=dataset.data_version,
+        taxonomy_version=dataset.taxonomy_version,
+        quality_policy_version=dataset.quality_policy_version,
+        sample_size=len(dataset.projects),
+        analyzed_sample_size=analyzed_count,
+        limitations=[
+            "收录日期表示项目进入上游列表的日期，不是项目发布日期。",
+            (
+                f"当前只有 {analyzed_count} 个项目具有通过自动质量审查的 Agent 分析；"
+                "领域、用户与 AI 角色分布仅以这些项目为分母。"
+            ),
+            "公开资料不能证明项目收入、用户规模、商业成功或完整技术实现。",
+        ],
+    )
+
+
+def _overview(dataset: CanonicalDataset) -> OverviewPayload:
+    projects = dataset.projects
+    meta = _serving_meta(dataset)
+    project_items = [_project_list_item(project) for project in projects]
+    dates = [
+        project.first_collected_on for project in projects if project.first_collected_on is not None
+    ]
+    latest_date = max(dates) if dates else date.today()
+    recent_cutoff = latest_date - timedelta(days=29)
+    recent_count = sum(
+        project.first_collected_on is not None and project.first_collected_on >= recent_cutoff
+        for project in projects
+    )
+    active_count = sum(project.status.value == "active" for project in projects)
+    analyzed_count = meta.analyzed_sample_size
+    analyzed_projects = [
+        project
+        for project in projects
+        if project.analysis_status == "approved" and project.latest_analysis is not None
+    ]
+    analyzed_claims = [
+        claim for project in analyzed_projects for claim in project.latest_analysis.claims
+    ]
+    supported_claim_count = sum(bool(claim.evidence_ids) for claim in analyzed_claims)
+    evidence_coverage = supported_claim_count / len(analyzed_claims) if analyzed_claims else 0
+
+    return OverviewPayload(
+        meta=meta,
+        metrics=[
+            CountMetric(
+                metric_id="projects_total",
+                label="项目总数",
+                value=len(projects),
+                numerator=len(projects),
+                unit="count",
+            ),
+            CountMetric(
+                metric_id="developers_total",
+                label="开发者总数",
+                value=len({project.developer_id for project in projects}),
+                numerator=len({project.developer_id for project in projects}),
+                unit="count",
+            ),
+            CountMetric(
+                metric_id="recent_30_days",
+                label="最近 30 天收录",
+                value=recent_count,
+                numerator=recent_count,
+                unit="count",
+            ),
+            CountMetric(
+                metric_id="active_projects",
+                label="活跃项目",
+                value=active_count,
+                numerator=active_count,
+                denominator=len(projects),
+                unit="count",
+            ),
+            CountMetric(
+                metric_id="analysis_coverage",
+                label="分析覆盖率",
+                value=analyzed_count / len(projects) if projects else 0,
+                numerator=analyzed_count,
+                denominator=len(projects),
+                unit="ratio",
+            ),
+            CountMetric(
+                metric_id="evidence_coverage",
+                label="声明证据覆盖率",
+                value=evidence_coverage,
+                numerator=supported_claim_count,
+                denominator=len(analyzed_claims),
+                unit="ratio",
+            ),
+        ],
+        latest_projects=sorted(
+            project_items,
+            key=lambda project: (
+                project.collected_on or date.min,
+                project.project_id,
+            ),
+            reverse=True,
+        )[:12],
+        highlighted_analyses=sorted(
+            [_project_list_item(project) for project in analyzed_projects],
+            key=lambda project: (
+                project.collected_on or date.min,
+                project.project_id,
+            ),
+            reverse=True,
+        )[:6],
+        distributions=[
+            _distribution(
+                dimension="source_board",
+                values=[
+                    source_board for project in projects for source_board in project.source_boards
+                ],
+            ),
+            _distribution(
+                dimension="status",
+                values=[project.status.value for project in projects],
+            ),
+            _distribution(
+                dimension="primary_domain",
+                values=[
+                    project.latest_analysis.taxonomy.primary_domain for project in analyzed_projects
+                ],
+            ),
+            _distribution(
+                dimension="ai_role",
+                values=[
+                    project.latest_analysis.product_model.ai_role.value
+                    for project in analyzed_projects
+                ],
+            ),
+        ],
+        monthly_collection=_monthly_collection(projects),
+    )
+
+
+def _reports(
+    dataset: CanonicalDataset,
+    quality_policy: QualityPolicy,
+) -> ReportsPayload:
+    meta = _serving_meta(dataset)
+    guardrails = quality_policy.publication_guardrails
+    analyzed_projects = sorted(
+        (
+            project
+            for project in dataset.projects
+            if project.analysis_status == "approved" and project.latest_analysis is not None
+        ),
+        key=lambda project: (
+            project.last_collected_on or date.min,
+            project.project_id,
+        ),
+        reverse=True,
+    )
+    if len(analyzed_projects) < guardrails.minimum_projects_per_digest:
+        return ReportsPayload(
+            meta=meta,
+            minimum_projects_per_report=guardrails.minimum_projects_per_digest,
+            reports=[],
+        )
+
+    selected_projects = analyzed_projects[: guardrails.maximum_projects_per_digest]
+    selected_claims = [
+        claim for project in selected_projects for claim in project.latest_analysis.claims
+    ]
+    supported_claim_count = sum(bool(claim.evidence_ids) for claim in selected_claims)
+    selected_dates = [
+        project.last_collected_on
+        for project in selected_projects
+        if project.last_collected_on is not None
+    ]
+    domain_distribution = _distribution(
+        dimension="primary_domain",
+        values=[project.latest_analysis.taxonomy.primary_domain for project in selected_projects],
+    )
+    ai_role_distribution = _distribution(
+        dimension="ai_role",
+        values=[
+            project.latest_analysis.product_model.ai_role.value for project in selected_projects
+        ],
+    )
+    ai_project_count = sum(
+        item.count for item in ai_role_distribution.items if item.value in {"core", "agentic"}
+    )
+    report = ProjectObservationReport(
+        report_id=f"recent-analysis-digest-{dataset.data_version}",
+        title="近期完成审核的项目观察",
+        summary=(
+            f"当前发布版本中，最近完成证据审核的 {len(selected_projects)} 个项目"
+            f"覆盖 {len(domain_distribution.items)} 个主领域，其中 {ai_project_count} 个项目"
+            "以 AI 为核心能力或采用 Agentic 工作流。以下内容只描述已审核样本，"
+            "不代表完整生态分布。"
+        ),
+        selection_note=(
+            f"按收录日期与项目 ID 倒序选择最近 {len(selected_projects)} 个"
+            "通过质量审查的分析；收录日期不是项目发布日期。"
+        ),
+        period_start=min(selected_dates) if selected_dates else None,
+        period_end=max(selected_dates) if selected_dates else None,
+        project_count=len(selected_projects),
+        claim_count=len(selected_claims),
+        supported_claim_count=supported_claim_count,
+        evidence_coverage=(supported_claim_count / len(selected_claims) if selected_claims else 0),
+        domain_distribution=domain_distribution,
+        ai_role_distribution=ai_role_distribution,
+        projects=[_project_list_item(project) for project in selected_projects],
+        limitations=[
+            ("本报告只包含已完成 Agent 分析且通过质量审查的项目，未分析项目不进入构成计算。"),
+            "收录日期表示项目进入上游列表的日期，不是项目发布日期。",
+            "样本构成不用于推断市场规模、增长速度、商业成功或完整生态趋势。",
+        ],
+    )
+    return ReportsPayload(
+        meta=meta,
+        minimum_projects_per_report=guardrails.minimum_projects_per_digest,
+        reports=[report],
+    )
+
+
+def _usage_status(agent_run: AgentRun) -> UsageStatus:
+    token_measurement = agent_run.usage.token_measurement
+    cost_measurement = agent_run.usage.cost_measurement
+    if token_measurement == "unavailable" and cost_measurement == "unavailable":
+        return "unavailable"
+    if "estimated" in {token_measurement, cost_measurement}:
+        return "estimated"
+    if "unavailable" in {token_measurement, cost_measurement}:
+        return "partial"
+    return "reported"
+
+
+def _review_status(review_audit: AnalysisReviewAudit | None) -> ReviewStatus:
+    if review_audit is None:
+        return "not_reviewed"
+    if review_audit.resolution == "metadata_correction":
+        return "metadata_corrected"
+    if review_audit.content_changed is True:
+        return "reviewed_corrected"
+    if review_audit.content_changed is False:
+        return "reviewed_unchanged"
+    return "reviewed_unknown"
+
+
+def _analysis_health(
+    dataset: CanonicalDataset,
+    *,
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+) -> AnalysisHealthPayload:
+    meta = _serving_meta(dataset)
+    analysis_bundles = load_latest_eligible_analysis_bundles(
+        analysis_root,
+        quality_policy,
+    )
+    analyzed_projects = [
+        project
+        for project in dataset.projects
+        if (
+            project.analysis_status == "approved"
+            and project.latest_analysis is not None
+            and project.evidence is not None
+            and project.analysis_run is not None
+        )
+    ]
+    run_records: list[AnalysisRunRecord] = []
+    for project in analyzed_projects:
+        attempt_ledger = analysis_bundles[project.project_id].research_attempts
+        attempts = attempt_ledger.attempts if attempt_ledger is not None else []
+        run_records.append(
+            AnalysisRunRecord(
+                project_id=project.project_id,
+                project_name=project.project_name,
+                completed_at=project.analysis_run.completed_at,
+                duration_seconds=max(
+                    0,
+                    int(
+                        (
+                            project.analysis_run.completed_at - project.analysis_run.started_at
+                        ).total_seconds()
+                    ),
+                ),
+                source_count=len({str(source) for source in project.analysis_run.sources_visited}),
+                claim_count=len(project.latest_analysis.claims),
+                evidence_count=len(project.evidence.evidence),
+                snapshot_evidence_count=sum(
+                    evidence.source_snapshot_id is not None
+                    for evidence in project.evidence.evidence
+                ),
+                evidence_coverage=project.latest_analysis.quality.evidence_coverage,
+                model=project.analysis_run.model,
+                reasoning_effort=project.analysis_run.reasoning_effort,
+                prompt_version=project.analysis_run.prompt_version,
+                attempt_history_available=attempt_ledger is not None,
+                attempt_count=len(attempts),
+                failed_attempt_count=sum(
+                    attempt.outcome is ResearchAttemptOutcome.FAILED for attempt in attempts
+                ),
+                interrupted_attempt_count=sum(
+                    attempt.outcome is ResearchAttemptOutcome.INTERRUPTED for attempt in attempts
+                ),
+                retry_authorization_count=(
+                    len(attempt_ledger.retry_authorizations) if attempt_ledger is not None else 0
+                ),
+                total_tokens=project.analysis_run.usage.total_tokens,
+                cost_usd=project.analysis_run.usage.cost_usd,
+                usage_status=_usage_status(project.analysis_run),
+                review_status=_review_status(project.review_audit),
+            )
+        )
+    claims = [claim for project in analyzed_projects for claim in project.latest_analysis.claims]
+    supported_claim_count = sum(bool(claim.evidence_ids) for claim in claims)
+    durations = [record.duration_seconds for record in run_records]
+    source_counts = [record.source_count for record in run_records]
+    evidence_counts = [record.evidence_count for record in run_records]
+    snapshot_evidence_count = sum(record.snapshot_evidence_count or 0 for record in run_records)
+    evidence_count = sum(evidence_counts)
+    usage_covered_count = sum(record.usage_status != "unavailable" for record in run_records)
+    attempt_history_records = [record for record in run_records if record.attempt_history_available]
+    attempt_count = sum(record.attempt_count for record in attempt_history_records)
+    unsuccessful_attempt_count = sum(
+        record.failed_attempt_count + record.interrupted_attempt_count
+        for record in attempt_history_records
+    )
+    retried_analysis_count = sum(record.attempt_count > 1 for record in attempt_history_records)
+    retry_authorization_count = sum(
+        record.retry_authorization_count for record in attempt_history_records
+    )
+    reviewed_count = sum(
+        record.review_status in {"reviewed_corrected", "reviewed_unchanged", "reviewed_unknown"}
+        for record in run_records
+    )
+    comparable_review_count = sum(
+        record.review_status in {"reviewed_corrected", "reviewed_unchanged"}
+        for record in run_records
+    )
+    corrected_review_count = sum(
+        record.review_status == "reviewed_corrected" for record in run_records
+    )
+    return AnalysisHealthPayload(
+        meta=meta,
+        metrics=[
+            AnalysisHealthMetric(
+                metric_id="published_analyses",
+                label="正式分析",
+                value=len(run_records),
+                unit="count",
+                numerator=len(run_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="claim_evidence_coverage",
+                label="声明证据覆盖率",
+                value=supported_claim_count / len(claims) if claims else 0,
+                unit="ratio",
+                numerator=supported_claim_count,
+                denominator=len(claims),
+            ),
+            AnalysisHealthMetric(
+                metric_id="median_analysis_duration",
+                label="记录中位耗时",
+                value=statistics.median(durations) if durations else 0,
+                unit="seconds",
+                numerator=int(statistics.median(durations)) if durations else 0,
+            ),
+            AnalysisHealthMetric(
+                metric_id="median_sources_per_analysis",
+                label="每项中位来源数",
+                value=statistics.median(source_counts) if source_counts else 0,
+                unit="count",
+                numerator=int(statistics.median(source_counts)) if source_counts else 0,
+            ),
+            AnalysisHealthMetric(
+                metric_id="evidence_items",
+                label="证据记录",
+                value=evidence_count,
+                unit="count",
+                numerator=evidence_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="evidence_snapshot_coverage",
+                label="证据来源快照覆盖率",
+                value=(snapshot_evidence_count / evidence_count if evidence_count else 0),
+                unit="ratio",
+                numerator=snapshot_evidence_count,
+                denominator=evidence_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="usage_telemetry_coverage",
+                label="用量遥测覆盖率",
+                value=usage_covered_count / len(run_records) if run_records else 0,
+                unit="ratio",
+                numerator=usage_covered_count,
+                denominator=len(run_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="attempt_history_coverage",
+                label="研究尝试历史覆盖率",
+                value=(len(attempt_history_records) / len(run_records) if run_records else 0),
+                unit="ratio",
+                numerator=len(attempt_history_records),
+                denominator=len(run_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="unsuccessful_attempt_rate",
+                label="未成功研究尝试率",
+                value=(unsuccessful_attempt_count / attempt_count if attempt_count else 0),
+                unit="ratio",
+                numerator=unsuccessful_attempt_count,
+                denominator=attempt_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="retried_analysis_rate",
+                label="发生重试的分析占比",
+                value=(
+                    retried_analysis_count / len(attempt_history_records)
+                    if attempt_history_records
+                    else 0
+                ),
+                unit="ratio",
+                numerator=retried_analysis_count,
+                denominator=len(attempt_history_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="retry_authorizations",
+                label="Owner 追加尝试授权",
+                value=retry_authorization_count,
+                unit="count",
+                numerator=retry_authorization_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="human_review_rate",
+                label="人工复核率",
+                value=reviewed_count / len(run_records) if run_records else 0,
+                unit="ratio",
+                numerator=reviewed_count,
+                denominator=len(run_records),
+            ),
+            AnalysisHealthMetric(
+                metric_id="review_correction_rate",
+                label="复核修正率",
+                value=(
+                    corrected_review_count / comparable_review_count
+                    if comparable_review_count
+                    else 0
+                ),
+                unit="ratio",
+                numerator=corrected_review_count,
+                denominator=comparable_review_count,
+            ),
+        ],
+        distributions=[
+            _distribution(
+                dimension="agent_model",
+                values=[record.model for record in run_records],
+            ),
+            _distribution(
+                dimension="reasoning_effort",
+                values=[record.reasoning_effort or "unrecorded" for record in run_records],
+            ),
+            _distribution(
+                dimension="prompt_version",
+                values=[record.prompt_version for record in run_records],
+            ),
+        ],
+        recent_runs=sorted(
+            run_records,
+            key=lambda record: (record.completed_at, record.project_id),
+            reverse=True,
+        )[:12],
+        limitations=[
+            "仅统计当前发布版本中通过质量审查且输入仍然新鲜的分析资产。",
+            "记录耗时来自 Agent Run 起止时间，包含研究与编辑过程，不等同于模型推理时长或计费时长。",
+            (
+                "用量遥测只采用宿主报告或带依据的人工估算；不可用时明确留空，"
+                "不根据墙钟耗时反推 token 或费用。"
+            ),
+            (
+                "研究尝试账本从 2026-07-29 起随新正式分析持久化；此前资产的失败、"
+                "超时和重试历史保持未知，不回填为零。"
+            ),
+            (
+                "证据来源快照覆盖率表示 Evidence 记录是否绑定了经过哈希校验的本地内容快照；"
+                "只有来源 URL 而没有快照的旧资产仍可追溯，但来源变化后无法复核当时内容。"
+            ),
+            (
+                "人工复核率只统计随正式分析资产持久化的 Review Resolution；"
+                "契约上线前完成但未保留审计资产的历史复核不回填猜测值。"
+            ),
+            (
+                "复核修正率的分母只包含具有可比较前后 Bundle 指纹的人工复核；"
+                "旧运行或不完整输出会保留为已复核但无法判断是否修改。"
+            ),
+        ],
+    )
+
+
+def _data_health(
+    *,
+    dataset: CanonicalDataset,
+    parsed_snapshot: ParsedSourceSnapshot,
+    link_health_snapshot: LinkHealthSnapshot | None,
+    identity_review: IdentityReviewReport | None,
+) -> DataHealthPayload:
+    meta = _serving_meta(dataset)
+    detected_count = parsed_snapshot.detected_project_entry_count
+    parsed_count = len(parsed_snapshot.records)
+    parse_coverage = parsed_count / detected_count if detected_count else 1
+    unstructured_source_issues = sorted(
+        (
+            issue
+            for issue in parsed_snapshot.issues
+            if issue.code in UNSTRUCTURED_SOURCE_ISSUE_CODES
+        ),
+        key=lambda issue: (
+            issue.source_path,
+            issue.line_number,
+            issue.issue_id,
+        ),
+    )
+    if len(unstructured_source_issues) != parsed_snapshot.unparsed_project_entry_count:
+        raise ValueError(
+            "unstructured source issue count does not match the parsed snapshot summary"
+        )
+    projects_by_id = {project.project_id: project.project_name for project in dataset.projects}
+    if identity_review is None:
+        reviewed_identity_candidate_count = 0
+        identity_candidate_count = 0
+        unresolved_identity_candidate_count = 0
+        source_identity_conflict_count = sum(
+            issue.code == "duplicate_project_identity" for issue in parsed_snapshot.issues
+        )
+        unresolved_source_identity_conflict_count = source_identity_conflict_count
+        unmatched_source_identity_decision_count = 0
+        active_source_identity_decision_count = 0
+        raw_identity_count = len(dataset.projects)
+    else:
+        identity_summary = identity_review.summary
+        identity_candidate_count = identity_summary.candidate_count
+        unresolved_identity_candidate_count = identity_summary.unresolved_candidate_count
+        reviewed_identity_candidate_count = (
+            identity_candidate_count - unresolved_identity_candidate_count
+        )
+        source_identity_conflict_count = identity_summary.source_identity_conflict_count
+        unresolved_source_identity_conflict_count = (
+            identity_summary.unresolved_source_identity_conflict_count
+        )
+        unmatched_source_identity_decision_count = (
+            identity_summary.unmatched_source_identity_decision_count
+        )
+        active_source_identity_decision_count = (
+            identity_summary.active_source_identity_decision_count
+        )
+        raw_identity_count = identity_summary.raw_project_count
+    if link_health_snapshot is None:
+        checked_count = 0
+        total_count = len(dataset.projects)
+        reachable_count = 0
+        reachable_denominator = 0
+        confirmed_unreachable_count = 0
+        provisional_unreachable_count = 0
+        unsafe_count = 0
+        recent_events: list[LinkHealthEventSummary] = []
+    else:
+        summary = link_health_snapshot.summary
+        checked_count = summary.checked_project_count
+        total_count = summary.total_project_count
+        reachable_count = summary.reachable_project_count
+        reachable_denominator = summary.reachable_project_count + summary.failing_project_count
+        confirmed_unreachable_count = summary.confirmed_unreachable_count
+        provisional_unreachable_count = summary.provisional_unreachable_count
+        unsafe_count = summary.unsafe_url_count
+        recent_events = [
+            LinkHealthEventSummary(
+                event_id=event.event_id,
+                kind=event.kind,
+                project_id=event.project_id,
+                project_name=projects_by_id.get(event.project_id, event.project_id),
+                url=event.url,
+                occurred_at=event.occurred_at,
+                current_status=event.current_status,
+                consecutive_failures=event.consecutive_failures,
+            )
+            for event in sorted(
+                link_health_snapshot.events,
+                key=lambda event: (event.occurred_at, event.event_id),
+                reverse=True,
+            )[:12]
+        ]
+    return DataHealthPayload(
+        meta=meta,
+        link_health_snapshot_id=(
+            link_health_snapshot.snapshot_id if link_health_snapshot else None
+        ),
+        metrics=[
+            AnalysisHealthMetric(
+                metric_id="source_parse_coverage",
+                label="来源解析覆盖率",
+                value=parse_coverage,
+                unit="ratio",
+                numerator=parsed_count,
+                denominator=detected_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unparsed_source_entries",
+                label="未结构化项目项",
+                value=parsed_snapshot.unparsed_project_entry_count,
+                unit="count",
+                numerator=parsed_snapshot.unparsed_project_entry_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="identity_candidate_review_coverage",
+                label="身份候选复核覆盖率",
+                value=(
+                    reviewed_identity_candidate_count / identity_candidate_count
+                    if identity_candidate_count
+                    else 1
+                ),
+                unit="ratio",
+                numerator=reviewed_identity_candidate_count,
+                denominator=identity_candidate_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unresolved_identity_candidates",
+                label="待复核身份候选",
+                value=unresolved_identity_candidate_count,
+                unit="count",
+                numerator=unresolved_identity_candidate_count,
+                denominator=identity_candidate_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="source_identity_conflicts",
+                label="已识别同 URL 身份冲突",
+                value=source_identity_conflict_count,
+                unit="count",
+                numerator=source_identity_conflict_count,
+                denominator=raw_identity_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unresolved_source_identity_conflicts",
+                label="待裁决同 URL 身份冲突",
+                value=unresolved_source_identity_conflict_count,
+                unit="count",
+                numerator=unresolved_source_identity_conflict_count,
+                denominator=source_identity_conflict_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unmatched_source_identity_decisions",
+                label="需更新的来源身份裁决",
+                value=unmatched_source_identity_decision_count,
+                unit="count",
+                numerator=unmatched_source_identity_decision_count,
+                denominator=active_source_identity_decision_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="link_check_coverage",
+                label="链接检查覆盖率",
+                value=checked_count / total_count if total_count else 1,
+                unit="ratio",
+                numerator=checked_count,
+                denominator=total_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="reachable_link_share",
+                label="站点存在率（含限制自动检查）",
+                value=(reachable_count / reachable_denominator if reachable_denominator else 0),
+                unit="ratio",
+                numerator=reachable_count,
+                denominator=reachable_denominator,
+            ),
+            AnalysisHealthMetric(
+                metric_id="confirmed_unreachable_links",
+                label="已确认失效链接",
+                value=confirmed_unreachable_count,
+                unit="count",
+                numerator=confirmed_unreachable_count,
+                denominator=checked_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="provisional_unreachable_links",
+                label="待复查异常链接",
+                value=provisional_unreachable_count,
+                unit="count",
+                numerator=provisional_unreachable_count,
+                denominator=checked_count,
+            ),
+            AnalysisHealthMetric(
+                metric_id="unsafe_link_targets",
+                label="安全跳过链接",
+                value=unsafe_count,
+                unit="count",
+                numerator=unsafe_count,
+                denominator=checked_count,
+            ),
+        ],
+        project_links=[
+            ProjectLinkHealthSummary(
+                project_id=record.project_id,
+                status=_primary_link_health(record).status,
+                checked_at=record.checked_at,
+            )
+            for record in sorted(
+                link_health_snapshot.records if link_health_snapshot is not None else [],
+                key=lambda item: item.project_id,
+            )
+        ],
+        recent_link_events=recent_events,
+        unstructured_source_entries=[
+            UnstructuredSourceEntry(
+                issue_id=issue.issue_id,
+                source_id=issue.source_id,
+                source_path=issue.source_path,
+                line_number=issue.line_number,
+                severity=issue.severity,
+                code=issue.code,
+                message=issue.message[:MAX_PUBLIC_SOURCE_ISSUE_MESSAGE_LENGTH],
+                raw_markdown=issue.raw_markdown[:MAX_PUBLIC_SOURCE_MARKDOWN_LENGTH],
+                raw_markdown_truncated=(
+                    len(issue.raw_markdown) > MAX_PUBLIC_SOURCE_MARKDOWN_LENGTH
+                ),
+            )
+            for issue in unstructured_source_issues[:MAX_PUBLIC_UNSTRUCTURED_SOURCE_ENTRIES]
+        ],
+        unstructured_source_entries_truncated=(
+            len(unstructured_source_issues) > MAX_PUBLIC_UNSTRUCTURED_SOURCE_ENTRIES
+        ),
+        limitations=[
+            (
+                "未结构化来源项保留上游文件、行号、原因和原文；系统不会为缺失 URL 的记录"
+                "编造项目身份。"
+            ),
+            "链接健康采用有界轮询，不等同于一次运行内检查全部项目。",
+            "3xx、401、403、405 与 429 视为站点存在但限制自动访问，不计为失效。",
+            "待复查异常链接尚未达到连续失败门槛；只有确认失效才生成变化并触发项目重分析。",
+            "本地、私有和保留网络目标会在发起 HTTP 请求前被安全跳过。",
+            "项目别名只依据版本化人工决策合并；共享仓库不会自动视为同一产品。",
+            "来源身份冲突表示同一主 URL 的项目名或开发者不一致，保留为质量问题而不静默覆盖。",
+        ],
+    )
+
+
+def _build_manifest(version_directory: Path, data_version: str) -> ServingManifest:
+    files = []
+    for path in sorted(
+        file_path
+        for file_path in version_directory.rglob("*")
+        if file_path.is_file() and file_path.name != "manifest.json"
+    ):
+        raw_bytes = path.read_bytes()
+        files.append(
+            ServingFile(
+                path=path.relative_to(version_directory).as_posix(),
+                sha256=hashlib.sha256(raw_bytes).hexdigest(),
+                byte_count=len(raw_bytes),
+            )
+        )
+    return ServingManifest(
+        data_version=data_version,
+        generated_at=datetime.now(timezone.utc),
+        files=files,
+    )
+
+
+def _validate_serving_manifest(
+    version_directory: Path,
+    manifest: ServingManifest,
+) -> None:
+    for serving_file in manifest.files:
+        file_path = version_directory / serving_file.path
+        if not file_path.is_file():
+            raise FileNotFoundError(f"serving file is missing: {file_path}")
+        raw_bytes = file_path.read_bytes()
+        if len(raw_bytes) != serving_file.byte_count:
+            raise ValueError(f"serving file size mismatch: {file_path}")
+        if hashlib.sha256(raw_bytes).hexdigest() != serving_file.sha256:
+            raise ValueError(f"serving file checksum mismatch: {file_path}")
+
+
+def validate_serving_bundle(manifest_path: Path) -> ServingManifest:
+    """Load a serving manifest only after every declared file is verified."""
+    manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+    _validate_serving_manifest(manifest_path.parent, manifest)
+    return manifest
+
+
+def _health_metric(
+    payload: AnalysisHealthPayload | DataHealthPayload,
+    metric_id: str,
+) -> AnalysisHealthMetric:
+    try:
+        return next(metric for metric in payload.metrics if metric.metric_id == metric_id)
+    except StopIteration as error:
+        raise ValueError(
+            f"{payload.meta.data_version} is missing required history metric: {metric_id}"
+        ) from error
+
+
+def _version_snapshot(
+    *,
+    overview: OverviewPayload,
+    analysis_health: AnalysisHealthPayload,
+    data_health: DataHealthPayload,
+) -> ServingVersionSnapshot:
+    data_versions = {
+        overview.meta.data_version,
+        analysis_health.meta.data_version,
+        data_health.meta.data_version,
+    }
+    if len(data_versions) != 1:
+        raise ValueError("version history source payloads reference different data versions")
+
+    published_analyses = _health_metric(analysis_health, "published_analyses")
+    claim_coverage = _health_metric(analysis_health, "claim_evidence_coverage")
+    evidence_items = _health_metric(analysis_health, "evidence_items")
+    evidence_snapshot_coverage = _health_metric(
+        analysis_health,
+        "evidence_snapshot_coverage",
+    )
+    human_review_rate = _health_metric(analysis_health, "human_review_rate")
+    link_check_coverage = _health_metric(data_health, "link_check_coverage")
+    analyzed_project_count = int(published_analyses.value)
+    if analyzed_project_count != overview.meta.analyzed_sample_size:
+        raise ValueError(f"{overview.meta.data_version} analyzed project counts do not reconcile")
+
+    return ServingVersionSnapshot(
+        data_version=overview.meta.data_version,
+        generated_at=overview.meta.generated_at,
+        source_snapshot_generated_at=overview.meta.source_snapshot_generated_at,
+        source_revision=overview.meta.source_revision,
+        taxonomy_version=overview.meta.taxonomy_version,
+        quality_policy_version=overview.meta.quality_policy_version,
+        project_count=overview.meta.sample_size,
+        analyzed_project_count=analyzed_project_count,
+        analysis_coverage=(
+            analyzed_project_count / overview.meta.sample_size if overview.meta.sample_size else 0
+        ),
+        claim_count=claim_coverage.denominator or 0,
+        evidence_count=int(evidence_items.value),
+        claim_evidence_coverage=float(claim_coverage.value),
+        evidence_snapshot_coverage=float(evidence_snapshot_coverage.value),
+        human_review_rate=float(human_review_rate.value),
+        link_check_coverage=float(link_check_coverage.value),
+    )
+
+
+def _load_version_snapshot(version_directory: Path) -> ServingVersionSnapshot:
+    validate_serving_bundle(version_directory / "manifest.json")
+    return _version_snapshot(
+        overview=OverviewPayload.model_validate_json(
+            (version_directory / "overview.json").read_text(encoding="utf-8")
+        ),
+        analysis_health=AnalysisHealthPayload.model_validate_json(
+            (version_directory / "analysis-health.json").read_text(encoding="utf-8")
+        ),
+        data_health=DataHealthPayload.model_validate_json(
+            (version_directory / "data-health.json").read_text(encoding="utf-8")
+        ),
+    )
+
+
+def _carried_version_snapshots(
+    serving_root: Path,
+) -> list[ServingVersionSnapshot] | None:
+    current_pointer_path = serving_root / "current.json"
+    if not current_pointer_path.is_file():
+        return None
+    current_pointer = CurrentServingVersion.model_validate_json(
+        current_pointer_path.read_text(encoding="utf-8")
+    )
+    current_directory = serving_root / current_pointer.data_version
+    history_path = current_directory / "version-history.json"
+    if not history_path.is_file():
+        return None
+
+    validate_serving_bundle(current_directory / "manifest.json")
+    history = VersionHistoryPayload.model_validate_json(history_path.read_text(encoding="utf-8"))
+    if history.current_data_version != current_pointer.data_version:
+        raise ValueError("retained version history does not match the current pointer")
+    return history.versions
+
+
+def _version_history(
+    *,
+    serving_root: Path,
+    overview: OverviewPayload,
+    analysis_health: AnalysisHealthPayload,
+    data_health: DataHealthPayload,
+) -> VersionHistoryPayload:
+    current_snapshot = _version_snapshot(
+        overview=overview,
+        analysis_health=analysis_health,
+        data_health=data_health,
+    )
+    carried_snapshots = _carried_version_snapshots(serving_root)
+    if carried_snapshots is None:
+        # Bootstrap older repositories once. Subsequent builds carry the already
+        # validated compact history instead of rereading every retained bundle.
+        carried_snapshots = [
+            _load_version_snapshot(version_directory)
+            for version_directory in sorted(serving_root.glob("data-*"))
+            if version_directory.is_dir()
+            and version_directory.name != current_snapshot.data_version
+            and (version_directory / "manifest.json").is_file()
+        ]
+    snapshots_by_version = {snapshot.data_version: snapshot for snapshot in carried_snapshots}
+    snapshots_by_version[current_snapshot.data_version] = current_snapshot
+    versions = sorted(
+        snapshots_by_version.values(),
+        key=lambda snapshot: (snapshot.generated_at, snapshot.data_version),
+    )
+    return VersionHistoryPayload(
+        current_data_version=current_snapshot.data_version,
+        versions=versions,
+        limitations=[
+            "版本历史描述数据生产与审核资产的成熟过程，不是独立开发者生态趋势。",
+            (
+                "分析覆盖、声明、证据或链接检查的变化可能来自历史回填、质量规则、"
+                "来源更新或生成器升级；必须结合版本元数据解释。"
+            ),
+            (
+                "来源快照表示上游数据被解析的时间，结果生成表示该版本完成构建的时间；"
+                "契约上线前的历史版本可能未记录来源快照。"
+            ),
+            ("只有来源 revision、Taxonomy 和质量策略一致的版本才适合进行同口径差异比较。"),
+        ],
+    )
+
+
+def _write_current_version(
+    *,
+    serving_root: Path,
+    data_version: str,
+) -> None:
+    current_version = CurrentServingVersion(
+        data_version=data_version,
+        manifest_path=f"{data_version}/manifest.json",
+    )
+    current_temporary_path = serving_root / ".current.json.tmp"
+    _write_json(
+        current_temporary_path,
+        current_version.model_dump(mode="json"),
+    )
+    current_temporary_path.replace(serving_root / "current.json")
+
+
+def _promote_staged_directory(
+    staged_directory: Path,
+    version_directory: Path,
+) -> None:
+    """Publish a complete, unreferenced version before the current pointer changes."""
+    try:
+        staged_directory.replace(version_directory)
+        return
+    except PermissionError:
+        # Windows file watchers can hold the parent directory open and reject a
+        # directory rename even though individual files remain readable. The
+        # version is still private at this point, so a checked copy preserves
+        # the atomic boundary at the current.json pointer.
+        if version_directory.exists():
+            raise
+
+    version_directory.mkdir(parents=False, exist_ok=False)
+    try:
+        for source_path in staged_directory.iterdir():
+            destination_path = version_directory / source_path.name
+            if source_path.is_dir():
+                shutil.copytree(source_path, destination_path)
+            else:
+                shutil.copy2(source_path, destination_path)
+    except Exception:
+        shutil.rmtree(version_directory, ignore_errors=True)
+        raise
+    else:
+        shutil.rmtree(staged_directory)
+
+
+def _prune_obsolete_frontend_versions(
+    *,
+    public_data_root: Path,
+    current_data_version: str,
+) -> None:
+    for candidate in public_data_root.iterdir():
+        if (
+            candidate.name == current_data_version
+            or not FRONTEND_DATA_VERSION_PATTERN.fullmatch(candidate.name)
+            or not candidate.is_dir()
+            or candidate.is_symlink()
+        ):
+            continue
+        try:
+            shutil.rmtree(candidate)
+        except PermissionError:
+            # A local preview may still hold an obsolete directory open on
+            # Windows. The current pointer is already valid, so retry cleanup
+            # on the next idempotent publication instead of failing the release.
+            continue
+
+
+def publish_frontend_bundle(
+    *,
+    serving_manifest_path: Path,
+    public_data_root: Path,
+) -> Path:
+    """Publish only browser-facing payloads from a verified serving bundle."""
+    serving_directory = serving_manifest_path.parent
+    manifest = validate_serving_bundle(serving_manifest_path)
+    project_index = ProjectIndexPayload.model_validate_json(
+        (serving_directory / "projects.json").read_text(encoding="utf-8")
+    )
+    browser_payload_paths = [
+        Path("overview.json"),
+        Path("projects.json"),
+        Path("analytics.json"),
+        Path("reports.json"),
+        Path("analysis-health.json"),
+        Path("data-health.json"),
+        Path("version-history.json"),
+        *[
+            Path("projects") / f"{project.project_id}.json"
+            for project in project_index.projects
+            if project.analysis_status != "not_analyzed"
+        ],
+    ]
+
+    version_directory = public_data_root / manifest.data_version
+    published_manifest_path = version_directory / "manifest.json"
+    if published_manifest_path.is_file():
+        published_manifest = ServingManifest.model_validate_json(
+            published_manifest_path.read_text(encoding="utf-8")
+        )
+        _validate_serving_manifest(version_directory, published_manifest)
+        _write_current_version(
+            serving_root=public_data_root,
+            data_version=manifest.data_version,
+        )
+        _prune_obsolete_frontend_versions(
+            public_data_root=public_data_root,
+            current_data_version=manifest.data_version,
+        )
+        return published_manifest_path
+    if version_directory.exists():
+        raise FileExistsError(
+            f"frontend data version exists without a valid manifest: {version_directory}"
+        )
+
+    temporary_directory = public_data_root / f".{manifest.data_version}.tmp"
+    if temporary_directory.exists():
+        shutil.rmtree(temporary_directory)
+    temporary_directory.mkdir(parents=True, exist_ok=False)
+    promoted = False
+    try:
+        for relative_path in browser_payload_paths:
+            source_path = serving_directory / relative_path
+            destination_path = temporary_directory / relative_path
+            destination_path.parent.mkdir(parents=True, exist_ok=True)
+            browser_payload = json.loads(source_path.read_text(encoding="utf-8"))
+            destination_path.write_text(
+                json.dumps(
+                    browser_payload,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                    sort_keys=True,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+        published_manifest = _build_manifest(
+            temporary_directory,
+            manifest.data_version,
+        )
+        _write_json(
+            temporary_directory / "manifest.json",
+            published_manifest.model_dump(mode="json"),
+        )
+        public_data_root.mkdir(parents=True, exist_ok=True)
+        _promote_staged_directory(temporary_directory, version_directory)
+        promoted = True
+        _validate_serving_manifest(version_directory, published_manifest)
+    except Exception:
+        shutil.rmtree(temporary_directory, ignore_errors=True)
+        if promoted:
+            shutil.rmtree(version_directory, ignore_errors=True)
+        raise
+
+    _write_current_version(
+        serving_root=public_data_root,
+        data_version=manifest.data_version,
+    )
+    _prune_obsolete_frontend_versions(
+        public_data_root=public_data_root,
+        current_data_version=manifest.data_version,
+    )
+    return published_manifest_path
+
+
+def build_serving_bundle(
+    *,
+    parsed_snapshot_path: Path,
+    analysis_root: Path,
+    serving_root: Path,
+    taxonomy_version: str,
+    quality_policy: QualityPolicy,
+    link_health_snapshot_path: Path | None = None,
+    identity_review_path: Path | None = None,
+) -> Path:
+    parsed_snapshot = ParsedSourceSnapshot.model_validate_json(
+        parsed_snapshot_path.read_text(encoding="utf-8")
+    )
+    link_health_snapshot = (
+        LinkHealthSnapshot.model_validate_json(
+            link_health_snapshot_path.read_text(encoding="utf-8")
+        )
+        if link_health_snapshot_path is not None and link_health_snapshot_path.is_file()
+        else None
+    )
+    identity_review = (
+        IdentityReviewReport.model_validate_json(identity_review_path.read_text(encoding="utf-8"))
+        if identity_review_path is not None and identity_review_path.is_file()
+        else None
+    )
+    if link_health_snapshot is not None and not link_health_snapshot_matches_source(
+        snapshot=link_health_snapshot,
+        parsed_snapshot=parsed_snapshot,
+    ):
+        raise ValueError("link health snapshot does not match the parsed source snapshot")
+    if identity_review is not None and not identity_review_matches_source(
+        report=identity_review,
+        parsed_snapshot=parsed_snapshot,
+    ):
+        raise ValueError("identity review does not match the parsed source snapshot")
+    dataset = build_canonical_dataset(
+        parsed_snapshot=parsed_snapshot,
+        analysis_root=analysis_root,
+        taxonomy_version=taxonomy_version,
+        quality_policy=quality_policy,
+        link_health_snapshot=link_health_snapshot,
+        identity_review=identity_review,
+    )
+    version_directory = serving_root / dataset.data_version
+    manifest_path = version_directory / "manifest.json"
+    if manifest_path.is_file():
+        manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+        _validate_serving_manifest(version_directory, manifest)
+        _write_current_version(
+            serving_root=serving_root,
+            data_version=dataset.data_version,
+        )
+        return manifest_path
+
+    temporary_directory = serving_root / f".{dataset.data_version}.tmp"
+    if temporary_directory.exists():
+        shutil.rmtree(temporary_directory)
+    temporary_directory.mkdir(parents=True, exist_ok=False)
+    promoted = False
+    try:
+        meta = _serving_meta(dataset)
+        overview = _overview(dataset)
+        reports = _reports(dataset, quality_policy)
+        analysis_health = _analysis_health(
+            dataset,
+            analysis_root=analysis_root,
+            quality_policy=quality_policy,
+        )
+        data_health = _data_health(
+            dataset=dataset,
+            parsed_snapshot=parsed_snapshot,
+            link_health_snapshot=link_health_snapshot,
+            identity_review=identity_review,
+        )
+        analytics = build_analytics_payload(
+            dataset=dataset,
+            guardrails=quality_policy.trend_guardrails,
+            limitations=meta.limitations,
+        )
+        version_history = _version_history(
+            serving_root=serving_root,
+            overview=overview,
+            analysis_health=analysis_health,
+            data_health=data_health,
+        )
+        similarities_by_project: dict[str, list[SimilarProject]] = defaultdict(list)
+        for similarity in analytics.similar_projects:
+            similarities_by_project[similarity.project_id].append(similarity)
+        project_items = [_project_list_item(project) for project in dataset.projects]
+        _write_json(
+            temporary_directory / "canonical.json",
+            dataset.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "overview.json",
+            overview.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "projects.json",
+            ProjectIndexPayload(
+                meta=meta,
+                projects=project_items,
+            ).model_dump(mode="json", exclude_none=True),
+        )
+        _write_json(
+            temporary_directory / "analytics.json",
+            analytics.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "reports.json",
+            reports.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "analysis-health.json",
+            analysis_health.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "data-health.json",
+            data_health.model_dump(mode="json"),
+        )
+        _write_json(
+            temporary_directory / "version-history.json",
+            version_history.model_dump(mode="json"),
+        )
+        for project in dataset.projects:
+            _write_json(
+                temporary_directory / "projects" / f"{project.project_id}.json",
+                ProjectDetailPayload(
+                    meta=meta,
+                    project=project,
+                    similar_projects=similarities_by_project[project.project_id],
+                ).model_dump(mode="json"),
+            )
+        manifest = _build_manifest(temporary_directory, dataset.data_version)
+        _write_json(
+            temporary_directory / "manifest.json",
+            manifest.model_dump(mode="json"),
+        )
+        serving_root.mkdir(parents=True, exist_ok=True)
+        _promote_staged_directory(temporary_directory, version_directory)
+        promoted = True
+        _validate_serving_manifest(version_directory, manifest)
+    except Exception:
+        shutil.rmtree(temporary_directory, ignore_errors=True)
+        if promoted:
+            shutil.rmtree(version_directory, ignore_errors=True)
+        raise
+
+    _write_current_version(
+        serving_root=serving_root,
+        data_version=dataset.data_version,
+    )
+    return manifest_path

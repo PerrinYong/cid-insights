@@ -1,0 +1,38 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-129f297948928edf1d78",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1791",
+      "source_snapshot_id": "source-129f297948928edf1d78-upstream",
+      "accessed_at": "2026-07-29T17:36:00Z",
+      "supports": [
+        "identity",
+        "claims.claim-pro-history"
+      ],
+      "excerpt": "专注于简历编写导出，内置 AI 深度润色与分享、评论 Review 功能；免费版支持无水印导出，开发者在收录说明中提到 9.9 元 Pro 全功能。",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-home",
+      "source_type": "official_homepage",
+      "source_url": "https://leaf-resume.com/",
+      "source_snapshot_id": "source-129f297948928edf1d78-home",
+      "accessed_at": "2026-07-29T17:36:00Z",
+      "supports": [
+        "product_model",
+        "differentiation",
+        "business_and_technology",
+        "claims.claim-writing",
+        "claims.claim-output",
+        "claims.claim-free",
+        "claims.claim-pro-history",
+        "claims.claim-insight"
+      ],
+      "excerpt": "Online resume builder and optimizer.",
+      "strength": "explicit"
+    }
+  ]
+}

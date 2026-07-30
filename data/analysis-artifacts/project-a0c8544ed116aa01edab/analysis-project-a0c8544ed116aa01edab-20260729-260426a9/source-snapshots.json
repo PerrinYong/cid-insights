@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-a0c8544ed116aa01edab",
+  "snapshots": [
+    {
+      "snapshot_id": "source-a0c8544ed116aa01edab-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-Programmer-Edition.md#L22",
+      "captured_at": "2026-07-29T17:16:00Z",
+      "content_path": "source-snapshots/source-a0c8544ed116aa01edab-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "11fc76d70ced7eec2eb6a5bab4ff5dd1fffe6103efec608637f604d8a3fdb0eb",
+      "byte_count": 603,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-a0c8544ed116aa01edab-readme",
+      "source_url": "https://github.com/Python-IDE/PythonIDE-iOS",
+      "captured_at": "2026-07-29T17:16:00Z",
+      "content_path": "source-snapshots/source-a0c8544ed116aa01edab-readme.md",
+      "content_format": "markdown",
+      "content_sha256": "257a9986c46a783c65fc59d3f55f192e5ce364a74ee43fab6e53ccfc6da9e082",
+      "byte_count": 1072,
+      "truncated": true
+    }
+  ]
+}

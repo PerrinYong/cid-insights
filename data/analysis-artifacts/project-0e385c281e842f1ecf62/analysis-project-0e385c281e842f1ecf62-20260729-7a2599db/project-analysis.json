@@ -1,0 +1,191 @@
+{
+  "schema_version": "2.0",
+  "analysis_id": "analysis-project-0e385c281e842f1ecf62-20260729-7a2599db",
+  "project_id": "project-0e385c281e842f1ecf62",
+  "analyzed_at": "2026-07-29T17:36:20Z",
+  "identity": {
+    "project_name": "ChartMini",
+    "developer_name": "Iven Wang",
+    "primary_url": "https://chartmini.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向想训练图表判断的交易学习者，通过隐藏未来 K 线、逐根回放、虚拟交易和复盘反馈提供无真实资金风险的刻意练习。",
+    "short_summary": "ChartMini 是股票、外汇和加密市场的历史图表回放与纸上交易工具。用户选择市场后逐根推进日线 K 线，在未知未来走势时用虚拟资金开平仓并查看盈亏，随后复盘决策并获得 AI 反馈；它训练的是图表阅读和流程纪律，不代表真实收益。",
+    "why_it_matters": "它把交易学习从被动观看历史图表改成隐藏答案的交互练习，并将下单、盈亏和反馈放进一个短闭环，但也清楚暴露了模拟环境无法替代真实执行与情绪压力的边界。",
+    "key_takeaways": [
+      "训练型产品可以通过隐藏未来信息和逐步揭示，避免用户在已知答案下产生虚假熟练",
+      "把练习动作、结果和复盘反馈放在同一会话中，比只提供内容课程更容易形成闭环",
+      "金融模拟必须明确区分技能训练、历史回放和真实市场表现"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "学习 K 线和价格行为的交易者",
+      "希望无资金风险练习策略的初学者",
+      "需要回顾进出场纪律的自学用户"
+    ],
+    "usage_contexts": [
+      "练习股票、外汇或加密市场图表阅读",
+      "在未知未来 K 线时做进出场判断",
+      "用虚拟资金记录仓位和盈亏",
+      "复盘交易决策与风险管理"
+    ],
+    "jobs_to_be_done": [
+      "在不承担真实亏损的情况下练习判断",
+      "验证自己是否能在未知后续走势时执行规则",
+      "从具体进出场记录中发现决策问题"
+    ],
+    "pain_points": [
+      "静态历史图表已经暴露后续走势，容易产生后见之明",
+      "真实或实时模拟练习节奏慢且存在执行压力",
+      "单独记录进出场和复盘过程成本较高"
+    ],
+    "existing_alternatives": [
+      "券商模拟账户",
+      "TradingView Bar Replay",
+      "电子表格手工复盘",
+      "静态 K 线课程与截图练习"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "历史 K 线逐根回放",
+      "股票、外汇和加密市场选择",
+      "虚拟资金与仓位模拟",
+      "进出场和盈亏记录",
+      "AI 交易决策反馈"
+    ],
+    "workflow": [
+      "选择要练习的市场和历史场景",
+      "在未来 K 线隐藏时逐根推进图表",
+      "用虚拟资金执行买卖和风险决策",
+      "查看已实现与未实现盈亏",
+      "回顾决策并读取 AI 反馈"
+    ],
+    "ai_role": "assistive",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": [
+      "公开页面未说明账户、练习记录和 AI 反馈的数据保留方式",
+      "练习不需要连接真实券商账户"
+    ]
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "用逐根日线回放隐藏未来结果",
+      "把回放和虚拟下单组合在同一练习页面",
+      "覆盖股票、外汇与加密资产",
+      "在确定性模拟之后增加 AI 决策反馈"
+    ],
+    "tradeoffs": [
+      "日线回放有利于专注决策，但不适合训练盘口和短周期执行",
+      "历史行情真实却不包含当时信息环境、滑点和流动性",
+      "AI 反馈可提供复盘线索，但不应被理解为投资建议"
+    ],
+    "limitations": [
+      "模拟结果不能预测未来收益，也不能证明策略可盈利",
+      "虚拟资金不能复现真实亏损带来的情绪与纪律压力",
+      "历史回放可能忽略滑点、手续费、流动性和公司行动",
+      "公开页面未披露行情数据来源、调整规则和 AI 评价方法"
+    ],
+    "comparable_projects": [
+      "TradingView Bar Replay",
+      "券商纸上交易账户",
+      "手工交易复盘表",
+      "历史 K 线训练应用"
+    ]
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [],
+    "technology_inferences": []
+  },
+  "taxonomy": {
+    "primary_domain": "education",
+    "secondary_domains": [
+      "productivity"
+    ],
+    "primary_jtbd": "learn_skill",
+    "capability_tags": [
+      "visualization",
+      "analysis",
+      "automation"
+    ],
+    "user_tags": [
+      "general_users",
+      "students"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-replay",
+      "kind": "source_fact",
+      "statement": "ChartMini 可以逐根回放股票、外汇和加密市场的真实历史日线 K 线，并在推进前隐藏未来走势。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-simulator",
+      "kind": "source_fact",
+      "statement": "用户可以用虚拟资金进行买卖，页面记录仓位、已实现和未实现盈亏，无需券商账户。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-feedback",
+      "kind": "source_fact",
+      "statement": "官方页面描述了对进场、出场和交易决策的 AI 分析反馈。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 1.0
+    },
+    {
+      "claim_id": "claim-boundary",
+      "kind": "reasoned_inference",
+      "statement": "该工具适合训练图表阅读和执行流程，但无法复现真实资金、滑点、流动性和情绪压力。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 0.96
+    },
+    {
+      "claim_id": "claim-insight",
+      "kind": "editorial_interpretation",
+      "statement": "隐藏未来信息再逐步揭示，是训练产品减少后见之明偏差的一种可迁移设计。",
+      "evidence_ids": [
+        "ev-home"
+      ],
+      "confidence": 0.97
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.96,
+    "evidence_coverage": 1.0,
+    "unknown_fields": [
+      "历史行情数据来源与复权规则",
+      "手续费、滑点和流动性模拟方式",
+      "AI 反馈模型与评价准则",
+      "练习记录的数据保留和导出方式"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

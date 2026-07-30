@@ -2,7 +2,7 @@
 
 > 适用版本：V1.5
 >
-> 适用环境：Windows、本地 ChatGPT / Codex 桌面应用、Python 3.12、Node.js 24
+> 适用环境：Windows、macOS、Linux，本地 ChatGPT / Codex、Python 3.12、Node.js 24
 >
 > 目标：用一条可恢复、可审计的增量链路，把上游公开记录变成项目洞察、确定性分析、
 > README 摘要和产品化网页。
@@ -46,6 +46,40 @@ README 摘要 + 本地网页预览 + 静态站点或 ECS
 
 > ChatGPT 负责理解，程序负责计算，Owner 负责例外与发布责任，产品负责呈现。
 
+### 分析去重与审计不变量
+
+所有受支持的入口都先由程序生成 Analysis Job，并在创建任务、Agent 开始和正式发布三个
+阶段检查重复。可复用结果必须同时满足：项目 ID 相同、来源输入指纹未变化、模型与质量
+策略合格。DeepSeek、GPT-5、证明不完整或已过期的结果不算当前有效分析。
+
+| 记录 | 路径 | 回答的问题 |
+| --- | --- | --- |
+| 任务声明 | `data/runs/{run_id}/jobs/*/{job_id}/analysis-job.json` | 为什么、何时、通过什么入口请求分析 |
+| 尝试账本 | 同一 Job 下的 `research-attempts.json` | 何时开始/结束、是否失败或重试 |
+| Agent 证明 | Job 输出与正式资产中的 `agent-run.json` | 哪个 Agent、精确 LLM model、执行界面、推理强度和 Prompt 执行 |
+| 正式执行记录 | `data/analysis-artifacts/{project_id}/{analysis_id}/analysis-execution.json` | 触发方式、模型、完成时间和结果文件 |
+
+`Status` 会生成 `data/owner/analysis-history.json` 和 `analysis-history.csv`，供 Owner
+按项目查看分析时间、触发方式、Agent、模型和结果文件。
+
+### 当前推荐的手动交付路径
+
+本阶段不以历史覆盖率为验收目标。一次手动交付使用：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase Status
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-30-01 `
+  -Limit 8 -ExecuteAgent
+.\scripts\cid-insights.ps1 -Phase Finalize -RunId backfill-2026-07-30-01
+.\scripts\cid-insights.ps1 -Phase Verify
+.\scripts\cid-insights.ps1 -Phase Preview
+```
+
+指定项目时将 `-Limit 8` 改为 `-ProjectId project-abc,project-def`。省略
+`-ExecuteAgent` 可改由 ChatGPT Desktop Session 执行。macOS / Linux 使用
+`scripts/cid-insights.sh`，Windows CMD 使用 `scripts\cid-insights.bat`；参数语义一致。
+完整触发方式见 Step 2。
+
 ## 3. 一次性准备
 
 在仓库根目录执行：
@@ -72,10 +106,10 @@ uv run python -m cid_insights bootstrap-baseline
 - 任务 ID：`cid-insights`，状态为 `ACTIVE`；
 - 执行环境：本地项目，目录选择本仓库；
 - 运行时间：每天 01:00（Asia/Shanghai）；
-- 执行模型：`gpt-5.6-sol`，推理强度 `high`；
+- 执行模型：`gpt-5.6-sol`，推理强度 `medium`；
 - 通知策略：只通知失败运行；
 - Prompt 使用
-  [`automation/prompts/daily-production-cycle.md`](../../automation/prompts/daily-production-cycle.md)；
+  [`prompts/daily-production.md`](../../prompts/daily-production.md)；
 - 机器需要保持开机，桌面应用需要保持运行，项目路径需要可访问；
 - 先手动试跑 Prompt，并人工检查最初几次结果；
 - 使用完成任务所需的最小文件与网络权限。
@@ -117,14 +151,14 @@ review required 与 rejected 数量。恢复动作只由 pending 任务决定，
 **如何启动**
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Preflight
-.\automation\scripts\daily-production.ps1 -Phase Inspect
+.\scripts\cid-insights.ps1 -Phase Preflight
+.\scripts\cid-insights.ps1 -Phase Inspect
 ```
 
 当巡检报告 `review`，或 Owner 需要集中查看异常任务时，生成本地只读工作台：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Review
+.\scripts\cid-insights.ps1 -Phase Review
 ```
 
 打开 `data/owner/review-workspace.html`。页面从真实 `review-queue` 与
@@ -164,7 +198,7 @@ review required 与 rejected 数量。恢复动作只由 pending 任务决定，
 **如何启动**
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Prepare `
   -RunId 2026-07-29
 ```
@@ -213,60 +247,55 @@ agent-run.json
 
 **如何做**
 
-- 任务边界来自 `analysis-job.json`，不是由 ChatGPT 自行扫描全部项目；
-- 固定研究规范位于
-  [`config/prompts/project-research-v2.md`](../../config/prompts/project-research-v2.md)；
-- 每个日常循环最多研究 8 个项目；新增与变化项目先使用额度，剩余额度才用于人工复核或
-  历史回填；
-- 每次真正开始的研究尝试消耗一个循环额度；重复检查仍在执行的尝试不重复计费；
-- 每个项目失败彼此隔离，默认最多尝试 3 次，单次超过 120 分钟后才按中断处理；
-- 每次尝试保存在 Job 的 `research-attempts.json`；重试前的部分输出移动到
-  `attempt-history/attempt-NNN-output`，不会覆盖失败现场；
-- 通过校验的尝试账本会随正式分析资产持久化并参与 Bundle 指纹；方法页只公开安全聚合
-  指标，失败摘要和归档输出仍留在 Owner 审计边界内；
-- ChatGPT 只能写当前 Job 的 `output/`；
-- `agent-run.json` 必须记录实际 `agent`、LLM `model`、Prompt、Schema、Taxonomy
-  和真实 UTC 时间；模型标识来自执行宿主，不能猜测或留空；
-- 质量策略 `1.2` 的最低模型门槛是 `gpt-5.6`。DeepSeek、GPT-5、未知模型和缺少
-  Agent Run 证明的结果全部作废，不能进入正式聚合；
-- 完成后对单个 Bundle 执行 Schema、证据、快照和 taxonomy 校验。
-- `taxonomy_suggestions` 默认留空。只有现有词表无法表达可跨项目复用的核心概念时才
-  提交；单项目功能、技术实现名词或可由正文保留的细节不创建建议。任何真实新词建议仍
-  进入 Owner 治理复核，Agent 不能自行修改 Taxonomy。
-
-契约从 2026-07-29 起保存正式分析的尝试历史。更早的资产没有账本时仍可读取，但其失败、
-超时和重试历史显示为“未记录”，不得解释为“零失败”。
+- `analysis-job.json` 限定任务，Agent 不自行扫描全库；
+- [`prompts/project-insight.md`](../../prompts/project-insight.md) 定义研究与证据规范；
+- Agent 只写当前 Job 的 `output/`；每个项目独立失败、重试和留存现场；
+- 日常额度默认 8 个项目，新增与变化优先，剩余额度用于复核或历史回填；
+- `agent-run.json` 记录实际 Agent、模型、执行界面、推理强度、Prompt 和 UTC 时间；
+- 当前标准为 `gpt-5.6-sol` / `medium`。DeepSeek、GPT-5、未知模型或缺少运行证明的结果
+  不进入正式聚合；
+- 完成后由程序校验 Schema、证据、快照和 Taxonomy。Agent 不能自行修改 Taxonomy。
 
 **如何启动**
 
-正常情况由本地 Scheduled task 自动启动。手动调试时，在 ChatGPT / Codex 中打开本仓库，
-提交 `automation/prompts/daily-production-cycle.md` 的完整内容。不要用普通 Python
-脚本假装完成这一步，也不要恢复旧的批量 DeepSeek API 调用。
+LLM 分析由两个独立维度确定：先选择任务，再选择由哪个界面执行 Agent。
 
-Agent 对单个 Job 开始和结束研究时使用：
+任务选择方式：
+
+| 方式 | 控制面入口 | 用途 |
+| --- | --- | --- |
+| 每日增量 | Scheduled task，或 `Research -RunId <run_id>` | 处理 Step 1 发现的新增和实质变化项目 |
+| 指定项目 | `Analyze -RunId <run_id> -ProjectId <id...>` | 研究一个或多个明确项目 |
+| 接下来 N 个 | `Analyze -RunId <run_id> -Limit <N>` | 按确定性覆盖队列补齐历史项目 |
+
+LLM 执行方式：
+
+| 执行方式 | 操作 | Prompt | 记录值 |
+| --- | --- | --- | --- |
+| Codex CLI | 控制命令增加 `-ExecuteAgent` | `prompts/research-run.md` 生成的运行 Prompt | `codex_cli` |
+| ChatGPT Desktop Session | 省略 `-ExecuteAgent`，执行 `data/owner/analysis-run-request.md` | 与 CLI 相同的运行 Prompt | `chatgpt_desktop_session` |
+| ChatGPT Desktop Scheduled task | 启用本地日程 | `prompts/daily-production.md` 调度，单项目遵循 `prompts/project-insight.md` | `chatgpt_desktop_scheduled_task` |
+
+手动命令：
 
 ```powershell
-uv run python -m cid_insights begin-research-attempt `
-  --job-directory data/runs/<run_id>/jobs/pending/<job_id>
+# 指定项目
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId analysis-selected-2026-07-30 `
+  -ProjectId project-abc,project-def -ExecuteAgent
 
-uv run python -m cid_insights finish-research-attempt `
-  --job-directory data/runs/<run_id>/jobs/pending/<job_id> `
-  --outcome success
+# 接下来 8 个未完成项目
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-30-01 `
+  -Limit 8 -ExecuteAgent
+
+# 已有日常增量运行
+.\scripts\cid-insights.ps1 -Phase Research -RunId 2026-07-30 -ExecuteAgent
 ```
 
-如果 `begin-research-attempt` 返回 `started_new_attempt=false`，表示同一尝试仍在运行，
-不得开启并发研究。明确失败时使用 `--outcome failed --failure-code <code>
---message "<safe reason>"` 结束尝试。达到 3 次上限后，Owner 先查看
-`research-attempts.json` 和 `attempt-history`，确认故障原因已经改变，再显式授权：
-
-```powershell
-uv run python -m cid_insights authorize-research-retry `
-  --job-directory data/runs/<run_id>/jobs/pending/<job_id> `
-  --additional-attempts 1 `
-  --note "<why another attempt is justified>"
-```
-
-该授权会留下时间、次数和理由；不要删除账本、复制 Job 或直接改写 JSON。
+三种任务选择方式都先执行程序去重；三种执行方式都使用 `gpt-5.6-sol` / `medium`，并在
+`agent-run.json` 与 `analysis-execution.json` 记录实际模型、执行界面、Prompt、时间和
+结果文件。CLI 通过 `CID_INSIGHTS_*` 环境变量接收运行路径；Desktop Prompt 只写入一个
+绝对工程根目录，工程内路径保持相对。底层命令、环境变量和失败重试见
+[日常生产 Runbook](daily-production-runbook.md)。不要直接写正式分析目录。
 
 ### Step 3：程序校验、编译和生成分析结果
 
@@ -286,7 +315,7 @@ uv run python -m cid_insights authorize-research-retry `
 **如何启动**
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Finalize `
   -RunId 2026-07-29
 ```
@@ -345,7 +374,7 @@ uv run python -m cid_insights authorize-research-retry `
 通常由 Scheduled task 在日常运行完成后自动处理。Owner 需要手工补齐时可以执行：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 `
+.\scripts\cid-insights.ps1 `
   -Phase Backfill `
   -RunId 2026-07-29
 ```
@@ -416,7 +445,7 @@ Prompt、Schema、Taxonomy 和完成时间。用户不需要读取内部运行�
 **本地预览**
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Preview
+.\scripts\cid-insights.ps1 -Phase Preview
 ```
 
 这会启动 Vite 开发服务器。发布后如果只查看生产构建，可执行 `npm --prefix apps/web run
@@ -450,7 +479,7 @@ GitHub Actions 当前负责代码质量和可选静态部署，不负责本地 C
 **一键验证**
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Verify
+.\scripts\cid-insights.ps1 -Phase Verify
 ```
 
 该入口先检查 README / Owner 状态与当前发布一致，并执行代表性项目语义回归；随后运行
@@ -527,6 +556,7 @@ uv run python -m cid_insights inspect-runs --limit 20
 | --- | --- | --- |
 | 运行现场 | `data/runs/{run_id}` | 否 |
 | Owner 本地复核工作台 | `data/owner/review-workspace.html` | 否 |
+| Owner 分析历史索引 | `data/owner/analysis-history.{json,csv}` | 否 |
 | 最近成功增量基线 | `data/current` | 否 |
 | 正式项目分析资产 | `data/analysis-artifacts/{project_id}` | 是 |
 | 作废分析审计记录 | `data/quarantine/analysis-artifacts/{project_id}` | 是 |
@@ -534,7 +564,7 @@ uv run python -m cid_insights inspect-runs --limit 20
 | DuckDB / Parquet | `data/analytical/{data_version}` | 否 |
 | 浏览器发布数据 | `apps/web/public/data/{data_version}` | 是 |
 | Web 构建 | `apps/web/dist` | 否 |
-| 稳定配置与 Prompt | `config`、`automation` | 是 |
+| 稳定配置与 Prompt | `config`、`prompts` | 是 |
 
 ## 7. 推荐节奏
 

@@ -10,7 +10,7 @@
 
 1. 将原版本移入 `analysis-artifacts/` 隔离目录；
 2. 在质量规则中增加“分析时间位于 Agent 运行区间”和“Agent 完成时间不得在未来”检查；
-3. 通过 `prepare-review` 创建定向增量复核任务；
+3. 通过 `Analyze --project-id`（底层为 `prepare-projects`）创建指定项目增量任务；
 4. 待新版本完成研究、证据快照和校验后，再进入正式数据层。
 
 受影响的项目：

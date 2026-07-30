@@ -1,0 +1,54 @@
+"""Protect the repository boundaries used by maintainers and automation."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_runtime_concerns_have_distinct_top_level_boundaries() -> None:
+    expected_paths = (
+        "data",
+        "docs",
+        "prompts",
+        "scripts",
+        "pipeline/src/cid_insights",
+        "apps/web",
+    )
+
+    for relative_path in expected_paths:
+        assert (REPOSITORY_ROOT / relative_path).exists(), relative_path
+
+
+def test_legacy_mixed_concern_directories_are_absent() -> None:
+    deprecated_paths = (
+        "apps/pipeline",
+        "automation",
+        "config/prompts",
+    )
+
+    for relative_path in deprecated_paths:
+        assert not (REPOSITORY_ROOT / relative_path).exists(), relative_path
+
+
+def test_schedule_uses_versioned_prompt_asset() -> None:
+    schedule_path = REPOSITORY_ROOT / "config/schedules/daily.json"
+    schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
+    prompt_path = schedule["automation_prompt"]
+
+    assert prompt_path.startswith("prompts/")
+    assert (REPOSITORY_ROOT / prompt_path).is_file()
+
+
+def test_owner_control_plane_has_cross_platform_entry_points() -> None:
+    entry_points = (
+        "scripts/cid-insights.ps1",
+        "scripts/cid-insights.bat",
+        "scripts/cid-insights.sh",
+        "scripts/cid_insights.py",
+    )
+
+    for relative_path in entry_points:
+        assert (REPOSITORY_ROOT / relative_path).is_file(), relative_path

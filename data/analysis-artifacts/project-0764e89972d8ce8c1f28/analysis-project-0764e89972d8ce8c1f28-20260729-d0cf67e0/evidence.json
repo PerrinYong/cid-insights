@@ -1,0 +1,36 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-0764e89972d8ce8c1f28",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L103",
+      "source_snapshot_id": "source-0764e89972d8ce8c1f28-upstream",
+      "accessed_at": "2026-07-29T17:16:00Z",
+      "supports": [
+        "identity"
+      ],
+      "excerpt": "帮助 GEO 从业者的工具集合平台",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-home",
+      "source_type": "official_homepage",
+      "source_url": "https://supergeo.info/",
+      "source_snapshot_id": "source-0764e89972d8ce8c1f28-home",
+      "accessed_at": "2026-07-29T17:16:00Z",
+      "supports": [
+        "product_model",
+        "differentiation",
+        "business_and_technology.pricing_model",
+        "claims.claim-workflow",
+        "claims.claim-scoring",
+        "claims.claim-monitoring",
+        "claims.claim-loop"
+      ],
+      "excerpt": "13 款工具覆盖规划、创作、竞品研究和监控：包括写作 Brief、关键词研究、GEO 评分、Q&A 对齐、内容改写、Schema 生成、实体密度、格式分析、竞品与引用来源分析、引用监控和多 URL 仪表盘。",
+      "strength": "explicit"
+    }
+  ]
+}

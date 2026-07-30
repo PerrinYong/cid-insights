@@ -9,6 +9,7 @@
 - [DuckDB / Parquet 分析快照](docs/data/analytical-snapshot.md)
 - [来源、推断与质量规范](docs/data/provenance-and-quality.md)
 - [V1.1 数据聚合、分析与呈现](docs/design/data-aggregation-analysis-presentation.md)
-- [每日运行手册](automation/runbooks/daily-cycle.md)
+- [每日运行手册](docs/operations/daily-production-runbook.md)
 
-V1.1 框架位于 `apps/pipeline` 和 `apps/web`。早期 Python / DeepSeek / Vue 原型已从当前工作树移除，只保留在 Git 历史中。
+V1.1 框架由 `pipeline`、`scripts`、`prompts`、`data` 和 `apps/web` 组成。早期
+Python / DeepSeek / Vue 原型已从当前工作树移除，只保留在 Git 历史中。

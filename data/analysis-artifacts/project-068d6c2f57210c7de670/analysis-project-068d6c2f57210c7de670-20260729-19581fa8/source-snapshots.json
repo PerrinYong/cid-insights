@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-068d6c2f57210c7de670",
+  "snapshots": [
+    {
+      "snapshot_id": "source-068d6c2f57210c7de670-upstream",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L997",
+      "captured_at": "2026-07-29T17:36:00Z",
+      "content_path": "source-snapshots/source-068d6c2f57210c7de670-upstream.md",
+      "content_format": "markdown",
+      "content_sha256": "5ce78dd21c19d8fd6ee5e632c24c5dff6a3c02b199e80bcfcc747f5117a0b2ec",
+      "byte_count": 399,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-068d6c2f57210c7de670-home",
+      "source_url": "https://z3r0.fans/",
+      "captured_at": "2026-07-29T17:36:00Z",
+      "content_path": "source-snapshots/source-068d6c2f57210c7de670-home.md",
+      "content_format": "markdown",
+      "content_sha256": "b30e112e0824474c54c1188c03210b79c75d18b0f4c5a304dfe66113693aee7b",
+      "byte_count": 1014,
+      "truncated": true
+    }
+  ]
+}

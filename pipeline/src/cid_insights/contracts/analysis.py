@@ -1,0 +1,537 @@
+from __future__ import annotations
+
+from datetime import date, datetime
+from enum import Enum
+from pathlib import Path, PurePosixPath
+from typing import Literal
+
+from pydantic import AwareDatetime, Field, HttpUrl, model_validator
+
+from cid_insights.contracts.base import ContractModel
+from cid_insights.contracts.research import ResearchAttemptLedger
+from cid_insights.contracts.review import HumanReviewResolution
+
+
+class EvidenceStrength(str, Enum):
+    EXPLICIT = "explicit"
+    STRONG = "strong"
+    SUPPORTING = "supporting"
+
+
+class ClaimKind(str, Enum):
+    SOURCE_FACT = "source_fact"
+    CODE_FACT = "code_fact"
+    STRUCTURED_EXTRACTION = "structured_extraction"
+    REASONED_INFERENCE = "reasoned_inference"
+    EDITORIAL_INTERPRETATION = "editorial_interpretation"
+
+
+class AIRole(str, Enum):
+    NONE = "none"
+    ASSISTIVE = "assistive"
+    CORE = "core"
+    AGENTIC = "agentic"
+    UNKNOWN = "unknown"
+
+
+class ConfidenceValue(ContractModel):
+    value: float = Field(ge=0, le=1)
+    rationale: str = Field(min_length=1, max_length=300)
+
+
+class SourceRecordInput(ContractModel):
+    name: str = Field(min_length=1)
+    description: str
+    developer: str = Field(min_length=1)
+    project_url: HttpUrl | None = None
+    github_url: HttpUrl | None = None
+    source_board: str
+    collected_on: date | None = None
+
+
+class AnalysisJob(ContractModel):
+    schema_version: Literal["1.0", "1.1", "1.2"] = "1.1"
+    job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
+    run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
+    project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
+    source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    reason: Literal[
+        "project_added",
+        "material_description_changed",
+        "status_changed",
+        "primary_url_changed",
+        "link_unreachable",
+        "manual_review",
+        "historical_backfill",
+    ]
+    source_record: SourceRecordInput
+    research_targets: list[
+        Literal[
+            "upstream_record",
+            "project_homepage",
+            "github_readme",
+            "official_documentation",
+            "app_store",
+            "developer_blog",
+            "repository_metadata",
+        ]
+    ] = Field(min_length=1)
+    required_schema: Literal["project-analysis-2.0"] = "project-analysis-2.0"
+    prompt_version: str = "project-research-2.0"
+    evidence_snapshot_requirement: Literal["optional", "required"] = "optional"
+    taxonomy_version: str
+    output_directory: str
+    trigger_mode: (
+        Literal["incremental_change", "incremental_queue", "specified_projects"] | None
+    ) = None
+    triggered_via: Literal["pipeline_cli", "owner_control", "scheduled_task"] | None = None
+    requested_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def versioned_trigger_metadata(self) -> AnalysisJob:
+        if self.schema_version == "1.2" and (
+            self.trigger_mode is None or self.triggered_via is None or self.requested_at is None
+        ):
+            raise ValueError("Analysis Job 1.2 requires complete trigger metadata")
+        return self
+
+
+class ProjectIdentity(ContractModel):
+    project_name: str
+    developer_name: str
+    primary_url: HttpUrl | None = None
+    repository_url: HttpUrl | None = None
+
+
+class EditorialContent(ContractModel):
+    one_sentence: str = Field(min_length=20, max_length=180)
+    short_summary: str = Field(min_length=40, max_length=500)
+    why_it_matters: str = Field(min_length=20, max_length=500)
+    key_takeaways: list[str] = Field(min_length=1, max_length=4)
+
+
+class ProblemModel(ContractModel):
+    target_users: list[str] = Field(min_length=1, max_length=4)
+    usage_contexts: list[str] = Field(min_length=1, max_length=5)
+    jobs_to_be_done: list[str] = Field(min_length=1, max_length=4)
+    pain_points: list[str] = Field(min_length=1, max_length=5)
+    existing_alternatives: list[str] = Field(default_factory=list, max_length=5)
+
+
+class ProductModel(ContractModel):
+    product_forms: list[str] = Field(min_length=1, max_length=4)
+    platforms: list[str] = Field(default_factory=list, max_length=6)
+    core_capabilities: list[str] = Field(min_length=1, max_length=6)
+    workflow: list[str] = Field(min_length=1, max_length=8)
+    ai_role: AIRole
+    delivery_mode: list[str] = Field(default_factory=list, max_length=4)
+    privacy_characteristics: list[str] = Field(default_factory=list, max_length=4)
+
+
+class Differentiation(ContractModel):
+    distinctive_points: list[str] = Field(default_factory=list, max_length=5)
+    tradeoffs: list[str] = Field(default_factory=list, max_length=5)
+    limitations: list[str] = Field(default_factory=list, max_length=5)
+    comparable_projects: list[str] = Field(default_factory=list, max_length=5)
+
+
+class TechnologyFact(ContractModel):
+    name: str
+    category: str
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class TechnologyInference(ContractModel):
+    name: str
+    category: str
+    confidence: ConfidenceValue
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class BusinessAndTechnology(ContractModel):
+    open_source: Literal["yes", "no", "partial", "unknown"]
+    pricing_model: list[str] = Field(default_factory=list, max_length=4)
+    technology_facts: list[TechnologyFact] = Field(default_factory=list)
+    technology_inferences: list[TechnologyInference] = Field(default_factory=list)
+
+
+class TaxonomySelection(ContractModel):
+    primary_domain: str
+    secondary_domains: list[str] = Field(default_factory=list, max_length=2)
+    primary_jtbd: str
+    capability_tags: list[str] = Field(min_length=1, max_length=6)
+    user_tags: list[str] = Field(min_length=1, max_length=4)
+    technology_tags: list[str] = Field(default_factory=list, max_length=8)
+    taxonomy_suggestions: list[str] = Field(default_factory=list, max_length=4)
+
+
+class Claim(ContractModel):
+    claim_id: str = Field(pattern=r"^claim-[a-zA-Z0-9._-]+$")
+    kind: ClaimKind
+    statement: str = Field(min_length=4, max_length=500)
+    evidence_ids: list[str] = Field(default_factory=list)
+    confidence: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def facts_require_evidence(self) -> Claim:
+        if (
+            self.kind
+            in {
+                ClaimKind.SOURCE_FACT,
+                ClaimKind.CODE_FACT,
+                ClaimKind.STRUCTURED_EXTRACTION,
+            }
+            and not self.evidence_ids
+        ):
+            raise ValueError("fact claims require at least one evidence_id")
+        return self
+
+
+class AnalysisQuality(ContractModel):
+    analysis_confidence: float = Field(ge=0, le=1)
+    evidence_coverage: float = Field(ge=0, le=1)
+    unknown_fields: list[str] = Field(default_factory=list)
+    review_required: bool
+    review_reasons: list[str] = Field(default_factory=list)
+
+
+class ProjectAnalysis(ContractModel):
+    schema_version: Literal["2.0"] = "2.0"
+    analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
+    project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
+    analyzed_at: datetime
+    identity: ProjectIdentity
+    editorial: EditorialContent
+    problem_model: ProblemModel
+    product_model: ProductModel
+    differentiation: Differentiation
+    business_and_technology: BusinessAndTechnology
+    taxonomy: TaxonomySelection
+    claims: list[Claim] = Field(min_length=1)
+    quality: AnalysisQuality
+
+
+class EvidenceItem(ContractModel):
+    evidence_id: str = Field(pattern=r"^ev-[a-zA-Z0-9._-]+$")
+    source_type: Literal[
+        "upstream_record",
+        "official_homepage",
+        "official_readme",
+        "official_documentation",
+        "app_store",
+        "developer_blog",
+        "repository_code",
+        "repository_metadata",
+    ]
+    source_url: HttpUrl
+    source_snapshot_id: str | None = Field(
+        default=None,
+        pattern=r"^source-[a-zA-Z0-9._-]+$",
+    )
+    accessed_at: datetime
+    supports: list[str] = Field(min_length=1)
+    excerpt: str = Field(min_length=1, max_length=500)
+    strength: EvidenceStrength
+
+
+class EvidenceCollection(ContractModel):
+    schema_version: Literal["1.0", "1.1"] = "1.1"
+    project_id: str
+    evidence: list[EvidenceItem] = Field(min_length=1)
+
+
+class ResearchSourceSnapshot(ContractModel):
+    snapshot_id: str = Field(pattern=r"^source-[a-zA-Z0-9._-]+$")
+    source_url: HttpUrl
+    captured_at: datetime
+    content_path: str = Field(pattern=r"^source-snapshots/[a-zA-Z0-9._-]+\.(txt|md|json)$")
+    content_format: Literal["plain_text", "markdown", "json"]
+    content_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    byte_count: int = Field(ge=1, le=262_144)
+    truncated: bool
+
+
+class ResearchSourceSnapshotCollection(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
+    snapshots: list[ResearchSourceSnapshot] = Field(min_length=1, max_length=12)
+
+    @model_validator(mode="after")
+    def snapshot_identifiers_and_paths_are_unique(
+        self,
+    ) -> ResearchSourceSnapshotCollection:
+        snapshot_ids = [snapshot.snapshot_id for snapshot in self.snapshots]
+        if len(snapshot_ids) != len(set(snapshot_ids)):
+            raise ValueError("snapshot_id must be unique within a source snapshot manifest")
+        content_paths = [snapshot.content_path for snapshot in self.snapshots]
+        if len(content_paths) != len(set(content_paths)):
+            raise ValueError("content_path must be unique within a source snapshot manifest")
+        return self
+
+
+class ValidationSummary(ContractModel):
+    json_valid: bool
+    required_fields_complete: bool
+    unsupported_claims: int = Field(ge=0)
+
+
+class AgentUsage(ContractModel):
+    token_measurement: Literal["reported", "estimated", "unavailable"] = "unavailable"
+    input_tokens: int | None = Field(default=None, ge=0)
+    cached_input_tokens: int | None = Field(default=None, ge=0)
+    output_tokens: int | None = Field(default=None, ge=0)
+    total_tokens: int | None = Field(default=None, ge=0)
+    cost_measurement: Literal["reported", "estimated", "unavailable"] = "unavailable"
+    cost_usd: float | None = Field(default=None, ge=0)
+    note: str | None = Field(default=None, max_length=300)
+
+    @model_validator(mode="after")
+    def measurements_match_values(self) -> AgentUsage:
+        token_values = (
+            self.input_tokens,
+            self.cached_input_tokens,
+            self.output_tokens,
+            self.total_tokens,
+        )
+        if self.token_measurement == "unavailable" and any(
+            value is not None for value in token_values
+        ):
+            raise ValueError("unavailable token measurement cannot contain token values")
+        if self.token_measurement != "unavailable" and all(value is None for value in token_values):
+            raise ValueError("available token measurement requires at least one token value")
+        if self.cost_measurement == "unavailable" and self.cost_usd is not None:
+            raise ValueError("unavailable cost measurement cannot contain cost_usd")
+        if self.cost_measurement != "unavailable" and self.cost_usd is None:
+            raise ValueError("available cost measurement requires cost_usd")
+        if "estimated" in {self.token_measurement, self.cost_measurement} and not self.note:
+            raise ValueError("estimated usage requires a measurement note")
+        return self
+
+
+class AgentRun(ContractModel):
+    schema_version: Literal["1.0", "1.1"] = "1.1"
+    job_id: str
+    project_id: str
+    source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    agent: Literal["codex", "chatgpt"]
+    model: str = Field(min_length=1)
+    execution_surface: (
+        Literal[
+            "codex_cli",
+            "chatgpt_desktop_session",
+            "chatgpt_desktop_scheduled_task",
+        ]
+        | None
+    ) = None
+    orchestration_prompt: str | None = Field(default=None, min_length=1)
+    reasoning_effort: (
+        Literal[
+            "none",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max",
+            "ultra",
+        ]
+        | None
+    ) = None
+    prompt_version: str = Field(min_length=1)
+    analysis_schema_version: str = Field(min_length=1)
+    taxonomy_version: str = Field(min_length=1)
+    started_at: datetime
+    completed_at: datetime
+    status: Literal["success", "needs_review", "failed"]
+    sources_visited: list[HttpUrl] = Field(default_factory=list)
+    validation_summary: ValidationSummary
+    usage: AgentUsage = Field(default_factory=AgentUsage)
+
+    @model_validator(mode="after")
+    def completion_follows_start(self) -> AgentRun:
+        if self.completed_at < self.started_at:
+            raise ValueError("completed_at must not precede started_at")
+        if self.schema_version == "1.1" and self.reasoning_effort is None:
+            raise ValueError("Agent Run 1.1 requires reasoning_effort")
+        return self
+
+
+class AnalysisExecutionRecord(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    analysis_id: str
+    project_id: str
+    job_id: str
+    run_id: str
+    source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    trigger_mode: Literal[
+        "incremental_change",
+        "incremental_queue",
+        "specified_projects",
+        "legacy_unknown",
+    ]
+    triggered_via: Literal[
+        "pipeline_cli",
+        "owner_control",
+        "scheduled_task",
+        "legacy_unknown",
+    ]
+    requested_at: AwareDatetime
+    reason: str
+    agent: Literal["codex", "chatgpt"]
+    model: str = Field(min_length=1)
+    execution_surface: Literal[
+        "codex_cli",
+        "chatgpt_desktop_session",
+        "chatgpt_desktop_scheduled_task",
+        "legacy_unknown",
+    ]
+    orchestration_prompt: str
+    reasoning_effort: str | None = None
+    prompt_version: str = Field(min_length=1)
+    started_at: AwareDatetime
+    completed_at: AwareDatetime
+    artifact_directory: str
+    result_files: list[str] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_execution_record(self) -> AnalysisExecutionRecord:
+        if self.started_at > self.completed_at:
+            raise ValueError("execution completed_at must not precede started_at")
+        if self.requested_at > self.completed_at:
+            raise ValueError("execution completed_at must not precede requested_at")
+        if len(self.result_files) != len(set(self.result_files)):
+            raise ValueError("execution result_files must be unique")
+        for value in [self.artifact_directory, *self.result_files]:
+            path = PurePosixPath(value)
+            if path.is_absolute() or ".." in path.parts or not value.strip():
+                raise ValueError("execution paths must be non-empty safe relative paths")
+        return self
+
+
+class AnalysisBundle(ContractModel):
+    analysis: ProjectAnalysis
+    evidence: EvidenceCollection
+    run: AgentRun
+    job: AnalysisJob | None = None
+    execution: AnalysisExecutionRecord | None = None
+    source_snapshots: ResearchSourceSnapshotCollection | None = None
+    research_attempts: ResearchAttemptLedger | None = None
+    review_resolution: HumanReviewResolution | None = None
+    brief_path: Path | None = None
+
+    @model_validator(mode="after")
+    def validate_relations(self) -> AnalysisBundle:
+        project_ids = {
+            self.analysis.project_id,
+            self.evidence.project_id,
+            self.run.project_id,
+        }
+        if self.source_snapshots is not None:
+            project_ids.add(self.source_snapshots.project_id)
+        if self.review_resolution is not None:
+            project_ids.add(self.review_resolution.project_id)
+        if self.research_attempts is not None:
+            project_ids.add(self.research_attempts.project_id)
+        if self.job is not None:
+            project_ids.add(self.job.project_id)
+        if self.execution is not None:
+            project_ids.add(self.execution.project_id)
+        if len(project_ids) != 1:
+            raise ValueError("project_id must match across the analysis bundle")
+        if self.job is not None and self.job.job_id != self.run.job_id:
+            raise ValueError("Analysis Job job_id must match the Agent run")
+        if self.execution is not None:
+            if self.execution.analysis_id != self.analysis.analysis_id:
+                raise ValueError("execution record analysis_id must match the analysis")
+            if self.execution.job_id != self.run.job_id:
+                raise ValueError("execution record job_id must match the Agent run")
+            if self.execution.source_fingerprint != self.run.source_fingerprint:
+                raise ValueError("execution source_fingerprint must match the Agent run")
+            if self.execution.agent != self.run.agent:
+                raise ValueError("execution record agent must match the Agent run")
+            if self.execution.model != self.run.model:
+                raise ValueError("execution record model must match the Agent run")
+            if self.execution.execution_surface != (self.run.execution_surface or "legacy_unknown"):
+                raise ValueError("execution surface must match the Agent run")
+            if self.execution.orchestration_prompt != (
+                self.run.orchestration_prompt or "legacy_unknown"
+            ):
+                raise ValueError("execution orchestration prompt must match the Agent run")
+            if self.execution.reasoning_effort != self.run.reasoning_effort:
+                raise ValueError("execution reasoning_effort must match the Agent run")
+            if self.execution.prompt_version != self.run.prompt_version:
+                raise ValueError("execution prompt_version must match the Agent run")
+            if self.execution.started_at != self.run.started_at:
+                raise ValueError("execution started_at must match the Agent run")
+            if self.execution.completed_at != self.run.completed_at:
+                raise ValueError("execution completed_at must match the Agent run")
+            if self.job is not None:
+                if self.execution.run_id != self.job.run_id:
+                    raise ValueError("execution run_id must match the Analysis Job")
+                if self.execution.trigger_mode != (self.job.trigger_mode or "legacy_unknown"):
+                    raise ValueError("execution trigger_mode must match the Analysis Job")
+                if self.execution.triggered_via != (self.job.triggered_via or "legacy_unknown"):
+                    raise ValueError("execution triggered_via must match the Analysis Job")
+                if self.execution.reason != self.job.reason:
+                    raise ValueError("execution reason must match the Analysis Job")
+        if self.review_resolution is not None and self.review_resolution.job_id != self.run.job_id:
+            raise ValueError("review resolution job_id must match the Agent run")
+        if self.research_attempts is not None:
+            if self.research_attempts.job_id != self.run.job_id:
+                raise ValueError("research attempt ledger job_id must match the Agent run")
+            if not self.research_attempts.succeeded:
+                raise ValueError("formal analysis requires a successful research attempt ledger")
+
+        if not self.run.started_at <= self.analysis.analyzed_at <= self.run.completed_at:
+            raise ValueError("analyzed_at must fall within the Agent run interval")
+
+        evidence_ids = [evidence_item.evidence_id for evidence_item in self.evidence.evidence]
+        if len(evidence_ids) != len(set(evidence_ids)):
+            raise ValueError("evidence_id must be unique within an analysis bundle")
+        resolved_evidence_ids = set(evidence_ids)
+        referenced_ids = {
+            evidence_id for claim in self.analysis.claims for evidence_id in claim.evidence_ids
+        }
+        for fact in self.analysis.business_and_technology.technology_facts:
+            referenced_ids.update(fact.evidence_ids)
+        for inference in self.analysis.business_and_technology.technology_inferences:
+            referenced_ids.update(inference.evidence_ids)
+
+        missing = sorted(referenced_ids - resolved_evidence_ids)
+        if missing:
+            raise ValueError(f"unresolved evidence references: {', '.join(missing)}")
+
+        referenced_snapshot_ids = {
+            evidence_item.source_snapshot_id
+            for evidence_item in self.evidence.evidence
+            if evidence_item.source_snapshot_id is not None
+        }
+        if self.source_snapshots is None:
+            if referenced_snapshot_ids:
+                raise ValueError("evidence references source snapshots without a snapshot manifest")
+            return self
+
+        snapshot_ids = [snapshot.snapshot_id for snapshot in self.source_snapshots.snapshots]
+        if len(snapshot_ids) != len(set(snapshot_ids)):
+            raise ValueError("snapshot_id must be unique within an analysis bundle")
+        snapshots_by_id = {
+            snapshot.snapshot_id: snapshot for snapshot in self.source_snapshots.snapshots
+        }
+        unresolved_snapshot_ids = sorted(referenced_snapshot_ids - snapshots_by_id.keys())
+        if unresolved_snapshot_ids:
+            raise ValueError(
+                "unresolved source snapshot references: " + ", ".join(unresolved_snapshot_ids)
+            )
+        for evidence_item in self.evidence.evidence:
+            if evidence_item.source_snapshot_id is None:
+                continue
+            snapshot = snapshots_by_id[evidence_item.source_snapshot_id]
+            if str(snapshot.source_url).rstrip("/") != str(evidence_item.source_url).rstrip("/"):
+                raise ValueError(
+                    f"{evidence_item.evidence_id} source URL differs from its source snapshot"
+                )
+            if not self.run.started_at <= snapshot.captured_at <= self.run.completed_at:
+                raise ValueError(
+                    f"{snapshot.snapshot_id} captured_at must fall within the Agent run"
+                )
+        return self

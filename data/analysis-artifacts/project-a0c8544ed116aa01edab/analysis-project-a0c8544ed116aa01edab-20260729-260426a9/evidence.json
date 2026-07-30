@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-a0c8544ed116aa01edab",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/pages/README-Programmer-Edition.md#L22",
+      "source_snapshot_id": "source-a0c8544ed116aa01edab-upstream",
+      "accessed_at": "2026-07-29T17:16:00Z",
+      "supports": [
+        "identity"
+      ],
+      "excerpt": "面向 iPhone 和 iPad 的原生 Python 3.14.6 开发工作台",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/Python-IDE/PythonIDE-iOS",
+      "source_snapshot_id": "source-a0c8544ed116aa01edab-readme",
+      "accessed_at": "2026-07-29T17:16:00Z",
+      "supports": [
+        "product_model",
+        "differentiation",
+        "business_and_technology",
+        "claims.claim-runtime",
+        "claims.claim-agent",
+        "claims.claim-native",
+        "claims.claim-source",
+        "claims.claim-insight"
+      ],
+      "excerpt": "AI Agent 可以读取和修改项目文件、运行 Python、分析错误，并调用 Git、SSH、MiniApp、网页及原生工具。",
+      "strength": "explicit"
+    }
+  ]
+}

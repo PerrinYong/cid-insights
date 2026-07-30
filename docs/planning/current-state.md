@@ -1,6 +1,6 @@
 # 当前状态
 
-> 更新时间：2026-07-29
+> 更新时间：2026-07-30
 > 实施基线：V1.5
 
 ## 1. 当前结论
@@ -17,12 +17,17 @@
   → README 摘要与产品网页
 ```
 
-当前重点不是继续扩展宽泛标签，而是：
+**当前系统框架已经达到第一阶段可交付状态。** 本阶段完成标准是上述流程可由 Owner
+通过脚本重复驱动、失败可恢复、结果可校验并能编译到 Web 产品；不是全部历史项目完成
+Insight。完整交付判断和命令见
+[第一阶段系统交付与操作入口](../operations/stage-one-delivery.md)。
 
-1. 让所有历史项目逐批获得 GPT-5.6 或后续模型的证据化 Insight；
-2. 保持每日新增优先、由日程配置统一约束研究额度的增量节奏；
-3. 提升分析覆盖后，再恢复满足双期覆盖门槛的趋势结论；
-4. 完成生产部署、复核界面和持续运营。
+当前重点不是继续扩展宽泛标签或为本次交付追求覆盖率，而是：
+
+1. 由 Owner 按需驱动新增、变化或指定历史项目的 GPT-5.6+ 证据化 Insight；
+2. 使用 `Status` 明确已分析与未分析项目，覆盖积压不阻塞系统交付；
+3. 使用 `Finalize` 或 `Compile` 生成确定性分析、DuckDB / Parquet 和 Web JSON；
+4. 下一阶段决定静态站点或 ECS、长期数据存储和前后端边界。
 
 ## 2. 当前公开数据
 
@@ -33,13 +38,13 @@
 | --- | ---: | --- |
 | 正式项目 / 开发者 | 2,725 / 1,635 | 规范化并完成项目身份去重 |
 | Source Record | 2,762 / 2,763 | 1 条未结构化记录 |
-| 正式分析覆盖 | 95 / 2,725（3.5%） | 只统计质量与输入新鲜度均合格的资产 |
-| 声明证据覆盖 | 441 / 441（100.0%） | 265 条 Evidence |
-| 证据来源快照覆盖 | 175 / 265（66.0%） | 保存并校验当时读取的来源内容 |
+| 正式分析覆盖 | 111 / 2,725（4.1%） | 只统计质量与输入新鲜度均合格的资产 |
+| 声明证据覆盖 | 521 / 521（100.0%） | 299 条 Evidence |
+| 证据来源快照覆盖 | 209 / 299（69.9%） | 保存并校验当时读取的来源内容 |
 | 链接检查覆盖 | 2,725 / 2,725（100.0%） | 2,162 / 2,725 站点存在或限制自动检查；563 待复查 |
 | 达到门槛的变化候选 | 0 | 低覆盖或小样本时由程序抑制 |
 
-数据版本 `data-d455593e4bc479ba0f3f` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.2` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-07-29T16:58:05Z`
+数据版本 `data-084e5f521de0c3be1a0b` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.2` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-07-29T17:56:48Z`
 <!-- cid-insights:owner-status:end -->
 
 README 的“当前公开数据摘要”由当前 Serving 版本确定性生成，是公开数字的首要入口。
@@ -81,16 +86,24 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### Agent 生产
 
-- Analysis Job 1.1；
-- Project Analysis 2.0、Evidence 1.1、Agent Run 1.0；
+- Analysis Job 1.2，记录触发模式、触发入口和请求时间；
+- Project Analysis 2.0、Evidence 1.1、Agent Run 1.1；旧 Agent Run 1.0 保持只读兼容；
 - 有界研究来源快照和 SHA-256；
 - 固定项目 Brief；
 - 事实、代码事实、推断和编辑洞察分离；
 - GPT-5.6 最低模型来源门槛；
 - UTC 时间边界和未来时间检查；
 - approved、review required、rejected、pending 四路分流；
-- `prepare-review` Owner 定向复核；
+- `Analyze --project-id` / `prepare-projects` Owner 指定项目分析，已有合格结果自动跳过；
 - `prepare-backfill` 有界历史回填；
+- 指定项目、历史回填和每日变化三类任务统一排除正式已分析项目与活动队列，Agent 开始前
+  再执行一次来源指纹和质量策略检查；
+- 正式资产保存 `analysis-job.json` 和 `analysis-execution.json`，可追溯任务、触发方式、
+  时间、Agent、精确 LLM 模型、执行界面、结果目录和文件清单；
+- CLI 与 ChatGPT Desktop Session 复用 `prompts/research-run.md`；CLI 通过
+  `CID_INSIGHTS_*` 环境变量接收绝对工作区和输入输出路径，Desktop Prompt 只注入一次
+  绝对工程根，工程内路径继续使用相对路径；
+- `Status` 生成本地 `analysis-history.json` / `.csv` 逐项目分析历史索引；
 - 代表性项目语义回归集：固定主领域、主任务、AI 角色、声明类型、证据门槛和关键编辑
   概念，并将 Agent 筛选与 Owner 人工批准分开记录；
 - 单 Job 研究尝试账本：默认最多 3 次、120 分钟超时、active 幂等等待、失败现场归档和
@@ -133,7 +146,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### 日常运行
 
-- 本地 Codex 自动任务 `cid-insights` 已启用，使用 `gpt-5.6-sol`、`high` 推理强度，
+- 本地 Codex 自动任务 `cid-insights` 已启用，使用 `gpt-5.6-sol`、`medium` 推理强度，
   Asia/Shanghai 每天 01:00 执行，只通知失败运行；
 - `inspect-production-readiness` 在任何无人值守写入前确定性验证仓库、完整 Git 工作区、
   来源基线、关键配置、链接健康 / 身份审计兼容性，以及实际 Codex Desktop automation
@@ -181,14 +194,19 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 Owner 入口：
 
 ```powershell
-.\automation\scripts\daily-production.ps1 -Phase Preflight
-.\automation\scripts\daily-production.ps1 -Phase Inspect
-.\automation\scripts\daily-production.ps1 -Phase Review
-.\automation\scripts\daily-production.ps1 -Phase Prepare -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Finalize -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Backfill -RunId 2026-07-29
-.\automation\scripts\daily-production.ps1 -Phase Verify
-.\automation\scripts\daily-production.ps1 -Phase Preview
+.\scripts\cid-insights.ps1 -Phase Preflight
+.\scripts\cid-insights.ps1 -Phase Inspect
+.\scripts\cid-insights.ps1 -Phase Status
+.\scripts\cid-insights.ps1 -Phase Review
+.\scripts\cid-insights.ps1 -Phase Prepare -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Research -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Finalize -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId analysis-selected-2026-07-29 -ProjectId project-abc
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-29-01 -Limit 8
+.\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
+.\scripts\cid-insights.ps1 -Phase Compile
+.\scripts\cid-insights.ps1 -Phase Verify
+.\scripts\cid-insights.ps1 -Phase Preview
 ```
 
 有界历史覆盖：
@@ -197,12 +215,21 @@ Owner 入口：
 uv run python -m cid_insights inspect-coverage
 ```
 
-Owner 指定项目复核：
+Owner 指定项目分析：
 
 ```powershell
-uv run python -m cid_insights prepare-review `
-  --run-id review-2026-07-29-01 `
+uv run python -m cid_insights prepare-projects `
+  --run-id analysis-selected-2026-07-29 `
   --project-id <project_id>
+```
+
+Owner 分析接下来 N 个未覆盖项目：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase Analyze `
+  -RunId backfill-2026-07-29-01 `
+  -Limit 8 `
+  -ExecuteAgent
 ```
 
 完整说明见

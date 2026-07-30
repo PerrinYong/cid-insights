@@ -26,7 +26,7 @@
 | 13. 核心产品模块 | [信息架构](../product/information-architecture.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 8 个核心路由已接入真实数据并完成浏览器回归 |
 | 14. 当前实现基础 | [当前状态与差距](current-state.md) | 已对齐 | 框架已实现 |
 | 15. 下一阶段方向 | [路线图](roadmap.md) | 已对齐 | 持续真实回填、周期报告与生产托管激活 |
-| 16. 日常内容维护 | [内容运营](../operations/content-operations.md)、[运行手册](../../automation/runbooks/daily-cycle.md) | 已对齐 | 本地定时任务、恢复门禁、复核和原子发布已运行 |
+| 16. 日常内容维护 | [内容运营](../operations/content-operations.md)、[运行手册](../operations/daily-production-runbook.md) | 已对齐 | 本地定时任务、恢复门禁、复核和原子发布已运行 |
 | 17. 结果呈现升级 | [V1.1 设计](../design/data-aggregation-analysis-presentation.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 真实数据页面、图表、下钻和报告样本已实现 |
 | 18. 产品设计原则 | [项目定位](../product/positioning.md#14-产品设计原则)、根 README | 已对齐 | 核心页面已完成桌面、移动端、无障碍与载荷回归 |
 | 19. 差异化定位 | [项目定位](../product/positioning.md#2-背景与上游关系)、[产品范围](../product/product-scope.md#4-明确非目标) | 已对齐 | 待产品验证 |

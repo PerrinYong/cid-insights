@@ -1,0 +1,133 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
+from cid_insights.contracts.source import (
+    ChangeKind,
+    ChangeSet,
+    ParsedSourceSnapshot,
+    ProjectChange,
+    SourceRecord,
+)
+from cid_insights.source_records import representative_source_records
+
+ANALYSIS_REASON_PRIORITY = {
+    ChangeKind.PRIMARY_URL_CHANGED: 0,
+    ChangeKind.STATUS_CHANGED: 1,
+    ChangeKind.LINK_UNREACHABLE: 2,
+    ChangeKind.MATERIAL_DESCRIPTION_CHANGED: 3,
+    ChangeKind.PROJECT_ADDED: 4,
+}
+
+
+def _research_targets(record: SourceRecord) -> list[str]:
+    targets = ["upstream_record", "project_homepage"]
+    if project_repository_url(record):
+        targets.extend(["github_readme", "repository_metadata"])
+    return targets
+
+
+def project_repository_url(record: SourceRecord) -> str | None:
+    for candidate_url in [record.project_url, *record.more_information_urls]:
+        parsed_url = urlsplit(candidate_url)
+        if parsed_url.hostname == "github.com" and len(parsed_url.path.strip("/").split("/")) >= 2:
+            return candidate_url
+    return None
+
+
+def source_record_input(record: SourceRecord) -> SourceRecordInput:
+    return SourceRecordInput(
+        name=record.project_name,
+        description=record.project_description,
+        developer=record.developer_name,
+        project_url=record.project_url,
+        github_url=project_repository_url(record),
+        source_board=record.source_board,
+        collected_on=record.collected_on,
+    )
+
+
+def analysis_input_fingerprint(source_record: SourceRecordInput) -> str:
+    fingerprint_fields = source_record.model_dump(mode="json", exclude={"collected_on"})
+    serialized = json.dumps(
+        fingerprint_fields,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(serialized.encode()).hexdigest()
+
+
+def create_analysis_job_for_record(
+    *,
+    run_id: str,
+    run_directory: Path,
+    taxonomy_version: str,
+    record: SourceRecord,
+    reason: str,
+    trigger_mode: str,
+    triggered_via: str,
+    requested_at: datetime | None = None,
+) -> AnalysisJob:
+    job_id = f"{run_id}-{record.project_id}-{reason}"
+    job_source_record = source_record_input(record)
+    return AnalysisJob(
+        schema_version="1.2",
+        job_id=job_id,
+        run_id=run_id,
+        project_id=record.project_id,
+        source_fingerprint=analysis_input_fingerprint(job_source_record),
+        reason=reason,
+        source_record=job_source_record,
+        research_targets=_research_targets(record),
+        prompt_version="project-research-2.3",
+        evidence_snapshot_requirement="required",
+        taxonomy_version=taxonomy_version,
+        output_directory=(run_directory / "jobs" / "pending" / job_id / "output").as_posix(),
+        trigger_mode=trigger_mode,
+        triggered_via=triggered_via,
+        requested_at=requested_at or datetime.now(timezone.utc),
+    )
+
+
+def create_analysis_jobs(
+    *,
+    run_id: str,
+    run_directory: Path,
+    taxonomy_version: str,
+    change_set: ChangeSet,
+    parsed_snapshot: ParsedSourceSnapshot,
+    triggered_via: str = "pipeline_cli",
+) -> list[AnalysisJob]:
+    records_by_project = representative_source_records(parsed_snapshot)
+    triggering_changes_by_project: dict[str, list[ProjectChange]] = {}
+    for change in change_set.changes:
+        if change.kind in ANALYSIS_REASON_PRIORITY and change.current_source_record_id:
+            triggering_changes_by_project.setdefault(change.project_id, []).append(change)
+
+    jobs: list[AnalysisJob] = []
+    requested_at = datetime.now(timezone.utc)
+    for project_id, changes in sorted(triggering_changes_by_project.items()):
+        selected_change = min(
+            changes,
+            key=lambda change: ANALYSIS_REASON_PRIORITY[change.kind],
+        )
+        record = records_by_project[project_id]
+        jobs.append(
+            create_analysis_job_for_record(
+                run_id=run_id,
+                run_directory=run_directory,
+                taxonomy_version=taxonomy_version,
+                record=record,
+                reason=selected_change.kind.value,
+                trigger_mode="incremental_change",
+                triggered_via=triggered_via,
+                requested_at=requested_at,
+            )
+        )
+    return jobs

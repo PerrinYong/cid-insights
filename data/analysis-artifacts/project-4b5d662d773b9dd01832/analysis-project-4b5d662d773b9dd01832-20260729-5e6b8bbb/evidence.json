@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-4b5d662d773b9dd01832",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L115",
+      "source_snapshot_id": "source-4b5d662d773b9dd01832-upstream",
+      "accessed_at": "2026-07-29T17:16:00Z",
+      "supports": [
+        "identity"
+      ],
+      "excerpt": "图片拖进浏览器秒变 ASCII 字符画，无上传无注册",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-readme",
+      "source_type": "official_readme",
+      "source_url": "https://github.com/can4hou6joeng4/Semaphore",
+      "source_snapshot_id": "source-4b5d662d773b9dd01832-readme",
+      "accessed_at": "2026-07-29T17:16:00Z",
+      "supports": [
+        "product_model",
+        "differentiation",
+        "business_and_technology",
+        "claims.claim-convert",
+        "claims.claim-local",
+        "claims.claim-export",
+        "claims.claim-open",
+        "claims.claim-insight"
+      ],
+      "excerpt": "Pixels are sampled on a local canvas. The production site ships `connect-src 'none'`, so the page cannot send fetch, XHR or WebSocket requests.",
+      "strength": "explicit"
+    }
+  ]
+}

@@ -6,6 +6,33 @@
 
 ### Framework
 
+- 统一所有项目 Insight 入口的程序化去重与审计：Analysis Job 1.2 记录触发模式、入口和
+  请求时间；每日变化、指定项目和增量 N 队列均跳过当前合格正式分析与活动队列，
+  `begin-research-attempt` 在 Agent 开始前再次按项目、来源指纹和质量策略拦截重复研究。
+  新增跨平台 `Analyze` 控制面、`prepare-projects` 指定项目入口、正式
+  `analysis-execution.json`，以及可重建的 Owner JSON / CSV 分析历史索引，逐项目连接
+  分析时间、触发方式、Agent、精确模型版本、结果目录和文件清单。
+- CLI 与 ChatGPT Desktop Session 统一复用 `prompts/research-run.md`：生成后的 Prompt
+  只注入一次绝对工程根，工程内输入输出使用相对路径；Codex CLI 额外通过
+  `CID_INSIGHTS_*` 环境变量获得工作区、运行、pending Job、Prompt、结果摘要、额度和模型
+  上下文。Agent Run 与正式执行记录新增 `execution_surface`，区分 `codex_cli`、
+  `chatgpt_desktop_session` 和 `chatgpt_desktop_scheduled_task`；项目研究 Prompt 升级为
+  2.3。
+- 收敛第一阶段 Owner 控制面：PowerShell、BAT 和 POSIX Shell 三个薄入口共享
+  `scripts/cid_insights.py`，统一提供 `Status`、`Prepare`、`Research`、`Finalize`、
+  `Compile`、`Verify` 和 `Preview`，其中
+  `Research -ExecuteAgent` 通过官方 `codex exec` 固定使用 `gpt-5.6-sol` /
+  `medium`、工作区写入沙箱和实时检索；不能调用 CLI 的宿主仍可执行同一脚本生成的
+  有界 ChatGPT Desktop 交接文件。新增第一阶段交付文档和 88 / 100 成熟度审计，明确
+  历史覆盖率是内容进度而非系统交付门槛。
+- Agent Run 升级至 1.1，新产物必须记录实际推理强度；Serving 分析健康契约升级至
+  1.3，在项目详情和方法页公开模型、推理强度及其分布。Agent Run 1.0 保持兼容，其
+  缺失推理强度明确显示为“历史运行未记录”，不事后猜测。当前标准配置已统一为
+  `gpt-5.6-sol` / `medium`。
+- 完成 Z3r0、ChatCrystal、ChartMini、Pokecut、LeafResume、Octopus、
+  xinsight智创汇和表极客手表应用商店的有界研究与确定性发布；正式 Insight 达到
+  111 / 2,725（4.1%），521 / 521 条声明具有 Evidence，正式浏览器数据更新为
+  `data-084e5f521de0c3be1a0b`。
 - 完成首个 `trend_balanced` 正式维护批次 `backfill-2026-07-30-01`：使用 Codex /
   `gpt-5.6-sol`、Prompt 2.2 和 Evidence 1.1，在六个 30 天趋势分段中选择 8 个不同
   开发者项目并全部通过自动校验；正式覆盖增至 87 / 2,725（3.2%），数据版本更新为
@@ -28,7 +55,7 @@
   `resume-review`、Bundle 哈希和二次确定性校验留痕；项目研究 Prompt 升级到 2.2，
   将 `taxonomy_suggestions` 明确收敛为“现有词表无法表达、且可跨项目复用的核心概念”
   才允许使用的例外机制。未被任何入口引用的旧 `daily-project-research.md` 已删除，
-  日常自动任务继续以统一的 `daily-production-cycle.md` 为唯一编排 Prompt。
+  日常自动任务继续以统一的 `prompts/daily-production.md` 为唯一编排 Prompt。
 - 完成维护研究批次 `backfill-2026-07-29-05`：使用 Codex / `gpt-5.6-sol`、Prompt 2.1
   与 Evidence 1.1 发布短剧大王、GI Damage Calculator、Slay the Spire Calculator、
   IP.IM 和 GPT Image 2。5 次研究尝试全部成功，27 / 27 条声明均有 Evidence，11 / 11
@@ -456,6 +483,11 @@
 
 ### Architecture
 
+- 将离线 Python 生产系统从 `apps/pipeline` 移至一级 `pipeline`，把应用层收敛为
+  `apps/web`；将可执行 Prompt 统一迁移到一级 `prompts`，将 Owner 操作入口统一迁移到
+  一级 `scripts`，并把每日运行手册归入 `docs/operations`。删除职责混杂的
+  `automation` 和 `config/prompts` 结构，明确文档、执行指令、控制面、流水线、数据和
+  Web 产品六个边界。
 - 正式以“Agent 负责理解，程序负责计算”替代 DeepSeek 逐项目批量标签。
 - 从当前工作树移除旧 Python / DeepSeek / CSV / Chart.js / Express 原型，历史仍可通过 Git 追溯。
 - 用 Vue 3、Vite 与 ECharts 替代文档阶段暂定的 Next.js 与 Observable Plot。
