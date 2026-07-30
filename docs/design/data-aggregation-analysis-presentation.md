@@ -45,7 +45,8 @@ CID Insights 采用：
 - JSON Schema、证据、taxonomy 与质量校验；
 - 不可变分析版本和复核队列；
 - DuckDB 聚合、趋势、共现和相似度；
-- Metric Snapshot、Insight Candidate 与 serving bundle。
+- Metric Snapshot、Insight Candidate 与 serving bundle；
+- 将通过校验的四层数据同步到阿里云 RDS PostgreSQL。
 
 ### 产品呈现
 
@@ -81,6 +82,8 @@ review queue or canonical merge
 DuckDB metrics + insight candidates
     ↓
 versioned serving bundle
+    ↓
+RDS PostgreSQL production persistence
     ↓
 Vue product + reports
 ```
@@ -345,6 +348,7 @@ Methodology
   跨项目、开发者、声明、证据、矩阵、趋势窗口与报告的 SQL 对账；
 - 分析输入指纹、过期分析状态和质量策略版本；
 - 带校验和的不可变 serving bundle；
+- 阿里云 RDS PostgreSQL 五 Schema、版本化 Migration、幂等事务同步和运行审计；
 - Vue 真实数据页面、ECharts 图表、组合筛选、分页与 URL 状态；
 - 趋势候选按维度分组的两期占比点线比较、完整分子分母、集中限制说明与代表项目下钻；
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
@@ -357,6 +361,7 @@ Methodology
 后续实现：
 
 - taxonomy 词表完整治理；
+- RDS 生产实例、VPC、白名单、TLS、密钥和首次真实同步验收；
 - 跨版本预置查询与更多指标的 SQL 双算迁移；
 - 批量历史分析、历史 Evidence 1.0 快照迁移和二次语义校验；
 - 生产部署、报告和人工复核界面。

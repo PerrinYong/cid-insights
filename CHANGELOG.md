@@ -6,6 +6,12 @@
 
 ### Framework
 
+- 接受 ADR 0008：生产持久化采用阿里云 RDS for PostgreSQL 17，并以 `cid_raw`、
+  `cid_core`、`cid_insight`、`cid_analytics`、`cid_ops` 五个 Schema 分离原始数据、
+  规范实体、LLM Insight、最终编译结果和运行审计。新增 Psycopg 3 存储模块、版本化 SQL
+  Migration、不可变哈希校验、幂等事务同步、状态检查，以及 PowerShell / BAT / POSIX
+  Shell 的 `DatabaseMigrate`、`DatabaseSync`、`DatabaseStatus` 控制入口。Agent 不直写
+  数据库；DuckDB / Parquet 继续承担确定性计算与 SQL 对账。
 - 接受 ADR 0007：`PerrinYong/cid-insights` 作为私有生产仓库保存完整工程与分析资产；
   公开仓库 `PerrinYong/chinese-independent-developer-insights` 只发布成果摘要、产品截图
   和网站入口，并以 `public/chinese-independent-developer-insights` submodule 接入；

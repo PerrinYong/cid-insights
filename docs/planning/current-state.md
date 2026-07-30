@@ -14,6 +14,7 @@
   → 本地 ChatGPT / Codex 项目研究
   → Schema、证据、模型、Taxonomy 与质量门槛
   → Canonical / Analytical / Serving
+  → 阿里云 RDS PostgreSQL 生产持久化
   → README 摘要与产品网页
 ```
 
@@ -27,7 +28,8 @@ Insight。完整交付判断和命令见
 1. 由 Owner 按需驱动新增、变化或指定历史项目的 GPT-5.6+ 证据化 Insight；
 2. 使用 `Status` 明确已分析与未分析项目，覆盖积压不阻塞系统交付；
 3. 使用 `Finalize` 或 `Compile` 生成确定性分析、DuckDB / Parquet 和 Web JSON；
-4. 在私有生产边界内完善数据和工程，在个人博客子域名发布公开 Web 产品。
+4. 将原始、规范、LLM Insight 和编译结果同步到阿里云 RDS；
+5. 在私有生产边界内完善数据和工程，在个人博客子域名发布公开 Web 产品。
 
 ## 2. 已确定的资产与发布策略
 
@@ -36,6 +38,7 @@ Insight。完整交付判断和命令见
   `public/chinese-independent-developer-insights` 子模块接入；当前只包含成果摘要、
   产品截图和网站引流说明；
 - Web 产品发布到 Project Owner 个人博客子域名；
+- 生产数据持久化采用阿里云 RDS for PostgreSQL 17；
 - 周报、公众号和其他自媒体作为内容传播与业务化渠道；
 - 完整生产实现、后端代码和分析数据不进入公开仓库。
 
@@ -138,6 +141,18 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - README 受控数据摘要和漂移检查；
 - 版本历史只解释数据资产成熟度，不冒充生态趋势。
 
+### 生产数据持久化
+
+- 阿里云 RDS for PostgreSQL 17，代码最低兼容 PostgreSQL 16；
+- `cid_raw` 保存原始快照与文件，`cid_core` 保存规范实体，`cid_insight` 保存 LLM
+  分析、Agent / 模型和证据，`cid_analytics` 保存最终发布文档、指标和洞察候选；
+- `cid_ops` 保存 Migration 和同步运行审计；
+- 版本化 SQL Migration、不可变内容哈希、稳定 ID 和唯一约束保证幂等；
+- 单次同步在事务中完成，失败不留下部分生产版本；
+- Agent 不连接数据库；`Finalize` / `Compile` 只在确定性校验和发布后同步；
+- 本地文件、DuckDB / Parquet 和 Serving 继续承担研究交接、审核、重建、对账和
+  浏览器契约，不被 RDS 取代。
+
 ### 产品网页
 
 - Vue 3、TypeScript、Vite、Apache ECharts；
@@ -217,6 +232,9 @@ Owner 入口：
 .\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-29-01 -Limit 8
 .\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Compile
+.\scripts\cid-insights.ps1 -Phase DatabaseMigrate
+.\scripts\cid-insights.ps1 -Phase DatabaseSync
+.\scripts\cid-insights.ps1 -Phase DatabaseStatus
 .\scripts\cid-insights.ps1 -Phase Verify
 .\scripts\cid-insights.ps1 -Phase Preview
 ```
@@ -281,6 +299,7 @@ Owner 分析接下来 N 个未覆盖项目：
 ### 尚未实现
 
 - 个人博客子域名部署脚本、域名、缓存和访问日志；
+- RDS 生产实例、VPC / 白名单 / TLS / 密钥配置和首次真实同步验收；
 - 公开成果摘要的自动筛选与更新流程；
 - 周报、月报和专题的稳定生产节奏；
 - Taxonomy 图形化治理；
@@ -300,7 +319,9 @@ Owner 分析接下来 N 个未覆盖项目：
 5. 观察复核率、修正率、分析延迟和单项目成本；
 6. 两个趋势窗口的整体覆盖与 30 天分段时间平衡门槛都达到后，重新审阅趋势、报告和
    首页洞察；
-7. 建立个人博客子域名与公开数据投影，并为已建立的公开成果仓库增加受控更新流程；
-8. 建立 CID Insights 周报和自媒体内容生产节奏。
+7. 开通 RDS PostgreSQL 生产实例，完成私网、白名单、TLS、密钥、Migration、全量同步
+   和恢复演练；
+8. 建立个人博客子域名与公开数据投影，并为已建立的公开成果仓库增加受控更新流程；
+9. 建立 CID Insights 周报和自媒体内容生产节奏。
 
 不能通过降低模型、证据或样本门槛来提高表面覆盖率。

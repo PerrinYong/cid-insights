@@ -18,12 +18,13 @@
   → 程序校验、复核分流和正式晋级
   → 程序聚合、统计并生成 DuckDB / Parquet
   → 编译版本化 Serving 与 Web JSON
+  → 按生产版本同步到阿里云 RDS PostgreSQL
   → README 摘要和本地产品网页
 ```
 
 这意味着系统的生产方法、数据契约、脚本入口、失败恢复、质量门禁和产品消费路径已经
-成立。它不意味着全部历史项目已经完成 Insight，也不意味着生产部署和未来数据库已经
-定型。
+成立。它不意味着全部历史项目已经完成 Insight，也不意味着 RDS 实例和 Web 生产部署
+已经完成。
 
 本阶段以“系统是否能正确、可重复地处理任意新增项目”为验收对象，不以“已处理多少历史
 项目”为验收对象。扩大覆盖率是交付后的内容生产任务，可以由 Owner 按容量和价值逐批
@@ -156,7 +157,8 @@ Agent、精确 LLM 模型、正式结果目录和文件清单。`approved` 表�
 6. 生成 DuckDB / Parquet Analytical Snapshot；
 7. 生成不可变 Serving 版本；
 8. 发布浏览器 JSON；
-9. 更新 README 数据摘要、Owner 状态和产品预览。
+9. 更新 README 数据摘要、Owner 状态和产品预览；
+10. 配置 RDS 后，事务式同步原始、规范、LLM Insight 和编译结果。
 
 如果有复核项：
 
@@ -179,7 +181,7 @@ Agent、精确 LLM 模型、正式结果目录和文件清单。`approved` 表�
 
 ## 4. 单独重新编译正式数据
 
-如果正式 Analysis Artifact 已经存在，只需要重新生成分析数据库和 Web 数据，不需要
+如果正式 Analysis Artifact 已经存在，只需要重新生成分析快照、RDS 投影和 Web 数据，不需要
 创建或处理一个运行：
 
 ```powershell
@@ -198,6 +200,8 @@ data/serving/{data_version}
 data/analytical/{data_version}
     ↓
 apps/web/public/data/{data_version}
+    ↓
+Alibaba Cloud RDS PostgreSQL
 ```
 
 ### 编译结果
@@ -207,19 +211,20 @@ apps/web/public/data/{data_version}
 | Analysis Artifact | `data/analysis-artifacts` | 经审核的长期项目 Insight 私有资产 | 是 |
 | Serving | `data/serving/{data_version}` | 完整 Canonical、指标、报告和项目详情 | 可重建 |
 | Analytical | `data/analytical/{data_version}` | DuckDB、Parquet、SQL 对账与数据清单 | 可重建 |
+| RDS | `cid_raw` / `cid_core` / `cid_insight` / `cid_analytics` | 生产持久化与未来服务端查询 | 是 |
 | Web data | `apps/web/public/data/{data_version}` | 当前 Vue 产品读取的公开数据投影 | 是 |
 | Web build | `apps/web/dist` | 可部署的前端静态产物 | 可重建 |
 
-当前系统已经编译到 Web 产品可以直接消费的程度。现阶段的“产品数据库”由不可变 Serving、
-DuckDB/Parquet 和浏览器 JSON 共同承担：
+当前系统已经编译到 Web 产品可以直接消费、并可同步到生产数据库的程度：
 
 - 浏览器只读取版本化静态 JSON，不在客户端重算正式指标；
-- DuckDB / Parquet 支持本地分析、SQL 对账和以后导入数据库；
+- DuckDB / Parquet 支持本地分析、SQL 对账和可重建交换；
+- 阿里云 RDS PostgreSQL 分层保存原始、规范、LLM Insight 和最终编译数据；
 - `current.json` 是原子版本指针；
 - 所有数据包带 manifest、SHA-256、数据版本、来源 revision 和口径版本。
 
-私有生产仓库保存完整实现和数据；Web 只消费公开数据投影。是否引入长期数据库服务仍由
-多用户写入、服务端查询或账户需求决定，不因仓库私有化而提前建设。
+私有生产仓库保存完整实现和文件资产；RDS 是受管生产持久化；Web 只消费公开数据投影。
+当前不为数据库额外建设空的后端 API，未来出现服务端查询或写入职责时再接入。
 
 ## 5. 历史项目的按需处理
 
@@ -254,6 +259,7 @@ DuckDB/Parquet 和浏览器 JSON 共同承担：
 - 正式分析晋级与旧 DeepSeek 结果隔离；
 - 确定性指标、交叉矩阵、相似度、趋势门槛和报告数据；
 - DuckDB / Parquet、SQL 对账、不可变 Serving 和原子 Web 数据发布；
+- RDS PostgreSQL 分层 Schema、版本化 Migration、幂等同步和运行审计；
 - README 摘要、Vue 产品框架、项目详情、趋势、图谱、报告和方法页；
 - 桌面、移动、键盘、数据表、错误重试和浏览器回归；
 - 手动脚本入口与可选本地 Scheduled task。
@@ -264,7 +270,7 @@ DuckDB/Parquet 和浏览器 JSON 共同承担：
 - 低覆盖下强行生成趋势；
 - 个人博客子域名、CDN、缓存和访问日志；
 - ECS 自动部署；
-- 长期在线数据库；
+- RDS 生产实例开通、网络与凭据配置、首次真实同步验收；
 - 写入型后端 API；
 - 浏览器内人工复核后台；
 - 订阅、收藏、个性化和公开访问 API。
@@ -295,11 +301,12 @@ DuckDB/Parquet 和浏览器 JSON 共同承担：
 - 所有正式结论可追溯到模型、Prompt、证据与数据版本：通过；
 - DeepSeek、GPT-5 和无运行证明资产不能进入正式数据：通过；
 - 程序聚合、DuckDB / Parquet、Serving 和 Web JSON 可重建：通过；
+- RDS Schema、Migration、幂等同步和状态检查框架：通过；生产实例连接待验收；
 - Python、前端、Schema、语义回归、构建、端到端与可访问性门禁：通过；
 - 历史 2,725 项全部完成 Insight：明确不是本阶段硬门槛。
 
-剩余 12 分主要来自内容样本覆盖仍低、成本遥测未被所有宿主提供，以及生产部署、长期
-数据库和写入型后端尚未决策。它们不会阻止当前系统作为第一阶段框架交付。
+剩余 12 分主要来自内容样本覆盖仍低、成本遥测未被所有宿主提供，以及 RDS 实例、Web
+生产部署和写入型后端尚未完成。它们不会阻止当前系统作为第一阶段框架交付。
 
 ## 9. 下一阶段实施边界
 
@@ -311,12 +318,14 @@ DuckDB/Parquet 和浏览器 JSON 共同承担：
   保存 Git 历史和发布权限；
 - Web 产品发布到 Project Owner 个人博客子域名；
 - 完整代码、后端、Prompt 和分析数据不进入公开仓库；
+- 生产持久化采用阿里云 RDS for PostgreSQL；
 - 周报、公众号和其他自媒体承担持续内容分发。
 
 ### 仍需实现
 
 - 定义 Web 公开字段与私有字段；
 - 配置个人博客子域名和正式部署；
+- 开通 RDS 实例，完成 VPC、白名单、TLS、密钥和首次全量同步验收；
 - 建立公开成果摘要的自动筛选与更新流程；
 - 需要搜索服务、账户、复核写入或订阅时再建立私有后端 API；
-- 数据库和 API 继续消费现有 Canonical / Analysis Artifact 契约。
+- 未来 API 继续消费现有 Canonical / Analysis Artifact 契约和 RDS 数据层。

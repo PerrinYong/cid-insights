@@ -6,6 +6,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from psycopg import Error as PsycopgError
 from pydantic import ValidationError
 
 from cid_insights.analysis_history import write_analysis_history
@@ -30,6 +31,14 @@ from cid_insights.research_attempts import (
 )
 from cid_insights.semantic_regression import inspect_semantic_regressions
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
+from cid_insights.storage.rds import (
+    DEFAULT_MIGRATIONS_ROOT,
+    RdsConfigurationError,
+    RdsSettings,
+    inspect_rds,
+    migrate_rds,
+    synchronize_rds,
+)
 from cid_insights.workflows.coverage import inspect_analysis_coverage
 from cid_insights.workflows.daily import (
     bootstrap_source_baseline,
@@ -49,7 +58,7 @@ from cid_insights.workflows.run_status import inspect_runs
 TRIGGERED_VIA_CHOICES = ("pipeline_cli", "owner_control", "scheduled_task")
 
 
-def _format_validation_error(error: ValidationError | ValueError) -> str:
+def _format_validation_error(error: Exception) -> str:
     if isinstance(error, ValidationError):
         messages = [
             f"{'.'.join(str(part) for part in detail['loc'])}: {detail['msg']}"
@@ -621,6 +630,39 @@ def build_parser() -> argparse.ArgumentParser:
         help=("Publish approved maintenance analyses while preserving the source baseline"),
     )
     _add_publication_arguments(partial_publication)
+
+    rds_migrate = subparsers.add_parser(
+        "rds-migrate",
+        help="Apply versioned CID Insights schemas to Alibaba Cloud RDS PostgreSQL",
+    )
+    rds_migrate.add_argument(
+        "--migrations-root",
+        type=Path,
+        default=DEFAULT_MIGRATIONS_ROOT,
+    )
+
+    rds_sync = subparsers.add_parser(
+        "rds-sync",
+        help="Persist raw, normalized, Agent Insight, and compiled data to RDS",
+    )
+    rds_sync.add_argument("--workspace-root", type=Path, default=Path("."))
+    rds_sync.add_argument(
+        "--parsed-snapshot",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    rds_sync.add_argument("--runs-root", type=Path, default=Path("data/runs"))
+    rds_sync.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    rds_sync.add_argument("--serving-manifest", type=Path)
+
+    subparsers.add_parser(
+        "rds-status",
+        help="Inspect RDS schema versions, current publication, and layer row counts",
+    )
     return parser
 
 
@@ -1102,6 +1144,61 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(summary_path)
+        return
+
+    if args.command == "rds-migrate":
+        try:
+            report = migrate_rds(
+                RdsSettings.from_environment(),
+                migrations_root=args.migrations_root,
+            )
+        except (
+            RdsConfigurationError,
+            PsycopgError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
+        return
+
+    if args.command == "rds-sync":
+        try:
+            report = synchronize_rds(
+                RdsSettings.from_environment(),
+                workspace_root=args.workspace_root,
+                parsed_snapshot_path=args.parsed_snapshot,
+                runs_root=args.runs_root,
+                analysis_root=args.analysis_root,
+                serving_manifest_path=args.serving_manifest,
+            )
+        except (
+            RdsConfigurationError,
+            PsycopgError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
+        return
+
+    if args.command == "rds-status":
+        try:
+            report = inspect_rds(RdsSettings.from_environment())
+        except (
+            RdsConfigurationError,
+            PsycopgError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
         return
 
     parser.error("unknown command")

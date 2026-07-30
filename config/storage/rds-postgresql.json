@@ -1,0 +1,24 @@
+{
+  "engine": "alibaba_cloud_rds_postgresql",
+  "target_major_version": 17,
+  "minimum_major_version": 16,
+  "connection_environment": {
+    "dsn": "CID_RDS_DSN",
+    "sslmode": "CID_RDS_SSLMODE",
+    "sslrootcert": "CID_RDS_SSLROOTCERT",
+    "connect_timeout_seconds": "CID_RDS_CONNECT_TIMEOUT_SECONDS",
+    "required": "CID_RDS_REQUIRED"
+  },
+  "schemas": {
+    "operations": "cid_ops",
+    "raw": "cid_raw",
+    "core": "cid_core",
+    "insight": "cid_insight",
+    "analytics": "cid_analytics"
+  },
+  "publication": {
+    "local_files_are_staging_assets": true,
+    "rds_is_production_persistence": true,
+    "llm_direct_database_write_allowed": false
+  }
+}

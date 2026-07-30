@@ -11,6 +11,7 @@
 ├── pipeline/
 │   ├── src/cid_insights/            # Python 数据生产与编译实现
 │   │   ├── contracts/               # 数据契约与跨文件一致性
+│   │   ├── storage/                 # RDS 迁移、持久化与同步
 │   │   └── workflows/               # 运行生命周期与状态流转
 │   └── tests/                       # 流水线行为与质量回归
 ├── scripts/
@@ -96,6 +97,7 @@ scripts\cid-insights.bat <phase>
 这是离线生产系统，不是用户应用，因此不放在 `apps/`：
 
 - `contracts/`：外部数据契约、跨文件一致性和契约文件读写；
+- `storage/`：RDS PostgreSQL 配置、版本化迁移、幂等同步和状态检查；
 - `workflows/`：每日运行、回填、复核、覆盖检查和发布生命周期；
 - 顶层领域模块：来源解析、身份、变化、证据质量、指标、Serving 和分析快照；
 - `cli.py`：Python 命令行适配，只把命令映射到领域函数；
@@ -116,6 +118,8 @@ Agent 负责语义研究，Python 负责确定性解析、校验、统计、编�
 
 除正式 Insight 和隔离审计资产外，其余数据默认可重建并由 `.gitignore` 排除。
 `apps/web/public/data` 是 Serving 的部署适配副本，不是新的事实来源。
+生产数据同时按层同步到阿里云 RDS；本地文件仍是 Agent、审核、分析构建和灾难恢复边界，
+不因引入数据库而被省略。
 
 ### `apps/web/`：面向用户的产品应用
 
@@ -150,6 +154,7 @@ scripts ───────→ pipeline CLI ───────→ workflows
 
 pipeline ──────→ packages/contracts/schema
 pipeline ──────→ serving / analytical / web data
+pipeline storage ──────→ Alibaba Cloud RDS PostgreSQL
 pipeline ──────→ README / Owner-facing status summaries
 apps/web ──────→ versioned web data
 publication review ──────→ public showcase submodule
@@ -165,7 +170,8 @@ docs ──────────→ describes every boundary; never serves as
 5. Web 不读取运行目录、内部 CSV 或 Python 对象；
 6. 公共协议由 `packages/contracts/schema` 表达；
 7. 公开成果子模块不读取 `data`、`pipeline`、`prompts` 或 `apps/web` 源码；
-8. 没有第二个真实实现前，不引入仓储接口、插件层或通用 `service` 层。
+8. Agent 和 Web 前端不直连 RDS，只有 `pipeline.storage` 负责迁移与写入；
+9. 没有第二个真实实现前，不引入仓储接口、插件层或通用 `service` 层。
 
 ## 4. 数据目标结构
 
@@ -198,7 +204,7 @@ manifest，避免多个顶层目录分别切换造成跨层版本不一致。
 ## 5. 配置边界
 
 - 环境变量：凭据、端点和宿主环境；
-- `config/`：来源、项目身份、Taxonomy、质量规则、日程和统计定义；
+- `config/`：来源、项目身份、Taxonomy、质量规则、日程、统计和非密钥存储定义；
 - `prompts/`：Agent 的可执行语义规范；
 - 运行参数：Run ID、阶段、额度和调试范围；
 - 业务定义不得散落在视图组件、控制脚本或 Scheduled task 的临时文字中。

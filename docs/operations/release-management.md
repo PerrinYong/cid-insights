@@ -34,7 +34,8 @@
 4. 完成前端预览或契约验证；
 5. 写发布 manifest；
 6. 原子切换当前版本；
-7. 保留上一稳定版本。
+7. 将同一数据版本事务式同步到 RDS；
+8. 保留上一稳定版本。
 
 每个新 Serving 版本还生成 `version-history.json`。首次启用时从已校验历史版本建立
 基线；后续从上一正式版本沿用紧凑快照并追加当前版本，避免每天重新读取全部历史
@@ -45,6 +46,7 @@
 回滚必须能够：
 
 - 切回上一发布版本；
+- 对上一版本重新执行 RDS 幂等同步，使数据库 current publication 与文件指针对齐；
 - 不删除失败批次；
 - 记录原因、影响和后续修复；
 - 避免旧前端读取不兼容的新契约。
@@ -153,6 +155,8 @@ git add public/chinese-independent-developer-insights
 - [ ] 发布契约通过验证。
 - [ ] serving 生成语义发生变化时已提升生成器版本。
 - [ ] Analytical Snapshot manifest、Parquet 校验和、关系行数和 SQL 对账通过。
+- [ ] 生产环境 RDS Migration 和同步成功，`DatabaseStatus` 的 current publication
+      与 Serving 指针一致。
 - [ ] 核心指标与明细对账。
 - [ ] 代表项目引用有效。
 - [ ] 前端核心路径可用。

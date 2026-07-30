@@ -20,6 +20,7 @@ ADR 用于记录会长期影响产品、数据或系统边界的决定。
 | [0005](0005-agent-research-deterministic-analytics.md) | Accepted | Agent 项目研究与确定性分析分离 |
 | [0006](0006-vue-vite-echarts-web-framework.md) | Accepted | Vue 3、Vite 与 ECharts 作为 Web 框架 |
 | [0007](0007-private-production-public-publication.md) | Accepted | 私有生产系统与公开成果分发分离 |
+| [0008](0008-rds-postgresql-production-persistence.md) | Accepted | 阿里云 RDS PostgreSQL 作为生产持久化层 |
 
 ## 新 ADR 模板
 

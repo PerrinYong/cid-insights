@@ -25,6 +25,19 @@ class ControlPlaneError(RuntimeError):
     """An actionable error at the human-operated control boundary."""
 
 
+def rds_is_configured() -> bool:
+    return bool(os.environ.get("CID_RDS_DSN", "").strip())
+
+
+def rds_is_required() -> bool:
+    value = os.environ.get("CID_RDS_REQUIRED", "false").strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off", ""}:
+        return False
+    raise ControlPlaneError("CID_RDS_REQUIRED must be true or false")
+
+
 def run_command(command: str, *arguments: str) -> None:
     executable = shutil.which(command)
     if executable is None:
@@ -432,6 +445,28 @@ def render_public_summaries() -> None:
     run_command("npm", "--prefix", "apps/web", "run", "capture:previews")
 
 
+def synchronize_rds_after_publication() -> None:
+    configured = rds_is_configured()
+    required = rds_is_required()
+    if not configured:
+        if required:
+            raise ControlPlaneError("CID_RDS_REQUIRED is true but CID_RDS_DSN is not configured.")
+        print(
+            "RDS sync skipped: CID_RDS_DSN is not configured. "
+            "Local files remain staging and recovery assets."
+        )
+        return
+    run_pipeline("rds-sync")
+
+
+def ensure_required_rds_is_reachable() -> None:
+    if not rds_is_required():
+        return
+    if not rds_is_configured():
+        raise ControlPlaneError("CID_RDS_REQUIRED=true but CID_RDS_DSN is not configured")
+    run_pipeline("rds-migrate")
+
+
 def phase_finalize(run_id: str) -> None:
     run_directory = f"data/runs/{run_id}"
     if not (REPOSITORY_ROOT / run_directory).is_dir():
@@ -453,6 +488,7 @@ def phase_finalize(run_id: str) -> None:
         if action == "repair":
             raise ControlPlaneError(f"Run {run_id} requires operator repair. Run Inspect first.")
 
+    ensure_required_rds_is_reachable()
     run_pipeline("process-run", "--run-directory", run_directory)
     run = find_run(inspect_runs(), run_id)
     summary_ready = False
@@ -492,10 +528,12 @@ def phase_finalize(run_id: str) -> None:
             raise ControlPlaneError(f"Run {run_id} cannot be finalized from action '{action}'.")
     if summary_ready:
         render_public_summaries()
+        synchronize_rds_after_publication()
 
 
 def phase_compile() -> None:
     require_baseline("Incremental baseline is missing. Bootstrap or complete a daily run first.")
+    ensure_required_rds_is_reachable()
     serving_arguments = [
         "build-serving",
         "--parsed-snapshot",
@@ -533,7 +571,11 @@ def phase_compile() -> None:
         "apps/web/public/data",
     )
     render_public_summaries()
-    print(f"Compiled formal analyses to {manifest_path}, DuckDB/Parquet, and browser data.")
+    synchronize_rds_after_publication()
+    print(
+        f"Compiled formal analyses to {manifest_path}, DuckDB/Parquet, browser data, "
+        "and configured RDS persistence."
+    )
 
 
 def assert_generated_contracts_current() -> None:
@@ -604,6 +646,9 @@ def create_argument_parser() -> argparse.ArgumentParser:
             "analyze",
             "finalize",
             "compile",
+            "databasemigrate",
+            "databasesync",
+            "databasestatus",
             "verify",
             "preview",
         ],
@@ -658,6 +703,9 @@ def main() -> int:
         ),
         "finalize": lambda: phase_finalize(run_id),
         "compile": phase_compile,
+        "databasemigrate": lambda: run_pipeline("rds-migrate"),
+        "databasesync": lambda: run_pipeline("rds-sync"),
+        "databasestatus": lambda: run_pipeline("rds-status"),
         "verify": phase_verify,
         "preview": lambda: run_command(
             "npm",
@@ -677,6 +725,10 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (ControlPlaneError, subprocess.CalledProcessError, json.JSONDecodeError) as error:
+    except (
+        ControlPlaneError,
+        subprocess.CalledProcessError,
+        json.JSONDecodeError,
+    ) as error:
         print(f"CID Insights control error: {error}", file=sys.stderr)
         raise SystemExit(1) from error

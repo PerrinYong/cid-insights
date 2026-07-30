@@ -56,12 +56,14 @@ V1.1 已额外完成 Agent 契约、每日运行状态机、Scheduled task Promp
 - 自动生成 Analysis Job；
 - 真实 Codex / ChatGPT Scheduled task 研究；
 - Analysis Artifact、Evidence 与 Agent Run 合并；
+- 阿里云 RDS PostgreSQL 分层持久化、Migration、幂等同步和运行审计；
 
 本阶段不以兼容旧 CLI、中文 CSV 或批次目录为目标。
 
 **当前状态：框架已完成并可交付。** 来源快照、四板面解析、稳定身份、增量变化、
 Analysis Job、Agent 研究契约、Evidence 来源快照、质量分流、正式晋级、确定性指标、
-DuckDB / Parquet、SQL 对账、不可变 Serving 和 Web 数据发布已经在真实数据上形成闭环。
+DuckDB / Parquet、SQL 对账、不可变 Serving 和 Web 数据发布已经在真实数据上形成闭环；
+RDS 持久化框架已实现，生产实例和首次真实同步仍待部署验收。
 历史项目 Insight 覆盖属于交付后的内容生产，不再作为本阶段完成条件。准确进度由
 `Status` 脚本和 [当前状态与差距](current-state.md)提供。
 
@@ -155,7 +157,8 @@ Project Owner 个人博客子域名；具体托管实现仍可在静态主机与
 私有生产、公开 Web、公开摘要仓库和内容业务的边界已经由
 [ADR 0007](../adr/0007-private-production-public-publication.md)确定。公开成果仓库及其
 submodule 边界已经建立；下一阶段需要实现个人博客子域名部署、公开数据投影和受控摘要
-更新。是否引入长期数据库和后端 API 仍由真实在线查询、账户或写入需求决定。历史项目覆盖、
+更新，并完成 RDS PostgreSQL 生产实例、网络、凭据和首次同步。数据库选型已经确定；
+后端 API 仍由真实在线查询、账户或写入需求决定。历史项目覆盖、
 周报、月报和专题在系统交付后由 Owner 按需驱动，不作为当前框架交付的阻塞条件。操作入口见
 [第一阶段系统交付与操作入口](../operations/stage-one-delivery.md)，功能细节仍使用
 [实施方案输入模板](implementation-input-template.md)约束范围和验收。

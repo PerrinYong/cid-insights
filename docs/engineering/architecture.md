@@ -11,6 +11,7 @@
 - 可复现：给定版本和配置可以重建结果；
 - 可增量：只处理新增、修改和需要重算的项目；
 - 可审核：质量问题、推断和人工修订有记录；
+- 可持久：原始、规范、Insight 和编译结果进入受管数据库并可独立恢复；
 - 可发布：前端读取稳定、版本化的数据契约；
 - 可演进：标签、模型和统计规则可以独立版本化；
 - 可降级：LLM 或可选来源不可用时，确定性流程仍可运行。
@@ -31,6 +32,11 @@
 ┌──────────────────────▼──────────────────────┐
 │ Content & Metrics                          │
 │ Aggregates · Trends · Findings · Reports   │
+└──────────────────────┬──────────────────────┘
+                       │ compiled datasets
+┌──────────────────────▼──────────────────────┐
+│ Production Persistence                     │
+│ RDS PostgreSQL · Versions · Run audit      │
 └──────────────────────┬──────────────────────┘
                        │ validated projects and insights
 ┌──────────────────────▼──────────────────────┐
@@ -121,6 +127,15 @@
 - 报告内容有草稿、审核、发布状态；
 - 编辑解释不能覆盖计算结果。
 
+### Production persistence
+
+- 由确定性程序把已校验的原始、规范、Insight 和编译数据同步到 RDS PostgreSQL；
+- 使用五个命名 Schema 隔离数据层和运维审计；
+- 以稳定 ID、内容哈希、数据版本和唯一约束实现幂等；
+- 迁移和同步均记录版本、状态、输入、输出和错误；
+- 单次同步事务失败时不产生部分生产版本；
+- Agent 和浏览器均不直接写入或查询生产表。
+
 ### Publication
 
 - 生成前端稳定契约；
@@ -161,20 +176,24 @@ created
 
 ### 原始层
 
-不可变源文件和来源元数据。存储为压缩源快照和 manifest。
+不可变源文件和来源元数据。本地保存压缩源快照和 manifest，生产同步到
+`cid_raw.source_snapshots` 与 `cid_raw.source_files`，文件内容、字节数和 SHA-256
+共同形成审计边界。
 
 ### 规范与分析层
 
 开发者、项目、观察、变化、Agent 分析、断言和证据。以 JSON 作为 Agent 边界，每个
 数据版本生成 Canonical / Enriched Parquet 和可查询 DuckDB catalog。
 
-该层属于私有生产资产，只保存在 `PerrinYong/cid-insights` 及其受控备份中。
+通过质量审查后，规范实体进入 `cid_core`，LLM 分析、模型版本、证据和来源快照进入
+`cid_insight`。本地不可变文件仍作为 Agent 交接、审核、重建和 Git 审计资产。
 
 ### 派生层
 
 指标、趋势、报告草稿和质量结果。当前由版本化 Python 领域逻辑生成 Metrics
 Parquet，并由 DuckDB SQL 独立对账关键数量；具备等价回归证据后再逐项迁移计算，
-不同时维护两套未经验证的口径。
+不同时维护两套未经验证的口径。通过校验的发布文档、指标和 Insight Candidate 同步到
+`cid_analytics`，为未来 API 和产品查询提供稳定生产数据。
 
 ### 发布层
 
@@ -182,6 +201,10 @@ Vue/Vite 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告
 
 发布层是唯一允许进入公开 Web 的数据投影。禁止前端或公开摘要仓库绕过发布层读取内部
 CSV、Analysis Artifact、Evidence 或运行记录。
+
+RDS 是生产持久化系统，不取代文件契约、DuckDB 分析快照或 Serving 发布协议。文件负责
+可审计生产与恢复，DuckDB / Parquet 负责确定性分析和对账，RDS 负责受管持久化与未来
+服务端读取，Serving 负责浏览器消费。
 
 ## 6. 关键架构规则
 
@@ -212,6 +235,9 @@ CSV、Analysis Artifact、Evidence 或运行记录。
 ### 安全配置
 
 令牌只从环境或密钥系统读取，不写入日志、批次和前端资源。
+
+RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路径不得写入仓库、Agent
+产物或浏览器资源。
 
 ## 7. 可观测性
 
@@ -257,6 +283,7 @@ CSV、Analysis Artifact、Evidence 或运行记录。
 
 - Python 3.12+、uv、Pydantic；
 - DuckDB + Parquet；
+- Alibaba Cloud RDS for PostgreSQL 17、Psycopg 3；
 - Vue 3 + TypeScript + Vite + Apache ECharts；
 - 静态优先发布；
 - 私有 Git-backed 人工审核；

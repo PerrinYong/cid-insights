@@ -133,7 +133,7 @@ Analytical Snapshot 1.0 在每次构建时从不同发布对象交叉验证：
 
 ## 6. 当前边界
 
-- 现有确定性 Python 领域逻辑仍负责构造 Analytics Payload；DuckDB 负责规范化持久化、
+- 现有确定性 Python 领域逻辑仍负责构造 Analytics Payload；DuckDB 负责本地规范化快照、
   查询和独立 SQL 对账。
 - 这避免在同一迭代中重写已验证的矩阵、关联和相似度算法。后续只有在 SQL 版本具备
   等价回归证据后，才逐项迁移计算职责。
@@ -142,3 +142,6 @@ Analytical Snapshot 1.0 在每次构建时从不同发布对象交叉验证：
   版本。两者语义不同：前者观察分析与质量覆盖，后者用于明细级数据差异研究。
 - `data/analytical` 是可重建运行产物，不进入 Git；正式 Analysis Artifact 和浏览器
   serving 数据仍按照仓库发布策略管理。
+- 阿里云 RDS PostgreSQL 是生产持久化系统。它按同一 `data_version` 保存原始、规范、
+  Insight 和编译结果，但不取代 DuckDB / Parquet 的可重建计算与独立对账职责。同步方法见
+  [RDS 数据存储](rds-storage.md)。

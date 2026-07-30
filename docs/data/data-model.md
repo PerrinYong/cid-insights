@@ -371,7 +371,24 @@ methodology
 
 每次发布必须先写完整版本，再原子切换“当前版本”，避免前端读取到一半新、一半旧的数据。
 
-## 19. 版本与兼容
+## 19. RDS 生产映射
+
+领域契约仍由 Pydantic、JSON Schema 和版本化文件定义；RDS 是这些已校验资产的生产
+持久化投影，不反向成为 Agent 输出协议。
+
+| 数据层 | PostgreSQL Schema | 主要内容 |
+| --- | --- | --- |
+| 原始 | `cid_raw` | Source Snapshot、原始文件、内容哈希 |
+| 规范 | `cid_core` | Developer、Project、Source Record、Parse Issue |
+| Insight | `cid_insight` | Analysis Artifact、Agent / Model、Evidence、来源快照 |
+| 编译 | `cid_analytics` | Publication、Serving 文档、Metric Snapshot、Insight Candidate |
+| 运维 | `cid_ops` | Schema Migration 和同步运行 |
+
+同一 `project_id`、`analysis_id` 和 `data_version` 在文件、DuckDB / Parquet、RDS 和
+Serving 层保持一致。数据库表只接受程序校验后的结果；Agent 不直接写表。详细结构和运行
+方法见 [RDS 数据存储](rds-storage.md)。
+
+## 20. 版本与兼容
 
 - 破坏字段语义或结构：提升主版本；
 - 新增可选字段：提升次版本；

@@ -14,12 +14,16 @@ Pydantic + JSON Schema quality gates
     ↓
 DuckDB + Parquet canonical analytics
     ↓
+Alibaba Cloud RDS for PostgreSQL production persistence
+    ↓
 Versioned serving bundle
     ↓
 Vue 3 + TypeScript + Vite + ECharts
 ```
 
-首阶段不运行长期在线后端。只有账户、订阅、社区纠错或实时查询成为已验证需求后，才增加在线 API 和事务数据库。
+首阶段不运行长期在线 API。生产数据持久化使用阿里云 RDS PostgreSQL；Web 继续只读取
+版本化 serving bundle。只有账户、订阅、社区纠错或实时查询成为已验证需求后，才增加
+在线 API，前端不得直接连接数据库。
 
 ## 2. Web 产品
 
@@ -98,6 +102,21 @@ DuckDB 可直接、高效读取 Parquet：
 规范化为 16 张 DuckDB / Parquet 关系表，并从 SQL 独立对账项目、开发者、分析、
 声明、证据、矩阵、趋势窗口和报告数量，不改变现有 Analytics Payload 契约。跨版本预置查询及
 更多指标的 SQL 等价迁移将在具有双算回归证据后逐项进行。
+
+### Alibaba Cloud RDS for PostgreSQL
+
+- RDS PostgreSQL 17 是生产持久化目标，代码最低兼容 PostgreSQL 16；
+- Psycopg 3 是唯一数据库驱动；
+- `cid_raw`、`cid_core`、`cid_insight`、`cid_analytics` 和 `cid_ops` 五个 Schema
+  分别保存原始、规范、LLM Insight、编译结果和运行审计；
+- 数据库迁移和同步只能由确定性 Python 程序执行；
+- Agent 仍只写任务输出目录，不持有数据库写权限；
+- 同步按发布版本幂等执行，并在单个事务内提交；
+- RDS 使用 VPC 私网地址、IP 白名单和 TLS，凭据只来自环境或密钥系统。
+
+RDS 是生产事实持久化和未来服务端查询基础；DuckDB / Parquet 仍负责可重建分析计算、
+SQL 对账、交换和本地研究。两者职责互补，不维护两套独立业务口径。操作方法见
+[RDS 数据存储](../data/rds-storage.md)。
 
 ## 4. Agent 研究
 
@@ -189,6 +208,7 @@ Vite 生成静态 HTML、CSS、JavaScript 和数据资源。发布失败不替�
 - 不采用中文 CSV 作为系统接口；
 - 不让前端读取运行目录；
 - 不以 Express 作为首阶段生产服务；
-- 不建设 FastAPI / PostgreSQL，除非出现在线写入和事务需求；
+- 不让 Web 前端或 Agent 直接访问 PostgreSQL；
+- 不在没有真实在线职责时建设空的 FastAPI / Express 服务；
 - 不同时引入多套数据处理引擎；
 - 不在模型升级时自动重跑全部历史项目。

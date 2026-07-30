@@ -308,7 +308,9 @@ LLM 执行方式：
 4. 只晋级 approved 资产；
 5. 构建 Canonical、Enriched、Metrics 和 Insight Candidate；
 6. 生成 DuckDB / Parquet 分析快照并执行 SQL 对账；
-7. 生成不可变 Serving 版本、浏览器最小数据和原子 current 指针。
+7. 生成不可变 Serving 版本、浏览器最小数据和原子 current 指针；
+8. 配置 RDS 后，把原始、规范、LLM Insight 和编译结果作为同一生产版本事务式同步到
+   阿里云 RDS PostgreSQL。
 
 这里的“编译”是确定性数据编译，不调用 LLM 计算项目数、占比、排序或趋势。
 
@@ -344,6 +346,26 @@ LLM 执行方式：
 人工复核前可执行 `Review` 生成本地只读索引。修正任务文件后使用页面给出的
 `resume-review` 命令记录说明，再重新执行 `Finalize`。工作台不提供直接批准按钮，
 不得通过编辑状态文件绕过质量门禁。
+
+**RDS 持久化**
+
+首次部署或 Migration 变化后执行：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase DatabaseMigrate
+```
+
+`Finalize` 和 `Compile` 在存在 `CID_RDS_DSN` 时自动执行数据库同步。也可以从当前已校验
+数据版本单独重放：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase DatabaseSync
+.\scripts\cid-insights.ps1 -Phase DatabaseStatus
+```
+
+生产环境应设置 `CID_RDS_REQUIRED=true`，使缺少连接配置或同步失败直接阻断流程。Agent
+不连接数据库；只有程序在校验、晋级和编译完成后写入。完整配置、安全边界和跨平台命令见
+[RDS 数据存储](../data/rds-storage.md)。
 
 ### Step 3.5：用剩余额度持续补齐历史 Insight
 
@@ -458,7 +480,7 @@ build` 后再使用 `npm --prefix apps/web run preview`。
 | 本地 Vite | 开发、Owner 验收 | `-Phase Preview` |
 | 个人博客子域名 | 正式公开 Web 产品 | 只部署 `apps/web/dist` 和公开 Web 数据投影；托管实现待完成 |
 | GitHub Pages | 子域名的候选静态托管 | 私有仓库构建并发布 Artifact，不公开源码仓库 |
-| ECS | 需要私有后端、数据库或服务端能力时使用 | 部署脚本尚未实现 |
+| ECS | 需要在线 API、服务端搜索或账户能力时使用 | 部署脚本尚未实现；数据库已独立采用 RDS |
 
 私有仓库保存完整代码、Prompt 和分析数据。公开成果仓库位于
 `public/chinese-independent-developer-insights` submodule，只发布成果摘要、产品截图和
@@ -565,6 +587,7 @@ uv run python -m cid_insights inspect-runs --limit 20
 | 作废分析审计记录 | `data/quarantine/analysis-artifacts/{project_id}` | 是，仅私有仓库 |
 | 完整 Serving | `data/serving/{data_version}` | 否 |
 | DuckDB / Parquet | `data/analytical/{data_version}` | 否 |
+| 生产持久化数据 | 阿里云 RDS 的 `cid_raw` / `cid_core` / `cid_insight` / `cid_analytics` | 否，由程序同步 |
 | 浏览器发布数据 | `apps/web/public/data/{data_version}` | 是，仅私有仓库；部署后公开 |
 | Web 构建 | `apps/web/dist` | 否 |
 | 稳定配置与 Prompt | `config`、`prompts` | 是 |
@@ -605,6 +628,7 @@ uv run python -m cid_insights inspect-coverage
 - GPT-5.6 最低模型来源门槛和前端逐项目模型标识；
 - 任务分流、人工复核审计、幂等恢复与原子发布；
 - DuckDB / Parquet、确定性指标、报告、网页和版本历史；
+- 阿里云 RDS PostgreSQL 的分层 Schema、版本化 Migration、幂等事务同步和状态检查；
 - 受控 README 数据摘要生成、幂等更新和 CI 漂移检查；
 - 模型策略感知的覆盖巡检、日常与维护双队列选择、剩余额度自动回填；
 - 本地只读 Owner 复核工作台，集中展示真实 review / rejected 队列与恢复命令；
@@ -615,6 +639,7 @@ uv run python -m cid_insights inspect-coverage
 尚未实现：
 
 - 可在浏览器中直接编辑或批准的写入型复核界面；
+- RDS 生产实例的创建、网络白名单、密钥注入和真实数据首次同步验收；
 - 个人博客子域名与正式部署脚本；
 - 公开成果摘要的自动筛选与更新流程；
 - 大规模历史项目覆盖；

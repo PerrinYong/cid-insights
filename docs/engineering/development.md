@@ -44,6 +44,17 @@ Remove-Item Env:VITE_BASE_PATH
 - 前端环境变量不得包含服务端凭据；
 - 新增变量时同步更新示例、文档和验证逻辑。
 
+RDS 开发变量统一使用 `CID_RDS_*`。无 `CID_RDS_DSN` 时，本地测试和编译不连接数据库；
+生产环境应设置 `CID_RDS_REQUIRED=true`，避免误跳过持久化。迁移、同步和状态检查分别执行：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase DatabaseMigrate
+.\scripts\cid-insights.ps1 -Phase DatabaseSync
+.\scripts\cid-insights.ps1 -Phase DatabaseStatus
+```
+
+数据库结构和安全配置见 [RDS 数据存储](../data/rds-storage.md)。
+
 ## 3. 功能变更流程
 
 1. 确认对应用户任务和产品范围；
@@ -86,6 +97,7 @@ Remove-Item Env:VITE_BASE_PATH
 - Python：Ruff lint、Ruff format、Pytest；
 - Web：Vue TypeScript 检查、Vitest、Vite 生产构建；
 - 契约：Pydantic JSON Schema 与生成的 TypeScript 类型；
+- 存储：Psycopg 3、版本化 SQL Migration 和 RDS 同步回归测试；
 - 根目录提供 `check`、`test`、`build` 等统一脚本；
 - CI 和本地使用相同命令；
 - Python 依赖由 `pyproject.toml` 声明、`uv.lock` 固定，CI 使用 `--locked`

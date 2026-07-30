@@ -10,7 +10,7 @@
 日常流程由两种执行者协作：
 
 - 确定性程序：准备任务、校验、合并、统计、生成 DuckDB / Parquet 分析快照与
-  serving bundle；
+  serving bundle，并把校验后的生产版本同步到 RDS；
 - Codex / ChatGPT 定时任务：研究任务清单中的新增或实质变化项目。
 
 Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、不计算全局指标、不发布网站。
@@ -68,6 +68,9 @@ PowerShell 形式：
 .\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-29-01 -Limit 8 -ExecuteAgent
 .\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Compile
+.\scripts\cid-insights.ps1 -Phase DatabaseMigrate
+.\scripts\cid-insights.ps1 -Phase DatabaseSync
+.\scripts\cid-insights.ps1 -Phase DatabaseStatus
 .\scripts\cid-insights.ps1 -Phase Verify
 .\scripts\cid-insights.ps1 -Phase Preview
 ```
@@ -181,8 +184,8 @@ Owner `Finalize` 在调用 `process-run` 前再次读取该报告：`wait` 表�
 供 ChatGPT Desktop Session 执行的同一份 Prompt。CLI 子进程通过 `CID_INSIGHTS_*`
 环境变量接收工程根、运行目录、pending 输入、Prompt、交接文件、结果摘要、额度、模型和
 执行界面。两种模式都不执行发布。`Compile` 从当前来源基线和正式
-Analysis Artifact 重建 Serving、DuckDB / Parquet 和 Web JSON，适用于不需要晋级运行
-产物的数据重编译。
+Analysis Artifact 重建 Serving、DuckDB / Parquet 和 Web JSON，并在配置 RDS 后同步
+生产版本，适用于不需要晋级运行产物的数据重编译。
 新建日常运行后必须再次巡检，因为身份裁决失配等问题只能在固定本次来源 revision 后判定；
 Owner `Prepare` 脚本和 Scheduled task 都在任何 Agent 研究前执行这道运行后门禁。
 `inspect-coverage` 依据当前质量策略中的 Agent、最低模型版本和当前规范来源输入，计算
@@ -241,6 +244,11 @@ Analysis Artifact，并参与 Bundle SHA-256。方法页只公开尝试次数、
 `data/current/identity-review.json`；没有新快照的历史回填只会复用与来源 revision、
 正式项目 ID 和全部规范 URL 身份指纹兼容的现有健康与身份基线。存在 pending、rejected 或
 review-required 任务时不会推进完整运行或来源基线，必须先解决或做出明确复核决定。
+
+Owner 控制面的 `Finalize` / `Compile` 在 `CID_RDS_DSN` 存在时继续执行 `rds-sync`；
+生产环境应设置 `CID_RDS_REQUIRED=true`，禁止无配置静默跳过。RDS 同步以当前 Serving
+manifest 为版本边界，在单个事务内写入原始、规范、Insight 和编译层；失败不影响已经
+原子发布的文件资产，但控制入口返回失败，必须修复后幂等重试。Agent 从不持有数据库写权限。
 人工复核和历史回填运行处于 `partial`、不存在 review-required / rejected、同时已有
 approved 资产时，可以使用 `publish-approved` 晋级这些资产并重建分析快照与公开数据。
 该检查点发布不改变运行状态、不移动来源、链接健康或身份审计基线，pending Job 继续留在
