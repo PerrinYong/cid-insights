@@ -1,0 +1,33 @@
+# CID Insights 单项目 Insight 运行任务
+
+工程根目录：
+
+```text
+{{WORKSPACE_ROOT}}
+```
+
+切换到该目录；工程内路径一律相对该目录解析。只处理运行 `{{RUN_ID}}` 的待研究项目，
+最多 `{{RESEARCH_LIMIT}}` 个 Job。执行界面：`{{EXECUTION_SURFACE}}`。
+
+CLI 会提供 `CID_INSIGHTS_*` 环境变量；Desktop Session 没有环境变量时，使用上述绝对
+根目录和工程内相对路径。
+
+执行前完整读取：
+
+- `prompts/project-insight.md`
+- `config/schedules/daily.json`
+- 每个 Job 的 `analysis-job.json`
+- Job 指定的 JSON Schema
+
+约束：
+
+1. 实际使用 `gpt-5.6-sol`、`medium`；宿主不符合时停止，不得伪造运行记录。
+2. 只处理 `data/runs/{{RUN_ID}}/jobs/pending/`，不创建运行、不重算已分析项目。
+3. 每项开始前执行 `begin-research-attempt`；只有 `started_new_attempt=true` 才继续。
+4. 按 `project-analysis-2.1` 同时输出业务/产品、商业模式、技术实现视角及证据。
+5. `agent-run.json` 记录实际 Agent、模型、推理强度、执行界面、Prompt 与真实 UTC 时间；
+   `orchestration_prompt` 写 `prompts/project-insight-run.md`。
+6. 每项执行带 Job 的 `validate-bundle`，再以真实结果完成 Research Attempt。
+7. 不执行合并、统计、宏观 Insight、发布、前端构建、Git commit 或 push。
+
+结束时只报告成功、失败、待处理、待复核数量，以及实际 Agent、模型和推理强度。

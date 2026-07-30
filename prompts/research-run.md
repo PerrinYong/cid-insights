@@ -1,4 +1,4 @@
-# CID Insights 项目 Insight 运行任务
+# CID Insights 单项目 Insight 运行任务（兼容入口）
 
 工程根目录的绝对路径是：
 
@@ -51,7 +51,8 @@ PYTHONPATH
    `agent-run.json` 必须记录实际 `agent`、`model`、`reasoning_effort`、Prompt、
    Schema、Taxonomy、输入指纹、`execution_surface` 和真实 UTC 时间。执行界面必须
    使用本文声明的 `{{EXECUTION_SURFACE}}`，`orchestration_prompt` 必须写为
-   `prompts/research-run.md`；不得根据 Agent 名称猜测。
+   `prompts/research-run.md`；不得根据 Agent 名称猜测。新控制面使用语义更明确的
+   `prompts/project-insight-run.md`，本文件保留用于兼容已有自动化入口。
 5. 对每个 Bundle 执行带 Analysis Job 的 `validate-bundle`。通过后执行
    `finish-research-attempt --outcome success`；明确失败时使用受控错误码完成失败尝试，
    不覆盖其他项目。

@@ -16,6 +16,11 @@ from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
 )
+from cid_insights.macro_insights import (
+    prepare_macro_insight_job,
+    promote_macro_insight_bundle,
+    validate_macro_insight_bundle,
+)
 from cid_insights.owner_review_workspace import write_owner_review_workspace
 from cid_insights.owner_status import synchronize_owner_status
 from cid_insights.quality import (
@@ -564,6 +569,52 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("data/analytical"),
     )
 
+    prepare_macro = subparsers.add_parser(
+        "prepare-macro-insight",
+        help="Create an idempotent macro Insight job from compiled serving data",
+    )
+    prepare_macro.add_argument("--repository-root", type=Path, default=Path("."))
+    prepare_macro.add_argument("--serving-manifest", type=Path, required=True)
+    prepare_macro.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/macro-runs"),
+    )
+    prepare_macro.add_argument(
+        "--report-type",
+        choices=("weekly", "monthly", "quarterly", "topic"),
+        required=True,
+    )
+    prepare_macro.add_argument("--period-start", type=date.fromisoformat)
+    prepare_macro.add_argument("--period-end", type=date.fromisoformat)
+    prepare_macro.add_argument("--topic")
+    prepare_macro.add_argument(
+        "--triggered-via",
+        choices=TRIGGERED_VIA_CHOICES,
+        default="pipeline_cli",
+    )
+
+    validate_macro = subparsers.add_parser(
+        "validate-macro-insight",
+        help="Validate a macro Insight bundle against its exact compiled inputs",
+    )
+    validate_macro.add_argument("--repository-root", type=Path, default=Path("."))
+    validate_macro.add_argument("--job", type=Path, required=True)
+    validate_macro.add_argument("--output-directory", type=Path, required=True)
+
+    promote_macro = subparsers.add_parser(
+        "promote-macro-insight",
+        help="Validate and persist an immutable macro Insight bundle",
+    )
+    promote_macro.add_argument("--repository-root", type=Path, default=Path("."))
+    promote_macro.add_argument("--job", type=Path, required=True)
+    promote_macro.add_argument("--output-directory", type=Path, required=True)
+    promote_macro.add_argument(
+        "--destination",
+        type=Path,
+        default=Path("data/macro-insights"),
+    )
+
     frontend_publication = subparsers.add_parser(
         "publish-web-data",
         help="Publish verified browser payloads from a serving manifest",
@@ -657,6 +708,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("data/analysis-artifacts"),
     )
+    rds_sync.add_argument(
+        "--macro-insight-root",
+        type=Path,
+        default=Path("data/macro-insights"),
+    )
     rds_sync.add_argument("--serving-manifest", type=Path)
 
     subparsers.add_parser(
@@ -738,6 +794,7 @@ def main() -> None:
             report = inspect_analysis_coverage(
                 baseline_path=args.baseline,
                 analysis_root=args.analysis_root,
+                macro_insight_root=args.macro_insight_root,
                 runs_root=args.runs_root,
                 quality_policy_path=args.quality_policy,
                 schedule_path=args.schedule,
@@ -1092,6 +1149,51 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(manifest_path)
+        return
+
+    if args.command == "prepare-macro-insight":
+        try:
+            job_path = prepare_macro_insight_job(
+                repository_root=args.repository_root,
+                serving_manifest_path=args.serving_manifest,
+                output_root=args.output,
+                report_type=args.report_type,
+                period_start=args.period_start,
+                period_end=args.period_end,
+                topic=args.topic,
+                triggered_via=args.triggered_via,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(job_path)
+        return
+
+    if args.command == "validate-macro-insight":
+        try:
+            bundle = validate_macro_insight_bundle(
+                repository_root=args.repository_root,
+                job_path=args.job,
+                output_directory=args.output_directory,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(f"valid macro Insight bundle: {bundle.report.report_id}")
+        return
+
+    if args.command == "promote-macro-insight":
+        try:
+            destination = promote_macro_insight_bundle(
+                repository_root=args.repository_root,
+                job_path=args.job,
+                output_directory=args.output_directory,
+                destination_root=args.destination,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(destination)
         return
 
     if args.command == "publish-run":

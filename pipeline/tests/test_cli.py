@@ -356,6 +356,10 @@ def test_export_schemas_command_keeps_public_filenames(
 
     expected_filenames = {
         "agent-run.schema.json",
+        "macro-agent-run.schema.json",
+        "macro-evidence-map.schema.json",
+        "macro-insight-job.schema.json",
+        "macro-insight-report.schema.json",
         "analysis-job.schema.json",
         "analysis-execution.schema.json",
         "evidence.schema.json",

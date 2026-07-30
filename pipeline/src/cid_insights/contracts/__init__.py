@@ -6,6 +6,7 @@ from cid_insights.contracts.analysis import (
     ProjectAnalysis,
     ResearchSourceSnapshotCollection,
 )
+from cid_insights.contracts.macro import MacroInsightBundle, MacroInsightJob, MacroInsightReport
 from cid_insights.contracts.source import (
     ChangeSet,
     ParsedSourceSnapshot,
@@ -19,6 +20,9 @@ __all__ = [
     "AnalysisJob",
     "ChangeSet",
     "EvidenceCollection",
+    "MacroInsightBundle",
+    "MacroInsightJob",
+    "MacroInsightReport",
     "ParsedSourceSnapshot",
     "ProjectAnalysis",
     "ResearchSourceSnapshotCollection",

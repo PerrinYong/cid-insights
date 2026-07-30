@@ -1,6 +1,6 @@
 # 数据模型
 
-> 状态：V1.1 核心 Agent 契约已实现，其余规范与发布模型为目标草案
+> 状态：V1.2 项目级与聚合级 Agent 契约已实现
 
 ## 1. 建模原则
 
@@ -196,7 +196,7 @@ Analysis Job 1.2 默认要求 Evidence 1.1 和来源快照，并记录触发模�
 | `problem_model` | object | 用户、情境、任务和痛点 |
 | `product_model` | object | 形态、平台、能力、工作流和 AI 角色 |
 | `differentiation` | object | 差异、权衡、限制和比较对象 |
-| `business_and_technology` | object | 开源、价格与技术事实/推断 |
+| `business_and_technology` | object | 业务/产品、商业模式、技术实现、开源、价格与技术事实/推断 |
 | `taxonomy` | object | 受控分类选择与建议 |
 | `claims` | array | 类型化断言与 evidence 引用 |
 | `quality` | object | 置信、覆盖、未知和复核 |
@@ -204,7 +204,8 @@ Analysis Job 1.2 默认要求 Evidence 1.1 和来源快照，并记录触发模�
 | `created_at` | datetime | 生成时间 |
 | `review_status` | enum | `pending` / `approved` / `rejected` / `needs_review` |
 
-技术事实和技术推断不得合并到同一无类型数组。
+新任务使用 Project Analysis 2.1，业务/产品、商业模式和技术实现三类视角均为必填。
+Project Analysis 2.0 保持历史只读兼容。技术事实和技术推断不得合并到同一无类型数组。
 
 ### 9.1 AnalysisExecutionRecord
 
@@ -347,32 +348,30 @@ Source Record 与正式 Analysis Artifact。
 | `data_version` | string | 冻结的数据版本 |
 | `report_type` | enum | `weekly` / `monthly` / `quarterly` / `topic` |
 | `period_start` / `period_end` | date | 观察窗口 |
-| `comparison_windows` | array | 对照窗口 |
-| `metric_ids` | array | 允许引用的指标 |
-| `insight_candidate_ids` | array | 允许解释的候选洞察 |
-| `project_ids` | array | 已审核代表项目 |
-| `methodology_version` | string | 统计方法版本 |
-| `prompt_version` / `schema_version` | string | Agent 契约版本 |
-| `limitations` | array | 输入已知限制 |
+| `input_documents` | array | 冻结输入的路径、SHA-256 与字节数 |
+| `allowed_metric_ids` | array | 允许引用的指标 |
+| `allowed_matrix_ids` | array | 允许引用的交叉矩阵 |
+| `allowed_insight_candidate_ids` | array | 允许解释的候选洞察 |
+| `allowed_project_ids` | array | 允许引用的代表项目 |
+| `prompt_version` / `report_schema_version` | string | Agent 契约版本 |
 
 `MacroInsightReport` 保存聚合级结论：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
-| `macro_report_id` | string | 报告标识 |
+| `report_id` | string | 报告标识 |
 | `macro_job_id` | string | 对应冻结任务 |
-| `claims` | array | 业务、商业、社会与技术层面的类型化结论 |
-| `metric_references` | array | 每项结论使用的指标和值 |
-| `project_references` | array | 支撑或反驳结论的项目 |
-| `alternative_explanations` | array | 替代解释 |
+| `business_findings` / `technology_findings` | array | 两条必需主线的类型化结论 |
+| `social_findings` / `cross_perspective_findings` | array | 社会与跨视角结论 |
+| `metric-evidence-map.json` | object | 每项结论使用的 ID、字段路径与精确值 |
 | `limitations` | array | 样本、方法和解释限制 |
 | `watch_signals` | array | 后续应继续观察的信号 |
 | `agent_run` | object | Agent、精确模型、Prompt、时间和状态 |
-| `review_status` | enum | `pending` / `approved` / `rejected` / `needs_review` |
+| `review_status` | enum | Agent 输出固定从 `needs_review` 开始 |
 
 程序必须验证报告中的数值、时间窗口和引用均存在于 MacroInsightJob；Agent 不得重算或
-修改 Metric Snapshot。该实体是目标契约，当前尚未实现。实现后归入
-`cid_analytics`，与 `cid_insight` 中的单项目分析分开。
+修改 Metric Snapshot。该实体已实现并归入 `cid_analytics`，与 `cid_insight` 中的
+单项目分析分开。
 
 ## 18. InsightUnit 与 Publication
 
@@ -420,7 +419,7 @@ methodology
 | 原始 | `cid_raw` | Source Snapshot、原始文件、内容哈希 |
 | 规范 | `cid_core` | Developer、Project、Source Record、Parse Issue |
 | Insight | `cid_insight` | Analysis Artifact、Agent / Model、Evidence、来源快照 |
-| 编译 | `cid_analytics` | Publication、Serving 文档、Metric Snapshot、Insight Candidate；后续加入 Macro Insight Job / Report |
+| 编译 | `cid_analytics` | Publication、Serving 文档、Metric Snapshot、Insight Candidate、Macro Insight Job / Report |
 | 运维 | `cid_ops` | Schema Migration 和同步运行 |
 
 同一 `project_id`、`analysis_id` 和 `data_version` 在文件、DuckDB / Parquet、RDS 和

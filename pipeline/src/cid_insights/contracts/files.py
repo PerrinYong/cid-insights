@@ -16,6 +16,12 @@ from cid_insights.contracts.analysis import (
 from cid_insights.contracts.analytical import AnalyticalSnapshotManifest
 from cid_insights.contracts.identity import IdentityReviewReport, ProjectIdentityPolicy
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkHealthSnapshot
+from cid_insights.contracts.macro import (
+    MacroAgentRun,
+    MacroEvidenceMap,
+    MacroInsightJob,
+    MacroInsightReport,
+)
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.research import (
     RESEARCH_ATTEMPT_LEDGER_FILENAME,
@@ -58,6 +64,10 @@ PUBLIC_SCHEMA_MODELS = {
     "research-source-snapshots.schema.json": ResearchSourceSnapshotCollection,
     "research-attempts.schema.json": ResearchAttemptLedger,
     "agent-run.schema.json": AgentRun,
+    "macro-insight-job.schema.json": MacroInsightJob,
+    "macro-insight-report.schema.json": MacroInsightReport,
+    "macro-evidence-map.schema.json": MacroEvidenceMap,
+    "macro-agent-run.schema.json": MacroAgentRun,
     "source-manifest.schema.json": SourceManifest,
     "upstream-snapshot.schema.json": UpstreamSnapshot,
     "parsed-source-snapshot.schema.json": ParsedSourceSnapshot,

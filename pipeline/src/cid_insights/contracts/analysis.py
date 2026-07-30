@@ -76,7 +76,9 @@ class AnalysisJob(ContractModel):
             "repository_metadata",
         ]
     ] = Field(min_length=1)
-    required_schema: Literal["project-analysis-2.0"] = "project-analysis-2.0"
+    required_schema: Literal["project-analysis-2.0", "project-analysis-2.1"] = (
+        "project-analysis-2.0"
+    )
     prompt_version: str = "project-research-2.0"
     evidence_snapshot_requirement: Literal["optional", "required"] = "optional"
     taxonomy_version: str
@@ -148,11 +150,45 @@ class TechnologyInference(ContractModel):
     evidence_ids: list[str] = Field(min_length=1)
 
 
+class BusinessPerspective(ContractModel):
+    value_proposition: str = Field(min_length=1, max_length=500)
+    adoption_drivers: list[str] = Field(default_factory=list, max_length=5)
+    retention_mechanisms: list[str] = Field(default_factory=list, max_length=5)
+    distribution_channels: list[str] = Field(default_factory=list, max_length=5)
+    business_risks: list[str] = Field(default_factory=list, max_length=5)
+
+
+class CommercialModel(ContractModel):
+    monetization_status: Literal[
+        "commercial",
+        "pre_commercial",
+        "non_commercial",
+        "unknown",
+    ]
+    revenue_logic: list[str] = Field(default_factory=list, max_length=4)
+    pricing_strategy: list[str] = Field(default_factory=list, max_length=4)
+    cost_drivers: list[str] = Field(default_factory=list, max_length=5)
+    scalability_constraints: list[str] = Field(default_factory=list, max_length=5)
+
+
+class TechnicalImplementation(ContractModel):
+    architecture_summary: str = Field(min_length=1, max_length=500)
+    system_components: list[str] = Field(default_factory=list, max_length=8)
+    data_and_storage: list[str] = Field(default_factory=list, max_length=6)
+    ai_implementation: list[str] = Field(default_factory=list, max_length=6)
+    deployment_and_infrastructure: list[str] = Field(default_factory=list, max_length=6)
+    integrations: list[str] = Field(default_factory=list, max_length=6)
+    implementation_constraints: list[str] = Field(default_factory=list, max_length=5)
+
+
 class BusinessAndTechnology(ContractModel):
     open_source: Literal["yes", "no", "partial", "unknown"]
     pricing_model: list[str] = Field(default_factory=list, max_length=4)
     technology_facts: list[TechnologyFact] = Field(default_factory=list)
     technology_inferences: list[TechnologyInference] = Field(default_factory=list)
+    business_perspective: BusinessPerspective | None = None
+    commercial_model: CommercialModel | None = None
+    technical_implementation: TechnicalImplementation | None = None
 
 
 class TaxonomySelection(ContractModel):
@@ -196,7 +232,7 @@ class AnalysisQuality(ContractModel):
 
 
 class ProjectAnalysis(ContractModel):
-    schema_version: Literal["2.0"] = "2.0"
+    schema_version: Literal["2.0", "2.1"] = "2.0"
     analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
     analyzed_at: datetime
@@ -209,6 +245,21 @@ class ProjectAnalysis(ContractModel):
     taxonomy: TaxonomySelection
     claims: list[Claim] = Field(min_length=1)
     quality: AnalysisQuality
+
+    @model_validator(mode="after")
+    def versioned_perspectives(self) -> ProjectAnalysis:
+        if self.schema_version == "2.1":
+            perspectives = self.business_and_technology
+            if (
+                perspectives.business_perspective is None
+                or perspectives.commercial_model is None
+                or perspectives.technical_implementation is None
+            ):
+                raise ValueError(
+                    "Project Analysis 2.1 requires business, commercial, and "
+                    "technical implementation perspectives"
+                )
+        return self
 
 
 class EvidenceItem(ContractModel):

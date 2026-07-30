@@ -1,0 +1,223 @@
+{
+  "$defs": {
+    "AgentUsage": {
+      "additionalProperties": false,
+      "properties": {
+        "token_measurement": {
+          "default": "unavailable",
+          "enum": [
+            "reported",
+            "estimated",
+            "unavailable"
+          ],
+          "title": "Token Measurement",
+          "type": "string"
+        },
+        "input_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Input Tokens"
+        },
+        "cached_input_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cached Input Tokens"
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output Tokens"
+        },
+        "total_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Total Tokens"
+        },
+        "cost_measurement": {
+          "default": "unavailable",
+          "enum": [
+            "reported",
+            "estimated",
+            "unavailable"
+          ],
+          "title": "Cost Measurement",
+          "type": "string"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cost Usd"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Note"
+        }
+      },
+      "title": "AgentUsage",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "macro_job_id": {
+      "pattern": "^macro-job-[a-zA-Z0-9._-]+$",
+      "title": "Macro Job Id",
+      "type": "string"
+    },
+    "report_id": {
+      "pattern": "^macro-report-[a-zA-Z0-9._-]+$",
+      "title": "Report Id",
+      "type": "string"
+    },
+    "data_version": {
+      "minLength": 1,
+      "title": "Data Version",
+      "type": "string"
+    },
+    "agent": {
+      "enum": [
+        "codex",
+        "chatgpt"
+      ],
+      "title": "Agent",
+      "type": "string"
+    },
+    "model": {
+      "minLength": 1,
+      "title": "Model",
+      "type": "string"
+    },
+    "execution_surface": {
+      "enum": [
+        "codex_cli",
+        "chatgpt_desktop_session",
+        "chatgpt_desktop_scheduled_task"
+      ],
+      "title": "Execution Surface",
+      "type": "string"
+    },
+    "reasoning_effort": {
+      "enum": [
+        "none",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max",
+        "ultra"
+      ],
+      "title": "Reasoning Effort",
+      "type": "string"
+    },
+    "orchestration_prompt": {
+      "minLength": 1,
+      "title": "Orchestration Prompt",
+      "type": "string"
+    },
+    "prompt_version": {
+      "const": "macro-insight-1.0",
+      "default": "macro-insight-1.0",
+      "title": "Prompt Version",
+      "type": "string"
+    },
+    "report_schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Report Schema Version",
+      "type": "string"
+    },
+    "started_at": {
+      "format": "date-time",
+      "title": "Started At",
+      "type": "string"
+    },
+    "completed_at": {
+      "format": "date-time",
+      "title": "Completed At",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "success",
+        "needs_review",
+        "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "usage": {
+      "$ref": "#/$defs/AgentUsage"
+    }
+  },
+  "required": [
+    "macro_job_id",
+    "report_id",
+    "data_version",
+    "agent",
+    "model",
+    "execution_surface",
+    "reasoning_effort",
+    "orchestration_prompt",
+    "started_at",
+    "completed_at",
+    "status"
+  ],
+  "title": "MacroAgentRun",
+  "type": "object"
+}

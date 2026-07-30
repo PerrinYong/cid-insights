@@ -1,6 +1,6 @@
 # 项目 Owner 日常维护与发布手册
 
-> 适用版本：V1.5
+> 适用版本：V1.6
 >
 > 适用环境：Windows、macOS、Linux，本地 ChatGPT / Codex、Python 3.12、Node.js 24
 >
@@ -242,8 +242,9 @@ source-snapshots/*
 agent-run.json
 ```
 
-结果解释“产品是什么、服务谁、解决什么问题、如何完成任务、与替代方式有何差异、有什么
-可借鉴点、限制和未知是什么”。事实必须绑定可复现来源；推断必须显式标记。
+新任务使用 Project Analysis 2.1，同时输出业务/产品、商业模式和技术实现视角。结果解释
+用户价值、产品机制、商业化状态、成本与规模信号、架构、数据与 AI、部署和技术约束。
+事实必须绑定可复现来源；推断必须显式标记。
 
 **如何做**
 
@@ -272,7 +273,7 @@ LLM 执行方式：
 
 | 执行方式 | 操作 | Prompt | 记录值 |
 | --- | --- | --- | --- |
-| Codex CLI | 控制命令增加 `-ExecuteAgent` | `prompts/research-run.md` 生成的运行 Prompt | `codex_cli` |
+| Codex CLI | 控制命令增加 `-ExecuteAgent` | `prompts/project-insight-run.md` 生成的运行 Prompt | `codex_cli` |
 | ChatGPT Desktop Session | 省略 `-ExecuteAgent`，执行 `data/owner/analysis-run-request.md` | 与 CLI 相同的运行 Prompt | `chatgpt_desktop_session` |
 | ChatGPT Desktop Scheduled task | 启用本地日程 | `prompts/daily-production.md` 调度，单项目遵循 `prompts/project-insight.md` | `chatgpt_desktop_scheduled_task` |
 
@@ -421,6 +422,39 @@ uv run python -m cid_insights inspect-coverage
 没有提供 token 或费用时，程序明确留空，不从耗时反推成本。Owner 应结合复核率、失败率、
 新增项目量和可承担的本地任务时长调整 `config/schedules/daily.json`，而不是在 Prompt、
 脚本和文档中分别修改固定数字。
+
+### Step 3.6：宏观数据与趋势 Insight
+
+**做什么**
+
+Python 完成统计后，Macro Agent 只读取冻结的 `analytics.json`、`overview.json` 和
+`reports.json`，从业务/产品/商业、社会需求、技术实现/技术栈和跨视角四个层面解释整体
+结构与变化。Agent 不重新计算；每个 Claim 必须绑定 Metric、Matrix 或 Insight Candidate
+的 ID、字段路径和精确值。
+
+**如何启动**
+
+```powershell
+# 1. 由当前 Serving 版本创建幂等任务
+.\scripts\cid-insights.ps1 -Phase MacroPrepare -ReportType weekly
+
+# 2. 使用上一步输出的 Macro Job ID；加 -ExecuteAgent 调用 Codex CLI
+.\scripts\cid-insights.ps1 -Phase MacroResearch `
+  -RunId macro-job-<id> -ExecuteAgent
+
+# 3. 校验引用、固化报告并同步 RDS
+.\scripts\cid-insights.ps1 -Phase MacroFinalize -RunId macro-job-<id>
+```
+
+`monthly`、`quarterly` 同理。专题报告使用 `-ReportType topic -Topic "<主题>"
+-PeriodStart YYYY-MM-DD -PeriodEnd YYYY-MM-DD`。省略 `-ExecuteAgent` 时，在 ChatGPT
+Desktop 执行 `data/owner/macro-insight-request.md`。两种界面复用
+`prompts/macro-insight-run.md` 与 `prompts/macro-insight.md`，实际模型固定记录在
+`agent-run.json`；当前标准是 `gpt-5.6-sol` / `medium`。
+
+输出先进入 `data/macro-runs/{macro_job_id}/output/`，程序校验后固化到
+`data/macro-insights/{report_id}/`。默认 `needs_review`；Web 发布只应消费 Owner 批准的
+报告。
 
 ### Step 4：README 与网页呈现
 
@@ -639,13 +673,11 @@ uv run python -m cid_insights inspect-coverage
 尚未实现：
 
 - 可在浏览器中直接编辑或批准的写入型复核界面；
-- 聚合级 Macro Insight Job、报告 Schema、指标引用校验和脚本入口；
 - RDS 生产实例的创建、网络白名单、密钥注入和真实数据首次同步验收；
 - 个人博客子域名与正式部署脚本；
 - 公开成果摘要的自动筛选与更新流程；
 - 大规模历史项目覆盖；
 - 将本地 ChatGPT 研究替换为云端 API 或 GitHub Actions Agent。
 
-这些缺口不应通过文档措辞伪装成已经自动化。当前每周、每月节奏描述的是目标运行方式；
-在 Macro Insight 控制面实现前，Owner 只能使用确定性候选和现有报告数据。下一轮功能方案
-应实现宏观分析契约，并继续完成公开数据投影、个人博客子域名和成果摘要的受控更新。
+这些缺口不应通过文档措辞伪装成已经自动化。Macro Insight 已具备人工驱动的工程入口；
+定时节奏、报告审核与 Web 发布仍由后续迭代完善。

@@ -261,7 +261,10 @@ def review_analysis_bundle(
     checks.append(
         _check(
             "contract_versions_match_job",
-            bundle.run.analysis_schema_version == "2.0"
+            bundle.run.analysis_schema_version
+            == job.required_schema.removeprefix("project-analysis-")
+            and bundle.analysis.schema_version
+            == job.required_schema.removeprefix("project-analysis-")
             and bundle.run.taxonomy_version == job.taxonomy_version
             and bundle.run.prompt_version == job.prompt_version
             and job.taxonomy_version == taxonomy.version,

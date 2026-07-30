@@ -43,6 +43,23 @@ def _product_values(project: CanonicalProject, attribute: str) -> set[str]:
     return set(value)
 
 
+def _business_values(project: CanonicalProject, attribute: str) -> set[str]:
+    analysis = project.latest_analysis
+    if analysis is None:
+        return set()
+    business = analysis.business_and_technology
+    if attribute == "open_source":
+        return set() if business.open_source == "unknown" else {business.open_source}
+    if attribute == "pricing_model":
+        return set(business.pricing_model)
+    if attribute == "monetization_status":
+        commercial_model = business.commercial_model
+        if commercial_model is None or commercial_model.monetization_status == "unknown":
+            return set()
+        return {commercial_model.monetization_status}
+    raise ValueError(f"unsupported business dimension: {attribute}")
+
+
 DIMENSIONS: dict[str, DimensionValues] = {
     "source_board": lambda project: set(project.source_boards),
     "primary_domain": lambda project: _analysis_values(project, "primary_domain"),
@@ -53,12 +70,22 @@ DIMENSIONS: dict[str, DimensionValues] = {
     "product_form": lambda project: _product_values(project, "product_forms"),
     "ai_role": lambda project: _product_values(project, "ai_role"),
     "delivery_mode": lambda project: _product_values(project, "delivery_mode"),
+    "open_source": lambda project: _business_values(project, "open_source"),
+    "pricing_model": lambda project: _business_values(project, "pricing_model"),
+    "monetization_status": lambda project: _business_values(project, "monetization_status"),
 }
 
 MATRIX_DEFINITIONS = (
     ("target_user__primary_jtbd", "target_user", "primary_jtbd"),
     ("primary_domain__product_form", "primary_domain", "product_form"),
     ("primary_domain__ai_role", "primary_domain", "ai_role"),
+    ("primary_domain__technology", "primary_domain", "technology"),
+    ("primary_domain__pricing_model", "primary_domain", "pricing_model"),
+    (
+        "primary_domain__monetization_status",
+        "primary_domain",
+        "monetization_status",
+    ),
     ("capability__delivery_mode", "capability", "delivery_mode"),
     ("source_board__primary_domain", "source_board", "primary_domain"),
 )
@@ -68,6 +95,10 @@ INSIGHT_DIMENSIONS = (
     "ai_role",
     "product_form",
     "delivery_mode",
+    "technology",
+    "open_source",
+    "pricing_model",
+    "monetization_status",
 )
 
 

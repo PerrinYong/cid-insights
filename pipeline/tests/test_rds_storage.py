@@ -89,6 +89,18 @@ def test_initial_migration_covers_every_persistence_layer() -> None:
     assert "CREATE OR REPLACE VIEW cid_core.current_projects" in migration
 
 
+def test_macro_insight_migration_is_additive() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0002_macro_insights.sql").read_text(
+        encoding="utf-8"
+    )
+
+    assert "macro_insight_jobs" in migration
+    assert "macro_insight_reports" in migration
+    assert "current_macro_insight_reports" in migration
+    assert "DROP TABLE" not in migration.upper()
+    assert re.search(r"\bTRUNCATE\s+TABLE\b", migration, re.IGNORECASE) is None
+
+
 def test_upstream_snapshot_lookup_allows_different_capture_times(tmp_path: Path) -> None:
     snapshot_id = "source-abc123"
     manifest = {

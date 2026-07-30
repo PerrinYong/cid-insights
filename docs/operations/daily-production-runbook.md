@@ -176,7 +176,8 @@ Owner `Finalize` 在调用 `process-run` 前再次读取该报告：`wait` 表�
 `Status` 将当前质量策略下的正式覆盖与当前 Web 项目索引对账，并生成本地
 `data/owner/analysis-progress.csv`、`analysis-history.json` 和 `analysis-history.csv`。
 后两份历史索引逐项目记录正式分析时间、任务触发方式、Agent、精确模型版本、执行界面、
-编排 Prompt、结果目录和文件清单。`Research` 从 `prompts/research-run.md` 生成只针对
+编排 Prompt、结果目录和文件清单。`Research` 从
+`prompts/project-insight-run.md` 生成只针对
 指定运行、包含
 唯一绝对工程根目录的共享 Prompt；工程内路径仍全部使用相对路径。传入
 `-ExecuteAgent` 时，它通过 Codex CLI 固定

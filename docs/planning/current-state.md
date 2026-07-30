@@ -23,9 +23,10 @@
 Insight。完整交付判断和命令见
 [第一阶段系统交付与操作入口](../operations/stage-one-delivery.md)。
 
-目标流水线还包含第二个 LLM 步骤：Python 完成整体统计后，由聚合级 Macro Insight Agent
-基于冻结指标，从业务、商业、社会和技术视角形成宏观报告。该步骤的任务契约、引用校验和
-运行入口尚未实现，属于阶段 3，不影响第一阶段项目级 Insight 框架交付。
+第二个 LLM 步骤已经进入工程框架：Python 完成整体统计后，Macro Insight Agent 基于冻结
+指标，从业务、商业、社会和技术视角形成宏观报告。Job、Report、Metric Evidence Map、
+Agent Run、指标复算校验、控制面入口和 RDS Migration 已实现；报告定时生产与 Web 发布
+仍待后续产品化。
 
 当前重点不是继续扩展宽泛标签或为本次交付追求覆盖率，而是：
 
@@ -106,7 +107,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 ### Agent 生产
 
 - Analysis Job 1.2，记录触发模式、触发入口和请求时间；
-- Project Analysis 2.0、Evidence 1.1、Agent Run 1.1；旧 Agent Run 1.0 保持只读兼容；
+- 新任务使用 Project Analysis 2.1，强制业务/产品、商业模式和技术实现三类视角；
+  Project Analysis 2.0 与旧 Agent Run 1.0 保持只读兼容；
 - 有界研究来源快照和 SHA-256；
 - 固定项目 Brief；
 - 事实、代码事实、推断和编辑洞察分离；
@@ -119,7 +121,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
   再执行一次来源指纹和质量策略检查；
 - 正式资产保存 `analysis-job.json` 和 `analysis-execution.json`，可追溯任务、触发方式、
   时间、Agent、精确 LLM 模型、执行界面、结果目录和文件清单；
-- CLI 与 ChatGPT Desktop Session 复用 `prompts/research-run.md`；CLI 通过
+- CLI 与 ChatGPT Desktop Session 复用 `prompts/project-insight-run.md`；CLI 通过
   `CID_INSIGHTS_*` 环境变量接收绝对工作区和输入输出路径，Desktop Prompt 只注入一次
   绝对工程根，工程内路径继续使用相对路径；
 - `Status` 生成本地 `analysis-history.json` / `.csv` 逐项目分析历史索引；
@@ -144,6 +146,15 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - Windows 文件观察器阻止目录 rename 时的校验后复制回退；
 - README 受控数据摘要和漂移检查；
 - 版本历史只解释数据资产成熟度，不冒充生态趋势。
+
+### 聚合级 Macro Insight
+
+- `MacroPrepare → MacroResearch → MacroFinalize` 独立控制面；
+- 周、月、季度与专题四类任务；
+- 业务/商业/社会与技术/技术栈双主线输出；
+- 每个 Claim 绑定 Metric、Matrix 或 Insight Candidate，并复算字段路径与精确值；
+- CLI 与 Desktop 复用同一 Prompt；Agent Run 保存实际模型、推理强度和数据版本；
+- 不可变报告资产同步到 RDS `cid_analytics`，默认进入人工复核状态。
 
 ### 生产数据持久化
 
@@ -236,6 +247,9 @@ Owner 入口：
 .\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-29-01 -Limit 8
 .\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Compile
+.\scripts\cid-insights.ps1 -Phase MacroPrepare -ReportType weekly
+.\scripts\cid-insights.ps1 -Phase MacroResearch -RunId macro-job-<id>
+.\scripts\cid-insights.ps1 -Phase MacroFinalize -RunId macro-job-<id>
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate
 .\scripts\cid-insights.ps1 -Phase DatabaseSync
 .\scripts\cid-insights.ps1 -Phase DatabaseStatus
@@ -305,7 +319,6 @@ Owner 分析接下来 N 个未覆盖项目：
 - 个人博客子域名部署脚本、域名、缓存和访问日志；
 - RDS 生产实例、VPC / 白名单 / TLS / 密钥配置和首次真实同步验收；
 - 公开成果摘要的自动筛选与更新流程；
-- 聚合级 Macro Insight Job、报告 Schema、指标引用校验和独立运行入口；
 - 周报、月报和专题的稳定生产节奏；
 - Taxonomy 图形化治理；
 - 订阅、收藏、个性化和公开访问 API；
@@ -327,8 +340,7 @@ Owner 分析接下来 N 个未覆盖项目：
 7. 开通 RDS PostgreSQL 生产实例，完成私网、白名单、TLS、密钥、Migration、全量同步
    和恢复演练；
 8. 建立个人博客子域名与公开数据投影，并为已建立的公开成果仓库增加受控更新流程；
-9. 实现聚合级 Macro Insight Agent：冻结统计输入、生成业务 / 社会 / 技术宏观报告，
-   校验指标与项目引用，并保留模型版本和人工复核记录；
+9. 用真实数据试运行 Macro Insight，建立 Owner 审核、报告批准和 Web 发布门槛；
 10. 建立 CID Insights 周报和自媒体内容生产节奏。
 
 不能通过降低模型、证据或样本门槛来提高表面覆盖率。

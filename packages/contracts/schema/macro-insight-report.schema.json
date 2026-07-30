@@ -1,0 +1,254 @@
+{
+  "$defs": {
+    "MacroClaim": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "pattern": "^macro-claim-[a-zA-Z0-9._-]+$",
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "perspective": {
+          "enum": [
+            "business",
+            "commercial",
+            "social",
+            "technology",
+            "technology_stack",
+            "cross_perspective"
+          ],
+          "title": "Perspective",
+          "type": "string"
+        },
+        "claim_type": {
+          "enum": [
+            "observed_structure",
+            "trend",
+            "interpretation",
+            "implication",
+            "watch_signal"
+          ],
+          "title": "Claim Type",
+          "type": "string"
+        },
+        "headline": {
+          "maxLength": 160,
+          "minLength": 4,
+          "title": "Headline",
+          "type": "string"
+        },
+        "statement": {
+          "maxLength": 1200,
+          "minLength": 20,
+          "title": "Statement",
+          "type": "string"
+        },
+        "metric_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Metric Ids",
+          "type": "array"
+        },
+        "matrix_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Matrix Ids",
+          "type": "array"
+        },
+        "insight_candidate_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Insight Candidate Ids",
+          "type": "array"
+        },
+        "project_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Project Ids",
+          "type": "array"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "caveats": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Caveats",
+          "type": "array"
+        }
+      },
+      "required": [
+        "claim_id",
+        "perspective",
+        "claim_type",
+        "headline",
+        "statement",
+        "confidence"
+      ],
+      "title": "MacroClaim",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "report_id": {
+      "pattern": "^macro-report-[a-zA-Z0-9._-]+$",
+      "title": "Report Id",
+      "type": "string"
+    },
+    "macro_job_id": {
+      "pattern": "^macro-job-[a-zA-Z0-9._-]+$",
+      "title": "Macro Job Id",
+      "type": "string"
+    },
+    "data_version": {
+      "minLength": 1,
+      "title": "Data Version",
+      "type": "string"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "report_type": {
+      "enum": [
+        "weekly",
+        "monthly",
+        "quarterly",
+        "topic"
+      ],
+      "title": "Report Type",
+      "type": "string"
+    },
+    "period_start": {
+      "format": "date",
+      "title": "Period Start",
+      "type": "string"
+    },
+    "period_end": {
+      "format": "date",
+      "title": "Period End",
+      "type": "string"
+    },
+    "topic": {
+      "anyOf": [
+        {
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Topic"
+    },
+    "title": {
+      "maxLength": 180,
+      "minLength": 4,
+      "title": "Title",
+      "type": "string"
+    },
+    "executive_summary": {
+      "maxLength": 2000,
+      "minLength": 40,
+      "title": "Executive Summary",
+      "type": "string"
+    },
+    "business_findings": {
+      "items": {
+        "$ref": "#/$defs/MacroClaim"
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Business Findings",
+      "type": "array"
+    },
+    "technology_findings": {
+      "items": {
+        "$ref": "#/$defs/MacroClaim"
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Technology Findings",
+      "type": "array"
+    },
+    "social_findings": {
+      "items": {
+        "$ref": "#/$defs/MacroClaim"
+      },
+      "maxItems": 8,
+      "title": "Social Findings",
+      "type": "array"
+    },
+    "cross_perspective_findings": {
+      "items": {
+        "$ref": "#/$defs/MacroClaim"
+      },
+      "maxItems": 8,
+      "title": "Cross Perspective Findings",
+      "type": "array"
+    },
+    "watch_signals": {
+      "items": {
+        "$ref": "#/$defs/MacroClaim"
+      },
+      "maxItems": 8,
+      "title": "Watch Signals",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Limitations",
+      "type": "array"
+    },
+    "review_status": {
+      "default": "needs_review",
+      "enum": [
+        "needs_review",
+        "approved",
+        "rejected"
+      ],
+      "title": "Review Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "report_id",
+    "macro_job_id",
+    "data_version",
+    "generated_at",
+    "report_type",
+    "period_start",
+    "period_end",
+    "title",
+    "executive_summary",
+    "business_findings",
+    "technology_findings",
+    "limitations"
+  ],
+  "title": "MacroInsightReport",
+  "type": "object"
+}

@@ -1,0 +1,141 @@
+{
+  "$defs": {
+    "MacroClaimEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "pattern": "^macro-claim-[a-zA-Z0-9._-]+$",
+          "title": "Claim Id",
+          "type": "string"
+        },
+        "statistic_reference_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Statistic Reference Ids",
+          "type": "array"
+        },
+        "project_ids": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 12,
+          "title": "Project Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "claim_id",
+        "statistic_reference_ids"
+      ],
+      "title": "MacroClaimEvidence",
+      "type": "object"
+    },
+    "MacroStatisticReference": {
+      "additionalProperties": false,
+      "properties": {
+        "statistic_reference_id": {
+          "pattern": "^stat-ref-[a-zA-Z0-9._-]+$",
+          "title": "Statistic Reference Id",
+          "type": "string"
+        },
+        "source_document_type": {
+          "enum": [
+            "analytics",
+            "overview",
+            "reports"
+          ],
+          "title": "Source Document Type",
+          "type": "string"
+        },
+        "source_kind": {
+          "enum": [
+            "metric",
+            "matrix",
+            "insight_candidate"
+          ],
+          "title": "Source Kind",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "string"
+        },
+        "field_path": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Field Path",
+          "type": "string"
+        },
+        "observed_value": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Observed Value"
+        }
+      },
+      "required": [
+        "statistic_reference_id",
+        "source_document_type",
+        "source_kind",
+        "source_id",
+        "field_path",
+        "observed_value"
+      ],
+      "title": "MacroStatisticReference",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "report_id": {
+      "pattern": "^macro-report-[a-zA-Z0-9._-]+$",
+      "title": "Report Id",
+      "type": "string"
+    },
+    "statistics": {
+      "items": {
+        "$ref": "#/$defs/MacroStatisticReference"
+      },
+      "minItems": 1,
+      "title": "Statistics",
+      "type": "array"
+    },
+    "claims": {
+      "items": {
+        "$ref": "#/$defs/MacroClaimEvidence"
+      },
+      "minItems": 1,
+      "title": "Claims",
+      "type": "array"
+    }
+  },
+  "required": [
+    "report_id",
+    "statistics",
+    "claims"
+  ],
+  "title": "MacroEvidenceMap",
+  "type": "object"
+}

@@ -19,6 +19,11 @@ from cid_insights.contracts.files import (
 )
 from cid_insights.contracts.serving import ServingManifest
 from cid_insights.contracts.source import ParsedSourceSnapshot, UpstreamSnapshot
+from cid_insights.macro_insights import (
+    MACRO_JOB_FILENAME,
+    macro_bundle_sha256,
+    validate_macro_insight_bundle,
+)
 from cid_insights.source_records import representative_source_records
 
 MINIMUM_POSTGRESQL_VERSION = 160000
@@ -875,6 +880,147 @@ def _upsert_publication(
     return manifest.data_version, document_count, metric_count, insight_count
 
 
+def _upsert_macro_insights(
+    connection: Connection[Any],
+    *,
+    workspace_root: Path,
+    macro_insight_root: Path,
+) -> int:
+    if not macro_insight_root.is_dir():
+        return 0
+    loaded = []
+    for directory in sorted(path for path in macro_insight_root.iterdir() if path.is_dir()):
+        job_path = directory / MACRO_JOB_FILENAME
+        if not job_path.is_file():
+            continue
+        bundle = validate_macro_insight_bundle(
+            repository_root=workspace_root,
+            job_path=job_path,
+            output_directory=directory,
+        )
+        loaded.append((directory, bundle))
+
+    latest_by_scope: dict[tuple[str, str | None], tuple[datetime, str]] = {}
+    for _, bundle in loaded:
+        scope = (bundle.report.report_type, bundle.report.topic)
+        candidate = (bundle.report.generated_at, bundle.report.report_id)
+        current = latest_by_scope.get(scope)
+        if current is None or candidate > current:
+            latest_by_scope[scope] = candidate
+
+    connection.execute("UPDATE cid_analytics.macro_insight_reports SET is_current = FALSE")
+    for directory, bundle in loaded:
+        job = bundle.job
+        report = bundle.report
+        run = bundle.run
+        job_checksum = hashlib.sha256(
+            directory.joinpath(MACRO_JOB_FILENAME).read_bytes()
+        ).hexdigest()
+        bundle_checksum = macro_bundle_sha256(directory)
+        _require_immutable_checksum(
+            connection,
+            query=(
+                "SELECT job_sha256 AS checksum "
+                "FROM cid_analytics.macro_insight_jobs WHERE macro_job_id = %s"
+            ),
+            parameters=(job.macro_job_id,),
+            expected_checksum=job_checksum,
+            label=job.macro_job_id,
+        )
+        _require_immutable_checksum(
+            connection,
+            query=(
+                "SELECT bundle_sha256 AS checksum "
+                "FROM cid_analytics.macro_insight_reports WHERE report_id = %s"
+            ),
+            parameters=(report.report_id,),
+            expected_checksum=bundle_checksum,
+            label=report.report_id,
+        )
+        artifact_path = _relative_path(directory, workspace_root)
+        connection.execute(
+            """
+            INSERT INTO cid_analytics.macro_insight_jobs (
+                macro_job_id, report_id, data_version, report_type,
+                period_start, period_end, topic, prompt_version,
+                report_schema_version, taxonomy_version,
+                quality_policy_version, triggered_via, requested_at,
+                job_sha256, artifact_path, payload
+            )
+            VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s, %s, %s
+            )
+            ON CONFLICT (macro_job_id) DO UPDATE SET
+                synced_at = clock_timestamp()
+            """,
+            (
+                job.macro_job_id,
+                job.report_id,
+                job.data_version,
+                job.report_type,
+                job.period_start,
+                job.period_end,
+                job.topic,
+                job.prompt_version,
+                job.report_schema_version,
+                job.taxonomy_version,
+                job.quality_policy_version,
+                job.triggered_via,
+                job.requested_at,
+                job_checksum,
+                artifact_path,
+                _json(job),
+            ),
+        )
+        scope = (report.report_type, report.topic)
+        connection.execute(
+            """
+            INSERT INTO cid_analytics.macro_insight_reports (
+                report_id, macro_job_id, data_version, report_type,
+                period_start, period_end, topic, generated_at, agent, model,
+                execution_surface, reasoning_effort, prompt_version,
+                report_schema_version, review_status, bundle_sha256,
+                artifact_path, report, metric_evidence, agent_run,
+                report_markdown, is_current
+            )
+            VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
+            )
+            ON CONFLICT (report_id) DO UPDATE SET
+                review_status = EXCLUDED.review_status,
+                is_current = EXCLUDED.is_current,
+                synced_at = clock_timestamp()
+            """,
+            (
+                report.report_id,
+                job.macro_job_id,
+                report.data_version,
+                report.report_type,
+                report.period_start,
+                report.period_end,
+                report.topic,
+                report.generated_at,
+                run.agent,
+                run.model,
+                run.execution_surface,
+                run.reasoning_effort,
+                run.prompt_version,
+                run.report_schema_version,
+                report.review_status,
+                bundle_checksum,
+                artifact_path,
+                _json(report),
+                _json(bundle.evidence),
+                _json(run),
+                directory.joinpath("macro-report.md").read_text(encoding="utf-8"),
+                latest_by_scope[scope] == (report.generated_at, report.report_id),
+            ),
+        )
+    return len(loaded)
+
+
 def synchronize_rds(
     settings: RdsSettings,
     *,
@@ -882,6 +1028,7 @@ def synchronize_rds(
     parsed_snapshot_path: Path = Path("data/current/source-snapshot.json"),
     runs_root: Path = Path("data/runs"),
     analysis_root: Path = Path("data/analysis-artifacts"),
+    macro_insight_root: Path = Path("data/macro-insights"),
     serving_manifest_path: Path | None = None,
 ) -> dict[str, Any]:
     workspace_root = workspace_root.resolve()
@@ -892,6 +1039,11 @@ def synchronize_rds(
     )
     runs_root = runs_root if runs_root.is_absolute() else workspace_root / runs_root
     analysis_root = analysis_root if analysis_root.is_absolute() else workspace_root / analysis_root
+    macro_insight_root = (
+        macro_insight_root
+        if macro_insight_root.is_absolute()
+        else workspace_root / macro_insight_root
+    )
     if serving_manifest_path is not None and not serving_manifest_path.is_absolute():
         serving_manifest_path = workspace_root / serving_manifest_path
     parsed_snapshot = _load_parsed_snapshot(parsed_snapshot_path)
@@ -946,6 +1098,11 @@ def synchronize_rds(
                     connection,
                     serving_manifest_path=serving_manifest_path,
                 )
+                macro_insight_count = _upsert_macro_insights(
+                    connection,
+                    workspace_root=workspace_root,
+                    macro_insight_root=macro_insight_root,
+                )
             counts = {
                 "source_files": source_file_count,
                 "developers": developer_count,
@@ -957,6 +1114,7 @@ def synchronize_rds(
                 "publication_documents": publication_document_count,
                 "metrics": metric_count,
                 "insight_candidates": insight_candidate_count,
+                "macro_insights": macro_insight_count,
             }
             connection.execute(
                 """
@@ -1016,6 +1174,8 @@ def inspect_rds(settings: RdsSettings) -> dict[str, Any]:
             "cid_analytics.publication_documents",
             "cid_analytics.metric_snapshots",
             "cid_analytics.insight_candidates",
+            "cid_analytics.macro_insight_jobs",
+            "cid_analytics.macro_insight_reports",
         ):
             table_counts[table_name] = connection.execute(
                 f"SELECT count(*) AS count FROM {table_name}"

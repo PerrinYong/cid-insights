@@ -64,7 +64,9 @@
 
 ## 当前实现状态
 
-项目级 Agent Insight、确定性统计、Metric Snapshot 和 Insight Candidate 已进入当前主链路。聚合级 Macro Insight Agent 的 Job、Schema、校验和运行入口属于下一阶段实现，不得在现状文档中标记为已交付。
+两级 Agent、Python 确定性统计、Macro Job / Report / Evidence Map / Agent Run、指标复算
+校验、Owner 控制面和 RDS Migration 已实现。尚未交付的是 Macro 定时触发、Owner 批准
+记录、Web 发布投影和稳定周报运营节奏。
 
 ## 替代方案
 

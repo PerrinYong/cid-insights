@@ -201,16 +201,18 @@ created
 数据版本生成 Canonical / Enriched Parquet 和可查询 DuckDB catalog。
 
 通过质量审查后，规范实体进入 `cid_core`，LLM 分析、模型版本、证据和来源快照进入
-`cid_insight`。本地不可变文件仍作为 Agent 交接、审核、重建和 Git 审计资产。
+`cid_insight`。新项目分析使用 Project Analysis 2.1，显式分离业务/产品、商业模式和
+技术实现视角；2.0 保持历史只读兼容。本地不可变文件仍作为 Agent 交接、审核、重建和
+Git 审计资产。
 
 ### 派生层
 
 指标、趋势、候选洞察、宏观分析输入和质量结果。当前由版本化 Python 领域逻辑生成 Metrics
 Parquet，并由 DuckDB SQL 独立对账关键数量；具备等价回归证据后再逐项迁移计算，
 不同时维护两套未经验证的口径。通过校验的发布文档、指标和 Insight Candidate 同步到
-`cid_analytics`，为未来 API 和产品查询提供稳定生产数据。聚合级 Macro Insight
-实现后，其 Job、报告、指标引用和 Agent Run 也归入 `cid_analytics`，与单项目
-`cid_insight` 资产分开。
+`cid_analytics`，为未来 API 和产品查询提供稳定生产数据。聚合级 Macro Insight 的
+Job、报告、指标引用和 Agent Run 同样归入 `cid_analytics`，与单项目 `cid_insight`
+资产分开。
 
 ### 发布层
 
@@ -317,7 +319,7 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - 发布文件分片大小和搜索索引实现；
 - 首次历史回填范围；
 - Agent 研究评估集、定时任务配置和 Prompt 版本；
-- Macro Insight Job、报告 Schema、指标引用校验、周期触发和人工复核；
+- Macro Insight 的周期自动触发、人工批准和 Web 发布投影；
 - 个人博客子域名、静态托管平台和凭据配置；
 - Web 公开字段与私有字段；
 - 公开成果摘要的受控更新方式；

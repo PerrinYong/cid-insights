@@ -165,7 +165,8 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     assert first_job["trigger_mode"] == "incremental_change"
     assert first_job["triggered_via"] == "pipeline_cli"
     assert first_job["requested_at"]
-    assert first_job["prompt_version"] == "project-research-2.3"
+    assert first_job["required_schema"] == "project-analysis-2.1"
+    assert first_job["prompt_version"] == "project-research-2.4"
     assert first_job["evidence_snapshot_requirement"] == "required"
 
     repeated = _prepare(

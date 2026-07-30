@@ -16,9 +16,12 @@ from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 SCHEDULE_PATH = REPOSITORY_ROOT / "config/schedules/daily.json"
-RESEARCH_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/research-run.md"
+RESEARCH_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-run.md"
+MACRO_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/macro-insight-run.md"
 RESEARCH_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/analysis-run-request.md"
+MACRO_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/macro-insight-request.md"
 AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
+MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-message.md"
 
 
 class ControlPlaneError(RuntimeError):
@@ -60,12 +63,31 @@ def read_command_json(command: str, *arguments: str) -> dict[str, Any]:
     return json.loads(completed.stdout)
 
 
+def read_command_text(command: str, *arguments: str) -> str:
+    executable = shutil.which(command)
+    if executable is None:
+        raise ControlPlaneError(f"Required command is unavailable: {command}")
+    completed = subprocess.run(
+        [executable, *arguments],
+        cwd=REPOSITORY_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    return completed.stdout.strip()
+
+
 def run_pipeline(*arguments: str) -> None:
     run_command("uv", "run", "python", "-m", "cid_insights", *arguments)
 
 
 def read_pipeline_json(*arguments: str) -> dict[str, Any]:
     return read_command_json("uv", "run", "python", "-m", "cid_insights", *arguments)
+
+
+def read_pipeline_text(*arguments: str) -> str:
+    return read_command_text("uv", "run", "python", "-m", "cid_insights", *arguments)
 
 
 def inspect_runs() -> dict[str, Any]:
@@ -294,6 +316,183 @@ def run_codex_research(
         "Run Finalize separately so deterministic validation and publication "
         "remain an explicit owner action."
     )
+
+
+def current_serving_manifest_path() -> Path:
+    pointer_path = REPOSITORY_ROOT / "data/serving/current.json"
+    if not pointer_path.is_file():
+        raise ControlPlaneError("Compiled serving data is missing. Run Compile first.")
+    pointer = json.loads(pointer_path.read_text(encoding="utf-8"))
+    manifest_path = REPOSITORY_ROOT / "data/serving" / pointer["manifest_path"]
+    if not manifest_path.is_file():
+        raise ControlPlaneError(f"Serving manifest is missing: {manifest_path}")
+    return manifest_path
+
+
+def phase_macro_prepare(
+    *,
+    report_type: str,
+    period_start: str | None,
+    period_end: str | None,
+    topic: str | None,
+) -> None:
+    command = [
+        "prepare-macro-insight",
+        "--repository-root",
+        ".",
+        "--serving-manifest",
+        str(current_serving_manifest_path().relative_to(REPOSITORY_ROOT)),
+        "--output",
+        "data/macro-runs",
+        "--report-type",
+        report_type,
+        "--triggered-via",
+        "owner_control",
+    ]
+    if period_start:
+        command.extend(["--period-start", period_start])
+    if period_end:
+        command.extend(["--period-end", period_end])
+    if topic:
+        command.extend(["--topic", topic])
+    job_path = Path(read_pipeline_text(*command))
+    job = json.loads(job_path.read_text(encoding="utf-8"))
+    print(f"Macro Insight Job: {job_path}")
+    print(f"Macro Job ID: {job['macro_job_id']}")
+    print(
+        "Next: run MacroResearch with --run-id "
+        f"{job['macro_job_id']} (and optionally --execute-agent)."
+    )
+
+
+def macro_launch_environment(
+    *,
+    macro_job_id: str,
+    execution_surface: str,
+) -> dict[str, str]:
+    job_path = REPOSITORY_ROOT / "data/macro-runs" / macro_job_id / "macro-insight-job.json"
+    job = json.loads(job_path.read_text(encoding="utf-8"))
+    environment = os.environ.copy()
+    pipeline_source = str(REPOSITORY_ROOT / "pipeline/src")
+    existing_python_path = environment.get("PYTHONPATH")
+    environment["PYTHONPATH"] = (
+        pipeline_source
+        if not existing_python_path
+        else f"{pipeline_source}{os.pathsep}{existing_python_path}"
+    )
+    environment.update(
+        {
+            "CID_INSIGHTS_WORKSPACE_ROOT": str(REPOSITORY_ROOT),
+            "CID_INSIGHTS_MACRO_JOB_ID": macro_job_id,
+            "CID_INSIGHTS_MACRO_JOB_PATH": str(job_path),
+            "CID_INSIGHTS_MACRO_OUTPUT_DIRECTORY": str(REPOSITORY_ROOT / job["output_directory"]),
+            "CID_INSIGHTS_MACRO_PROMPT": str(REPOSITORY_ROOT / "prompts/macro-insight.md"),
+            "CID_INSIGHTS_ORCHESTRATION_PROMPT": str(MACRO_RUN_PROMPT_PATH),
+            "CID_INSIGHTS_HANDOFF_PATH": str(MACRO_HANDOFF_PATH),
+            "CID_INSIGHTS_AGENT_SUMMARY_PATH": str(MACRO_AGENT_SUMMARY_PATH),
+            "CID_INSIGHTS_EXECUTION_SURFACE": execution_surface,
+            "CID_INSIGHTS_AGENT_MODEL": "gpt-5.6-sol",
+            "CID_INSIGHTS_REASONING_EFFORT": "medium",
+        }
+    )
+    return environment
+
+
+def render_macro_handoff(*, macro_job_id: str, execution_surface: str) -> str:
+    handoff = MACRO_RUN_PROMPT_PATH.read_text(encoding="utf-8")
+    replacements = {
+        "{{WORKSPACE_ROOT}}": REPOSITORY_ROOT.as_posix(),
+        "{{MACRO_JOB_ID}}": macro_job_id,
+        "{{EXECUTION_SURFACE}}": execution_surface,
+    }
+    for placeholder, value in replacements.items():
+        handoff = handoff.replace(placeholder, value)
+    if "{{" in handoff or "}}" in handoff:
+        raise ControlPlaneError("Macro Insight Prompt contains an unresolved placeholder.")
+    return handoff
+
+
+def run_codex_macro_insight(*, environment: dict[str, str]) -> None:
+    executable = shutil.which("codex")
+    if executable is None:
+        raise ControlPlaneError(
+            f"Codex CLI is unavailable. The shared macro Prompt remains at {MACRO_HANDOFF_PATH}."
+        )
+    subprocess.run(
+        [
+            executable,
+            "exec",
+            "--cd",
+            str(REPOSITORY_ROOT),
+            "--model",
+            "gpt-5.6-sol",
+            "--config",
+            'model_reasoning_effort="medium"',
+            "--config",
+            'approval_policy="never"',
+            "--sandbox",
+            "workspace-write",
+            "--output-last-message",
+            str(MACRO_AGENT_SUMMARY_PATH),
+            "-",
+        ],
+        cwd=REPOSITORY_ROOT,
+        input=MACRO_HANDOFF_PATH.read_text(encoding="utf-8"),
+        text=True,
+        encoding="utf-8",
+        env=environment,
+        check=True,
+    )
+    print(f"Macro Agent finished. Summary: {MACRO_AGENT_SUMMARY_PATH}")
+    print("Run MacroFinalize separately to validate, persist, and synchronize RDS.")
+
+
+def phase_macro_research(macro_job_id: str, execute_agent: bool) -> None:
+    job_path = REPOSITORY_ROOT / "data/macro-runs" / macro_job_id / "macro-insight-job.json"
+    if not job_path.is_file():
+        raise ControlPlaneError(f"Macro Insight Job does not exist: {job_path}")
+    execution_surface = "codex_cli" if execute_agent else "chatgpt_desktop_session"
+    MACRO_HANDOFF_PATH.parent.mkdir(parents=True, exist_ok=True)
+    MACRO_HANDOFF_PATH.write_text(
+        render_macro_handoff(
+            macro_job_id=macro_job_id,
+            execution_surface=execution_surface,
+        ),
+        encoding="utf-8",
+    )
+    environment = macro_launch_environment(
+        macro_job_id=macro_job_id,
+        execution_surface=execution_surface,
+    )
+    print(f"Shared macro Insight Prompt: {MACRO_HANDOFF_PATH.resolve()}")
+    print("Configured Agent: gpt-5.6-sol / medium")
+    if execute_agent:
+        run_codex_macro_insight(environment=environment)
+    else:
+        print(
+            "Run again with --execute-agent, or ask ChatGPT Desktop to execute "
+            f"{MACRO_HANDOFF_PATH.resolve()}."
+        )
+
+
+def phase_macro_finalize(macro_job_id: str) -> None:
+    job_directory = REPOSITORY_ROOT / "data/macro-runs" / macro_job_id
+    job_path = job_directory / "macro-insight-job.json"
+    output_directory = job_directory / "output"
+    if not job_path.is_file():
+        raise ControlPlaneError(f"Macro Insight Job does not exist: {job_path}")
+    run_pipeline(
+        "promote-macro-insight",
+        "--repository-root",
+        ".",
+        "--job",
+        str(job_path.relative_to(REPOSITORY_ROOT)),
+        "--output-directory",
+        str(output_directory.relative_to(REPOSITORY_ROOT)),
+        "--destination",
+        "data/macro-insights",
+    )
+    synchronize_rds_after_publication()
 
 
 def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
@@ -646,6 +845,9 @@ def create_argument_parser() -> argparse.ArgumentParser:
             "analyze",
             "finalize",
             "compile",
+            "macroprepare",
+            "macroresearch",
+            "macrofinalize",
             "databasemigrate",
             "databasesync",
             "databasestatus",
@@ -657,18 +859,36 @@ def create_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--limit", type=int, choices=range(1, 101))
     parser.add_argument("--execute-agent", action="store_true")
     parser.add_argument("--project-id", action="append", default=[])
+    parser.add_argument(
+        "--report-type",
+        choices=("weekly", "monthly", "quarterly", "topic"),
+        default="weekly",
+    )
+    parser.add_argument("--period-start")
+    parser.add_argument("--period-end")
+    parser.add_argument("--topic")
     return parser
 
 
 def main() -> int:
     arguments = create_argument_parser().parse_args()
     run_id = arguments.run_id
+    if arguments.phase in {"macroresearch", "macrofinalize"} and run_id is None:
+        raise ControlPlaneError(
+            "MacroResearch and MacroFinalize require --run-id with a Macro Job ID."
+        )
     if run_id is None:
         from datetime import date
 
         run_id = date.today().isoformat()
-    if arguments.execute_agent and arguments.phase not in {"research", "analyze"}:
-        raise ControlPlaneError("--execute-agent is only valid with the Research or Analyze phase.")
+    if arguments.execute_agent and arguments.phase not in {
+        "research",
+        "analyze",
+        "macroresearch",
+    }:
+        raise ControlPlaneError(
+            "--execute-agent is only valid with Research, Analyze, or MacroResearch."
+        )
     if arguments.project_id and arguments.phase != "analyze":
         raise ControlPlaneError("--project-id is only valid with the Analyze phase.")
 
@@ -703,6 +923,17 @@ def main() -> int:
         ),
         "finalize": lambda: phase_finalize(run_id),
         "compile": phase_compile,
+        "macroprepare": lambda: phase_macro_prepare(
+            report_type=arguments.report_type,
+            period_start=arguments.period_start,
+            period_end=arguments.period_end,
+            topic=arguments.topic,
+        ),
+        "macroresearch": lambda: phase_macro_research(
+            run_id,
+            arguments.execute_agent,
+        ),
+        "macrofinalize": lambda: phase_macro_finalize(run_id),
         "databasemigrate": lambda: run_pipeline("rds-migrate"),
         "databasesync": lambda: run_pipeline("rds-sync"),
         "databasestatus": lambda: run_pipeline("rds-status"),

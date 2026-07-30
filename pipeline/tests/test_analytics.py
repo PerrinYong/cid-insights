@@ -219,7 +219,9 @@ def test_analytics_suppresses_small_samples_instead_of_emitting_insights() -> No
     assert analytics.insight_candidates == []
     assert analytics.association_rules == []
     assert all(matrix.eligible_cell_count == 0 for matrix in analytics.matrices)
-    assert all(matrix.suppressed_cell_count > 0 for matrix in analytics.matrices)
+    assert all(
+        not matrix.cells or matrix.suppressed_cell_count > 0 for matrix in analytics.matrices
+    )
     assert not all(window.eligible_for_comparison for window in analytics.trend_windows)
 
 

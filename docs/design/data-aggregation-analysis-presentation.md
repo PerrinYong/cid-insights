@@ -380,7 +380,7 @@ Methodology
 已实现：
 
 - 新工程目录；
-- Pydantic 分析契约与 JSON Schema；
+- Project Analysis 2.1 与 Macro Insight Pydantic / JSON Schema；
 - 固定 revision 的四板面来源快照、解析、稳定身份和增量变化检测；
 - 增量 Analysis Job、分析 Bundle 关系、Evidence 1.1 来源快照与摘录复现校验；
 - approved、review、rejected、pending 四路分流；
@@ -391,7 +391,8 @@ Methodology
   跨项目、开发者、声明、证据、矩阵、趋势窗口与报告的 SQL 对账；
 - 分析输入指纹、过期分析状态和质量策略版本；
 - 带校验和的不可变 serving bundle；
-- 阿里云 RDS PostgreSQL 五 Schema、版本化 Migration、幂等事务同步和运行审计；
+- 阿里云 RDS PostgreSQL 五 Schema、Macro Job / Report 表、版本化 Migration、幂等事务
+  同步和运行审计；
 - Vue 真实数据页面、ECharts 图表、组合筛选、分页与 URL 状态；
 - 趋势候选按维度分组的两期占比点线比较、完整分子分母、集中限制说明与代表项目下钻；
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
@@ -400,12 +401,14 @@ Methodology
 - 可按收录日期限定范围、优先覆盖不同开发者的稳定样本回填，以及要求两期分别达到
   n≥10 和 10% 分析覆盖率的趋势发布门槛。
 - 模型策略感知的覆盖巡检、日常与维护双队列选择，以及使用每日剩余研究额度的持续回填。
-- 项目级 Agent Insight、确定性统计、Metric Snapshot 和 Insight Candidate 主链路。
+- 项目级 Agent Insight、确定性统计、Metric Snapshot 和 Insight Candidate 主链路；
+- Macro Insight Job、业务与技术双视角报告、指标引用复算、CLI / Desktop 控制面和
+  RDS 持久化。
 
 后续实现：
 
 - taxonomy 词表完整治理；
-- Macro Insight Job、宏观报告 Schema、指标引用校验、周期触发与公开前复核；
+- Macro Insight 周期触发、Owner 批准记录与公开 Web 投影；
 - RDS 生产实例、VPC、白名单、TLS、密钥和首次真实同步验收；
 - 跨版本预置查询与更多指标的 SQL 双算迁移；
 - 批量历史分析、历史 Evidence 1.0 快照迁移和二次语义校验；

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "Finalize", "Compile", "DatabaseMigrate", "DatabaseSync", "DatabaseStatus", "Verify", "Preview")]
+    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseSync", "DatabaseStatus", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$RunId,
@@ -11,7 +11,16 @@ param(
 
     [string[]]$ProjectId,
 
-    [switch]$ExecuteAgent
+    [switch]$ExecuteAgent,
+
+    [ValidateSet("weekly", "monthly", "quarterly", "topic")]
+    [string]$ReportType,
+
+    [string]$PeriodStart,
+
+    [string]$PeriodEnd,
+
+    [string]$Topic
 )
 
 $ErrorActionPreference = "Stop"
@@ -32,6 +41,18 @@ if ($PSBoundParameters.ContainsKey("ProjectId")) {
     foreach ($selectedProjectId in $ProjectId) {
         $arguments += @("--project-id", $selectedProjectId)
     }
+}
+if ($PSBoundParameters.ContainsKey("ReportType")) {
+    $arguments += @("--report-type", $ReportType)
+}
+if ($PSBoundParameters.ContainsKey("PeriodStart")) {
+    $arguments += @("--period-start", $PeriodStart)
+}
+if ($PSBoundParameters.ContainsKey("PeriodEnd")) {
+    $arguments += @("--period-end", $PeriodEnd)
+}
+if ($PSBoundParameters.ContainsKey("Topic")) {
+    $arguments += @("--topic", $Topic)
 }
 
 Push-Location $repositoryRoot

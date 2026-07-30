@@ -390,12 +390,93 @@
           },
           "title": "Technology Inferences",
           "type": "array"
+        },
+        "business_perspective": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BusinessPerspective"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "commercial_model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommercialModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "technical_implementation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TechnicalImplementation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         }
       },
       "required": [
         "open_source"
       ],
       "title": "BusinessAndTechnology",
+      "type": "object"
+    },
+    "BusinessPerspective": {
+      "additionalProperties": false,
+      "properties": {
+        "value_proposition": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Value Proposition",
+          "type": "string"
+        },
+        "adoption_drivers": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Adoption Drivers",
+          "type": "array"
+        },
+        "retention_mechanisms": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Retention Mechanisms",
+          "type": "array"
+        },
+        "distribution_channels": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Distribution Channels",
+          "type": "array"
+        },
+        "business_risks": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Business Risks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "value_proposition"
+      ],
+      "title": "BusinessPerspective",
       "type": "object"
     },
     "CanonicalProject": {
@@ -590,6 +671,58 @@
       ],
       "title": "ClaimKind",
       "type": "string"
+    },
+    "CommercialModel": {
+      "additionalProperties": false,
+      "properties": {
+        "monetization_status": {
+          "enum": [
+            "commercial",
+            "pre_commercial",
+            "non_commercial",
+            "unknown"
+          ],
+          "title": "Monetization Status",
+          "type": "string"
+        },
+        "revenue_logic": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Revenue Logic",
+          "type": "array"
+        },
+        "pricing_strategy": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Pricing Strategy",
+          "type": "array"
+        },
+        "cost_drivers": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Cost Drivers",
+          "type": "array"
+        },
+        "scalability_constraints": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Scalability Constraints",
+          "type": "array"
+        }
+      },
+      "required": [
+        "monetization_status"
+      ],
+      "title": "CommercialModel",
+      "type": "object"
     },
     "ConfidenceValue": {
       "additionalProperties": false,
@@ -986,8 +1119,11 @@
       "additionalProperties": false,
       "properties": {
         "schema_version": {
-          "const": "2.0",
           "default": "2.0",
+          "enum": [
+            "2.0",
+            "2.1"
+          ],
           "title": "Schema Version",
           "type": "string"
         },
@@ -1455,6 +1591,70 @@
         "user_tags"
       ],
       "title": "TaxonomySelection",
+      "type": "object"
+    },
+    "TechnicalImplementation": {
+      "additionalProperties": false,
+      "properties": {
+        "architecture_summary": {
+          "maxLength": 500,
+          "minLength": 1,
+          "title": "Architecture Summary",
+          "type": "string"
+        },
+        "system_components": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "System Components",
+          "type": "array"
+        },
+        "data_and_storage": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Data And Storage",
+          "type": "array"
+        },
+        "ai_implementation": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Ai Implementation",
+          "type": "array"
+        },
+        "deployment_and_infrastructure": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Deployment And Infrastructure",
+          "type": "array"
+        },
+        "integrations": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Integrations",
+          "type": "array"
+        },
+        "implementation_constraints": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Implementation Constraints",
+          "type": "array"
+        }
+      },
+      "required": [
+        "architecture_summary"
+      ],
+      "title": "TechnicalImplementation",
       "type": "object"
     },
     "TechnologyFact": {
