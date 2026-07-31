@@ -65,8 +65,9 @@
 ## 当前实现状态
 
 两级 Agent、Python 确定性统计、Macro Job / Report / Evidence Map / Agent Run、指标复算
-校验、Owner 控制面和 RDS Migration 已实现。尚未交付的是 Macro 定时触发、Owner 批准
-记录、Web 发布投影和稳定周报运营节奏。
+校验、Owner 控制面、不可变 `owner-review.json` 批准记录、RDS Migration 和轻量 Web
+Release 投影已实现。尚未交付的是 Macro 无人值守定时触发、真实 RDS/ECS 验收和稳定周报
+运营节奏。
 
 ## 替代方案
 

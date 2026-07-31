@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import date
 from typing import Any, Literal
 
 from cid_insights.contracts.analysis import (
@@ -19,6 +20,7 @@ from cid_insights.contracts.macro import (
     MacroInsightBundle,
     MacroInsightJob,
     MacroInsightReport,
+    MacroInsightReview,
 )
 from cid_insights.contracts.research import ResearchAttemptLedger
 from cid_insights.contracts.review import HumanReviewResolution
@@ -175,6 +177,93 @@ class PublicationSubmission(ContractModel):
         return self
 
 
+class AnalyticsSubmission(ContractModel):
+    """A frozen deterministic analytics run, without per-project Web documents."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    analytics_run_id: str = Field(pattern=r"^analytics-[a-zA-Z0-9._-]+$")
+    run_type: Literal["current", "weekly", "monthly", "trend", "quarterly", "topic"]
+    period_start: date
+    period_end: date
+    manifest: ServingManifest
+    documents: list[PublicationDocumentSubmission] = Field(min_length=2, max_length=8)
+
+    @model_validator(mode="after")
+    def validate_analytics_documents(self) -> AnalyticsSubmission:
+        if self.period_end < self.period_start:
+            raise ValueError("analytics period_end must not precede period_start")
+        documents = {document.path: document for document in self.documents}
+        if len(documents) != len(self.documents):
+            raise ValueError("analytics document paths must be unique")
+        required_paths = {"overview.json", "analytics.json"}
+        if not required_paths.issubset(documents):
+            raise ValueError("analytics submissions require overview.json and analytics.json")
+        if any(path.startswith("projects/") or path == "canonical.json" for path in documents):
+            raise ValueError("analytics submissions cannot contain per-project or canonical data")
+        manifest_files = {item.path: item for item in self.manifest.files}
+        for path, document in documents.items():
+            expected = manifest_files.get(path)
+            if expected is None:
+                raise ValueError(f"analytics document {path} is absent from the serving manifest")
+            _validate_utf8_content_integrity(
+                content_text=document.content,
+                expected_byte_count=expected.byte_count,
+                expected_sha256=expected.sha256,
+                subject=f"analytics document {path}",
+            )
+            if not isinstance(json.loads(document.content), dict):
+                raise ValueError(f"analytics document {path} must contain a JSON object")
+        return self
+
+
+class InsightReportSubmission(ContractModel):
+    """A reviewed LLM narrative bound to one frozen analytics run."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    analytics_run_id: str = Field(pattern=r"^analytics-[a-zA-Z0-9._-]+$")
+    job: MacroInsightJob
+    report: MacroInsightReport
+    evidence: MacroEvidenceMap
+    agent_run: MacroAgentRun
+    review: MacroInsightReview
+    report_markdown: str = Field(min_length=1, max_length=300_000)
+
+    @model_validator(mode="after")
+    def validate_report_bundle(self) -> InsightReportSubmission:
+        MacroInsightSubmission(
+            job=self.job,
+            report=self.report,
+            evidence=self.evidence,
+            agent_run=self.agent_run,
+            report_markdown=self.report_markdown,
+        )
+        if self.review.report_id != self.report.report_id:
+            raise ValueError("Owner review report_id must match the macro report")
+        if self.review.decision != "approved":
+            raise ValueError("only Owner-approved reports may be submitted")
+        return self
+
+
+class WebReleaseSubmission(ContractModel):
+    """A lightweight release record plus the single replaceable Web projection."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    release_id: str = Field(pattern=r"^web-release-[a-zA-Z0-9._-]+$")
+    analytics_run_id: str = Field(pattern=r"^analytics-[a-zA-Z0-9._-]+$")
+    report_ids: list[str] = Field(default_factory=list)
+    source_revision: str = Field(min_length=1, max_length=160)
+    project_dataset_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
+    manifest: ServingManifest
+    documents: list[PublicationDocumentSubmission] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def documents_match_release(self) -> WebReleaseSubmission:
+        PublicationSubmission(manifest=self.manifest, documents=self.documents)
+        if len(self.report_ids) != len(set(self.report_ids)):
+            raise ValueError("Web Release report_ids must be unique")
+        return self
+
+
 class MacroInsightSubmission(ContractModel):
     schema_version: Literal["1.0"] = "1.0"
     job: MacroInsightJob
@@ -206,6 +295,9 @@ class SubmissionReceipt(ContractModel):
         "raw_snapshot",
         "normalized_snapshot",
         "project_insight",
+        "analytics",
+        "insight_report",
+        "web_release",
         "publication",
         "macro_insight",
     ]

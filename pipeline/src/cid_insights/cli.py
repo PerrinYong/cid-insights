@@ -6,8 +6,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
-from psycopg import Error as PsycopgError
 from pydantic import ValidationError
+from pymysql import MySQLError
 
 from cid_insights.analysis_history import write_analysis_history
 from cid_insights.analytical_snapshot import build_analytical_snapshot
@@ -19,6 +19,7 @@ from cid_insights.contracts.files import (
 from cid_insights.macro_insights import (
     prepare_macro_insight_job,
     promote_macro_insight_bundle,
+    record_macro_insight_review,
     validate_macro_insight_bundle,
 )
 from cid_insights.owner_review_workspace import write_owner_review_workspace
@@ -582,7 +583,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prepare_macro.add_argument(
         "--report-type",
-        choices=("weekly", "monthly", "quarterly", "topic"),
+        choices=("weekly", "monthly", "trend", "quarterly", "topic"),
         required=True,
     )
     prepare_macro.add_argument("--period-start", type=date.fromisoformat)
@@ -614,6 +615,15 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("data/macro-insights"),
     )
+
+    review_macro = subparsers.add_parser(
+        "review-macro-insight",
+        help="Record an immutable Owner approval or rejection for a macro report",
+    )
+    review_macro.add_argument("--report-directory", type=Path, required=True)
+    review_macro.add_argument("--decision", choices=("approved", "rejected"), required=True)
+    review_macro.add_argument("--reviewer", required=True)
+    review_macro.add_argument("--note")
 
     frontend_publication = subparsers.add_parser(
         "publish-web-data",
@@ -684,7 +694,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     rds_migrate = subparsers.add_parser(
         "rds-migrate",
-        help="Apply versioned CID Insights schemas to Alibaba Cloud RDS PostgreSQL",
+        help="Apply versioned CID Insights schemas to Alibaba Cloud RDS MySQL",
     )
     rds_migrate.add_argument(
         "--migrations-root",
@@ -717,7 +727,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser(
         "rds-status",
-        help="Inspect RDS schema versions, current publication, and layer row counts",
+        help="Inspect RDS schema versions, current Web Release, and layer row counts",
     )
     return parser
 
@@ -1196,6 +1206,20 @@ def main() -> None:
         print(destination)
         return
 
+    if args.command == "review-macro-insight":
+        try:
+            review_path = record_macro_insight_review(
+                report_directory=args.report_directory,
+                decision=args.decision,
+                reviewer=args.reviewer,
+                note=args.note,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(review_path)
+        return
+
     if args.command == "publish-run":
         try:
             summary_path = publish_daily_run(
@@ -1256,7 +1280,7 @@ def main() -> None:
             )
         except (
             RdsConfigurationError,
-            PsycopgError,
+            MySQLError,
             ValueError,
             FileNotFoundError,
             OSError,
@@ -1278,7 +1302,7 @@ def main() -> None:
             )
         except (
             RdsConfigurationError,
-            PsycopgError,
+            MySQLError,
             ValueError,
             FileNotFoundError,
             OSError,
@@ -1293,7 +1317,7 @@ def main() -> None:
             report = inspect_rds(RdsSettings.from_environment())
         except (
             RdsConfigurationError,
-            PsycopgError,
+            MySQLError,
             ValueError,
             FileNotFoundError,
             OSError,

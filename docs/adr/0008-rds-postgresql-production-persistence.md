@@ -1,6 +1,6 @@
 # ADR 0008：阿里云 RDS PostgreSQL 作为生产持久化层
 
-- 状态：Accepted；生产写入路径由 ADR 0010 修订
+- 状态：Superseded；由 ADR 0011 取代
 - 日期：2026-07-30
 - 决策者：Project Owner
 
@@ -54,6 +54,10 @@ CID Insights 需要长期保存原始来源、清洗后的规范数据、带模�
 生产写入边界、ECS 上游同步和本地分析结果提交方式见
 [ADR 0010](0010-separate-web-api-and-online-submission.md)。ADR 0010 与本决策冲突时，以
 ADR 0010 为准。
+
+数据库引擎、增量存储和 Web Release 语义已由
+[ADR 0011](0011-rds-mysql-incremental-storage-and-web-release.md)重新决策。本文只保留为
+历史背景，不再作为目标实现依据。
 
 ## 替代方案
 

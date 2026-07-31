@@ -1,6 +1,6 @@
 # ADR 0010：Web 前后端分离与线上数据提交
 
-> 状态：已接受
+> 状态：已接受；数据库引擎与 Web Release 语义由 ADR 0011 修订
 > 日期：2026-07-31
 
 ## 背景
@@ -12,11 +12,11 @@ Project Insight 与 Macro Insight 继续由本地 ChatGPT / Codex GPT-5.6 执行
 ## 决策
 
 1. `apps/web` 是独立 Vue 前端；生产环境只访问公开只读 HTTP API，不连接 RDS。
-2. `apps/api` 是独立 FastAPI 后端；通过 Psycopg 访问阿里云 RDS PostgreSQL。
+2. `apps/api` 是独立 FastAPI 后端；数据库引擎和驱动由 ADR 0011 规定。
 3. 本地 LLM 不获得数据库凭据。确定性上传客户端使用 HTTPS、Bearer Token、
    `Idempotency-Key`、稳定资源 ID 和内容哈希提交：
    - 单项目 Project Insight；
-   - 编译后的 Publication；
+   - 程序统计结果、图表数据和轻量 Web Release；
    - 审核后的 Macro Insight。
 4. 上游同步采用 ECS cron 或同一命令的人工执行：
    - 浅克隆上游指定分支；
@@ -45,5 +45,5 @@ Project Insight 与 Macro Insight 继续由本地 ChatGPT / Codex GPT-5.6 执行
 - API、RDS Migration、密钥轮换和上传失败恢复成为正式运维职责；
 - ECS cron、服务账号、环境文件权限、日志轮转和失败告警成为生产运维职责；
 - 写接口必须保持私有认证，公开接口只能读取通过发布门槛的当前投影；
-- 原始、规范、Project Insight、Publication、Macro Insight 必须按依赖顺序上传；
+- 原始、规范、Project Insight、Analytics、Report 与 Web Release 必须按依赖顺序上传；
 - RDS 不是 LLM 工作目录，本地不可变分析资产仍用于审核、重建和故障恢复。

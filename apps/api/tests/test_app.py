@@ -23,12 +23,23 @@ class FakeStore:
             return {"schema_version": "1.0", "meta": {"data_version": "data-test"}}
         return None
 
+    def current_insight_reports(self) -> list[dict[str, Any]]:
+        return [{"report_id": "macro-report-test", "review_status": "approved"}]
+
+    def insight_report(self, report_id: str) -> dict[str, Any] | None:
+        if report_id == "macro-report-test":
+            return {"report_id": report_id, "review_status": "approved"}
+        return None
+
 
 def test_health_and_public_documents_are_readable_without_writer_auth() -> None:
     client = TestClient(create_app(store=FakeStore()))
 
     assert client.get("/health").json()["status"] == "ok"
     assert client.get("/api/v1/publications/current").status_code == 200
+    assert client.get("/api/v1/reports").json()["reports"][0]["review_status"] == "approved"
+    assert client.get("/api/v1/reports/macro-report-test").status_code == 200
+    assert client.get("/api/v1/reports/missing").status_code == 404
     assert (
         client.get("/api/v1/publications/current/documents/overview.json").json()["schema_version"]
         == "1.0"
@@ -43,9 +54,14 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/health",
         "/api/v1/publications/current",
         "/api/v1/publications/current/documents/{document_path}",
+        "/api/v1/reports",
+        "/api/v1/reports/{report_id}",
         "/api/v1/submissions/raw-snapshots",
         "/api/v1/submissions/normalized-snapshots",
         "/api/v1/submissions/project-insights",
+        "/api/v1/submissions/analytics",
+        "/api/v1/submissions/reports",
+        "/api/v1/submissions/web-releases",
         "/api/v1/submissions/publications",
         "/api/v1/submissions/macro-insights",
     }
@@ -53,6 +69,9 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/api/v1/submissions/raw-snapshots",
         "/api/v1/submissions/normalized-snapshots",
         "/api/v1/submissions/project-insights",
+        "/api/v1/submissions/analytics",
+        "/api/v1/submissions/reports",
+        "/api/v1/submissions/web-releases",
         "/api/v1/submissions/publications",
         "/api/v1/submissions/macro-insights",
     ):
@@ -86,7 +105,7 @@ def test_write_api_is_closed_when_no_write_token_is_configured() -> None:
 
 def test_write_api_requires_the_configured_bearer_token() -> None:
     settings = ApiSettings(
-        rds=RdsSettings(dsn="postgresql://unused"),
+        rds=RdsSettings(dsn="mysql://unused/cid_insights"),
         write_token="a" * 32,
         cors_origins=(),
     )
@@ -113,7 +132,7 @@ def test_write_api_requires_the_configured_bearer_token() -> None:
 
 def test_write_api_rejects_payloads_above_the_configured_limit() -> None:
     settings = ApiSettings(
-        rds=RdsSettings(dsn="postgresql://unused"),
+        rds=RdsSettings(dsn="mysql://unused/cid_insights"),
         write_token="a" * 32,
         cors_origins=(),
         max_upload_bytes=10,

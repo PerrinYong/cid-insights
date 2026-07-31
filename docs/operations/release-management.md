@@ -1,5 +1,9 @@
 # 发布、批次与可观测性
 
+> 线上发布语义以 [ADR 0011](../adr/0011-rds-mysql-incremental-storage-and-web-release.md)为准：
+> RDS 只保存增量领域资产、周期统计与报告，以及轻量 Web Release；完整 Serving Bundle
+> 用于预览、部署、少量回滚和替换单份 current Web projection，不形成逐日历史副本。
+
 ## 1. 发布对象
 
 一次公开发布至少包含：
@@ -34,7 +38,7 @@
 4. 完成前端预览或契约验证；
 5. 写发布 manifest；
 6. 原子切换当前版本；
-7. 通过认证 API 幂等提交同一数据版本，由后端事务式写入 RDS；
+7. 使用 `PublishOnline` 按 Analytics → Report → Web Release 幂等提交；
 8. 保留上一稳定版本。
 
 每个新 Serving 版本还生成 `version-history.json`。首次启用时从已校验历史版本建立
@@ -46,7 +50,8 @@
 回滚必须能够：
 
 - 切回上一发布版本；
-- 通过认证 API 重新提交上一版本，使数据库 current publication 与文件指针对齐；
+- 重新提交上一稳定版本的 Analytics / Report 引用与 Serving projection，并切换 current
+  Web Release；
 - 不删除失败批次；
 - 记录原因、影响和后续修复；
 - 避免旧前端读取不兼容的新契约。
@@ -155,8 +160,8 @@ git add public/chinese-independent-developer-insights
 - [ ] 发布契约通过验证。
 - [ ] serving 生成语义发生变化时已提升生成器版本。
 - [ ] Analytical Snapshot manifest、Parquet 校验和、关系行数和 SQL 对账通过。
-- [ ] 生产环境 RDS Migration 和同步成功，`DatabaseStatus` 的 current publication
-      与 Serving 指针一致。
+- [ ] 生产环境 MySQL Migration 和增量同步成功，current Web Release 与已审核的项目、
+      Analytics 和 Report 引用一致。
 - [ ] 核心指标与明细对账。
 - [ ] 代表项目引用有效。
 - [ ] 前端核心路径可用。

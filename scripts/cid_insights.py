@@ -495,6 +495,23 @@ def phase_macro_finalize(macro_job_id: str) -> None:
     synchronize_rds_after_publication()
 
 
+def phase_macro_approve(report_id: str, reviewer: str, note: str | None) -> None:
+    report_directory = REPOSITORY_ROOT / "data/macro-insights" / report_id
+    if not report_directory.is_dir():
+        raise ControlPlaneError(f"Promoted Macro Insight does not exist: {report_directory}")
+    run_pipeline(
+        "review-macro-insight",
+        "--report-directory",
+        str(report_directory.relative_to(REPOSITORY_ROOT)),
+        "--decision",
+        "approved",
+        "--reviewer",
+        reviewer,
+        *(["--note", note] if note else []),
+    )
+    synchronize_rds_after_publication()
+
+
 def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
     run_directory = REPOSITORY_ROOT / "data/runs" / run_id
     if not run_directory.is_dir():
@@ -777,6 +794,98 @@ def phase_compile() -> None:
     )
 
 
+def phase_publish_online() -> None:
+    """Submit deterministic analytics, reviewed reports, then switch the Web projection."""
+    if not os.environ.get("CID_API_BASE_URL", "").strip():
+        raise ControlPlaneError("CID_API_BASE_URL is required for PublishOnline.")
+    if not os.environ.get("CID_API_WRITE_TOKEN", "").strip():
+        raise ControlPlaneError("CID_API_WRITE_TOKEN is required for PublishOnline.")
+    manifest_path = current_serving_manifest_path()
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    data_version = manifest["data_version"]
+    analytics_run_id = f"analytics-{data_version}"
+    run_command(
+        "uv",
+        "run",
+        "cid-insights-upload",
+        "analytics",
+        str(manifest_path),
+        "--idempotency-key",
+        analytics_run_id,
+    )
+
+    approved_reports: list[tuple[dict[str, Any], Path]] = []
+    macro_root = REPOSITORY_ROOT / "data/macro-insights"
+    if macro_root.is_dir():
+        for report_path in macro_root.glob("*/macro-insight.json"):
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            review_path = report_path.parent / "owner-review.json"
+            review = (
+                json.loads(review_path.read_text(encoding="utf-8"))
+                if review_path.is_file()
+                else None
+            )
+            if (
+                report.get("data_version") == data_version
+                and review is not None
+                and review.get("decision") == "approved"
+            ):
+                approved_reports.append((report, report_path.parent))
+    report_bindings: list[tuple[str, str]] = []
+    for report, report_directory in approved_reports:
+        report_id = report["report_id"]
+        periodic_run_suffix = (
+            f"{report['report_type']}-{report['period_start']}-"
+            f"{report['period_end']}-{data_version}"
+        )
+        periodic_analytics_run_id = f"analytics-{periodic_run_suffix}"
+        run_command(
+            "uv",
+            "run",
+            "cid-insights-upload",
+            "analytics",
+            str(manifest_path),
+            "--run-type",
+            report["report_type"],
+            "--period-start",
+            report["period_start"],
+            "--period-end",
+            report["period_end"],
+            "--idempotency-key",
+            periodic_analytics_run_id,
+        )
+        run_command(
+            "uv",
+            "run",
+            "cid-insights-upload",
+            "report",
+            str(report_directory),
+            "--analytics-run-id",
+            periodic_analytics_run_id,
+            "--idempotency-key",
+            report_id,
+        )
+        report_bindings.append((report_id, periodic_analytics_run_id))
+
+    release_arguments = [
+        "run",
+        "cid-insights-upload",
+        "web-release",
+        str(manifest_path),
+        "--analytics-run-id",
+        analytics_run_id,
+        "--idempotency-key",
+        f"web-release-{data_version}",
+    ]
+    for report_id, _ in report_bindings:
+        release_arguments.extend(["--report-id", report_id])
+    run_command("uv", *release_arguments)
+    print(
+        f"Published {data_version}: analytics + {len(report_bindings)} reviewed reports "
+        "+ current Web projection."
+    )
+
+
 def assert_generated_contracts_current() -> None:
     committed_root = REPOSITORY_ROOT / "packages/contracts/schema"
     with tempfile.TemporaryDirectory(prefix="cid-insights-contracts-") as directory:
@@ -823,7 +932,7 @@ def phase_verify() -> None:
         "apps/api/tests",
         "scripts/cid_insights.py",
     )
-    run_command("uv", "run", "pytest", "-q")
+    run_command("uv", "run", "python", "-m", "pytest", "-q")
     run_command("npm", "--prefix", "apps/web", "test")
     run_command("npm", "--prefix", "apps/web", "run", "test:previews")
     run_command("npm", "--prefix", "apps/web", "run", "typecheck")
@@ -852,9 +961,11 @@ def create_argument_parser() -> argparse.ArgumentParser:
             "macroprepare",
             "macroresearch",
             "macrofinalize",
+            "macroapprove",
             "databasemigrate",
             "databasesync",
             "databasestatus",
+            "publishonline",
             "verify",
             "preview",
         ],
@@ -865,22 +976,22 @@ def create_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--project-id", action="append", default=[])
     parser.add_argument(
         "--report-type",
-        choices=("weekly", "monthly", "quarterly", "topic"),
+        choices=("weekly", "monthly", "trend", "quarterly", "topic"),
         default="weekly",
     )
     parser.add_argument("--period-start")
     parser.add_argument("--period-end")
     parser.add_argument("--topic")
+    parser.add_argument("--reviewer", default=os.environ.get("CID_OWNER_ID", "owner"))
+    parser.add_argument("--review-note")
     return parser
 
 
 def main() -> int:
     arguments = create_argument_parser().parse_args()
     run_id = arguments.run_id
-    if arguments.phase in {"macroresearch", "macrofinalize"} and run_id is None:
-        raise ControlPlaneError(
-            "MacroResearch and MacroFinalize require --run-id with a Macro Job ID."
-        )
+    if arguments.phase in {"macroresearch", "macrofinalize", "macroapprove"} and run_id is None:
+        raise ControlPlaneError("MacroResearch, MacroFinalize, and MacroApprove require --run-id.")
     if run_id is None:
         from datetime import date
 
@@ -938,9 +1049,15 @@ def main() -> int:
             arguments.execute_agent,
         ),
         "macrofinalize": lambda: phase_macro_finalize(run_id),
+        "macroapprove": lambda: phase_macro_approve(
+            run_id,
+            arguments.reviewer,
+            arguments.review_note,
+        ),
         "databasemigrate": lambda: run_pipeline("rds-migrate"),
         "databasesync": lambda: run_pipeline("rds-sync"),
         "databasestatus": lambda: run_pipeline("rds-status"),
+        "publishonline": phase_publish_online,
         "verify": phase_verify,
         "preview": lambda: run_command(
             "npm",

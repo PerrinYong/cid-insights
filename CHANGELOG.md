@@ -6,6 +6,16 @@
 
 ### Framework
 
+- 完成 ADR 0011 的工程实现：使用 PyMySQL 与 MySQL 8 Migration 建立内容寻址 Raw、
+  Core current + version、不可变 Project Insight、周期 Analytics、Report 和轻量
+  Web Release；数据库只保留一份可替换的 current Web projection，不按发布版本复制
+  全部项目详情。新增 Analytics / Report / Web Release API 和上传 CLI，保留旧路由兼容，
+  增加 `PublishOnline` 跨平台控制入口。Macro 报告新增 `MacroApprove` 与不可变
+  `owner-review.json`，Report 上传和 Web Release 均拒绝未批准报告。
+- 接受 ADR 0011：生产持久化目标从 PostgreSQL 调整为阿里云 RDS MySQL 8.4，并将完整
+  Publication 收敛为增量 Raw / Core / Project Insight、按周/月冻结的 Analytics 与
+  Report，以及只保存当前引用的轻量 Web Release。程序继续负责全部统计和图表数据；
+  LLM 只解释冻结指标。该条记录的是决策过程，具体实现见上条。
 - 将 FastAPI 内部按路由装配、认证依赖、提交契约、本地产物加载、HTTP/CLI 和
   PostgreSQL Store 划分，保留旧 Store 与提交构造函数导入兼容性，并以 OpenAPI 回归固定
   现有路径、方法和 `Idempotency-Key` 协议。同步架构、开发、RDS、发布和 Owner 运维

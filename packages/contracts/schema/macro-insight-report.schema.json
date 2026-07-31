@@ -131,6 +131,7 @@
       "enum": [
         "weekly",
         "monthly",
+        "trend",
         "quarterly",
         "topic"
       ],

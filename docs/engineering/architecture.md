@@ -30,8 +30,8 @@
 └──────────────────────┬──────────────────────┘
                        │ versioned public contract
 ┌──────────────────────▼──────────────────────┐
-│ Publication                                │
-│ Manifest · API/static bundle · Atomic swap │
+│ Web Release                                │
+│ Lightweight refs · Current pointer         │
 └──────────────────────┬──────────────────────┘
                        │ approved data and content
 ┌──────────────────────▼──────────────────────┐
@@ -46,7 +46,7 @@
                        │ compiled datasets
 ┌──────────────────────▼──────────────────────┐
 │ Production Persistence                     │
-│ RDS PostgreSQL · Versions · Run audit      │
+│ RDS MySQL · Incremental assets · Run audit │
 └──────────────────────┬──────────────────────┘
                        │ validated projects and insights
 ┌──────────────────────▼──────────────────────┐
@@ -150,21 +150,23 @@
 ### Production persistence
 
 - 由确定性上传客户端把已校验的原始、规范、Insight 和编译数据提交给后端 API；
-- 后端在单个数据库事务内写入 RDS PostgreSQL，并返回可审计回执；
-- 使用五个命名 Schema 隔离数据层和运维审计；
+- 后端在单个数据库事务内写入 RDS MySQL，并返回可审计回执；
+- 使用一个 Database 和 `raw_*`、`core_*`、`insight_*`、`analytics_*`、`report_*`、
+  `web_*`、`ops_*` 表前缀表达逻辑边界；
 - 以稳定 ID、内容哈希、数据版本和唯一约束实现幂等；
+- Raw、Project 和 Project Insight 只在真实变化时新增，统计与报告按周期保存；
 - 迁移和同步均记录版本、状态、输入、输出和错误；
 - 单次同步事务失败时不产生部分生产版本；
 - Agent 和浏览器均不直接写入或查询生产表。
 
 ### Web API
 
-- 公开 GET 接口只读取当前 Publication；
-- 受认证 POST 接口分别接收原始快照、规范快照、Project Insight、Publication 和
-  Macro Insight；
+- 公开 GET 接口只读取当前 Web Release 引用的项目、统计和报告；
+- 受认证 POST 接口分别接收原始变化、规范变化、Project Insight、Analytics、Report 和
+  Web Release；
 - 每次提交携带 `Idempotency-Key`，数据库记录内容哈希、资源 ID 和提交回执；
 - 不执行 LLM，不重新计算本地统计，不接受缺少 GPT-5.6 模型来源的 Insight；
-- 原始与规范数据、Publication 与 Macro Insight 按外键依赖顺序提交。
+- 原始、规范、Project Insight、Analytics、Report 和 Web Release 按依赖顺序提交。
 
 实现内部保持单向依赖：
 
@@ -182,15 +184,18 @@ client.py ────────────→ submission_artifacts.py ──
 - `dependencies.py` 只解析 API Store 与写入认证；
 - `submission_artifacts.py` 只从本地不可变文件构造提交契约，不发起网络请求；
 - `client.py` 只编排抓取、提交和 CLI 输出，不解释业务内容；
-- `store.py` 是 PostgreSQL 读写边界，不读取本地 Agent 工作目录；
+- 数据库 Store 是 MySQL 读写边界，不读取本地 Agent 工作目录；
 - 公共路径、请求 Schema、状态码和旧 Python 导入必须由兼容性测试锁定。
 
-### Publication
+`apps/api` 已实现 MySQL 增量提交协议，并保留原 `publications` 与 `macro-insights` 路由作为
+兼容入口。公开 GET 路由保持不变，内部读取单份 current Web projection。
 
-- 生成前端稳定契约并通过 API 提交；
-- 输出版本清单和校验和；
-- 完整构建后原子切换当前版本；
-- 当前包携带紧凑版本历史，完整旧包由 Git 历史承担恢复，不在线性累积于部署目录。
+### Web release
+
+- 引用当前 Source Revision、Project Dataset、Analytics Run 和已发布报告；
+- 只保存轻量 Manifest 和 current 指针，不复制全部项目详情；
+- 完整校验后原子切换当前 Release；
+- Serving Bundle 只用于本地预览、静态部署和少量短期回滚。
 
 ### Presentation
 
@@ -225,17 +230,16 @@ created
 
 ### 原始层
 
-不可变源文件和来源元数据。本地保存压缩源快照和 manifest，生产同步到
-`cid_raw.source_snapshots` 与 `cid_raw.source_files`，文件内容、字节数和 SHA-256
-共同形成审计边界。
+不可变源文件和来源元数据。本地保存压缩源快照和 manifest，生产以 `raw_*` 表保存
+Revision 引用和按 SHA-256 去重的内容 Blob。上游没有变化时不新增记录。
 
 ### 规范与分析层
 
 开发者、项目、观察、变化、Agent 分析、断言和证据。以 JSON 作为 Agent 边界，每个
 数据版本生成 Canonical / Enriched Parquet 和可查询 DuckDB catalog。
 
-通过质量审查后，规范实体进入 `cid_core`，LLM 分析、模型版本、证据和来源快照进入
-`cid_insight`。新项目分析使用 Project Analysis 2.1，显式分离业务/产品、商业模式和
+通过质量审查后，规范实体进入 `core_*`，LLM 分析、模型版本、证据和来源快照进入
+`insight_*`。新项目分析使用 Project Analysis 2.1，显式分离业务/产品、商业模式和
 技术实现视角；2.0 保持历史只读兼容。本地不可变文件仍作为 Agent 交接、审核、重建和
 Git 审计资产。
 
@@ -243,10 +247,9 @@ Git 审计资产。
 
 指标、趋势、候选洞察、宏观分析输入和质量结果。当前由版本化 Python 领域逻辑生成 Metrics
 Parquet，并由 DuckDB SQL 独立对账关键数量；具备等价回归证据后再逐项迁移计算，
-不同时维护两套未经验证的口径。通过校验的发布文档、指标和 Insight Candidate 同步到
-`cid_analytics`，为当前 API 和产品查询提供稳定生产数据。聚合级 Macro Insight 的
-Job、报告、指标引用和 Agent Run 同样归入 `cid_analytics`，与单项目 `cid_insight`
-资产分开。
+不同时维护两套未经验证的口径。通过校验的 Analytics Run、Metric、Trend 和 Chart Dataset
+同步到 `analytics_*`；周报、月报、趋势和专题报告进入 `report_*`。每份报告同时保留程序
+统计输入和 LLM Narrative，并引用冻结的 `analytics_run_id`。
 
 ### 发布层
 
@@ -324,7 +327,7 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 
 1. 本地流水线生成并校验不可变数据包；
 2. 上传客户端通过 HTTPS 将数据包提交到后端；
-3. FastAPI 事务式写入 RDS，并切换当前 Publication；
+3. FastAPI 事务式写入 RDS，并切换轻量 Web Release 的 current 指针；
 4. Vue/Vite 独立构建，通过公开 API 读取当前数据；
 5. 前端和 API 分别部署到个人博客子域名对应的 Web 与 API 入口；
 6. 数据回滚切换 RDS 当前版本，不要求重新构建前端。
@@ -339,7 +342,7 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 
 - Python 3.12+、uv、Pydantic；
 - DuckDB + Parquet；
-- Alibaba Cloud RDS for PostgreSQL 17、Psycopg 3；
+- Alibaba Cloud RDS for MySQL 8.4、InnoDB、`utf8mb4`；
 - FastAPI + Uvicorn；
 - Vue 3 + TypeScript + Vite + Apache ECharts；
 - 前后端独立部署，静态 Serving 仅作本地回退；
@@ -355,7 +358,8 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - 发布文件分片大小和搜索索引实现；
 - 首次历史回填范围；
 - Agent 研究评估集、定时任务配置和 Prompt 版本；
-- Macro Insight 的周期自动触发、人工批准和 Web 发布投影；
+- 真实 RDS 的 Migration、首次增量装载、恢复与容量联调；
+- 周报、月报、趋势 Insight 的自动周期调度；人工批准记录和 Web 发布投影已实现；
 - 个人博客子域名、前端托管、ECS API 和凭据注入；
 - Web 公开字段与私有字段；
 - 公开成果摘要的受控更新方式；

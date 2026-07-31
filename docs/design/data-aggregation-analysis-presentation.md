@@ -1,7 +1,7 @@
 # 数据聚合、分析与结果呈现设计
 
-> 版本：V1.2<br>
-> 日期：2026-07-30<br>
+> 版本：V1.3<br>
+> 日期：2026-08-01<br>
 > 状态：已接受，并已建立工程框架<br>
 > 替代：基于 DeepSeek 的逐项目批量标签与自由报告方案
 
@@ -22,6 +22,15 @@ CID Insights 采用：
 - Web 产品在 Project Owner 个人博客子域名呈现；
 - 公开仓库 `PerrinYong/chinese-independent-developer-insights` 只发布成果摘要和网站入口；
 - 周报、公众号和其他自媒体内容从已审核的数据版本生成。
+
+### 存储与周期内容边界
+
+- 生产持久化目标是阿里云 RDS MySQL；
+- Raw、Normalized Project 和 Project Insight 按真实变化增量保存，不按天复制；
+- Python / DuckDB 每周计算一次当前总体与周度统计，每月计算一次月度统计；
+- 趋势统计由程序按周或按月更新；
+- 周报、月报和有必要独立发布的趋势报告都由“程序统计与图表数据 + LLM 解释”组成；
+- Web Release 只引用当前项目集合、Analytics Run 和报告，不在 RDS 中复制完整 Serving Bundle。
 
 ## 2. 四个连续阶段
 
@@ -47,8 +56,8 @@ CID Insights 采用：
 - JSON Schema、证据、taxonomy 与质量校验；
 - 不可变分析版本和复核队列；
 - DuckDB 聚合、趋势、共现和相似度；
-- Metric Snapshot、Insight Candidate 与 serving bundle；
-- 将通过校验的四层数据同步到阿里云 RDS PostgreSQL。
+- Analytics Run、Metric、Trend、Chart Dataset、Insight Candidate 与 Serving Bundle；
+- 将通过校验的增量领域资产、周期统计、报告和轻量 Web Release 同步到阿里云 RDS MySQL。
 
 ### 2.3 聚合级 Agent Insight
 
@@ -104,9 +113,9 @@ macro-insight.json + macro-report.md
     ↓
 numeric and reference validation + review
     ↓
-versioned serving bundle
+versioned serving bundle for preview/deploy
     ↓
-RDS PostgreSQL production persistence
+RDS MySQL incremental persistence + lightweight Web Release
     ↓
 Vue product + reports
 ```
@@ -391,8 +400,8 @@ Methodology
   跨项目、开发者、声明、证据、矩阵、趋势窗口与报告的 SQL 对账；
 - 分析输入指纹、过期分析状态和质量策略版本；
 - 带校验和的不可变 serving bundle；
-- 阿里云 RDS PostgreSQL 五 Schema、Macro Job / Report 表、版本化 Migration、幂等事务
-  同步和运行审计；
+- MySQL 单 Database、逻辑表前缀、Macro Job / Report、版本化 Migration、幂等事务同步、
+  轻量 Web Release 和运行审计已实现；
 - Vue 真实数据页面、ECharts 图表、组合筛选、分页与 URL 状态；
 - 趋势候选按维度分组的两期占比点线比较、完整分子分母、集中限制说明与代表项目下钻；
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
@@ -408,7 +417,7 @@ Methodology
 后续实现：
 
 - taxonomy 词表完整治理；
-- Macro Insight 周期触发、Owner 批准记录与公开 Web 投影；
+- Macro Insight 无人值守周期调度；人工触发、Owner 批准记录与 Web 投影已经实现；
 - RDS 生产实例、VPC、白名单、TLS、密钥和首次真实同步验收；
 - 跨版本预置查询与更多指标的 SQL 双算迁移；
 - 批量历史分析、历史 Evidence 1.0 快照迁移和二次语义校验；

@@ -2,11 +2,12 @@
 
 > 交付日期：2026-07-30
 >
-> 最后更新：2026-07-31
+> 最后更新：2026-08-01
 >
 > 交付范围：数据生产、Agent Insight、确定性分析、数据编译与本地产品预览框架
 >
-> 当前结论：系统框架可以交付；历史项目 Insight 覆盖不作为本阶段完成条件
+> 当前结论：本地生产、Insight、确定性分析、MySQL 增量持久化协议和 Web 预览框架可以
+> 交付；真实 RDS / ECS / 域名仍需生产环境验收
 
 ## 1. 交付结论
 
@@ -20,12 +21,12 @@
   → 程序校验、复核分流和正式晋级
   → 程序聚合、统计并生成 DuckDB / Parquet
   → 编译版本化 Serving 与 Web JSON
-  → 受认证 API 提交到阿里云 RDS PostgreSQL
+  → 受认证 API 提交到阿里云 RDS MySQL
   → README 摘要、公开读 API 和 Vue 产品网页
 ```
 
 这意味着系统的生产方法、数据契约、脚本入口、失败恢复、质量门禁和产品消费路径已经
-成立。它不意味着全部历史项目已经完成 Insight，也不代表 ECS、RDS 和公开 Web 已完成
+成立。它不意味着全部历史项目已经完成 Insight，也不代表 MySQL Migration、ECS/RDS 和公开 Web 已完成
 本仓库可验证的生产联调验收。
 
 本阶段以“系统是否能正确、可重复地处理任意新增项目”为验收对象，不以“已处理多少历史
@@ -175,6 +176,9 @@ Agent、精确 LLM 模型、正式结果目录和文件清单。`approved` 表�
 
 生产路径不让本地 Agent 或浏览器直连 RDS：
 
+> 新生产流程使用细分的 MySQL 增量资源接口；旧 Publication / Macro Insight 路由仅用于
+> 兼容已有调用者。
+
 ```powershell
 $env:CID_API_BASE_URL = "https://api.cid.example.com"
 $env:CID_API_WRITE_TOKEN = "<secret>"
@@ -182,15 +186,26 @@ $env:CID_API_WRITE_TOKEN = "<secret>"
 .\scripts\cid-insights-upload.ps1 capture-source
 .\scripts\cid-insights-upload.ps1 project-insight `
   data\analysis-artifacts\<project-id>\<analysis-id>
-.\scripts\cid-insights-upload.ps1 publication `
-  data\serving\<data-version>\manifest.json
-.\scripts\cid-insights-upload.ps1 macro-insight `
-  data\macro-insights\<report-id>
+.\scripts\cid-insights-upload.ps1 analytics `
+  data\serving\<data-version>\manifest.json -RunType current
+.\scripts\cid-insights-upload.ps1 report `
+  data\macro-insights\<report-id> -AnalyticsRunId <analytics-run-id>
+.\scripts\cid-insights-upload.ps1 web-release `
+  data\serving\<data-version>\manifest.json -AnalyticsRunId <analytics-run-id>
 ```
 
-上传顺序是 Raw → Normalized → Project Insight → Publication → Macro Insight。重复请求复用
-原幂等键；内容变化不能复用旧键。`DatabaseSync` 只用于受信维护环境的首次装载、恢复和
-对账，不是日常内容发布入口。
+完整编译后的常规线上提交使用：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase PublishOnline
+```
+
+macOS / Linux 使用 `./scripts/cid-insights.sh publishonline`，Windows Batch 使用
+`scripts\cid-insights.bat publishonline`；三者调用同一 Python 控制面。
+
+正式顺序是 Raw → Normalized → Project Insight → Analytics → Report → Web Release。
+每个资源按稳定 ID 和内容哈希幂等提交。日常发布优先执行 `PublishOnline`；`DatabaseSync`
+只用于受信维护环境的首次装载、恢复和对账。
 
 ### Step 4：验证和本地预览
 
@@ -226,7 +241,9 @@ apps/web/public/data/{data_version}
     ↓
 authenticated API
     ↓
-Alibaba Cloud RDS PostgreSQL
+Alibaba Cloud RDS MySQL incremental assets
+    ↓
+lightweight Web Release
     ↓
 public read API → Vue Web
 ```
@@ -238,17 +255,17 @@ public read API → Vue Web
 | Analysis Artifact | `data/analysis-artifacts` | 经审核的长期项目 Insight 私有资产 | 是 |
 | Serving | `data/serving/{data_version}` | 完整 Canonical、指标、报告和项目详情 | 可重建 |
 | Analytical | `data/analytical/{data_version}` | DuckDB、Parquet、SQL 对账与数据清单 | 可重建 |
-| RDS | `cid_raw` / `cid_core` / `cid_insight` / `cid_analytics` | 生产持久化与服务端查询 | 是 |
+| RDS | Raw / Core / Insight / Analytics / Report / Web Release | 增量生产持久化与服务端查询 | 是 |
 | Web API | `apps/api` | 当前发布读取和受认证数据提交 | 是 |
 | Web data | `apps/web/public/data/{data_version}` | 本地预览与降级投影 | 可重建 |
 | Web build | `apps/web/dist` | 可部署的前端静态产物 | 可重建 |
 
-当前系统已经编译到 Web 产品可以直接消费、并可同步到生产数据库的程度：
+当前系统已经编译到 Web 产品可以直接消费，MySQL 同步协议已实现：
 
 - 浏览器生产环境只读取公开 API，不在客户端重算正式指标；
 - DuckDB / Parquet 支持本地分析、SQL 对账和可重建交换；
-- 阿里云 RDS PostgreSQL 分层保存原始、规范、LLM Insight 和最终编译数据；
-- RDS `is_current` Publication 是线上原子版本指针，本地 `current.json` 是回退指针；
+- 阿里云 RDS MySQL 增量保存原始、规范、Project Insight、周期 Analytics 和 Report；
+- RDS current Web Release 是线上原子引用，本地 `current.json` 是 Serving 回退指针；
 - 所有数据包带 manifest、SHA-256、数据版本、来源 revision 和口径版本。
 
 私有生产仓库保存完整实现和文件资产；RDS 是受管生产持久化；FastAPI 提供公开读取与
@@ -287,8 +304,8 @@ public read API → Vue Web
 - 正式分析晋级与旧 DeepSeek 结果隔离；
 - 确定性指标、交叉矩阵、相似度、趋势门槛和报告数据；
 - DuckDB / Parquet、SQL 对账、不可变 Serving 和原子 Web 数据发布；
-- RDS PostgreSQL 分层 Schema、版本化 Migration、幂等同步和运行审计；
-- FastAPI 公开读取、五类受认证上传、OpenAPI 兼容性和 API 模块边界；
+- MySQL Migration、PyMySQL Store、幂等同步和轻量 Web Release；
+- FastAPI 公开读取、六类正式上传、两个兼容上传、OpenAPI 回归和 API 模块边界；
 - README 摘要、Vue 产品框架、项目详情、趋势、图谱、报告和方法页；
 - 桌面、移动、键盘、数据表、错误重试和浏览器回归；
 - 手动脚本入口与可选本地 Scheduled task。
@@ -307,8 +324,8 @@ public read API → Vue Web
 
 ## 8. 交付成熟度审计
 
-当前第一阶段评分为 **88 / 100**。评分评价系统是否具备可靠的人工驱动生产能力，不把
-历史内容覆盖率误当作系统成熟度。
+2026-07-31 的本地生产与 Web 预览框架评分为 **88 / 100**。2026-08-01 已补齐 MySQL
+增量持久化、周期 Report 绑定和轻量 Web Release 的工程实现；真实 RDS 验收仍单独标记。
 
 | 维度 | 权重 | 评分 | 依据 |
 | --- | ---: | ---: | --- |
@@ -329,13 +346,13 @@ public read API → Vue Web
 - 所有正式结论可追溯到模型、Prompt、证据与数据版本：通过；
 - DeepSeek、GPT-5 和无运行证明资产不能进入正式数据：通过；
 - 程序聚合、DuckDB / Parquet、Serving 和 Web JSON 可重建：通过；
-- RDS Schema、Migration、幂等同步和状态检查框架：通过；生产实例联调待验收；
-- FastAPI 公开读取和五类受认证上传：通过；OpenAPI 协议回归已建立；
+- MySQL Migration、Store、增量接口：通过；真实 RDS 生产联调：未完成；
+- FastAPI 公开读取、六类正式上传和兼容接口：通过；OpenAPI 协议回归已建立；
 - Python、前端、Schema、语义回归、构建、端到端与可访问性门禁：通过；
 - 历史 2,725 项全部完成 Insight：明确不是本阶段硬门槛。
 
-剩余 12 分主要来自内容样本覆盖仍低、成本遥测未被所有宿主提供，以及 ECS/RDS/Web
-生产联调、域名和运维闭环尚未完成。它们不会阻止当前系统作为第一阶段框架交付。
+旧评分的剩余 12 分主要来自内容样本覆盖、成本遥测、ECS/RDS/Web 生产联调、域名和运维
+闭环。MySQL 工程实现已经完成，但不能替代真实环境验收。
 
 ## 9. 下一阶段实施边界
 
@@ -347,14 +364,16 @@ public read API → Vue Web
   保存 Git 历史和发布权限；
 - Web 产品发布到 Project Owner 个人博客子域名；
 - 完整代码、后端、Prompt 和分析数据不进入公开仓库；
-- 生产持久化采用阿里云 RDS for PostgreSQL；
+- 生产持久化采用阿里云 RDS for MySQL 8.4；
+- 数据按真实变化增量保存，周期统计和报告按周/月保存，Web Release 只保存引用；
 - 周报、公众号和其他自媒体承担持续内容分发。
 
 ### 仍需实现
 
-- 用真实数据执行并验收首个 Macro Insight，建立 Owner 审核和线上发布门槛；
+- 用真实数据执行并验收首个 Macro Insight；Owner 不可变批准和线上发布门槛已实现；
 - 定义 Web 公开字段与私有字段；
 - 配置个人博客子域名和正式部署；
-- 完成 ECS/RDS 的 VPC、白名单、TLS、密钥、首次全量上传和恢复验收；
+- 完成 ECS/RDS 的 VPC、白名单、TLS、密钥、首次增量装载和恢复验收；MySQL Migration、
+  Store 与增量上传契约已实现；
 - 建立公开成果摘要的自动筛选与更新流程；
 - 将来需要搜索、账户、复核写入或订阅时，在现有私有 API 上增加经过验证的独立能力；

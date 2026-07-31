@@ -16,15 +16,17 @@ DuckDB + Parquet canonical analytics
     ↓
 Codex / ChatGPT macro insight research
     ↓
-Alibaba Cloud RDS for PostgreSQL production persistence
+Alibaba Cloud RDS for MySQL production persistence
     ↓
 FastAPI public read + authenticated submission API
     ↓
 Vue 3 + TypeScript + Vite + ECharts
 ```
 
-生产数据持久化使用阿里云 RDS PostgreSQL。Web 与后端独立部署：Vue 只读取公开 API，
+生产数据持久化目标使用阿里云 RDS MySQL。Web 与后端独立部署：Vue 只读取公开 API，
 本地数据流水线通过受认证上传接口提交已校验资产，前端和 Agent 均不得直接连接数据库。
+API Store、Migration 和上传协议已经按 ADR 0011 切换为 MySQL 增量模型；旧 Publication
+上传只保留为兼容适配，不作为新功能扩展边界。
 
 ## 2. Web 产品
 
@@ -36,7 +38,7 @@ Vue 3 + TypeScript + Vite + ECharts
 - Vue Router；
 - 页面按 Overview、Discover、Projects、Trends、Landscape、Reports 与 Methodology 组织；
 - URL Search Params 保存筛选状态；
-- 生产页面读取后端当前 Publication；本地回归可读取版本化 serving bundle。
+- 生产页面读取后端当前 Web Release；本地回归可读取版本化 Serving Bundle。
 
 Vue Composition API 具有良好的 TypeScript 集成：
 [Vue TypeScript with Composition API](https://vuejs.org/guide/typescript/composition-api)。
@@ -104,23 +106,29 @@ DuckDB 可直接、高效读取 Parquet：
 声明、证据、矩阵、趋势窗口和报告数量，不改变现有 Analytics Payload 契约。跨版本预置查询及
 更多指标的 SQL 等价迁移将在具有双算回归证据后逐项进行。
 
-### Alibaba Cloud RDS for PostgreSQL
+### Alibaba Cloud RDS for MySQL
 
-- RDS PostgreSQL 17 是生产持久化目标，代码最低兼容 PostgreSQL 16；
-- Psycopg 3 是唯一数据库驱动；
-- `cid_raw`、`cid_core`、`cid_insight`、`cid_analytics` 和 `cid_ops` 五个 Schema
-  分别保存原始、规范、LLM Insight、编译结果和运行审计；
+- RDS MySQL 8.4、InnoDB 和 `utf8mb4` 是生产持久化目标；
+- 使用一个 `cid_insights` Database，通过表前缀保持原始、规范、Insight、统计、报告、
+  发布和运维的逻辑边界；
+- 原始资料按 revision 和内容哈希增量保存，项目和 Project Insight 只在真实变化时新增；
+- Analytics Run、Metric、Trend 和 Chart Dataset 按周、月或专题冻结；
+- Weekly、Monthly、Trend 与 Topic Report 同时保存程序统计输入和 LLM Narrative；
+- Web Release 只保存当前引用，不复制完整 Serving Bundle；
 - 数据库迁移和同步只能由确定性 Python 程序执行；
 - Agent 仍只写任务输出目录，不持有数据库写权限；
-- 同步按发布版本幂等执行，并在单个事务内提交；
+- 同步按稳定资源 ID、内容哈希和幂等键执行，并在单个事务内提交；
 - RDS 使用 VPC 私网地址、IP 白名单和 TLS，凭据只来自环境或密钥系统。
+
+MySQL Python 驱动使用 PyMySQL。当前 API 每次操作使用短生命周期连接；访问量形成稳定
+基线后再依据连接数和延迟决定是否引入连接池，不提前增加依赖。
 
 ### FastAPI
 
 - 公开 GET 接口只返回当前发布投影；
 - 写接口使用 HTTPS、Bearer Token 与 `Idempotency-Key`；
-- Pydantic 在数据库写入前验证原始快照、规范快照、Project Insight、Publication 和
-  Macro Insight；
+- Pydantic 在数据库写入前验证原始变化、规范变化、Project Insight、Analytics、Report 和
+  Web Release；
 - FastAPI 不执行 LLM，也不修改统计结论；
 - ECS 通过私网连接 RDS，浏览器只访问 API 域名。
 
@@ -192,8 +200,9 @@ methodology.json
 search-index.json
 ```
 
-Vite 生成独立 HTML、CSS 和 JavaScript。后端以 RDS 中的 `is_current` Publication 原子
-切换数据版本；发布失败不影响前端构建或上一个公开版本。
+Vite 生成独立 HTML、CSS 和 JavaScript。后端以 RDS 中的 current Web Release 原子切换
+线上引用；发布失败不影响前端构建或上一个公开版本。完整 Serving Bundle 只作为本地预览、
+静态部署或短期回滚产物，不按发布版本永久复制到 RDS。
 
 ## 7. 自动化
 
@@ -236,6 +245,6 @@ Vite 生成独立 HTML、CSS 和 JavaScript。后端以 RDS 中的 `is_current` 
 - 不采用中文 CSV 作为系统接口；
 - 不让前端读取运行目录；
 - 不以 Express 作为首阶段生产服务；
-- 不让 Web 前端或 Agent 直接访问 PostgreSQL；
+- 不让 Web 前端或 Agent 直接访问 MySQL；
 - 不同时引入多套数据处理引擎；
 - 不在模型升级时自动重跑全部历史项目。

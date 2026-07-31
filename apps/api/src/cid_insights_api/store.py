@@ -3,24 +3,29 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any, Protocol
 
+import pymysql
 from cid_insights.storage.rds import (
     RdsSettings,
+    _document_identity,
+    mysql_connection,
     upsert_core_snapshot,
     upsert_metrics_from_document,
 )
-from psycopg import Connection, connect
-from psycopg.rows import dict_row
-from psycopg.types.json import Jsonb
 
 from cid_insights_api.contracts import (
+    AnalyticsSubmission,
+    InsightReportSubmission,
     MacroInsightSubmission,
     NormalizedSnapshotSubmission,
     ProjectInsightSubmission,
     PublicationSubmission,
     RawSnapshotSubmission,
     SubmissionReceipt,
+    WebReleaseSubmission,
     canonical_json_bytes,
 )
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
@@ -28,30 +33,34 @@ from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflic
 
 class ApiStore(Protocol):
     def health(self) -> dict[str, Any]: ...
-
     def submit_raw_snapshot(
         self, submission: RawSnapshotSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
-
     def submit_normalized_snapshot(
         self, submission: NormalizedSnapshotSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
-
     def submit_project_insight(
         self, submission: ProjectInsightSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
-
+    def submit_analytics(
+        self, submission: AnalyticsSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+    def submit_insight_report(
+        self, submission: InsightReportSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+    def submit_web_release(
+        self, submission: WebReleaseSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
     def submit_publication(
         self, submission: PublicationSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
-
     def submit_macro_insight(
         self, submission: MacroInsightSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
-
     def current_publication(self) -> dict[str, Any] | None: ...
-
     def current_publication_document(self, path: str) -> dict[str, Any] | None: ...
+    def current_insight_reports(self) -> list[dict[str, Any]]: ...
+    def insight_report(self, report_id: str) -> dict[str, Any] | None: ...
 
 
 SubmissionStore = ApiStore
@@ -61,52 +70,73 @@ def _payload_sha256(submission: Any) -> str:
     return hashlib.sha256(canonical_json_bytes(submission.model_dump(mode="json"))).hexdigest()
 
 
-def _to_jsonb(value: Any) -> Jsonb:
+def _json_text(value: Any) -> str:
     if hasattr(value, "model_dump"):
         value = value.model_dump(mode="json")
-    return Jsonb(value)
+    return json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=lambda item: (
+            item.model_dump(mode="json") if hasattr(item, "model_dump") else str(item)
+        ),
+    )
 
 
-def _document_identity(path: str) -> tuple[str, str]:
-    parts = path.split("/")
-    if len(parts) == 2 and parts[0] == "projects" and parts[1].endswith(".json"):
-        return "project_detail", parts[1][:-5]
-    return path.removesuffix(".json").replace("-", "_"), "root"
+def _json_value(value: Any) -> Any:
+    return json.loads(value) if isinstance(value, str) else value
 
 
-class PostgresApiStore:
+def _naive_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(UTC).replace(tzinfo=None)
+
+
+def _decode_report_row(row: dict[str, Any]) -> dict[str, Any]:
+    for field in (
+        "statistical_summary",
+        "narrative",
+        "metric_evidence",
+        "agent_run",
+        "owner_review",
+    ):
+        row[field] = _json_value(row[field])
+    return row
+
+
+class MySqlApiStore:
+    """Incremental persistence and the single current Web read projection."""
+
     def __init__(self, settings: RdsSettings):
         self._settings = settings
 
-    def _connect(self) -> Connection[Any]:
-        return connect(
-            self._settings.dsn,
-            row_factory=dict_row,
-            **self._settings.connection_arguments(),
-        )
-
     def health(self) -> dict[str, Any]:
-        with self._connect() as connection:
-            connection.execute("SELECT 1").fetchone()
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute("SELECT 1 AS healthy")
+            cursor.fetchone()
         return {"status": "ok"}
 
     @staticmethod
     def _existing_receipt(
-        connection: Connection[Any],
+        connection: pymysql.Connection,
         *,
         kind: str,
         idempotency_key: str,
         payload_sha256: str,
     ) -> SubmissionReceipt | None:
-        row = connection.execute(
-            """
-            SELECT submission_id, submission_kind, idempotency_key,
-                   payload_sha256, resource_id
-            FROM cid_ops.api_submissions
-            WHERE submission_kind = %s AND idempotency_key = %s
-            """,
-            (kind, idempotency_key),
-        ).fetchone()
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT submission_id, submission_kind, idempotency_key,
+                       payload_sha256, resource_id
+                FROM ops_api_submissions
+                WHERE submission_kind = %s AND idempotency_key = %s
+                """,
+                (kind, idempotency_key),
+            )
+            row = cursor.fetchone()
         if row is None:
             return None
         if row["payload_sha256"] != payload_sha256:
@@ -117,7 +147,7 @@ class PostgresApiStore:
 
     @staticmethod
     def _record_receipt(
-        connection: Connection[Any],
+        connection: pymysql.Connection,
         *,
         kind: str,
         idempotency_key: str,
@@ -126,595 +156,786 @@ class PostgresApiStore:
         metadata: dict[str, Any],
     ) -> SubmissionReceipt:
         receipt = SubmissionReceipt(
-            submission_id=f"submission-{uuid.uuid4()}",
+            submission_id=f"submission-{uuid.uuid4().hex}",
             submission_kind=kind,
             idempotency_key=idempotency_key,
             payload_sha256=payload_sha256,
             resource_id=resource_id,
         )
-        connection.execute(
-            """
-            INSERT INTO cid_ops.api_submissions (
-                submission_id, submission_kind, idempotency_key,
-                payload_sha256, resource_id, metadata
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO ops_api_submissions
+                    (submission_id, submission_kind, idempotency_key,
+                     payload_sha256, resource_id, metadata)
+                VALUES (%s,%s,%s,%s,%s,%s)
+                """,
+                (
+                    receipt.submission_id,
+                    kind,
+                    idempotency_key,
+                    payload_sha256,
+                    resource_id,
+                    _json_text(metadata),
+                ),
             )
-            VALUES (%s, %s, %s, %s, %s, %s)
-            """,
-            (
-                receipt.submission_id,
-                kind,
-                idempotency_key,
-                payload_sha256,
-                resource_id,
-                Jsonb(metadata),
-            ),
-        )
         return receipt
+
+    def _transactional_submit(
+        self,
+        *,
+        kind: str,
+        idempotency_key: str,
+        submission: Any,
+        resource_id: str,
+        write: Callable[[pymysql.Connection], None],
+        metadata: dict[str, Any],
+    ) -> SubmissionReceipt:
+        payload_sha256 = _payload_sha256(submission)
+        with mysql_connection(self._settings) as connection:
+            try:
+                replay = self._existing_receipt(
+                    connection,
+                    kind=kind,
+                    idempotency_key=idempotency_key,
+                    payload_sha256=payload_sha256,
+                )
+                if replay is not None:
+                    return replay
+                write(connection)
+                receipt = self._record_receipt(
+                    connection,
+                    kind=kind,
+                    idempotency_key=idempotency_key,
+                    payload_sha256=payload_sha256,
+                    resource_id=resource_id,
+                    metadata=metadata,
+                )
+                connection.commit()
+                return receipt
+            except Exception:
+                connection.rollback()
+                raise
 
     def submit_raw_snapshot(
         self, submission: RawSnapshotSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt:
-        payload_sha256 = _payload_sha256(submission)
         snapshot = submission.snapshot
-        contents = {item.source_id: item.content.encode("utf-8") for item in submission.files}
-        with self._connect() as connection, connection.transaction():
-            replay = self._existing_receipt(
-                connection,
-                kind="raw_snapshot",
-                idempotency_key=idempotency_key,
-                payload_sha256=payload_sha256,
-            )
-            if replay is not None:
-                return replay
-            existing = connection.execute(
-                """
-                SELECT manifest_sha256
-                FROM cid_raw.source_snapshots
-                WHERE snapshot_id = %s
-                """,
-                (snapshot.snapshot_id,),
-            ).fetchone()
+
+        def write(connection: pymysql.Connection) -> None:
             manifest_sha256 = hashlib.sha256(
                 canonical_json_bytes(snapshot.model_dump(mode="json"))
             ).hexdigest()
-            if existing is not None and existing["manifest_sha256"] != manifest_sha256:
-                raise SubmissionConflict(
-                    f"raw snapshot {snapshot.snapshot_id} already exists with different content"
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT manifest_sha256 FROM raw_source_revisions WHERE snapshot_id=%s",
+                    (snapshot.snapshot_id,),
                 )
-            connection.execute(
-                """
-                INSERT INTO cid_raw.source_snapshots (
-                    snapshot_id, repository, repository_url, branch, revision,
-                    fetched_at, manifest_sha256, manifest
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (snapshot_id) DO NOTHING
-                """,
-                (
-                    snapshot.snapshot_id,
-                    snapshot.repository,
-                    snapshot.repository_url,
-                    snapshot.branch,
-                    snapshot.revision,
-                    snapshot.fetched_at,
-                    manifest_sha256,
-                    _to_jsonb(snapshot),
-                ),
-            )
-            for source_file in snapshot.files:
-                connection.execute(
-                    """
-                    INSERT INTO cid_raw.source_files (
-                        snapshot_id, source_id, source_path, audience, archived,
-                        sha256, byte_count, content
+                existing = cursor.fetchone()
+                if existing and existing["manifest_sha256"] != manifest_sha256:
+                    raise SubmissionConflict(
+                        f"raw snapshot {snapshot.snapshot_id} already exists with different content"
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (snapshot_id, source_id) DO NOTHING
+                cursor.execute(
+                    """
+                    INSERT IGNORE INTO raw_source_revisions
+                        (snapshot_id, repository, repository_url, branch_name, revision,
+                         fetched_at, manifest_sha256, manifest)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
                     """,
                     (
                         snapshot.snapshot_id,
-                        source_file.source_id,
-                        source_file.source_path,
-                        source_file.audience,
-                        source_file.archived,
-                        source_file.sha256,
-                        source_file.byte_count,
-                        contents[source_file.source_id],
+                        snapshot.repository,
+                        snapshot.repository_url,
+                        snapshot.branch,
+                        snapshot.revision,
+                        _naive_utc(snapshot.fetched_at),
+                        manifest_sha256,
+                        _json_text(snapshot),
                     ),
                 )
-            return self._record_receipt(
-                connection,
-                kind="raw_snapshot",
-                idempotency_key=idempotency_key,
-                payload_sha256=payload_sha256,
-                resource_id=snapshot.snapshot_id,
-                metadata={"repository": snapshot.repository, "revision": snapshot.revision},
-            )
+                content_by_id = {
+                    item.source_id: item.content.encode("utf-8") for item in submission.files
+                }
+                for source_file in snapshot.files:
+                    content = content_by_id[source_file.source_id]
+                    cursor.execute(
+                        """
+                        INSERT IGNORE INTO raw_content_blobs (sha256, byte_count, content)
+                        VALUES (%s,%s,%s)
+                        """,
+                        (source_file.sha256, source_file.byte_count, content),
+                    )
+                    cursor.execute(
+                        """
+                        INSERT IGNORE INTO raw_source_files
+                            (snapshot_id, source_id, source_path, audience, archived,
+                             content_sha256, byte_count)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        """,
+                        (
+                            snapshot.snapshot_id,
+                            source_file.source_id,
+                            source_file.source_path,
+                            source_file.audience,
+                            source_file.archived,
+                            source_file.sha256,
+                            source_file.byte_count,
+                        ),
+                    )
+
+        return self._transactional_submit(
+            kind="raw_snapshot",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=snapshot.snapshot_id,
+            write=write,
+            metadata={"revision": snapshot.revision, "file_count": len(snapshot.files)},
+        )
 
     def submit_normalized_snapshot(
-        self,
-        submission: NormalizedSnapshotSubmission,
-        *,
-        idempotency_key: str,
+        self, submission: NormalizedSnapshotSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt:
-        payload_sha256 = _payload_sha256(submission)
         snapshot = submission.snapshot
-        with self._connect() as connection, connection.transaction():
-            replay = self._existing_receipt(
-                connection,
-                kind="normalized_snapshot",
-                idempotency_key=idempotency_key,
-                payload_sha256=payload_sha256,
-            )
-            if replay is not None:
-                return replay
-            raw_snapshot = connection.execute(
-                """
-                SELECT snapshot_id FROM cid_raw.source_snapshots
-                WHERE snapshot_id = %s
-                """,
-                (snapshot.source_snapshot_id,),
-            ).fetchone()
-            if raw_snapshot is None:
-                raise ResourceDependencyMissing(
-                    f"raw snapshot {snapshot.source_snapshot_id} must be uploaded first"
+
+        def write(connection: pymysql.Connection) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM raw_source_revisions WHERE snapshot_id=%s",
+                    (snapshot.source_snapshot_id,),
                 )
-            developer_count, project_count, record_count, issue_count = upsert_core_snapshot(
-                connection,
-                snapshot,
-            )
-            return self._record_receipt(
-                connection,
-                kind="normalized_snapshot",
-                idempotency_key=idempotency_key,
-                payload_sha256=payload_sha256,
-                resource_id=snapshot.source_snapshot_id,
-                metadata={
-                    "developers": developer_count,
-                    "projects": project_count,
-                    "records": record_count,
-                    "issues": issue_count,
-                },
-            )
+                if cursor.fetchone() is None:
+                    raise ResourceDependencyMissing(
+                        f"raw snapshot {snapshot.source_snapshot_id} must be submitted first"
+                    )
+            upsert_core_snapshot(connection, snapshot)
+
+        return self._transactional_submit(
+            kind="normalized_snapshot",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=snapshot.source_snapshot_id,
+            write=write,
+            metadata={"record_count": len(snapshot.records), "issue_count": len(snapshot.issues)},
+        )
 
     def submit_project_insight(
         self, submission: ProjectInsightSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt:
-        payload_sha256 = _payload_sha256(submission)
         analysis = submission.analysis
         run = submission.agent_run
-        with self._connect() as connection, connection.transaction():
-            replay = self._existing_receipt(
-                connection,
-                kind="project_insight",
-                idempotency_key=idempotency_key,
-                payload_sha256=payload_sha256,
-            )
-            if replay is not None:
-                return replay
-            project = connection.execute(
-                "SELECT project_id FROM cid_core.projects WHERE project_id = %s",
-                (analysis.project_id,),
-            ).fetchone()
-            if project is None:
-                raise ResourceDependencyMissing(
-                    f"project {analysis.project_id} must be uploaded before its Insight"
+
+        def write(connection: pymysql.Connection) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM core_projects WHERE project_id=%s", (analysis.project_id,)
                 )
-            existing = connection.execute(
-                """
-                SELECT bundle_sha256 FROM cid_insight.project_analyses
-                WHERE analysis_id = %s
-                """,
-                (analysis.analysis_id,),
-            ).fetchone()
-            if existing is not None and existing["bundle_sha256"] != payload_sha256:
-                raise SubmissionConflict(
-                    f"analysis {analysis.analysis_id} already exists with different content"
+                if cursor.fetchone() is None:
+                    raise ResourceDependencyMissing(
+                        f"normalized project {analysis.project_id} must be submitted first"
+                    )
+                cursor.execute(
+                    "SELECT bundle_sha256 FROM insight_project_analyses WHERE analysis_id=%s",
+                    (analysis.analysis_id,),
                 )
-            publishable = run.status == "success" and not analysis.quality.review_required
-            if publishable:
-                connection.execute(
-                    """
-                    UPDATE cid_insight.project_analyses
-                    SET is_current = FALSE
-                    WHERE project_id = %s
-                    """,
+                bundle_sha256 = _payload_sha256(submission)
+                existing = cursor.fetchone()
+                if existing and existing["bundle_sha256"] != bundle_sha256:
+                    raise SubmissionConflict(
+                        f"analysis {analysis.analysis_id} already exists with different content"
+                    )
+                cursor.execute(
+                    "UPDATE insight_project_analyses SET is_current=FALSE WHERE project_id=%s",
                     (analysis.project_id,),
                 )
-            connection.execute(
-                """
-                INSERT INTO cid_insight.project_analyses (
-                    analysis_id, project_id, analyzed_at, agent, model,
-                    execution_surface, reasoning_effort, prompt_version,
-                    analysis_schema_version, taxonomy_version, source_fingerprint,
-                    status, analysis_confidence, evidence_coverage, bundle_sha256,
-                    artifact_path, analysis, evidence, agent_run, analysis_job,
-                    execution, source_snapshots, research_attempts, review_resolution,
-                    brief_markdown, is_current
+                artifact_path = (
+                    submission.execution.artifact_directory
+                    if submission.execution
+                    else "online-submission"
                 )
-                VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-                )
-                ON CONFLICT (analysis_id) DO NOTHING
-                """,
-                (
-                    analysis.analysis_id,
-                    analysis.project_id,
-                    analysis.analyzed_at,
-                    run.agent,
-                    run.model,
-                    run.execution_surface,
-                    run.reasoning_effort,
-                    run.prompt_version,
-                    analysis.schema_version,
-                    run.taxonomy_version,
-                    run.source_fingerprint,
-                    run.status,
-                    analysis.quality.analysis_confidence,
-                    analysis.quality.evidence_coverage,
-                    payload_sha256,
-                    f"api://project-insights/{analysis.analysis_id}",
-                    _to_jsonb(analysis),
-                    _to_jsonb(submission.evidence),
-                    _to_jsonb(run),
-                    _to_jsonb(submission.analysis_job) if submission.analysis_job else None,
-                    _to_jsonb(submission.execution) if submission.execution else None,
-                    _to_jsonb(submission.source_snapshots) if submission.source_snapshots else None,
-                    _to_jsonb(submission.research_attempts)
-                    if submission.research_attempts
-                    else None,
-                    _to_jsonb(submission.review_resolution)
-                    if submission.review_resolution
-                    else None,
-                    submission.brief_markdown,
-                    publishable,
-                ),
-            )
-            for evidence in submission.evidence.evidence:
-                connection.execute(
+                cursor.execute(
                     """
-                    INSERT INTO cid_insight.evidence_items (
-                        analysis_id, evidence_id, source_type, source_url,
-                        source_snapshot_id, accessed_at, strength, supports,
-                        excerpt, payload
+                    INSERT INTO insight_project_analyses
+                        (analysis_id, project_id, analyzed_at, agent, model, execution_surface,
+                         reasoning_effort, prompt_version, analysis_schema_version,
+                         taxonomy_version, source_fingerprint, run_status, analysis_confidence,
+                         evidence_coverage, bundle_sha256, artifact_path, analysis, evidence,
+                         agent_run, analysis_job, execution_record, source_snapshots,
+                         research_attempts, review_resolution, brief_markdown, is_current)
+                    VALUES (
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE
                     )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (analysis_id, evidence_id) DO NOTHING
+                    ON DUPLICATE KEY UPDATE is_current=TRUE
                     """,
                     (
                         analysis.analysis_id,
-                        evidence.evidence_id,
-                        evidence.source_type,
-                        str(evidence.source_url),
-                        evidence.source_snapshot_id,
-                        evidence.accessed_at,
-                        evidence.strength,
-                        Jsonb(evidence.supports),
-                        evidence.excerpt,
-                        _to_jsonb(evidence),
+                        analysis.project_id,
+                        _naive_utc(analysis.analyzed_at),
+                        run.agent,
+                        run.model,
+                        run.execution_surface,
+                        run.reasoning_effort,
+                        run.prompt_version,
+                        run.analysis_schema_version,
+                        run.taxonomy_version,
+                        run.source_fingerprint,
+                        run.status,
+                        analysis.quality.analysis_confidence,
+                        analysis.quality.evidence_coverage,
+                        bundle_sha256,
+                        artifact_path,
+                        _json_text(analysis),
+                        _json_text(submission.evidence),
+                        _json_text(run),
+                        _json_text(submission.analysis_job) if submission.analysis_job else None,
+                        _json_text(submission.execution) if submission.execution else None,
+                        _json_text(submission.source_snapshots)
+                        if submission.source_snapshots
+                        else None,
+                        _json_text(submission.research_attempts)
+                        if submission.research_attempts
+                        else None,
+                        _json_text(submission.review_resolution)
+                        if submission.review_resolution
+                        else None,
+                        submission.brief_markdown,
                     ),
                 )
-            if submission.source_snapshots is not None:
-                for snapshot in submission.source_snapshots.snapshots:
-                    connection.execute(
+                for evidence in submission.evidence.evidence:
+                    cursor.execute(
                         """
-                        INSERT INTO cid_insight.evidence_source_snapshots (
-                            analysis_id, snapshot_id, source_url, captured_at,
-                            content_format, content_sha256, byte_count, truncated,
-                            content, payload
-                        )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        ON CONFLICT (analysis_id, snapshot_id) DO NOTHING
+                        INSERT IGNORE INTO insight_evidence_items
+                            (analysis_id, evidence_id, source_type, source_url, source_snapshot_id,
+                             accessed_at, strength, supports_fields, excerpt, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         """,
                         (
                             analysis.analysis_id,
-                            snapshot.snapshot_id,
-                            str(snapshot.source_url),
-                            snapshot.captured_at,
-                            snapshot.content_format,
-                            snapshot.content_sha256,
-                            snapshot.byte_count,
-                            snapshot.truncated,
-                            submission.source_snapshot_contents[snapshot.snapshot_id].encode(
-                                "utf-8"
-                            ),
-                            _to_jsonb(snapshot),
+                            evidence.evidence_id,
+                            evidence.source_type,
+                            str(evidence.source_url),
+                            evidence.source_snapshot_id,
+                            _naive_utc(evidence.accessed_at),
+                            evidence.strength,
+                            _json_text(evidence.supports),
+                            evidence.excerpt,
+                            _json_text(evidence),
                         ),
                     )
-            return self._record_receipt(
-                connection,
-                kind="project_insight",
-                idempotency_key=idempotency_key,
-                payload_sha256=payload_sha256,
-                resource_id=analysis.analysis_id,
-                metadata={
-                    "project_id": analysis.project_id,
-                    "agent": run.agent,
-                    "model": run.model,
-                    "publishable": publishable,
-                },
+                if submission.source_snapshots:
+                    for source in submission.source_snapshots.snapshots:
+                        content = submission.source_snapshot_contents[source.snapshot_id].encode(
+                            "utf-8"
+                        )
+                        cursor.execute(
+                            """
+                            INSERT IGNORE INTO insight_evidence_source_snapshots
+                                (analysis_id, snapshot_id, source_url, captured_at, content_format,
+                                 content_sha256, byte_count, truncated, content, payload)
+                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                            """,
+                            (
+                                analysis.analysis_id,
+                                source.snapshot_id,
+                                str(source.source_url),
+                                _naive_utc(source.captured_at),
+                                source.content_format,
+                                source.content_sha256,
+                                source.byte_count,
+                                source.truncated,
+                                content,
+                                _json_text(source),
+                            ),
+                        )
+
+        return self._transactional_submit(
+            kind="project_insight",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=analysis.analysis_id,
+            write=write,
+            metadata={"project_id": analysis.project_id, "model": run.model},
+        )
+
+    def submit_analytics(
+        self, submission: AnalyticsSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt:
+        manifest = submission.manifest
+
+        def write(connection: pymysql.Connection) -> None:
+            documents = {
+                document.path: json.loads(document.content) for document in submission.documents
+            }
+            overview = documents["overview.json"]
+            meta = overview["meta"]
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM raw_source_revisions WHERE snapshot_id=%s",
+                    (meta["source_snapshot_id"],),
+                )
+                if cursor.fetchone() is None:
+                    raise ResourceDependencyMissing(
+                        f"raw snapshot {meta['source_snapshot_id']} must be submitted first"
+                    )
+                payload_hash = _payload_sha256(submission)
+                cursor.execute(
+                    "SELECT payload_sha256 FROM analytics_runs WHERE analytics_run_id=%s",
+                    (submission.analytics_run_id,),
+                )
+                existing = cursor.fetchone()
+                if existing and existing["payload_sha256"] != payload_hash:
+                    raise SubmissionConflict(
+                        "analytics run "
+                        f"{submission.analytics_run_id} already exists with different content"
+                    )
+                cursor.execute(
+                    """
+                    INSERT INTO analytics_runs
+                        (analytics_run_id, data_version, run_type, period_start, period_end,
+                         source_snapshot_id, source_revision, taxonomy_version,
+                         quality_policy_version, generated_at, payload_sha256, metadata)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON DUPLICATE KEY UPDATE
+                        payload_sha256=VALUES(payload_sha256), metadata=VALUES(metadata)
+                    """,
+                    (
+                        submission.analytics_run_id,
+                        manifest.data_version,
+                        submission.run_type,
+                        submission.period_start,
+                        submission.period_end,
+                        meta["source_snapshot_id"],
+                        meta["source_revision"],
+                        meta["taxonomy_version"],
+                        meta["quality_policy_version"],
+                        _naive_utc(manifest.generated_at),
+                        payload_hash,
+                        _json_text({"manifest": manifest, "documents": list(documents)}),
+                    ),
+                )
+                for document in submission.documents:
+                    chart_id = document.path.removesuffix(".json").replace("-", "_")
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_chart_datasets
+                            (analytics_run_id, chart_id, chart_type, source_path, sha256, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE sha256=VALUES(sha256), payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            chart_id,
+                            "compiled_document",
+                            document.path,
+                            hashlib.sha256(document.content.encode()).hexdigest(),
+                            document.content,
+                        ),
+                    )
+            upsert_metrics_from_document(
+                connection, submission.analytics_run_id, "overview", overview
             )
+            analytics_payload = documents["analytics.json"]
+            with connection.cursor() as cursor:
+                for candidate in analytics_payload.get("insight_candidates", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_insight_candidates
+                            (analytics_run_id, insight_id, insight_type,
+                             subject, strength, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            candidate["insight_id"],
+                            candidate["insight_type"],
+                            _json_text(
+                                {
+                                    "dimension": candidate["dimension"],
+                                    "value": candidate["value"],
+                                    "direction": candidate["direction"],
+                                }
+                            ),
+                            candidate["strength"],
+                            _json_text(candidate),
+                        ),
+                    )
+
+        return self._transactional_submit(
+            kind="analytics",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=submission.analytics_run_id,
+            write=write,
+            metadata={"data_version": manifest.data_version, "run_type": submission.run_type},
+        )
+
+    def submit_insight_report(
+        self, submission: InsightReportSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt:
+        job, report, run = submission.job, submission.report, submission.agent_run
+
+        def write(connection: pymysql.Connection) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM analytics_runs WHERE analytics_run_id=%s",
+                    (submission.analytics_run_id,),
+                )
+                if cursor.fetchone() is None:
+                    raise ResourceDependencyMissing(
+                        f"analytics run {submission.analytics_run_id} must be submitted first"
+                    )
+                report_hash = _payload_sha256(submission)
+                cursor.execute(
+                    "SELECT bundle_sha256 FROM report_insight_reports WHERE report_id=%s",
+                    (report.report_id,),
+                )
+                existing = cursor.fetchone()
+                if existing and existing["bundle_sha256"] != report_hash:
+                    raise SubmissionConflict(
+                        f"report {report.report_id} already exists with different content"
+                    )
+                cursor.execute(
+                    """
+                    INSERT INTO report_insight_jobs
+                        (macro_job_id, report_id, analytics_run_id, report_type, period_start,
+                         period_end, topic, prompt_version, report_schema_version, taxonomy_version,
+                         quality_policy_version, triggered_via, requested_at, job_sha256,
+                         artifact_path, payload)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                    """,
+                    (
+                        job.macro_job_id,
+                        job.report_id,
+                        submission.analytics_run_id,
+                        job.report_type,
+                        job.period_start,
+                        job.period_end,
+                        job.topic,
+                        job.prompt_version,
+                        job.report_schema_version,
+                        job.taxonomy_version,
+                        job.quality_policy_version,
+                        job.triggered_via,
+                        _naive_utc(job.requested_at),
+                        _payload_sha256(job),
+                        job.output_directory,
+                        _json_text(job),
+                    ),
+                )
+                current_scope_topic = job.topic or ""
+                cursor.execute(
+                    """
+                    UPDATE report_insight_reports SET is_current=FALSE
+                    WHERE report_type=%s AND COALESCE(topic, '')=%s
+                    """,
+                    (report.report_type, current_scope_topic),
+                )
+                statistical_summary = {
+                    "analytics_run_id": submission.analytics_run_id,
+                    "period_start": str(report.period_start),
+                    "period_end": str(report.period_end),
+                    "statistics": submission.evidence.model_dump(mode="json")["statistics"],
+                }
+                narrative = {
+                    "title": report.title,
+                    "executive_summary": report.executive_summary,
+                    "business_findings": report.business_findings,
+                    "technology_findings": report.technology_findings,
+                    "social_findings": report.social_findings,
+                    "cross_perspective_findings": report.cross_perspective_findings,
+                    "watch_signals": report.watch_signals,
+                    "limitations": report.limitations,
+                }
+                cursor.execute(
+                    """
+                    INSERT INTO report_insight_reports
+                        (report_id, macro_job_id, analytics_run_id, data_version, report_type,
+                         period_start, period_end, topic, generated_at, agent, model,
+                         execution_surface, reasoning_effort, prompt_version, report_schema_version,
+                         review_status, bundle_sha256, artifact_path,
+                         statistical_summary, narrative,
+                         metric_evidence, agent_run, owner_review, report_markdown, is_current)
+                    VALUES (
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE
+                    )
+                    ON DUPLICATE KEY UPDATE is_current=TRUE
+                    """,
+                    (
+                        report.report_id,
+                        job.macro_job_id,
+                        submission.analytics_run_id,
+                        report.data_version,
+                        report.report_type,
+                        report.period_start,
+                        report.period_end,
+                        report.topic,
+                        _naive_utc(report.generated_at),
+                        run.agent,
+                        run.model,
+                        run.execution_surface,
+                        run.reasoning_effort,
+                        run.prompt_version,
+                        job.report_schema_version,
+                        submission.review.decision,
+                        report_hash,
+                        job.output_directory,
+                        _json_text(statistical_summary),
+                        _json_text(narrative),
+                        _json_text(submission.evidence),
+                        _json_text(run),
+                        _json_text(submission.review),
+                        submission.report_markdown,
+                    ),
+                )
+
+        return self._transactional_submit(
+            kind="insight_report",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=report.report_id,
+            write=write,
+            metadata={"analytics_run_id": submission.analytics_run_id, "model": run.model},
+        )
+
+    def submit_web_release(
+        self, submission: WebReleaseSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt:
+        manifest = submission.manifest
+
+        def write(connection: pymysql.Connection) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM analytics_runs WHERE analytics_run_id=%s",
+                    (submission.analytics_run_id,),
+                )
+                if cursor.fetchone() is None:
+                    raise ResourceDependencyMissing(
+                        f"analytics run {submission.analytics_run_id} must be submitted first"
+                    )
+                for report_id in submission.report_ids:
+                    cursor.execute(
+                        "SELECT review_status FROM report_insight_reports WHERE report_id=%s",
+                        (report_id,),
+                    )
+                    report_row = cursor.fetchone()
+                    if report_row is None:
+                        raise ResourceDependencyMissing(
+                            f"report {report_id} must be submitted first"
+                        )
+                    if report_row["review_status"] != "approved":
+                        raise ResourceDependencyMissing(
+                            f"report {report_id} must be Owner-approved before Web release"
+                        )
+                manifest_hash = hashlib.sha256(
+                    canonical_json_bytes(manifest.model_dump(mode="json"))
+                ).hexdigest()
+                release_payload_hash = _payload_sha256(submission)
+                cursor.execute(
+                    "SELECT payload_sha256 FROM web_releases WHERE release_id=%s",
+                    (submission.release_id,),
+                )
+                existing = cursor.fetchone()
+                if existing and existing["payload_sha256"] != release_payload_hash:
+                    raise SubmissionConflict(
+                        f"Web Release {submission.release_id} already exists with different content"
+                    )
+                cursor.execute(
+                    """
+                    INSERT INTO web_releases
+                        (release_id, released_at, source_revision, data_version,
+                         project_dataset_fingerprint, analytics_run_id, report_ids,
+                         schema_version, manifest_sha256, payload_sha256, document_count, status)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'current')
+                    ON DUPLICATE KEY UPDATE released_at=VALUES(released_at), status='current'
+                    """,
+                    (
+                        submission.release_id,
+                        _naive_utc(manifest.generated_at),
+                        submission.source_revision,
+                        manifest.data_version,
+                        submission.project_dataset_fingerprint,
+                        submission.analytics_run_id,
+                        _json_text(submission.report_ids),
+                        manifest.schema_version,
+                        manifest_hash,
+                        release_payload_hash,
+                        len(submission.documents),
+                    ),
+                )
+                cursor.execute("DELETE FROM web_current_documents")
+                for document in submission.documents:
+                    document_type, document_key = _document_identity(document.path)
+                    cursor.execute(
+                        """
+                        INSERT INTO web_current_documents
+                            (source_path, release_id, document_type, document_key,
+                             sha256, byte_count, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        """,
+                        (
+                            document.path,
+                            submission.release_id,
+                            document_type,
+                            document_key,
+                            hashlib.sha256(document.content.encode()).hexdigest(),
+                            len(document.content.encode("utf-8")),
+                            document.content,
+                        ),
+                    )
+                cursor.execute(
+                    """
+                    UPDATE web_releases SET status='superseded'
+                    WHERE release_id<>%s AND status='current'
+                    """,
+                    (submission.release_id,),
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO web_current_release (pointer_id, release_id)
+                    VALUES (1, %s)
+                    ON DUPLICATE KEY UPDATE
+                        release_id=VALUES(release_id), switched_at=CURRENT_TIMESTAMP(6)
+                    """,
+                    (submission.release_id,),
+                )
+
+        return self._transactional_submit(
+            kind="web_release",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=submission.release_id,
+            write=write,
+            metadata={
+                "data_version": manifest.data_version,
+                "document_count": len(submission.documents),
+            },
+        )
 
     def submit_publication(
         self, submission: PublicationSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt:
-        payload_sha256 = _payload_sha256(submission)
-        manifest = submission.manifest
-        with self._connect() as connection, connection.transaction():
-            replay = self._existing_receipt(
-                connection,
-                kind="publication",
-                idempotency_key=idempotency_key,
-                payload_sha256=payload_sha256,
-            )
-            if replay is not None:
-                return replay
-            existing = connection.execute(
-                """
-                SELECT manifest_sha256 FROM cid_analytics.publication_versions
-                WHERE data_version = %s
-                """,
-                (manifest.data_version,),
-            ).fetchone()
-            manifest_sha256 = hashlib.sha256(
-                canonical_json_bytes(manifest.model_dump(mode="json"))
-            ).hexdigest()
-            if existing is not None and existing["manifest_sha256"] != manifest_sha256:
-                raise SubmissionConflict(
-                    f"publication {manifest.data_version} already exists with different content"
-                )
-            connection.execute("UPDATE cid_analytics.publication_versions SET is_current = FALSE")
-            connection.execute(
-                """
-                INSERT INTO cid_analytics.publication_versions (
-                    data_version, generated_at, manifest_sha256, manifest, is_current
-                )
-                VALUES (%s, %s, %s, %s, TRUE)
-                ON CONFLICT (data_version) DO UPDATE SET is_current = TRUE
-                """,
-                (
-                    manifest.data_version,
-                    manifest.generated_at,
-                    manifest_sha256,
-                    _to_jsonb(manifest),
-                ),
-            )
-            connection.execute(
-                "DELETE FROM cid_analytics.metric_snapshots WHERE data_version = %s",
-                (manifest.data_version,),
-            )
-            connection.execute(
-                "DELETE FROM cid_analytics.insight_candidates WHERE data_version = %s",
-                (manifest.data_version,),
-            )
-            manifest_files = {item.path: item for item in manifest.files}
-            for document in submission.documents:
-                document_type, document_key = _document_identity(document.path)
-                metadata = manifest_files[document.path]
-                payload = json.loads(document.content)
-                connection.execute(
-                    """
-                    INSERT INTO cid_analytics.publication_documents (
-                        data_version, document_type, document_key, source_path,
-                        sha256, byte_count, payload
-                    )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (data_version, document_type, document_key)
-                    DO UPDATE SET synced_at = clock_timestamp()
-                    """,
-                    (
-                        manifest.data_version,
-                        document_type,
-                        document_key,
-                        document.path,
-                        metadata.sha256,
-                        metadata.byte_count,
-                        Jsonb(payload),
-                    ),
-                )
-                upsert_metrics_from_document(
-                    connection,
-                    data_version=manifest.data_version,
-                    document_type=document_type,
-                    payload=payload,
-                )
-                if document_type == "analytics":
-                    for candidate in payload.get("insight_candidates", []):
-                        canonical = json.dumps(
-                            candidate,
-                            ensure_ascii=False,
-                            sort_keys=True,
-                            separators=(",", ":"),
-                        )
-                        candidate_id = (
-                            "insight-" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
-                        )
-                        connection.execute(
-                            """
-                            INSERT INTO cid_analytics.insight_candidates (
-                                data_version, insight_id, insight_type, subject,
-                                strength, payload
-                            )
-                            VALUES (%s, %s, %s, %s, %s, %s)
-                            """,
-                            (
-                                manifest.data_version,
-                                candidate_id,
-                                candidate.get("insight_type", "unknown"),
-                                Jsonb(candidate.get("subject", {})),
-                                candidate.get("strength", "unknown"),
-                                Jsonb(candidate),
-                            ),
-                        )
-            return self._record_receipt(
-                connection,
-                kind="publication",
-                idempotency_key=idempotency_key,
-                payload_sha256=payload_sha256,
-                resource_id=manifest.data_version,
-                metadata={"document_count": len(submission.documents)},
-            )
+        """Compatibility endpoint: derive Analytics and a lightweight Web Release."""
+        from cid_insights_api.contracts import AnalyticsSubmission, WebReleaseSubmission
+
+        overview_document = next(
+            (document for document in submission.documents if document.path == "overview.json"),
+            None,
+        )
+        analytics_document = next(
+            (document for document in submission.documents if document.path == "analytics.json"),
+            None,
+        )
+        if overview_document is None or analytics_document is None:
+            raise ResourceDependencyMissing("publication requires overview.json and analytics.json")
+        overview = json.loads(overview_document.content)
+        meta = overview["meta"]
+        analytics = AnalyticsSubmission(
+            analytics_run_id=f"analytics-{submission.manifest.data_version}",
+            run_type="current",
+            period_start=submission.manifest.generated_at.date(),
+            period_end=submission.manifest.generated_at.date(),
+            manifest=submission.manifest,
+            documents=[overview_document, analytics_document],
+        )
+        analytics_receipt = self.submit_analytics(
+            analytics,
+            idempotency_key=f"{idempotency_key}-analytics",
+        )
+        manifest_files = {item.path: item for item in submission.manifest.files}
+        project_file = manifest_files.get("canonical.json") or manifest_files.get("projects.json")
+        release = WebReleaseSubmission(
+            release_id=f"web-release-{submission.manifest.data_version}",
+            analytics_run_id=analytics_receipt.resource_id,
+            source_revision=meta["source_revision"],
+            project_dataset_fingerprint=project_file.sha256 if project_file else "0" * 64,
+            manifest=submission.manifest,
+            documents=submission.documents,
+        )
+        receipt = self.submit_web_release(release, idempotency_key=f"{idempotency_key}-release")
+        return receipt.model_copy(update={"submission_kind": "publication"})
 
     def submit_macro_insight(
         self, submission: MacroInsightSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt:
-        payload_sha256 = _payload_sha256(submission)
-        report = submission.report
-        job = submission.job
-        run = submission.agent_run
-        with self._connect() as connection, connection.transaction():
-            replay = self._existing_receipt(
-                connection,
-                kind="macro_insight",
-                idempotency_key=idempotency_key,
-                payload_sha256=payload_sha256,
-            )
-            if replay is not None:
-                return replay
-            publication = connection.execute(
-                """
-                SELECT data_version FROM cid_analytics.publication_versions
-                WHERE data_version = %s
-                """,
-                (report.data_version,),
-            ).fetchone()
-            if publication is None:
-                raise ResourceDependencyMissing(
-                    f"publication {report.data_version} must be uploaded before its Macro Insight"
-                )
-            existing = connection.execute(
-                """
-                SELECT bundle_sha256 FROM cid_analytics.macro_insight_reports
-                WHERE report_id = %s
-                """,
-                (report.report_id,),
-            ).fetchone()
-            if existing is not None and existing["bundle_sha256"] != payload_sha256:
-                raise SubmissionConflict(
-                    f"macro report {report.report_id} already exists with different content"
-                )
-            job_sha256 = hashlib.sha256(
-                canonical_json_bytes(job.model_dump(mode="json"))
-            ).hexdigest()
-            connection.execute(
-                """
-                INSERT INTO cid_analytics.macro_insight_jobs (
-                    macro_job_id, report_id, data_version, report_type,
-                    period_start, period_end, topic, prompt_version,
-                    report_schema_version, taxonomy_version, quality_policy_version,
-                    triggered_via, requested_at, job_sha256, artifact_path, payload
-                )
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                ON CONFLICT (macro_job_id) DO NOTHING
-                """,
-                (
-                    job.macro_job_id,
-                    job.report_id,
-                    job.data_version,
-                    job.report_type,
-                    job.period_start,
-                    job.period_end,
-                    job.topic,
-                    job.prompt_version,
-                    job.report_schema_version,
-                    job.taxonomy_version,
-                    job.quality_policy_version,
-                    job.triggered_via,
-                    job.requested_at,
-                    job_sha256,
-                    f"api://macro-insights/{report.report_id}",
-                    _to_jsonb(job),
-                ),
-            )
-            is_current = report.review_status == "approved"
-            if is_current:
-                connection.execute(
-                    """
-                    UPDATE cid_analytics.macro_insight_reports
-                    SET is_current = FALSE
-                    WHERE report_type = %s AND topic IS NOT DISTINCT FROM %s
-                    """,
-                    (report.report_type, report.topic),
-                )
-            connection.execute(
-                """
-                INSERT INTO cid_analytics.macro_insight_reports (
-                    report_id, macro_job_id, data_version, report_type,
-                    period_start, period_end, topic, generated_at, agent, model,
-                    execution_surface, reasoning_effort, prompt_version,
-                    report_schema_version, review_status, bundle_sha256,
-                    artifact_path, report, metric_evidence, agent_run,
-                    report_markdown, is_current
-                )
-                VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-                )
-                ON CONFLICT (report_id) DO NOTHING
-                """,
-                (
-                    report.report_id,
-                    job.macro_job_id,
-                    report.data_version,
-                    report.report_type,
-                    report.period_start,
-                    report.period_end,
-                    report.topic,
-                    report.generated_at,
-                    run.agent,
-                    run.model,
-                    run.execution_surface,
-                    run.reasoning_effort,
-                    run.prompt_version,
-                    run.report_schema_version,
-                    report.review_status,
-                    payload_sha256,
-                    f"api://macro-insights/{report.report_id}",
-                    _to_jsonb(report),
-                    _to_jsonb(submission.evidence),
-                    _to_jsonb(run),
-                    submission.report_markdown,
-                    is_current,
-                ),
-            )
-            return self._record_receipt(
-                connection,
-                kind="macro_insight",
-                idempotency_key=idempotency_key,
-                payload_sha256=payload_sha256,
-                resource_id=report.report_id,
-                metadata={
-                    "data_version": report.data_version,
-                    "model": run.model,
-                    "review_status": report.review_status,
-                },
-            )
+        report = InsightReportSubmission(
+            analytics_run_id=f"analytics-{submission.report.data_version}",
+            job=submission.job,
+            report=submission.report,
+            evidence=submission.evidence,
+            agent_run=submission.agent_run,
+            report_markdown=submission.report_markdown,
+        )
+        receipt = self.submit_insight_report(report, idempotency_key=idempotency_key)
+        return receipt.model_copy(update={"submission_kind": "macro_insight"})
 
     def current_publication(self) -> dict[str, Any] | None:
-        with self._connect() as connection:
-            row = connection.execute(
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
                 """
-                SELECT data_version, generated_at, manifest
-                FROM cid_analytics.publication_versions
-                WHERE is_current
+                SELECT r.release_id, r.released_at, r.source_revision, r.data_version,
+                       r.analytics_run_id, r.report_ids, r.schema_version,
+                       r.manifest_sha256, r.document_count
+                FROM web_current_release p
+                JOIN web_releases r ON r.release_id=p.release_id
+                WHERE p.pointer_id=1
                 """
-            ).fetchone()
-        return dict(row) if row is not None else None
+            )
+            row = cursor.fetchone()
+        if row is None:
+            return None
+        row["report_ids"] = _json_value(row["report_ids"])
+        return row
 
     def current_publication_document(self, path: str) -> dict[str, Any] | None:
-        with self._connect() as connection:
-            row = connection.execute(
-                """
-                SELECT document.payload
-                FROM cid_analytics.publication_documents AS document
-                JOIN cid_analytics.publication_versions AS version
-                  ON version.data_version = document.data_version
-                WHERE version.is_current AND document.source_path = %s
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT payload FROM web_current_documents WHERE source_path=%s", (path,)
+            )
+            row = cursor.fetchone()
+        return _json_value(row["payload"]) if row else None
+
+    def current_insight_reports(self) -> list[dict[str, Any]]:
+        publication = self.current_publication()
+        report_ids = publication.get("report_ids", []) if publication else []
+        if not report_ids:
+            return []
+        placeholders = ",".join(["%s"] * len(report_ids))
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                f"""
+                SELECT report_id, report_type, period_start, period_end, topic, generated_at,
+                       model, reasoning_effort, prompt_version, review_status,
+                       statistical_summary, narrative, metric_evidence, agent_run,
+                       owner_review, report_markdown
+                FROM report_insight_reports
+                WHERE report_id IN ({placeholders}) AND review_status='approved'
                 """,
-                (path,),
-            ).fetchone()
-        return row["payload"] if row is not None else None
+                tuple(report_ids),
+            )
+            rows = cursor.fetchall()
+        reports_by_id = {row["report_id"]: _decode_report_row(row) for row in rows}
+        return [reports_by_id[report_id] for report_id in report_ids if report_id in reports_by_id]
+
+    def insight_report(self, report_id: str) -> dict[str, Any] | None:
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT report_id, report_type, period_start, period_end, topic, generated_at,
+                       model, reasoning_effort, prompt_version, review_status,
+                       statistical_summary, narrative, metric_evidence, agent_run,
+                       owner_review, report_markdown
+                FROM report_insight_reports
+                WHERE report_id=%s AND review_status='approved'
+                """,
+                (report_id,),
+            )
+            row = cursor.fetchone()
+        return _decode_report_row(row) if row else None
 
 
-PostgresSubmissionStore = PostgresApiStore
+# Import compatibility for deployments that referenced the previous concrete class.
+PostgresApiStore = MySqlApiStore

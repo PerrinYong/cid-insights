@@ -1,179 +1,241 @@
-# 阿里云 RDS 数据存储
+# 阿里云 RDS MySQL 数据存储
 
-> 状态：框架已实现；RDS 实例、网络和生产凭据待 Owner 配置
+> 实现状态：MySQL Migration、Store、增量 API 与控制面已实现；真实 RDS 联调待生产验收
+> 决策依据：[ADR 0011](../adr/0011-rds-mysql-incremental-storage-and-web-release.md)
 
-## 1. 作用
+## 1. 结论
 
-RDS 保存四类长期数据：
+生产数据库采用阿里云 RDS MySQL，优先选择 MySQL 8.4、InnoDB 和 `utf8mb4`。数据库长期
+保存领域数据和周期分析结果，不按天复制完整 Web Serving Bundle。
 
-| 数据层 | PostgreSQL Schema | 内容 |
+数据增长遵循三条规则：
+
+1. 原始资料和项目只在真实变化时新增；
+2. 单项目 Insight 只在首次分析或需要重分析时新增；
+3. 统计和报告按周、月或明确专题保存，Web Release 只保存版本引用。
+
+当前代码、Migration 和 API Store 已使用 MySQL 8 方言与 PyMySQL。由于仓库不保存生产
+凭据，本地测试覆盖契约、SQL 结构、幂等边界和流程装配；私网、TLS、备份与恢复必须在真实
+RDS 实例上另行验收。
+
+## 2. 数据层与写入节奏
+
+| 逻辑层 | 主要内容 | 新增条件 |
 | --- | --- | --- |
-| 原始数据 | `cid_raw` | 上游 revision、原始 Markdown 文件、SHA-256 和采集时间 |
-| 清洗与格式化数据 | `cid_core` | 开发者、项目、规范 URL、状态、来源记录、属性和解析问题 |
-| LLM Insight | `cid_insight` | Project Analysis、Agent、精确 Model、Prompt、Evidence、来源快照和审核 |
-| 编译与呈现数据 | `cid_analytics` | 发布版本、Web JSON、指标、关联/趋势、Insight Candidate、Macro Insight Job / Report 及模型证明 |
+| Raw | 上游 revision、原始 Markdown、哈希、采集时间 | revision 或文件内容变化 |
+| Core | Developer、Project、规范 URL、状态、来源记录、解析问题 | 项目新增或属性变化 |
+| Project Insight | 分析正文、标签、Evidence、Agent、Model、Prompt、审核 | 首次、实质变化、质量升级或 Owner 指定 |
+| Analytics | Analytics Run、Metric、Matrix、Trend、Chart Dataset | 每周、每月、专题或规则升级 |
+| Reports | 周报、月报、趋势和专题报告及 LLM 运行证明 | 对应周期或专题完成 |
+| Web Release | 当前 Web 引用的数据与报告版本 | 正式上线时 |
+| Ops | Migration、API Submission、同步和失败审计 | 每次数据库操作 |
 
-`cid_ops` 记录数据库迁移和每次同步的状态、版本、计数与失败原因。
+线上 Web 只通过 FastAPI 查询 RDS。本地 `data/` 继续承担 Agent 文件交接、不可变审计、
+DuckDB / Parquet 计算和故障恢复，不被 RDS 取代。
 
-本地 `data/` 不会被删除。它继续承担 Agent 文件交接、不可变审计、DuckDB / Parquet 计算
-和故障恢复；生产查询和长期持久化以 RDS 为准。线上 Web 只通过后端 API 查询 RDS。
+## 3. 原始和规范数据
 
-## 2. 为什么选择 PostgreSQL
+### Raw Source
 
-目标版本是阿里云 RDS PostgreSQL 17，最低兼容 PostgreSQL 16。关系字段提供稳定约束和
-索引，JSONB 保存完整的 Pydantic 契约，使新字段可以先进入版本化 Payload，再按真实查询
-需求提升为关系列。
-
-阿里云当前支持 PostgreSQL 16、17 和 18，并按 PostgreSQL 社区生命周期维护版本：
-[RDS PostgreSQL 版本生命周期](https://www.alibabacloud.com/help/en/rds/apsaradb-rds-for-postgresql/lifecycles-of-major-engine-versions)。
-
-## 3. 实例准备
-
-Owner 在阿里云完成：
-
-1. 创建 RDS PostgreSQL 17 实例和 `cid_insights` 数据库；
-2. 让 ECS 与 RDS 位于同地域、同 VPC；
-3. 将应用服务器私网 IP 加入 RDS 白名单；
-4. 启用 TLS，下载 CA 证书；
-5. 创建 Migration、Writer 和只读 Web 账户；
-6. 配置自动备份、时间点恢复、监控和告警。
-
-阿里云建议生产使用私网连接；公网地址默认不开放，并应受 IP 白名单限制：
-[连接与网络](https://www.alibabacloud.com/help/en/rds/apsaradb-rds-for-postgresql/connections-and-networks/)、
-[配置 IP 白名单](https://www.alibabacloud.com/help/en/rds/apsaradb-rds-for-postgresql/configure-an-ip-address-whitelist-for-an-apsaradb-rds-for-postgresql-instance)。
-
-## 4. 本地环境
-
-凭据只写入环境变量，不写入仓库：
-
-```powershell
-$env:CID_RDS_DSN = "postgresql://cid_writer:<password>@<private-endpoint>:5432/cid_insights"
-$env:CID_RDS_SSLMODE = "verify-full"
-$env:CID_RDS_SSLROOTCERT = "C:\secure\aliyun-rds-ca.pem"
-$env:CID_RDS_REQUIRED = "false"
-```
-
-macOS / Linux：
-
-```sh
-export CID_RDS_DSN='postgresql://cid_writer:<password>@<private-endpoint>:5432/cid_insights'
-export CID_RDS_SSLMODE='verify-full'
-export CID_RDS_SSLROOTCERT='/secure/aliyun-rds-ca.pem'
-export CID_RDS_REQUIRED='false'
-```
-
-连接由 Psycopg 3 管理，写入使用明确事务。DSN、密码和证书不得提交或打印。
-
-## 5. 操作入口
-
-首次创建或升级数据库：
-
-```powershell
-.\scripts\cid-insights.ps1 -Phase DatabaseMigrate
-```
-
-把当前原始、格式化、Insight 和 Serving 数据同步到 RDS：
-
-```powershell
-.\scripts\cid-insights.ps1 -Phase DatabaseSync
-```
-
-查看迁移、当前发布版本和各层行数：
-
-```powershell
-.\scripts\cid-insights.ps1 -Phase DatabaseStatus
-```
-
-macOS / Linux 和 Windows BAT 使用同一阶段名的小写形式：
-
-```sh
-./scripts/cid-insights.sh databasemigrate
-./scripts/cid-insights.sh databasesync
-./scripts/cid-insights.sh databasestatus
-```
-
-```bat
-scripts\cid-insights.bat databasemigrate
-scripts\cid-insights.bat databasesync
-scripts\cid-insights.bat databasestatus
-```
-
-`DatabaseMigrate`、`DatabaseSync` 和 `DatabaseStatus` 是受信维护环境使用的直连入口，服务于
-首次装载、灾难恢复和数据库对账。为保持已有控制命令兼容，`Finalize` / `Compile` 在显式
-配置 `CID_RDS_DSN` 的可信维护环境中仍可调用该入口；本地 ChatGPT 生产环境不应配置生产
-Writer DSN。
-
-日常生产发布的标准路径是“本地校验 → 上传客户端 → FastAPI → RDS”。生产 API 环境设置
-`CID_RDS_REQUIRED=true`；此时缺少 DSN 或同步失败必须使操作失败并支持幂等重试。
-
-## 6. 线上上传接口
-
-本地 LLM 与 Python 流水线不直接持有生产 Writer 数据库账户。完成校验后，使用 HTTPS
-上传接口：
-
-| 接口 | 写入层 | 前置依赖 |
-| --- | --- | --- |
-| `POST /api/v1/submissions/raw-snapshots` | `cid_raw` | 无 |
-| `POST /api/v1/submissions/normalized-snapshots` | `cid_core` | 对应 Raw Snapshot |
-| `POST /api/v1/submissions/project-insights` | `cid_insight` | 对应 Canonical Project |
-| `POST /api/v1/submissions/publications` | `cid_analytics` | 本地编译和质量门槛通过 |
-| `POST /api/v1/submissions/macro-insights` | `cid_analytics` | 对应 Publication |
-
-每次写入必须提供 Bearer Token、稳定 `Idempotency-Key`、Pydantic 契约和内容 SHA-256。
-Project / Macro Insight 还必须记录 Agent、精确模型、Prompt 和数据版本。回执写入
-`cid_ops.api_submissions`；同一幂等键不能用于不同内容。
-
-当前 Publication 整包约 22 MiB，API 默认上限为 64 MiB。ECS 反向代理必须配置相同或更小
-且明确的请求体上限；数据包接近上限时再升级为分片协议。
-
-```powershell
-$env:CID_API_BASE_URL = "https://api.cid.example.com"
-$env:CID_API_WRITE_TOKEN = "<secret>"
-
-.\scripts\cid-insights-upload.ps1 capture-source
-.\scripts\cid-insights-upload.ps1 project-insight <analysis-directory>
-.\scripts\cid-insights-upload.ps1 publication <serving-manifest>
-.\scripts\cid-insights-upload.ps1 macro-insight <macro-report-directory>
-```
-
-## 7. 上游原始数据策略
-
-不把上游完整 Markdown 按日提交回本仓库。采用：
+每日任务可以检查上游，但不等于每日新增一份原始数据：
 
 ```text
-ECS cron / Owner 手动命令
-  → 浅克隆上游指定分支
-  → 固定 revision，生成 Raw Snapshot
-  → 确定性解析与身份规则，生成 Normalized Snapshot
-  → 先上传 cid_raw，再上传 cid_core
+检查上游 revision
+  → 无变化：结束，不写数据库
+  → 有变化：计算文件 SHA-256
+  → 已存在内容：复用 Blob，只新增 revision 引用
+  → 新内容：保存 Blob 和 revision 引用
 ```
 
-RDS 保存原始文件内容、revision、文件路径、字节数和 SHA-256。仓库只保存来源清单、解析器、
-身份规则、Schema、ECS 同步脚本和测试，避免 Git 体积增长与自动提交噪声。
+目标实体：
 
-生产调度由 ECS cron 调用 `scripts/cid-insights-sync-upstream.sh`。安装 crontab 前先用同一
-脚本人工验收；同步任务与本地 LLM 自动化是否启用相互独立。
+```text
+raw_source_revisions
+raw_source_files
+raw_content_blobs
+```
 
-## 8. 同步语义
+`raw_content_blobs` 以 SHA-256 去重。Git revision、路径、字节数、抓取时间和 Manifest
+单独保存，以便恢复任意真实来源版本。
 
-- 每次同步先执行版本化 Migration；
-- 原始快照、Project Analysis、Macro Insight 和发布版本使用稳定 ID 与 SHA-256 去重；
-- 同一稳定 ID 对应不同内容时直接失败，不覆盖不可变历史；
-- 清洗后的当前项目和开发者使用确定性 Upsert；
-- Source Record 和解析问题按 Source Snapshot 保留历史版本，项目和开发者以
-  `is_current` 及 current view 区分当前集合；
-- 一次同步的数据写入位于同一事务中，失败时整体回滚；
-- 成功或失败记录写入 `cid_ops.sync_runs`；
-- LLM 不能绕过程序直接写表；
-- 浏览器不能直接连接 RDS。
+### Normalized Project
 
-## 9. 当前未验证项
+`core_projects` 保存当前规范项目。只有名称、URL、状态、描述、开发者或来源身份等字段发生
+变化时才执行 Upsert。需要审计时，由 `core_project_versions` 保存变化字段和来源 revision，
+不复制全部未变化项目。
 
-代码和迁移已通过本地单元、格式和完整工程回归，但当前工作区没有 RDS 凭据，也没有运行中
-的本地 PostgreSQL / Docker，因此尚未执行真实 RDS Migration 和全量数据同步。实例就绪后
-必须依次运行 `DatabaseMigrate → DatabaseSync → DatabaseStatus`，并对行数、版本和备份
-进行首次验收。
+## 4. 单项目 Insight
 
-Migration `0002_macro_insights.sql` 已加入 Macro Insight 表，`0003_api_submissions.sql`
-已加入上传幂等回执。当前未验证项包括实际阿里云实例上的 Migration、全量上传、ECS API、
-只读查询账户和备份恢复演练。
+每个项目至少有一份当前有效分析，但不会随 Web 发布重复复制。分析版本包含：
+
+- `analysis_id`、`project_id` 和 `source_fingerprint`；
+- Agent、精确 Model、Reasoning Effort、Prompt Version 和执行界面；
+- 项目标签、现状、业务、商业模式和技术实现结论；
+- Evidence、来源快照、质量结果和 Owner Review；
+- `is_current` 或等价 current 指针。
+
+只有项目首次出现、发生实质变化、旧结果低于质量门槛、分析体系升级或 Owner 指定时才新增
+分析版本。DeepSeek、GPT-5、未知模型或缺少运行证明的旧结果不进入当前正式分析。
+
+## 5. 程序统计与图表数据
+
+所有可确定计算的内容由 Python / DuckDB 完成，MySQL 不在在线请求中重算：
+
+- 项目、开发者和分析覆盖盘点；
+- 领域、用户、Job To Be Done、产品形态、AI Role 和技术构成；
+- 时间窗口、趋势、变化量和样本门槛；
+- 交叉矩阵、关联、相似项目和代表项目；
+- 图表直接消费的类别、序列、坐标、注释和限制。
+
+每次计算形成冻结的 `analytics_run`，并保存：
+
+```text
+analytics_runs
+analytics_metrics
+analytics_chart_datasets
+analytics_insight_candidates
+```
+
+`analytics_chart_datasets` 是前端图表的唯一统计输入。前端只负责交互和呈现，不重新解释
+统计口径。
+
+## 6. 周报、月报和趋势报告
+
+### 生产节奏
+
+| 内容 | 节奏 | 说明 |
+| --- | --- | --- |
+| 当前总体统计 | 每周 | 基于全部当前合格项目与 Insight |
+| 周度统计和周报 | 每周一份 | 本周新增、变化、构成、弱信号和代表项目 |
+| 月度统计和月报 | 每月一份 | 完整月份、对照窗口、业务和技术变化 |
+| 趋势统计 | 每周或每月 | 程序计算窗口、变化和门槛 |
+| 趋势洞察报告 | 有显著且可信变化时 | 可独立发布，也可并入周报或月报 |
+| 专题报告 | 按需 | 领域、用户、产品机制或技术专题 |
+
+每份报告由两部分组成：
+
+1. **程序统计部分**：时间范围、样本量、Metric、Chart Dataset、代表项目和限制；
+2. **LLM 解释部分**：业务、商业、社会、技术和跨视角说明，以及不确定性。
+
+LLM 只能读取已冻结的 `analytics_run_id`，每项结论必须绑定 Metric、Matrix、Trend 或
+代表项目；不得重新计算或修改数字。报告保存 Agent、精确 Model、Reasoning、Prompt、
+Evidence Map 和审核状态。
+
+Agent 生成的 `macro-insight.json` 固定为 `needs_review`。Owner 使用 `MacroApprove` 生成
+`owner-review.json`，记录 reviewer、时间、决定、说明和精确报告 Bundle SHA-256；数据库将
+该决定保存到 `owner_review` JSON 列。未批准、被拒绝或哈希不匹配的报告不能进入 Report
+上传与 Web Release。
+
+Web 前端通过 `GET /api/v1/reports` 读取当前 Web Release 的报告引用，通过
+`GET /api/v1/reports/{report_id}` 下钻；两个入口都只返回 `approved` 报告。
+
+实体使用 `report_insight_jobs` 与 `report_insight_reports`，`report_type` 至少支持 `weekly`、`monthly`、`trend`
+和 `topic`。
+
+## 7. Web Release，不保存每日完整 Publication
+
+现有 Serving Bundle 是供网页直接消费的一组完整 JSON，包含项目列表、全部项目详情、统计、
+趋势、报告和方法数据。它可以继续用于本地预览、静态部署和短期回滚，但不应按每个
+`data_version` 永久复制进 RDS。
+
+`web_releases` 只保存轻量历史：
+
+```text
+release_id
+released_at
+source_revision
+project_dataset_fingerprint
+analytics_run_id
+report_ids
+schema_version
+status
+```
+
+为保持现有 Web GET 协议，`web_current_documents` 同时保存一份可替换的当前 Serving
+投影。每次发布在事务中替换它，并用 `web_current_release` 原子切换指针；历史 Release 不
+复制这些文档。若部署静态 JSON，可从相同本地产物或 MySQL 构建部署包，只保留当前版本和
+少量回滚版本。
+
+因此数据库存储增长取决于真实数据变化和周期内容，而不是取决于每天是否运行或发布网页。
+
+## 8. MySQL 物理设计
+
+使用一个 `cid_insights` Database。逻辑层通过表名前缀表达，例如：
+
+```text
+raw_*
+core_*
+insight_*
+analytics_*
+report_*
+web_*
+ops_*
+```
+
+关键映射：
+
+| 语义 | MySQL 实现 |
+| --- | --- |
+| 结构化 Payload | `JSON` |
+| 原始 Markdown | `LONGTEXT` |
+| 原始文件和 Evidence 内容 | `LONGBLOB` |
+| 稳定 ID | 明确长度的 ASCII `VARCHAR` |
+| 内容哈希 | `CHAR(64)` |
+| UTC 时间 | `DATETIME(6)` |
+| Upsert | 唯一键 + `ON DUPLICATE KEY UPDATE` |
+| 单个 current | 生成列 + 唯一索引，或受事务保护的 current 指针表 |
+| JSON 维度唯一性 | canonical JSON SHA-256 + 原始 JSON |
+
+高频筛选和关联字段必须是普通关系列；JSON 用于保存完整版本化契约，不作为所有查询的替代品。
+
+## 9. API 与幂等边界
+
+日常生产路径保持：
+
+```text
+本地确定性校验
+  → HTTPS 上传客户端
+  → FastAPI 认证与 Pydantic 校验
+  → MySQL 单事务写入
+  → API Submission 回执
+```
+
+目标提交资源为：
+
+- Raw Source Revision / Blob；
+- Normalized Project Change；
+- Project Insight；
+- Analytics Run 与 Chart Dataset；
+- Insight Report；
+- Web Release。
+
+每次提交继续携带 Bearer Token、稳定 `Idempotency-Key`、资源 ID 和内容 SHA-256。同一稳定
+ID 或幂等键对应不同内容时失败。Agent 和浏览器都不能直接连接数据库。
+
+当前 API 使用 `raw-snapshots`、`normalized-snapshots`、`project-insights`、`analytics`、
+`reports` 和 `web-releases`。`publications` 与 `macro-insights` 只保留兼容适配。
+
+## 10. 运维与成本边界
+
+- ECS 与 RDS 位于同地域和 VPC，生产连接优先使用私网；
+- 数据库凭据只保存在 API / 维护环境的 Secret 中；
+- 开启自动备份、监控、告警和恢复演练；
+- 验证期可以使用基础系列，但要接受单节点维护和故障期间的可用性风险；
+- 业务形成稳定访问或收入后，再升级高可用系列；
+- 监控表容量、JSON / Blob 增长和最慢查询，不按 Web 发布次数预留存储；
+- 如果 Evidence 或静态资源成为主要容量来源，再评估内容寻址去重或 OSS 归档，不提前引入。
+
+## 11. 实现与验收边界
+
+已实现：
+
+1. MySQL 8 Migration 与单一 PyMySQL Store；
+2. Raw Blob 去重、Core current + version、不可变 Project Insight；
+3. 周/月/趋势 Analytics Run 与 LLM Report 的独立提交；
+4. 轻量 `web_releases` 历史和单份 `web_current_documents`；
+5. Bearer Token、Schema、依赖顺序、内容哈希和幂等回执；
+6. `sh`、PowerShell、Batch 与 Python CLI 控制入口；
+7. 旧公开 GET 和旧上传路由兼容。
+
+待生产环境验收：真实 RDS Migration、私网与白名单、TLS CA、并发连接、事务回滚、备份、
+恢复演练和首次全量装载。未完成这些检查前，不宣称生产数据库已经上线。

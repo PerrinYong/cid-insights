@@ -1,7 +1,7 @@
 # 当前状态
 
-> 更新时间：2026-07-31
-> 实施基线：V1.6
+> 更新时间：2026-08-01
+> 实施基线：V1.7
 
 ## 1. 当前结论
 
@@ -14,7 +14,7 @@
   → 本地 ChatGPT / Codex 项目研究
   → Schema、证据、模型、Taxonomy 与质量门槛
   → Canonical / Analytical / Serving
-  → 受认证上传 API → 阿里云 RDS PostgreSQL
+  → 受认证上传 API → 阿里云 RDS MySQL
   → 公开读 API → README 摘要与 Vue 产品网页
 ```
 
@@ -25,15 +25,16 @@ Insight。完整交付判断和命令见
 
 第二个 LLM 步骤已经进入工程框架：Python 完成整体统计后，Macro Insight Agent 基于冻结
 指标，从业务、商业、社会和技术视角形成宏观报告。Job、Report、Metric Evidence Map、
-Agent Run、指标复算校验、控制面入口和 RDS Migration 已实现；报告定时生产与 Web 发布
-仍待后续产品化。
+Agent Run、指标复算校验、控制面入口和 MySQL Migration 已实现；报告定时生产仍保持手动，
+Web 可通过 `PublishOnline` 按依赖顺序发布。
 
 当前重点不是继续扩展宽泛标签或为本次交付追求覆盖率，而是：
 
 1. 由 Owner 按需驱动新增、变化或指定历史项目的 GPT-5.6+ 证据化 Insight；
 2. 使用 `Status` 明确已分析与未分析项目，覆盖积压不阻塞系统交付；
 3. 使用 `Finalize` 或 `Compile` 生成确定性分析、DuckDB / Parquet 和 Web JSON；
-4. 将原始、规范、LLM Insight 和编译结果通过后端 API 提交到阿里云 RDS；
+4. 将增量原始、规范、LLM Insight、周期统计、报告和 Web Release 通过后端 API 提交到
+   阿里云 RDS MySQL；
 5. 在私有生产边界内完善数据和工程，在个人博客子域名发布公开 Web 产品。
 
 ## 2. 已确定的资产与发布策略
@@ -43,7 +44,8 @@ Agent Run、指标复算校验、控制面入口和 RDS Migration 已实现；�
   `public/chinese-independent-developer-insights` 子模块接入；当前只包含成果摘要、
   产品截图和网站引流说明；
 - Web 产品发布到 Project Owner 个人博客子域名；
-- 生产数据持久化采用阿里云 RDS for PostgreSQL 17；
+- 生产数据持久化目标采用阿里云 RDS for MySQL 8.4；
+- 数据按真实变化增量保存，统计和报告按周、月或专题保存，Web Release 只保存当前引用；
 - Web 采用 Vue 前端与 FastAPI 后端分离，线上数据由 RDS 提供；
 - 周报、公众号和其他自媒体作为内容传播与业务化渠道；
 - 完整生产实现、后端代码和分析数据不进入公开仓库。
@@ -150,26 +152,28 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### 聚合级 Macro Insight
 
-- `MacroPrepare → MacroResearch → MacroFinalize` 独立控制面；
-- 周、月、季度与专题四类任务；
+- `MacroPrepare → MacroResearch → MacroFinalize → MacroApprove` 独立控制面；
+- 周、月、趋势、季度与专题任务契约；
 - 业务/商业/社会与技术/技术栈双主线输出；
 - 每个 Claim 绑定 Metric、Matrix 或 Insight Candidate，并复算字段路径与精确值；
 - CLI 与 Desktop 复用同一 Prompt；Agent Run 保存实际模型、推理强度和数据版本；
-- 不可变报告资产默认进入人工复核状态；Owner 批准后可通过认证 API 上传到
-  RDS `cid_analytics`。
+- 不可变报告资产默认进入人工复核状态；`MacroApprove` 生成独立
+  `owner-review.json`，不改写 Agent 报告。认证 API 校验批准决定和报告 Bundle 哈希后才允许
+  写入 `report_insight_reports`，并绑定冻结的 `analytics_run_id`。
 
 ### 生产数据持久化
 
-- 阿里云 RDS for PostgreSQL 17，代码最低兼容 PostgreSQL 16；
-- `cid_raw` 保存原始快照与文件，`cid_core` 保存规范实体，`cid_insight` 保存 LLM
-  分析、Agent / 模型和证据，`cid_analytics` 保存最终发布文档、指标和洞察候选；
-- `cid_ops` 保存 Migration 和同步运行审计；
-- 版本化 SQL Migration、不可变内容哈希、稳定 ID 和唯一约束保证幂等；
-- 单次同步在事务中完成，失败不留下部分生产版本；
-- Agent 不连接数据库；`Finalize` / `Compile` 生成确定性校验后的可上传资产，日常生产
-  由认证 API 写入；
-- 本地文件、DuckDB / Parquet 和 Serving 继续承担研究交接、审核、重建、对账和
-  浏览器契约，不被 RDS 取代。
+- 已接受目标为阿里云 RDS for MySQL 8.4、InnoDB 和 `utf8mb4`；
+- Raw revision 与内容 Blob、Normalized Project、Project Insight 按真实变化增量写入；
+- 每周保存总体与周度 Analytics，每月保存月度 Analytics，趋势按周或月更新；
+- Weekly、Monthly、Trend 和 Topic Report 同时保存程序统计输入、图表数据引用、LLM
+  Narrative、Agent / Model 和 Evidence Map；
+- Web Release 历史只保存 Project Dataset、Analytics Run 与报告引用；数据库另保留一份
+  可替换的 current Web projection，不为历史 Release 复制完整项目详情；
+- Agent 不连接数据库；本地文件和 DuckDB / Parquet 继续承担研究交接、审核、可重建计算和
+  对账，Serving Bundle 只用于本地预览、静态部署和短期回滚；
+- MySQL Migration、增量 Store、六类正式上传接口和轻量 Web Release 已实现；真实 RDS
+  联调尚未完成，不能标记为生产上线。
 
 ### 产品网页
 
@@ -258,6 +262,7 @@ Owner 入口：
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate
 .\scripts\cid-insights.ps1 -Phase DatabaseSync
 .\scripts\cid-insights.ps1 -Phase DatabaseStatus
+.\scripts\cid-insights.ps1 -Phase PublishOnline
 .\scripts\cid-insights.ps1 -Phase Verify
 .\scripts\cid-insights.ps1 -Phase Preview
 ```
@@ -325,12 +330,13 @@ Owner 分析接下来 N 个未覆盖项目：
 
 ### 前后端分离与线上提交
 
-- `apps/api` 已提供当前 Publication 的公开读取接口；
-- 已提供 Raw、Normalized、Project Insight、Publication 和 Macro Insight 五类上传入口；
+- `apps/api` 保持原公开 GET 语义，内部读取轻量 Web Release 的单份 current projection；
+- 已提供 Raw、Normalized、Project Insight、Analytics、Report 和 Web Release 六类正式上传
+  入口，并保留 Publication / Macro Insight 兼容路由；
 - 写接口具有 Bearer Token、Pydantic、SHA-256、稳定 ID 和 `Idempotency-Key` 边界；
-- `cid_ops.api_submissions` 保存每次上传的资源和幂等回执；
-- API 已按路由装配、认证依赖、提交契约、本地产物加载、HTTP/CLI 和 PostgreSQL Store
-  分离；旧 Store 和构造函数导入保留兼容别名；
+- `ops_api_submissions` 保存每次上传的资源和幂等回执；
+- API 已按路由装配、认证依赖、提交契约、本地产物加载、HTTP/CLI 和 MySQL Store 分离；
+  原具体 Store 类名保留导入兼容别名；
 - OpenAPI 回归测试固定现有路径、方法和 `Idempotency-Key` 协议；
 - 已提供 ECS cron 上游同步脚本；脚本带运行锁，通过 API 上传 Raw 与 Normalized 数据，
   不向仓库提交每日原始 Markdown；
@@ -343,7 +349,7 @@ Owner 分析接下来 N 个未覆盖项目：
 - ECS 与 RDS 的 VPC / 白名单 / TLS / 密钥配置、首次真实上传和公开只读 API 验收；
 - ECS 服务账号、权限受限的同步环境文件、crontab、日志轮转和失败告警的生产验收；
 - 公开成果摘要的自动筛选与更新流程；
-- 周报、月报和专题的稳定生产节奏；
+- 每周总体统计与周报、每月统计与月报、趋势统计与必要趋势报告的稳定生产节奏；
 - Taxonomy 图形化治理；
 - 订阅、收藏、个性化；
 - 大规模实时知识图谱。
@@ -361,8 +367,7 @@ Owner 分析接下来 N 个未覆盖项目：
 5. 观察复核率、修正率、分析延迟和单项目成本；
 6. 两个趋势窗口的整体覆盖与 30 天分段时间平衡门槛都达到后，重新审阅趋势、报告和
    首页洞察；
-7. 开通 RDS PostgreSQL 生产实例，完成私网、白名单、TLS、密钥、Migration、全量同步
-   和恢复演练；
+7. 在真实 RDS 实例上验收 Migration、私网、白名单、TLS、密钥、首次增量装载和恢复演练；
 8. 建立个人博客子域名与公开数据投影，并为已建立的公开成果仓库增加受控更新流程；
 9. 用真实数据试运行 Macro Insight，建立 Owner 审核、报告批准和 Web 发布门槛；
 10. 建立 CID Insights 周报和自媒体内容生产节奏。

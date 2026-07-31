@@ -1,0 +1,63 @@
+{
+  "additionalProperties": false,
+  "description": "Immutable Owner decision for one exact promoted macro report bundle.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "report_id": {
+      "pattern": "^macro-report-[a-zA-Z0-9._-]+$",
+      "title": "Report Id",
+      "type": "string"
+    },
+    "decision": {
+      "enum": [
+        "approved",
+        "rejected"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "reviewer": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Reviewer",
+      "type": "string"
+    },
+    "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+    },
+    "report_bundle_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Report Bundle Sha256",
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    }
+  },
+  "required": [
+    "report_id",
+    "decision",
+    "reviewer",
+    "decided_at",
+    "report_bundle_sha256"
+  ],
+  "title": "MacroInsightReview",
+  "type": "object"
+}

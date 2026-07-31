@@ -6,6 +6,9 @@ param(
         "raw",
         "normalized",
         "project-insight",
+        "analytics",
+        "report",
+        "web-release",
         "publication",
         "macro-insight"
     )]
@@ -14,7 +17,18 @@ param(
     [Parameter(Position = 1)]
     [string]$Path,
 
-    [string]$IdempotencyKey
+    [string]$IdempotencyKey,
+
+    [ValidateSet("current", "weekly", "monthly", "trend", "quarterly", "topic")]
+    [string]$RunType,
+
+    [string]$PeriodStart,
+
+    [string]$PeriodEnd,
+
+    [string]$AnalyticsRunId,
+
+    [string[]]$ReportId
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,6 +42,21 @@ if ($Kind -notin @("capture-raw", "capture-source")) {
 }
 if ($IdempotencyKey) {
     $arguments += @("--idempotency-key", $IdempotencyKey)
+}
+if ($RunType) {
+    $arguments += @("--run-type", $RunType)
+}
+if ($PeriodStart) {
+    $arguments += @("--period-start", $PeriodStart)
+}
+if ($PeriodEnd) {
+    $arguments += @("--period-end", $PeriodEnd)
+}
+if ($AnalyticsRunId) {
+    $arguments += @("--analytics-run-id", $AnalyticsRunId)
+}
+foreach ($selectedReportId in $ReportId) {
+    $arguments += @("--report-id", $selectedReportId)
 }
 
 Push-Location $repositoryRoot

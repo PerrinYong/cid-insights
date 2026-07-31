@@ -100,7 +100,8 @@ scripts\cid-insights.bat <phase>
 这是离线生产系统，不是用户应用，因此不放在 `apps/`：
 
 - `contracts/`：外部数据契约、跨文件一致性和契约文件读写；
-- `storage/`：RDS PostgreSQL 配置、版本化迁移、幂等同步和状态检查；
+- `storage/`：MySQL 持久化配置、版本化迁移、幂等同步和状态检查；`rds.py` 是稳定兼容
+  门面，具体实现位于 `mysql.py`；
 - `workflows/`：每日运行、回填、复核、覆盖检查和发布生命周期；
 - 顶层领域模块：来源解析、身份、变化、证据质量、指标、Serving 和分析快照；
 - `cli.py`：Python 命令行适配，只把命令映射到领域函数；
@@ -124,14 +125,18 @@ Agent 负责语义研究，Python 负责确定性解析、校验、统计、编�
 生产数据同时按层同步到阿里云 RDS；本地文件仍是 Agent、审核、分析构建和灾难恢复边界，
 不因引入数据库而被省略。
 
+`data/macro-insights/{report_id}/owner-review.json` 是 Owner 对精确报告 Bundle 的不可变决定，
+与 Agent 生成的 `macro-insight.json` 分离。`scripts/` 中的 `MacroApprove` 是人工批准入口；
+API 与 Web Release 不接受缺少该记录的报告。
+
 ### `apps/api/`：线上数据与查询边界
 
 FastAPI 后端只承担真实在线职责：
 
-- 公开读取当前 Publication 文档；
-- 接收原始、规范、Project Insight、Publication 和 Macro Insight 数据包；
+- 公开读取当前 Web Release 的单份 current projection；旧 Publication 路由保留兼容；
+- 目标接收原始变化、规范变化、Project Insight、Analytics、Report 和 Web Release；
 - 校验 Bearer Token、Pydantic 契约、模型来源、校验和、依赖顺序和幂等键；
-- 以事务写入 RDS，并记录 `cid_ops.api_submissions` 回执；
+- 以事务写入 RDS，并记录 `ops_api_submissions` 回执；
 - 不运行 LLM，不重新计算统计，不读取浏览器状态。
 
 内部文件按“协议、装配、副作用”划分：
@@ -143,7 +148,7 @@ FastAPI 后端只承担真实在线职责：
 | `contracts.py` | 提交协议、跨字段约束和内容完整性 |
 | `submission_artifacts.py` | 从本地产物加载提交协议 |
 | `client.py` | HTTPS 上传、上游抓取编排和 CLI |
-| `store.py` | PostgreSQL 事务、查询和提交回执 |
+| `store.py` | MySQL 事务、增量资源、current Web projection 和提交回执 |
 
 允许依赖方向是 `app → dependencies/store/contracts`、`client → submission_artifacts/contracts`
 和 `submission_artifacts → pipeline contracts`。Store 不依赖文件系统 Artifact，Artifact
@@ -179,12 +184,12 @@ scripts ───────→ pipeline CLI ───────→ workflows
 
 pipeline ──────→ packages/contracts/schema
 pipeline ──────→ serving / analytical / web data
-local pipeline ──────→ authenticated API ──────→ Alibaba Cloud RDS PostgreSQL
+local pipeline ──────→ authenticated API ──────→ Alibaba Cloud RDS MySQL
 ECS cron ─────────────→ upstream sync script ──────→ raw + normalized upload API
 apps/web ─────────────→ public read API
 pipeline ──────→ README / Owner-facing status summaries
 apps/web ──────→ public read API / local serving fallback
-publication review ──────→ public showcase submodule
+approved summary ──────→ public showcase submodule
 docs ──────────→ describes every boundary; never serves as runtime input
 ```
 

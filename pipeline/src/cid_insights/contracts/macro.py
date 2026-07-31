@@ -9,7 +9,7 @@ from pydantic import AwareDatetime, Field, model_validator
 from cid_insights.contracts.analysis import AgentUsage
 from cid_insights.contracts.base import ContractModel
 
-MacroReportType = Literal["weekly", "monthly", "quarterly", "topic"]
+MacroReportType = Literal["weekly", "monthly", "trend", "quarterly", "topic"]
 MacroPerspective = Literal[
     "business",
     "commercial",
@@ -152,6 +152,18 @@ class MacroInsightReport(ContractModel):
         ):
             raise ValueError("technology findings require a technology perspective")
         return self
+
+
+class MacroInsightReview(ContractModel):
+    """Immutable Owner decision for one exact promoted macro report bundle."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    report_id: str = Field(pattern=r"^macro-report-[a-zA-Z0-9._-]+$")
+    decision: Literal["approved", "rejected"]
+    reviewer: str = Field(min_length=1, max_length=160)
+    decided_at: AwareDatetime
+    report_bundle_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    note: str | None = Field(default=None, max_length=2_000)
 
 
 class MacroStatisticReference(ContractModel):

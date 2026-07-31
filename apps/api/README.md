@@ -1,10 +1,15 @@
 # CID Insights API
 
+> 当前实现：RDS MySQL 8、增量 Analytics / Report 提交和轻量 Web Release，见
+> [ADR 0011](../../docs/adr/0011-rds-mysql-incremental-storage-and-web-release.md)。旧
+> `publications` / `macro-insights` 路由仅作为兼容入口，新生产流程使用细分资源接口。
+
 CID Insights 的独立后端服务，提供：
 
 - Vue Web 使用的公开只读发布接口；
+- 当前 Web Release 引用的已批准报告列表与报告详情接口；
 - 原始上游快照和规范化快照上传接口；
-- 本地 Project Insight、Macro Insight 和编译发布包上传接口；
+- 本地 Project Insight、周期 Analytics、Insight Report 和 Web Release 上传接口；
 - 基于 `Idempotency-Key`、内容哈希和稳定资源 ID 的幂等写入；
 - Agent、精确模型版本、Prompt、证据和数据版本的完整来源记录。
 
@@ -15,12 +20,12 @@ CID Insights 的独立后端服务，提供：
 - `contracts.py`：线上提交协议及跨字段完整性校验；
 - `submission_artifacts.py`：从本地产物构造提交协议；
 - `client.py`：HTTP 提交与命令行入口；
-- `store.py`：读写 API 使用的 PostgreSQL 持久化边界。
+- `store.py`：读写 API 使用的 MySQL 增量持久化边界。
 
 本地启动：
 
 ```powershell
-$env:CID_RDS_DSN = "postgresql://..."
+$env:CID_RDS_DSN = "mysql://cid_writer:<secret>@<rds-private-host>:3306/cid_insights"
 $env:CID_RDS_SSLMODE = "verify-full"
 $env:CID_RDS_SSLROOTCERT = "C:\secure\aliyun-rds-ca.pem"
 $env:CID_API_WRITE_TOKEN = "<至少 32 字符的随机令牌>"
@@ -35,9 +40,29 @@ uv run uvicorn cid_insights_api.app:app --host 127.0.0.1 --port 8080
 维护环境通过私网连接。服务端日志不得记录 Bearer Token、完整请求体或未公开分析内容；
 契约错误响应也不会回显提交数据。
 
-当前 Publication 采用一个不可变数据包提交，已发布样本约 22 MiB。ECS 反向代理的请求体
-上限应与 `CID_API_MAX_UPLOAD_BYTES` 一致（默认 64 MiB）；超过阈值后再引入分片上传，
-不在首阶段同时维护两种协议。
+Web Release 上传包含一次当前 Serving 投影，以便现有前端 GET 协议直接读取；数据库在事务中
+替换 `web_current_documents`，只保留一份当前投影。`web_releases` 历史表只保存轻量版本、
+Analytics 和 Report 引用，不为每次发布复制全部项目详情。反向代理请求体上限应与
+`CID_API_MAX_UPLOAD_BYTES` 一致（默认 64 MiB）。
+
+正式提交顺序：
+
+```text
+Raw → Normalized → Project Insight → Analytics → Report → Web Release
+```
+
+Report 不是 Agent 草稿直传：Owner 必须先运行 `MacroApprove`，生成与精确报告 Bundle
+SHA-256 绑定的 `owner-review.json`。Report 接口只接受 `approved` 决定，Web Release 也会
+再次检查所引用报告的数据库审核状态。
+
+公开读取入口为 `GET /api/v1/reports` 和 `GET /api/v1/reports/{report_id}`；列表只返回当前
+Web Release 引用且仍为 `approved` 的报告，详情接口不会暴露未批准报告。
+
+本地完整编译后一键发布：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase PublishOnline
+```
 
 ## ECS 上游同步
 

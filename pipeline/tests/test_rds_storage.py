@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -24,7 +23,7 @@ def test_rds_settings_are_loaded_without_exposing_credentials(
     certificate_path.write_text("test certificate", encoding="utf-8")
     monkeypatch.setenv(
         "CID_RDS_DSN",
-        "postgresql://cid_writer:secret@rds.internal:5432/cid_insights",
+        "mysql://cid_writer:secret@rds.internal:3306/cid_insights",
     )
     monkeypatch.setenv("CID_RDS_SSLMODE", "verify-full")
     monkeypatch.setenv("CID_RDS_SSLROOTCERT", str(certificate_path))
@@ -35,7 +34,11 @@ def test_rds_settings_are_loaded_without_exposing_credentials(
     assert settings.sslmode == "verify-full"
     assert settings.sslrootcert == certificate_path
     assert settings.connect_timeout_seconds == 15
-    assert settings.connection_arguments()["application_name"] == "cid-insights-pipeline"
+    arguments = settings.connection_arguments()
+    assert arguments["host"] == "rds.internal"
+    assert arguments["database"] == "cid_insights"
+    assert arguments["charset"] == "utf8mb4"
+    assert arguments["ssl"]["check_hostname"] is True
 
 
 def test_rds_settings_require_a_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -64,60 +67,50 @@ def test_rds_required_flag_is_strict(
     assert rds_is_required() is expected
 
 
-def test_initial_migration_covers_every_persistence_layer() -> None:
-    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0001_initial.sql").read_text(encoding="utf-8")
+def test_domain_migration_covers_incremental_source_project_and_insight_layers() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0001_domain.sql").read_text(encoding="utf-8")
 
-    for schema in ("cid_raw", "cid_core", "cid_insight", "cid_analytics", "cid_ops"):
-        assert schema in migration
     for table in (
-        "source_snapshots",
-        "source_files",
-        "projects",
-        "source_records",
-        "project_analyses",
-        "evidence_items",
-        "publication_versions",
-        "publication_documents",
-        "metric_snapshots",
-        "insight_candidates",
+        "raw_content_blobs",
+        "raw_source_revisions",
+        "raw_source_files",
+        "core_projects",
+        "core_project_versions",
+        "core_source_records",
+        "insight_project_analyses",
+        "insight_evidence_items",
     ):
         assert table in migration
     assert "DROP TABLE" not in migration.upper()
-    assert re.search(r"\bTRUNCATE\s+TABLE\b", migration, re.IGNORECASE) is None
-    assert "PRIMARY KEY (snapshot_id, source_record_id)" in migration
-    assert "PRIMARY KEY (snapshot_id, issue_id)" in migration
-    assert "CREATE OR REPLACE VIEW cid_core.current_projects" in migration
+    assert "TRUNCATE TABLE" not in migration.upper()
+    assert "ENGINE=InnoDB" in migration
+    assert "JSONB" not in migration
 
 
-def test_macro_insight_migration_is_additive() -> None:
-    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0002_macro_insights.sql").read_text(
+def test_analytics_report_and_web_release_migration_avoids_full_release_history() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0002_analytics_reports_web.sql").read_text(
         encoding="utf-8"
     )
 
-    assert "macro_insight_jobs" in migration
-    assert "macro_insight_reports" in migration
-    assert "current_macro_insight_reports" in migration
+    assert "analytics_runs" in migration
+    assert "analytics_metrics" in migration
+    assert "analytics_chart_datasets" in migration
+    assert "report_insight_reports" in migration
+    assert "web_releases" in migration
+    assert "web_current_documents" in migration
+    assert "publication_documents" not in migration
     assert "DROP TABLE" not in migration.upper()
-    assert re.search(r"\bTRUNCATE\s+TABLE\b", migration, re.IGNORECASE) is None
+    assert "TRUNCATE TABLE" not in migration.upper()
 
 
-def test_api_submission_migration_is_additive() -> None:
-    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0003_api_submissions.sql").read_text(
-        encoding="utf-8"
-    )
+def test_operations_migration_has_idempotent_submission_ledger() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0003_operations.sql").read_text(encoding="utf-8")
 
-    assert "api_submissions" in migration
-    for kind in (
-        "raw_snapshot",
-        "normalized_snapshot",
-        "project_insight",
-        "publication",
-        "macro_insight",
-    ):
-        assert kind in migration
-    assert "UNIQUE (submission_kind, idempotency_key)" in migration
+    assert "ops_sync_runs" in migration
+    assert "ops_api_submissions" in migration
+    assert "UNIQUE KEY uq_ops_submission_key (submission_kind, idempotency_key)" in migration
     assert "DROP TABLE" not in migration.upper()
-    assert re.search(r"\bTRUNCATE\s+TABLE\b", migration, re.IGNORECASE) is None
+    assert "TRUNCATE TABLE" not in migration.upper()
 
 
 def test_upstream_snapshot_lookup_allows_different_capture_times(tmp_path: Path) -> None:

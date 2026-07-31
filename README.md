@@ -22,7 +22,8 @@ Chinese Independent Developer Insights（CID Insights，中国独立开发者洞
 ## 仓库与发布边界
 
 本仓库 `PerrinYong/cid-insights` 是私有生产仓库，保存完整工程、Prompt、运行记录和分析
-数据；生产持久化采用阿里云 RDS for PostgreSQL，浏览器只消费经过编译的公开数据投影。
+数据；生产持久化目标采用阿里云 RDS for MySQL，按真实变化增量保存项目资产，并按周、月
+保存统计与报告。浏览器只消费经审核的当前 Web Release。
 公开仓库
 [`PerrinYong/chinese-independent-developer-insights`](https://github.com/PerrinYong/chinese-independent-developer-insights)
 作为 `public/chinese-independent-developer-insights` 子模块维护，只发布成果摘要、产品截图、

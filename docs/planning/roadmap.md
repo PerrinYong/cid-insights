@@ -57,14 +57,14 @@ V1.2 已明确两级 LLM Insight：项目级 Agent 与聚合级 Agent 之间由 
 - 自动生成 Analysis Job；
 - 真实 Codex / ChatGPT Scheduled task 研究；
 - Analysis Artifact、Evidence 与 Agent Run 合并；
-- 阿里云 RDS PostgreSQL 分层持久化、Migration、幂等同步和运行审计；
+- 阿里云 RDS MySQL 增量持久化、Migration、幂等同步和运行审计；
 
 本阶段不以兼容旧 CLI、中文 CSV 或批次目录为目标。
 
 **当前状态：框架已完成并可交付。** 来源快照、四板面解析、稳定身份、增量变化、
 Analysis Job、Agent 研究契约、Evidence 来源快照、质量分流、正式晋级、确定性指标、
 DuckDB / Parquet、SQL 对账、不可变 Serving 和 Web 数据发布已经在真实数据上形成闭环；
-RDS 持久化框架已实现，生产实例和首次真实同步仍待部署验收。
+MySQL 增量存储、周期 Report 绑定和轻量 Web Release 已实现；真实 RDS 实例验收仍待完成。
 历史项目 Insight 覆盖属于交付后的内容生产，不再作为本阶段完成条件。准确进度由
 `Status` 脚本和 [当前状态与差距](current-state.md)提供。
 
@@ -122,7 +122,7 @@ Project Owner 个人博客子域名；具体托管实现仍可在静态主机与
 
 - 日常同步；
 - Macro Insight Job、报告 Schema 和指标引用契约；
-- 周、月、季度和专题的聚合级 Agent 触发；
+- 周、月、趋势、季度和专题的聚合级 Agent 触发；
 - 周度观察；
 - 月度报告；
 - 领域、用户和技术专题；
@@ -163,9 +163,9 @@ Project Owner 个人博客子域名；具体托管实现仍可在静态主机与
 私有生产、公开 Web、公开摘要仓库和内容业务的边界已经由
 [ADR 0007](../adr/0007-private-production-public-publication.md)确定。公开成果仓库及其
 submodule 边界已经建立；下一阶段需要实现个人博客子域名部署、公开数据投影和受控摘要
-更新，并完成 RDS PostgreSQL 生产实例、网络、凭据和首次同步。数据库选型已经确定；
-后端 API 仍由真实在线查询、账户或写入需求决定。历史项目覆盖、
-Macro Insight Job、宏观报告契约及其运行入口将在阶段 3 实现。周报、月报和专题在
+更新，并完成 RDS MySQL Migration、网络、凭据、首次增量装载和恢复验收。数据库选型与
+增量存储语义已经确定；后端 API 继续承担公开读取和受认证写入。历史项目覆盖、
+Macro Insight Job、宏观报告契约及其运行入口将在阶段 3 继续产品化。周报、月报、趋势和专题在
 系统交付后由 Owner 按需驱动，不作为当前框架交付的阻塞条件。操作入口见
 [第一阶段系统交付与操作入口](../operations/stage-one-delivery.md)，功能细节仍使用
 [实施方案输入模板](implementation-input-template.md)约束范围和验收。

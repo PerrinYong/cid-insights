@@ -10,12 +10,15 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from cid_insights_api.contracts import (
+    AnalyticsSubmission,
+    InsightReportSubmission,
     MacroInsightSubmission,
     NormalizedSnapshotSubmission,
     ProjectInsightSubmission,
     PublicationSubmission,
     RawSnapshotSubmission,
     SubmissionReceipt,
+    WebReleaseSubmission,
 )
 from cid_insights_api.dependencies import (
     ApiStoreDependency,
@@ -24,7 +27,7 @@ from cid_insights_api.dependencies import (
 )
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
 from cid_insights_api.settings import ApiSettings
-from cid_insights_api.store import ApiStore, PostgresApiStore
+from cid_insights_api.store import ApiStore, MySqlApiStore
 
 
 def _validated_document_path(path: str) -> str:
@@ -48,7 +51,7 @@ def create_app(
         except ValueError as error:
             configuration_error = str(error)
     if store is None and settings is not None:
-        store = PostgresApiStore(settings.rds)
+        store = MySqlApiStore(settings.rds)
 
     application = FastAPI(
         title="CID Insights API",
@@ -147,6 +150,22 @@ def create_app(
             raise HTTPException(status_code=404, detail="publication document not found")
         return document
 
+    @application.get("/api/v1/reports")
+    def current_insight_reports(
+        configured_store: ApiStoreDependency,
+    ) -> dict[str, list[dict[str, Any]]]:
+        return {"reports": configured_store.current_insight_reports()}
+
+    @application.get("/api/v1/reports/{report_id}")
+    def insight_report(
+        report_id: str,
+        configured_store: ApiStoreDependency,
+    ) -> dict[str, Any]:
+        report = configured_store.insight_report(report_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail="Insight report not found")
+        return report
+
     @application.post(
         "/api/v1/submissions/raw-snapshots",
         response_model=SubmissionReceipt,
@@ -191,6 +210,51 @@ def create_app(
         configured_store: ApiStoreDependency,
     ) -> SubmissionReceipt:
         return configured_store.submit_project_insight(
+            submission,
+            idempotency_key=idempotency_key,
+        )
+
+    @application.post(
+        "/api/v1/submissions/analytics",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_analytics(
+        submission: AnalyticsSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_analytics(submission, idempotency_key=idempotency_key)
+
+    @application.post(
+        "/api/v1/submissions/reports",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_insight_report(
+        submission: InsightReportSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_insight_report(
+            submission,
+            idempotency_key=idempotency_key,
+        )
+
+    @application.post(
+        "/api/v1/submissions/web-releases",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_web_release(
+        submission: WebReleaseSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_web_release(
             submission,
             idempotency_key=idempotency_key,
         )

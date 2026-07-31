@@ -1,5 +1,9 @@
 # 每日内容生产运行手册
 
+> 存储状态：RDS MySQL 增量资产、周期 Analytics / Report 和轻量 Web Release 已实现。
+> Serving Bundle 继续作为本地编译产物和 current Web projection 输入，不按发布版本永久
+> 复制到数据库。
+
 > 状态：prepare、确定性审核、恢复、晋级、聚合与前端数据发布可运行。当前暂停本地
 > Scheduled task，由 Owner 手动执行并验收完整流程；恢复自动化时使用
 > `prompts/daily-production.md`、`gpt-5.6-sol` 和 `medium` 推理强度。
@@ -71,6 +75,7 @@ PowerShell 形式：
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate
 .\scripts\cid-insights.ps1 -Phase DatabaseSync
 .\scripts\cid-insights.ps1 -Phase DatabaseStatus
+.\scripts\cid-insights.ps1 -Phase PublishOnline
 .\scripts\cid-insights.ps1 -Phase Verify
 .\scripts\cid-insights.ps1 -Phase Preview
 ```
@@ -247,8 +252,8 @@ Analysis Artifact，并参与 Bundle SHA-256。方法页只公开尝试次数、
 review-required 任务时不会推进完整运行或来源基线，必须先解决或做出明确复核决定。
 
 Owner 控制面的 `Finalize` / `Compile` 生成并校验可上传资产，不要求本地 Agent 环境持有
-生产 RDS DSN。日常生产按依赖顺序通过认证 API 上传原始、规范、Project Insight、
-Publication 和 Macro Insight；上传失败保留本地不可变资产，修复后使用相同
+生产 RDS DSN。正式实现按依赖顺序通过认证 API 上传增量 Raw / Core / Project Insight、
+周期 Analytics / Report 和轻量 Web Release。上传失败保留本地不可变资产，修复后使用相同
 `Idempotency-Key` 幂等重试。`DatabaseSync` 只用于 ECS 或数据库维护主机上的恢复与对账，
 不是日常发布入口。Agent 从不持有数据库写权限。
 人工复核和历史回填运行处于 `partial`、不存在 review-required / rejected、同时已有

@@ -31,9 +31,9 @@ CID Insights 的工程框架、Prompt、分析流程和完整 Analysis Artifact 
 - Web 中实际发送给浏览器的内容视为公开内容；
 - 发布编译必须明确区分私有资产与公开 Web 投影；
 - CI 日志、构建 Artifact、Source Map 和错误信息不得泄露私有实现或未发布分析；
-- 生产持久化由 [ADR 0008](0008-rds-postgresql-production-persistence.md)确定为阿里云
-  RDS PostgreSQL；[ADR 0010](0010-separate-web-api-and-online-submission.md)进一步确定
-  独立 Web API 与受认证上传边界，仍不改变私有生产、公开呈现的资产边界。
+- 生产持久化由 [ADR 0011](0011-rds-mysql-incremental-storage-and-web-release.md)确定为
+  阿里云 RDS MySQL、增量数据资产与轻量 Web Release；[ADR 0010](0010-separate-web-api-and-online-submission.md)
+  确定独立 Web API 与受认证上传边界，仍不改变私有生产、公开呈现的资产边界。
 
 ## 后续实施
 

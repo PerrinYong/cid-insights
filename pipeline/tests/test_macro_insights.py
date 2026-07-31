@@ -9,6 +9,7 @@ import pytest
 from cid_insights.macro_insights import (
     prepare_macro_insight_job,
     promote_macro_insight_bundle,
+    record_macro_insight_review,
     validate_macro_insight_bundle,
 )
 
@@ -241,6 +242,30 @@ def test_macro_job_and_bundle_are_idempotent_and_reproducible(tmp_path: Path) ->
     assert bundle.report.business_findings
     assert bundle.report.technology_findings
     assert destination.joinpath("macro-insight.json").is_file()
+
+    review_path = record_macro_insight_review(
+        report_directory=destination,
+        decision="approved",
+        reviewer="owner",
+        note="Reviewed against the frozen metrics.",
+    )
+    repeated_review_path = record_macro_insight_review(
+        report_directory=destination,
+        decision="approved",
+        reviewer="owner",
+        note="Reviewed against the frozen metrics.",
+    )
+    review = json.loads(review_path.read_text(encoding="utf-8"))
+    assert repeated_review_path == review_path
+    assert review["decision"] == "approved"
+    assert review["report_bundle_sha256"]
+
+    with pytest.raises(ValueError, match="different Owner review"):
+        record_macro_insight_review(
+            report_directory=destination,
+            decision="rejected",
+            reviewer="owner",
+        )
 
 
 def test_macro_bundle_rejects_a_changed_statistic(tmp_path: Path) -> None:

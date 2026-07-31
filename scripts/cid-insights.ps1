@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseSync", "DatabaseStatus", "Verify", "Preview")]
+    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseSync", "DatabaseStatus", "PublishOnline", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$RunId,
@@ -13,14 +13,18 @@ param(
 
     [switch]$ExecuteAgent,
 
-    [ValidateSet("weekly", "monthly", "quarterly", "topic")]
+    [ValidateSet("weekly", "monthly", "trend", "quarterly", "topic")]
     [string]$ReportType,
 
     [string]$PeriodStart,
 
     [string]$PeriodEnd,
 
-    [string]$Topic
+    [string]$Topic,
+
+    [string]$Reviewer,
+
+    [string]$ReviewNote
 )
 
 $ErrorActionPreference = "Stop"
@@ -53,6 +57,12 @@ if ($PSBoundParameters.ContainsKey("PeriodEnd")) {
 }
 if ($PSBoundParameters.ContainsKey("Topic")) {
     $arguments += @("--topic", $Topic)
+}
+if ($PSBoundParameters.ContainsKey("Reviewer")) {
+    $arguments += @("--reviewer", $Reviewer)
+}
+if ($PSBoundParameters.ContainsKey("ReviewNote")) {
+    $arguments += @("--review-note", $ReviewNote)
 }
 
 Push-Location $repositoryRoot

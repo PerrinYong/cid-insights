@@ -1,6 +1,6 @@
 # 项目 Owner 日常维护与发布手册
 
-> 适用版本：V1.6
+> 适用版本：V1.7
 >
 > 适用环境：Windows、macOS、Linux，本地 ChatGPT / Codex、Python 3.12、Node.js 24
 >
@@ -22,6 +22,9 @@
   ↓
 受认证上传 API → RDS → Web 前端 + README 摘要
 ```
+
+RDS 使用 MySQL 8，并采用增量领域资产、周期 Analytics / Report 和轻量 Web Release。
+旧 `publication` / `macro-insight` 上传仅为兼容入口；Owner 使用本节的新资源命令。
 
 日常流程不是“每天重新分析全部项目”。增量是所有步骤的共同约束：
 
@@ -45,6 +48,18 @@
 这条边界可以概括为：
 
 > ChatGPT 负责理解，程序负责计算，Owner 负责例外与发布责任，产品负责呈现。
+
+### 稳定生产节奏
+
+| 频率 | 程序工作 | LLM 工作 | 持久化结果 |
+| --- | --- | --- | --- |
+| 每日检查 | revision、内容哈希、解析、身份和变化检测 | 只研究新增、实质变化或 Owner 指定项目 | 真实变化的 Raw / Core / Project Insight |
+| 每周 | 冻结当前总体、周度、趋势和图表数据 | 基于同一 Analytics Run 解释业务与技术信号 | Weekly Analytics + Weekly Report；必要时 Trend Report |
+| 每月 | 冻结月度、对照窗口、趋势和图表数据 | 基于冻结统计生成业务、社会与技术解释 | Monthly Analytics + Monthly Report；必要时 Trend Report |
+| 正式上线 | 校验依赖和公开字段 | 不在发布步骤运行 LLM | 轻量 Web Release；Serving Bundle 仅用于部署与短期回滚 |
+
+周报、月报和趋势报告都包含程序计算的指标与图表数据，以及保留 Agent / Model / Prompt /
+Evidence Map 的 LLM Narrative。LLM 不重算数字。
 
 ### 分析去重与审计不变量
 
@@ -320,8 +335,8 @@ LLM 执行方式：
 5. 构建 Canonical、Enriched、Metrics 和 Insight Candidate；
 6. 生成 DuckDB / Parquet 分析快照并执行 SQL 对账；
 7. 生成不可变 Serving 版本、浏览器最小数据和原子 current 指针；
-8. 配置 RDS 后，把原始、规范、LLM Insight 和编译结果作为同一生产版本事务式同步到
-   阿里云 RDS PostgreSQL。
+8. 把增量原始、规范、Project Insight、周期 Analytics、Report 和轻量 Web Release
+   事务式同步到阿里云 RDS MySQL。
 
 这里的“编译”是确定性数据编译，不调用 LLM 计算项目数、占比、排序或趋势。
 
@@ -452,8 +467,13 @@ Python 完成统计后，Macro Agent 只读取冻结的 `analytics.json`、`over
 .\scripts\cid-insights.ps1 -Phase MacroResearch `
   -RunId macro-job-<id> -ExecuteAgent
 
-# 3. 校验引用并固化可上传报告
+# 3. 校验引用并固化不可变报告（仍为 needs_review）
 .\scripts\cid-insights.ps1 -Phase MacroFinalize -RunId macro-job-<id>
+
+# 4. Owner 阅读报告与证据后，记录不可变批准决定
+.\scripts\cid-insights.ps1 -Phase MacroApprove `
+  -RunId macro-report-<id> -Reviewer "Perrin" `
+  -ReviewNote "已核对冻结指标、代表项目和限制。"
 ```
 
 `monthly`、`quarterly` 同理。专题报告使用 `-ReportType topic -Topic "<主题>"
@@ -463,13 +483,14 @@ Desktop 执行 `data/owner/macro-insight-request.md`。两种界面复用
 `agent-run.json`；当前标准是 `gpt-5.6-sol` / `medium`。
 
 输出先进入 `data/macro-runs/{macro_job_id}/output/`，程序校验后固化到
-`data/macro-insights/{report_id}/`。默认 `needs_review`；Web 发布只应消费 Owner 批准的
-报告。
+`data/macro-insights/{report_id}/`。Agent 原始报告始终保持 `needs_review`；`MacroApprove`
+另写不可变 `owner-review.json`，不覆盖 Agent 产物。Report 上传与 Web Release 都强制要求
+该文件与当前报告 Bundle 哈希一致且决定为 `approved`。
 
 ### Step 3.7：把本地结果提交到线上
 
-线上 API 不运行 LLM。Project Insight 与 Macro Insight 在本地完成并通过确定性校验后，
-再分别提交；编译后的 Serving Publication 最后提交并原子切换线上当前版本。
+线上 API 不运行 LLM。Project Insight 与 Macro Insight 在本地完成并通过确定性校验后
+分别提交。Analytics 必须先于引用它的 Report，Web Release 最后切换 current projection。
 
 ```powershell
 $env:CID_API_BASE_URL = "https://api.cid.example.com"
@@ -482,14 +503,35 @@ $env:CID_API_WRITE_TOKEN = "<secret>"
 .\scripts\cid-insights-upload.ps1 project-insight `
   data\analysis-artifacts\<project-id>\<analysis-id>
 
-# 编译后的 Web Publication
-.\scripts\cid-insights-upload.ps1 publication `
-  data\serving\<data-version>\manifest.json
+# 当前总体统计
+.\scripts\cid-insights-upload.ps1 analytics `
+  data\serving\<data-version>\manifest.json -RunType current
 
-# Owner 批准后的宏观 Insight
-.\scripts\cid-insights-upload.ps1 macro-insight `
-  data\macro-insights\<report-id>
+# 周期统计；日期必须与 Report Job 一致
+.\scripts\cid-insights-upload.ps1 analytics `
+  data\serving\<data-version>\manifest.json `
+  -RunType weekly -PeriodStart 2026-07-27 -PeriodEnd 2026-08-02
+
+# Owner 批准后的报告，绑定上述周期 Analytics Run
+.\scripts\cid-insights-upload.ps1 report `
+  data\macro-insights\<report-id> `
+  -AnalyticsRunId analytics-weekly-2026-07-27-2026-08-02-<data-version>
+
+# 最后切换 current Web Release
+.\scripts\cid-insights-upload.ps1 web-release `
+  data\serving\<data-version>\manifest.json `
+  -AnalyticsRunId analytics-<data-version> -ReportId <report-id>
 ```
+
+正常情况下，完整编译后使用一条控制面命令：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase PublishOnline
+```
+
+它只发现具有有效 Owner 批准记录的报告，按
+`current Analytics → 各周期 Analytics → approved Reports → Web Release` 排序提交；
+重复运行复用稳定资源 ID 和幂等键。
 
 默认以 Snapshot ID、Analysis ID、Data Version 或 Report ID 作为幂等键。重复提交相同内容
 不会产生重复数据；稳定 ID 或幂等键对应不同内容时必须失败。
@@ -500,7 +542,7 @@ $env:CID_API_WRITE_TOKEN = "<secret>"
 | --- | --- | --- |
 | 本地文件读取或校验失败 | Artifact 路径、manifest、字节数和 SHA-256 | `submission_artifacts.py` / `contracts.py` |
 | `401` | `CID_API_WRITE_TOKEN` 与服务端 Token 是否一致 | `dependencies.py` |
-| `409` | 幂等键是否被不同内容复用 | `store.py` / `cid_ops.api_submissions` |
+| `409` | 幂等键是否被不同内容复用 | `store.py` / `ops_api_submissions` |
 | `413` | API 与反向代理请求体上限 | `CID_API_MAX_UPLOAD_BYTES` / ECS 代理 |
 | `422` | Schema、模型来源或前置资源是否满足 | `contracts.py` / RDS 依赖顺序 |
 | `503` | API 配置、RDS 连接和 Migration 状态 | `dependencies.py` / `store.py` |
@@ -573,7 +615,7 @@ npm --prefix apps/web run capture:previews
 
 **网页**
 
-生产网页通过 FastAPI 读取 RDS 中的当前 Publication；本地未配置
+生产网页通过 FastAPI 读取 RDS 中的 current Web projection。本地未配置
 `VITE_CID_API_BASE_URL` 时，从 `apps/web/public/data/current.json` 读取回退快照。页面展示：
 
 - Overview：最近重点、基础盘点和已达门槛的观察；
@@ -589,7 +631,7 @@ Prompt、Schema、Taxonomy 和完成时间。用户不需要读取内部运行�
 **本地前后端预览**
 
 ```powershell
-$env:CID_RDS_DSN = "postgresql://..."
+$env:CID_RDS_DSN = "mysql://cid_writer:<secret>@<rds-private-host>:3306/cid_insights"
 $env:CID_API_WRITE_TOKEN = "<secret>"
 npm run dev:api
 
@@ -714,7 +756,7 @@ uv run python -m cid_insights inspect-runs --limit 20
 | 作废分析审计记录 | `data/quarantine/analysis-artifacts/{project_id}` | 是，仅私有仓库 |
 | 完整 Serving | `data/serving/{data_version}` | 否 |
 | DuckDB / Parquet | `data/analytical/{data_version}` | 否 |
-| 生产持久化数据 | 阿里云 RDS 的 `cid_raw` / `cid_core` / `cid_insight` / `cid_analytics` | 否，由程序同步 |
+| 生产持久化数据 | 阿里云 RDS MySQL 的 Raw / Core / Insight / Analytics / Report / Web Release | 否，由程序同步 |
 | 浏览器发布数据 | `apps/web/public/data/{data_version}` | 是，仅私有仓库；部署后公开 |
 | Web 构建 | `apps/web/dist` | 否 |
 | 稳定配置与 Prompt | `config`、`prompts` | 是 |
@@ -724,8 +766,8 @@ uv run python -m cid_insights inspect-runs --limit 20
 | 周期 | 自动 / 人工 | 结果 |
 | --- | --- | --- |
 | 每日（当前手动） | Owner 触发程序和本地 ChatGPT | 新增/变化项目 Insight、当前数据版本 |
-| 每周 | 程序冻结统计包；聚合级 Agent 解释；Owner 审阅 | 新增项目观察与弱信号 |
-| 每月 | 程序比较完整窗口；聚合级 Agent 解释；Owner 审阅 | 满足样本门槛的业务、社会与技术趋势报告 |
+| 每周 | 程序冻结总体、周度和趋势统计；聚合级 Agent 解释；Owner 审阅 | 周报、图表数据和必要趋势说明 |
+| 每月 | 程序冻结月度和对照统计；聚合级 Agent 解释；Owner 审阅 | 月报、业务/社会/技术趋势和必要独立趋势报告 |
 | 按需 | Owner | Taxonomy、身份冲突、Prompt、质量策略和部署变更 |
 | 有界回填（当前手动） | Owner 触发本地 ChatGPT | 使用本轮剩余研究额度提升历史覆盖，不挤占新增 |
 
@@ -755,7 +797,8 @@ uv run python -m cid_insights inspect-coverage
 - GPT-5.6 最低模型来源门槛和前端逐项目模型标识；
 - 任务分流、人工复核审计、幂等恢复与原子发布；
 - DuckDB / Parquet、确定性指标、报告、网页和版本历史；
-- 阿里云 RDS PostgreSQL 的分层 Schema、版本化 Migration、幂等事务同步和状态检查；
+- 阿里云 RDS MySQL Migration、增量 Store、周期资源接口和轻量 Web Release 已实现；
+  真实实例联调、备份与恢复演练待完成；
 - 受控 README 数据摘要生成、幂等更新和 CI 漂移检查；
 - 模型策略感知的覆盖巡检、日常与维护双队列选择、剩余额度自动回填；
 - 本地只读 Owner 复核工作台，集中展示真实 review / rejected 队列与恢复命令；
@@ -772,5 +815,5 @@ uv run python -m cid_insights inspect-coverage
 - 大规模历史项目覆盖；
 - 将本地 ChatGPT 研究替换为云端 API 或 GitHub Actions Agent。
 
-这些缺口不应通过文档措辞伪装成已经自动化。Macro Insight 已具备人工驱动的工程入口；
-定时节奏、报告审核与 Web 发布仍由后续迭代完善。
+这些缺口不应通过文档措辞伪装成已经自动化。Macro Insight 的人工执行、Owner 不可变批准
+和 Web 发布门槛已经可用；无人值守的周期调度仍留到流程手动跑通后启用。

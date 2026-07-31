@@ -30,7 +30,7 @@
 
 - [数据模型](data/data-model.md)：核心实体、字段组和版本原则。
 - [DuckDB / Parquet 分析快照](data/analytical-snapshot.md)：持久分析层、关系表、SQL 对账与查询方式。
-- [阿里云 RDS 数据存储](data/rds-storage.md)：生产持久化分层、迁移、同步、安全和操作入口。
+- [阿里云 RDS MySQL 数据存储](data/rds-storage.md)：增量数据资产、周期统计与报告、轻量 Web Release 和迁移边界。
 - [来源、推断与质量规范](data/provenance-and-quality.md)：证据类型、质量门槛和发布要求。
 - [标签治理](data/taxonomy-governance.md)：标签定义、版本和迁移流程。
 
@@ -61,7 +61,8 @@
 
 - [ADR 索引](adr/README.md)
 - [私有生产系统与公开成果分发](adr/0007-private-production-public-publication.md)
-- [RDS PostgreSQL 生产持久化](adr/0008-rds-postgresql-production-persistence.md)
+- [RDS MySQL、增量数据资产与轻量 Web Release](adr/0011-rds-mysql-incremental-storage-and-web-release.md)
+- [历史：RDS PostgreSQL 生产持久化](adr/0008-rds-postgresql-production-persistence.md)
 - [项目术语表](glossary.md)
 
 ## 文档维护规则

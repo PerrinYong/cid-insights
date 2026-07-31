@@ -49,6 +49,9 @@ Remove-Item Env:VITE_BASE_PATH
 RDS 开发与维护变量统一使用 `CID_RDS_*`。无 `CID_RDS_DSN` 时，本地测试、分析和编译
 不连接数据库。下列命令只在 ECS、隔离的数据库开发环境或维护主机执行：
 
+当前命令、PyMySQL 和 SQL Migration 面向 MySQL 8。首次连接真实 RDS 前应先验证私网、
+白名单、TLS CA、最低权限账号和备份策略。
+
 ```powershell
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate
 .\scripts\cid-insights.ps1 -Phase DatabaseSync
@@ -72,7 +75,7 @@ API 代码按职责定位：
 - HTTP 请求/响应契约和完整性校验：`contracts.py`；
 - 本地 Artifact 读取：`submission_artifacts.py`；
 - 上传 CLI 和 HTTP 传输：`client.py`；
-- PostgreSQL 查询、事务和回执：`store.py`。
+- 数据库查询、事务和回执：`store.py`；使用 MySQL 增量实体和 current Web projection。
 
 修改 API 时至少运行：
 
@@ -130,7 +133,7 @@ OpenAPI/兼容性回归测试，不能依靠人工判断“看起来等价”。
 - Python：Ruff lint、Ruff format、Pytest；
 - Web：Vue TypeScript 检查、Vitest、Vite 生产构建；
 - 契约：Pydantic JSON Schema 与生成的 TypeScript 类型；
-- 存储：Psycopg 3、版本化 SQL Migration 和 RDS 同步回归测试；
+- 存储：PyMySQL、版本化 Migration、增量同步和 Web Release 契约回归；
 - 根目录提供 `check`、`test`、`build` 等统一脚本；
 - CI 和本地使用相同命令；
 - Python 依赖由 `pyproject.toml` 声明、`uv.lock` 固定，CI 使用 `--locked`

@@ -6,6 +6,7 @@ import os
 import tempfile
 import urllib.error
 import urllib.request
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -21,11 +22,14 @@ from cid_insights_api.contracts import (
     NormalizedSnapshotSubmission,
 )
 from cid_insights_api.submission_artifacts import (
+    load_analytics_submission,
+    load_insight_report_submission,
     load_macro_insight_submission,
     load_normalized_snapshot_submission,
     load_project_insight_submission,
     load_publication_submission,
     load_raw_snapshot_submission,
+    load_web_release_submission,
 )
 
 # Compatibility aliases for callers that imported the original builder names.
@@ -34,6 +38,9 @@ normalized_snapshot_submission = load_normalized_snapshot_submission
 project_insight_submission = load_project_insight_submission
 publication_submission = load_publication_submission
 raw_snapshot_submission = load_raw_snapshot_submission
+analytics_submission = load_analytics_submission
+insight_report_submission = load_insight_report_submission
+web_release_submission = load_web_release_submission
 
 
 def submit(
@@ -89,10 +96,32 @@ def _submit_contract(
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Upload validated CID data to the online API")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    for name in ("raw", "normalized", "project-insight", "publication", "macro-insight"):
+    for name in (
+        "raw",
+        "normalized",
+        "project-insight",
+        "analytics",
+        "report",
+        "web-release",
+        "publication",
+        "macro-insight",
+    ):
         command = subparsers.add_parser(name)
         command.add_argument("path", type=Path)
         command.add_argument("--idempotency-key")
+        if name == "analytics":
+            command.add_argument(
+                "--run-type",
+                choices=("current", "weekly", "monthly", "trend", "quarterly", "topic"),
+                default="current",
+            )
+            command.add_argument("--period-start", type=date.fromisoformat)
+            command.add_argument("--period-end", type=date.fromisoformat)
+        if name == "web-release":
+            command.add_argument("--analytics-run-id")
+            command.add_argument("--report-id", action="append", default=[])
+        if name == "report":
+            command.add_argument("--analytics-run-id")
     for name in ("capture-raw", "capture-source"):
         capture = subparsers.add_parser(name)
         capture.add_argument(
@@ -183,6 +212,42 @@ def main() -> None:
             contract,
             route="/api/v1/submissions/publications",
             resource_id=contract.manifest.data_version,
+            idempotency_key=arguments.idempotency_key,
+        )
+    elif arguments.command == "analytics":
+        contract = load_analytics_submission(
+            arguments.path,
+            run_type=arguments.run_type,
+            period_start=arguments.period_start,
+            period_end=arguments.period_end,
+        )
+        submission_result = _submit_contract(
+            contract,
+            route="/api/v1/submissions/analytics",
+            resource_id=contract.analytics_run_id,
+            idempotency_key=arguments.idempotency_key,
+        )
+    elif arguments.command == "report":
+        contract = load_insight_report_submission(
+            arguments.path,
+            analytics_run_id=arguments.analytics_run_id,
+        )
+        submission_result = _submit_contract(
+            contract,
+            route="/api/v1/submissions/reports",
+            resource_id=contract.report.report_id,
+            idempotency_key=arguments.idempotency_key,
+        )
+    elif arguments.command == "web-release":
+        contract = load_web_release_submission(
+            arguments.path,
+            analytics_run_id=arguments.analytics_run_id,
+            report_ids=arguments.report_id,
+        )
+        submission_result = _submit_contract(
+            contract,
+            route="/api/v1/submissions/web-releases",
+            resource_id=contract.release_id,
             idempotency_key=arguments.idempotency_key,
         )
     else:

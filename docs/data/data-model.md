@@ -30,11 +30,13 @@ SourceSnapshot
 
 ProcessingBatch
     ├── ChangeSet
-├── MetricSnapshot
-├── MacroInsightJob
-├── MacroInsightReport
-├── InsightUnit
-    └── Publication
+    ├── AnalyticsRun
+    │   ├── MetricSnapshot
+    │   ├── TrendSnapshot
+    │   └── ChartDataset
+    ├── MacroInsightJob
+    ├── InsightReport
+    └── WebRelease
 ```
 
 ## 3. SourceSnapshot
@@ -346,7 +348,7 @@ Source Record 与正式 Analysis Artifact。
 | --- | --- | --- |
 | `macro_job_id` | string | 宏观分析任务标识 |
 | `data_version` | string | 冻结的数据版本 |
-| `report_type` | enum | `weekly` / `monthly` / `quarterly` / `topic` |
+| `report_type` | enum | `weekly` / `monthly` / `trend` / `quarterly` / `topic` |
 | `period_start` / `period_end` | date | 观察窗口 |
 | `input_documents` | array | 冻结输入的路径、SHA-256 与字节数 |
 | `allowed_metric_ids` | array | 允许引用的指标 |
@@ -370,17 +372,22 @@ Source Record 与正式 Analysis Artifact。
 | `review_status` | enum | Agent 输出固定从 `needs_review` 开始 |
 
 程序必须验证报告中的数值、时间窗口和引用均存在于 MacroInsightJob；Agent 不得重算或
-修改 Metric Snapshot。该实体已实现并归入 `cid_analytics`，与 `cid_insight` 中的
-单项目分析分开。
+修改 Metric Snapshot。每周报告、每月报告和趋势报告都由“程序统计部分 + LLM 解释部分”
+组成，保存 Agent、精确 Model、Reasoning、Prompt、Evidence Map 和审核状态。
 
-## 18. InsightUnit 与 Publication
+Owner 决定由独立 `MacroInsightReview` / `owner-review.json` 保存：`report_id`、
+`decision`、`reviewer`、`decided_at`、`report_bundle_sha256` 和可选说明。它不修改 Agent
+报告；只有哈希匹配的 `approved` 决定可以进入 MySQL Report 和 Web Release。周/月/趋势
+周期化存储、上传和读取接口已经实现，真实 RDS 环境仍需部署验收。
 
-周报、月报、专题或编辑洞察。
+## 18. InsightReport 与 WebRelease
+
+`InsightReport` 是周报、月报、趋势报告、专题或编辑洞察：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | `content_id` | string | 内容标识 |
-| `content_type` | enum | `weekly` / `monthly` / `topic` / `case_study` |
+| `content_type` | enum | `weekly` / `monthly` / `trend` / `topic` / `case_study` |
 | `title` | string | 标题 |
 | `summary` | string | 摘要 |
 | `period_start` | date | 观察开始 |
@@ -390,9 +397,28 @@ Source Record 与正式 Analysis Artifact。
 | `project_ids` | array | 代表项目 |
 | `status` | enum | `draft` / `review` / `published` / `archived` |
 
+每份 Report 必须引用一个冻结的 `analytics_run_id`。Metric、Matrix、Trend 和 Chart Dataset
+由程序计算，Narrative 由 LLM 基于这些冻结输入生成。统计事实和自然语言解释在协议中分开，
+但作为同一报告供前端呈现。
+
+`WebRelease` 不是全部 Web JSON 的永久副本，只是当前上线引用：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `release_id` | string | 发布标识 |
+| `released_at` | datetime | 上线时间 |
+| `source_revision` | string | 来源版本 |
+| `project_dataset_fingerprint` | string | 当前项目集合指纹 |
+| `current_analytics_run_id` | string | 当前总体统计 |
+| `latest_weekly_report_id` | string/null | 最新周报 |
+| `latest_monthly_report_id` | string/null | 最新月报 |
+| `active_trend_report_ids` | array | 当前趋势报告 |
+| `schema_version` | string | Web 读取契约版本 |
+| `status` | enum | `candidate` / `current` / `superseded` |
+
 ## 19. 发布数据契约
 
-前端不应直接依赖内部处理目录或中文 CSV 文件名。目标发布层至少提供：
+前端不应直接依赖内部处理目录或中文 CSV 文件名。目标读取层至少提供：
 
 ```text
 manifest
@@ -407,24 +433,31 @@ updates
 methodology
 ```
 
-每次发布必须先写完整版本，再原子切换“当前版本”，避免前端读取到一半新、一半旧的数据。
+FastAPI 根据当前 `WebRelease` 引用读取领域实体和预计算结果，并在单一事务内切换 current
+Release，避免前端读取到一半新、一半旧的数据。Serving Bundle 仍可用于本地预览、静态部署
+和短期回滚，但不按每个版本永久复制到 RDS。
 
 ## 20. RDS 生产映射
 
-领域契约仍由 Pydantic、JSON Schema 和版本化文件定义；RDS 是这些已校验资产的生产
-持久化投影，不反向成为 Agent 输出协议。
+领域契约仍由 Pydantic、JSON Schema 和版本化文件定义；RDS MySQL 是这些已校验资产的
+生产持久化投影，不反向成为 Agent 输出协议。
 
-| 数据层 | PostgreSQL Schema | 主要内容 |
+| 数据层 | MySQL 逻辑前缀 | 主要内容 |
 | --- | --- | --- |
-| 原始 | `cid_raw` | Source Snapshot、原始文件、内容哈希 |
-| 规范 | `cid_core` | Developer、Project、Source Record、Parse Issue |
-| Insight | `cid_insight` | Analysis Artifact、Agent / Model、Evidence、来源快照 |
-| 编译 | `cid_analytics` | Publication、Serving 文档、Metric Snapshot、Insight Candidate、Macro Insight Job / Report |
-| 运维 | `cid_ops` | Schema Migration、同步运行和 API Submission 回执 |
+| 原始 | `raw_*` | Source Revision、原始文件、内容寻址 Blob |
+| 规范 | `core_*` | Developer、Project、Source Record、Parse Issue |
+| Insight | `insight_*` | Analysis Artifact、Agent / Model、Evidence、来源快照 |
+| 分析 | `analytics_*` | Analytics Run、Metric、Matrix、Trend、Chart Dataset |
+| 报告 | `report_*` | Weekly / Monthly / Trend / Topic Report 与 LLM 运行证明 |
+| 发布 | `web_*` | 轻量 Web Release 和 current 指针 |
+| 运维 | `ops_*` | Migration、同步运行和 API Submission 回执 |
 
-同一 `project_id`、`analysis_id` 和 `data_version` 在文件、DuckDB / Parquet、RDS 和
-Serving 层保持一致。数据库表只接受程序校验后的结果；Agent 不直接写表。详细结构和运行
-方法见 [RDS 数据存储](rds-storage.md)。
+同一 `project_id`、`analysis_id`、`analytics_run_id` 和 `report_id` 在文件、DuckDB /
+Parquet、RDS 和 Web 层保持一致。数据库表只接受程序校验后的结果；Agent 不直接写表。
+详细结构和迁移状态见 [RDS 数据存储](rds-storage.md)。
+
+当前代码已经采用上述 MySQL 映射。真实 RDS 的网络、TLS、备份、恢复和首批装载仍需生产
+环境验证，不能因本地实现通过测试就标记为生产上线。
 
 `ApiSubmission` 记录 `submission_id`、`submission_kind`、`idempotency_key`、
 `payload_sha256`、`resource_id` 和提交时间。它只负责传输与幂等审计，不替代对应领域实体。

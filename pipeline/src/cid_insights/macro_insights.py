@@ -15,6 +15,7 @@ from cid_insights.contracts.macro import (
     MacroInsightBundle,
     MacroInsightJob,
     MacroInsightReport,
+    MacroInsightReview,
     MacroReportType,
     MacroStatisticReference,
 )
@@ -27,6 +28,7 @@ MACRO_OUTPUT_FILENAMES = (
     "agent-run.json",
 )
 MACRO_JOB_FILENAME = "macro-insight-job.json"
+MACRO_REVIEW_FILENAME = "owner-review.json"
 MACRO_PROMPT_VERSION = "macro-insight-1.0"
 MACRO_REPORT_SCHEMA_VERSION = "1.0"
 
@@ -439,3 +441,44 @@ def promote_macro_insight_bundle(
     for filename, source_path in source_paths.items():
         shutil.copy2(source_path, destination / filename)
     return destination
+
+
+def record_macro_insight_review(
+    *,
+    report_directory: Path,
+    decision: str,
+    reviewer: str,
+    note: str | None = None,
+) -> Path:
+    """Record an immutable Owner decision without rewriting Agent-owned files."""
+
+    report = MacroInsightReport.model_validate_json(
+        report_directory.joinpath("macro-insight.json").read_text(encoding="utf-8")
+    )
+    if report.review_status != "needs_review":
+        raise ValueError("only needs_review macro reports can receive an Owner decision")
+    review = MacroInsightReview(
+        report_id=report.report_id,
+        decision=decision,
+        reviewer=reviewer,
+        decided_at=datetime.now(timezone.utc),
+        report_bundle_sha256=macro_bundle_sha256(report_directory),
+        note=note,
+    )
+    review_path = report_directory / MACRO_REVIEW_FILENAME
+    if review_path.exists():
+        existing = MacroInsightReview.model_validate_json(review_path.read_text(encoding="utf-8"))
+        if (
+            existing.report_id != review.report_id
+            or existing.decision != review.decision
+            or existing.reviewer != review.reviewer
+            or existing.report_bundle_sha256 != review.report_bundle_sha256
+            or existing.note != review.note
+        ):
+            raise ValueError("macro report already has a different Owner review decision")
+        return review_path
+    review_path.write_text(
+        review.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return review_path
