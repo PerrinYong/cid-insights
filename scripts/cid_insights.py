@@ -807,6 +807,8 @@ def phase_verify() -> None:
         "check",
         "pipeline/src",
         "pipeline/tests",
+        "apps/api/src",
+        "apps/api/tests",
         "scripts/cid_insights.py",
     )
     run_command(
@@ -817,6 +819,8 @@ def phase_verify() -> None:
         "--check",
         "pipeline/src",
         "pipeline/tests",
+        "apps/api/src",
+        "apps/api/tests",
         "scripts/cid_insights.py",
     )
     run_command("uv", "run", "pytest", "-q")

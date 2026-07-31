@@ -13,8 +13,10 @@
 uv sync --extra dev --locked
 uv run python -m cid_insights export-schemas
 uv run python -m cid_insights validate-bundle --directory tests/fixtures/analysis-bundle
-uv run ruff check pipeline/src pipeline/tests
+uv run ruff check pipeline/src pipeline/tests apps/api/src apps/api/tests
 uv run pytest
+
+uv run uvicorn cid_insights_api.app:app --host 127.0.0.1 --port 8080
 
 cd apps/web
 npm ci
@@ -54,6 +56,10 @@ RDS 开发变量统一使用 `CID_RDS_*`。无 `CID_RDS_DSN` 时，本地测试�
 ```
 
 数据库结构和安全配置见 [RDS 数据存储](../data/rds-storage.md)。
+
+API 本地开发需要额外配置 `CID_API_WRITE_TOKEN` 和 `CID_API_CORS_ORIGINS`。Web 设置
+`VITE_CID_API_BASE_URL=http://127.0.0.1:8080` 后读取 API；不设置时使用本地 Serving
+回退数据。任何 `VITE_*` 变量都会进入浏览器构建，禁止把写 Token 或 RDS DSN 放入其中。
 
 ## 3. 功能变更流程
 

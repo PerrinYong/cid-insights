@@ -7,7 +7,8 @@
 ```text
 .
 ├── apps/
-│   └── web/                         # 面向用户的 Vue 数据产品
+│   ├── api/                         # FastAPI 读 API 与受认证上传边界
+│   └── web/                         # 面向用户的独立 Vue 前端
 ├── pipeline/
 │   ├── src/cid_insights/            # Python 数据生产与编译实现
 │   │   ├── contracts/               # 数据契约与跨文件一致性
@@ -18,6 +19,8 @@
 │   ├── cid-insights.ps1             # Windows PowerShell 入口
 │   ├── cid-insights.bat             # Windows CMD 入口
 │   ├── cid-insights.sh              # macOS / Linux POSIX Shell 入口
+│   ├── cid-insights-upload.*         # 跨平台线上数据提交入口
+│   ├── cid-insights-sync-upstream.sh # ECS cron 上游同步入口
 │   └── cid_insights.py              # 三种入口共享的控制面编排
 ├── prompts/                         # Agent 可执行的版本化指令
 ├── config/                          # 版本化规则和运行配置
@@ -28,7 +31,7 @@
 ├── public/
 │   └── chinese-independent-developer-insights/
 │                                      # 独立公开成果仓库的 Git submodule
-└── .github/workflows/               # CI 与部署工作流
+└── .github/workflows/               # 代码质量与可选部署工作流
 ```
 
 目录名称按“它本质上是什么”划分，而不是按使用者或开发阶段划分。Prompt 会影响系统行为，
@@ -121,19 +124,26 @@ Agent 负责语义研究，Python 负责确定性解析、校验、统计、编�
 生产数据同时按层同步到阿里云 RDS；本地文件仍是 Agent、审核、分析构建和灾难恢复边界，
 不因引入数据库而被省略。
 
+### `apps/api/`：线上数据与查询边界
+
+FastAPI 后端只承担真实在线职责：
+
+- 公开读取当前 Publication 文档；
+- 接收原始、规范、Project Insight、Publication 和 Macro Insight 数据包；
+- 校验 Bearer Token、Pydantic 契约、模型来源、校验和、依赖顺序和幂等键；
+- 以事务写入 RDS，并记录 `cid_ops.api_submissions` 回执；
+- 不运行 LLM，不重新计算统计，不读取浏览器状态。
+
 ### `apps/web/`：面向用户的产品应用
 
-当前 Web 是 Vue 3 + TypeScript + Vite + ECharts 的静态优先前端：
+当前 Web 是 Vue 3 + TypeScript + Vite + ECharts 的独立前端：
 
 - `src/data` 只读取版本化 Web JSON，并处理加载、缓存与展示适配；
 - `src/components` 保存可复用的产品和可视化组件；
 - `src/views` 按用户任务组织页面；
 - `src/charts` 只负责图表库装配；
-- `public/data` 是编译后的只读发布数据。
-
-当前没有在线写入需求，因此不创建空后端。未来出现账户、订阅、在线复核、服务端搜索或
-数据库查询等真实职责时，新建独立 `apps/api`，让它消费相同的 Canonical 与公开契约；
-前端不得直接依赖数据库表结构。
+- 生产环境通过公开 API 读取当前发布投影；
+- `public/data` 只作为无 RDS 的本地预览、CI 和灾难降级数据。
 
 ### `public/chinese-independent-developer-insights/`：公开成果子模块
 
@@ -154,9 +164,11 @@ scripts ───────→ pipeline CLI ───────→ workflows
 
 pipeline ──────→ packages/contracts/schema
 pipeline ──────→ serving / analytical / web data
-pipeline storage ──────→ Alibaba Cloud RDS PostgreSQL
+local pipeline ──────→ authenticated API ──────→ Alibaba Cloud RDS PostgreSQL
+ECS cron ─────────────→ upstream sync script ──────→ raw + normalized upload API
+apps/web ─────────────→ public read API
 pipeline ──────→ README / Owner-facing status summaries
-apps/web ──────→ versioned web data
+apps/web ──────→ public read API / local serving fallback
 publication review ──────→ public showcase submodule
 docs ──────────→ describes every boundary; never serves as runtime input
 ```
@@ -170,7 +182,7 @@ docs ──────────→ describes every boundary; never serves as
 5. Web 不读取运行目录、内部 CSV 或 Python 对象；
 6. 公共协议由 `packages/contracts/schema` 表达；
 7. 公开成果子模块不读取 `data`、`pipeline`、`prompts` 或 `apps/web` 源码；
-8. Agent 和 Web 前端不直连 RDS，只有 `pipeline.storage` 负责迁移与写入；
+8. Agent 和 Web 前端不直连 RDS；只有后端 API 和确定性数据库维护程序持有数据库权限；
 9. 没有第二个真实实现前，不引入仓储接口、插件层或通用 `service` 层。
 
 ## 4. 数据目标结构

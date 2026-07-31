@@ -1,7 +1,7 @@
 # 当前状态
 
-> 更新时间：2026-07-30
-> 实施基线：V1.5
+> 更新时间：2026-07-31
+> 实施基线：V1.6
 
 ## 1. 当前结论
 
@@ -14,8 +14,8 @@
   → 本地 ChatGPT / Codex 项目研究
   → Schema、证据、模型、Taxonomy 与质量门槛
   → Canonical / Analytical / Serving
-  → 阿里云 RDS PostgreSQL 生产持久化
-  → README 摘要与产品网页
+  → 受认证上传 API → 阿里云 RDS PostgreSQL
+  → 公开读 API → README 摘要与 Vue 产品网页
 ```
 
 **当前系统框架已经达到第一阶段可交付状态。** 本阶段完成标准是上述流程可由 Owner
@@ -33,7 +33,7 @@ Agent Run、指标复算校验、控制面入口和 RDS Migration 已实现；�
 1. 由 Owner 按需驱动新增、变化或指定历史项目的 GPT-5.6+ 证据化 Insight；
 2. 使用 `Status` 明确已分析与未分析项目，覆盖积压不阻塞系统交付；
 3. 使用 `Finalize` 或 `Compile` 生成确定性分析、DuckDB / Parquet 和 Web JSON；
-4. 将原始、规范、LLM Insight 和编译结果同步到阿里云 RDS；
+4. 将原始、规范、LLM Insight 和编译结果通过后端 API 提交到阿里云 RDS；
 5. 在私有生产边界内完善数据和工程，在个人博客子域名发布公开 Web 产品。
 
 ## 2. 已确定的资产与发布策略
@@ -44,6 +44,7 @@ Agent Run、指标复算校验、控制面入口和 RDS Migration 已实现；�
   产品截图和网站引流说明；
 - Web 产品发布到 Project Owner 个人博客子域名；
 - 生产数据持久化采用阿里云 RDS for PostgreSQL 17；
+- Web 采用 Vue 前端与 FastAPI 后端分离，线上数据由 RDS 提供；
 - 周报、公众号和其他自媒体作为内容传播与业务化渠道；
 - 完整生产实现、后端代码和分析数据不进入公开仓库。
 
@@ -171,6 +172,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 ### 产品网页
 
 - Vue 3、TypeScript、Vite、Apache ECharts；
+- 生产数据经 FastAPI 公开读接口加载，本地测试可回退到 Serving 快照；
 - Overview、Discover、Projects、Project、Trends、Landscape、Reports、Methodology；
 - 项目搜索、筛选、排序、分页、可复制 URL 和 CSV；
 - 事实 / 推断 / 编辑判断的非纯颜色区分；
@@ -314,14 +316,26 @@ Owner 分析接下来 N 个未覆盖项目：
 - 本地复核工作台目前是只读索引；任务内容修订与 `resume-review` 留痕仍通过文件和 CLI，
   不提供绕过质量门禁的页面内批准。
 
-### 尚未实现
+### 前后端分离与线上提交
+
+- `apps/api` 已提供当前 Publication 的公开读取接口；
+- 已提供 Raw、Normalized、Project Insight、Publication 和 Macro Insight 五类上传入口；
+- 写接口具有 Bearer Token、Pydantic、SHA-256、稳定 ID 和 `Idempotency-Key` 边界；
+- `cid_ops.api_submissions` 保存每次上传的资源和幂等回执；
+- 已提供 ECS cron 上游同步脚本；脚本带运行锁，通过 API 上传 Raw 与 Normalized 数据，
+  不向仓库提交每日原始 Markdown；
+- GitHub Actions 不承担生产数据同步，避免额外账单消耗；
+- Owner 已将后端部署到 ECS；本次本地工程迭代没有生产凭据，因此未对该实例执行联调验收。
+
+### 尚未完成或尚未验证
 
 - 个人博客子域名部署脚本、域名、缓存和访问日志；
-- RDS 生产实例、VPC / 白名单 / TLS / 密钥配置和首次真实同步验收；
+- ECS 与 RDS 的 VPC / 白名单 / TLS / 密钥配置、首次真实上传和公开只读 API 验收；
+- ECS 服务账号、权限受限的同步环境文件、crontab、日志轮转和失败告警的生产验收；
 - 公开成果摘要的自动筛选与更新流程；
 - 周报、月报和专题的稳定生产节奏；
 - Taxonomy 图形化治理；
-- 订阅、收藏、个性化和公开访问 API；
+- 订阅、收藏、个性化；
 - 大规模实时知识图谱。
 
 ## 9. 下一阶段优先级

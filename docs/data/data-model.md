@@ -420,11 +420,14 @@ methodology
 | 规范 | `cid_core` | Developer、Project、Source Record、Parse Issue |
 | Insight | `cid_insight` | Analysis Artifact、Agent / Model、Evidence、来源快照 |
 | 编译 | `cid_analytics` | Publication、Serving 文档、Metric Snapshot、Insight Candidate、Macro Insight Job / Report |
-| 运维 | `cid_ops` | Schema Migration 和同步运行 |
+| 运维 | `cid_ops` | Schema Migration、同步运行和 API Submission 回执 |
 
 同一 `project_id`、`analysis_id` 和 `data_version` 在文件、DuckDB / Parquet、RDS 和
 Serving 层保持一致。数据库表只接受程序校验后的结果；Agent 不直接写表。详细结构和运行
 方法见 [RDS 数据存储](rds-storage.md)。
+
+`ApiSubmission` 记录 `submission_id`、`submission_kind`、`idempotency_key`、
+`payload_sha256`、`resource_id` 和提交时间。它只负责传输与幂等审计，不替代对应领域实体。
 
 ## 21. 版本与兼容
 

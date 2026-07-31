@@ -20,7 +20,7 @@
   ↓ 程序
 校验、复核分流、聚合、统计、报告与版本化数据
   ↓
-README 摘要 + 本地网页预览 + 个人博客子域名
+受认证上传 API → RDS → Web 前端 + README 摘要
 ```
 
 日常流程不是“每天重新分析全部项目”。增量是所有步骤的共同约束：
@@ -456,6 +456,69 @@ Desktop 执行 `data/owner/macro-insight-request.md`。两种界面复用
 `data/macro-insights/{report_id}/`。默认 `needs_review`；Web 发布只应消费 Owner 批准的
 报告。
 
+### Step 3.7：把本地结果提交到线上
+
+线上 API 不运行 LLM。Project Insight 与 Macro Insight 在本地完成并通过确定性校验后，
+再分别提交；编译后的 Serving Publication 最后提交并原子切换线上当前版本。
+
+```powershell
+$env:CID_API_BASE_URL = "https://api.cid.example.com"
+$env:CID_API_WRITE_TOKEN = "<secret>"
+
+# 上游原始数据与规范化结果
+.\scripts\cid-insights-upload.ps1 capture-source
+
+# 单项目 Insight
+.\scripts\cid-insights-upload.ps1 project-insight `
+  data\analysis-artifacts\<project-id>\<analysis-id>
+
+# 编译后的 Web Publication
+.\scripts\cid-insights-upload.ps1 publication `
+  data\serving\<data-version>\manifest.json
+
+# Owner 批准后的宏观 Insight
+.\scripts\cid-insights-upload.ps1 macro-insight `
+  data\macro-insights\<report-id>
+```
+
+默认以 Snapshot ID、Analysis ID、Data Version 或 Report ID 作为幂等键。重复提交相同内容
+不会产生重复数据；稳定 ID 或幂等键对应不同内容时必须失败。
+
+生产上游同步由 ECS cron 调用同一确定性入口，不使用 GitHub Actions。即使 API 和同步脚本
+运行在同一台 ECS，也继续通过 API 提交，保证认证、Schema、幂等回执和审计只有一个写入
+边界。
+
+首次部署：
+
+```sh
+# 由 cid-insights 服务账号读取；不要写入仓库
+sudo install -d -m 750 -o cid-insights -g cid-insights /etc/cid-insights
+sudo install -m 600 -o cid-insights -g cid-insights \
+  /dev/null /etc/cid-insights/sync-upstream.env
+
+# 编辑为实际值；同机 API 优先使用 loopback，避免绕行公网
+sudoedit /etc/cid-insights/sync-upstream.env
+# CID_API_BASE_URL=http://127.0.0.1:8080
+# CID_API_WRITE_TOKEN=<至少 32 字符的独立同步令牌>
+
+# 安装定时任务前，先以生产服务账号手动验收
+sudo -u cid-insights \
+  /opt/cid-insights/scripts/cid-insights-sync-upstream.sh
+```
+
+验收后将以下内容安装到 `cid-insights` 服务账号的 crontab；示例每天北京时间 02:15
+执行一次：
+
+```cron
+CRON_TZ=Asia/Shanghai
+PATH=/usr/local/bin:/usr/bin:/bin
+15 2 * * * /opt/cid-insights/scripts/cid-insights-sync-upstream.sh >> /var/log/cid-insights/upstream-sync.log 2>&1
+```
+
+部署时应预先创建日志目录并配置 `logrotate`。脚本默认使用
+`.cid-runs/upstream-sync.lock` 非阻塞加锁；上一次仍在运行时，本次任务安全跳过。cron
+只负责原始和规范化数据同步，不执行本地 ChatGPT Project / Macro Insight。
+
 ### Step 4：README 与网页呈现
 
 **README**
@@ -486,7 +549,8 @@ npm --prefix apps/web run capture:previews
 
 **网页**
 
-网页从 `apps/web/public/data/current.json` 读取当前不可变版本，展示：
+生产网页通过 FastAPI 读取 RDS 中的当前 Publication；本地未配置
+`VITE_CID_API_BASE_URL` 时，从 `apps/web/public/data/current.json` 读取回退快照。页面展示：
 
 - Overview：最近重点、基础盘点和已达门槛的观察；
 - Discover / Projects / Project：新增项目、搜索筛选、项目级 Insight 和证据；
@@ -498,29 +562,34 @@ npm --prefix apps/web run capture:previews
 Prompt、Schema、Taxonomy 和完成时间。用户不需要读取内部运行目录就能判断结论由哪个
 模型版本生成。
 
-**本地预览**
+**本地前后端预览**
 
 ```powershell
+$env:CID_RDS_DSN = "postgresql://..."
+$env:CID_API_WRITE_TOKEN = "<secret>"
+npm run dev:api
+
+# 另一个终端
+$env:VITE_CID_API_BASE_URL = "http://127.0.0.1:8080"
 .\scripts\cid-insights.ps1 -Phase Preview
 ```
 
-这会启动 Vite 开发服务器。发布后如果只查看生产构建，可执行 `npm --prefix apps/web run
-build` 后再使用 `npm --prefix apps/web run preview`。
+仅检查前端和本地 Serving 快照时，可以省略 API 环境变量并直接启动 `Preview`。
 
 **发布选择**
 
 | 方式 | 当前用途 | 启动方式 |
 | --- | --- | --- |
 | 本地 Vite | 开发、Owner 验收 | `-Phase Preview` |
-| 个人博客子域名 | 正式公开 Web 产品 | 只部署 `apps/web/dist` 和公开 Web 数据投影；托管实现待完成 |
-| GitHub Pages | 子域名的候选静态托管 | 私有仓库构建并发布 Artifact，不公开源码仓库 |
-| ECS | 需要在线 API、服务端搜索或账户能力时使用 | 部署脚本尚未实现；数据库已独立采用 RDS |
+| 个人博客子域名 | 正式公开 Web 产品 | 部署独立 `apps/web/dist`，通过 API 读取数据 |
+| 静态主机 / CDN | Vue 前端承载 | 不保存生产数据库凭据 |
+| ECS | FastAPI 后端 | HTTPS 接口，通过 VPC 私网访问 RDS |
 
 私有仓库保存完整代码、Prompt 和分析数据。公开成果仓库位于
 `public/chinese-independent-developer-insights` submodule，只发布成果摘要、产品截图和
 网站入口，不能作为生产数据库或构建源。公开内容在子模块中独立提交和推送后，再由私有
-仓库记录新的 submodule commit pointer。GitHub Actions 当前负责代码质量和可选静态部署，
-不负责本地 ChatGPT 研究。
+仓库记录新的 submodule commit pointer。GitHub Actions 只负责代码质量和可选静态部署；
+ECS cron 负责上游原始与规范化数据同步；二者都不负责本地 ChatGPT 研究。
 
 ### Step 5：Owner 复核、验证、提交与回滚
 

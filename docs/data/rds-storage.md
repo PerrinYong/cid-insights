@@ -15,8 +15,8 @@ RDS 保存四类长期数据：
 
 `cid_ops` 记录数据库迁移和每次同步的状态、版本、计数与失败原因。
 
-本地 `data/` 不会被删除。它继续承担 Agent 文件交接、不可变审计、DuckDB / Parquet 计算、
-前端构建和故障恢复；生产查询和长期持久化以 RDS 为准。
+本地 `data/` 不会被删除。它继续承担 Agent 文件交接、不可变审计、DuckDB / Parquet 计算
+和故障恢复；生产查询和长期持久化以 RDS 为准。线上 Web 只通过后端 API 查询 RDS。
 
 ## 2. 为什么选择 PostgreSQL
 
@@ -102,7 +102,55 @@ scripts\cid-insights.bat databasestatus
 设置 `CID_RDS_REQUIRED=true`；此时缺少 DSN 或同步失败会使控制流程失败并要求幂等重试。
 Required 模式还会在编译或晋级写入前先执行 Migration 与连接检查，尽早发现网络和配置故障。
 
-## 6. 同步语义
+## 6. 线上上传接口
+
+本地 LLM 与 Python 流水线不直接持有生产 Writer 数据库账户。完成校验后，使用 HTTPS
+上传接口：
+
+| 接口 | 写入层 | 前置依赖 |
+| --- | --- | --- |
+| `POST /api/v1/submissions/raw-snapshots` | `cid_raw` | 无 |
+| `POST /api/v1/submissions/normalized-snapshots` | `cid_core` | 对应 Raw Snapshot |
+| `POST /api/v1/submissions/project-insights` | `cid_insight` | 对应 Canonical Project |
+| `POST /api/v1/submissions/publications` | `cid_analytics` | 本地编译和质量门槛通过 |
+| `POST /api/v1/submissions/macro-insights` | `cid_analytics` | 对应 Publication |
+
+每次写入必须提供 Bearer Token、稳定 `Idempotency-Key`、Pydantic 契约和内容 SHA-256。
+Project / Macro Insight 还必须记录 Agent、精确模型、Prompt 和数据版本。回执写入
+`cid_ops.api_submissions`；同一幂等键不能用于不同内容。
+
+当前 Publication 整包约 22 MiB，API 默认上限为 64 MiB。ECS 反向代理必须配置相同或更小
+且明确的请求体上限；数据包接近上限时再升级为分片协议。
+
+```powershell
+$env:CID_API_BASE_URL = "https://api.cid.example.com"
+$env:CID_API_WRITE_TOKEN = "<secret>"
+
+.\scripts\cid-insights-upload.ps1 capture-source
+.\scripts\cid-insights-upload.ps1 project-insight <analysis-directory>
+.\scripts\cid-insights-upload.ps1 publication <serving-manifest>
+.\scripts\cid-insights-upload.ps1 macro-insight <macro-report-directory>
+```
+
+## 7. 上游原始数据策略
+
+不把上游完整 Markdown 按日提交回本仓库。采用：
+
+```text
+ECS cron / Owner 手动命令
+  → 浅克隆上游指定分支
+  → 固定 revision，生成 Raw Snapshot
+  → 确定性解析与身份规则，生成 Normalized Snapshot
+  → 先上传 cid_raw，再上传 cid_core
+```
+
+RDS 保存原始文件内容、revision、文件路径、字节数和 SHA-256。仓库只保存来源清单、解析器、
+身份规则、Schema、ECS 同步脚本和测试，避免 Git 体积增长与自动提交噪声。
+
+生产调度由 ECS cron 调用 `scripts/cid-insights-sync-upstream.sh`。安装 crontab 前先用同一
+脚本人工验收；同步任务与本地 LLM 自动化是否启用相互独立。
+
+## 8. 同步语义
 
 - 每次同步先执行版本化 Migration；
 - 原始快照、Project Analysis、Macro Insight 和发布版本使用稳定 ID 与 SHA-256 去重；
@@ -115,13 +163,13 @@ Required 模式还会在编译或晋级写入前先执行 Migration 与连接检
 - LLM 不能绕过程序直接写表；
 - 浏览器不能直接连接 RDS。
 
-## 7. 当前未验证项
+## 9. 当前未验证项
 
 代码和迁移已通过本地单元、格式和完整工程回归，但当前工作区没有 RDS 凭据，也没有运行中
 的本地 PostgreSQL / Docker，因此尚未执行真实 RDS Migration 和全量数据同步。实例就绪后
 必须依次运行 `DatabaseMigrate → DatabaseSync → DatabaseStatus`，并对行数、版本和备份
 进行首次验收。
 
-Migration `0002_macro_insights.sql` 已加入 `macro_insight_jobs` 与
-`macro_insight_reports`。当前未验证项仅是实际阿里云实例上的 Migration、全量同步、
+Migration `0002_macro_insights.sql` 已加入 Macro Insight 表，`0003_api_submissions.sql`
+已加入上传幂等回执。当前未验证项包括实际阿里云实例上的 Migration、全量上传、ECS API、
 只读查询账户和备份恢复演练。

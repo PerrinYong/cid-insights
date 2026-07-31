@@ -356,7 +356,7 @@ def _developer_payloads(snapshot: ParsedSourceSnapshot) -> dict[str, dict[str, A
     return developers
 
 
-def _upsert_core_snapshot(
+def upsert_core_snapshot(
     connection: Connection[Any],
     snapshot: ParsedSourceSnapshot,
 ) -> tuple[int, int, int, int]:
@@ -705,7 +705,7 @@ def _document_identity(path: str) -> tuple[str, str]:
     return document_path.stem.replace("-", "_"), "root"
 
 
-def _extract_metrics(
+def upsert_metrics_from_document(
     connection: Connection[Any],
     *,
     data_version: str,
@@ -842,7 +842,7 @@ def _upsert_publication(
             ),
         )
         document_count += 1
-        metric_count += _extract_metrics(
+        metric_count += upsert_metrics_from_document(
             connection,
             data_version=manifest.data_version,
             document_type=document_type,
@@ -1083,7 +1083,7 @@ def synchronize_rds(
                     project_count,
                     source_record_count,
                     parse_issue_count,
-                ) = _upsert_core_snapshot(connection, parsed_snapshot)
+                ) = upsert_core_snapshot(connection, parsed_snapshot)
                 analysis_count, evidence_count = _upsert_analyses(
                     connection,
                     workspace_root=workspace_root,
@@ -1176,6 +1176,7 @@ def inspect_rds(settings: RdsSettings) -> dict[str, Any]:
             "cid_analytics.insight_candidates",
             "cid_analytics.macro_insight_jobs",
             "cid_analytics.macro_insight_reports",
+            "cid_ops.api_submissions",
         ):
             table_counts[table_name] = connection.execute(
                 f"SELECT count(*) AS count FROM {table_name}"

@@ -101,6 +101,25 @@ def test_macro_insight_migration_is_additive() -> None:
     assert re.search(r"\bTRUNCATE\s+TABLE\b", migration, re.IGNORECASE) is None
 
 
+def test_api_submission_migration_is_additive() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0003_api_submissions.sql").read_text(
+        encoding="utf-8"
+    )
+
+    assert "api_submissions" in migration
+    for kind in (
+        "raw_snapshot",
+        "normalized_snapshot",
+        "project_insight",
+        "publication",
+        "macro_insight",
+    ):
+        assert kind in migration
+    assert "UNIQUE (submission_kind, idempotency_key)" in migration
+    assert "DROP TABLE" not in migration.upper()
+    assert re.search(r"\bTRUNCATE\s+TABLE\b", migration, re.IGNORECASE) is None
+
+
 def test_upstream_snapshot_lookup_allows_different_capture_times(tmp_path: Path) -> None:
     snapshot_id = "source-abc123"
     manifest = {

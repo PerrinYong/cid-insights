@@ -1,6 +1,6 @@
 # ADR 0004：采用离线数据流水线和静态优先 Web 产品
 
-- 状态：Accepted
+- 状态：Superseded by [ADR 0010](0010-separate-web-api-and-online-submission.md)
 - 日期：2026-07-29
 
 ## 背景

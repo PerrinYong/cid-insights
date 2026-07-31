@@ -243,7 +243,7 @@ export interface EvidenceItem {
 }
 
 export interface ProjectAnalysis {
-  schema_version: '2.0'
+  schema_version: '2.0' | '2.1'
   analysis_id: string
   analyzed_at: string
   identity: {
@@ -477,6 +477,7 @@ interface CurrentServingVersion {
 }
 
 const dataRoot = `${import.meta.env.BASE_URL}data`
+const apiBaseUrl = import.meta.env.VITE_CID_API_BASE_URL?.trim().replace(/\/+$/, '')
 let currentVersionPromise: Promise<CurrentServingVersion> | undefined
 let overviewPromise: Promise<OverviewPayload> | undefined
 let projectsPromise: Promise<ProjectIndexPayload> | undefined
@@ -517,6 +518,9 @@ async function loadCurrentVersion(): Promise<CurrentServingVersion> {
 }
 
 async function versionedDataUrl(relativePath: string): Promise<string> {
+  if (apiBaseUrl) {
+    return `${apiBaseUrl}/api/v1/publications/current/documents/${relativePath}`
+  }
   const currentVersion = await loadCurrentVersion()
   return `${dataRoot}/${currentVersion.data_version}/${relativePath}`
 }

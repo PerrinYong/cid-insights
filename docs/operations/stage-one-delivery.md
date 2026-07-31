@@ -211,20 +211,21 @@ Alibaba Cloud RDS PostgreSQL
 | Analysis Artifact | `data/analysis-artifacts` | 经审核的长期项目 Insight 私有资产 | 是 |
 | Serving | `data/serving/{data_version}` | 完整 Canonical、指标、报告和项目详情 | 可重建 |
 | Analytical | `data/analytical/{data_version}` | DuckDB、Parquet、SQL 对账与数据清单 | 可重建 |
-| RDS | `cid_raw` / `cid_core` / `cid_insight` / `cid_analytics` | 生产持久化与未来服务端查询 | 是 |
-| Web data | `apps/web/public/data/{data_version}` | 当前 Vue 产品读取的公开数据投影 | 是 |
+| RDS | `cid_raw` / `cid_core` / `cid_insight` / `cid_analytics` | 生产持久化与服务端查询 | 是 |
+| Web API | `apps/api` | 当前发布读取和受认证数据提交 | 是 |
+| Web data | `apps/web/public/data/{data_version}` | 本地预览与降级投影 | 可重建 |
 | Web build | `apps/web/dist` | 可部署的前端静态产物 | 可重建 |
 
 当前系统已经编译到 Web 产品可以直接消费、并可同步到生产数据库的程度：
 
-- 浏览器只读取版本化静态 JSON，不在客户端重算正式指标；
+- 浏览器生产环境只读取公开 API，不在客户端重算正式指标；
 - DuckDB / Parquet 支持本地分析、SQL 对账和可重建交换；
 - 阿里云 RDS PostgreSQL 分层保存原始、规范、LLM Insight 和最终编译数据；
-- `current.json` 是原子版本指针；
+- RDS `is_current` Publication 是线上原子版本指针，本地 `current.json` 是回退指针；
 - 所有数据包带 manifest、SHA-256、数据版本、来源 revision 和口径版本。
 
-私有生产仓库保存完整实现和文件资产；RDS 是受管生产持久化；Web 只消费公开数据投影。
-当前不为数据库额外建设空的后端 API，未来出现服务端查询或写入职责时再接入。
+私有生产仓库保存完整实现和文件资产；RDS 是受管生产持久化；FastAPI 提供公开读取与
+受认证上传边界；Vue Web 只消费公开数据投影。
 
 ## 5. 历史项目的按需处理
 
@@ -324,11 +325,9 @@ Alibaba Cloud RDS PostgreSQL
 
 ### 仍需实现
 
-- 建立聚合级 Macro Insight Agent：冻结统计输入、生成业务 / 社会 / 技术宏观报告，并由
-  程序校验指标、时间窗口和代表项目引用；
+- 用真实数据执行并验收首个 Macro Insight，建立 Owner 审核和线上发布门槛；
 - 定义 Web 公开字段与私有字段；
 - 配置个人博客子域名和正式部署；
 - 开通 RDS 实例，完成 VPC、白名单、TLS、密钥和首次全量同步验收；
 - 建立公开成果摘要的自动筛选与更新流程；
-- 需要搜索服务、账户、复核写入或订阅时再建立私有后端 API；
-- 未来 API 继续消费现有 Canonical / Analysis Artifact 契约和 RDS 数据层。
+- 将来需要搜索、账户、复核写入或订阅时，在现有私有 API 上增加经过验证的独立能力；

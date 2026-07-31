@@ -23,6 +23,11 @@
 │ Presentation                               │
 │ Web pages · Search · Filters · Reports     │
 └──────────────────────┬──────────────────────┘
+                       │ public read API
+┌──────────────────────▼──────────────────────┐
+│ Web API                                    │
+│ Current documents · Authenticated uploads  │
+└──────────────────────┬──────────────────────┘
                        │ versioned public contract
 ┌──────────────────────▼──────────────────────┐
 │ Publication                                │
@@ -144,16 +149,26 @@
 
 ### Production persistence
 
-- 由确定性程序把已校验的原始、规范、Insight 和编译数据同步到 RDS PostgreSQL；
+- 由确定性上传客户端把已校验的原始、规范、Insight 和编译数据提交给后端 API；
+- 后端在单个数据库事务内写入 RDS PostgreSQL，并返回可审计回执；
 - 使用五个命名 Schema 隔离数据层和运维审计；
 - 以稳定 ID、内容哈希、数据版本和唯一约束实现幂等；
 - 迁移和同步均记录版本、状态、输入、输出和错误；
 - 单次同步事务失败时不产生部分生产版本；
 - Agent 和浏览器均不直接写入或查询生产表。
 
+### Web API
+
+- 公开 GET 接口只读取当前 Publication；
+- 受认证 POST 接口分别接收原始快照、规范快照、Project Insight、Publication 和
+  Macro Insight；
+- 每次提交携带 `Idempotency-Key`，数据库记录内容哈希、资源 ID 和提交回执；
+- 不执行 LLM，不重新计算本地统计，不接受缺少 GPT-5.6 模型来源的 Insight；
+- 原始与规范数据、Publication 与 Macro Insight 按外键依赖顺序提交。
+
 ### Publication
 
-- 生成前端稳定契约；
+- 生成前端稳定契约并通过 API 提交；
 - 输出版本清单和校验和；
 - 完整构建后原子切换当前版本；
 - 当前包携带紧凑版本历史，完整旧包由 Git 历史承担恢复，不在线性累积于部署目录。
@@ -210,7 +225,7 @@ Git 审计资产。
 指标、趋势、候选洞察、宏观分析输入和质量结果。当前由版本化 Python 领域逻辑生成 Metrics
 Parquet，并由 DuckDB SQL 独立对账关键数量；具备等价回归证据后再逐项迁移计算，
 不同时维护两套未经验证的口径。通过校验的发布文档、指标和 Insight Candidate 同步到
-`cid_analytics`，为未来 API 和产品查询提供稳定生产数据。聚合级 Macro Insight 的
+`cid_analytics`，为当前 API 和产品查询提供稳定生产数据。聚合级 Macro Insight 的
 Job、报告、指标引用和 Agent Run 同样归入 `cid_analytics`，与单项目 `cid_insight`
 资产分开。
 
@@ -275,9 +290,9 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 ## 8. 前端架构原则
 
 - 使用 Vue 3 Composition API + TypeScript + Vite；
-- 默认生成静态页面和静态发布；
+- 前端与 API 独立构建和部署；
 - 路由按用户任务组织；
-- 数据获取与视图组件分离；
+- 数据获取与视图组件分离，生产走 API、本地测试可回退到静态 Serving；
 - 图表组件接收明确数据和口径，不自行猜测；
 - URL 保存筛选状态；
 - 来源、证据、质量状态使用共享组件；
@@ -286,18 +301,18 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 
 ## 9. 部署策略
 
-首阶段只建设一条主路径：
+目标主路径：
 
-1. 数据流水线生成不可变发布目录；
-2. Vue/Vite 在构建时读取该目录；
-3. 输出静态 HTML、CSS、JavaScript 和数据资源；
-4. 发布到 Project Owner 个人博客子域名；
-5. 以部署版本完成原子切换和回滚。
+1. 本地流水线生成并校验不可变数据包；
+2. 上传客户端通过 HTTPS 将数据包提交到后端；
+3. FastAPI 事务式写入 RDS，并切换当前 Publication；
+4. Vue/Vite 独立构建，通过公开 API 读取当前数据；
+5. 前端和 API 分别部署到个人博客子域名对应的 Web 与 API 入口；
+6. 数据回滚切换 RDS 当前版本，不要求重新构建前端。
 
-静态主机/CDN 或 ECS 是子域名的技术承载方式，不改变私有生产边界。公开成果仓库通过
+前端可部署到静态主机/CDN，API 部署到 ECS 并通过 VPC 私网访问 RDS。公开成果仓库通过
 `public/chinese-independent-developer-insights` 子模块接入，只保存定位、摘要、产品截图和
-网站入口，不是生产数据库或 Web 构建源。不同时维护语义重复的 Express API 或 FastAPI；
-未来增加在线 API 时，API 也必须消费同一规范模型和发布契约，并保留在私有仓库。
+网站入口，不是生产数据库、后端或 Web 构建源。
 
 ## 10. 已确定和待细化
 
@@ -306,10 +321,12 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - Python 3.12+、uv、Pydantic；
 - DuckDB + Parquet；
 - Alibaba Cloud RDS for PostgreSQL 17、Psycopg 3；
+- FastAPI + Uvicorn；
 - Vue 3 + TypeScript + Vite + Apache ECharts；
-- 静态优先发布；
+- 前后端独立部署，静态 Serving 仅作本地回退；
 - 私有 Git-backed 人工审核；
-- GitHub Actions 自动化；
+- GitHub Actions 质量验证与可选前端部署；
+- ECS cron 上游原始数据与规范化数据同步；
 - 私有生产仓库、公开摘要仓库与公开 Web 分离；
 - 公开成果仓库以 Git submodule 保持独立历史和权限；
 - 遗留原型不作为兼容目标。
@@ -320,7 +337,7 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - 首次历史回填范围；
 - Agent 研究评估集、定时任务配置和 Prompt 版本；
 - Macro Insight 的周期自动触发、人工批准和 Web 发布投影；
-- 个人博客子域名、静态托管平台和凭据配置；
+- 个人博客子域名、前端托管、ECS API 和凭据注入；
 - Web 公开字段与私有字段；
 - 公开成果摘要的受控更新方式；
 - 每项质量规则的真实基线阈值。
