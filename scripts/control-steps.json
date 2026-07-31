@@ -1,0 +1,191 @@
+{
+  "schema_version": "1.0",
+  "entrypoints": {
+    "powershell": ".\\scripts\\cid-insights.ps1 -Phase <Phase>",
+    "cmd": "scripts\\cid-insights.bat <phase>",
+    "posix": "./scripts/cid-insights.sh <phase>"
+  },
+  "steps": [
+    {
+      "id": "preflight",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "检查生产任务是否具备安全启动条件。",
+      "phase": "Preflight",
+      "arguments": ""
+    },
+    {
+      "id": "inspect",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "检查活动运行、阻塞原因和建议动作。",
+      "phase": "Inspect",
+      "arguments": ""
+    },
+    {
+      "id": "status",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "生成当前覆盖、执行历史和 Owner 状态。",
+      "phase": "Status",
+      "arguments": ""
+    },
+    {
+      "id": "review",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "生成本地人工复核工作台。",
+      "phase": "Review",
+      "arguments": ""
+    },
+    {
+      "id": "prepare",
+      "category": "source_data",
+      "execution": "deterministic_program",
+      "purpose": "增量同步、清洗和规范化上游数据，并创建变化项目 Job。",
+      "phase": "Prepare",
+      "arguments": "--run-id <run-id>"
+    },
+    {
+      "id": "research",
+      "category": "project_insight",
+      "execution": "llm_cli_or_prompt_handoff",
+      "purpose": "研究已有运行中的 pending 项目；可调用 Codex CLI 或生成 Desktop Prompt。",
+      "phase": "Research",
+      "arguments": "--run-id <run-id> [--limit <N>] [--execute-agent]",
+      "prompt": "prompts/project-insight-run.md"
+    },
+    {
+      "id": "backfill",
+      "category": "project_insight",
+      "execution": "deterministic_program",
+      "purpose": "从未覆盖项目中创建一个有界历史回填运行，不执行 LLM。",
+      "phase": "Backfill",
+      "arguments": "--run-id <run-id> --limit <N>"
+    },
+    {
+      "id": "analyze",
+      "category": "project_insight",
+      "execution": "llm_cli_or_prompt_handoff",
+      "purpose": "按 ProjectId 或接下来 N 个项目创建去重 Job，并启动 CLI 或生成 Desktop Prompt。",
+      "phase": "Analyze",
+      "arguments": "--run-id <run-id> [--project-id <id...> | --limit <N>] [--execute-agent]",
+      "prompt": "prompts/project-insight-run.md"
+    },
+    {
+      "id": "analyzeloop",
+      "category": "project_insight",
+      "execution": "llm_cli",
+      "purpose": "使用 Codex CLI 执行有界多批项目分析，每批后自动 Finalize。",
+      "phase": "AnalyzeLoop",
+      "arguments": "--run-id <prefix> --limit <N> --batch-count <K> --execute-agent",
+      "prompt": "prompts/project-insight-run.md"
+    },
+    {
+      "id": "desktopanalyze",
+      "category": "project_insight",
+      "execution": "prompt_handoff",
+      "purpose": "生成 ChatGPT Desktop 有界多批项目分析入口 Prompt。",
+      "phase": "DesktopAnalyze",
+      "arguments": "--run-id <prefix> --limit <N> --batch-count <K>",
+      "prompt": "prompts/project-insight-desktop-session.md"
+    },
+    {
+      "id": "finalize",
+      "category": "project_insight",
+      "execution": "deterministic_program",
+      "purpose": "校验 Agent 输出、分流复核并晋级通过的项目 Insight。",
+      "phase": "Finalize",
+      "arguments": "--run-id <run-id>"
+    },
+    {
+      "id": "compile",
+      "category": "analytics",
+      "execution": "deterministic_program",
+      "purpose": "重建 DuckDB、Parquet、统计指标、图表数据、Serving 和 Web 数据。",
+      "phase": "Compile",
+      "arguments": ""
+    },
+    {
+      "id": "macroprepare",
+      "category": "macro_insight",
+      "execution": "deterministic_program",
+      "purpose": "从冻结统计创建周报、月报、趋势或专题 Macro Job。",
+      "phase": "MacroPrepare",
+      "arguments": "--report-type <weekly|monthly|trend|quarterly|topic> [--period-start <YYYY-MM-DD>] [--period-end <YYYY-MM-DD>] [--topic <text>]"
+    },
+    {
+      "id": "macroresearch",
+      "category": "macro_insight",
+      "execution": "llm_cli_or_prompt_handoff",
+      "purpose": "解释 Macro Job 的冻结统计；可调用 Codex CLI 或生成 Desktop Prompt。",
+      "phase": "MacroResearch",
+      "arguments": "--run-id <macro-job-id> [--execute-agent]",
+      "prompt": "prompts/macro-insight-run.md"
+    },
+    {
+      "id": "macrofinalize",
+      "category": "macro_insight",
+      "execution": "deterministic_program",
+      "purpose": "校验宏观报告引用并固化不可变报告。",
+      "phase": "MacroFinalize",
+      "arguments": "--run-id <macro-job-id>"
+    },
+    {
+      "id": "macroapprove",
+      "category": "macro_insight",
+      "execution": "owner_decision",
+      "purpose": "记录 Owner 对宏观报告的不可变批准决定。",
+      "phase": "MacroApprove",
+      "arguments": "--run-id <report-id> --reviewer <name> --review-note <note>"
+    },
+    {
+      "id": "databasemigrate",
+      "category": "online_storage",
+      "execution": "deterministic_program",
+      "purpose": "建立或升级 MySQL Schema，不装载业务数据。",
+      "phase": "DatabaseMigrate",
+      "arguments": ""
+    },
+    {
+      "id": "databasestatus",
+      "category": "online_storage",
+      "execution": "deterministic_program",
+      "purpose": "检查 MySQL Migration 和存储状态。",
+      "phase": "DatabaseStatus",
+      "arguments": ""
+    },
+    {
+      "id": "submitcurrent",
+      "category": "online_storage",
+      "execution": "authenticated_api",
+      "purpose": "通过认证 API 首次装载当前已校验数据。",
+      "phase": "SubmitCurrent",
+      "arguments": ""
+    },
+    {
+      "id": "publishonline",
+      "category": "online_storage",
+      "execution": "authenticated_api",
+      "purpose": "通过认证 API 幂等提交统计、已批准报告并切换当前 Web Release。",
+      "phase": "PublishOnline",
+      "arguments": ""
+    },
+    {
+      "id": "verify",
+      "category": "development",
+      "execution": "deterministic_program",
+      "purpose": "执行契约、格式、测试、构建、预览和浏览器回归。",
+      "phase": "Verify",
+      "arguments": ""
+    },
+    {
+      "id": "preview",
+      "category": "development",
+      "execution": "long_running_service",
+      "purpose": "启动本地 Vue Web 预览服务。",
+      "phase": "Preview",
+      "arguments": ""
+    }
+  ]
+}

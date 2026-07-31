@@ -44,6 +44,7 @@
 
 ## 内容与运营
 
+- [统一任务控制面](operations/control-plane.md)：全部步骤、跨平台脚本以及人类 / Agent 两种执行方式。
 - [第一阶段系统交付与操作入口](operations/stage-one-delivery.md)：当前可交付结论、真实进度、手动 Insight、程序分析、数据编译和下一阶段边界。
 - [项目 Owner 日常维护与发布手册](operations/owner-daily-workflow.md)：从增量同步、本地 ChatGPT 研究到 README、网页、验证和部署的完整操作入口。
 - [内容运营](operations/content-operations.md)：日常、每周、每月内容生产。

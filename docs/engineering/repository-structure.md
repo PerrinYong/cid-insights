@@ -21,6 +21,7 @@
 │   ├── cid-insights.sh              # macOS / Linux POSIX Shell 入口
 │   ├── cid-insights-upload.*         # 跨平台线上数据提交入口
 │   ├── cid-insights-sync-upstream.sh # ECS cron 上游同步入口
+│   ├── control-steps.json             # 人类与 Agent 共用的可发现步骤目录
 │   └── cid_insights.py              # 三种入口共享的控制面编排
 ├── prompts/                         # Agent 可执行的版本化指令
 ├── config/                          # 版本化规则和运行配置
@@ -84,7 +85,9 @@ scripts\cid-insights.bat <phase>
 三种入口调用同一个 `scripts/cid_insights.py`，阶段、默认值、校验、退出码和命令组合
 只有一份实现。Shell 和 BAT 使用 `--run-id`、`--limit`、`--project-id`、
 `--execute-agent`；PowerShell 保留 `-RunId`、`-Limit`、`-ProjectId`、
-`-ExecuteAgent` 的原生参数风格。`Analyze` 统一提供指定项目和增量 N 两种入口。
+`-ExecuteAgent` 的原生参数风格。`scripts/control-steps.json` 提供可发现的步骤目录，
+`Steps` 阶段向人类和 Agent 输出当前命令、执行类型与 Prompt。`Analyze` 统一提供指定项目和
+增量 N 两种入口。
 
 它负责：
 
@@ -101,8 +104,8 @@ scripts\cid-insights.bat <phase>
 这是离线生产系统，不是用户应用，因此不放在 `apps/`：
 
 - `contracts/`：外部数据契约、跨文件一致性和契约文件读写；
-- `storage/`：MySQL 持久化配置、版本化迁移、幂等同步和状态检查；`rds.py` 是稳定兼容
-  门面，具体实现位于 `mysql.py`；
+- `storage/`：MySQL 持久化配置、版本化迁移、幂等同步和状态检查；数据库无关协议为未来
+  PostgreSQL Adapter 保留边界，当前只有 `mysql.py` 实现；
 - `workflows/`：每日运行、回填、复核、覆盖检查和发布生命周期；
 - 顶层领域模块：来源解析、身份、变化、证据质量、指标、Serving 和分析快照；
 - `cli.py`：Python 命令行适配，只把命令映射到领域函数；

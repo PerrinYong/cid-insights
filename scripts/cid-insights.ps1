@@ -1,8 +1,12 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "Verify", "Preview")]
     [string]$Phase,
+
+    [string]$Step,
+
+    [switch]$Json,
 
     [string]$RunId,
 
@@ -35,6 +39,12 @@ $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $controlPlane = Join-Path $PSScriptRoot "cid_insights.py"
 $arguments = @($controlPlane, $Phase.ToLowerInvariant())
 
+if ($PSBoundParameters.ContainsKey("Step")) {
+    $arguments += @("--step", $Step)
+}
+if ($Json) {
+    $arguments += "--json"
+}
 if ($PSBoundParameters.ContainsKey("RunId")) {
     $arguments += @("--run-id", $RunId)
 }

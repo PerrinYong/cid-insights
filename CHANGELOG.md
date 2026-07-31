@@ -6,6 +6,10 @@
 
 ### Framework
 
+- 将数据处理、确定性分析、项目 LLM Insight、宏观 / 趋势 Insight、线上提交和工程验证
+  收敛为可发现的统一任务控制面。新增 `scripts/control-steps.json` 与 `Steps` 查询阶段；
+  人类和 Agent 共享 PowerShell、BAT、POSIX Shell 入口，Agent 只需按步骤查询并执行，
+  LLM 阶段仍统一选择 Codex CLI 或复用同一 Prompt 的 Session handoff。
 - 新增仓库根级 `AGENTS.md`，以最小篇幅固定工程边界、控制面入口、增量去重与模型来源
   约束、迭代和验证规则，并给出项目级、多批回填及宏观 Insight 的 ChatGPT Desktop
   Session 入口 Prompt；详细实现仍以现有架构文档和 Runbook 为准。

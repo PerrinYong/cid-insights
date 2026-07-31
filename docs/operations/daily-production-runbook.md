@@ -8,6 +8,9 @@
 > Scheduled task，由 Owner 手动执行并验收完整流程；恢复自动化时使用
 > `prompts/daily-production.md`、`gpt-5.6-sol` 和 `medium` 推理强度。
 
+日常操作先查询 [统一任务控制面](control-plane.md)。人类和 Agent 使用相同步骤与脚本；
+本 Runbook 只补充失败恢复和底层诊断，不定义第二套入口。
+
 ## 1. 运行边界
 
 日常流程由两种执行者协作：

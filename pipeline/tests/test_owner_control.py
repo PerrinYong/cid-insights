@@ -63,3 +63,34 @@ def test_owner_parser_exposes_cli_and_desktop_batch_surfaces() -> None:
     assert cli.execute_agent is True
     assert desktop.phase == "desktopanalyze"
     assert desktop.execute_agent is False
+
+
+def test_control_step_catalog_drives_parser_and_describes_every_phase(capsys) -> None:
+    control = _load_owner_control()
+    catalog = control.load_control_steps()
+    step_ids = [step["id"] for step in catalog["steps"]]
+    parser = control.create_argument_parser()
+
+    for step_id in step_ids:
+        assert parser.parse_args([step_id]).phase == step_id
+
+    arguments = parser.parse_args(["steps", "--step", "analyze"])
+    control.phase_steps(arguments.step, arguments.json_output)
+    output = capsys.readouterr().out
+    assert "Step: analyze" in output
+    assert "-Phase Analyze" in output
+    assert "cid-insights.bat analyze --run-id" in output
+    assert "cid-insights.sh analyze --run-id" in output
+    assert "prompts/project-insight-run.md" in output
+
+
+def test_control_step_catalog_supports_machine_readable_discovery(capsys) -> None:
+    control = _load_owner_control()
+
+    control.phase_steps("compile", True)
+
+    payload = __import__("json").loads(capsys.readouterr().out)
+    assert payload["id"] == "compile"
+    assert payload["execution"] == "deterministic_program"
+    assert payload["commands"]["powershell"].endswith("-Phase Compile")
+    assert payload["commands"]["posix"].endswith("cid-insights.sh compile")

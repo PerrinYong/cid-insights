@@ -28,7 +28,18 @@ LLM Insight 及本地数据编译。Agent 不直连数据库，线上数据只�
 
 ## 2. 操作入口
 
-优先使用控制面，不直接拼接底层 Python 命令：
+优先使用控制面，不直接拼接底层 Python 命令。先查询全部步骤或单步契约：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase Steps
+.\scripts\cid-insights.ps1 -Phase Steps -Step Analyze
+.\scripts\cid-insights.ps1 -Phase Steps -Json
+```
+
+可执行步骤由 `scripts/control-steps.json` 定义。Owner 只说“执行 `<步骤>`”时，Agent 必须先
+运行 `Steps -Step <步骤>`，确认实际命令、参数和 Prompt，再调用控制面；不要凭记忆拼命令。
+
+跨平台入口：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase <Phase>       # Windows PowerShell
@@ -42,19 +53,20 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 ./scripts/cid-insights.sh <phase>                 # macOS / Linux
 ```
 
-常用阶段：
+完整阶段：
 
-- `Status`：查看覆盖、活动运行、分析历史和下一步。
-- `Prepare` → `Research` → `Finalize`：增量来源运行。
-- `Analyze`：指定 `ProjectId`，或用 `Limit N` 选择接下来 N 个未覆盖项目。
-- `AnalyzeLoop`：Codex CLI 有界多批处理，每批后执行 Finalize。
-- `DesktopAnalyze`：生成 ChatGPT Desktop 多批入口 Prompt。
-- `Compile`：从正式资产重建 DuckDB / Parquet、指标、Serving 和 Web 数据。
-- `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove`：周期或专题报告。
-- `DatabaseMigrate`：只建立或升级 MySQL Schema。
-- `SubmitCurrent`：通过 API 首次装载当前数据。
-- `PublishOnline`：通过 API 幂等提交当前统计、已批准报告和 Web Release。
-- `Verify`：完整工程验证；`Preview`：本地 Web 预览。
+| 工作 | 步骤 |
+| --- | --- |
+| 检查与复核 | `Preflight`、`Inspect`、`Status`、`Review` |
+| 增量来源 | `Prepare` → `Research` → `Finalize` → `Compile` |
+| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze` |
+| 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove` |
+| 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
+| 工程交付 | `Verify`、`Preview` |
+
+`Research`、`Analyze` 和 `MacroResearch` 带 `-ExecuteAgent` 时由脚本调用 Codex CLI；省略时
+生成供当前 Agent 或 ChatGPT Desktop 执行的 Prompt。详细参数见
+`docs/operations/control-plane.md`。
 
 自动日常循环当前暂停。除非 Owner 明确恢复，不创建或启用定时任务。
 
@@ -146,6 +158,7 @@ Desktop 入口 Prompt：
 - 产品定位：`docs/product/positioning.md`
 - 架构与边界：`docs/engineering/architecture.md`、`docs/engineering/repository-structure.md`
 - Owner 流程：`docs/operations/owner-daily-workflow.md`
+- 统一任务入口：`docs/operations/control-plane.md`
 - 故障与底层命令：`docs/operations/daily-production-runbook.md`
 - 数据库存储：`docs/data/rds-storage.md`
 - 当前阶段：`docs/planning/current-state.md`

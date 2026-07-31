@@ -16,6 +16,7 @@ from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 SCHEDULE_PATH = REPOSITORY_ROOT / "config/schedules/daily.json"
+CONTROL_STEPS_PATH = REPOSITORY_ROOT / "scripts/control-steps.json"
 RESEARCH_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-run.md"
 MACRO_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/macro-insight-run.md"
 DESKTOP_PROJECT_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-desktop-session.md"
@@ -28,6 +29,111 @@ MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-messag
 
 class ControlPlaneError(RuntimeError):
     """An actionable error at the human-operated control boundary."""
+
+
+def load_control_steps() -> dict[str, Any]:
+    catalog = json.loads(CONTROL_STEPS_PATH.read_text(encoding="utf-8"))
+    steps = catalog.get("steps")
+    if not isinstance(steps, list) or not steps:
+        raise ControlPlaneError("scripts/control-steps.json must define a non-empty steps list.")
+    identifiers: list[str] = []
+    for step in steps:
+        if not isinstance(step, dict):
+            raise ControlPlaneError("Every control step must be an object.")
+        missing = {
+            "id",
+            "phase",
+            "category",
+            "execution",
+            "purpose",
+            "arguments",
+        } - step.keys()
+        if missing:
+            raise ControlPlaneError(
+                "Control step is missing required fields: " + ", ".join(sorted(missing))
+            )
+        identifier = step["id"]
+        if not isinstance(identifier, str) or identifier != identifier.lower():
+            raise ControlPlaneError("Control step ids must be lowercase strings.")
+        if step["phase"].lower() != identifier:
+            raise ControlPlaneError("Control step phase must match its case-insensitive id.")
+        identifiers.append(identifier)
+    if len(identifiers) != len(set(identifiers)):
+        raise ControlPlaneError("Control step ids must be unique.")
+    return catalog
+
+
+def control_step_ids() -> tuple[str, ...]:
+    return tuple(step["id"] for step in load_control_steps()["steps"])
+
+
+def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
+    cli_arguments = step["arguments"]
+    powershell_arguments = cli_arguments
+    parameter_names = {
+        "--batch-count": "-BatchCount",
+        "--execute-agent": "-ExecuteAgent",
+        "--period-start": "-PeriodStart",
+        "--period-end": "-PeriodEnd",
+        "--project-id": "-ProjectId",
+        "--report-type": "-ReportType",
+        "--review-note": "-ReviewNote",
+        "--reviewer": "-Reviewer",
+        "--run-id": "-RunId",
+        "--limit": "-Limit",
+        "--topic": "-Topic",
+    }
+    for cli_name, powershell_name in parameter_names.items():
+        powershell_arguments = powershell_arguments.replace(cli_name, powershell_name)
+
+    suffix = f" {cli_arguments}" if cli_arguments else ""
+    powershell_suffix = f" {powershell_arguments}" if powershell_arguments else ""
+    return {
+        "powershell": (f".\\scripts\\cid-insights.ps1 -Phase {step['phase']}{powershell_suffix}"),
+        "cmd": f"scripts\\cid-insights.bat {step['id']}{suffix}",
+        "posix": f"./scripts/cid-insights.sh {step['id']}{suffix}",
+    }
+
+
+def phase_steps(step_id: str | None, json_output: bool) -> None:
+    catalog = load_control_steps()
+    selected = catalog["steps"]
+    if step_id is not None:
+        selected = [step for step in selected if step["id"] == step_id]
+        if not selected:
+            raise ControlPlaneError(f"Unknown control step: {step_id}")
+
+    if json_output:
+        if step_id is not None:
+            payload = {**selected[0], "commands": render_control_step_commands(selected[0])}
+        else:
+            payload = {
+                **catalog,
+                "steps": [
+                    {**step, "commands": render_control_step_commands(step)} for step in selected
+                ],
+            }
+        print(json.dumps(payload, ensure_ascii=False, indent=2))
+        return
+
+    if step_id is None:
+        print("CID Insights control steps:")
+        for step in selected:
+            print(f"- {step['id']:<16} [{step['execution']}] {step['purpose']}")
+        print("\nUse Steps -Step <id> for the command and Prompt path.")
+        return
+
+    step = selected[0]
+    print(f"Step: {step['id']}")
+    print(f"Category: {step['category']}")
+    print(f"Execution: {step['execution']}")
+    print(f"Purpose: {step['purpose']}")
+    commands = render_control_step_commands(step)
+    print(f"PowerShell: {commands['powershell']}")
+    print(f"CMD: {commands['cmd']}")
+    print(f"POSIX: {commands['posix']}")
+    if step.get("prompt"):
+        print(f"Prompt: {step['prompt']}")
 
 
 def run_command(command: str, *arguments: str) -> None:
@@ -1063,31 +1169,10 @@ def create_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "phase",
         type=str.lower,
-        choices=[
-            "preflight",
-            "inspect",
-            "status",
-            "review",
-            "prepare",
-            "research",
-            "backfill",
-            "analyze",
-            "analyzeloop",
-            "desktopanalyze",
-            "finalize",
-            "compile",
-            "macroprepare",
-            "macroresearch",
-            "macrofinalize",
-            "macroapprove",
-            "databasemigrate",
-            "databasestatus",
-            "submitcurrent",
-            "publishonline",
-            "verify",
-            "preview",
-        ],
+        choices=["steps", *control_step_ids()],
     )
+    parser.add_argument("--step", type=str.lower)
+    parser.add_argument("--json", action="store_true", dest="json_output")
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--limit", type=int, choices=range(1, 101))
     parser.add_argument("--batch-count", type=int, choices=range(1, 101), default=1)
@@ -1108,6 +1193,12 @@ def create_argument_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     arguments = create_argument_parser().parse_args()
+    if arguments.phase == "steps":
+        phase_steps(arguments.step, arguments.json_output)
+        return 0
+    if arguments.step is not None or arguments.json_output:
+        raise ControlPlaneError("--step and --json are only valid with the Steps phase.")
+
     run_id = arguments.run_id
     if arguments.phase in {"macroresearch", "macrofinalize", "macroapprove"} and run_id is None:
         raise ControlPlaneError("MacroResearch, MacroFinalize, and MacroApprove require --run-id.")
@@ -1210,6 +1301,16 @@ def main() -> int:
             "127.0.0.1",
         ),
     }
+    catalog_step_ids = set(control_step_ids())
+    implemented_step_ids = set(phases)
+    if catalog_step_ids != implemented_step_ids:
+        missing_implementations = sorted(catalog_step_ids - implemented_step_ids)
+        undocumented_implementations = sorted(implemented_step_ids - catalog_step_ids)
+        raise ControlPlaneError(
+            "Control step catalog and implementations differ. "
+            f"Missing implementations: {missing_implementations}; "
+            f"undocumented implementations: {undocumented_implementations}."
+        )
     phases[arguments.phase]()
     return 0
 
