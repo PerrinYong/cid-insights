@@ -11,5 +11,7 @@
 - [V1.1 数据聚合、分析与呈现](docs/design/data-aggregation-analysis-presentation.md)
 - [每日运行手册](docs/operations/daily-production-runbook.md)
 
-V1.1 框架由 `pipeline`、`scripts`、`prompts`、`data` 和 `apps/web` 组成。早期
-Python / DeepSeek / Vue 原型已从当前工作树移除，只保留在 Git 历史中。
+V1.1 框架由 `pipeline`、`scripts`、`prompts`、`data`、`apps/api` 和 `apps/web`
+组成。LLM 在本地生成可审计资产，确定性客户端经认证 API 提交，FastAPI 事务式写入
+RDS，Vue 只读取公开投影。早期 Python / DeepSeek / Vue 原型已从当前工作树移除，只保留
+在 Git 历史中。

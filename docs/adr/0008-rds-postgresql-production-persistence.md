@@ -1,6 +1,6 @@
 # ADR 0008：阿里云 RDS PostgreSQL 作为生产持久化层
 
-- 状态：Accepted
+- 状态：Accepted；生产写入路径由 ADR 0010 修订
 - 日期：2026-07-30
 - 决策者：Project Owner
 
@@ -30,8 +30,12 @@ CID Insights 需要长期保存原始来源、清洗后的规范数据、带模�
 
 ## 影响
 
-- `Finalize` 和 `Compile` 在配置 RDS 后自动同步四层数据；
-- `CID_RDS_REQUIRED=true` 可把成功同步设为生产控制流程的硬门槛；
+- 日常生产由本地确定性上传客户端经认证 API 写入 RDS；本地 Agent 环境不持有生产
+  Writer DSN；
+- `Finalize` 和 `Compile` 负责生成并校验可上传资产，不以直连生产 RDS 作为完成条件；
+- `DatabaseMigrate`、`DatabaseSync` 和 `DatabaseStatus` 只用于 ECS、数据库维护主机等
+  可信环境中的迁移、恢复和对账；
+- `CID_RDS_REQUIRED=true` 只适用于明确承担数据库写入的 API 或维护环境；
 - 未来 Web 后端可以读取 `cid_analytics` 和经过授权的 `cid_core / cid_insight`，不读取
   Agent 运行目录；
 - 数据库迁移是前向、版本化和可审计的，不在应用启动时隐式改表；
@@ -44,6 +48,12 @@ CID Insights 需要长期保存原始来源、清洗后的规范数据、带模�
 - 浏览器永远不直接连接 RDS；
 - 日志不得打印 DSN、密码或证书内容；
 - 数据库备份、时间点恢复、监控和告警在实例开通后由阿里云控制台配置。
+
+## 后续决策
+
+生产写入边界、ECS 上游同步和本地分析结果提交方式见
+[ADR 0010](0010-separate-web-api-and-online-submission.md)。ADR 0010 与本决策冲突时，以
+ADR 0010 为准。
 
 ## 替代方案
 

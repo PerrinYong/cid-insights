@@ -26,19 +26,19 @@ from cid_insights_api.contracts import (
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
 
 
-class SubmissionStore(Protocol):
+class ApiStore(Protocol):
     def health(self) -> dict[str, Any]: ...
 
     def submit_raw_snapshot(
         self, submission: RawSnapshotSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
 
-    def submit_project_insight(
-        self, submission: ProjectInsightSubmission, *, idempotency_key: str
-    ) -> SubmissionReceipt: ...
-
     def submit_normalized_snapshot(
         self, submission: NormalizedSnapshotSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+
+    def submit_project_insight(
+        self, submission: ProjectInsightSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
 
     def submit_publication(
@@ -54,11 +54,14 @@ class SubmissionStore(Protocol):
     def current_publication_document(self, path: str) -> dict[str, Any] | None: ...
 
 
+SubmissionStore = ApiStore
+
+
 def _payload_sha256(submission: Any) -> str:
     return hashlib.sha256(canonical_json_bytes(submission.model_dump(mode="json"))).hexdigest()
 
 
-def _json(value: Any) -> Jsonb:
+def _to_jsonb(value: Any) -> Jsonb:
     if hasattr(value, "model_dump"):
         value = value.model_dump(mode="json")
     return Jsonb(value)
@@ -71,15 +74,15 @@ def _document_identity(path: str) -> tuple[str, str]:
     return path.removesuffix(".json").replace("-", "_"), "root"
 
 
-class PostgresSubmissionStore:
+class PostgresApiStore:
     def __init__(self, settings: RdsSettings):
-        self.settings = settings
+        self._settings = settings
 
     def _connect(self) -> Connection[Any]:
         return connect(
-            self.settings.dsn,
+            self._settings.dsn,
             row_factory=dict_row,
-            **self.settings.connection_arguments(),
+            **self._settings.connection_arguments(),
         )
 
     def health(self) -> dict[str, Any]:
@@ -195,7 +198,7 @@ class PostgresSubmissionStore:
                     snapshot.revision,
                     snapshot.fetched_at,
                     manifest_sha256,
-                    _json(snapshot),
+                    _to_jsonb(snapshot),
                 ),
             )
             for source_file in snapshot.files:
@@ -352,14 +355,18 @@ class PostgresSubmissionStore:
                     analysis.quality.evidence_coverage,
                     payload_sha256,
                     f"api://project-insights/{analysis.analysis_id}",
-                    _json(analysis),
-                    _json(submission.evidence),
-                    _json(run),
-                    _json(submission.analysis_job) if submission.analysis_job else None,
-                    _json(submission.execution) if submission.execution else None,
-                    _json(submission.source_snapshots) if submission.source_snapshots else None,
-                    _json(submission.research_attempts) if submission.research_attempts else None,
-                    _json(submission.review_resolution) if submission.review_resolution else None,
+                    _to_jsonb(analysis),
+                    _to_jsonb(submission.evidence),
+                    _to_jsonb(run),
+                    _to_jsonb(submission.analysis_job) if submission.analysis_job else None,
+                    _to_jsonb(submission.execution) if submission.execution else None,
+                    _to_jsonb(submission.source_snapshots) if submission.source_snapshots else None,
+                    _to_jsonb(submission.research_attempts)
+                    if submission.research_attempts
+                    else None,
+                    _to_jsonb(submission.review_resolution)
+                    if submission.review_resolution
+                    else None,
                     submission.brief_markdown,
                     publishable,
                 ),
@@ -385,7 +392,7 @@ class PostgresSubmissionStore:
                         evidence.strength,
                         Jsonb(evidence.supports),
                         evidence.excerpt,
-                        _json(evidence),
+                        _to_jsonb(evidence),
                     ),
                 )
             if submission.source_snapshots is not None:
@@ -412,7 +419,7 @@ class PostgresSubmissionStore:
                             submission.source_snapshot_contents[snapshot.snapshot_id].encode(
                                 "utf-8"
                             ),
-                            _json(snapshot),
+                            _to_jsonb(snapshot),
                         ),
                     )
             return self._record_receipt(
@@ -470,7 +477,7 @@ class PostgresSubmissionStore:
                     manifest.data_version,
                     manifest.generated_at,
                     manifest_sha256,
-                    _json(manifest),
+                    _to_jsonb(manifest),
                 ),
             )
             connection.execute(
@@ -617,7 +624,7 @@ class PostgresSubmissionStore:
                     job.requested_at,
                     job_sha256,
                     f"api://macro-insights/{report.report_id}",
-                    _json(job),
+                    _to_jsonb(job),
                 ),
             )
             is_current = report.review_status == "approved"
@@ -664,9 +671,9 @@ class PostgresSubmissionStore:
                     report.review_status,
                     payload_sha256,
                     f"api://macro-insights/{report.report_id}",
-                    _json(report),
-                    _json(submission.evidence),
-                    _json(run),
+                    _to_jsonb(report),
+                    _to_jsonb(submission.evidence),
+                    _to_jsonb(run),
                     submission.report_markdown,
                     is_current,
                 ),
@@ -708,3 +715,6 @@ class PostgresSubmissionStore:
                 (path,),
             ).fetchone()
         return row["payload"] if row is not None else None
+
+
+PostgresSubmissionStore = PostgresApiStore

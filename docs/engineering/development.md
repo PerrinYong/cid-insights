@@ -46,8 +46,8 @@ Remove-Item Env:VITE_BASE_PATH
 - 前端环境变量不得包含服务端凭据；
 - 新增变量时同步更新示例、文档和验证逻辑。
 
-RDS 开发变量统一使用 `CID_RDS_*`。无 `CID_RDS_DSN` 时，本地测试和编译不连接数据库；
-生产环境应设置 `CID_RDS_REQUIRED=true`，避免误跳过持久化。迁移、同步和状态检查分别执行：
+RDS 开发与维护变量统一使用 `CID_RDS_*`。无 `CID_RDS_DSN` 时，本地测试、分析和编译
+不连接数据库。下列命令只在 ECS、隔离的数据库开发环境或维护主机执行：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate
@@ -55,13 +55,40 @@ RDS 开发变量统一使用 `CID_RDS_*`。无 `CID_RDS_DSN` 时，本地测试�
 .\scripts\cid-insights.ps1 -Phase DatabaseStatus
 ```
 
-数据库结构和安全配置见 [RDS 数据存储](../data/rds-storage.md)。
+承担数据库写入的 API 或维护环境应设置 `CID_RDS_REQUIRED=true`，避免误跳过持久化。
+本地日常发布通过 `CID_API_*` 配置调用认证上传 API，不需要生产 Writer DSN。数据库结构
+和安全配置见 [RDS 数据存储](../data/rds-storage.md)。
 
 API 本地开发需要额外配置 `CID_API_WRITE_TOKEN` 和 `CID_API_CORS_ORIGINS`。Web 设置
 `VITE_CID_API_BASE_URL=http://127.0.0.1:8080` 后读取 API；不设置时使用本地 Serving
 回退数据。任何 `VITE_*` 变量都会进入浏览器构建，禁止把写 Token 或 RDS DSN 放入其中。
 
-## 3. 功能变更流程
+## 3. API 模块变更
+
+API 代码按职责定位：
+
+- 路由、中间件或异常映射：`apps/api/src/cid_insights_api/app.py`；
+- 认证或 Store 依赖：`dependencies.py`；
+- HTTP 请求/响应契约和完整性校验：`contracts.py`；
+- 本地 Artifact 读取：`submission_artifacts.py`；
+- 上传 CLI 和 HTTP 传输：`client.py`；
+- PostgreSQL 查询、事务和回执：`store.py`。
+
+修改 API 时至少运行：
+
+```powershell
+uv run ruff check apps/api
+uv run ruff format --check apps/api
+uv run pytest apps/api/tests
+uv run python -m cid_insights_api.client --help
+```
+
+接口路径、方法、状态码、`Idempotency-Key` 和旧导入兼容性属于公共行为。重构必须扩展
+OpenAPI/兼容性回归测试，不能依靠人工判断“看起来等价”。`SubmissionStore`、
+`PostgresSubmissionStore` 以及原上传构造函数名称当前是兼容别名；新代码使用
+`ApiStore`、`PostgresApiStore` 和 `load_*_submission`。
+
+## 4. 功能变更流程
 
 1. 确认对应用户任务和产品范围；
 2. 完成功能方案；
@@ -71,7 +98,7 @@ API 本地开发需要额外配置 `CID_API_WRITE_TOKEN` 和 `CID_API_CORS_ORIGI
 6. 验证数据、界面和文档；
 7. 记录迁移、已知问题和回滚方式。
 
-## 4. 数据规则变更
+## 5. 数据规则变更
 
 解析、身份、标签、统计和质量规则变更必须说明：
 
@@ -82,7 +109,7 @@ API 本地开发需要额外配置 `CID_API_WRITE_TOKEN` 和 `CID_API_CORS_ORIGI
 - 前后结果比较；
 - 发布兼容性。
 
-## 5. 前端变更
+## 6. 前端变更
 
 每个页面至少验证：
 
@@ -96,7 +123,7 @@ API 本地开发需要额外配置 `CID_API_WRITE_TOKEN` 和 `CID_API_CORS_ORIGI
 - 键盘和焦点；
 - 来源入口。
 
-## 6. 代码质量
+## 7. 代码质量
 
 当前统一工具链：
 
@@ -113,7 +140,7 @@ API 本地开发需要额外配置 `CID_API_WRITE_TOKEN` 和 `CID_API_CORS_ORIGI
 
 Pyright、ESLint、Prettier、Testing Library 和 Playwright 只在出现对应真实检查需求时引入，不作为当前已安装能力描述。
 
-## 7. 文档同步
+## 8. 文档同步
 
 以下变化必须更新文档：
 
@@ -126,7 +153,7 @@ Pyright、ESLint、Prettier、Testing Library 和 Playwright 只在出现对应�
 - 已知限制；
 - 项目边界。
 
-## 8. 产品预览截图
+## 9. 产品预览截图
 
 README 中的产品预览必须来自当前已发布数据，不能保留与数据摘要冲突的旧截图。发布数据或
 核心页面发生可见变化后，在仓库根目录执行：

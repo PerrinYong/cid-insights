@@ -37,6 +37,20 @@ def canonical_json_bytes(value: Any) -> bytes:
     ).encode("utf-8")
 
 
+def _validate_utf8_content_integrity(
+    *,
+    content_text: str,
+    expected_byte_count: int,
+    expected_sha256: str,
+    subject: str,
+) -> None:
+    content = content_text.encode("utf-8")
+    if len(content) != expected_byte_count:
+        raise ValueError(f"byte_count mismatch for {subject}")
+    if hashlib.sha256(content).hexdigest() != expected_sha256:
+        raise ValueError(f"sha256 mismatch for {subject}")
+
+
 class RawSourceFileContent(ContractModel):
     source_id: str
     content: str = Field(max_length=5_000_000)
@@ -49,18 +63,19 @@ class RawSnapshotSubmission(ContractModel):
 
     @model_validator(mode="after")
     def files_match_manifest(self) -> RawSnapshotSubmission:
-        contents = {item.source_id: item.content.encode("utf-8") for item in self.files}
+        contents = {item.source_id: item.content for item in self.files}
         if len(contents) != len(self.files):
             raise ValueError("raw source_id values must be unique")
         expected_ids = {item.source_id for item in self.snapshot.files}
         if set(contents) != expected_ids:
             raise ValueError("raw submission files must exactly match the snapshot manifest")
         for item in self.snapshot.files:
-            content = contents[item.source_id]
-            if len(content) != item.byte_count:
-                raise ValueError(f"byte_count mismatch for raw source {item.source_id}")
-            if hashlib.sha256(content).hexdigest() != item.sha256:
-                raise ValueError(f"sha256 mismatch for raw source {item.source_id}")
+            _validate_utf8_content_integrity(
+                content_text=contents[item.source_id],
+                expected_byte_count=item.byte_count,
+                expected_sha256=item.sha256,
+                subject=f"raw source {item.source_id}",
+            )
         return self
 
 
@@ -118,12 +133,13 @@ class ProjectInsightSubmission(ContractModel):
         if self.source_snapshots is not None:
             by_id = {snapshot.snapshot_id: snapshot for snapshot in self.source_snapshots.snapshots}
             for snapshot_id, content_text in self.source_snapshot_contents.items():
-                content = content_text.encode("utf-8")
                 metadata = by_id[snapshot_id]
-                if len(content) != metadata.byte_count:
-                    raise ValueError(f"byte_count mismatch for evidence snapshot {snapshot_id}")
-                if hashlib.sha256(content).hexdigest() != metadata.content_sha256:
-                    raise ValueError(f"sha256 mismatch for evidence snapshot {snapshot_id}")
+                _validate_utf8_content_integrity(
+                    content_text=content_text,
+                    expected_byte_count=metadata.byte_count,
+                    expected_sha256=metadata.content_sha256,
+                    subject=f"evidence snapshot {snapshot_id}",
+                )
         return self
 
 
@@ -147,11 +163,12 @@ class PublicationSubmission(ContractModel):
             raise ValueError("publication documents must exactly match the serving manifest")
         for path, document in documents.items():
             expected = manifest_files[path]
-            content = document.content.encode("utf-8")
-            if len(content) != expected.byte_count:
-                raise ValueError(f"byte_count mismatch for publication document {path}")
-            if hashlib.sha256(content).hexdigest() != expected.sha256:
-                raise ValueError(f"sha256 mismatch for publication document {path}")
+            _validate_utf8_content_integrity(
+                content_text=document.content,
+                expected_byte_count=expected.byte_count,
+                expected_sha256=expected.sha256,
+                subject=f"publication document {path}",
+            )
             payload = json.loads(document.content)
             if not isinstance(payload, dict):
                 raise ValueError(f"publication document {path} must contain a JSON object")

@@ -1,10 +1,10 @@
 from __future__ import annotations
 
-import secrets
+from collections.abc import Awaitable, Callable
 from pathlib import PurePosixPath
-from typing import Annotated, Any
+from typing import Any
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -17,12 +17,17 @@ from cid_insights_api.contracts import (
     RawSnapshotSubmission,
     SubmissionReceipt,
 )
+from cid_insights_api.dependencies import (
+    ApiStoreDependency,
+    IdempotencyKey,
+    WriteAuthorizationDependency,
+)
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
 from cid_insights_api.settings import ApiSettings
-from cid_insights_api.store import PostgresSubmissionStore, SubmissionStore
+from cid_insights_api.store import ApiStore, PostgresApiStore
 
 
-def _safe_document_path(path: str) -> str:
+def _validated_document_path(path: str) -> str:
     parsed = PurePosixPath(path)
     if parsed.is_absolute() or ".." in parsed.parts or path.startswith("."):
         raise HTTPException(status_code=400, detail="invalid publication document path")
@@ -33,7 +38,7 @@ def _safe_document_path(path: str) -> str:
 
 def create_app(
     *,
-    store: SubmissionStore | None = None,
+    store: ApiStore | None = None,
     settings: ApiSettings | None = None,
 ) -> FastAPI:
     configuration_error: str | None = None
@@ -43,7 +48,7 @@ def create_app(
         except ValueError as error:
             configuration_error = str(error)
     if store is None and settings is not None:
-        store = PostgresSubmissionStore(settings.rds)
+        store = PostgresApiStore(settings.rds)
 
     application = FastAPI(
         title="CID Insights API",
@@ -67,7 +72,10 @@ def create_app(
         )
 
     @application.middleware("http")
-    async def reject_oversized_submission(request: Request, call_next: Any) -> Any:
+    async def reject_oversized_submission(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
         if request.method == "POST":
             content_length = request.headers.get("content-length")
             if content_length is not None:
@@ -84,39 +92,6 @@ def create_app(
                         content={"detail": "submission exceeds the configured upload limit"},
                     )
         return await call_next(request)
-
-    def require_store(request: Request) -> SubmissionStore:
-        configured_store = request.app.state.store
-        if configured_store is None:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail=request.app.state.configuration_error or "RDS is not configured",
-            )
-        return configured_store
-
-    def require_writer(
-        request: Request,
-        authorization: Annotated[str | None, Header()] = None,
-    ) -> None:
-        expected_token = request.app.state.write_token
-        if expected_token is None:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="write API is not configured",
-            )
-        scheme, _, supplied_token = (authorization or "").partition(" ")
-        if scheme.lower() != "bearer" or not secrets.compare_digest(
-            supplied_token,
-            expected_token,
-        ):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="invalid bearer token",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-
-    store_dependency = Depends(require_store)
-    writer_dependency = Depends(require_writer)
 
     @application.exception_handler(SubmissionConflict)
     async def submission_conflict_handler(
@@ -149,13 +124,13 @@ def create_app(
         return JSONResponse(status_code=422, content={"detail": detail})
 
     @application.get("/health")
-    def health(configured_store: Any = store_dependency) -> dict:
+    def health(configured_store: ApiStoreDependency) -> dict[str, Any]:
         return configured_store.health()
 
     @application.get("/api/v1/publications/current")
     def current_publication(
-        configured_store: Any = store_dependency,
-    ) -> dict:
+        configured_store: ApiStoreDependency,
+    ) -> dict[str, Any]:
         publication = configured_store.current_publication()
         if publication is None:
             raise HTTPException(status_code=404, detail="no current publication")
@@ -164,9 +139,9 @@ def create_app(
     @application.get("/api/v1/publications/current/documents/{document_path:path}")
     def current_publication_document(
         document_path: str,
-        configured_store: Any = store_dependency,
-    ) -> dict:
-        safe_path = _safe_document_path(document_path)
+        configured_store: ApiStoreDependency,
+    ) -> dict[str, Any]:
+        safe_path = _validated_document_path(document_path)
         document = configured_store.current_publication_document(safe_path)
         if document is None:
             raise HTTPException(status_code=404, detail="publication document not found")
@@ -179,12 +154,9 @@ def create_app(
     )
     def submit_raw_snapshot(
         submission: RawSnapshotSubmission,
-        idempotency_key: Annotated[
-            str,
-            Header(alias="Idempotency-Key", min_length=8, max_length=160),
-        ],
-        _writer: Any = writer_dependency,
-        configured_store: Any = store_dependency,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
     ) -> SubmissionReceipt:
         return configured_store.submit_raw_snapshot(
             submission,
@@ -198,12 +170,9 @@ def create_app(
     )
     def submit_normalized_snapshot(
         submission: NormalizedSnapshotSubmission,
-        idempotency_key: Annotated[
-            str,
-            Header(alias="Idempotency-Key", min_length=8, max_length=160),
-        ],
-        _writer: Any = writer_dependency,
-        configured_store: Any = store_dependency,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
     ) -> SubmissionReceipt:
         return configured_store.submit_normalized_snapshot(
             submission,
@@ -217,12 +186,9 @@ def create_app(
     )
     def submit_project_insight(
         submission: ProjectInsightSubmission,
-        idempotency_key: Annotated[
-            str,
-            Header(alias="Idempotency-Key", min_length=8, max_length=160),
-        ],
-        _writer: Any = writer_dependency,
-        configured_store: Any = store_dependency,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
     ) -> SubmissionReceipt:
         return configured_store.submit_project_insight(
             submission,
@@ -236,12 +202,9 @@ def create_app(
     )
     def submit_publication(
         submission: PublicationSubmission,
-        idempotency_key: Annotated[
-            str,
-            Header(alias="Idempotency-Key", min_length=8, max_length=160),
-        ],
-        _writer: Any = writer_dependency,
-        configured_store: Any = store_dependency,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
     ) -> SubmissionReceipt:
         return configured_store.submit_publication(
             submission,
@@ -255,12 +218,9 @@ def create_app(
     )
     def submit_macro_insight(
         submission: MacroInsightSubmission,
-        idempotency_key: Annotated[
-            str,
-            Header(alias="Idempotency-Key", min_length=8, max_length=160),
-        ],
-        _writer: Any = writer_dependency,
-        configured_store: Any = store_dependency,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
     ) -> SubmissionReceipt:
         return configured_store.submit_macro_insight(
             submission,

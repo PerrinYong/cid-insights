@@ -13,7 +13,16 @@ from cid_insights_api.contracts import (
     PublicationDocumentSubmission,
     PublicationSubmission,
 )
+from cid_insights_api.submission_artifacts import (
+    load_publication_submission,
+    load_raw_snapshot_submission,
+)
 from pydantic import ValidationError
+
+
+def test_original_submission_builder_imports_remain_compatible() -> None:
+    assert raw_snapshot_submission is load_raw_snapshot_submission
+    assert publication_submission is load_publication_submission
 
 
 def test_raw_snapshot_upload_preserves_original_line_endings(tmp_path: Path) -> None:

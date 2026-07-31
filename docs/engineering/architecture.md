@@ -166,6 +166,25 @@
 - 不执行 LLM，不重新计算本地统计，不接受缺少 GPT-5.6 模型来源的 Insight；
 - 原始与规范数据、Publication 与 Macro Insight 按外键依赖顺序提交。
 
+实现内部保持单向依赖：
+
+```text
+app.py ───────────────→ dependencies.py ─────→ store.py
+   │                            │
+   └──────────────→ contracts.py
+
+client.py ────────────→ submission_artifacts.py ─────→ contracts.py
+   │
+   └──────────────→ HTTPS API
+```
+
+- `app.py` 只装配路由、异常和中间件；
+- `dependencies.py` 只解析 API Store 与写入认证；
+- `submission_artifacts.py` 只从本地不可变文件构造提交契约，不发起网络请求；
+- `client.py` 只编排抓取、提交和 CLI 输出，不解释业务内容；
+- `store.py` 是 PostgreSQL 读写边界，不读取本地 Agent 工作目录；
+- 公共路径、请求 Schema、状态码和旧 Python 导入必须由兼容性测试锁定。
+
 ### Publication
 
 - 生成前端稳定契约并通过 API 提交；

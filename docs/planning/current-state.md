@@ -155,7 +155,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - 业务/商业/社会与技术/技术栈双主线输出；
 - 每个 Claim 绑定 Metric、Matrix 或 Insight Candidate，并复算字段路径与精确值；
 - CLI 与 Desktop 复用同一 Prompt；Agent Run 保存实际模型、推理强度和数据版本；
-- 不可变报告资产同步到 RDS `cid_analytics`，默认进入人工复核状态。
+- 不可变报告资产默认进入人工复核状态；Owner 批准后可通过认证 API 上传到
+  RDS `cid_analytics`。
 
 ### 生产数据持久化
 
@@ -165,7 +166,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - `cid_ops` 保存 Migration 和同步运行审计；
 - 版本化 SQL Migration、不可变内容哈希、稳定 ID 和唯一约束保证幂等；
 - 单次同步在事务中完成，失败不留下部分生产版本；
-- Agent 不连接数据库；`Finalize` / `Compile` 只在确定性校验和发布后同步；
+- Agent 不连接数据库；`Finalize` / `Compile` 生成确定性校验后的可上传资产，日常生产
+  由认证 API 写入；
 - 本地文件、DuckDB / Parquet 和 Serving 继续承担研究交接、审核、重建、对账和
   浏览器契约，不被 RDS 取代。
 
@@ -190,9 +192,10 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### 日常运行
 
-- 本地 Codex 自动任务 `cid-insights` 已启用，使用 `gpt-5.6-sol`、`medium` 推理强度，
-  Asia/Shanghai 每天 01:00 执行，只通知失败运行；
-- `inspect-production-readiness` 在任何无人值守写入前确定性验证仓库、完整 Git 工作区、
+- 本地 Codex 自动任务 `cid-insights` 当前暂停；Owner 先用手动脚本和 Desktop Session
+  跑通流程，恢复后按目标契约使用 `gpt-5.6-sol`、`medium` 推理强度，在
+  Asia/Shanghai 每天 01:00 执行并只通知失败运行；
+- `inspect-production-readiness` 在恢复无人值守写入前确定性验证仓库、完整 Git 工作区、
   来源基线、关键配置、链接健康 / 身份审计兼容性，以及实际 Codex Desktop automation
   与版本化日程在启用状态、时间、模型、推理强度、通知、执行环境、项目绑定、目录和 Prompt
   上的一致性，失败时非零退出；
@@ -259,6 +262,10 @@ Owner 入口：
 .\scripts\cid-insights.ps1 -Phase Preview
 ```
 
+其中 `DatabaseMigrate`、`DatabaseSync` 和 `DatabaseStatus` 是 ECS 或数据库维护主机上的
+可信维护入口，不是本地 LLM 日常发布方式。经过校验的本地结果通过认证 API 上传，具体命令
+见 [Owner 日常工作流](../operations/owner-daily-workflow.md)。
+
 有界历史覆盖：
 
 ```powershell
@@ -322,6 +329,9 @@ Owner 分析接下来 N 个未覆盖项目：
 - 已提供 Raw、Normalized、Project Insight、Publication 和 Macro Insight 五类上传入口；
 - 写接口具有 Bearer Token、Pydantic、SHA-256、稳定 ID 和 `Idempotency-Key` 边界；
 - `cid_ops.api_submissions` 保存每次上传的资源和幂等回执；
+- API 已按路由装配、认证依赖、提交契约、本地产物加载、HTTP/CLI 和 PostgreSQL Store
+  分离；旧 Store 和构造函数导入保留兼容别名；
+- OpenAPI 回归测试固定现有路径、方法和 `Idempotency-Key` 协议；
 - 已提供 ECS cron 上游同步脚本；脚本带运行锁，通过 API 上传 Raw 与 Normalized 数据，
   不向仓库提交每日原始 Markdown；
 - GitHub Actions 不承担生产数据同步，避免额外账单消耗；

@@ -7,7 +7,7 @@
 ```text
 .
 ├── apps/
-│   ├── api/                         # FastAPI 读 API 与受认证上传边界
+│   ├── api/                         # FastAPI 路由、依赖、提交契约、产物加载与 RDS Store
 │   └── web/                         # 面向用户的独立 Vue 前端
 ├── pipeline/
 │   ├── src/cid_insights/            # Python 数据生产与编译实现
@@ -133,6 +133,21 @@ FastAPI 后端只承担真实在线职责：
 - 校验 Bearer Token、Pydantic 契约、模型来源、校验和、依赖顺序和幂等键；
 - 以事务写入 RDS，并记录 `cid_ops.api_submissions` 回执；
 - 不运行 LLM，不重新计算统计，不读取浏览器状态。
+
+内部文件按“协议、装配、副作用”划分：
+
+| 文件 | 单一职责 |
+| --- | --- |
+| `app.py` | HTTP 路由、中间件、异常映射和应用装配 |
+| `dependencies.py` | API Store 可用性和 Bearer Token 认证 |
+| `contracts.py` | 提交协议、跨字段约束和内容完整性 |
+| `submission_artifacts.py` | 从本地产物加载提交协议 |
+| `client.py` | HTTPS 上传、上游抓取编排和 CLI |
+| `store.py` | PostgreSQL 事务、查询和提交回执 |
+
+允许依赖方向是 `app → dependencies/store/contracts`、`client → submission_artifacts/contracts`
+和 `submission_artifacts → pipeline contracts`。Store 不依赖文件系统 Artifact，Artifact
+加载器不依赖 HTTP 或 RDS。
 
 ### `apps/web/`：面向用户的产品应用
 

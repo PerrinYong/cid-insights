@@ -36,6 +36,34 @@ def test_health_and_public_documents_are_readable_without_writer_auth() -> None:
     assert client.get("/api/v1/publications/current/documents/missing.json").status_code == 404
 
 
+def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> None:
+    schema = create_app(store=FakeStore()).openapi()
+
+    assert set(schema["paths"]) == {
+        "/health",
+        "/api/v1/publications/current",
+        "/api/v1/publications/current/documents/{document_path}",
+        "/api/v1/submissions/raw-snapshots",
+        "/api/v1/submissions/normalized-snapshots",
+        "/api/v1/submissions/project-insights",
+        "/api/v1/submissions/publications",
+        "/api/v1/submissions/macro-insights",
+    }
+    for route in (
+        "/api/v1/submissions/raw-snapshots",
+        "/api/v1/submissions/normalized-snapshots",
+        "/api/v1/submissions/project-insights",
+        "/api/v1/submissions/publications",
+        "/api/v1/submissions/macro-insights",
+    ):
+        parameters = schema["paths"][route]["post"]["parameters"]
+        idempotency_header = next(
+            parameter for parameter in parameters if parameter["name"] == "Idempotency-Key"
+        )
+        assert idempotency_header["in"] == "header"
+        assert idempotency_header["required"] is True
+
+
 def test_unsafe_publication_document_paths_are_rejected() -> None:
     client = TestClient(create_app(store=FakeStore()))
 

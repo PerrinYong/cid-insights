@@ -6,6 +6,11 @@
 
 ### Framework
 
+- 将 FastAPI 内部按路由装配、认证依赖、提交契约、本地产物加载、HTTP/CLI 和
+  PostgreSQL Store 划分，保留旧 Store 与提交构造函数导入兼容性，并以 OpenAPI 回归固定
+  现有路径、方法和 `Idempotency-Key` 协议。同步架构、开发、RDS、发布和 Owner 运维
+  文档：日常生产统一经认证 API 写入 RDS，直连命令只用于可信维护；本地 Scheduled task
+  当前暂停，Owner 先手动跑通完整流程。
 - 接受 ADR 0009：将 LLM Insight 拆分为项目级结构化研究与聚合级宏观研判，两者之间
   由 Python 确定性统计隔离。项目级结果覆盖分类、现状、业务、商业模式和技术实现；
   聚合级 Agent 只解释冻结的 Metric Snapshot、Insight Candidate 和代表项目，不重新

@@ -98,9 +98,13 @@ scripts\cid-insights.bat databasesync
 scripts\cid-insights.bat databasestatus
 ```
 
-`Finalize` 和 `Compile` 检测到 `CID_RDS_DSN` 后会自动执行同步。生产部署确认 RDS 可用后，
-设置 `CID_RDS_REQUIRED=true`；此时缺少 DSN 或同步失败会使控制流程失败并要求幂等重试。
-Required 模式还会在编译或晋级写入前先执行 Migration 与连接检查，尽早发现网络和配置故障。
+`DatabaseMigrate`、`DatabaseSync` 和 `DatabaseStatus` 是受信维护环境使用的直连入口，服务于
+首次装载、灾难恢复和数据库对账。为保持已有控制命令兼容，`Finalize` / `Compile` 在显式
+配置 `CID_RDS_DSN` 的可信维护环境中仍可调用该入口；本地 ChatGPT 生产环境不应配置生产
+Writer DSN。
+
+日常生产发布的标准路径是“本地校验 → 上传客户端 → FastAPI → RDS”。生产 API 环境设置
+`CID_RDS_REQUIRED=true`；此时缺少 DSN 或同步失败必须使操作失败并支持幂等重试。
 
 ## 6. 线上上传接口
 

@@ -2,6 +2,8 @@
 
 > 交付日期：2026-07-30
 >
+> 最后更新：2026-07-31
+>
 > 交付范围：数据生产、Agent Insight、确定性分析、数据编译与本地产品预览框架
 >
 > 当前结论：系统框架可以交付；历史项目 Insight 覆盖不作为本阶段完成条件
@@ -18,13 +20,13 @@
   → 程序校验、复核分流和正式晋级
   → 程序聚合、统计并生成 DuckDB / Parquet
   → 编译版本化 Serving 与 Web JSON
-  → 按生产版本同步到阿里云 RDS PostgreSQL
-  → README 摘要和本地产品网页
+  → 受认证 API 提交到阿里云 RDS PostgreSQL
+  → README 摘要、公开读 API 和 Vue 产品网页
 ```
 
 这意味着系统的生产方法、数据契约、脚本入口、失败恢复、质量门禁和产品消费路径已经
-成立。它不意味着全部历史项目已经完成 Insight，也不意味着 RDS 实例和 Web 生产部署
-已经完成。
+成立。它不意味着全部历史项目已经完成 Insight，也不代表 ECS、RDS 和公开 Web 已完成
+本仓库可验证的生产联调验收。
 
 本阶段以“系统是否能正确、可重复地处理任意新增项目”为验收对象，不以“已处理多少历史
 项目”为验收对象。扩大覆盖率是交付后的内容生产任务，可以由 Owner 按容量和价值逐批
@@ -118,7 +120,7 @@ Agent、精确 LLM 模型、正式结果目录和文件清单。`approved` 表�
 | --- | --- |
 | Codex CLI | 增加 `-ExecuteAgent` |
 | ChatGPT Desktop Session | 省略 `-ExecuteAgent`，执行 `data/owner/analysis-run-request.md` |
-| ChatGPT Desktop Scheduled task | 启用使用 `prompts/daily-production.md` 的本地日程 |
+| ChatGPT Desktop Scheduled task | 当前暂停；流程验收后启用使用 `prompts/daily-production.md` 的本地日程 |
 
 示例：
 
@@ -158,7 +160,7 @@ Agent、精确 LLM 模型、正式结果目录和文件清单。`approved` 表�
 7. 生成不可变 Serving 版本；
 8. 发布浏览器 JSON；
 9. 更新 README 数据摘要、Owner 状态和产品预览；
-10. 配置 RDS 后，事务式同步原始、规范、LLM Insight 和编译结果。
+10. 生成可通过上传客户端提交的原始、规范、LLM Insight 和编译结果。
 
 如果有复核项：
 
@@ -168,6 +170,27 @@ Agent、精确 LLM 模型、正式结果目录和文件清单。`approved` 表�
 
 然后打开 `data/owner/review-workspace.html`，按其中的项目路径和恢复命令处理。程序不提供
 绕过证据或 Taxonomy 门槛的“一键批准”。
+
+### Step 3.5：提交到线上 API
+
+生产路径不让本地 Agent 或浏览器直连 RDS：
+
+```powershell
+$env:CID_API_BASE_URL = "https://api.cid.example.com"
+$env:CID_API_WRITE_TOKEN = "<secret>"
+
+.\scripts\cid-insights-upload.ps1 capture-source
+.\scripts\cid-insights-upload.ps1 project-insight `
+  data\analysis-artifacts\<project-id>\<analysis-id>
+.\scripts\cid-insights-upload.ps1 publication `
+  data\serving\<data-version>\manifest.json
+.\scripts\cid-insights-upload.ps1 macro-insight `
+  data\macro-insights\<report-id>
+```
+
+上传顺序是 Raw → Normalized → Project Insight → Publication → Macro Insight。重复请求复用
+原幂等键；内容变化不能复用旧键。`DatabaseSync` 只用于受信维护环境的首次装载、恢复和
+对账，不是日常内容发布入口。
 
 ### Step 4：验证和本地预览
 
@@ -201,7 +224,11 @@ data/analytical/{data_version}
     ↓
 apps/web/public/data/{data_version}
     ↓
+authenticated API
+    ↓
 Alibaba Cloud RDS PostgreSQL
+    ↓
+public read API → Vue Web
 ```
 
 ### 编译结果
@@ -261,6 +288,7 @@ Alibaba Cloud RDS PostgreSQL
 - 确定性指标、交叉矩阵、相似度、趋势门槛和报告数据；
 - DuckDB / Parquet、SQL 对账、不可变 Serving 和原子 Web 数据发布；
 - RDS PostgreSQL 分层 Schema、版本化 Migration、幂等同步和运行审计；
+- FastAPI 公开读取、五类受认证上传、OpenAPI 兼容性和 API 模块边界；
 - README 摘要、Vue 产品框架、项目详情、趋势、图谱、报告和方法页；
 - 桌面、移动、键盘、数据表、错误重试和浏览器回归；
 - 手动脚本入口与可选本地 Scheduled task。
@@ -271,11 +299,9 @@ Alibaba Cloud RDS PostgreSQL
 - 低覆盖下强行生成趋势；
 - 个人博客子域名、CDN、缓存和访问日志；
 - ECS 自动部署；
-- RDS 生产实例开通、网络与凭据配置、首次真实同步验收；
-- 聚合级 Macro Insight Job、报告 Schema、指标引用校验和运行入口；
-- 写入型后端 API；
+- ECS/RDS 网络、凭据、真实上传和恢复演练的本仓库联调验收；
 - 浏览器内人工复核后台；
-- 订阅、收藏、个性化和公开访问 API。
+- 订阅、收藏、个性化和面向第三方的通用开放 API。
 
 这些能力需要新的产品与部署决策，不应被包装成当前系统缺陷或为了“框架完整”提前实现。
 
@@ -303,12 +329,13 @@ Alibaba Cloud RDS PostgreSQL
 - 所有正式结论可追溯到模型、Prompt、证据与数据版本：通过；
 - DeepSeek、GPT-5 和无运行证明资产不能进入正式数据：通过；
 - 程序聚合、DuckDB / Parquet、Serving 和 Web JSON 可重建：通过；
-- RDS Schema、Migration、幂等同步和状态检查框架：通过；生产实例连接待验收；
+- RDS Schema、Migration、幂等同步和状态检查框架：通过；生产实例联调待验收；
+- FastAPI 公开读取和五类受认证上传：通过；OpenAPI 协议回归已建立；
 - Python、前端、Schema、语义回归、构建、端到端与可访问性门禁：通过；
 - 历史 2,725 项全部完成 Insight：明确不是本阶段硬门槛。
 
-剩余 12 分主要来自内容样本覆盖仍低、成本遥测未被所有宿主提供，以及 RDS 实例、Web
-生产部署和写入型后端尚未完成。它们不会阻止当前系统作为第一阶段框架交付。
+剩余 12 分主要来自内容样本覆盖仍低、成本遥测未被所有宿主提供，以及 ECS/RDS/Web
+生产联调、域名和运维闭环尚未完成。它们不会阻止当前系统作为第一阶段框架交付。
 
 ## 9. 下一阶段实施边界
 
@@ -328,6 +355,6 @@ Alibaba Cloud RDS PostgreSQL
 - 用真实数据执行并验收首个 Macro Insight，建立 Owner 审核和线上发布门槛；
 - 定义 Web 公开字段与私有字段；
 - 配置个人博客子域名和正式部署；
-- 开通 RDS 实例，完成 VPC、白名单、TLS、密钥和首次全量同步验收；
+- 完成 ECS/RDS 的 VPC、白名单、TLS、密钥、首次全量上传和恢复验收；
 - 建立公开成果摘要的自动筛选与更新流程；
 - 将来需要搜索、账户、复核写入或订阅时，在现有私有 API 上增加经过验证的独立能力；

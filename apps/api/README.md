@@ -8,6 +8,15 @@ CID Insights 的独立后端服务，提供：
 - 基于 `Idempotency-Key`、内容哈希和稳定资源 ID 的幂等写入；
 - Agent、精确模型版本、Prompt、证据和数据版本的完整来源记录。
 
+模块边界：
+
+- `app.py`：HTTP 路由、异常映射和应用装配；
+- `dependencies.py`：RDS 可用性与写入认证依赖；
+- `contracts.py`：线上提交协议及跨字段完整性校验；
+- `submission_artifacts.py`：从本地产物构造提交协议；
+- `client.py`：HTTP 提交与命令行入口；
+- `store.py`：读写 API 使用的 PostgreSQL 持久化边界。
+
 本地启动：
 
 ```powershell

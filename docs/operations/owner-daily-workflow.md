@@ -99,11 +99,12 @@ uv run python -m cid_insights bootstrap-baseline
 该命令不会创建数千个历史 Agent 任务。历史项目覆盖使用单独、有界的
 `prepare-backfill`，不得混入每日新增链路。
 
-### 配置本地 ChatGPT 定时任务
+### 本地 ChatGPT 定时任务（当前暂停）
 
-当前 ChatGPT / Codex 桌面应用中的独立 Scheduled task 已配置为：
+系统已保留以下目标契约，但当前由 Owner 手动跑通和熟悉流程，Scheduled task 不应处于
+`ACTIVE`：
 
-- 任务 ID：`cid-insights`，状态为 `ACTIVE`；
+- 任务 ID：`cid-insights`；
 - 执行环境：本地项目，目录选择本仓库；
 - 运行时间：每天 01:00（Asia/Shanghai）；
 - 执行模型：`gpt-5.6-sol`，推理强度 `medium`；
@@ -121,7 +122,7 @@ ChatGPT 网页端的任务不能直接使用本机文件夹；本项目的日常
 仓库日程配置位于
 [`config/schedules/daily.json`](../../config/schedules/daily.json)。它是可审计、可评审的
 期望运行契约；真正的触发器仍由 ChatGPT 桌面应用管理，不由 GitHub Actions 代替。
-修改运行时间、模型或 Prompt 后，必须同时检查桌面任务与仓库配置，避免二者漂移。
+恢复自动化前，必须同时检查桌面任务与仓库配置，避免二者漂移。
 配置中的模型代表任务宿主的预设；每次研究产物的 `agent-run.json` 仍必须记录该次运行
 实际报告的模型标识，不能机械复制配置值或在宿主未提供时猜测。
 
@@ -135,13 +136,17 @@ ChatGPT 网页端的任务不能直接使用本机文件夹；本项目的日常
 
 **如何做**
 
-`inspect-production-readiness` 先验证当前目录确实是仓库根、工作区没有未提交且未被 Git
+`inspect-production-readiness` 是恢复无人值守运行前的严格门禁。它先验证当前目录确实是
+仓库根、工作区没有未提交且未被 Git
 忽略的修改、
 增量来源基线存在，以及来源、身份、链接健康、质量、Taxonomy 和日程配置能够解析。已有
 链接健康与身份审计状态还必须与当前来源基线兼容。它还会从日程声明定位 Codex Desktop
-实际 `automation.toml`，核对任务已启用、每天 01:00、实际模型满足 GPT-5.6 门槛、推理
+实际 `automation.toml`，在恢复自动化时核对任务已启用、每天 01:00、实际模型满足
+GPT-5.6 门槛、推理
 强度、通知策略、本地执行环境、具体 Codex 项目、唯一项目目录和仓库 Prompt 引用。它只读
-检查，不会静默修复任务配置或重建损坏状态。
+检查，不会静默修复任务配置或重建损坏状态。Scheduled task 暂停期间，
+`automation_inactive` 和 `safe_to_start=false` 是预期结果；手动流程仍需处理报告中的其他
+问题。
 
 随后 `inspect-runs` 对照 `run-state.json` 和真实任务目录，重新计算 pending、approved、
 review required 与 rejected 数量。恢复动作只由 pending 任务决定，但研究生命周期统计会
@@ -151,8 +156,12 @@ review required 与 rejected 数量。恢复动作只由 pending 任务决定，
 **如何启动**
 
 ```powershell
-.\scripts\cid-insights.ps1 -Phase Preflight
+# 当前手动运行：检查队列与状态
 .\scripts\cid-insights.ps1 -Phase Inspect
+.\scripts\cid-insights.ps1 -Phase Status
+
+# 仅在准备恢复无人值守任务时执行严格门禁
+.\scripts\cid-insights.ps1 -Phase Preflight
 ```
 
 当巡检报告 `review`，或 Owner 需要集中查看异常任务时，生成本地只读工作台：
@@ -166,9 +175,10 @@ review required 与 rejected 数量。恢复动作只由 pending 任务决定，
 精确恢复命令；pending 研究任务不会被误列为人工复核。该文件仅供本机使用，受 Git 忽略，
 不进入 Serving、README 或公开网站，也不包含 Evidence 摘录、失败尝试消息或人工备注。
 
-只有预检输出 `safe_to_start=true`，且运行巡检输出
-`safe_to_start_daily_run=true`，才能新建日常运行。预检失败时按照 `issues` 修复，禁止用
-参数绕过未提交修改或损坏基线。`selected_active_run_id`
+无人值守模式只有预检输出 `safe_to_start=true`，且运行巡检输出
+`safe_to_start_daily_run=true`，才能新建日常运行。当前手动模式应先确认 Git 工作区、
+来源基线和关键配置无异常，再要求运行巡检输出 `safe_to_start_daily_run=true`；不得把
+预期的 `automation_inactive` 延伸为对其他问题的豁免。`selected_active_run_id`
 表示需要先恢复的日常来源运行；`selected_maintenance_run_id` 表示日常运行完成后应恢复的
 人工复核或历史回填运行。维护运行不会阻止新的日常同步。出现
 `operator_attention_required=true` 时保留现场，不手工改写状态文件。
@@ -265,7 +275,7 @@ LLM 分析由两个独立维度确定：先选择任务，再选择由哪个界�
 
 | 方式 | 控制面入口 | 用途 |
 | --- | --- | --- |
-| 每日增量 | Scheduled task，或 `Research -RunId <run_id>` | 处理 Step 1 发现的新增和实质变化项目 |
+| 每日增量 | 当前使用 `Research -RunId <run_id>`；恢复后可由 Scheduled task 触发 | 处理 Step 1 发现的新增和实质变化项目 |
 | 指定项目 | `Analyze -RunId <run_id> -ProjectId <id...>` | 研究一个或多个明确项目 |
 | 接下来 N 个 | `Analyze -RunId <run_id> -Limit <N>` | 按确定性覆盖队列补齐历史项目 |
 
@@ -275,7 +285,7 @@ LLM 执行方式：
 | --- | --- | --- | --- |
 | Codex CLI | 控制命令增加 `-ExecuteAgent` | `prompts/project-insight-run.md` 生成的运行 Prompt | `codex_cli` |
 | ChatGPT Desktop Session | 省略 `-ExecuteAgent`，执行 `data/owner/analysis-run-request.md` | 与 CLI 相同的运行 Prompt | `chatgpt_desktop_session` |
-| ChatGPT Desktop Scheduled task | 启用本地日程 | `prompts/daily-production.md` 调度，单项目遵循 `prompts/project-insight.md` | `chatgpt_desktop_scheduled_task` |
+| ChatGPT Desktop Scheduled task | 当前暂停；流程验收后启用本地日程 | `prompts/daily-production.md` 调度，单项目遵循 `prompts/project-insight.md` | `chatgpt_desktop_scheduled_task` |
 
 手动命令：
 
@@ -348,24 +358,24 @@ LLM 执行方式：
 `resume-review` 命令记录说明，再重新执行 `Finalize`。工作台不提供直接批准按钮，
 不得通过编辑状态文件绕过质量门禁。
 
-**RDS 持久化**
+**RDS 维护入口**
 
-首次部署或 Migration 变化后执行：
+首次部署或 Migration 变化后，在 ECS 或数据库维护主机执行：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate
 ```
 
-`Finalize` 和 `Compile` 在存在 `CID_RDS_DSN` 时自动执行数据库同步。也可以从当前已校验
-数据版本单独重放：
+需要恢复或对账时，可以从当前已校验数据版本执行直连同步和状态检查：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase DatabaseSync
 .\scripts\cid-insights.ps1 -Phase DatabaseStatus
 ```
 
-生产环境应设置 `CID_RDS_REQUIRED=true`，使缺少连接配置或同步失败直接阻断流程。Agent
-不连接数据库；只有程序在校验、晋级和编译完成后写入。完整配置、安全边界和跨平台命令见
+这些命令属于可信维护入口，不是本地日常发布路径。日常发布使用 Step 3.7 的认证 API
+上传；本地 ChatGPT / Codex 环境不配置生产 Writer DSN。`CID_RDS_REQUIRED=true` 只在
+API 或维护环境中启用，用于阻止数据库操作被静默跳过。完整配置、安全边界和跨平台命令见
 [RDS 数据存储](../data/rds-storage.md)。
 
 ### Step 3.5：用剩余额度持续补齐历史 Insight
@@ -394,7 +404,7 @@ LLM 执行方式：
 
 **如何启动**
 
-通常由 Scheduled task 在日常运行完成后自动处理。Owner 需要手工补齐时可以执行：
+当前由 Owner 手工执行；恢复 Scheduled task 后才由日常循环使用剩余额度自动处理：
 
 ```powershell
 .\scripts\cid-insights.ps1 `
@@ -442,7 +452,7 @@ Python 完成统计后，Macro Agent 只读取冻结的 `analytics.json`、`over
 .\scripts\cid-insights.ps1 -Phase MacroResearch `
   -RunId macro-job-<id> -ExecuteAgent
 
-# 3. 校验引用、固化报告并同步 RDS
+# 3. 校验引用并固化可上传报告
 .\scripts\cid-insights.ps1 -Phase MacroFinalize -RunId macro-job-<id>
 ```
 
@@ -483,6 +493,20 @@ $env:CID_API_WRITE_TOKEN = "<secret>"
 
 默认以 Snapshot ID、Analysis ID、Data Version 或 Report ID 作为幂等键。重复提交相同内容
 不会产生重复数据；稳定 ID 或幂等键对应不同内容时必须失败。
+
+**上传故障定位**
+
+| 结果 | 首先检查 | 对应实现 |
+| --- | --- | --- |
+| 本地文件读取或校验失败 | Artifact 路径、manifest、字节数和 SHA-256 | `submission_artifacts.py` / `contracts.py` |
+| `401` | `CID_API_WRITE_TOKEN` 与服务端 Token 是否一致 | `dependencies.py` |
+| `409` | 幂等键是否被不同内容复用 | `store.py` / `cid_ops.api_submissions` |
+| `413` | API 与反向代理请求体上限 | `CID_API_MAX_UPLOAD_BYTES` / ECS 代理 |
+| `422` | Schema、模型来源或前置资源是否满足 | `contracts.py` / RDS 依赖顺序 |
+| `503` | API 配置、RDS 连接和 Migration 状态 | `dependencies.py` / `store.py` |
+
+排障时不得把完整请求体、Bearer Token 或未公开分析内容写入日志。网络重试继续使用原
+`Idempotency-Key`；只有确认输入内容已经变化时才创建新键。
 
 生产上游同步由 ECS cron 调用同一确定性入口，不使用 GitHub Actions。即使 API 和同步脚本
 运行在同一台 ECS，也继续通过 API 提交，保证认证、Schema、幂等回执和审计只有一个写入
@@ -699,17 +723,17 @@ uv run python -m cid_insights inspect-runs --limit 20
 
 | 周期 | 自动 / 人工 | 结果 |
 | --- | --- | --- |
-| 每日 | 程序 + 本地 ChatGPT；Owner 看异常 | 新增/变化项目 Insight、当前数据版本 |
+| 每日（当前手动） | Owner 触发程序和本地 ChatGPT | 新增/变化项目 Insight、当前数据版本 |
 | 每周 | 程序冻结统计包；聚合级 Agent 解释；Owner 审阅 | 新增项目观察与弱信号 |
 | 每月 | 程序比较完整窗口；聚合级 Agent 解释；Owner 审阅 | 满足样本门槛的业务、社会与技术趋势报告 |
 | 按需 | Owner | Taxonomy、身份冲突、Prompt、质量策略和部署变更 |
-| 有界回填 | 本地 ChatGPT；Owner 看异常 | 使用每日剩余研究额度提升历史覆盖，不挤占新增 |
+| 有界回填（当前手动） | Owner 触发本地 ChatGPT | 使用本轮剩余研究额度提升历史覆盖，不挤占新增 |
 
 ### 历史项目全部覆盖
 
 “所有项目最终至少有一份 GPT-5.6 或后续模型 Insight”是覆盖目标，不等于一次性创建
-数千个任务。每天新增链路优先；空闲容量由 Scheduled task 自动用于有界回填。Owner
-可以只读检查：
+数千个任务。每天新增链路优先；当前由 Owner 手动决定是否把空闲容量用于有界回填，恢复
+Scheduled task 后再自动分配。Owner 可以只读检查：
 
 ```powershell
 uv run python -m cid_insights inspect-coverage

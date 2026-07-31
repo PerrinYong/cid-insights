@@ -1,21 +1,20 @@
 # 每日内容生产运行手册
 
-> 状态：prepare、确定性审核、恢复、晋级、聚合与前端数据发布可运行；正式
-> Scheduled task 使用 `prompts/daily-production.md`。本地任务
-> `cid-insights` 已启用，每天 01:00（Asia/Shanghai）使用 `gpt-5.6-sol`、
-> `medium` 推理强度执行，只通知失败运行。
+> 状态：prepare、确定性审核、恢复、晋级、聚合与前端数据发布可运行。当前暂停本地
+> Scheduled task，由 Owner 手动执行并验收完整流程；恢复自动化时使用
+> `prompts/daily-production.md`、`gpt-5.6-sol` 和 `medium` 推理强度。
 
 ## 1. 运行边界
 
 日常流程由两种执行者协作：
 
 - 确定性程序：准备任务、校验、合并、统计、生成 DuckDB / Parquet 分析快照与
-  serving bundle，并把校验后的生产版本同步到 RDS；
-- Codex / ChatGPT 定时任务：研究任务清单中的新增或实质变化项目。
+  serving bundle，再由上传客户端经认证 API 提交生产版本；
+- Codex / ChatGPT：当前由 Owner 手动触发研究；流程验收后可恢复 Scheduled task。
 
 Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、不计算全局指标、不发布网站。
 
-## 2. 推荐节奏
+## 2. 目标自动化节奏
 
 | 时间（Asia/Shanghai） | 阶段 | 执行者 | 失败处理 |
 |---|---|---|---|
@@ -26,13 +25,14 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 | 02:30 | publication-ready | 程序 | 不影响当前公开版本 |
 | 工作日白天 | review | 人工 | 只处理异常和重点案例 |
 
-实际定时配置见 `config/schedules/daily.json`。
-该文件保存期望运行契约，桌面应用保存真正触发器；`inspect-production-readiness` 会把
-实际 `automation.toml` 与该契约确定性对账。调整时间、模型、目录或 Prompt 后，两处未
-同步时下一轮会停止。每个 `agent-run.json` 仍必须写入执行宿主在该次运行中报告的实际
-模型，不能用配置值替代运行证明。
+当前手动执行相同阶段，不受表中时刻约束。目标定时配置见 `config/schedules/daily.json`；
+该文件保存未来恢复自动化时的期望运行契约，桌面应用保存真正触发器。
+`inspect-production-readiness` 只作为恢复无人值守运行前的门禁，会把实际
+`automation.toml` 与该契约确定性对账；任务暂停期间报告 `automation_inactive` 属于预期。
+每个 `agent-run.json` 仍必须写入执行宿主在该次运行中报告的实际模型，不能用配置值替代
+运行证明。
 
-## 3. Codex / ChatGPT 定时任务
+## 3. Codex / ChatGPT 定时任务（当前暂停）
 
 当前官方能力允许桌面端 Scheduled task 在本地项目目录或隔离 worktree 中运行。需要：
 
@@ -42,7 +42,7 @@ Agent 只能写入单个任务的 `output/` 目录。它不修改正式数据、
 - 默认沙箱允许读取项目、访问必要的公开网页并写入工作区；
 - 在正式启用前先手动测试提示词，并检查最初几次运行。
 
-使用“独立 scheduled task”，而不是依赖长期聊天上下文。完整生命周期提示词使用
+恢复自动化时使用“独立 scheduled task”，而不是依赖长期聊天上下文。完整生命周期提示词使用
 `prompts/daily-production.md`；单项目研究约束仍由
 `prompts/project-insight.md` 定义。任务选择当前本地仓库，以便在多次运行间
 保留 `data/current` 和未完成运行；开始前必须检查工作树，避免覆盖维护者修改。
@@ -246,10 +246,11 @@ Analysis Artifact，并参与 Bundle SHA-256。方法页只公开尝试次数、
 正式项目 ID 和全部规范 URL 身份指纹兼容的现有健康与身份基线。存在 pending、rejected 或
 review-required 任务时不会推进完整运行或来源基线，必须先解决或做出明确复核决定。
 
-Owner 控制面的 `Finalize` / `Compile` 在 `CID_RDS_DSN` 存在时继续执行 `rds-sync`；
-生产环境应设置 `CID_RDS_REQUIRED=true`，禁止无配置静默跳过。RDS 同步以当前 Serving
-manifest 为版本边界，在单个事务内写入原始、规范、Insight 和编译层；失败不影响已经
-原子发布的文件资产，但控制入口返回失败，必须修复后幂等重试。Agent 从不持有数据库写权限。
+Owner 控制面的 `Finalize` / `Compile` 生成并校验可上传资产，不要求本地 Agent 环境持有
+生产 RDS DSN。日常生产按依赖顺序通过认证 API 上传原始、规范、Project Insight、
+Publication 和 Macro Insight；上传失败保留本地不可变资产，修复后使用相同
+`Idempotency-Key` 幂等重试。`DatabaseSync` 只用于 ECS 或数据库维护主机上的恢复与对账，
+不是日常发布入口。Agent 从不持有数据库写权限。
 人工复核和历史回填运行处于 `partial`、不存在 review-required / rejected、同时已有
 approved 资产时，可以使用 `publish-approved` 晋级这些资产并重建分析快照与公开数据。
 该检查点发布不改变运行状态、不移动来源、链接健康或身份审计基线，pending Job 继续留在
