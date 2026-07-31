@@ -5,32 +5,23 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
-import pytest
 from cid_insights.contracts.serving import ServingFile, ServingManifest
 from cid_insights.contracts.source import SourceFileSnapshot, UpstreamSnapshot
 from cid_insights_api.client import (
     analytics_submission,
-    publication_submission,
     raw_snapshot_submission,
     web_release_submission,
-)
-from cid_insights_api.contracts import (
-    PublicationDocumentSubmission,
-    PublicationSubmission,
 )
 from cid_insights_api.store import _json_text
 from cid_insights_api.submission_artifacts import (
     load_analytics_submission,
-    load_publication_submission,
     load_raw_snapshot_submission,
     load_web_release_submission,
 )
-from pydantic import ValidationError
 
 
-def test_original_submission_builder_imports_remain_compatible() -> None:
+def test_submission_builder_aliases_match_their_loaders() -> None:
     assert raw_snapshot_submission is load_raw_snapshot_submission
-    assert publication_submission is load_publication_submission
     assert analytics_submission is load_analytics_submission
     assert web_release_submission is load_web_release_submission
 
@@ -69,43 +60,6 @@ def test_raw_snapshot_upload_preserves_original_line_endings(tmp_path: Path) -> 
     submission = raw_snapshot_submission(manifest_path)
 
     assert submission.files[0].content.encode("utf-8") == content
-
-
-def test_publication_submission_verifies_exact_serving_bytes(tmp_path: Path) -> None:
-    content = b'{\r\n  "schema_version": "1.0"\r\n}\r\n'
-    document_path = tmp_path / "overview.json"
-    document_path.write_bytes(content)
-    manifest = ServingManifest(
-        data_version="data-test",
-        generated_at=datetime.now(UTC),
-        files=[
-            ServingFile(
-                path="overview.json",
-                sha256=hashlib.sha256(content).hexdigest(),
-                byte_count=len(content),
-            )
-        ],
-    )
-    manifest_path = tmp_path / "manifest.json"
-    manifest_path.write_text(
-        json.dumps(manifest.model_dump(mode="json")),
-        encoding="utf-8",
-    )
-
-    submission = publication_submission(manifest_path)
-
-    assert submission.documents[0].content.encode("utf-8") == content
-
-    with pytest.raises(ValidationError, match="mismatch"):
-        PublicationSubmission(
-            manifest=manifest,
-            documents=[
-                PublicationDocumentSubmission(
-                    path="overview.json",
-                    content='{"schema_version":"changed"}',
-                )
-            ],
-        )
 
 
 def test_analytics_and_web_release_builders_separate_periodic_data_from_projection(

@@ -6,7 +6,7 @@ from typing import Literal
 
 from cid_insights.contracts.serving import AnalysisHealthMetric, CountMetric
 from cid_insights.document_blocks import synchronize_marked_block
-from cid_insights.readme_summary import load_current_publication_payloads
+from cid_insights.readme_summary import load_current_serving_payloads
 
 OWNER_STATUS_START_MARKER = "<!-- cid-insights:owner-status:start -->"
 OWNER_STATUS_END_MARKER = "<!-- cid-insights:owner-status:end -->"
@@ -46,7 +46,7 @@ def render_owner_status(public_data_root: Path) -> str:
         analysis_health,
         data_health,
         _version_history,
-    ) = load_current_publication_payloads(public_data_root)
+    ) = load_current_serving_payloads(public_data_root)
 
     projects_total = _metric(overview.metrics, "projects_total")
     developers_total = _metric(overview.metrics, "developers_total")

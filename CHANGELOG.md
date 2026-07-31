@@ -6,20 +6,28 @@
 
 ### Framework
 
+- 新增仓库根级 `AGENTS.md`，以最小篇幅固定工程边界、控制面入口、增量去重与模型来源
+  约束、迭代和验证规则，并给出项目级、多批回填及宏观 Insight 的 ChatGPT Desktop
+  Session 入口 Prompt；详细实现仍以现有架构文档和 Runbook 为准。
+- 固化 Linux / Windows 运行边界：MySQL、FastAPI 与 Vue Web 部署在 Linux；项目级和宏观
+  LLM Insight 在 Windows 本地执行并经认证 API 上传。新增 `AnalyzeLoop` Codex CLI 有界
+  批处理、`DesktopAnalyze` 入口以及可生成绝对工程根的 ChatGPT Desktop Session Prompt；
+  两种界面继续复用相同 Job、分析 Prompt、Schema、去重、模型来源和逐批 Finalize 门禁。
 - 完成 ADR 0011 的工程实现：使用 PyMySQL 与 MySQL 8 Migration 建立内容寻址 Raw、
   Core current + version、不可变 Project Insight、周期 Analytics、Report 和轻量
   Web Release；数据库只保留一份可替换的 current Web projection，不按发布版本复制
-  全部项目详情。新增 Analytics / Report / Web Release API 和上传 CLI，保留旧路由兼容，
-  增加 `PublishOnline` 跨平台控制入口。Macro 报告新增 `MacroApprove` 与不可变
+  全部项目详情。新增 Analytics / Report / Web Release API 和上传 CLI；由于旧版本未上线，
+  删除整包 Publication、旧 Macro Insight 路由和直连 `DatabaseSync`，新增
+  `SubmitCurrent` 与 `PublishOnline` 跨平台控制入口。Macro 报告新增 `MacroApprove` 与不可变
   `owner-review.json`，Report 上传和 Web Release 均拒绝未批准报告。
 - 接受 ADR 0011：生产持久化目标从 PostgreSQL 调整为阿里云 RDS MySQL 8.4，并将完整
   Publication 收敛为增量 Raw / Core / Project Insight、按周/月冻结的 Analytics 与
   Report，以及只保存当前引用的轻量 Web Release。程序继续负责全部统计和图表数据；
   LLM 只解释冻结指标。该条记录的是决策过程，具体实现见上条。
-- 将 FastAPI 内部按路由装配、认证依赖、提交契约、本地产物加载、HTTP/CLI 和
-  PostgreSQL Store 划分，保留旧 Store 与提交构造函数导入兼容性，并以 OpenAPI 回归固定
-  现有路径、方法和 `Idempotency-Key` 协议。同步架构、开发、RDS、发布和 Owner 运维
-  文档：日常生产统一经认证 API 写入 RDS，直连命令只用于可信维护；本地 Scheduled task
+- 将 FastAPI 内部按路由装配、认证依赖、提交契约、本地产物加载、HTTP/CLI 和数据库 Store
+  划分，以 OpenAPI 回归固定路径、方法和 `Idempotency-Key` 协议。当前仅实现
+  `MySqlApiStore`，数据库无关 `ApiStore` 为未来 PostgreSQL Adapter 保留迁移边界；不维护
+  未上线协议和旧 Store 类别名。日常生产统一经认证 API 写入 RDS，本地 Scheduled task
   当前暂停，Owner 先手动跑通完整流程。
 - 接受 ADR 0009：将 LLM Insight 拆分为项目级结构化研究与聚合级宏观研判，两者之间
   由 Python 确定性统计隔离。项目级结果覆盖分类、现状、业务、商业模式和技术实现；
@@ -29,9 +37,9 @@
 - 接受 ADR 0008：生产持久化采用阿里云 RDS for PostgreSQL 17，并以 `cid_raw`、
   `cid_core`、`cid_insight`、`cid_analytics`、`cid_ops` 五个 Schema 分离原始数据、
   规范实体、LLM Insight、最终编译结果和运行审计。新增 Psycopg 3 存储模块、版本化 SQL
-  Migration、不可变哈希校验、幂等事务同步、状态检查，以及 PowerShell / BAT / POSIX
-  Shell 的 `DatabaseMigrate`、`DatabaseSync`、`DatabaseStatus` 控制入口。Agent 不直写
-  数据库；DuckDB / Parquet 继续承担确定性计算与 SQL 对账。
+  Migration、不可变哈希校验、幂等事务同步和状态检查。该方案已被 ADR 0011 取代，相关
+  PostgreSQL 实现、环境变量和 `DatabaseSync` 已删除。Agent 不直写数据库；DuckDB /
+  Parquet 继续承担确定性计算与 SQL 对账。
 - 接受 ADR 0007：`PerrinYong/cid-insights` 作为私有生产仓库保存完整工程与分析资产；
   公开仓库 `PerrinYong/chinese-independent-developer-insights` 只发布成果摘要、产品截图
   和网站入口，并以 `public/chinese-independent-developer-insights` submodule 接入；
@@ -43,7 +51,7 @@
   新增跨平台 `Analyze` 控制面、`prepare-projects` 指定项目入口、正式
   `analysis-execution.json`，以及可重建的 Owner JSON / CSV 分析历史索引，逐项目连接
   分析时间、触发方式、Agent、精确模型版本、结果目录和文件清单。
-- CLI 与 ChatGPT Desktop Session 统一复用 `prompts/research-run.md`：生成后的 Prompt
+- CLI 与 ChatGPT Desktop Session 统一复用 `prompts/project-insight-run.md`：生成后的 Prompt
   只注入一次绝对工程根，工程内输入输出使用相对路径；Codex CLI 额外通过
   `CID_INSIGHTS_*` 环境变量获得工作区、运行、pending Job、Prompt、结果摘要、额度和模型
   上下文。Agent Run 与正式执行记录新增 `execution_surface`，区分 `codex_cli`、

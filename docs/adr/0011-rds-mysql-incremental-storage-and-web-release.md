@@ -40,6 +40,11 @@ PostgreSQL 独有的查询能力。
    复制的业务数据。数据库只保存当前投影、领域资产和轻量 Release Manifest。
 9. FastAPI、认证上传、幂等键、内容哈希和前后端分离边界保持不变；数据库驱动、Migration、
    SQL 方言和上传契约在后续实现迭代中迁移。
+10. 新 MySQL 实例只由版本化 Migration 初始化 Schema；首次数据装载和后续增量写入都通过
+    Raw、Normalized、Project Insight、Analytics、Report、Web Release 六类正式 API。
+    删除未上线的整包 Publication 和直连 `DatabaseSync` 兼容实现。
+11. 保留数据库无关的 `ApiStore` 端口和 HTTP 领域契约。未来若转向 PostgreSQL，通过新增
+    PostgreSQL Store Adapter 与 Migration 完成；当前不维护别名、兼容 SQL 或双数据库测试。
 
 ## 数据节奏
 
@@ -69,7 +74,7 @@ PostgreSQL 独有的查询能力。
 ## 影响
 
 - ADR 0008 被本决策取代；ADR 0010 的数据库引擎部分由本决策修订；
-- 当前 PostgreSQL 代码是待迁移实现，不代表目标数据库仍为 PostgreSQL；
+- 不保留当前 PostgreSQL 实现；未来迁移能力由数据库无关端口保障；
 - 不同时维护 PostgreSQL 与 MySQL 两套长期生产实现；
 - HTTP 公共行为、LLM 分析契约和 Web 用户行为在数据库迁移中保持兼容；
 - RDS 存储增长由真实数据变化、分析版本和周期报告决定，不再与 Web 发布次数线性绑定；

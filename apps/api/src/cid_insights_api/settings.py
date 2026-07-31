@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from cid_insights.storage.rds import RdsSettings
+from cid_insights.storage.mysql import MySqlSettings
 
 
 def _parse_origins(value: str) -> tuple[str, ...]:
@@ -12,7 +12,7 @@ def _parse_origins(value: str) -> tuple[str, ...]:
 
 @dataclass(frozen=True)
 class ApiSettings:
-    rds: RdsSettings
+    mysql: MySqlSettings
     write_token: str
     cors_origins: tuple[str, ...]
     max_upload_bytes: int = 67_108_864
@@ -30,7 +30,7 @@ class ApiSettings:
         if not 1_048_576 <= max_upload_bytes <= 268_435_456:
             raise ValueError("CID_API_MAX_UPLOAD_BYTES must be between 1 MiB and 256 MiB")
         return cls(
-            rds=RdsSettings.from_environment(),
+            mysql=MySqlSettings.from_environment(),
             write_token=token,
             cors_origins=origins,
             max_upload_bytes=max_upload_bytes,

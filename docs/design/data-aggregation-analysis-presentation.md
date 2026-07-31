@@ -57,7 +57,8 @@ CID Insights 采用：
 - 不可变分析版本和复核队列；
 - DuckDB 聚合、趋势、共现和相似度；
 - Analytics Run、Metric、Trend、Chart Dataset、Insight Candidate 与 Serving Bundle；
-- 将通过校验的增量领域资产、周期统计、报告和轻量 Web Release 同步到阿里云 RDS MySQL。
+- 将通过校验的增量领域资产、周期统计、报告和轻量 Web Release 经认证 API 提交到阿里云
+  RDS MySQL。
 
 ### 2.3 聚合级 Agent Insight
 

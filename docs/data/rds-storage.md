@@ -28,7 +28,7 @@ RDS 实例上另行验收。
 | Analytics | Analytics Run、Metric、Matrix、Trend、Chart Dataset | 每周、每月、专题或规则升级 |
 | Reports | 周报、月报、趋势和专题报告及 LLM 运行证明 | 对应周期或专题完成 |
 | Web Release | 当前 Web 引用的数据与报告版本 | 正式上线时 |
-| Ops | Migration、API Submission、同步和失败审计 | 每次数据库操作 |
+| Ops | Migration、API Submission 和失败审计 | 每次数据库操作 |
 
 线上 Web 只通过 FastAPI 查询 RDS。本地 `data/` 继续承担 Agent 文件交接、不可变审计、
 DuckDB / Parquet 计算和故障恢复，不被 RDS 取代。
@@ -212,10 +212,25 @@ ops_*
 每次提交继续携带 Bearer Token、稳定 `Idempotency-Key`、资源 ID 和内容 SHA-256。同一稳定
 ID 或幂等键对应不同内容时失败。Agent 和浏览器都不能直接连接数据库。
 
-当前 API 使用 `raw-snapshots`、`normalized-snapshots`、`project-insights`、`analytics`、
-`reports` 和 `web-releases`。`publications` 与 `macro-insights` 只保留兼容适配。
+当前 API 只使用 `raw-snapshots`、`normalized-snapshots`、`project-insights`、`analytics`、
+`reports` 和 `web-releases`。整包 `publications`、旧 `macro-insights` 和直连
+`DatabaseSync` 均已删除，因为旧版本从未上线，无兼容对象。
 
-## 10. 运维与成本边界
+## 10. 新 MySQL 实例初始化
+
+```text
+DatabaseMigrate
+  → 只执行版本化 SQL Migration
+  → 启动 FastAPI
+  → SubmitCurrent
+  → API 按 Raw → Normalized → Project Insight → Analytics → Report → Web Release 装载
+```
+
+`DatabaseMigrate` 不读取 `data/`，也不写业务数据；`SubmitCurrent` 不持有数据库账号，只使用
+`CID_API_BASE_URL` 与 `CID_API_WRITE_TOKEN`。首次装载和日常增量因此共用相同的认证、Schema、
+依赖、幂等和审计边界。
+
+## 11. 运维与成本边界
 
 - ECS 与 RDS 位于同地域和 VPC，生产连接优先使用私网；
 - 数据库凭据只保存在 API / 维护环境的 Secret 中；
@@ -225,7 +240,13 @@ ID 或幂等键对应不同内容时失败。Agent 和浏览器都不能直接�
 - 监控表容量、JSON / Blob 增长和最慢查询，不按 Web 发布次数预留存储；
 - 如果 Evidence 或静态资源成为主要容量来源，再评估内容寻址去重或 OSS 归档，不提前引入。
 
-## 11. 实现与验收边界
+## 12. 可迁移边界
+
+当前只实现 `MySqlApiStore` 和 MySQL Migration。上层 FastAPI 依赖数据库无关的 `ApiStore`
+Protocol，请求契约也不包含 MySQL 类型。未来转 PostgreSQL 时实现新的 Store Adapter 与
+Migration 即可；在真正迁移前，不维护 PostgreSQL 类别名、配置或双数据库兼容代码。
+
+## 13. 实现与验收边界
 
 已实现：
 
@@ -235,7 +256,7 @@ ID 或幂等键对应不同内容时失败。Agent 和浏览器都不能直接�
 4. 轻量 `web_releases` 历史和单份 `web_current_documents`；
 5. Bearer Token、Schema、依赖顺序、内容哈希和幂等回执；
 6. `sh`、PowerShell、Batch 与 Python CLI 控制入口；
-7. 旧公开 GET 和旧上传路由兼容。
+7. `DatabaseMigrate`、`SubmitCurrent`、`PublishOnline` 分工明确，无直连同步旁路。
 
 待生产环境验收：真实 RDS Migration、私网与白名单、TLS CA、并发连接、事务回滚、备份、
 恢复演练和首次全量装载。未完成这些检查前，不宣称生产数据库已经上线。

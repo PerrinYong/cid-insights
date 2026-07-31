@@ -1,6 +1,6 @@
 # 项目 Owner 日常维护与发布手册
 
-> 适用版本：V1.7
+> 适用版本：V1.8
 >
 > 适用环境：Windows、macOS、Linux，本地 ChatGPT / Codex、Python 3.12、Node.js 24
 >
@@ -24,7 +24,11 @@
 ```
 
 RDS 使用 MySQL 8，并采用增量领域资产、周期 Analytics / Report 和轻量 Web Release。
-旧 `publication` / `macro-insight` 上传仅为兼容入口；Owner 使用本节的新资源命令。
+项目尚未上线，不保留旧 `publication` / `macro-insight` 上传或 `DatabaseSync` 旁路。
+
+运行位置固定为：Linux 服务器运行 MySQL、FastAPI 与 Vue Web；Windows 主机运行数据处理、
+Codex CLI 或 ChatGPT Desktop Insight。Linux 服务不调用 LLM，Windows Agent 不直连 MySQL，
+只在结果通过本地校验后调用认证上传 API。
 
 日常流程不是“每天重新分析全部项目”。增量是所有步骤的共同约束：
 
@@ -313,6 +317,16 @@ LLM 执行方式：
 .\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-30-01 `
   -Limit 8 -ExecuteAgent
 
+# CLI 连续执行 10 批，每批 8 个；每批完成后自动 Finalize
+.\scripts\cid-insights.ps1 -Phase AnalyzeLoop -RunId bulk-2026-07-30 `
+  -Limit 8 -BatchCount 10 -ExecuteAgent
+
+# 生成 ChatGPT Desktop 的可循环入口 Prompt
+.\scripts\cid-insights.ps1 -Phase DesktopAnalyze -RunId desktop-2026-07-30 `
+  -Limit 8 -BatchCount 10
+# 然后在 ChatGPT Desktop 中输入：
+# 请执行 E:\1-Projects\chinese-independent-developer-insights\data\owner\project-insight-desktop-request.md
+
 # 已有日常增量运行
 .\scripts\cid-insights.ps1 -Phase Research -RunId 2026-07-30 -ExecuteAgent
 ```
@@ -320,7 +334,9 @@ LLM 执行方式：
 三种任务选择方式都先执行程序去重；三种执行方式都使用 `gpt-5.6-sol` / `medium`，并在
 `agent-run.json` 与 `analysis-execution.json` 记录实际模型、执行界面、Prompt、时间和
 结果文件。CLI 通过 `CID_INSIGHTS_*` 环境变量接收运行路径；Desktop Prompt 只写入一个
-绝对工程根目录，工程内路径保持相对。底层命令、环境变量和失败重试见
+绝对工程根目录，工程内路径保持相对。`AnalyzeLoop` 和 Desktop 循环都在每批后执行
+Finalize 检查点，遇到复核、修复或未完成任务立即停止，不把大批量工作变成不可恢复长任务。
+底层命令、环境变量和失败重试见
 [日常生产 Runbook](daily-production-runbook.md)。不要直接写正式分析目录。
 
 ### Step 3：程序校验、编译和生成分析结果
@@ -335,8 +351,8 @@ LLM 执行方式：
 5. 构建 Canonical、Enriched、Metrics 和 Insight Candidate；
 6. 生成 DuckDB / Parquet 分析快照并执行 SQL 对账；
 7. 生成不可变 Serving 版本、浏览器最小数据和原子 current 指针；
-8. 把增量原始、规范、Project Insight、周期 Analytics、Report 和轻量 Web Release
-   事务式同步到阿里云 RDS MySQL。
+8. 生成可通过认证 API 提交的 Raw、Normalized、Project Insight、Analytics、Report 和
+   Web Release 资产；本地编译不连接 MySQL。
 
 这里的“编译”是确定性数据编译，不调用 LLM 计算项目数、占比、排序或趋势。
 
@@ -381,16 +397,15 @@ LLM 执行方式：
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate
 ```
 
-需要恢复或对账时，可以从当前已校验数据版本执行直连同步和状态检查：
+启动 API 后，首次装载当前已校验数据使用正式提交 API；状态检查仍由维护账号执行：
 
 ```powershell
-.\scripts\cid-insights.ps1 -Phase DatabaseSync
+.\scripts\cid-insights.ps1 -Phase SubmitCurrent
 .\scripts\cid-insights.ps1 -Phase DatabaseStatus
 ```
 
-这些命令属于可信维护入口，不是本地日常发布路径。日常发布使用 Step 3.7 的认证 API
-上传；本地 ChatGPT / Codex 环境不配置生产 Writer DSN。`CID_RDS_REQUIRED=true` 只在
-API 或维护环境中启用，用于阻止数据库操作被静默跳过。完整配置、安全边界和跨平台命令见
+`DatabaseMigrate` 只建表，`SubmitCurrent` 与日常发布都使用认证 API。只有 API 和 Migration
+环境配置 `CID_MYSQL_DSN`；本地 ChatGPT / Codex 不配置数据库账号。完整配置、安全边界见
 [RDS 数据存储](../data/rds-storage.md)。
 
 ### Step 3.5：用剩余额度持续补齐历史 Insight
@@ -463,9 +478,13 @@ Python 完成统计后，Macro Agent 只读取冻结的 `analytics.json`、`over
 # 1. 由当前 Serving 版本创建幂等任务
 .\scripts\cid-insights.ps1 -Phase MacroPrepare -ReportType weekly
 
-# 2. 使用上一步输出的 Macro Job ID；加 -ExecuteAgent 调用 Codex CLI
+# 2a. CLI：使用上一步输出的 Macro Job ID
 .\scripts\cid-insights.ps1 -Phase MacroResearch `
   -RunId macro-job-<id> -ExecuteAgent
+
+# 2b. Desktop：省略 -ExecuteAgent 生成入口 Prompt，然后在 Desktop 中输入：
+.\scripts\cid-insights.ps1 -Phase MacroResearch -RunId macro-job-<id>
+# 请执行 E:\1-Projects\chinese-independent-developer-insights\data\owner\macro-insight-request.md
 
 # 3. 校验引用并固化不可变报告（仍为 needs_review）
 .\scripts\cid-insights.ps1 -Phase MacroFinalize -RunId macro-job-<id>
@@ -631,7 +650,7 @@ Prompt、Schema、Taxonomy 和完成时间。用户不需要读取内部运行�
 **本地前后端预览**
 
 ```powershell
-$env:CID_RDS_DSN = "mysql://cid_writer:<secret>@<rds-private-host>:3306/cid_insights"
+$env:CID_MYSQL_DSN = "mysql://cid_writer:<secret>@<rds-private-host>:3306/cid_insights"
 $env:CID_API_WRITE_TOKEN = "<secret>"
 npm run dev:api
 

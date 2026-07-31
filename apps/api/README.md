@@ -1,8 +1,8 @@
 # CID Insights API
 
-> 当前实现：RDS MySQL 8、增量 Analytics / Report 提交和轻量 Web Release，见
-> [ADR 0011](../../docs/adr/0011-rds-mysql-incremental-storage-and-web-release.md)。旧
-> `publications` / `macro-insights` 路由仅作为兼容入口，新生产流程使用细分资源接口。
+> 当前实现：RDS MySQL 8、分层增量提交和轻量 Web Release，见
+> [ADR 0011](../../docs/adr/0011-rds-mysql-incremental-storage-and-web-release.md)。项目尚未上线，
+> 因此不保留旧 Publication / DatabaseSync 兼容路径。
 
 CID Insights 的独立后端服务，提供：
 
@@ -16,7 +16,7 @@ CID Insights 的独立后端服务，提供：
 模块边界：
 
 - `app.py`：HTTP 路由、异常映射和应用装配；
-- `dependencies.py`：RDS 可用性与写入认证依赖；
+- `dependencies.py`：Store 可用性与写入认证依赖；
 - `contracts.py`：线上提交协议及跨字段完整性校验；
 - `submission_artifacts.py`：从本地产物构造提交协议；
 - `client.py`：HTTP 提交与命令行入口；
@@ -25,14 +25,14 @@ CID Insights 的独立后端服务，提供：
 本地启动：
 
 ```powershell
-$env:CID_RDS_DSN = "mysql://cid_writer:<secret>@<rds-private-host>:3306/cid_insights"
-$env:CID_RDS_SSLMODE = "verify-full"
-$env:CID_RDS_SSLROOTCERT = "C:\secure\aliyun-rds-ca.pem"
+$env:CID_MYSQL_DSN = "mysql://cid_writer:<secret>@<rds-private-host>:3306/cid_insights"
+$env:CID_MYSQL_SSLMODE = "verify-full"
+$env:CID_MYSQL_SSLROOTCERT = "C:\secure\aliyun-rds-ca.pem"
 $env:CID_API_WRITE_TOKEN = "<至少 32 字符的随机令牌>"
 $env:CID_API_CORS_ORIGINS = "http://localhost:4173,https://cid.example.com"
 $env:CID_API_MAX_UPLOAD_BYTES = "67108864"
 
-uv run python -m cid_insights rds-migrate
+uv run python -m cid_insights mysql-migrate
 uv run uvicorn cid_insights_api.app:app --host 127.0.0.1 --port 8080
 ```
 
@@ -45,11 +45,17 @@ Web Release 上传包含一次当前 Serving 投影，以便现有前端 GET 协
 Analytics 和 Report 引用，不为每次发布复制全部项目详情。反向代理请求体上限应与
 `CID_API_MAX_UPLOAD_BYTES` 一致（默认 64 MiB）。
 
-正式提交顺序：
+新实例初始化与正式提交顺序：
 
 ```text
-Raw → Normalized → Project Insight → Analytics → Report → Web Release
+DatabaseMigrate（只建表）
+  → 启动 API
+  → SubmitCurrent（Raw → Normalized → Project Insight → Analytics → Report → Web Release）
 ```
+
+后续增量写入继续使用相同资源 API，不使用直连数据库的目录同步。`ApiStore` 是数据库无关
+端口；未来若迁移 PostgreSQL，新增 Store Adapter 与 Migration 即可，不在当前版本维护
+PostgreSQL 别名、SQL 或双实现。
 
 Report 不是 Agent 草稿直传：Owner 必须先运行 `MacroApprove`，生成与精确报告 Bundle
 SHA-256 绑定的 `owner-review.json`。Report 接口只接受 `approved` 决定，Web Release 也会
@@ -62,6 +68,12 @@ Web Release 引用且仍为 `approved` 的报告，详情接口不会暴露未�
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase PublishOnline
+```
+
+首次装载全套当前数据：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase SubmitCurrent
 ```
 
 ## ECS 上游同步

@@ -81,7 +81,7 @@ def _create_job(
         agent_run["job_id"] = job_id
         if execution_surface is not None:
             agent_run["execution_surface"] = execution_surface
-            agent_run["orchestration_prompt"] = "prompts/research-run.md"
+            agent_run["orchestration_prompt"] = "prompts/project-insight-run.md"
         agent_run_path.write_text(
             json.dumps(agent_run, ensure_ascii=False, indent=2),
             encoding="utf-8",

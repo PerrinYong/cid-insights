@@ -8,8 +8,8 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 import pymysql
-from cid_insights.storage.rds import (
-    RdsSettings,
+from cid_insights.storage.mysql import (
+    MySqlSettings,
     _document_identity,
     mysql_connection,
     upsert_core_snapshot,
@@ -19,10 +19,8 @@ from cid_insights.storage.rds import (
 from cid_insights_api.contracts import (
     AnalyticsSubmission,
     InsightReportSubmission,
-    MacroInsightSubmission,
     NormalizedSnapshotSubmission,
     ProjectInsightSubmission,
-    PublicationSubmission,
     RawSnapshotSubmission,
     SubmissionReceipt,
     WebReleaseSubmission,
@@ -51,19 +49,10 @@ class ApiStore(Protocol):
     def submit_web_release(
         self, submission: WebReleaseSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
-    def submit_publication(
-        self, submission: PublicationSubmission, *, idempotency_key: str
-    ) -> SubmissionReceipt: ...
-    def submit_macro_insight(
-        self, submission: MacroInsightSubmission, *, idempotency_key: str
-    ) -> SubmissionReceipt: ...
-    def current_publication(self) -> dict[str, Any] | None: ...
-    def current_publication_document(self, path: str) -> dict[str, Any] | None: ...
+    def current_web_release(self) -> dict[str, Any] | None: ...
+    def current_web_release_document(self, path: str) -> dict[str, Any] | None: ...
     def current_insight_reports(self) -> list[dict[str, Any]]: ...
     def insight_report(self, report_id: str) -> dict[str, Any] | None: ...
-
-
-SubmissionStore = ApiStore
 
 
 def _payload_sha256(submission: Any) -> str:
@@ -109,7 +98,7 @@ def _decode_report_row(row: dict[str, Any]) -> dict[str, Any]:
 class MySqlApiStore:
     """Incremental persistence and the single current Web read projection."""
 
-    def __init__(self, settings: RdsSettings):
+    def __init__(self, settings: MySqlSettings):
         self._settings = settings
 
     def health(self) -> dict[str, Any]:
@@ -815,64 +804,7 @@ class MySqlApiStore:
             },
         )
 
-    def submit_publication(
-        self, submission: PublicationSubmission, *, idempotency_key: str
-    ) -> SubmissionReceipt:
-        """Compatibility endpoint: derive Analytics and a lightweight Web Release."""
-        from cid_insights_api.contracts import AnalyticsSubmission, WebReleaseSubmission
-
-        overview_document = next(
-            (document for document in submission.documents if document.path == "overview.json"),
-            None,
-        )
-        analytics_document = next(
-            (document for document in submission.documents if document.path == "analytics.json"),
-            None,
-        )
-        if overview_document is None or analytics_document is None:
-            raise ResourceDependencyMissing("publication requires overview.json and analytics.json")
-        overview = json.loads(overview_document.content)
-        meta = overview["meta"]
-        analytics = AnalyticsSubmission(
-            analytics_run_id=f"analytics-{submission.manifest.data_version}",
-            run_type="current",
-            period_start=submission.manifest.generated_at.date(),
-            period_end=submission.manifest.generated_at.date(),
-            manifest=submission.manifest,
-            documents=[overview_document, analytics_document],
-        )
-        analytics_receipt = self.submit_analytics(
-            analytics,
-            idempotency_key=f"{idempotency_key}-analytics",
-        )
-        manifest_files = {item.path: item for item in submission.manifest.files}
-        project_file = manifest_files.get("canonical.json") or manifest_files.get("projects.json")
-        release = WebReleaseSubmission(
-            release_id=f"web-release-{submission.manifest.data_version}",
-            analytics_run_id=analytics_receipt.resource_id,
-            source_revision=meta["source_revision"],
-            project_dataset_fingerprint=project_file.sha256 if project_file else "0" * 64,
-            manifest=submission.manifest,
-            documents=submission.documents,
-        )
-        receipt = self.submit_web_release(release, idempotency_key=f"{idempotency_key}-release")
-        return receipt.model_copy(update={"submission_kind": "publication"})
-
-    def submit_macro_insight(
-        self, submission: MacroInsightSubmission, *, idempotency_key: str
-    ) -> SubmissionReceipt:
-        report = InsightReportSubmission(
-            analytics_run_id=f"analytics-{submission.report.data_version}",
-            job=submission.job,
-            report=submission.report,
-            evidence=submission.evidence,
-            agent_run=submission.agent_run,
-            report_markdown=submission.report_markdown,
-        )
-        receipt = self.submit_insight_report(report, idempotency_key=idempotency_key)
-        return receipt.model_copy(update={"submission_kind": "macro_insight"})
-
-    def current_publication(self) -> dict[str, Any] | None:
+    def current_web_release(self) -> dict[str, Any] | None:
         with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
             cursor.execute(
                 """
@@ -890,7 +822,7 @@ class MySqlApiStore:
         row["report_ids"] = _json_value(row["report_ids"])
         return row
 
-    def current_publication_document(self, path: str) -> dict[str, Any] | None:
+    def current_web_release_document(self, path: str) -> dict[str, Any] | None:
         with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
             cursor.execute(
                 "SELECT payload FROM web_current_documents WHERE source_path=%s", (path,)
@@ -899,8 +831,8 @@ class MySqlApiStore:
         return _json_value(row["payload"]) if row else None
 
     def current_insight_reports(self) -> list[dict[str, Any]]:
-        publication = self.current_publication()
-        report_ids = publication.get("report_ids", []) if publication else []
+        release = self.current_web_release()
+        report_ids = release.get("report_ids", []) if release else []
         if not report_ids:
             return []
         placeholders = ",".join(["%s"] * len(report_ids))
@@ -935,7 +867,3 @@ class MySqlApiStore:
             )
             row = cursor.fetchone()
         return _decode_report_row(row) if row else None
-
-
-# Import compatibility for deployments that referenced the previous concrete class.
-PostgresApiStore = MySqlApiStore

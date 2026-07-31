@@ -58,7 +58,8 @@
 保存参与系统运行的版本化 Prompt：
 
 - `daily-production.md`：本地定时生产任务的编排指令；
-- `research-run.md`：CLI 与 ChatGPT Desktop Session 共同使用的有界运行 Prompt；
+- `project-insight-run.md`：CLI 与 ChatGPT Desktop 单批任务共同使用的有界运行 Prompt；
+- `project-insight-desktop-session.md`：Desktop 多批循环入口模板；
 - `project-insight.md`：单项目 Insight 的研究、证据和输出规范。
 
 Prompt 的变更与代码变更采用相同审查标准。Prompt 版本必须写入 Agent Run，不能通过
@@ -122,18 +123,23 @@ Agent 负责语义研究，Python 负责确定性解析、校验、统计、编�
 
 除正式 Insight 和隔离审计资产外，其余数据默认可重建并由 `.gitignore` 排除。
 `apps/web/public/data` 是 Serving 的部署适配副本，不是新的事实来源。
-生产数据同时按层同步到阿里云 RDS；本地文件仍是 Agent、审核、分析构建和灾难恢复边界，
+生产数据按层经认证 API 提交到阿里云 RDS；本地文件仍是 Agent、审核、分析构建和灾难恢复边界，
 不因引入数据库而被省略。
 
 `data/macro-insights/{report_id}/owner-review.json` 是 Owner 对精确报告 Bundle 的不可变决定，
 与 Agent 生成的 `macro-insight.json` 分离。`scripts/` 中的 `MacroApprove` 是人工批准入口；
 API 与 Web Release 不接受缺少该记录的报告。
 
+`prompts/project-insight-desktop-session.md` 是 Windows ChatGPT Desktop 的批量入口模板；
+控制面将工程绝对路径、每批数量和批次数写入
+`data/owner/project-insight-desktop-request.md`。它仍逐批加载共享的
+`prompts/project-insight-run.md`，不会形成第二套分析规则。
+
 ### `apps/api/`：线上数据与查询边界
 
 FastAPI 后端只承担真实在线职责：
 
-- 公开读取当前 Web Release 的单份 current projection；旧 Publication 路由保留兼容；
+- 公开读取当前 Web Release 的单份 current projection；
 - 目标接收原始变化、规范变化、Project Insight、Analytics、Report 和 Web Release；
 - 校验 Bearer Token、Pydantic 契约、模型来源、校验和、依赖顺序和幂等键；
 - 以事务写入 RDS，并记录 `ops_api_submissions` 回执；

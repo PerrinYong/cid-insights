@@ -24,19 +24,14 @@ from cid_insights_api.contracts import (
 from cid_insights_api.submission_artifacts import (
     load_analytics_submission,
     load_insight_report_submission,
-    load_macro_insight_submission,
     load_normalized_snapshot_submission,
     load_project_insight_submission,
-    load_publication_submission,
     load_raw_snapshot_submission,
     load_web_release_submission,
 )
 
-# Compatibility aliases for callers that imported the original builder names.
-macro_insight_submission = load_macro_insight_submission
 normalized_snapshot_submission = load_normalized_snapshot_submission
 project_insight_submission = load_project_insight_submission
-publication_submission = load_publication_submission
 raw_snapshot_submission = load_raw_snapshot_submission
 analytics_submission = load_analytics_submission
 insight_report_submission = load_insight_report_submission
@@ -103,8 +98,6 @@ def _build_parser() -> argparse.ArgumentParser:
         "analytics",
         "report",
         "web-release",
-        "publication",
-        "macro-insight",
     ):
         command = subparsers.add_parser(name)
         command.add_argument("path", type=Path)
@@ -206,14 +199,6 @@ def main() -> None:
             resource_id=f"{contract.snapshot.source_snapshot_id}-normalized",
             idempotency_key=arguments.idempotency_key,
         )
-    elif arguments.command == "publication":
-        contract = load_publication_submission(arguments.path)
-        submission_result = _submit_contract(
-            contract,
-            route="/api/v1/submissions/publications",
-            resource_id=contract.manifest.data_version,
-            idempotency_key=arguments.idempotency_key,
-        )
     elif arguments.command == "analytics":
         contract = load_analytics_submission(
             arguments.path,
@@ -251,13 +236,8 @@ def main() -> None:
             idempotency_key=arguments.idempotency_key,
         )
     else:
-        contract = load_macro_insight_submission(arguments.path)
-        submission_result = _submit_contract(
-            contract,
-            route="/api/v1/submissions/macro-insights",
-            resource_id=contract.report.report_id,
-            idempotency_key=arguments.idempotency_key,
-        )
+        parser_error = f"unsupported upload command: {arguments.command}"
+        raise ValueError(parser_error)
     print(json.dumps(submission_result, ensure_ascii=False, indent=2))
 
 

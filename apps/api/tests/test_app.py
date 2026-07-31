@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from cid_insights.storage.rds import RdsSettings
+from cid_insights.storage.mysql import MySqlSettings
 from cid_insights_api.app import create_app
 from cid_insights_api.settings import ApiSettings
 from fastapi.testclient import TestClient
@@ -15,10 +15,10 @@ class FakeStore:
     def health(self) -> dict[str, Any]:
         return {"status": "ok", "database_name": "test"}
 
-    def current_publication(self) -> dict[str, Any] | None:
+    def current_web_release(self) -> dict[str, Any] | None:
         return {"data_version": "data-test", "manifest": {"schema_version": "1.0"}}
 
-    def current_publication_document(self, path: str) -> dict[str, Any] | None:
+    def current_web_release_document(self, path: str) -> dict[str, Any] | None:
         if path == "overview.json":
             return {"schema_version": "1.0", "meta": {"data_version": "data-test"}}
         return None
@@ -36,15 +36,15 @@ def test_health_and_public_documents_are_readable_without_writer_auth() -> None:
     client = TestClient(create_app(store=FakeStore()))
 
     assert client.get("/health").json()["status"] == "ok"
-    assert client.get("/api/v1/publications/current").status_code == 200
+    assert client.get("/api/v1/web-releases/current").status_code == 200
     assert client.get("/api/v1/reports").json()["reports"][0]["review_status"] == "approved"
     assert client.get("/api/v1/reports/macro-report-test").status_code == 200
     assert client.get("/api/v1/reports/missing").status_code == 404
     assert (
-        client.get("/api/v1/publications/current/documents/overview.json").json()["schema_version"]
+        client.get("/api/v1/web-releases/current/documents/overview.json").json()["schema_version"]
         == "1.0"
     )
-    assert client.get("/api/v1/publications/current/documents/missing.json").status_code == 404
+    assert client.get("/api/v1/web-releases/current/documents/missing.json").status_code == 404
 
 
 def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> None:
@@ -52,8 +52,8 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
 
     assert set(schema["paths"]) == {
         "/health",
-        "/api/v1/publications/current",
-        "/api/v1/publications/current/documents/{document_path}",
+        "/api/v1/web-releases/current",
+        "/api/v1/web-releases/current/documents/{document_path}",
         "/api/v1/reports",
         "/api/v1/reports/{report_id}",
         "/api/v1/submissions/raw-snapshots",
@@ -62,8 +62,6 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/api/v1/submissions/analytics",
         "/api/v1/submissions/reports",
         "/api/v1/submissions/web-releases",
-        "/api/v1/submissions/publications",
-        "/api/v1/submissions/macro-insights",
     }
     for route in (
         "/api/v1/submissions/raw-snapshots",
@@ -72,8 +70,6 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/api/v1/submissions/analytics",
         "/api/v1/submissions/reports",
         "/api/v1/submissions/web-releases",
-        "/api/v1/submissions/publications",
-        "/api/v1/submissions/macro-insights",
     ):
         parameters = schema["paths"][route]["post"]["parameters"]
         idempotency_header = next(
@@ -83,11 +79,11 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         assert idempotency_header["required"] is True
 
 
-def test_unsafe_publication_document_paths_are_rejected() -> None:
+def test_unsafe_web_release_document_paths_are_rejected() -> None:
     client = TestClient(create_app(store=FakeStore()))
 
     assert (
-        client.get("/api/v1/publications/current/documents/%2E%2E/secrets.json").status_code == 400
+        client.get("/api/v1/web-releases/current/documents/%2E%2E/secrets.json").status_code == 400
     )
 
 
@@ -105,7 +101,7 @@ def test_write_api_is_closed_when_no_write_token_is_configured() -> None:
 
 def test_write_api_requires_the_configured_bearer_token() -> None:
     settings = ApiSettings(
-        rds=RdsSettings(dsn="mysql://unused/cid_insights"),
+        mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
         write_token="a" * 32,
         cors_origins=(),
     )
@@ -132,7 +128,7 @@ def test_write_api_requires_the_configured_bearer_token() -> None:
 
 def test_write_api_rejects_payloads_above_the_configured_limit() -> None:
     settings = ApiSettings(
-        rds=RdsSettings(dsn="mysql://unused/cid_insights"),
+        mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
         write_token="a" * 32,
         cors_origins=(),
         max_upload_bytes=10,

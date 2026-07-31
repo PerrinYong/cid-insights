@@ -176,8 +176,8 @@ Agent、精确 LLM 模型、正式结果目录和文件清单。`approved` 表�
 
 生产路径不让本地 Agent 或浏览器直连 RDS：
 
-> 新生产流程使用细分的 MySQL 增量资源接口；旧 Publication / Macro Insight 路由仅用于
-> 兼容已有调用者。
+> 生产流程只使用细分的 MySQL 增量资源接口。旧版本未上线，因此不保留 Publication /
+> Macro Insight 兼容路由。
 
 ```powershell
 $env:CID_API_BASE_URL = "https://api.cid.example.com"
@@ -200,12 +200,27 @@ $env:CID_API_WRITE_TOKEN = "<secret>"
 .\scripts\cid-insights.ps1 -Phase PublishOnline
 ```
 
+Windows 本地批量 Insight 有两个等价入口：
+
+```powershell
+# Codex CLI：每批 8 个，最多 10 批
+.\scripts\cid-insights.ps1 -Phase AnalyzeLoop -RunId bulk-2026-08-01 `
+  -Limit 8 -BatchCount 10 -ExecuteAgent
+
+# ChatGPT Desktop：生成 Session 入口 Prompt
+.\scripts\cid-insights.ps1 -Phase DesktopAnalyze -RunId desktop-2026-08-01 `
+  -Limit 8 -BatchCount 10
+```
+
+Desktop 随后只需执行 `data/owner/project-insight-desktop-request.md`。Linux 服务器只运行
+MySQL、API 与 Web，不安装或调用 LLM；本地 Agent 不持有 MySQL 凭据。
+
 macOS / Linux 使用 `./scripts/cid-insights.sh publishonline`，Windows Batch 使用
 `scripts\cid-insights.bat publishonline`；三者调用同一 Python 控制面。
 
 正式顺序是 Raw → Normalized → Project Insight → Analytics → Report → Web Release。
-每个资源按稳定 ID 和内容哈希幂等提交。日常发布优先执行 `PublishOnline`；`DatabaseSync`
-只用于受信维护环境的首次装载、恢复和对账。
+每个资源按稳定 ID 和内容哈希幂等提交。新实例先执行 `DatabaseMigrate`，启动 API 后执行
+`SubmitCurrent` 首次装载；日常发布执行 `PublishOnline`。所有业务数据均走相同 API。
 
 ### Step 4：验证和本地预览
 

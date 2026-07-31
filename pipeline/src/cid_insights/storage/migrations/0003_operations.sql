@@ -1,14 +1,3 @@
-CREATE TABLE IF NOT EXISTS ops_sync_runs (
-    sync_id VARCHAR(96) CHARACTER SET ascii PRIMARY KEY,
-    started_at DATETIME(6) NOT NULL,
-    completed_at DATETIME(6),
-    run_status VARCHAR(32) NOT NULL,
-    source_snapshot_id VARCHAR(96) CHARACTER SET ascii,
-    data_version VARCHAR(128) CHARACTER SET ascii,
-    counts JSON NOT NULL,
-    error_message LONGTEXT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
 CREATE TABLE IF NOT EXISTS ops_api_submissions (
     submission_id VARCHAR(96) CHARACTER SET ascii PRIMARY KEY,
     submission_kind VARCHAR(32) CHARACTER SET ascii NOT NULL,

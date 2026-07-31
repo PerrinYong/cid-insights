@@ -33,9 +33,7 @@ CID Insights 需要长期保存原始来源、清洗后的规范数据、带模�
 - 日常生产由本地确定性上传客户端经认证 API 写入 RDS；本地 Agent 环境不持有生产
   Writer DSN；
 - `Finalize` 和 `Compile` 负责生成并校验可上传资产，不以直连生产 RDS 作为完成条件；
-- `DatabaseMigrate`、`DatabaseSync` 和 `DatabaseStatus` 只用于 ECS、数据库维护主机等
-  可信环境中的迁移、恢复和对账；
-- `CID_RDS_REQUIRED=true` 只适用于明确承担数据库写入的 API 或维护环境；
+- 本节所述 `DatabaseSync` 与 PostgreSQL 环境变量已被删除，不得用于新实例初始化；
 - 未来 Web 后端可以读取 `cid_analytics` 和经过授权的 `cid_core / cid_insight`，不读取
   Agent 运行目录；
 - 数据库迁移是前向、版本化和可审计的，不在应用启动时隐式改表；

@@ -519,7 +519,7 @@ async function loadCurrentVersion(): Promise<CurrentServingVersion> {
 
 async function versionedDataUrl(relativePath: string): Promise<string> {
   if (apiBaseUrl) {
-    return `${apiBaseUrl}/api/v1/publications/current/documents/${relativePath}`
+    return `${apiBaseUrl}/api/v1/web-releases/current/documents/${relativePath}`
   }
   const currentVersion = await loadCurrentVersion()
   return `${dataRoot}/${currentVersion.data_version}/${relativePath}`

@@ -145,36 +145,31 @@ class ProjectInsightSubmission(ContractModel):
         return self
 
 
-class PublicationDocumentSubmission(ContractModel):
+class ServingDocumentSubmission(ContractModel):
     path: str = Field(min_length=1, max_length=240)
     content: str = Field(min_length=2, max_length=10_000_000)
 
 
-class PublicationSubmission(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
-    manifest: ServingManifest
-    documents: list[PublicationDocumentSubmission] = Field(min_length=1)
-
-    @model_validator(mode="after")
-    def documents_match_manifest(self) -> PublicationSubmission:
-        documents = {document.path: document for document in self.documents}
-        if len(documents) != len(self.documents):
-            raise ValueError("publication document paths must be unique")
-        manifest_files = {item.path: item for item in self.manifest.files}
-        if set(documents) != set(manifest_files):
-            raise ValueError("publication documents must exactly match the serving manifest")
-        for path, document in documents.items():
-            expected = manifest_files[path]
-            _validate_utf8_content_integrity(
-                content_text=document.content,
-                expected_byte_count=expected.byte_count,
-                expected_sha256=expected.sha256,
-                subject=f"publication document {path}",
-            )
-            payload = json.loads(document.content)
-            if not isinstance(payload, dict):
-                raise ValueError(f"publication document {path} must contain a JSON object")
-        return self
+def _validate_complete_serving_documents(
+    manifest: ServingManifest,
+    documents: list[ServingDocumentSubmission],
+) -> None:
+    documents_by_path = {document.path: document for document in documents}
+    if len(documents_by_path) != len(documents):
+        raise ValueError("Web Release document paths must be unique")
+    manifest_files = {item.path: item for item in manifest.files}
+    if set(documents_by_path) != set(manifest_files):
+        raise ValueError("Web Release documents must exactly match the serving manifest")
+    for path, document in documents_by_path.items():
+        expected = manifest_files[path]
+        _validate_utf8_content_integrity(
+            content_text=document.content,
+            expected_byte_count=expected.byte_count,
+            expected_sha256=expected.sha256,
+            subject=f"Web Release document {path}",
+        )
+        if not isinstance(json.loads(document.content), dict):
+            raise ValueError(f"Web Release document {path} must contain a JSON object")
 
 
 class AnalyticsSubmission(ContractModel):
@@ -186,7 +181,7 @@ class AnalyticsSubmission(ContractModel):
     period_start: date
     period_end: date
     manifest: ServingManifest
-    documents: list[PublicationDocumentSubmission] = Field(min_length=2, max_length=8)
+    documents: list[ServingDocumentSubmission] = Field(min_length=2, max_length=8)
 
     @model_validator(mode="after")
     def validate_analytics_documents(self) -> AnalyticsSubmission:
@@ -254,11 +249,11 @@ class WebReleaseSubmission(ContractModel):
     source_revision: str = Field(min_length=1, max_length=160)
     project_dataset_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
     manifest: ServingManifest
-    documents: list[PublicationDocumentSubmission] = Field(min_length=1)
+    documents: list[ServingDocumentSubmission] = Field(min_length=1)
 
     @model_validator(mode="after")
     def documents_match_release(self) -> WebReleaseSubmission:
-        PublicationSubmission(manifest=self.manifest, documents=self.documents)
+        _validate_complete_serving_documents(self.manifest, self.documents)
         if len(self.report_ids) != len(set(self.report_ids)):
             raise ValueError("Web Release report_ids must be unique")
         return self
@@ -298,8 +293,6 @@ class SubmissionReceipt(ContractModel):
         "analytics",
         "insight_report",
         "web_release",
-        "publication",
-        "macro_insight",
     ]
     idempotency_key: str
     payload_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")

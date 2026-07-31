@@ -70,11 +70,13 @@ PowerShell 形式：
 .\scripts\cid-insights.ps1 -Phase Finalize -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Analyze -RunId analysis-selected-2026-07-29 -ProjectId project-abc -ExecuteAgent
 .\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-29-01 -Limit 8 -ExecuteAgent
+.\scripts\cid-insights.ps1 -Phase AnalyzeLoop -RunId bulk-2026-07-29 -Limit 8 -BatchCount 10 -ExecuteAgent
+.\scripts\cid-insights.ps1 -Phase DesktopAnalyze -RunId desktop-2026-07-29 -Limit 8 -BatchCount 10
 .\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Compile
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate
-.\scripts\cid-insights.ps1 -Phase DatabaseSync
 .\scripts\cid-insights.ps1 -Phase DatabaseStatus
+.\scripts\cid-insights.ps1 -Phase SubmitCurrent
 .\scripts\cid-insights.ps1 -Phase PublishOnline
 .\scripts\cid-insights.ps1 -Phase Verify
 .\scripts\cid-insights.ps1 -Phase Preview
@@ -89,6 +91,7 @@ scripts\cid-insights.bat research --run-id 2026-07-29 --execute-agent
 scripts\cid-insights.bat finalize --run-id 2026-07-29
 scripts\cid-insights.bat analyze --run-id analysis-selected-2026-07-29 --project-id project-abc --execute-agent
 scripts\cid-insights.bat analyze --run-id backfill-2026-07-29-01 --limit 8 --execute-agent
+scripts\cid-insights.bat analyzeloop --run-id bulk-2026-07-29 --limit 8 --batch-count 10 --execute-agent
 ```
 
 macOS / Linux 使用：
@@ -100,11 +103,13 @@ macOS / Linux 使用：
 ./scripts/cid-insights.sh finalize --run-id 2026-07-29
 ./scripts/cid-insights.sh analyze --run-id analysis-selected-2026-07-29 --project-id project-abc --execute-agent
 ./scripts/cid-insights.sh analyze --run-id backfill-2026-07-29-01 --limit 8 --execute-agent
+./scripts/cid-insights.sh analyzeloop --run-id bulk-2026-07-29 --limit 8 --batch-count 10 --execute-agent
 ```
 
 三个入口最终执行同一个 `scripts/cid_insights.py`，不会形成三份编排逻辑。系统需要
-Python 3.12、`uv`、Node.js 24 和 npm；只有 `Research / Analyze --execute-agent` 需要可用的
-Codex CLI。
+Python 3.12、`uv`、Node.js 24 和 npm；只有 `Research / Analyze / AnalyzeLoop
+--execute-agent` 需要可用的 Codex CLI。`DesktopAnalyze` 生成
+`data/owner/project-insight-desktop-request.md`，供 Windows ChatGPT Desktop Session 执行。
 
 每个阶段的 Owner 语义、输入输出、README 与部署边界见
 [`docs/operations/owner-daily-workflow.md`](../../docs/operations/owner-daily-workflow.md)。
@@ -189,9 +194,9 @@ Owner `Finalize` 在调用 `process-run` 前再次读取该报告：`wait` 表�
 `gpt-5.6-sol` / `medium`、工作区写入沙箱和实时 Web 检索执行研究。省略该参数时只生成
 供 ChatGPT Desktop Session 执行的同一份 Prompt。CLI 子进程通过 `CID_INSIGHTS_*`
 环境变量接收工程根、运行目录、pending 输入、Prompt、交接文件、结果摘要、额度、模型和
-执行界面。两种模式都不执行发布。`Compile` 从当前来源基线和正式
-Analysis Artifact 重建 Serving、DuckDB / Parquet 和 Web JSON，并在配置 RDS 后同步
-生产版本，适用于不需要晋级运行产物的数据重编译。
+执行界面。两种模式都不执行在线发布。`Compile` 从当前来源基线和正式 Analysis Artifact
+重建 Serving、DuckDB / Parquet 和 Web JSON，不连接 MySQL；线上提交由 `PublishOnline`
+单独完成。
 新建日常运行后必须再次巡检，因为身份裁决失配等问题只能在固定本次来源 revision 后判定；
 Owner `Prepare` 脚本和 Scheduled task 都在任何 Agent 研究前执行这道运行后门禁。
 `inspect-coverage` 依据当前质量策略中的 Agent、最低模型版本和当前规范来源输入，计算
@@ -206,6 +211,9 @@ Agent Run 的实际起止时间计算中位耗时和日研究时间，不根据�
 `prepare-projects` 和 `prepare-backfill`。两个入口和日常 `prepare-run` 都会排除已有
 可复用正式分析和活动队列；`begin-research-attempt` 在 Agent 开始前再次检查正式资产，
 防止任务创建与执行之间发生重复。
+`AnalyzeLoop` 在 Windows 上用 Codex CLI 执行有界多批循环，每批完成后运行 Finalize；
+`DesktopAnalyze` 则生成含绝对工程根的 Session 入口 Prompt，由 ChatGPT Desktop 执行相同
+循环。两者遇到 review、repair、失败或活动任务都会停止。
 `prepare-backfill` 只从仍缺少合格且输入新鲜的正式 Insight、且未被活动运行排队的项目中
 选择；Scheduled task 的循环研究额度以日程配置为唯一来源，日常新增优先，剩余额度才使用
 日程指定的 `trend_balanced` 补齐历史：先轮转覆盖两个趋势窗口内欠覆盖的 30 天分段，
@@ -254,8 +262,8 @@ review-required 任务时不会推进完整运行或来源基线，必须先解�
 Owner 控制面的 `Finalize` / `Compile` 生成并校验可上传资产，不要求本地 Agent 环境持有
 生产 RDS DSN。正式实现按依赖顺序通过认证 API 上传增量 Raw / Core / Project Insight、
 周期 Analytics / Report 和轻量 Web Release。上传失败保留本地不可变资产，修复后使用相同
-`Idempotency-Key` 幂等重试。`DatabaseSync` 只用于 ECS 或数据库维护主机上的恢复与对账，
-不是日常发布入口。Agent 从不持有数据库写权限。
+`Idempotency-Key` 幂等重试。新实例只用 `DatabaseMigrate` 建表，再用 `SubmitCurrent` 通过
+正式 API 首次装载；不存在直连 `DatabaseSync`。Agent 从不持有数据库写权限。
 人工复核和历史回填运行处于 `partial`、不存在 review-required / rejected、同时已有
 approved 资产时，可以使用 `publish-approved` 晋级这些资产并重建分析快照与公开数据。
 该检查点发布不改变运行状态、不移动来源、链接健康或身份审计基线，pending Job 继续留在

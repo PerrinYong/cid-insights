@@ -56,7 +56,7 @@ def _format_ratio(value: int | float) -> str:
     return f"{float(value):.1%}"
 
 
-def load_current_publication_payloads(
+def load_current_serving_payloads(
     public_data_root: Path,
 ) -> tuple[
     OverviewPayload,
@@ -141,7 +141,7 @@ def render_readme_summary(public_data_root: Path) -> str:
         analysis_health,
         data_health,
         version_history,
-    ) = load_current_publication_payloads(public_data_root)
+    ) = load_current_serving_payloads(public_data_root)
 
     projects_total = _overview_metric(overview, "projects_total")
     developers_total = _overview_metric(overview, "developers_total")

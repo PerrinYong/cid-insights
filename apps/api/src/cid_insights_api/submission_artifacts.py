@@ -35,10 +35,9 @@ from cid_insights_api.contracts import (
     MacroInsightSubmission,
     NormalizedSnapshotSubmission,
     ProjectInsightSubmission,
-    PublicationDocumentSubmission,
-    PublicationSubmission,
     RawSnapshotSubmission,
     RawSourceFileContent,
+    ServingDocumentSubmission,
     WebReleaseSubmission,
 )
 
@@ -118,28 +117,15 @@ def load_normalized_snapshot_submission(path: Path) -> NormalizedSnapshotSubmiss
     )
 
 
-def load_publication_submission(manifest_path: Path) -> PublicationSubmission:
-    manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
-    version_root = manifest_path.parent
-    documents = [
-        PublicationDocumentSubmission(
-            path=manifest_file.path,
-            content=_read_utf8_text(version_root / manifest_file.path),
-        )
-        for manifest_file in manifest.files
-    ]
-    return PublicationSubmission(manifest=manifest, documents=documents)
-
-
 def _serving_documents(
     manifest_path: Path,
     *,
     selected_paths: set[str] | None = None,
-) -> list[PublicationDocumentSubmission]:
+) -> list[ServingDocumentSubmission]:
     manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
     version_root = manifest_path.parent
     return [
-        PublicationDocumentSubmission(
+        ServingDocumentSubmission(
             path=manifest_file.path,
             content=_read_utf8_text(version_root / manifest_file.path),
         )

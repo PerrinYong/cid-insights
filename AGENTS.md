@@ -1,0 +1,153 @@
+# CID Insights Agent 指南
+
+> 适用于整个仓库。子目录如有更具体的 `AGENTS.md`，以更具体的约定为准。
+
+## 1. 工程目标与边界
+
+CID Insights 是私有生产仓库。数据链路为：
+
+```text
+上游原始记录 → Python 清洗与规范化 → 单项目 LLM Insight
+→ Python / DuckDB 确定性统计与图表数据 → 宏观 LLM Insight
+→ Owner 审核 → FastAPI 提交 → MySQL → Vue Web
+```
+
+- `pipeline/`：解析、校验、去重、统计、编译与运行状态；LLM 不在这里计算指标。
+- `prompts/`：Agent 可执行、需要版本化的系统实现资产，不属于文档。
+- `scripts/`：Owner、Agent 和运维使用的唯一控制面；业务规则仍在 `pipeline/`。
+- `apps/api/`：FastAPI 提交和查询边界；只有 API 与 Migration 持有 MySQL 权限。
+- `apps/web/`：Vue 3 前端；消费 API，开发和灾难降级时可消费本地 Serving 数据。
+- `data/`：原始、运行、正式 Insight、分析快照与 Serving 资产；不要手工伪造状态。
+- `packages/contracts/schema/`：跨程序数据契约。
+- `config/`：质量、分类、来源和调度策略。
+- `docs/`：面向人类和 Agent 的定位、架构、开发与运维说明，不作为运行时输入。
+- `public/chinese-independent-developer-insights/`：公开成果子模块，不得包含私有实现或完整数据。
+
+部署边界：Linux 服务器运行 MySQL、FastAPI 和 Vue Web；Windows 本机执行项目级、宏观
+LLM Insight 及本地数据编译。Agent 不直连数据库，线上数据只通过认证 API 提交。
+
+## 2. 操作入口
+
+优先使用控制面，不直接拼接底层 Python 命令：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase <Phase>       # Windows PowerShell
+```
+
+```bat
+scripts\cid-insights.bat <phase>                 REM Windows CMD
+```
+
+```sh
+./scripts/cid-insights.sh <phase>                 # macOS / Linux
+```
+
+常用阶段：
+
+- `Status`：查看覆盖、活动运行、分析历史和下一步。
+- `Prepare` → `Research` → `Finalize`：增量来源运行。
+- `Analyze`：指定 `ProjectId`，或用 `Limit N` 选择接下来 N 个未覆盖项目。
+- `AnalyzeLoop`：Codex CLI 有界多批处理，每批后执行 Finalize。
+- `DesktopAnalyze`：生成 ChatGPT Desktop 多批入口 Prompt。
+- `Compile`：从正式资产重建 DuckDB / Parquet、指标、Serving 和 Web 数据。
+- `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove`：周期或专题报告。
+- `DatabaseMigrate`：只建立或升级 MySQL Schema。
+- `SubmitCurrent`：通过 API 首次装载当前数据。
+- `PublishOnline`：通过 API 幂等提交当前统计、已批准报告和 Web Release。
+- `Verify`：完整工程验证；`Preview`：本地 Web 预览。
+
+自动日常循环当前暂停。除非 Owner 明确恢复，不创建或启用定时任务。
+
+## 3. LLM Insight 的硬约束
+
+1. 正式入口必须先由程序创建 Job；不得绕过队列直接写 `data/analysis-artifacts/`。
+2. 程序按项目、来源指纹、正式资产和活动 Job 去重；执行前仍须调用 Attempt 检查。
+3. Agent 只写 Job 指定的 `output/`；`Finalize` 负责校验和晋级。
+4. 当前最低标准为 `gpt-5.6-sol`、Reasoning Effort `medium`。实际 Agent、精确模型、
+   推理强度、执行界面、Prompt 版本、时间与结果路径必须写入运行记录。
+5. DeepSeek 和不满足当前模型门槛的旧结论不计为正式覆盖。
+6. 事实、代码事实、推断和编辑判断必须分离；关键 Claim 必须绑定公开 Evidence。
+7. 单项目 Agent 研究业务、商业模式和技术实现；宏观 Agent 只解释冻结的统计结果，
+   不重新计算或修改数字。
+8. Agent 不修改 Taxonomy、不上传线上、不操作数据库、不部署，也不自行 commit / push。
+9. 遇到 `review`、`repair`、活动任务、模型不符或校验失败时停止并报告，不绕过门禁。
+
+## 4. ChatGPT Desktop Session 入口
+
+Desktop 与 Codex CLI 复用同一 Prompt、Job、Schema、去重和 Finalize 规则。先由控制面生成
+请求文件，再让 Desktop 完整执行该文件；不要把它改写成临时自由提示词。
+
+单批指定项目或接下来 N 个：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId <run-id> -ProjectId <project-id>
+.\scripts\cid-insights.ps1 -Phase Analyze -RunId <run-id> -Limit <N>
+```
+
+在 ChatGPT Desktop 输入：
+
+```text
+请切换到 <仓库绝对路径>，完整执行
+<仓库绝对路径>\data\owner\analysis-run-request.md。
+严格遵循其中引用的 Prompt、Job、Schema、Attempt 和输出路径，不执行发布、部署或 Git 操作。
+```
+
+有界多批回填：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase DesktopAnalyze -RunId <prefix> -Limit <N> -BatchCount <K>
+```
+
+Desktop 入口 Prompt：
+
+```text
+请切换到 <仓库绝对路径>，完整执行
+<仓库绝对路径>\data\owner\project-insight-desktop-request.md。
+每批执行 Finalize 检查点；遇到复核、修复、失败或活动任务时停止并报告。
+```
+
+宏观周期或专题 Insight：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase MacroPrepare -ReportType weekly
+.\scripts\cid-insights.ps1 -Phase MacroResearch -RunId <macro-job-id>
+```
+
+Desktop 入口 Prompt：
+
+```text
+请切换到 <仓库绝对路径>，完整执行
+<仓库绝对路径>\data\owner\macro-insight-request.md。
+只解释任务引用的冻结统计，不重新计算数字；完成后等待程序校验和 Owner 审核。
+```
+
+当前仓库示例绝对路径为
+`E:\1-Projects\chinese-independent-developer-insights`。若工程移动，以控制面输出的路径为准。
+
+## 5. 迭代约定
+
+1. 修改前阅读相关代码、测试和权威文档，并检查 `git status`；保留用户的无关改动。
+2. 采用最小、可验证修改；不引入没有现实第二实现的接口、插件层或通用 Service。
+3. 公共 Schema、API、数据库或 Prompt 发生变化时，同步契约、版本、Migration、测试和文档。
+4. 确定性规则写入 Python；Agent 判断写入版本化 Prompt；Owner 操作写入控制面；解释写入文档。
+5. 使用 `apply_patch` 编辑文件。不删除仍被引用的兼容行为，不在未授权时执行破坏性操作。
+6. 未经 Owner 明确要求，不提交、不推送、不发布、不部署，也不写入生产数据库。
+
+完成前至少运行与改动相关的测试；跨模块或交付级变更运行：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase Verify
+```
+
+无法执行的验证和剩余风险必须明确说明，不能把本地 Fixture 通过表述为生产 RDS 已验证。
+
+## 6. 权威说明
+
+- 产品定位：`docs/product/positioning.md`
+- 架构与边界：`docs/engineering/architecture.md`、`docs/engineering/repository-structure.md`
+- Owner 流程：`docs/operations/owner-daily-workflow.md`
+- 故障与底层命令：`docs/operations/daily-production-runbook.md`
+- 数据库存储：`docs/data/rds-storage.md`
+- 当前阶段：`docs/planning/current-state.md`
+
+本文件只规定 Agent 开始工作时必须知道的入口与约束；细节以上述文档和实际代码为准。

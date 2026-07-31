@@ -1,13 +1,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseSync", "DatabaseStatus", "PublishOnline", "Verify", "Preview")]
+    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$RunId,
 
     [ValidateRange(1, 100)]
     [int]$Limit,
+
+    [ValidateRange(1, 100)]
+    [int]$BatchCount,
 
     [string[]]$ProjectId,
 
@@ -37,6 +40,9 @@ if ($PSBoundParameters.ContainsKey("RunId")) {
 }
 if ($PSBoundParameters.ContainsKey("Limit")) {
     $arguments += @("--limit", $Limit.ToString())
+}
+if ($PSBoundParameters.ContainsKey("BatchCount")) {
+    $arguments += @("--batch-count", $BatchCount.ToString())
 }
 if ($ExecuteAgent) {
     $arguments += "--execute-agent"

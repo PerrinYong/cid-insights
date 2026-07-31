@@ -18,27 +18,16 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 SCHEDULE_PATH = REPOSITORY_ROOT / "config/schedules/daily.json"
 RESEARCH_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-run.md"
 MACRO_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/macro-insight-run.md"
+DESKTOP_PROJECT_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-desktop-session.md"
 RESEARCH_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/analysis-run-request.md"
 MACRO_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/macro-insight-request.md"
+DESKTOP_PROJECT_REQUEST_PATH = REPOSITORY_ROOT / "data/owner/project-insight-desktop-request.md"
 AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
 MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-message.md"
 
 
 class ControlPlaneError(RuntimeError):
     """An actionable error at the human-operated control boundary."""
-
-
-def rds_is_configured() -> bool:
-    return bool(os.environ.get("CID_RDS_DSN", "").strip())
-
-
-def rds_is_required() -> bool:
-    value = os.environ.get("CID_RDS_REQUIRED", "false").strip().lower()
-    if value in {"1", "true", "yes", "on"}:
-        return True
-    if value in {"0", "false", "no", "off", ""}:
-        return False
-    raise ControlPlaneError("CID_RDS_REQUIRED must be true or false")
 
 
 def run_command(command: str, *arguments: str) -> None:
@@ -272,6 +261,26 @@ def render_research_handoff(
     return handoff
 
 
+def render_desktop_project_request(
+    *,
+    run_id_prefix: str,
+    research_limit: int,
+    batch_count: int,
+) -> str:
+    request = DESKTOP_PROJECT_PROMPT_PATH.read_text(encoding="utf-8")
+    replacements = {
+        "{{WORKSPACE_ROOT}}": REPOSITORY_ROOT.as_posix(),
+        "{{RUN_ID_PREFIX}}": run_id_prefix,
+        "{{RESEARCH_LIMIT}}": str(research_limit),
+        "{{BATCH_COUNT}}": str(batch_count),
+    }
+    for placeholder, value in replacements.items():
+        request = request.replace(placeholder, value)
+    if "{{" in request or "}}" in request:
+        raise ControlPlaneError("Desktop project Prompt contains an unresolved placeholder.")
+    return request
+
+
 def run_codex_research(
     handoff_path: Path,
     *,
@@ -444,7 +453,7 @@ def run_codex_macro_insight(*, environment: dict[str, str]) -> None:
         check=True,
     )
     print(f"Macro Agent finished. Summary: {MACRO_AGENT_SUMMARY_PATH}")
-    print("Run MacroFinalize separately to validate, persist, and synchronize RDS.")
+    print("Run MacroFinalize separately to validate and persist the local report artifact.")
 
 
 def phase_macro_research(macro_job_id: str, execute_agent: bool) -> None:
@@ -492,7 +501,6 @@ def phase_macro_finalize(macro_job_id: str) -> None:
         "--destination",
         "data/macro-insights",
     )
-    synchronize_rds_after_publication()
 
 
 def phase_macro_approve(report_id: str, reviewer: str, note: str | None) -> None:
@@ -509,7 +517,6 @@ def phase_macro_approve(report_id: str, reviewer: str, note: str | None) -> None
         reviewer,
         *(["--note", note] if note else []),
     )
-    synchronize_rds_after_publication()
 
 
 def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
@@ -606,7 +613,7 @@ def phase_analyze(
     project_ids: list[str],
     execute_agent: bool,
     selection_strategy: str,
-) -> None:
+) -> str | None:
     require_baseline(
         "Incremental baseline is missing. Bootstrap the baseline before requesting analysis."
     )
@@ -630,7 +637,7 @@ def phase_analyze(
         phase_backfill(effective_run_id, limit, selection_strategy)
         summary_path = REPOSITORY_ROOT / "data/runs" / effective_run_id / "backfill-summary.json"
         if not summary_path.is_file():
-            return
+            return None
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     if summary["analysis_job_count"] == 0:
         print(
@@ -639,8 +646,59 @@ def phase_analyze(
         skipped = summary.get("skipped_analyzed_project_ids", [])
         if skipped:
             print("Skipped analyzed projects: " + ", ".join(skipped))
-        return
+        return None
     phase_research(effective_run_id, limit, execute_agent)
+    return effective_run_id
+
+
+def phase_desktop_analyze(run_id: str, limit: int, batch_count: int) -> None:
+    run_id_prefix = run_id.removeprefix("backfill-")
+    DESKTOP_PROJECT_REQUEST_PATH.parent.mkdir(parents=True, exist_ok=True)
+    DESKTOP_PROJECT_REQUEST_PATH.write_text(
+        render_desktop_project_request(
+            run_id_prefix=run_id_prefix,
+            research_limit=limit,
+            batch_count=batch_count,
+        ),
+        encoding="utf-8",
+    )
+    print(f"ChatGPT Desktop entry Prompt: {DESKTOP_PROJECT_REQUEST_PATH.resolve()}")
+    print(
+        "Start a ChatGPT Desktop Session and ask it to execute that file. "
+        "The generated Prompt owns batching, per-item validation, and Finalize checkpoints."
+    )
+
+
+def phase_analyze_loop(
+    *,
+    run_id: str,
+    limit: int,
+    batch_count: int,
+    selection_strategy: str,
+) -> None:
+    """Run bounded Codex CLI batches with a deterministic Finalize checkpoint after each."""
+    for batch_index in range(1, batch_count + 1):
+        coverage = inspect_coverage()
+        if coverage["coverage_complete"] or coverage["remaining_unqueued_project_count"] == 0:
+            print("No unqueued project remains under the current analysis policy.")
+            return
+        batch_run_id = f"{run_id}-{batch_index:03d}"
+        effective_run_id = phase_analyze(
+            run_id=batch_run_id,
+            limit=limit,
+            project_ids=[],
+            execute_agent=True,
+            selection_strategy=selection_strategy,
+        )
+        if effective_run_id is None:
+            return
+        phase_finalize(effective_run_id)
+        remaining_run = find_run(inspect_runs(), effective_run_id)
+        if remaining_run is not None:
+            raise ControlPlaneError(
+                f"Batch {effective_run_id} remains active with action "
+                f"'{remaining_run['recommended_action']}'. Resolve it before continuing."
+            )
 
 
 def find_run(inspection: dict[str, Any], run_id: str) -> dict[str, Any] | None:
@@ -659,28 +717,6 @@ def render_public_summaries() -> None:
     run_pipeline("render-readme-summary")
     run_pipeline("render-owner-status")
     run_command("npm", "--prefix", "apps/web", "run", "capture:previews")
-
-
-def synchronize_rds_after_publication() -> None:
-    configured = rds_is_configured()
-    required = rds_is_required()
-    if not configured:
-        if required:
-            raise ControlPlaneError("CID_RDS_REQUIRED is true but CID_RDS_DSN is not configured.")
-        print(
-            "RDS sync skipped: CID_RDS_DSN is not configured. "
-            "Local files remain staging and recovery assets."
-        )
-        return
-    run_pipeline("rds-sync")
-
-
-def ensure_required_rds_is_reachable() -> None:
-    if not rds_is_required():
-        return
-    if not rds_is_configured():
-        raise ControlPlaneError("CID_RDS_REQUIRED=true but CID_RDS_DSN is not configured")
-    run_pipeline("rds-migrate")
 
 
 def phase_finalize(run_id: str) -> None:
@@ -704,7 +740,6 @@ def phase_finalize(run_id: str) -> None:
         if action == "repair":
             raise ControlPlaneError(f"Run {run_id} requires operator repair. Run Inspect first.")
 
-    ensure_required_rds_is_reachable()
     run_pipeline("process-run", "--run-directory", run_directory)
     run = find_run(inspect_runs(), run_id)
     summary_ready = False
@@ -744,12 +779,10 @@ def phase_finalize(run_id: str) -> None:
             raise ControlPlaneError(f"Run {run_id} cannot be finalized from action '{action}'.")
     if summary_ready:
         render_public_summaries()
-        synchronize_rds_after_publication()
 
 
 def phase_compile() -> None:
     require_baseline("Incremental baseline is missing. Bootstrap or complete a daily run first.")
-    ensure_required_rds_is_reachable()
     serving_arguments = [
         "build-serving",
         "--parsed-snapshot",
@@ -787,19 +820,102 @@ def phase_compile() -> None:
         "apps/web/public/data",
     )
     render_public_summaries()
-    synchronize_rds_after_publication()
     print(
         f"Compiled formal analyses to {manifest_path}, DuckDB/Parquet, browser data, "
-        "and configured RDS persistence."
+        "and local Web data."
     )
+
+
+def require_online_submission_environment() -> None:
+    if not os.environ.get("CID_API_BASE_URL", "").strip():
+        raise ControlPlaneError("CID_API_BASE_URL is required for online submission.")
+    if not os.environ.get("CID_API_WRITE_TOKEN", "").strip():
+        raise ControlPlaneError("CID_API_WRITE_TOKEN is required for online submission.")
+
+
+def current_raw_snapshot_manifest() -> Path:
+    normalized_path = REPOSITORY_ROOT / "data/current/source-snapshot.json"
+    if not normalized_path.is_file():
+        raise ControlPlaneError("Compile input is missing: data/current/source-snapshot.json")
+    normalized = json.loads(normalized_path.read_text(encoding="utf-8"))
+    snapshot_id = normalized["source_snapshot_id"]
+    candidates = sorted(
+        (REPOSITORY_ROOT / "data/runs").glob(
+            f"*/input/source-snapshots/{snapshot_id}/snapshot.json"
+        )
+    )
+    if not candidates:
+        raise ControlPlaneError(f"Raw snapshot manifest is missing for {snapshot_id}.")
+    fingerprints: set[str] = set()
+    for path in candidates:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload.pop("fetched_at", None)
+        fingerprints.add(
+            hashlib.sha256(
+                json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()
+        )
+    if len(fingerprints) != 1:
+        raise ControlPlaneError(f"Conflicting raw snapshot manifests found for {snapshot_id}.")
+    return candidates[-1]
+
+
+def phase_submit_current() -> None:
+    """Load the current local data layers through the authenticated API."""
+    require_online_submission_environment()
+    normalized_path = REPOSITORY_ROOT / "data/current/source-snapshot.json"
+    normalized = json.loads(normalized_path.read_text(encoding="utf-8"))
+    snapshot_id = normalized["source_snapshot_id"]
+    run_command(
+        "uv",
+        "run",
+        "cid-insights-upload",
+        "raw",
+        str(current_raw_snapshot_manifest()),
+        "--idempotency-key",
+        snapshot_id,
+    )
+    run_command(
+        "uv",
+        "run",
+        "cid-insights-upload",
+        "normalized",
+        str(normalized_path),
+        "--idempotency-key",
+        f"{snapshot_id}-normalized",
+    )
+    current_project_ids = {record["project_id"] for record in normalized["records"]}
+    analyses: list[tuple[dict[str, Any], Path]] = []
+    for analysis_path in (REPOSITORY_ROOT / "data/analysis-artifacts").glob(
+        "*/*/project-analysis.json"
+    ):
+        analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+        if analysis["project_id"] in current_project_ids:
+            analyses.append((analysis, analysis_path))
+    analyses.sort(
+        key=lambda item: (
+            item[0]["project_id"],
+            item[0]["analyzed_at"],
+            item[0]["analysis_id"],
+        )
+    )
+    for analysis, analysis_path in analyses:
+        run_command(
+            "uv",
+            "run",
+            "cid-insights-upload",
+            "project-insight",
+            str(analysis_path.parent),
+            "--idempotency-key",
+            analysis["analysis_id"],
+        )
+    phase_publish_online()
+    print(f"Submitted current source layers and {len(analyses)} project insight versions.")
 
 
 def phase_publish_online() -> None:
     """Submit deterministic analytics, reviewed reports, then switch the Web projection."""
-    if not os.environ.get("CID_API_BASE_URL", "").strip():
-        raise ControlPlaneError("CID_API_BASE_URL is required for PublishOnline.")
-    if not os.environ.get("CID_API_WRITE_TOKEN", "").strip():
-        raise ControlPlaneError("CID_API_WRITE_TOKEN is required for PublishOnline.")
+    require_online_submission_environment()
     manifest_path = current_serving_manifest_path()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     data_version = manifest["data_version"]
@@ -956,6 +1072,8 @@ def create_argument_parser() -> argparse.ArgumentParser:
             "research",
             "backfill",
             "analyze",
+            "analyzeloop",
+            "desktopanalyze",
             "finalize",
             "compile",
             "macroprepare",
@@ -963,8 +1081,8 @@ def create_argument_parser() -> argparse.ArgumentParser:
             "macrofinalize",
             "macroapprove",
             "databasemigrate",
-            "databasesync",
             "databasestatus",
+            "submitcurrent",
             "publishonline",
             "verify",
             "preview",
@@ -972,6 +1090,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--limit", type=int, choices=range(1, 101))
+    parser.add_argument("--batch-count", type=int, choices=range(1, 101), default=1)
     parser.add_argument("--execute-agent", action="store_true")
     parser.add_argument("--project-id", action="append", default=[])
     parser.add_argument(
@@ -999,13 +1118,23 @@ def main() -> int:
     if arguments.execute_agent and arguments.phase not in {
         "research",
         "analyze",
+        "analyzeloop",
         "macroresearch",
     }:
         raise ControlPlaneError(
-            "--execute-agent is only valid with Research, Analyze, or MacroResearch."
+            "--execute-agent is only valid with Research, Analyze, AnalyzeLoop, or MacroResearch."
+        )
+    if arguments.phase == "analyzeloop" and not arguments.execute_agent:
+        raise ControlPlaneError(
+            "AnalyzeLoop requires --execute-agent; use DesktopAnalyze for ChatGPT Desktop."
         )
     if arguments.project_id and arguments.phase != "analyze":
         raise ControlPlaneError("--project-id is only valid with the Analyze phase.")
+    if arguments.batch_count != 1 and arguments.phase not in {
+        "analyzeloop",
+        "desktopanalyze",
+    }:
+        raise ControlPlaneError("--batch-count is only valid with AnalyzeLoop or DesktopAnalyze.")
 
     schedule = json.loads(SCHEDULE_PATH.read_text(encoding="utf-8"))
     configured_limit = schedule["research_budget_per_cycle"]
@@ -1036,6 +1165,17 @@ def main() -> int:
             execute_agent=arguments.execute_agent,
             selection_strategy=selection_strategy,
         ),
+        "analyzeloop": lambda: phase_analyze_loop(
+            run_id=run_id,
+            limit=limit,
+            batch_count=arguments.batch_count,
+            selection_strategy=selection_strategy,
+        ),
+        "desktopanalyze": lambda: phase_desktop_analyze(
+            run_id=run_id,
+            limit=limit,
+            batch_count=arguments.batch_count,
+        ),
         "finalize": lambda: phase_finalize(run_id),
         "compile": phase_compile,
         "macroprepare": lambda: phase_macro_prepare(
@@ -1054,9 +1194,9 @@ def main() -> int:
             arguments.reviewer,
             arguments.review_note,
         ),
-        "databasemigrate": lambda: run_pipeline("rds-migrate"),
-        "databasesync": lambda: run_pipeline("rds-sync"),
-        "databasestatus": lambda: run_pipeline("rds-status"),
+        "databasemigrate": lambda: run_pipeline("mysql-migrate"),
+        "databasestatus": lambda: run_pipeline("mysql-status"),
+        "submitcurrent": phase_submit_current,
         "publishonline": phase_publish_online,
         "verify": phase_verify,
         "preview": lambda: run_command(

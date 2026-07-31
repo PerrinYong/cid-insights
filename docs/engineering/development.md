@@ -46,25 +46,35 @@ Remove-Item Env:VITE_BASE_PATH
 - 前端环境变量不得包含服务端凭据；
 - 新增变量时同步更新示例、文档和验证逻辑。
 
-RDS 开发与维护变量统一使用 `CID_RDS_*`。无 `CID_RDS_DSN` 时，本地测试、分析和编译
-不连接数据库。下列命令只在 ECS、隔离的数据库开发环境或维护主机执行：
+MySQL 连接变量统一使用 `CID_MYSQL_*`。本地测试、分析和编译不连接数据库。下列数据库
+命令只在 ECS、隔离的数据库开发环境或维护主机执行：
 
 当前命令、PyMySQL 和 SQL Migration 面向 MySQL 8。首次连接真实 RDS 前应先验证私网、
 白名单、TLS CA、最低权限账号和备份策略。
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate
-.\scripts\cid-insights.ps1 -Phase DatabaseSync
 .\scripts\cid-insights.ps1 -Phase DatabaseStatus
 ```
 
-承担数据库写入的 API 或维护环境应设置 `CID_RDS_REQUIRED=true`，避免误跳过持久化。
-本地日常发布通过 `CID_API_*` 配置调用认证上传 API，不需要生产 Writer DSN。数据库结构
-和安全配置见 [RDS 数据存储](../data/rds-storage.md)。
+Migration 只初始化 Schema。启动 API 后，首次业务数据装载执行：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase SubmitCurrent
+```
+
+该步骤与日常发布都通过 `CID_API_*` 调用认证 API，不需要生产 Writer DSN。数据库结构和
+安全配置见 [RDS 数据存储](../data/rds-storage.md)。
 
 API 本地开发需要额外配置 `CID_API_WRITE_TOKEN` 和 `CID_API_CORS_ORIGINS`。Web 设置
 `VITE_CID_API_BASE_URL=http://127.0.0.1:8080` 后读取 API；不设置时使用本地 Serving
 回退数据。任何 `VITE_*` 变量都会进入浏览器构建，禁止把写 Token 或 RDS DSN 放入其中。
+
+LLM 只在 Windows 工作站执行。Codex CLI 使用 `Analyze` / `AnalyzeLoop -ExecuteAgent`；
+ChatGPT Desktop 使用 `DesktopAnalyze` 生成的
+`data/owner/project-insight-desktop-request.md`。宏观分析的 `MacroResearch` 带
+`-ExecuteAgent` 时走 CLI，省略时生成 `data/owner/macro-insight-request.md`。两种界面共享
+同一 Prompt、Job、Schema、去重和校验逻辑；Linux API / Web 服务不安装 LLM 运行时。
 
 ## 3. API 模块变更
 
@@ -86,10 +96,9 @@ uv run pytest apps/api/tests
 uv run python -m cid_insights_api.client --help
 ```
 
-接口路径、方法、状态码、`Idempotency-Key` 和旧导入兼容性属于公共行为。重构必须扩展
-OpenAPI/兼容性回归测试，不能依靠人工判断“看起来等价”。`SubmissionStore`、
-`PostgresSubmissionStore` 以及原上传构造函数名称当前是兼容别名；新代码使用
-`ApiStore`、`PostgresApiStore` 和 `load_*_submission`。
+接口路径、方法、状态码和 `Idempotency-Key` 属于公共行为。重构必须扩展 OpenAPI 回归测试，
+不能依靠人工判断“看起来等价”。新代码使用数据库无关的 `ApiStore`、当前适配器
+`MySqlApiStore` 和 `load_*_submission`；未来 PostgreSQL 通过新增适配器实现，不预留类别名。
 
 ## 4. 功能变更流程
 

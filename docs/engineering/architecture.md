@@ -155,8 +155,8 @@
   `web_*`、`ops_*` 表前缀表达逻辑边界；
 - 以稳定 ID、内容哈希、数据版本和唯一约束实现幂等；
 - Raw、Project 和 Project Insight 只在真实变化时新增，统计与报告按周期保存；
-- 迁移和同步均记录版本、状态、输入、输出和错误；
-- 单次同步事务失败时不产生部分生产版本；
+- Migration 和 API Submission 均记录版本、状态、输入、输出和错误；
+- 单次资源提交事务失败时不产生部分资源版本；
 - Agent 和浏览器均不直接写入或查询生产表。
 
 ### Web API
@@ -167,6 +167,10 @@
 - 每次提交携带 `Idempotency-Key`，数据库记录内容哈希、资源 ID 和提交回执；
 - 不执行 LLM，不重新计算本地统计，不接受缺少 GPT-5.6 模型来源的 Insight；
 - 原始、规范、Project Insight、Analytics、Report 和 Web Release 按依赖顺序提交。
+
+部署边界：Linux 服务器运行 MySQL、FastAPI 和 Vue Web；Windows 工作站运行确定性编译与
+LLM Insight。Codex CLI 和 ChatGPT Desktop 共用工程 Prompt、Job、Schema 与校验器，产物
+通过认证 API 上传。服务器不执行 LLM，Windows Agent 不持有数据库凭据。
 
 实现内部保持单向依赖：
 
@@ -185,10 +189,14 @@ client.py ────────────→ submission_artifacts.py ──
 - `submission_artifacts.py` 只从本地不可变文件构造提交契约，不发起网络请求；
 - `client.py` 只编排抓取、提交和 CLI 输出，不解释业务内容；
 - 数据库 Store 是 MySQL 读写边界，不读取本地 Agent 工作目录；
-- 公共路径、请求 Schema、状态码和旧 Python 导入必须由兼容性测试锁定。
+- 公共路径、请求 Schema 和状态码必须由契约测试锁定。
 
-`apps/api` 已实现 MySQL 增量提交协议，并保留原 `publications` 与 `macro-insights` 路由作为
-兼容入口。公开 GET 路由保持不变，内部读取单份 current Web projection。
+`apps/api` 已实现 MySQL 分层增量提交协议。公开读取使用
+`/api/v1/web-releases/current/documents/{path}`，写入只接受 Raw、Normalized、Project
+Insight、Analytics、Report 与 Web Release，不存在整包 Publication 或数据库直写旁路。
+
+`ApiStore` 是数据库无关端口，`MySqlApiStore` 是当前唯一适配器。这个边界允许未来新增
+PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容别名。
 
 ### Web release
 

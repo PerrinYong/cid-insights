@@ -12,10 +12,8 @@ from fastapi.responses import JSONResponse
 from cid_insights_api.contracts import (
     AnalyticsSubmission,
     InsightReportSubmission,
-    MacroInsightSubmission,
     NormalizedSnapshotSubmission,
     ProjectInsightSubmission,
-    PublicationSubmission,
     RawSnapshotSubmission,
     SubmissionReceipt,
     WebReleaseSubmission,
@@ -30,12 +28,12 @@ from cid_insights_api.settings import ApiSettings
 from cid_insights_api.store import ApiStore, MySqlApiStore
 
 
-def _validated_document_path(path: str) -> str:
+def _validated_web_document_path(path: str) -> str:
     parsed = PurePosixPath(path)
     if parsed.is_absolute() or ".." in parsed.parts or path.startswith("."):
-        raise HTTPException(status_code=400, detail="invalid publication document path")
+        raise HTTPException(status_code=400, detail="invalid Web Release document path")
     if parsed.suffix != ".json":
-        raise HTTPException(status_code=400, detail="publication documents must be JSON")
+        raise HTTPException(status_code=400, detail="Web Release documents must be JSON")
     return parsed.as_posix()
 
 
@@ -51,7 +49,7 @@ def create_app(
         except ValueError as error:
             configuration_error = str(error)
     if store is None and settings is not None:
-        store = MySqlApiStore(settings.rds)
+        store = MySqlApiStore(settings.mysql)
 
     application = FastAPI(
         title="CID Insights API",
@@ -130,24 +128,24 @@ def create_app(
     def health(configured_store: ApiStoreDependency) -> dict[str, Any]:
         return configured_store.health()
 
-    @application.get("/api/v1/publications/current")
-    def current_publication(
+    @application.get("/api/v1/web-releases/current")
+    def current_web_release(
         configured_store: ApiStoreDependency,
     ) -> dict[str, Any]:
-        publication = configured_store.current_publication()
-        if publication is None:
-            raise HTTPException(status_code=404, detail="no current publication")
-        return publication
+        release = configured_store.current_web_release()
+        if release is None:
+            raise HTTPException(status_code=404, detail="no current Web Release")
+        return release
 
-    @application.get("/api/v1/publications/current/documents/{document_path:path}")
-    def current_publication_document(
+    @application.get("/api/v1/web-releases/current/documents/{document_path:path}")
+    def current_web_release_document(
         document_path: str,
         configured_store: ApiStoreDependency,
     ) -> dict[str, Any]:
-        safe_path = _validated_document_path(document_path)
-        document = configured_store.current_publication_document(safe_path)
+        safe_path = _validated_web_document_path(document_path)
+        document = configured_store.current_web_release_document(safe_path)
         if document is None:
-            raise HTTPException(status_code=404, detail="publication document not found")
+            raise HTTPException(status_code=404, detail="Web Release document not found")
         return document
 
     @application.get("/api/v1/reports")
@@ -255,38 +253,6 @@ def create_app(
         configured_store: ApiStoreDependency,
     ) -> SubmissionReceipt:
         return configured_store.submit_web_release(
-            submission,
-            idempotency_key=idempotency_key,
-        )
-
-    @application.post(
-        "/api/v1/submissions/publications",
-        response_model=SubmissionReceipt,
-        status_code=201,
-    )
-    def submit_publication(
-        submission: PublicationSubmission,
-        idempotency_key: IdempotencyKey,
-        _writer: WriteAuthorizationDependency,
-        configured_store: ApiStoreDependency,
-    ) -> SubmissionReceipt:
-        return configured_store.submit_publication(
-            submission,
-            idempotency_key=idempotency_key,
-        )
-
-    @application.post(
-        "/api/v1/submissions/macro-insights",
-        response_model=SubmissionReceipt,
-        status_code=201,
-    )
-    def submit_macro_insight(
-        submission: MacroInsightSubmission,
-        idempotency_key: IdempotencyKey,
-        _writer: WriteAuthorizationDependency,
-        configured_store: ApiStoreDependency,
-    ) -> SubmissionReceipt:
-        return configured_store.submit_macro_insight(
             submission,
             idempotency_key=idempotency_key,
         )

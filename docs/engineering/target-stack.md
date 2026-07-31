@@ -25,8 +25,12 @@ Vue 3 + TypeScript + Vite + ECharts
 
 生产数据持久化目标使用阿里云 RDS MySQL。Web 与后端独立部署：Vue 只读取公开 API，
 本地数据流水线通过受认证上传接口提交已校验资产，前端和 Agent 均不得直接连接数据库。
-API Store、Migration 和上传协议已经按 ADR 0011 切换为 MySQL 增量模型；旧 Publication
-上传只保留为兼容适配，不作为新功能扩展边界。
+API Store、Migration 和上传协议已经按 ADR 0011 切换为 MySQL 增量模型；旧版本未上线，
+因此不保留 Publication 兼容适配。`ApiStore` 端口为未来 PostgreSQL Adapter 保留迁移空间。
+
+部署拓扑保持简单：Linux 服务器承载 MySQL、FastAPI 和静态 Vue Web；Windows 工作站承载
+Python / DuckDB 编译、Codex CLI 与 ChatGPT Desktop。Windows 通过 HTTPS Submission API
+上传已校验资产，不通过公网直接访问 MySQL。
 
 ## 2. Web 产品
 
@@ -115,7 +119,7 @@ DuckDB 可直接、高效读取 Parquet：
 - Analytics Run、Metric、Trend 和 Chart Dataset 按周、月或专题冻结；
 - Weekly、Monthly、Trend 与 Topic Report 同时保存程序统计输入和 LLM Narrative；
 - Web Release 只保存当前引用，不复制完整 Serving Bundle；
-- 数据库迁移和同步只能由确定性 Python 程序执行；
+- 数据库迁移由确定性 Python 程序执行，业务数据只能通过认证 API 提交；
 - Agent 仍只写任务输出目录，不持有数据库写权限；
 - 同步按稳定资源 ID、内容哈希和幂等键执行，并在单个事务内提交；
 - RDS 使用 VPC 私网地址、IP 白名单和 TLS，凭据只来自环境或密钥系统。

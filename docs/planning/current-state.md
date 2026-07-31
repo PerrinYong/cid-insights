@@ -254,22 +254,24 @@ Owner 入口：
 .\scripts\cid-insights.ps1 -Phase Finalize -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Analyze -RunId analysis-selected-2026-07-29 -ProjectId project-abc
 .\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-29-01 -Limit 8
+.\scripts\cid-insights.ps1 -Phase AnalyzeLoop -RunId bulk-2026-08-01 -Limit 8 -BatchCount 10 -ExecuteAgent
+.\scripts\cid-insights.ps1 -Phase DesktopAnalyze -RunId desktop-2026-08-01 -Limit 8 -BatchCount 10
 .\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
 .\scripts\cid-insights.ps1 -Phase Compile
 .\scripts\cid-insights.ps1 -Phase MacroPrepare -ReportType weekly
 .\scripts\cid-insights.ps1 -Phase MacroResearch -RunId macro-job-<id>
 .\scripts\cid-insights.ps1 -Phase MacroFinalize -RunId macro-job-<id>
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate
-.\scripts\cid-insights.ps1 -Phase DatabaseSync
 .\scripts\cid-insights.ps1 -Phase DatabaseStatus
+.\scripts\cid-insights.ps1 -Phase SubmitCurrent
 .\scripts\cid-insights.ps1 -Phase PublishOnline
 .\scripts\cid-insights.ps1 -Phase Verify
 .\scripts\cid-insights.ps1 -Phase Preview
 ```
 
-其中 `DatabaseMigrate`、`DatabaseSync` 和 `DatabaseStatus` 是 ECS 或数据库维护主机上的
-可信维护入口，不是本地 LLM 日常发布方式。经过校验的本地结果通过认证 API 上传，具体命令
-见 [Owner 日常工作流](../operations/owner-daily-workflow.md)。
+其中 `DatabaseMigrate` 只初始化 Schema，`DatabaseStatus` 只检查数据库，`SubmitCurrent`
+通过认证 API 完成首次数据装载。不存在直连 `DatabaseSync`。具体命令见
+[Owner 日常工作流](../operations/owner-daily-workflow.md)。
 
 有界历史覆盖：
 
@@ -330,13 +332,13 @@ Owner 分析接下来 N 个未覆盖项目：
 
 ### 前后端分离与线上提交
 
-- `apps/api` 保持原公开 GET 语义，内部读取轻量 Web Release 的单份 current projection；
+- `apps/api` 通过 Web Release GET 读取单份 current projection；
 - 已提供 Raw、Normalized、Project Insight、Analytics、Report 和 Web Release 六类正式上传
-  入口，并保留 Publication / Macro Insight 兼容路由；
+  入口，不保留未上线旧协议的兼容路由；
 - 写接口具有 Bearer Token、Pydantic、SHA-256、稳定 ID 和 `Idempotency-Key` 边界；
 - `ops_api_submissions` 保存每次上传的资源和幂等回执；
 - API 已按路由装配、认证依赖、提交契约、本地产物加载、HTTP/CLI 和 MySQL Store 分离；
-  原具体 Store 类名保留导入兼容别名；
+  `ApiStore` 保持数据库无关，当前只实现 `MySqlApiStore`；
 - OpenAPI 回归测试固定现有路径、方法和 `Idempotency-Key` 协议；
 - 已提供 ECS cron 上游同步脚本；脚本带运行锁，通过 API 上传 Raw 与 Normalized 数据，
   不向仓库提交每日原始 Markdown；

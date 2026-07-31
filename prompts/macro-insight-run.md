@@ -30,7 +30,7 @@
    uv run python -m cid_insights validate-macro-insight --repository-root . --job data/macro-runs/{{MACRO_JOB_ID}}/macro-insight-job.json --output-directory data/macro-runs/{{MACRO_JOB_ID}}/output
    ```
 
-   不执行 Promote、RDS Sync 或发布。
+   不执行 Promote、在线提交或发布。
 7. `orchestration_prompt` 写 `prompts/macro-insight-run.md`。
 
 结束时报告 Report ID、数据版本、Claim 数、校验结果，以及实际 Agent、模型和推理强度。

@@ -8,9 +8,7 @@ param(
         "project-insight",
         "analytics",
         "report",
-        "web-release",
-        "publication",
-        "macro-insight"
+        "web-release"
     )]
     [string]$Kind,
 

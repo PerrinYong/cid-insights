@@ -1,15 +1,13 @@
 """Production persistence for CID Insights."""
 
-from cid_insights.storage.rds import (
-    RdsSettings,
-    inspect_rds,
-    migrate_rds,
-    synchronize_rds,
+from cid_insights.storage.mysql import (
+    MySqlSettings,
+    inspect_mysql,
+    migrate_mysql,
 )
 
 __all__ = [
-    "RdsSettings",
-    "inspect_rds",
-    "migrate_rds",
-    "synchronize_rds",
+    "MySqlSettings",
+    "inspect_mysql",
+    "migrate_mysql",
 ]

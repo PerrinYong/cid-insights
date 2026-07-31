@@ -15,51 +15,54 @@ from urllib.parse import parse_qs, unquote, urlparse
 import pymysql
 from pymysql.cursors import DictCursor
 
-from cid_insights.contracts.source import ParsedSourceSnapshot, UpstreamSnapshot
+from cid_insights.contracts.source import ParsedSourceSnapshot
 
 MINIMUM_MYSQL_VERSION = (8, 0)
 DEFAULT_MIGRATIONS_ROOT = Path(__file__).with_name("migrations")
 
 
-class RdsConfigurationError(ValueError):
-    """Raised when the Alibaba Cloud RDS MySQL configuration is invalid."""
+class MySqlConfigurationError(ValueError):
+    """Raised when the MySQL connection configuration is invalid."""
 
 
 @dataclass(frozen=True)
-class RdsSettings:
-    """Connection settings retained under the stable RDS-facing public name."""
+class MySqlSettings:
+    """MySQL connection settings for the production API and schema tools."""
 
     dsn: str
     sslmode: str = "verify-full"
     sslrootcert: Path | None = None
     connect_timeout_seconds: int = 10
-    application_name: str = "cid-insights-pipeline"
 
     @classmethod
-    def from_environment(cls) -> RdsSettings:
-        dsn = os.environ.get("CID_RDS_DSN", "").strip()
+    def from_environment(cls) -> MySqlSettings:
+        dsn = os.environ.get("CID_MYSQL_DSN", "").strip()
         if not dsn:
-            raise RdsConfigurationError("CID_RDS_DSN is required for RDS operations")
+            raise MySqlConfigurationError("CID_MYSQL_DSN is required for MySQL operations")
         parsed = urlparse(dsn)
         if parsed.scheme not in {"mysql", "mysql+pymysql"}:
-            raise RdsConfigurationError("CID_RDS_DSN must use mysql:// or mysql+pymysql://")
+            raise MySqlConfigurationError("CID_MYSQL_DSN must use mysql:// or mysql+pymysql://")
         if not parsed.hostname or not parsed.path.strip("/"):
-            raise RdsConfigurationError("CID_RDS_DSN must include a host and database name")
-        sslmode = os.environ.get("CID_RDS_SSLMODE", "verify-full").strip().lower()
+            raise MySqlConfigurationError("CID_MYSQL_DSN must include a host and database name")
+        sslmode = os.environ.get("CID_MYSQL_SSLMODE", "verify-full").strip().lower()
         if sslmode not in {"disable", "require", "verify-ca", "verify-full"}:
-            raise RdsConfigurationError(f"unsupported CID_RDS_SSLMODE: {sslmode}")
-        certificate_value = os.environ.get("CID_RDS_SSLROOTCERT", "").strip()
+            raise MySqlConfigurationError(f"unsupported CID_MYSQL_SSLMODE: {sslmode}")
+        certificate_value = os.environ.get("CID_MYSQL_SSLROOTCERT", "").strip()
         certificate_path = Path(certificate_value) if certificate_value else None
         if certificate_path is not None and not certificate_path.is_file():
-            raise RdsConfigurationError(f"CID_RDS_SSLROOTCERT does not exist: {certificate_path}")
+            raise MySqlConfigurationError(
+                f"CID_MYSQL_SSLROOTCERT does not exist: {certificate_path}"
+            )
         try:
-            timeout = int(os.environ.get("CID_RDS_CONNECT_TIMEOUT_SECONDS", "10"))
+            timeout = int(os.environ.get("CID_MYSQL_CONNECT_TIMEOUT_SECONDS", "10"))
         except ValueError as error:
-            raise RdsConfigurationError(
-                "CID_RDS_CONNECT_TIMEOUT_SECONDS must be an integer"
+            raise MySqlConfigurationError(
+                "CID_MYSQL_CONNECT_TIMEOUT_SECONDS must be an integer"
             ) from error
         if not 1 <= timeout <= 120:
-            raise RdsConfigurationError("CID_RDS_CONNECT_TIMEOUT_SECONDS must be between 1 and 120")
+            raise MySqlConfigurationError(
+                "CID_MYSQL_CONNECT_TIMEOUT_SECONDS must be between 1 and 120"
+            )
         return cls(
             dsn=dsn,
             sslmode=sslmode,
@@ -89,21 +92,8 @@ class RdsSettings:
         return arguments
 
 
-def rds_is_required() -> bool:
-    value = os.environ.get("CID_RDS_REQUIRED", "false").strip().lower()
-    if value in {"1", "true", "yes", "on"}:
-        return True
-    if value in {"0", "false", "no", "off", ""}:
-        return False
-    raise RdsConfigurationError("CID_RDS_REQUIRED must be true or false")
-
-
-def rds_is_configured() -> bool:
-    return bool(os.environ.get("CID_RDS_DSN", "").strip())
-
-
 @contextmanager
-def mysql_connection(settings: RdsSettings) -> Iterator[pymysql.Connection]:
+def mysql_connection(settings: MySqlSettings) -> Iterator[pymysql.Connection]:
     connection = pymysql.connect(**settings.connection_arguments())
     try:
         yield connection
@@ -127,7 +117,7 @@ def _mysql_version(connection: pymysql.Connection) -> str:
 def _migration_files(migrations_root: Path) -> list[Path]:
     paths = sorted(migrations_root.glob("*.sql"))
     if not paths:
-        raise FileNotFoundError(f"no RDS migrations found in {migrations_root}")
+        raise FileNotFoundError(f"no MySQL migrations found in {migrations_root}")
     return paths
 
 
@@ -148,8 +138,8 @@ def _sql_statements(script: str) -> list[str]:
     return statements
 
 
-def migrate_rds(
-    settings: RdsSettings,
+def migrate_mysql(
+    settings: MySqlSettings,
     *,
     migrations_root: Path = DEFAULT_MIGRATIONS_ROOT,
 ) -> dict[str, Any]:
@@ -174,7 +164,7 @@ def migrate_rds(
             checksum = hashlib.sha256(migration_path.read_bytes()).hexdigest()
             if version in applied:
                 if applied[version] != checksum:
-                    raise RuntimeError(f"applied RDS migration changed: {migration_path.name}")
+                    raise RuntimeError(f"applied MySQL migration changed: {migration_path.name}")
                 continue
             try:
                 with connection.cursor() as cursor:
@@ -194,34 +184,6 @@ def migrate_rds(
             "applied_migration_count": len(applied) + len(newly_applied),
             "newly_applied": newly_applied,
         }
-
-
-def locate_upstream_snapshot(
-    *,
-    workspace_root: Path,
-    source_snapshot_id: str,
-    runs_root: Path,
-) -> Path:
-    del workspace_root  # Retained in the stable call signature.
-    candidates = sorted(
-        runs_root.glob(f"*/input/source-snapshots/{source_snapshot_id}/snapshot.json")
-    )
-    if not candidates:
-        raise FileNotFoundError(f"raw upstream snapshot is unavailable for {source_snapshot_id}")
-    snapshots = [
-        UpstreamSnapshot.model_validate_json(path.read_text(encoding="utf-8"))
-        for path in candidates
-    ]
-    fingerprints = set()
-    for snapshot in snapshots:
-        identity = snapshot.model_dump(mode="json")
-        identity.pop("fetched_at", None)
-        fingerprints.add(
-            hashlib.sha256(json.dumps(identity, sort_keys=True).encode("utf-8")).hexdigest()
-        )
-    if len(fingerprints) != 1:
-        raise ValueError(f"conflicting raw snapshots found for {source_snapshot_id}")
-    return candidates[-1]
 
 
 def _json_text(value: Any) -> str:
@@ -493,122 +455,7 @@ def upsert_metrics_from_document(
     return written
 
 
-def synchronize_rds(
-    settings: RdsSettings,
-    *,
-    workspace_root: Path,
-    parsed_snapshot_path: Path,
-    runs_root: Path,
-    analysis_root: Path,
-    macro_insight_root: Path,
-    serving_manifest_path: Path | None,
-) -> dict[str, Any]:
-    """Synchronize local authoritative artifacts using the same store as the Web API."""
-    from cid_insights_api.store import MySqlApiStore
-    from cid_insights_api.submission_artifacts import (
-        load_analytics_submission,
-        load_insight_report_submission,
-        load_normalized_snapshot_submission,
-        load_project_insight_submission,
-        load_raw_snapshot_submission,
-        load_web_release_submission,
-    )
-
-    root = workspace_root.resolve()
-    parsed_path = (root / parsed_snapshot_path).resolve()
-    runs = (root / runs_root).resolve()
-    analyses = (root / analysis_root).resolve()
-    macro_root = (root / macro_insight_root).resolve()
-    manifest_path = (root / serving_manifest_path).resolve() if serving_manifest_path else None
-    migrate_rds(settings)
-    store = MySqlApiStore(settings)
-    normalized = load_normalized_snapshot_submission(parsed_path)
-    raw_manifest = locate_upstream_snapshot(
-        workspace_root=root,
-        source_snapshot_id=normalized.snapshot.source_snapshot_id,
-        runs_root=runs,
-    )
-    receipts = [
-        store.submit_raw_snapshot(
-            load_raw_snapshot_submission(raw_manifest),
-            idempotency_key=f"sync-raw-{normalized.snapshot.source_snapshot_id}",
-        ),
-        store.submit_normalized_snapshot(
-            normalized,
-            idempotency_key=f"sync-normalized-{normalized.snapshot.source_snapshot_id}",
-        ),
-    ]
-    for analysis_path in sorted(analyses.glob("*/*/project-analysis.json")):
-        directory = analysis_path.parent
-        submission = load_project_insight_submission(directory)
-        receipts.append(
-            store.submit_project_insight(
-                submission,
-                idempotency_key=f"sync-project-{submission.analysis.analysis_id}",
-            )
-        )
-    analytics_run_id: str | None = None
-    if manifest_path and manifest_path.is_file():
-        analytics = load_analytics_submission(manifest_path)
-        analytics_run_id = analytics.analytics_run_id
-        receipts.append(
-            store.submit_analytics(
-                analytics,
-                idempotency_key=f"sync-{analytics.analytics_run_id}",
-            )
-        )
-    report_ids: list[str] = []
-    for report_path in sorted(macro_root.glob("*/macro-insight.json")):
-        directory = report_path.parent
-        review_path = directory / "owner-review.json"
-        if not review_path.is_file():
-            continue
-        review_payload = json.loads(review_path.read_text(encoding="utf-8"))
-        if review_payload.get("decision") != "approved":
-            continue
-        report = load_insight_report_submission(directory)
-        if manifest_path is None:
-            raise ValueError("serving manifest is required to synchronize periodic reports")
-        periodic_analytics = load_analytics_submission(
-            manifest_path,
-            run_type=report.job.report_type,
-            period_start=report.job.period_start,
-            period_end=report.job.period_end,
-        )
-        receipts.append(
-            store.submit_analytics(
-                periodic_analytics,
-                idempotency_key=f"sync-{periodic_analytics.analytics_run_id}",
-            )
-        )
-        report = report.model_copy(update={"analytics_run_id": periodic_analytics.analytics_run_id})
-        receipts.append(
-            store.submit_insight_report(
-                report,
-                idempotency_key=f"sync-report-{report.report.report_id}",
-            )
-        )
-        report_ids.append(report.report.report_id)
-    if manifest_path and analytics_run_id:
-        release = load_web_release_submission(
-            manifest_path,
-            analytics_run_id=analytics_run_id,
-            report_ids=report_ids,
-        )
-        receipts.append(
-            store.submit_web_release(
-                release,
-                idempotency_key=f"sync-{release.release_id}",
-            )
-        )
-    return {
-        "submission_count": len(receipts),
-        "replayed_count": sum(receipt.replayed for receipt in receipts),
-        "resource_ids": [receipt.resource_id for receipt in receipts],
-    }
-
-
-def inspect_rds(settings: RdsSettings) -> dict[str, Any]:
+def inspect_mysql(settings: MySqlSettings) -> dict[str, Any]:
     tables = {
         "raw_revisions": "raw_source_revisions",
         "projects": "core_projects",
