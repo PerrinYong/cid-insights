@@ -4,7 +4,7 @@ const deployedBaseUrl = process.env.CID_WEB_BASE_URL?.replace(/\/$/, '')
 
 test.describe('deployed CID Insights smoke tests', () => {
   test.skip(!deployedBaseUrl, 'CID_WEB_BASE_URL is required for deployed smoke tests')
-  test.describe.configure({ mode: 'serial', timeout: 60_000 })
+  test.describe.configure({ mode: 'serial', timeout: 120_000 })
 
   test('API exposes one internally consistent Web Release', async ({ request }) => {
     const healthResponse = await request.get('/healthz')
@@ -57,8 +57,11 @@ test.describe('deployed CID Insights smoke tests', () => {
     for (const route of routes) {
       const response = await page.goto(route, { waitUntil: 'domcontentloaded' })
       expect(response?.status(), `${route} must return a successful document`).toBe(200)
-      await expect(page.locator('main')).toBeVisible()
-      await expect(page.locator('h1').first()).toBeVisible()
+      await expect(page.locator('main'), `${route} must render the application shell`).toBeVisible()
+      await expect(
+        page.locator('h1').first(),
+        `${route} must render its content after production data loads`,
+      ).toBeVisible({ timeout: 15_000 })
       await expect(page.getByText(/加载失败|无法加载/)).toHaveCount(0)
     }
 

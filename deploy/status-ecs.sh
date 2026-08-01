@@ -8,6 +8,7 @@ printf 'python=%s\n' "$(/opt/cid-insights/python/bin/python3.12 --version 2>&1 |
 printf 'nginx=%s\n' "$(systemctl is-active nginx 2>/dev/null || true)"
 printf 'api=%s\n' "$(systemctl is-active cid-insights-api 2>/dev/null || true)"
 printf 'http_listener=%s\n' "$(ss -lntH | awk '{print $4}' | grep -q ':80$' && echo active || echo free)"
+printf 'https_listener=%s\n' "$(ss -lntH | awk '{print $4}' | grep -q ':443$' && echo active || echo free)"
 
 if [ -L /srv/cid-insights/current ]; then
   printf 'release=%s\n' "$(readlink -f /srv/cid-insights/current)"

@@ -22,6 +22,7 @@ BOOTSTRAP_SCRIPT_PATH = REPOSITORY_ROOT / "deploy/bootstrap-ecs.sh"
 STATUS_SCRIPT_PATH = REPOSITORY_ROOT / "deploy/status-ecs.sh"
 SYSTEMD_UNIT_PATH = REPOSITORY_ROOT / "deploy/cid-insights-api.service"
 NGINX_CONFIGURATION_PATH = REPOSITORY_ROOT / "deploy/nginx.conf"
+TLS_DIRECTORY = PurePosixPath("/etc/cid-insights/tls")
 
 ARCHIVE_EXCLUDED_PREFIXES = (
     ".git/",
@@ -117,6 +118,60 @@ class EcsConnection:
         )
 
 
+@dataclass(frozen=True)
+class TlsConfiguration:
+    public_domain: str
+    local_certificate: Path
+    local_private_key: Path
+    remote_certificate: PurePosixPath
+    remote_private_key: PurePosixPath
+
+    @classmethod
+    def from_environment(cls, environment: dict[str, str]) -> TlsConfiguration:
+        public_domain = required_value(environment, "CID_DEPLOY_PUBLIC_DOMAIN")
+        if any(character in public_domain for character in "/:@") or "." not in public_domain:
+            raise DeploymentError("CID_DEPLOY_PUBLIC_DOMAIN must be a DNS hostname")
+
+        local_certificate = resolve_local_file(environment, "CID_DEPLOY_TLS_CERTIFICATE_FILE")
+        local_private_key = resolve_local_file(environment, "CID_DEPLOY_TLS_PRIVATE_KEY_FILE")
+        remote_certificate = resolve_tls_destination(
+            environment,
+            "CID_DEPLOY_TLS_CERTIFICATE_DESTINATION",
+            "/etc/cid-insights/tls/cidi.pystone.net.pem",
+        )
+        remote_private_key = resolve_tls_destination(
+            environment,
+            "CID_DEPLOY_TLS_PRIVATE_KEY_DESTINATION",
+            "/etc/cid-insights/tls/cidi.pystone.net.key",
+        )
+        if remote_certificate == remote_private_key:
+            raise DeploymentError("TLS certificate and private key destinations must differ")
+
+        api_url = public_api_url(environment)
+        parsed_api_url = urlparse(api_url)
+        if parsed_api_url.scheme != "https" or parsed_api_url.hostname != public_domain:
+            raise DeploymentError(
+                "VITE_CID_API_BASE_URL must use HTTPS and CID_DEPLOY_PUBLIC_DOMAIN"
+            )
+        if environment.get("CID_API_BASE_URL", "").rstrip("/") != api_url:
+            raise DeploymentError("CID_API_BASE_URL must equal VITE_CID_API_BASE_URL")
+        cors_origins = {
+            origin.strip().rstrip("/")
+            for origin in environment.get("CID_API_CORS_ORIGINS", "").split(",")
+            if origin.strip()
+        }
+        if api_url not in cors_origins:
+            raise DeploymentError("CID_API_CORS_ORIGINS must contain the public HTTPS URL")
+
+        return cls(
+            public_domain=public_domain,
+            local_certificate=local_certificate,
+            local_private_key=local_private_key,
+            remote_certificate=remote_certificate,
+            remote_private_key=remote_private_key,
+        )
+
+
 def ssh_arguments(connection: EcsConnection) -> list[str]:
     return [
         "ssh",
@@ -165,6 +220,9 @@ def ecs_preflight(connection: EcsConnection) -> None:
         "if ss -lntH | awk '{print $4}' | grep -q ':80$' "
         "&& ! systemctl is-active --quiet nginx; then "
         "echo 'TCP port 80 is occupied by a non-Nginx service' >&2; exit 1; fi; "
+        "if ss -lntH | awk '{print $4}' | grep -q ':443$' "
+        "&& ! systemctl is-active --quiet nginx; then "
+        "echo 'TCP port 443 is occupied by a non-Nginx service' >&2; exit 1; fi; "
         "printf 'ECS deployment preflight passed.\\n'"
     )
     subprocess.run([*ssh_arguments(connection), command], check=True)
@@ -236,6 +294,76 @@ def public_api_url(environment: dict[str, str]) -> str:
     return api_url.rstrip("/")
 
 
+def resolve_local_file(environment: dict[str, str], variable_name: str) -> Path:
+    configured_path = Path(required_value(environment, variable_name))
+    resolved_path = (
+        configured_path if configured_path.is_absolute() else REPOSITORY_ROOT / configured_path
+    )
+    if not resolved_path.is_file():
+        raise DeploymentError(f"{variable_name} file does not exist: {resolved_path}")
+    return resolved_path
+
+
+def resolve_tls_destination(
+    environment: dict[str, str], variable_name: str, default: str
+) -> PurePosixPath:
+    destination = PurePosixPath(environment.get(variable_name, default))
+    if destination.parent != TLS_DIRECTORY or destination.name in {"", ".", ".."}:
+        raise DeploymentError(f"{variable_name} must be a file directly under {TLS_DIRECTORY}")
+    return destination
+
+
+def validate_tls_material(configuration: TlsConfiguration) -> None:
+    openssl = shutil.which("openssl")
+    if openssl is None:
+        raise DeploymentError("required local executable is unavailable: openssl")
+    certificate_check = subprocess.run(
+        [
+            openssl,
+            "x509",
+            "-in",
+            str(configuration.local_certificate),
+            "-noout",
+            "-checkhost",
+            configuration.public_domain,
+            "-checkend",
+            "604800",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if certificate_check.returncode != 0:
+        raise DeploymentError(
+            "TLS certificate does not cover the public domain or expires within seven days"
+        )
+    certificate_public_key = subprocess.run(
+        [openssl, "x509", "-in", str(configuration.local_certificate), "-pubkey", "-noout"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    private_public_key = subprocess.run(
+        [openssl, "pkey", "-in", str(configuration.local_private_key), "-pubout"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    if certificate_public_key != private_public_key:
+        raise DeploymentError("TLS certificate and private key do not match")
+
+
+def render_nginx_configuration(configuration: TlsConfiguration) -> str:
+    rendered = NGINX_CONFIGURATION_PATH.read_text(encoding="utf-8")
+    replacements = {
+        "__CID_PUBLIC_DOMAIN__": configuration.public_domain,
+        "__CID_TLS_CERTIFICATE_PATH__": str(configuration.remote_certificate),
+        "__CID_TLS_PRIVATE_KEY_PATH__": str(configuration.remote_private_key),
+    }
+    for placeholder, value in replacements.items():
+        rendered = rendered.replace(placeholder, value)
+    if "__CID_" in rendered:
+        raise DeploymentError("Nginx configuration contains an unresolved placeholder")
+    return rendered
+
+
 def rds_certificate_paths(environment: dict[str, str]) -> tuple[Path, PurePosixPath]:
     local_value = required_value(environment, "CID_DEPLOY_RDS_CA_FILE")
     local_path = Path(local_value)
@@ -272,7 +400,13 @@ def npm_command() -> str:
     return executable
 
 
-def build_release_archive(destination: Path, *, release_id: str, api_url: str) -> None:
+def build_release_archive(
+    destination: Path,
+    *,
+    release_id: str,
+    api_url: str,
+    nginx_configuration: str,
+) -> None:
     with tempfile.TemporaryDirectory(prefix="cid-insights-release-") as directory:
         bundle_root = Path(directory) / "bundle"
         package_root = bundle_root / "package"
@@ -311,8 +445,10 @@ def build_release_archive(destination: Path, *, release_id: str, api_url: str) -
 
         deploy_root = bundle_root / "deploy"
         deploy_root.mkdir()
-        for source_path in (SYSTEMD_UNIT_PATH, NGINX_CONFIGURATION_PATH):
-            (deploy_root / source_path.name).write_bytes(source_path.read_bytes())
+        (deploy_root / SYSTEMD_UNIT_PATH.name).write_bytes(SYSTEMD_UNIT_PATH.read_bytes())
+        (deploy_root / NGINX_CONFIGURATION_PATH.name).write_text(
+            nginx_configuration, encoding="utf-8", newline="\n"
+        )
         wheel_paths = list(package_root.glob("*.whl"))
         if len(wheel_paths) != 1 or not (web_root / "index.html").is_file():
             raise DeploymentError("release build did not produce exactly one wheel and Web index")
@@ -352,11 +488,18 @@ def copy_to_ecs(connection: EcsConnection, local_path: Path, remote_path: str) -
 
 def stage_release(connection: EcsConnection, environment: dict[str, str]) -> tuple[str, str]:
     api_url = public_api_url(environment)
+    tls_configuration = TlsConfiguration.from_environment(environment)
+    validate_tls_material(tls_configuration)
     release_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     remote_archive = f"/tmp/cid-insights-{release_id}.tar.gz"
     with tempfile.TemporaryDirectory(prefix="cid-insights-deploy-") as directory:
         archive_path = Path(directory) / "release.tar.gz"
-        build_release_archive(archive_path, release_id=release_id, api_url=api_url)
+        build_release_archive(
+            archive_path,
+            release_id=release_id,
+            api_url=api_url,
+            nginx_configuration=render_nginx_configuration(tls_configuration),
+        )
         copy_to_ecs(connection, archive_path, remote_archive)
 
     release_root = connection.service_root / "releases" / release_id
@@ -396,10 +539,18 @@ def deploy_release(connection: EcsConnection, environment: dict[str, str]) -> No
     api_environment = render_remote_api_environment(environment)
     migration_environment = render_remote_migration_environment(environment)
     local_ca_path, remote_ca_path = rds_certificate_paths(environment)
+    tls_configuration = TlsConfiguration.from_environment(environment)
     release_id, release_root = stage_release(connection, environment)
-    remote_api_environment = f"/tmp/cid-insights-api-{release_id}.env"
-    remote_migration_environment = f"/tmp/cid-insights-migration-{release_id}.env"
-    remote_ca_upload = f"/tmp/cid-insights-rds-ca-{release_id}.pem"
+    remote_upload_directory = f"/tmp/cid-insights-deploy-{release_id}"
+    remote_api_environment = f"{remote_upload_directory}/api.env"
+    remote_migration_environment = f"{remote_upload_directory}/migration.env"
+    remote_ca_upload = f"{remote_upload_directory}/rds-ca.pem"
+    remote_tls_certificate_upload = f"{remote_upload_directory}/tls.pem"
+    remote_tls_private_key_upload = f"{remote_upload_directory}/tls.key"
+    run_ssh_script(
+        connection,
+        f"install -d -m 0700 -o root -g root {shlex.quote(remote_upload_directory)}\n",
+    )
     with tempfile.TemporaryDirectory(prefix="cid-insights-api-env-") as directory:
         api_environment_path = Path(directory) / "api.env"
         migration_environment_path = Path(directory) / "migration.env"
@@ -410,17 +561,23 @@ def deploy_release(connection: EcsConnection, environment: dict[str, str]) -> No
         copy_to_ecs(connection, api_environment_path, remote_api_environment)
         copy_to_ecs(connection, migration_environment_path, remote_migration_environment)
         copy_to_ecs(connection, local_ca_path, remote_ca_upload)
+        copy_to_ecs(connection, tls_configuration.local_certificate, remote_tls_certificate_upload)
+        copy_to_ecs(connection, tls_configuration.local_private_key, remote_tls_private_key_upload)
 
     service_root = str(connection.service_root)
     script = f"""set -eu
 cleanup_uploads() {{
-  rm -f {shlex.quote(remote_api_environment)} {shlex.quote(remote_migration_environment)} \
-    {shlex.quote(remote_ca_upload)}
+  rm -rf {shlex.quote(remote_upload_directory)}
 }}
 trap cleanup_uploads EXIT INT TERM
 install -d -m 0750 -o root -g cid-insights /etc/cid-insights
 install -m 0640 -o root -g cid-insights {shlex.quote(remote_ca_upload)} \
   {shlex.quote(str(remote_ca_path))}
+install -d -m 0700 -o root -g root {shlex.quote(str(TLS_DIRECTORY))}
+install -m 0644 -o root -g root {shlex.quote(remote_tls_certificate_upload)} \
+  {shlex.quote(str(tls_configuration.remote_certificate))}
+install -m 0600 -o root -g root {shlex.quote(remote_tls_private_key_upload)} \
+  {shlex.quote(str(tls_configuration.remote_private_key))}
 install -m 0600 -o root -g root {shlex.quote(remote_api_environment)} /etc/cid-insights/api.env
 install -m 0600 -o root -g root {shlex.quote(remote_migration_environment)} \
   /etc/cid-insights/migration.env
@@ -435,9 +592,9 @@ if [ ! -f /etc/nginx/nginx.conf.pre-cid-insights ]; then
 fi
 install -m 0644 {shlex.quote(release_root)}/deploy/nginx.conf /etc/nginx/nginx.conf
 previous_release=$(readlink -f {shlex.quote(service_root)}/current 2>/dev/null || true)
-ln -sfnT {shlex.quote(release_root)} {shlex.quote(service_root)}/current
 systemctl daemon-reload
 nginx -t
+ln -sfnT {shlex.quote(release_root)} {shlex.quote(service_root)}/current
 systemctl enable cid-insights-api nginx >/dev/null
 if ! systemctl restart cid-insights-api || ! systemctl restart nginx; then
   if [ -n "$previous_release" ] && [ -d "$previous_release" ]; then
