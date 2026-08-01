@@ -369,8 +369,7 @@ Methodology
 
 ## 13. 日常运行
 
-完整节奏、Scheduled task 边界与恢复策略见
-[每日内容生产运行手册](../operations/daily-production-runbook.md)。
+完整节奏、Agent 入口与恢复策略见[日常操作](../operations/日常操作.md)。
 
 框架确认：
 

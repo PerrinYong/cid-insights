@@ -10,7 +10,9 @@
 - [来源、推断与质量规范](docs/data/provenance-and-quality.md)
 - [V1.3 数据聚合、分析与呈现](docs/design/data-aggregation-analysis-presentation.md)
 - [RDS MySQL 增量存储](docs/data/rds-storage.md)
-- [每日运行手册](docs/operations/daily-production-runbook.md)
+- [日常操作](docs/operations/日常操作.md)
+- [构建与部署](docs/operations/构建与部署.md)
+- [运行、质量与恢复参考](docs/operations/运行质量与恢复参考.md)
 
 当前框架由 `pipeline`、`scripts`、`prompts`、`data`、`apps/api` 和 `apps/web`
 组成。LLM 在本地生成可审计资产，确定性客户端经认证 API 提交，FastAPI 事务式写入

@@ -6,6 +6,10 @@
 
 ### Framework
 
+- 将 `docs/operations` 从六份、约 2,000 行的重复说明收敛为三份分工明确的文档：
+  `日常操作.md` 按场景连接数据解析、项目 / 宏观 LLM、程序统计、上传和异常处理；
+  `构建与部署.md` 连接本地构建、RDS、API、Web、ECS cron、首次上线与回滚；
+  `运行质量与恢复参考.md` 保留首次基线、自动化、Attempt、复核、质量与发布不变量。
 - 将数据处理、确定性分析、项目 LLM Insight、宏观 / 趋势 Insight、线上提交和工程验证
   收敛为可发现的统一任务控制面。新增 `scripts/control-steps.json` 与 `Steps` 查询阶段；
   人类和 Agent 共享 PowerShell、BAT、POSIX Shell 入口，Agent 只需按步骤查询并执行，

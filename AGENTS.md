@@ -66,7 +66,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 
 `Research`、`Analyze` 和 `MacroResearch` 带 `-ExecuteAgent` 时由脚本调用 Codex CLI；省略时
 生成供当前 Agent 或 ChatGPT Desktop 执行的 Prompt。详细参数见
-`docs/operations/control-plane.md`。
+`docs/operations/日常操作.md`。
 
 自动日常循环当前暂停。除非 Owner 明确恢复，不创建或启用定时任务。
 
@@ -157,9 +157,9 @@ Desktop 入口 Prompt：
 
 - 产品定位：`docs/product/positioning.md`
 - 架构与边界：`docs/engineering/architecture.md`、`docs/engineering/repository-structure.md`
-- Owner 流程：`docs/operations/owner-daily-workflow.md`
-- 统一任务入口：`docs/operations/control-plane.md`
-- 故障与底层命令：`docs/operations/daily-production-runbook.md`
+- 日常操作：`docs/operations/日常操作.md`
+- 构建与部署：`docs/operations/构建与部署.md`
+- 运行与恢复：`docs/operations/运行质量与恢复参考.md`
 - 数据库存储：`docs/data/rds-storage.md`
 - 当前阶段：`docs/planning/current-state.md`
 

@@ -90,5 +90,5 @@ CID_API_BASE_URL=http://127.0.0.1:8080
 CID_API_WRITE_TOKEN=<至少 32 字符的独立同步令牌>
 ```
 
-环境文件必须由生产服务账号独占读取。定时任务安装步骤、锁和日志要求见
-[`Owner 日常维护手册`](../../docs/operations/owner-daily-workflow.md#step-37把本地结果提交到线上)。
+环境文件必须由生产服务账号独占读取。定时任务安装、锁和日志要求见
+[`构建与部署`](../../docs/operations/构建与部署.md)。

@@ -167,5 +167,5 @@ submodule 边界已经建立；下一阶段需要实现个人博客子域名部�
 增量存储语义已经确定；后端 API 继续承担公开读取和受认证写入。历史项目覆盖、
 Macro Insight Job、宏观报告契约及其运行入口将在阶段 3 继续产品化。周报、月报、趋势和专题在
 系统交付后由 Owner 按需驱动，不作为当前框架交付的阻塞条件。操作入口见
-[第一阶段系统交付与操作入口](../operations/stage-one-delivery.md)，功能细节仍使用
+[日常操作](../operations/日常操作.md)，功能细节仍使用
 [实施方案输入模板](implementation-input-template.md)约束范围和验收。

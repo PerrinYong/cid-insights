@@ -26,11 +26,11 @@
 | 13. 核心产品模块 | [信息架构](../product/information-architecture.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 8 个核心路由已接入真实数据并完成浏览器回归 |
 | 14. 当前实现基础 | [当前状态与差距](current-state.md) | 已对齐 | 框架已实现 |
 | 15. 下一阶段方向 | [路线图](roadmap.md) | 已对齐 | 持续真实回填、周期报告与生产托管激活 |
-| 16. 日常内容维护 | [内容运营](../operations/content-operations.md)、[运行手册](../operations/daily-production-runbook.md) | 已对齐 | 本地定时任务、恢复门禁、复核和原子发布已运行 |
+| 16. 日常内容维护 | [日常操作](../operations/日常操作.md) | 已对齐 | 手动控制面、恢复门禁、复核和原子发布已运行 |
 | 17. 结果呈现升级 | [V1.1 设计](../design/data-aggregation-analysis-presentation.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 真实数据页面、图表、下钻和报告样本已实现 |
 | 18. 产品设计原则 | [项目定位](../product/positioning.md#15-产品设计原则)、根 README | 已对齐 | 核心页面已完成桌面、移动端、无障碍与载荷回归 |
 | 19. 差异化定位 | [项目定位](../product/positioning.md#2-背景与上游关系)、[产品范围](../product/product-scope.md#4-明确非目标) | 已对齐 | 待产品验证 |
-| 20. 内容质量标准 | [来源、推断与质量](../data/provenance-and-quality.md)、[内容运营](../operations/content-operations.md) | 已对齐 | Schema、证据、来源快照、taxonomy 与人工复核门槛已运行 |
+| 20. 内容质量标准 | [来源、推断与质量](../data/provenance-and-quality.md)、[运行与质量参考](../operations/运行质量与恢复参考.md) | 已对齐 | Schema、证据、来源快照、taxonomy 与人工复核门槛已运行 |
 | 21. 成功指标 | [项目定位](../product/positioning.md#17-成功指标) | 已对齐 | 待埋点方案 |
 | 22. 阶段规划 | [路线图](roadmap.md) | 已对齐 | 阶段 0 完成，阶段 1 持续扩大覆盖和运营稳定性 |
 | 23. 当前优先级 | [产品范围](../product/product-scope.md)、[路线图](roadmap.md) | 已对齐 | P0 主链路与公开成果仓库已建立；个人博客子域名和受控摘要更新待实现 |
@@ -51,7 +51,7 @@
 | 私有生产与公开成果边界 | [ADR 0007](../adr/0007-private-production-public-publication.md) |
 | 目录边界 | [目标仓库结构](../engineering/repository-structure.md) |
 | 自动化验证 | [测试策略](../engineering/testing.md) |
-| 批次、发布和回滚 | [发布管理](../operations/release-management.md) |
+| 批次、发布和回滚 | [运行与质量参考](../operations/运行质量与恢复参考.md)、[构建与部署](../operations/构建与部署.md) |
 | 下一轮方案 | [实施方案输入模板](implementation-input-template.md) |
 | Agent 研究与程序分析 | [ADR 0005](../adr/0005-agent-research-deterministic-analytics.md) |
 | Web 与可视化 | [ADR 0006](../adr/0006-vue-vite-echarts-web-framework.md) |

@@ -2,7 +2,7 @@
 
 在当前 CID Insights 本地 Git 项目中执行一次无人值守日常生产循环。严格遵守
 `prompts/project-insight.md` 和公共 JSON Schema。运行方法、故障处理和人工复核
-说明由 `docs/operations/daily-production-runbook.md` 记录，但文档不是本任务的
+说明由 `docs/operations/日常操作.md` 记录，但文档不是本任务的
 可执行输入。
 
 本任务的执行界面固定记为 `chatgpt_desktop_scheduled_task`。工程内路径均相对于当前

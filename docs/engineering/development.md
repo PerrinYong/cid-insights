@@ -27,7 +27,7 @@ npm run dev
 
 Owner 或 Agent 不需要记忆全部生产命令。使用
 `.\scripts\cid-insights.ps1 -Phase Steps` 或 `-Phase Steps -Step <步骤>` 查询统一控制面；
-完整映射见 [统一任务控制面](../operations/control-plane.md)。
+完整映射见[日常操作](../operations/日常操作.md)。
 
 GitHub Pages 使用仓库子路径构建，并为不支持路由重写的静态主机生成 `404.html`
 回退。专用浏览器检查会模拟 Pages 对嵌套路由返回 HTTP 404 后仍由 Vue Router

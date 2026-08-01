@@ -42,14 +42,11 @@
 - [开发工作流](engineering/development.md)：环境、分支、配置和变更流程。
 - [测试策略](engineering/testing.md)：测试层次、夹具和发布门槛。
 
-## 内容与运营
+## 操作与部署
 
-- [统一任务控制面](operations/control-plane.md)：全部步骤、跨平台脚本以及人类 / Agent 两种执行方式。
-- [第一阶段系统交付与操作入口](operations/stage-one-delivery.md)：当前可交付结论、真实进度、手动 Insight、程序分析、数据编译和下一阶段边界。
-- [项目 Owner 日常维护与发布手册](operations/owner-daily-workflow.md)：从增量同步、本地 ChatGPT 研究到 README、网页、验证和部署的完整操作入口。
-- [内容运营](operations/content-operations.md)：日常、每周、每月内容生产。
-- [发布与可观测性](operations/release-management.md)：批次、发布、回滚和运行记录。
-- [每日运行手册](operations/daily-production-runbook.md)：当前手动运行、未来 Scheduled task、恢复和复核。
+- [日常操作](operations/日常操作.md)：数据解析、项目 Insight、程序统计、宏观 Insight、上传、验证和异常处理。
+- [构建与部署](operations/构建与部署.md)：本地构建、RDS、API、Web、ECS cron、首次上线和回滚。
+- [运行、质量与恢复参考](operations/运行质量与恢复参考.md)：首次基线、自动化恢复、Attempt、复核、质量门槛和发布不变量。
 
 ## 规划
 

@@ -20,8 +20,7 @@
 
 **当前系统框架已经达到第一阶段可交付状态。** 本阶段完成标准是上述流程可由 Owner
 通过脚本重复驱动、失败可恢复、结果可校验并能编译到 Web 产品；不是全部历史项目完成
-Insight。完整交付判断和命令见
-[第一阶段系统交付与操作入口](../operations/stage-one-delivery.md)。
+Insight。实际操作命令见[日常操作](../operations/日常操作.md)。
 
 第二个 LLM 步骤已经进入工程框架：Python 完成整体统计后，Macro Insight Agent 基于冻结
 指标，从业务、商业、社会和技术视角形成宏观报告。Job、Report、Metric Evidence Map、
@@ -271,7 +270,7 @@ Owner 入口：
 
 其中 `DatabaseMigrate` 只初始化 Schema，`DatabaseStatus` 只检查数据库，`SubmitCurrent`
 通过认证 API 完成首次数据装载。不存在直连 `DatabaseSync`。具体命令见
-[Owner 日常工作流](../operations/owner-daily-workflow.md)。
+[日常操作](../operations/日常操作.md)。
 
 有界历史覆盖：
 
@@ -297,7 +296,7 @@ Owner 分析接下来 N 个未覆盖项目：
 ```
 
 完整说明见
-[`项目 Owner 日常维护与发布手册`](../operations/owner-daily-workflow.md)。
+[日常操作](../operations/日常操作.md)。
 
 ## 7. 已验证行为
 
