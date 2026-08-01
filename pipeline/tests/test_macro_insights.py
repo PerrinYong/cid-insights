@@ -179,7 +179,7 @@ def _write_macro_output(job_path: Path) -> Path:
     _write_json(
         output_directory / "agent-run.json",
         {
-            "schema_version": "1.0",
+            "schema_version": "1.1",
             "macro_job_id": job["macro_job_id"],
             "report_id": job["report_id"],
             "data_version": job["data_version"],
@@ -187,6 +187,7 @@ def _write_macro_output(job_path: Path) -> Path:
             "model": "gpt-5.6-sol",
             "execution_surface": "codex_cli",
             "reasoning_effort": "medium",
+            "service_tier": "standard",
             "orchestration_prompt": "prompts/macro-insight-run.md",
             "prompt_version": job["prompt_version"],
             "report_schema_version": "1.0",
@@ -239,6 +240,10 @@ def test_macro_job_and_bundle_are_idempotent_and_reproducible(tmp_path: Path) ->
     )
 
     assert repeated_job_path == job_path
+    assert bundle.job.required_model == "gpt-5.6-sol"
+    assert bundle.job.required_reasoning_effort == "medium"
+    assert bundle.job.required_service_tier == "standard"
+    assert bundle.job.prompt_version == "macro-insight-1.2"
     assert bundle.report.business_findings
     assert bundle.report.technology_findings
     assert destination.joinpath("macro-insight.json").is_file()
@@ -304,7 +309,29 @@ def test_macro_bundle_rejects_an_ineligible_model(tmp_path: Path) -> None:
     run["model"] = "deepseek-chat"
     _write_json(run_path, run)
 
-    with pytest.raises(ValueError, match="GPT-5.6"):
+    with pytest.raises(ValueError, match="model policy"):
+        validate_macro_insight_bundle(
+            repository_root=tmp_path,
+            job_path=job_path,
+            output_directory=output_directory,
+        )
+
+
+def test_macro_bundle_rejects_fast_service_tier(tmp_path: Path) -> None:
+    manifest_path = _serving_manifest(tmp_path)
+    job_path = prepare_macro_insight_job(
+        repository_root=tmp_path,
+        serving_manifest_path=manifest_path,
+        output_root=tmp_path / "data/macro-runs",
+        report_type="weekly",
+    )
+    output_directory = _write_macro_output(job_path)
+    run_path = output_directory / "agent-run.json"
+    run = json.loads(run_path.read_text(encoding="utf-8"))
+    run["service_tier"] = "fast"
+    _write_json(run_path, run)
+
+    with pytest.raises(ValueError, match="model policy"):
         validate_macro_insight_bundle(
             repository_root=tmp_path,
             job_path=job_path,

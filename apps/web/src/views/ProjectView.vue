@@ -306,6 +306,10 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 <dd>{{ detail?.project.analysis_run?.reasoning_effort ?? '历史运行未记录' }}</dd>
               </div>
               <div>
+                <dt>服务档位</dt>
+                <dd>{{ detail?.project.analysis_run?.service_tier ?? '历史运行未记录' }}</dd>
+              </div>
+              <div>
                 <dt>Prompt</dt>
                 <dd>{{ detail?.project.analysis_run?.prompt_version ?? '未知' }}</dd>
               </div>

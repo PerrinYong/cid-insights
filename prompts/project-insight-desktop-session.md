@@ -36,9 +36,11 @@
 
 约束：
 
-- 实际模型必须是 `gpt-5.6-sol`，Reasoning Effort 必须是 `medium`；不符合时停止。
+- 实际模型必须是 `gpt-5.6-terra`，Reasoning Effort 必须是 `medium`，并在界面中确认
+  Fast 已关闭、使用 Standard；任一项不符合时停止。
 - 不绕过程序的去重、Attempt Ledger、Schema、证据或质量门禁。
 - 不直接写 `data/analysis-artifacts`；只写 Job 指定的 `output/`，由 Finalize 晋级。
 - 不执行 `SubmitCurrent`、`PublishOnline`、数据库操作、部署、Git commit 或 push。
 - 不把多批任务合并成一个无检查点的长任务；每批都必须完成 Finalize 后再继续。
-- 最终报告每批运行 ID、成功/失败/复核数量、剩余覆盖数量，以及实际 Agent、模型和推理强度。
+- 最终报告每批运行 ID、成功/失败/复核数量、剩余覆盖数量，以及实际 Agent、模型、推理强度
+  和服务档位。

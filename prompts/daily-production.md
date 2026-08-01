@@ -102,11 +102,12 @@
 7. 所有带 `Z` 的时间使用真实 UTC；本地时间必须先转换，不得直接追加 `Z`。
 8. 宿主若明确提供 token 与费用，则写入 `agent-run.json.usage`；否则将 token 和
    cost measurement 记为 `unavailable`，不得从耗时猜测用量或费用。
-9. 新产物使用 Agent Run 1.1，必须写入实际执行者、实际 LLM 模型标识、
-   `reasoning_effort`、`execution_surface=chatgpt_desktop_scheduled_task` 和
+9. 新产物使用 Agent Run 1.2，必须写入实际执行者、实际 LLM 模型标识、
+   `reasoning_effort`、`service_tier`、`execution_surface=chatgpt_desktop_scheduled_task` 和
    `orchestration_prompt=prompts/daily-production.md`，以及 Prompt / Schema /
    Taxonomy 版本。当前任务标准配置为
-   `gpt-5.6-sol` + `medium`；产物仍以宿主实际报告值为准。模型或推理强度不得写成
+   `gpt-5.6-terra` + `medium` + `standard`；产物仍以宿主实际报告值为准。模型、推理强度
+   或服务档位不得写成
    `unknown`、通用占位符或人为升级后的名称。
 10. 运行：
 

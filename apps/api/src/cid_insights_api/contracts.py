@@ -121,6 +121,16 @@ class ProjectInsightSubmission(ContractModel):
             raise ValueError("online project Insight submissions require Project Analysis 2.1")
         if not self.agent_run.model.lower().startswith("gpt-5.6"):
             raise ValueError("online project Insight submissions require GPT-5.6 or later")
+        if (
+            self.analysis_job is not None
+            and self.analysis_job.schema_version == "1.3"
+            and (
+                self.agent_run.model != self.analysis_job.required_model
+                or self.agent_run.reasoning_effort != self.analysis_job.required_reasoning_effort
+                or self.agent_run.service_tier != self.analysis_job.required_service_tier
+            )
+        ):
+            raise ValueError("online project Insight run must match the Job model policy")
         if self.agent_run.status == "failed":
             raise ValueError("failed Agent runs cannot be submitted")
         if self.source_snapshots is None and self.source_snapshot_contents:
@@ -279,6 +289,12 @@ class MacroInsightSubmission(ContractModel):
             raise ValueError("online Macro Insight submissions require GPT-5.6 or later")
         if self.agent_run.reasoning_effort != "medium":
             raise ValueError("online Macro Insight submissions require medium reasoning")
+        if self.job.schema_version == "1.1" and (
+            self.agent_run.model != self.job.required_model
+            or self.agent_run.reasoning_effort != self.job.required_reasoning_effort
+            or self.agent_run.service_tier != self.job.required_service_tier
+        ):
+            raise ValueError("online Macro Insight run must match the Job model policy")
         if self.agent_run.status == "failed":
             raise ValueError("failed Macro Agent runs cannot be submitted")
         return self

@@ -90,8 +90,9 @@ Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固�
 1. 正式入口必须先由程序创建 Job；不得绕过队列直接写 `data/analysis-artifacts/`。
 2. 程序按项目、来源指纹、正式资产和活动 Job 去重；执行前仍须调用 Attempt 检查。
 3. Agent 只写 Job 指定的 `output/`；`Finalize` 负责校验和晋级。
-4. 当前最低标准为 `gpt-5.6-sol`、Reasoning Effort `medium`。实际 Agent、精确模型、
-   推理强度、执行界面、Prompt 版本、时间与结果路径必须写入运行记录。
+4. 单项目 Insight 使用 `gpt-5.6-terra`、`medium`、Standard（非 Fast）；周报、月报、
+   趋势及其他宏观 Insight 使用 `gpt-5.6-sol`、`medium`、Standard。实际 Agent、精确模型、
+   推理强度、服务档位、执行界面、Prompt 版本、时间与结果路径必须写入运行记录。
 5. DeepSeek 和不满足当前模型门槛的旧结论不计为正式覆盖。
 6. 事实、代码事实、推断和编辑判断必须分离；关键 Claim 必须绑定公开 Evidence。
 7. 单项目 Agent 研究业务、商业模式和技术实现；宏观 Agent 只解释冻结的统计结果，

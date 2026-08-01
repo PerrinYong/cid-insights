@@ -82,7 +82,8 @@
       "enum": [
         "1.0",
         "1.1",
-        "1.2"
+        "1.2",
+        "1.3"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -217,6 +218,45 @@
       ],
       "default": null,
       "title": "Requested At"
+    },
+    "required_model": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Model"
+    },
+    "required_reasoning_effort": {
+      "anyOf": [
+        {
+          "const": "medium",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Reasoning Effort"
+    },
+    "required_service_tier": {
+      "anyOf": [
+        {
+          "const": "standard",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Service Tier"
     }
   },
   "required": [

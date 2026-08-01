@@ -346,14 +346,14 @@ class MySqlApiStore:
                     """
                     INSERT INTO insight_project_analyses
                         (analysis_id, project_id, analyzed_at, agent, model, execution_surface,
-                         reasoning_effort, prompt_version, analysis_schema_version,
+                         reasoning_effort, service_tier, prompt_version, analysis_schema_version,
                          taxonomy_version, source_fingerprint, run_status, analysis_confidence,
                          evidence_coverage, bundle_sha256, artifact_path, analysis, evidence,
                          agent_run, analysis_job, execution_record, source_snapshots,
                          research_attempts, review_resolution, brief_markdown, is_current)
                     VALUES (
                         %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
-                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE
                     )
                     ON DUPLICATE KEY UPDATE is_current=TRUE
                     """,
@@ -365,6 +365,7 @@ class MySqlApiStore:
                         run.model,
                         run.execution_surface,
                         run.reasoning_effort,
+                        run.service_tier,
                         run.prompt_version,
                         run.analysis_schema_version,
                         run.taxonomy_version,
@@ -643,13 +644,14 @@ class MySqlApiStore:
                     INSERT INTO report_insight_reports
                         (report_id, macro_job_id, analytics_run_id, data_version, report_type,
                          period_start, period_end, topic, generated_at, agent, model,
-                         execution_surface, reasoning_effort, prompt_version, report_schema_version,
+                         execution_surface, reasoning_effort, service_tier, prompt_version,
+                         report_schema_version,
                          review_status, bundle_sha256, artifact_path,
                          statistical_summary, narrative,
                          metric_evidence, agent_run, owner_review, report_markdown, is_current)
                     VALUES (
                         %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
-                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE
                     )
                     ON DUPLICATE KEY UPDATE is_current=TRUE
                     """,
@@ -667,6 +669,7 @@ class MySqlApiStore:
                         run.model,
                         run.execution_surface,
                         run.reasoning_effort,
+                        run.service_tier,
                         run.prompt_version,
                         job.report_schema_version,
                         submission.review.decision,

@@ -20,6 +20,7 @@ from cid_insights.contracts.macro import (
     MacroStatisticReference,
 )
 from cid_insights.contracts.serving import ServingManifest
+from cid_insights.model_policy import MACRO_INSIGHT_MODEL_POLICY
 
 MACRO_OUTPUT_FILENAMES = (
     "macro-insight.json",
@@ -29,7 +30,7 @@ MACRO_OUTPUT_FILENAMES = (
 )
 MACRO_JOB_FILENAME = "macro-insight-job.json"
 MACRO_REVIEW_FILENAME = "owner-review.json"
-MACRO_PROMPT_VERSION = "macro-insight-1.1"
+MACRO_PROMPT_VERSION = "macro-insight-1.2"
 MACRO_REPORT_SCHEMA_VERSION = "1.0"
 
 
@@ -175,6 +176,7 @@ def prepare_macro_insight_job(
 
     all_documents = list(documents.values())
     job = MacroInsightJob(
+        schema_version="1.1",
         macro_job_id=macro_job_id,
         report_id=report_id,
         report_type=report_type,
@@ -182,6 +184,7 @@ def prepare_macro_insight_job(
         period_start=resolved_start,
         period_end=resolved_end,
         topic=topic,
+        prompt_version=MACRO_PROMPT_VERSION,
         taxonomy_version=str(analytics_meta.get("taxonomy_version", "unknown")),
         quality_policy_version=str(analytics_meta.get("quality_policy_version", "unknown")),
         input_documents=input_documents,
@@ -222,6 +225,9 @@ def prepare_macro_insight_job(
         output_directory=relative_output_directory,
         triggered_via=triggered_via,
         requested_at=requested_at or datetime.now(timezone.utc),
+        required_model=MACRO_INSIGHT_MODEL_POLICY.model,
+        required_reasoning_effort=MACRO_INSIGHT_MODEL_POLICY.reasoning_effort,
+        required_service_tier=MACRO_INSIGHT_MODEL_POLICY.service_tier,
     )
     job_directory = output_root.resolve() / macro_job_id
     job_path = job_directory / MACRO_JOB_FILENAME
@@ -322,8 +328,6 @@ def validate_macro_insight_bundle(
     )
     if not model_meets_minimum_family(bundle.run.model, "gpt-5.6"):
         raise ValueError("macro Insight model must be GPT-5.6 or later")
-    if bundle.run.reasoning_effort != "medium":
-        raise ValueError("macro Insight reasoning_effort must be medium")
     if bundle.run.status not in {"success", "needs_review"}:
         raise ValueError("failed macro Agent runs cannot be promoted")
     if bundle.report.review_status != "needs_review":

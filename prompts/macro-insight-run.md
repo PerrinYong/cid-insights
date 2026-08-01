@@ -19,7 +19,7 @@
 
 约束：
 
-1. 实际使用 `gpt-5.6-sol`、`medium`；不符合时停止，不得伪造记录。
+1. 实际使用 `gpt-5.6-sol`、`medium`、Standard（非 Fast）；不符合时停止，不得伪造记录。
 2. 输入是确定性统计产物；不联网、不重算、不修改、不引入外部数字。
 3. 同时输出业务/产品/商业、社会需求、技术实现/技术栈视角。
 4. 每个 Claim 必须绑定可复算的 Metric、Matrix 或 Insight Candidate。
@@ -31,6 +31,7 @@
    ```
 
    不执行 Promote、在线提交或发布。
-7. `orchestration_prompt` 写 `prompts/macro-insight-run.md`。
+7. `agent-run.json` 使用 Macro Agent Run 1.1，记录 `service_tier=standard`；
+   `orchestration_prompt` 写 `prompts/macro-insight-run.md`。
 
-结束时报告 Report ID、数据版本、Claim 数、校验结果，以及实际 Agent、模型和推理强度。
+结束时报告 Report ID、数据版本、Claim 数、校验结果，以及实际 Agent、模型、推理强度和服务档位。

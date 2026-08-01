@@ -148,6 +148,7 @@ function formatEvidenceSnapshots(
 function analysisContextLabel(dimension: string): string {
   if (dimension === 'agent_model') return 'Agent model'
   if (dimension === 'reasoning_effort') return '推理强度'
+  if (dimension === 'service_tier') return '服务档位'
   return 'Prompt'
 }
 
@@ -405,7 +406,10 @@ function sourceEntryReason(
                     <RouterLink :to="`/projects/${run.project_id}`">{{ run.project_name }}</RouterLink>
                   </td>
                   <td>{{ formatCompletedAt(run.completed_at) }}</td>
-                  <td>{{ run.model }} / {{ run.reasoning_effort ?? '未记录' }}</td>
+                  <td>
+                    {{ run.model }} / {{ run.reasoning_effort ?? '未记录' }} /
+                    {{ run.service_tier ?? '未记录' }}
+                  </td>
                   <td>{{ formatMetric({ metric_id: 'duration', label: '', value: run.duration_seconds, unit: 'seconds' }) }}</td>
                   <td>{{ formatAttemptHistory(run) }}</td>
                   <td>{{ run.source_count }}</td>

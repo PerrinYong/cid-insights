@@ -118,3 +118,8 @@ def test_analysis_job_fingerprint_uses_the_canonical_representative_record(
     assert jobs[0].source_fingerprint == analysis_input_fingerprint(
         source_record_input(preferred_record)
     )
+    assert jobs[0].schema_version == "1.3"
+    assert jobs[0].required_model == "gpt-5.6-terra"
+    assert jobs[0].required_reasoning_effort == "medium"
+    assert jobs[0].required_service_tier == "standard"
+    assert jobs[0].prompt_version == "project-research-2.5"

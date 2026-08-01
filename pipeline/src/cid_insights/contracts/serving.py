@@ -257,6 +257,7 @@ class AnalysisRunRecord(ContractModel):
     evidence_coverage: float = Field(ge=0, le=1)
     model: str
     reasoning_effort: str | None = None
+    service_tier: str | None = None
     prompt_version: str
     attempt_history_available: bool = False
     attempt_count: int = Field(default=0, ge=0)

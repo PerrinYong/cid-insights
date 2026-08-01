@@ -48,8 +48,37 @@ def test_codex_launch_environment_exposes_workspace_input_and_output_paths(
     assert environment["CID_INSIGHTS_RUN_ID"] == "backfill-test"
     assert environment["CID_INSIGHTS_RESEARCH_LIMIT"] == "3"
     assert environment["CID_INSIGHTS_EXECUTION_SURFACE"] == "codex_cli"
+    assert environment["CID_INSIGHTS_AGENT_MODEL"] == "gpt-5.6-terra"
+    assert environment["CID_INSIGHTS_REASONING_EFFORT"] == "medium"
+    assert environment["CID_INSIGHTS_SERVICE_TIER"] == "standard"
     assert Path(environment["UV_CACHE_DIR"]).is_relative_to(cid_insights.REPOSITORY_ROOT)
     assert environment["PYTHONPATH"].endswith("existing-python-path")
+
+
+def test_codex_project_research_uses_terra_medium_standard(monkeypatch, tmp_path) -> None:
+    captured_arguments: list[str] = []
+    handoff_path = tmp_path / "agent-request.md"
+    handoff_path.write_text("Execute the bounded research task.", encoding="utf-8")
+    summary_path = tmp_path / "agent-last-message.md"
+    latest_summary_path = tmp_path / "latest-agent-last-message.md"
+
+    def fake_run(arguments, **kwargs):
+        captured_arguments.extend(arguments)
+        summary_path.write_text("complete", encoding="utf-8")
+
+    monkeypatch.setattr(cid_insights.shutil, "which", lambda command: command)
+    monkeypatch.setattr(cid_insights.subprocess, "run", fake_run)
+    monkeypatch.setattr(cid_insights, "AGENT_SUMMARY_PATH", latest_summary_path)
+
+    cid_insights.run_codex_research(
+        handoff_path,
+        environment={},
+        agent_summary_path=summary_path,
+    )
+
+    assert captured_arguments[captured_arguments.index("--model") + 1] == "gpt-5.6-terra"
+    assert 'model_reasoning_effort="medium"' in captured_arguments
+    assert 'service_tier="standard"' in captured_arguments
 
 
 def test_agent_entry_and_summary_paths_are_isolated_by_run() -> None:

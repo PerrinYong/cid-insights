@@ -199,7 +199,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 ### 日常运行
 
 - 本地 Codex 自动任务 `cid-insights` 当前暂停；Owner 先用手动脚本和 Desktop Session
-  跑通流程，恢复后按目标契约使用 `gpt-5.6-sol`、`medium` 推理强度，在
+  跑通流程，恢复后单项目任务按目标契约使用 `gpt-5.6-terra`、`medium`、Standard，
+  宏观任务使用 `gpt-5.6-sol`、`medium`、Standard，在
   Asia/Shanghai 每天 01:00 执行并只通知失败运行；
 - `inspect-production-readiness` 在恢复无人值守写入前确定性验证仓库、完整 Git 工作区、
   来源基线、关键配置、链接健康 / 身份审计兼容性，以及实际 Codex Desktop automation

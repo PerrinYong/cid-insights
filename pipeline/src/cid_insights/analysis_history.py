@@ -73,6 +73,7 @@ def build_analysis_history(
         )
         executions.append(
             AnalysisExecutionRecord(
+                schema_version="1.1" if bundle.run.service_tier is not None else "1.0",
                 analysis_id=bundle.analysis.analysis_id,
                 project_id=bundle.analysis.project_id,
                 job_id=bundle.run.job_id,
@@ -99,6 +100,7 @@ def build_analysis_history(
                 execution_surface=bundle.run.execution_surface or "legacy_unknown",
                 orchestration_prompt=bundle.run.orchestration_prompt or "legacy_unknown",
                 reasoning_effort=bundle.run.reasoning_effort,
+                service_tier=bundle.run.service_tier,
                 prompt_version=bundle.run.prompt_version,
                 started_at=bundle.run.started_at,
                 completed_at=bundle.run.completed_at,
@@ -157,6 +159,7 @@ def write_analysis_history(
         "execution_surface",
         "orchestration_prompt",
         "reasoning_effort",
+        "service_tier",
         "prompt_version",
         "run_id",
         "job_id",

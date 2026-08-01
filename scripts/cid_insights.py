@@ -16,6 +16,13 @@ from pathlib import Path
 from typing import Any
 
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPOSITORY_ROOT / "pipeline/src"))
+
+from cid_insights.model_policy import (  # noqa: E402
+    MACRO_INSIGHT_MODEL_POLICY,
+    PROJECT_INSIGHT_MODEL_POLICY,
+)
+
 SCHEDULE_PATH = REPOSITORY_ROOT / "config/schedules/daily.json"
 CONTROL_STEPS_PATH = REPOSITORY_ROOT / "scripts/control-steps.json"
 RESEARCH_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-run.md"
@@ -213,6 +220,27 @@ def inspect_runs() -> dict[str, Any]:
 
 def inspect_coverage() -> dict[str, Any]:
     return read_pipeline_json("inspect-coverage")
+
+
+def validate_scheduled_model_policies(schedule: dict[str, Any]) -> None:
+    expected = {
+        "local_automation": PROJECT_INSIGHT_MODEL_POLICY,
+        "macro_insight": MACRO_INSIGHT_MODEL_POLICY,
+    }
+    for section_name, policy in expected.items():
+        section = schedule.get(section_name)
+        if not isinstance(section, dict):
+            raise ControlPlaneError(f"Schedule is missing the {section_name!r} model policy.")
+        actual = (
+            section.get("configured_model"),
+            section.get("reasoning_effort"),
+            section.get("service_tier"),
+        )
+        required = (policy.model, policy.reasoning_effort, policy.service_tier)
+        if actual != required:
+            raise ControlPlaneError(
+                f"Schedule {section_name!r} model policy is {actual!r}; expected {required!r}."
+            )
 
 
 def load_json_file(path: Path) -> dict[str, Any] | None:
@@ -611,8 +639,9 @@ def research_launch_environment(
             "CID_INSIGHTS_AGENT_SUMMARY_PATH": str(agent_summary_path or AGENT_SUMMARY_PATH),
             "CID_INSIGHTS_RESEARCH_LIMIT": str(research_limit),
             "CID_INSIGHTS_EXECUTION_SURFACE": execution_surface,
-            "CID_INSIGHTS_AGENT_MODEL": "gpt-5.6-sol",
-            "CID_INSIGHTS_REASONING_EFFORT": "medium",
+            "CID_INSIGHTS_AGENT_MODEL": PROJECT_INSIGHT_MODEL_POLICY.model,
+            "CID_INSIGHTS_REASONING_EFFORT": PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort,
+            "CID_INSIGHTS_SERVICE_TIER": PROJECT_INSIGHT_MODEL_POLICY.service_tier,
         }
     )
     return environment
@@ -676,9 +705,11 @@ def run_codex_research(
         "--cd",
         str(REPOSITORY_ROOT),
         "--model",
-        "gpt-5.6-sol",
+        PROJECT_INSIGHT_MODEL_POLICY.model,
         "--config",
-        'model_reasoning_effort="medium"',
+        f'model_reasoning_effort="{PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort}"',
+        "--config",
+        f'service_tier="{PROJECT_INSIGHT_MODEL_POLICY.service_tier}"',
         "--config",
         'approval_policy="never"',
         "--config",
@@ -787,8 +818,9 @@ def macro_launch_environment(
             "CID_INSIGHTS_HANDOFF_PATH": str(handoff_path or MACRO_HANDOFF_PATH),
             "CID_INSIGHTS_AGENT_SUMMARY_PATH": str(agent_summary_path or MACRO_AGENT_SUMMARY_PATH),
             "CID_INSIGHTS_EXECUTION_SURFACE": execution_surface,
-            "CID_INSIGHTS_AGENT_MODEL": "gpt-5.6-sol",
-            "CID_INSIGHTS_REASONING_EFFORT": "medium",
+            "CID_INSIGHTS_AGENT_MODEL": MACRO_INSIGHT_MODEL_POLICY.model,
+            "CID_INSIGHTS_REASONING_EFFORT": MACRO_INSIGHT_MODEL_POLICY.reasoning_effort,
+            "CID_INSIGHTS_SERVICE_TIER": MACRO_INSIGHT_MODEL_POLICY.service_tier,
         }
     )
     return environment
@@ -826,9 +858,11 @@ def run_codex_macro_insight(
             "--cd",
             str(REPOSITORY_ROOT),
             "--model",
-            "gpt-5.6-sol",
+            MACRO_INSIGHT_MODEL_POLICY.model,
             "--config",
-            'model_reasoning_effort="medium"',
+            f'model_reasoning_effort="{MACRO_INSIGHT_MODEL_POLICY.reasoning_effort}"',
+            "--config",
+            f'service_tier="{MACRO_INSIGHT_MODEL_POLICY.service_tier}"',
             "--config",
             'approval_policy="never"',
             "--sandbox",
@@ -877,7 +911,12 @@ def phase_macro_research(macro_job_id: str, execute_agent: bool) -> None:
     )
     print(f"Macro Insight Prompt: {scoped_handoff_path.resolve()}")
     print(f"Latest macro Prompt alias: {MACRO_HANDOFF_PATH.resolve()}")
-    print("Configured Agent: gpt-5.6-sol / medium")
+    print(
+        "Configured Agent: "
+        f"{MACRO_INSIGHT_MODEL_POLICY.model} / "
+        f"{MACRO_INSIGHT_MODEL_POLICY.reasoning_effort} / "
+        f"{MACRO_INSIGHT_MODEL_POLICY.service_tier}"
+    )
     if execute_agent:
         run_codex_macro_insight(
             environment=environment,
@@ -960,7 +999,12 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
     print(f"Latest research Prompt alias: {RESEARCH_HANDOFF_PATH.resolve()}")
     print(f"Workspace root: {REPOSITORY_ROOT.resolve()}")
     print(f"Execution surface: {execution_surface}")
-    print("Configured Agent: gpt-5.6-sol / medium")
+    print(
+        "Configured Agent: "
+        f"{PROJECT_INSIGHT_MODEL_POLICY.model} / "
+        f"{PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort} / "
+        f"{PROJECT_INSIGHT_MODEL_POLICY.service_tier}"
+    )
     print("The Agent will only research pending jobs; run Finalize separately afterward.")
     if execute_agent:
         run_codex_research(
@@ -1561,6 +1605,7 @@ def main() -> int:
         )
 
     schedule = json.loads(SCHEDULE_PATH.read_text(encoding="utf-8"))
+    validate_scheduled_model_policies(schedule)
     configured_limit = schedule["research_budget_per_cycle"]
     if not isinstance(configured_limit, int) or configured_limit < 1:
         raise ControlPlaneError(

@@ -17,9 +17,22 @@
     "automation_id": "cid-insights",
     "execution_environment": "local",
     "at": "01:00",
+    "configured_model": "gpt-5.6-terra",
+    "reasoning_effort": "medium",
+    "service_tier": "standard",
+    "notification_policy": "failed_runs_only"
+  },
+  "macro_insight": {
     "configured_model": "gpt-5.6-sol",
     "reasoning_effort": "medium",
-    "notification_policy": "failed_runs_only"
+    "service_tier": "standard",
+    "report_types": [
+      "weekly",
+      "monthly",
+      "trend",
+      "quarterly",
+      "topic"
+    ]
   },
   "automatic_backfill": {
     "enabled": true,

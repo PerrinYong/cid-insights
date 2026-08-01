@@ -161,12 +161,15 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     first_job_path = next((runs_root / "initial" / "jobs" / "pending").glob("*/analysis-job.json"))
     first_job = json.loads(first_job_path.read_text(encoding="utf-8"))
     assert first_job["output_directory"].startswith((runs_root / "initial").as_posix())
-    assert first_job["schema_version"] == "1.2"
+    assert first_job["schema_version"] == "1.3"
+    assert first_job["required_model"] == "gpt-5.6-terra"
+    assert first_job["required_reasoning_effort"] == "medium"
+    assert first_job["required_service_tier"] == "standard"
     assert first_job["trigger_mode"] == "incremental_change"
     assert first_job["triggered_via"] == "pipeline_cli"
     assert first_job["requested_at"]
     assert first_job["required_schema"] == "project-analysis-2.1"
-    assert first_job["prompt_version"] == "project-research-2.4"
+    assert first_job["prompt_version"] == "project-research-2.5"
     assert first_job["evidence_snapshot_requirement"] == "required"
 
     repeated = _prepare(

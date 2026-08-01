@@ -263,7 +263,8 @@ Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapsh
 ## 12. AgentRun
 
 记录 Agent、模型、执行界面、推理强度、Prompt、Schema、taxonomy、时间、访问来源、状态
-和校验摘要。Agent Run 1.1 要求 `reasoning_effort`；Analysis Job 1.2 的新结果还必须记录
+和校验摘要。Agent Run 1.2 要求 `reasoning_effort` 和 `service_tier`；Analysis Job 1.3
+的新结果还必须记录期望模型策略，
 `execution_surface`：`codex_cli`、`chatgpt_desktop_session` 或
 `chatgpt_desktop_scheduled_task`，并以工程内相对路径记录 `orchestration_prompt`。旧资产
 缺少字段时保持未记录，不做猜测性回填。运行记录描述“如何产生”，不等于内容本身已审核。

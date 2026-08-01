@@ -48,7 +48,7 @@ def _write_local_automation(
     path: Path,
     *,
     repository_root: Path,
-    model: str = "gpt-5.6-sol",
+    model: str = "gpt-5.6-terra",
     rrule: str = "RRULE:FREQ=WEEKLY;BYHOUR=1;BYMINUTE=0;BYDAY=SU,MO,TU,WE,TH,FR,SA",
 ) -> None:
     path.write_text(
@@ -62,6 +62,7 @@ def _write_local_automation(
                 f"rrule = {json.dumps(rrule)}",
                 f"model = {json.dumps(model)}",
                 'reasoning_effort = "medium"',
+                'service_tier = "standard"',
                 'notification_policy = "failed_runs_only"',
                 'execution_environment = "local"',
                 'target = { type = "project", project_id = "test-project" }',
@@ -110,10 +111,10 @@ def test_preflight_accepts_a_clean_repository_with_valid_inputs(tmp_path: Path) 
     assert report.worktree_clean
     assert report.local_automation_aligned
     assert report.local_automation_id == "cid-insights"
-    assert report.local_automation_model == "gpt-5.6-sol"
+    assert report.local_automation_model == "gpt-5.6-terra"
     assert report.local_automation_recurrence is not None
     assert report.git_commit
-    assert report.passed_check_count == report.required_check_count == 23
+    assert report.passed_check_count == report.required_check_count == 24
     assert not report.issues
 
 

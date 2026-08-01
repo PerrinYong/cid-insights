@@ -109,8 +109,11 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0",
       "default": "1.0",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -165,6 +168,22 @@
       "title": "Reasoning Effort",
       "type": "string"
     },
+    "service_tier": {
+      "anyOf": [
+        {
+          "enum": [
+            "standard",
+            "fast"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Service Tier"
+    },
     "orchestration_prompt": {
       "minLength": 1,
       "title": "Orchestration Prompt",
@@ -174,7 +193,8 @@
       "default": "macro-insight-1.1",
       "enum": [
         "macro-insight-1.0",
-        "macro-insight-1.1"
+        "macro-insight-1.1",
+        "macro-insight-1.2"
       ],
       "title": "Prompt Version",
       "type": "string"

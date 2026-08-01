@@ -144,6 +144,7 @@ export interface AnalysisRunRecord {
   evidence_coverage: number
   model: string
   reasoning_effort?: string | null
+  service_tier?: string | null
   prompt_version: string
   attempt_history_available?: boolean
   attempt_count?: number
@@ -343,7 +344,7 @@ export interface ProjectDetailPayload {
       evidence: EvidenceItem[]
     } | null
     analysis_run?: {
-      schema_version: '1.0' | '1.1'
+      schema_version: '1.0' | '1.1' | '1.2'
       job_id: string
       project_id: string
       source_fingerprint: string
@@ -359,6 +360,7 @@ export interface ProjectDetailPayload {
         | 'max'
         | 'ultra'
         | null
+      service_tier?: 'standard' | 'fast' | null
       prompt_version: string
       analysis_schema_version: string
       taxonomy_version: string

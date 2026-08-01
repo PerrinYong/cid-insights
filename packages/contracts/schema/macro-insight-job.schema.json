@@ -40,8 +40,11 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0",
       "default": "1.0",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -99,7 +102,8 @@
       "default": "macro-insight-1.1",
       "enum": [
         "macro-insight-1.0",
-        "macro-insight-1.1"
+        "macro-insight-1.1",
+        "macro-insight-1.2"
       ],
       "title": "Prompt Version",
       "type": "string"
@@ -174,6 +178,45 @@
       "format": "date-time",
       "title": "Requested At",
       "type": "string"
+    },
+    "required_model": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Model"
+    },
+    "required_reasoning_effort": {
+      "anyOf": [
+        {
+          "const": "medium",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Reasoning Effort"
+    },
+    "required_service_tier": {
+      "anyOf": [
+        {
+          "const": "standard",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Service Tier"
     }
   },
   "required": [

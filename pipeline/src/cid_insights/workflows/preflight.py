@@ -206,7 +206,7 @@ def inspect_production_readiness(
             passed_check_count += 1
 
     if local_automation_path is not None:
-        required_check_count += 12
+        required_check_count += 13
         if quality_policy is None:
             local_automation_aligned = False
             issues.append(

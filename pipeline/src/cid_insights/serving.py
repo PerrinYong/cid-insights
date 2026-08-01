@@ -650,6 +650,7 @@ def _analysis_health(
                 evidence_coverage=project.latest_analysis.quality.evidence_coverage,
                 model=project.analysis_run.model,
                 reasoning_effort=project.analysis_run.reasoning_effort,
+                service_tier=project.analysis_run.service_tier,
                 prompt_version=project.analysis_run.prompt_version,
                 attempt_history_available=attempt_ledger is not None,
                 attempt_count=len(attempts),
@@ -816,6 +817,10 @@ def _analysis_health(
             _distribution(
                 dimension="reasoning_effort",
                 values=[record.reasoning_effort or "unrecorded" for record in run_records],
+            ),
+            _distribution(
+                dimension="service_tier",
+                values=[record.service_tier or "unrecorded" for record in run_records],
             ),
             _distribution(
                 dimension="prompt_version",

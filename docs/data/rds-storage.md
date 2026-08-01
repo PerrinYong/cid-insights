@@ -69,7 +69,7 @@ raw_content_blobs
 每个项目至少有一份当前有效分析，但不会随 Web 发布重复复制。分析版本包含：
 
 - `analysis_id`、`project_id` 和 `source_fingerprint`；
-- Agent、精确 Model、Reasoning Effort、Prompt Version 和执行界面；
+- Agent、精确 Model、Reasoning Effort、Service Tier、Prompt Version 和执行界面；
 - 项目标签、现状、业务、商业模式和技术实现结论；
 - Evidence、来源快照、质量结果和 Owner Review；
 - `is_current` 或等价 current 指针。
@@ -118,7 +118,7 @@ analytics_insight_candidates
 2. **LLM 解释部分**：业务、商业、社会、技术和跨视角说明，以及不确定性。
 
 LLM 只能读取已冻结的 `analytics_run_id`，每项结论必须绑定 Metric、Matrix、Trend 或
-代表项目；不得重新计算或修改数字。报告保存 Agent、精确 Model、Reasoning、Prompt、
+代表项目；不得重新计算或修改数字。报告保存 Agent、精确 Model、Reasoning、Service Tier、Prompt、
 Evidence Map 和审核状态。
 
 Agent 生成的 `macro-insight.json` 固定为 `needs_review`。Owner 使用 `MacroApprove` 生成

@@ -36,7 +36,7 @@ class MacroInputDocument(ContractModel):
 
 
 class MacroInsightJob(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.0"
     macro_job_id: str = Field(pattern=r"^macro-job-[a-zA-Z0-9._-]+$")
     report_id: str = Field(pattern=r"^macro-report-[a-zA-Z0-9._-]+$")
     report_type: MacroReportType
@@ -44,7 +44,9 @@ class MacroInsightJob(ContractModel):
     period_start: date
     period_end: date
     topic: str | None = Field(default=None, min_length=1, max_length=160)
-    prompt_version: Literal["macro-insight-1.0", "macro-insight-1.1"] = "macro-insight-1.1"
+    prompt_version: Literal["macro-insight-1.0", "macro-insight-1.1", "macro-insight-1.2"] = (
+        "macro-insight-1.1"
+    )
     report_schema_version: Literal["1.0"] = "1.0"
     taxonomy_version: str = Field(min_length=1)
     quality_policy_version: str = Field(min_length=1)
@@ -56,6 +58,9 @@ class MacroInsightJob(ContractModel):
     output_directory: str
     triggered_via: Literal["pipeline_cli", "owner_control", "scheduled_task"]
     requested_at: AwareDatetime
+    required_model: str | None = Field(default=None, min_length=1)
+    required_reasoning_effort: Literal["medium"] | None = None
+    required_service_tier: Literal["standard"] | None = None
 
     @model_validator(mode="after")
     def validate_job(self) -> MacroInsightJob:
@@ -65,6 +70,12 @@ class MacroInsightJob(ContractModel):
             raise ValueError("topic reports require a topic")
         if self.report_type != "topic" and self.topic is not None:
             raise ValueError("only topic reports may specify a topic")
+        if self.schema_version == "1.1" and (
+            self.required_model is None
+            or self.required_reasoning_effort is None
+            or self.required_service_tier is None
+        ):
+            raise ValueError("Macro Insight Job 1.1 requires model policy")
         if len(self.input_documents) != len(
             {document.document_type for document in self.input_documents}
         ):
@@ -206,7 +217,7 @@ class MacroEvidenceMap(ContractModel):
 
 
 class MacroAgentRun(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.0"
     macro_job_id: str = Field(pattern=r"^macro-job-[a-zA-Z0-9._-]+$")
     report_id: str = Field(pattern=r"^macro-report-[a-zA-Z0-9._-]+$")
     data_version: str = Field(min_length=1)
@@ -227,8 +238,11 @@ class MacroAgentRun(ContractModel):
         "max",
         "ultra",
     ]
+    service_tier: Literal["standard", "fast"] | None = None
     orchestration_prompt: str = Field(min_length=1)
-    prompt_version: Literal["macro-insight-1.0", "macro-insight-1.1"] = "macro-insight-1.1"
+    prompt_version: Literal["macro-insight-1.0", "macro-insight-1.1", "macro-insight-1.2"] = (
+        "macro-insight-1.1"
+    )
     report_schema_version: Literal["1.0"] = "1.0"
     started_at: AwareDatetime
     completed_at: AwareDatetime
@@ -239,6 +253,8 @@ class MacroAgentRun(ContractModel):
     def completion_follows_start(self) -> MacroAgentRun:
         if self.completed_at < self.started_at:
             raise ValueError("completed_at must not precede started_at")
+        if self.schema_version == "1.1" and self.service_tier is None:
+            raise ValueError("Macro Agent Run 1.1 requires service_tier")
         return self
 
 
@@ -273,6 +289,12 @@ class MacroInsightBundle(ContractModel):
             != 1
         ):
             raise ValueError("report_id must match across the macro bundle")
+        if self.job.schema_version == "1.1" and (
+            self.run.model != self.job.required_model
+            or self.run.reasoning_effort != self.job.required_reasoning_effort
+            or self.run.service_tier != self.job.required_service_tier
+        ):
+            raise ValueError("macro Agent run must match the Job model policy")
         if (
             len(
                 {

@@ -50,7 +50,7 @@ class SourceRecordInput(ContractModel):
 
 
 class AnalysisJob(ContractModel):
-    schema_version: Literal["1.0", "1.1", "1.2"] = "1.1"
+    schema_version: Literal["1.0", "1.1", "1.2", "1.3"] = "1.1"
     job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
@@ -88,6 +88,9 @@ class AnalysisJob(ContractModel):
     ) = None
     triggered_via: Literal["pipeline_cli", "owner_control", "scheduled_task"] | None = None
     requested_at: AwareDatetime | None = None
+    required_model: str | None = Field(default=None, min_length=1)
+    required_reasoning_effort: Literal["medium"] | None = None
+    required_service_tier: Literal["standard"] | None = None
 
     @model_validator(mode="after")
     def versioned_trigger_metadata(self) -> AnalysisJob:
@@ -95,6 +98,15 @@ class AnalysisJob(ContractModel):
             self.trigger_mode is None or self.triggered_via is None or self.requested_at is None
         ):
             raise ValueError("Analysis Job 1.2 requires complete trigger metadata")
+        if self.schema_version == "1.3" and (
+            self.trigger_mode is None
+            or self.triggered_via is None
+            or self.requested_at is None
+            or self.required_model is None
+            or self.required_reasoning_effort is None
+            or self.required_service_tier is None
+        ):
+            raise ValueError("Analysis Job 1.3 requires trigger metadata and model policy")
         return self
 
 
@@ -360,7 +372,7 @@ class AgentUsage(ContractModel):
 
 
 class AgentRun(ContractModel):
-    schema_version: Literal["1.0", "1.1"] = "1.1"
+    schema_version: Literal["1.0", "1.1", "1.2"] = "1.1"
     job_id: str
     project_id: str
     source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
@@ -388,6 +400,7 @@ class AgentRun(ContractModel):
         ]
         | None
     ) = None
+    service_tier: Literal["standard", "fast"] | None = None
     prompt_version: str = Field(min_length=1)
     analysis_schema_version: str = Field(min_length=1)
     taxonomy_version: str = Field(min_length=1)
@@ -404,11 +417,15 @@ class AgentRun(ContractModel):
             raise ValueError("completed_at must not precede started_at")
         if self.schema_version == "1.1" and self.reasoning_effort is None:
             raise ValueError("Agent Run 1.1 requires reasoning_effort")
+        if self.schema_version == "1.2" and (
+            self.reasoning_effort is None or self.service_tier is None
+        ):
+            raise ValueError("Agent Run 1.2 requires reasoning_effort and service_tier")
         return self
 
 
 class AnalysisExecutionRecord(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.0"
     analysis_id: str
     project_id: str
     job_id: str
@@ -438,6 +455,7 @@ class AnalysisExecutionRecord(ContractModel):
     ]
     orchestration_prompt: str
     reasoning_effort: str | None = None
+    service_tier: Literal["standard", "fast"] | None = None
     prompt_version: str = Field(min_length=1)
     started_at: AwareDatetime
     completed_at: AwareDatetime
@@ -452,6 +470,8 @@ class AnalysisExecutionRecord(ContractModel):
             raise ValueError("execution completed_at must not precede requested_at")
         if len(self.result_files) != len(set(self.result_files)):
             raise ValueError("execution result_files must be unique")
+        if self.schema_version == "1.1" and self.service_tier is None:
+            raise ValueError("Analysis Execution 1.1 requires service_tier")
         for value in [self.artifact_directory, *self.result_files]:
             path = PurePosixPath(value)
             if path.is_absolute() or ".." in path.parts or not value.strip():
@@ -491,6 +511,16 @@ class AnalysisBundle(ContractModel):
             raise ValueError("project_id must match across the analysis bundle")
         if self.job is not None and self.job.job_id != self.run.job_id:
             raise ValueError("Analysis Job job_id must match the Agent run")
+        if (
+            self.job is not None
+            and self.job.schema_version == "1.3"
+            and (
+                self.run.model != self.job.required_model
+                or self.run.reasoning_effort != self.job.required_reasoning_effort
+                or self.run.service_tier != self.job.required_service_tier
+            )
+        ):
+            raise ValueError("Agent run must match the Analysis Job model policy")
         if self.execution is not None:
             if self.execution.analysis_id != self.analysis.analysis_id:
                 raise ValueError("execution record analysis_id must match the analysis")
@@ -510,6 +540,8 @@ class AnalysisBundle(ContractModel):
                 raise ValueError("execution orchestration prompt must match the Agent run")
             if self.execution.reasoning_effort != self.run.reasoning_effort:
                 raise ValueError("execution reasoning_effort must match the Agent run")
+            if self.execution.service_tier != self.run.service_tier:
+                raise ValueError("execution service_tier must match the Agent run")
             if self.execution.prompt_version != self.run.prompt_version:
                 raise ValueError("execution prompt_version must match the Agent run")
             if self.execution.started_at != self.run.started_at:

@@ -14,6 +14,7 @@ from cid_insights.contracts.source import (
     ProjectChange,
     SourceRecord,
 )
+from cid_insights.model_policy import PROJECT_INSIGHT_MODEL_POLICY
 from cid_insights.source_records import representative_source_records
 
 ANALYSIS_REASON_PRIORITY = {
@@ -77,7 +78,7 @@ def create_analysis_job_for_record(
     job_id = f"{run_id}-{record.project_id}-{reason}"
     job_source_record = source_record_input(record)
     return AnalysisJob(
-        schema_version="1.2",
+        schema_version="1.3",
         job_id=job_id,
         run_id=run_id,
         project_id=record.project_id,
@@ -86,13 +87,16 @@ def create_analysis_job_for_record(
         source_record=job_source_record,
         research_targets=_research_targets(record),
         required_schema="project-analysis-2.1",
-        prompt_version="project-research-2.4",
+        prompt_version="project-research-2.5",
         evidence_snapshot_requirement="required",
         taxonomy_version=taxonomy_version,
         output_directory=(run_directory / "jobs" / "pending" / job_id / "output").as_posix(),
         trigger_mode=trigger_mode,
         triggered_via=triggered_via,
         requested_at=requested_at or datetime.now(timezone.utc),
+        required_model=PROJECT_INSIGHT_MODEL_POLICY.model,
+        required_reasoning_effort=PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort,
+        required_service_tier=PROJECT_INSIGHT_MODEL_POLICY.service_tier,
     )
 
 

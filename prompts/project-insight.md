@@ -110,15 +110,15 @@
   不得直接给本地墙上时间追加 `Z`。
 - 只有宿主明确提供 token 或费用时才写入 `agent-run.json.usage`。无法取得时使用
   `unavailable` 并留空数值；没有明确模型价格版本时不得自行估算费用。
-- 新产物使用 Agent Run 1.1，并记录实际执行 Insight 的 `agent`、宿主明确提供的
-  `model` 标识、`reasoning_effort` 与 `execution_surface`，以及 Prompt、Analysis
+- 新产物使用 Agent Run 1.2，并记录实际执行 Insight 的 `agent`、宿主明确提供的
+  `model` 标识、`reasoning_effort`、`service_tier` 与 `execution_surface`，以及 Prompt、Analysis
   Schema 和 Taxonomy 版本。CLI 执行时从 `CID_INSIGHTS_EXECUTION_SURFACE` 读取，
   并将 `orchestration_prompt` 记录为
   `CID_INSIGHTS_ORCHESTRATION_PROMPT` 对应的工程内相对路径；Desktop 执行时从编排
-  Prompt 的声明读取这两个字段。当前标准执行配置是
-  `gpt-5.6-sol` + `medium`；运行产物必须记录实际值，不能
-  机械复制日程配置，也不得根据界面名称猜测模型或推理强度。旧 Agent Run 1.0 没有
-  `reasoning_effort` 时保持未记录，不做猜测性回填。
+  Prompt 的声明读取这些字段。当前标准执行配置是
+  `gpt-5.6-terra` + `medium` + `standard`；运行产物必须记录实际值，不能
+  机械复制日程配置，也不得根据界面名称猜测模型、推理强度或服务档位。旧 Agent Run
+  缺少这些字段时保持未记录，不做猜测性回填。
 
 ## 完成前自检
 
