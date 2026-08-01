@@ -65,6 +65,29 @@ def test_owner_parser_exposes_cli_and_desktop_batch_surfaces() -> None:
     assert desktop.execute_agent is False
 
 
+def test_owner_parser_exposes_agent_assisted_progress_surface() -> None:
+    control = _load_owner_control()
+    arguments = control.create_argument_parser().parse_args(
+        [
+            "progress",
+            "--completed-step",
+            "Finalize",
+            "--run-id",
+            "backfill-test",
+            "--outcome",
+            "partial",
+            "--progress-note",
+            "Two items require review.",
+        ]
+    )
+
+    assert arguments.phase == "progress"
+    assert arguments.completed_step == "Finalize"
+    assert arguments.run_id == "backfill-test"
+    assert arguments.outcome == "partial"
+    assert arguments.progress_note == "Two items require review."
+
+
 def test_control_step_catalog_drives_parser_and_describes_every_phase(capsys) -> None:
     control = _load_owner_control()
     catalog = control.load_control_steps()

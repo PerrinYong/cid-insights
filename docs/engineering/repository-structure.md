@@ -61,7 +61,8 @@
 - `daily-production.md`：本地定时生产任务的编排指令；
 - `project-insight-run.md`：CLI 与 ChatGPT Desktop 单批任务共同使用的有界运行 Prompt；
 - `project-insight-desktop-session.md`：Desktop 多批循环入口模板；
-- `project-insight.md`：单项目 Insight 的研究、证据和输出规范。
+- `project-insight.md`：单项目 Insight 的研究、证据和输出规范；
+- `progress-update.md`：让 Agent 依据程序快照维护 Owner 执行进度的约束。
 
 Prompt 的变更与代码变更采用相同审查标准。Prompt 版本必须写入 Agent Run，不能通过
 `docs/` 中的说明文字暗中改变生产行为。
@@ -94,6 +95,7 @@ scripts\cid-insights.bat <phase>
 - 校验参数和运行前置条件；
 - 组合稳定的 Python CLI 与前端命令；
 - 明确阶段边界、失败退出和下一步提示；
+- 汇总只读进度快照并生成 Agent 更新文档的请求；
 - 启动受约束的 Codex Agent；
 - 不重复实现解析、质量、聚合或发布规则。
 

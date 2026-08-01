@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +26,7 @@ MACRO_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/macro-insight-request.md"
 DESKTOP_PROJECT_REQUEST_PATH = REPOSITORY_ROOT / "data/owner/project-insight-desktop-request.md"
 AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
 MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-message.md"
+PROGRESS_UPDATE_PROMPT_PATH = REPOSITORY_ROOT / "prompts/progress-update.md"
 
 
 class ControlPlaneError(RuntimeError):
@@ -89,9 +91,12 @@ def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
     powershell_arguments = cli_arguments
     parameter_names = {
         "--batch-count": "-BatchCount",
+        "--completed-step": "-CompletedStep",
         "--execute-agent": "-ExecuteAgent",
+        "--outcome": "-Outcome",
         "--period-start": "-PeriodStart",
         "--period-end": "-PeriodEnd",
+        "--progress-note": "-ProgressNote",
         "--project-id": "-ProjectId",
         "--report-type": "-ReportType",
         "--review-note": "-ReviewNote",
@@ -208,6 +213,251 @@ def inspect_runs() -> dict[str, Any]:
 
 def inspect_coverage() -> dict[str, Any]:
     return read_pipeline_json("inspect-coverage")
+
+
+def load_json_file(path: Path) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ControlPlaneError(f"Expected a JSON object: {path}")
+    return payload
+
+
+def collect_macro_progress() -> dict[str, Any]:
+    jobs = []
+    for job_path in sorted((REPOSITORY_ROOT / "data/macro-runs").glob("*/macro-insight-job.json")):
+        job = load_json_file(job_path)
+        if job is not None:
+            jobs.append(job)
+
+    reports = []
+    for report_path in sorted(
+        (REPOSITORY_ROOT / "data/macro-insights").glob("*/macro-insight.json")
+    ):
+        report = load_json_file(report_path)
+        if report is None:
+            continue
+        review = load_json_file(report_path.parent / "owner-review.json")
+        reports.append(
+            {
+                "report_id": report.get("report_id"),
+                "report_type": report.get("report_type"),
+                "period_start": report.get("period_start"),
+                "period_end": report.get("period_end"),
+                "data_version": report.get("data_version"),
+                "generated_at": report.get("generated_at"),
+                "review_status": (
+                    review.get("decision") if review is not None else "awaiting_owner_review"
+                ),
+            }
+        )
+
+    reports.sort(key=lambda value: value.get("generated_at") or "", reverse=True)
+    report_type_counts: dict[str, int] = {}
+    for report in reports:
+        report_type = str(report.get("report_type") or "unknown")
+        report_type_counts[report_type] = report_type_counts.get(report_type, 0) + 1
+    approved_count = sum(report["review_status"] == "approved" for report in reports)
+    return {
+        "job_count": len(jobs),
+        "report_count": len(reports),
+        "approved_report_count": approved_count,
+        "awaiting_owner_review_count": sum(
+            report["review_status"] == "awaiting_owner_review" for report in reports
+        ),
+        "report_type_counts": report_type_counts,
+        "latest_reports": reports[:5],
+    }
+
+
+def build_progress_snapshot(
+    *,
+    completed_step: str,
+    run_id: str | None,
+    outcome: str,
+    progress_note: str | None,
+) -> dict[str, Any]:
+    coverage = inspect_coverage()
+    runs = read_pipeline_json("inspect-runs", "--limit", "10")
+    source_path = REPOSITORY_ROOT / "data/current/source-snapshot.json"
+    source = load_json_file(source_path)
+
+    serving_pointer_path = REPOSITORY_ROOT / "data/serving/current.json"
+    serving_pointer = load_json_file(serving_pointer_path)
+    serving_manifest = None
+    serving_manifest_path = None
+    if serving_pointer is not None:
+        serving_manifest_path = (
+            REPOSITORY_ROOT / "data/serving" / str(serving_pointer.get("manifest_path", ""))
+        )
+        serving_manifest = load_json_file(serving_manifest_path)
+
+    macro_progress = collect_macro_progress()
+    suggested_actions: list[dict[str, str]] = []
+    if runs.get("operator_attention_required"):
+        suggested_actions.append(
+            {
+                "step": "Inspect",
+                "reason": "存在需要 Owner 处理的活动 Run、复核或修复问题。",
+            }
+        )
+    elif coverage["remaining_project_count"] > 0:
+        suggested_actions.append(
+            {
+                "step": "Analyze",
+                "reason": (
+                    f"仍有 {coverage['remaining_project_count']} 个项目未达到正式 Insight "
+                    "覆盖标准，可按指定项目或有界批次继续。"
+                ),
+            }
+        )
+    if serving_pointer is None:
+        suggested_actions.append({"step": "Compile", "reason": "尚无当前 Serving 数据版本。"})
+    if macro_progress["awaiting_owner_review_count"]:
+        suggested_actions.append(
+            {
+                "step": "MacroApprove",
+                "reason": (
+                    f"有 {macro_progress['awaiting_owner_review_count']} 份宏观报告等待 "
+                    "Owner 审核；只有明确审核后才能批准。"
+                ),
+            }
+        )
+    suggested_actions.append(
+        {
+            "step": "DatabaseStatus / PublishOnline",
+            "reason": "生产 MySQL、API 和 Web 部署未在本地进度检查中验证，需在上线时单独检查。",
+        }
+    )
+
+    snapshot = {
+        "schema_version": "1.0",
+        "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "operating_mode": "manual_owner_triggered",
+        "last_execution": {
+            "step": completed_step,
+            "run_id": run_id,
+            "outcome": outcome,
+            "note": progress_note,
+        },
+        "source_normalization": {
+            "status": "available" if source is not None else "missing",
+            "source_snapshot_id": source.get("source_snapshot_id") if source else None,
+            "source_revision": source.get("source_revision") if source else None,
+            "parsed_at": source.get("parsed_at") if source else None,
+            "detected_project_entry_count": (
+                source.get("detected_project_entry_count") if source else None
+            ),
+            "normalized_record_count": len(source.get("records", [])) if source else 0,
+            "unparsed_project_entry_count": (
+                source.get("unparsed_project_entry_count") if source else None
+            ),
+        },
+        "project_insight": {
+            "project_count": coverage["project_count"],
+            "eligible_analyzed_project_count": coverage["eligible_analyzed_project_count"],
+            "remaining_project_count": coverage["remaining_project_count"],
+            "remaining_unqueued_project_count": coverage["remaining_unqueued_project_count"],
+            "active_queued_project_count": coverage["active_queued_project_count"],
+            "ineligible_formal_project_count": coverage["ineligible_formal_project_count"],
+            "stale_formal_project_count": coverage["stale_formal_project_count"],
+            "analysis_coverage": coverage["analysis_coverage"],
+            "coverage_complete": coverage["coverage_complete"],
+            "research_budget_per_cycle": coverage["research_budget_per_cycle"],
+            "minimum_full_budget_cycle_count": coverage["minimum_full_budget_cycle_count"],
+            "estimated_total_research_hours_remaining": coverage.get(
+                "estimated_total_research_hours_remaining"
+            ),
+            "minimum_model_family": coverage["minimum_model_family"],
+            "quality_policy_version": coverage["quality_policy_version"],
+        },
+        "run_state": {
+            "run_count": runs["run_count"],
+            "active_run_count": runs["active_run_count"],
+            "completed_run_count": runs["completed_run_count"],
+            "attention_run_count": runs["attention_run_count"],
+            "operator_attention_required": runs["operator_attention_required"],
+            "safe_to_start_daily_run": runs["safe_to_start_daily_run"],
+            "recent_runs": runs["runs"],
+        },
+        "analytics_and_serving": {
+            "status": "available" if serving_manifest is not None else "missing",
+            "data_version": (serving_pointer.get("data_version") if serving_pointer else None),
+            "manifest_path": (
+                str(serving_manifest_path.relative_to(REPOSITORY_ROOT)).replace("\\", "/")
+                if serving_manifest_path is not None
+                else None
+            ),
+            "document_count": len(serving_manifest.get("files", [])) if serving_manifest else 0,
+        },
+        "macro_insight": macro_progress,
+        "online_delivery": {
+            "database": "not_checked",
+            "api_submission": "not_checked",
+            "web_deployment": "not_checked",
+            "reason": "Progress 是本地只读检查，不连接生产环境。",
+        },
+        "suggested_next_actions": suggested_actions,
+        "evidence_paths": [
+            "data/current/source-snapshot.json",
+            "data/owner/analysis-history.json",
+            "data/serving/current.json",
+            "data/macro-runs/",
+            "data/macro-insights/",
+        ],
+    }
+    return snapshot
+
+
+def render_progress_update_request(snapshot_path: Path, document_path: Path) -> str:
+    request = PROGRESS_UPDATE_PROMPT_PATH.read_text(encoding="utf-8")
+    replacements = {
+        "{{PROGRESS_SNAPSHOT_PATH}}": str(snapshot_path.relative_to(REPOSITORY_ROOT)).replace(
+            "\\", "/"
+        ),
+        "{{PROGRESS_DOCUMENT_PATH}}": str(document_path.relative_to(REPOSITORY_ROOT)).replace(
+            "\\", "/"
+        ),
+    }
+    for placeholder, value in replacements.items():
+        request = request.replace(placeholder, value)
+    if "{{" in request or "}}" in request:
+        raise ControlPlaneError("Progress update Prompt contains an unresolved placeholder.")
+    return request
+
+
+def phase_progress(
+    *,
+    completed_step: str,
+    run_id: str | None,
+    outcome: str,
+    progress_note: str | None,
+) -> None:
+    run_pipeline("write-analysis-history")
+    snapshot = build_progress_snapshot(
+        completed_step=completed_step,
+        run_id=run_id,
+        outcome=outcome,
+        progress_note=progress_note,
+    )
+    owner_directory = REPOSITORY_ROOT / "data/owner"
+    owner_directory.mkdir(parents=True, exist_ok=True)
+    snapshot_path = owner_directory / "progress-snapshot.json"
+    request_path = owner_directory / "progress-update-request.md"
+    document_path = REPOSITORY_ROOT / "docs/operations/执行进度.md"
+    snapshot_path.write_text(
+        json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    request_path.write_text(
+        render_progress_update_request(snapshot_path, document_path),
+        encoding="utf-8",
+    )
+    print(f"Progress snapshot: {snapshot_path}")
+    print(f"Agent update request: {request_path}")
+    print(f"Owner progress document: {document_path}")
+    print("Next: ask the current Agent to execute data/owner/progress-update-request.md.")
 
 
 def phase_status() -> None:
@@ -1255,6 +1505,13 @@ def create_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--topic")
     parser.add_argument("--reviewer", default=os.environ.get("CID_OWNER_ID", "owner"))
     parser.add_argument("--review-note")
+    parser.add_argument("--completed-step", default="manual_check")
+    parser.add_argument(
+        "--outcome",
+        choices=("success", "partial", "blocked", "failed"),
+        default="success",
+    )
+    parser.add_argument("--progress-note")
     return parser
 
 
@@ -1293,6 +1550,15 @@ def main() -> int:
         "desktopanalyze",
     }:
         raise ControlPlaneError("--batch-count is only valid with AnalyzeLoop or DesktopAnalyze.")
+    progress_arguments_used = (
+        arguments.completed_step != "manual_check"
+        or arguments.outcome != "success"
+        or arguments.progress_note is not None
+    )
+    if progress_arguments_used and arguments.phase != "progress":
+        raise ControlPlaneError(
+            "--completed-step, --outcome, and --progress-note are only valid with Progress."
+        )
 
     schedule = json.loads(SCHEDULE_PATH.read_text(encoding="utf-8"))
     configured_limit = schedule["research_budget_per_cycle"]
@@ -1312,6 +1578,12 @@ def main() -> int:
         "preflight": lambda: run_pipeline("inspect-production-readiness"),
         "inspect": lambda: run_pipeline("inspect-runs", "--active-only"),
         "status": phase_status,
+        "progress": lambda: phase_progress(
+            completed_step=arguments.completed_step,
+            run_id=arguments.run_id,
+            outcome=arguments.outcome,
+            progress_note=arguments.progress_note,
+        ),
         "review": phase_review,
         "prepare": lambda: phase_prepare(run_id),
         "research": lambda: phase_research(run_id, limit, arguments.execute_agent),

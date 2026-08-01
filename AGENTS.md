@@ -57,7 +57,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 
 | 工作 | 步骤 |
 | --- | --- |
-| 检查与复核 | `Preflight`、`Inspect`、`Status`、`Review` |
+| 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review` |
 | 增量来源 | `Prepare` → `Research` → `Finalize` → `Compile` |
 | 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze` |
 | 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove` |
@@ -71,6 +71,17 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固定为：读取本文件 → 运行
 `Steps -Step <步骤>` → 调用控制面 → 如有运行级 `agent-request.md` 则完整执行它 → 报告结果。
 入口 Prompt 只负责说明任务和参数；分析规则以 `prompts/`、Job 和 Schema 为准。
+
+完成 Owner 要求的控制步骤后，除 `Steps` 和 `Progress` 外，Agent 还应执行：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase Progress -CompletedStep <步骤> -RunId <run-id> `
+  -Outcome <success|partial|blocked|failed> -ProgressNote <简短结果>
+```
+
+随后完整执行 `data/owner/progress-update-request.md`，更新
+`docs/operations/执行进度.md`。即使原步骤失败，也应在不破坏现场的前提下记录失败；程序快照
+中的数字是权威事实，Agent 只补充阶段判断和下一步。`Progress` 不自动执行后续步骤。
 
 自动日常循环当前暂停。除非 Owner 明确恢复，不创建或启用定时任务。
 
@@ -166,6 +177,7 @@ Desktop 入口 Prompt：
 - 日常操作：`docs/operations/日常操作.md`
 - 构建与部署：`docs/operations/构建与部署.md`
 - 运行与恢复：`docs/operations/运行质量与恢复参考.md`
+- 当前执行进度：`docs/operations/执行进度.md`
 - 数据库存储：`docs/data/rds-storage.md`
 - 当前阶段：`docs/planning/current-state.md`
 

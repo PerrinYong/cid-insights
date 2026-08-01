@@ -130,3 +130,100 @@ def test_empty_analysis_run_is_closed_without_rebuilding_public_assets(monkeypat
     assert pipeline_calls == [
         ("process-run", "--run-directory", run_directory),
     ]
+
+
+def test_progress_snapshot_combines_pipeline_stages_without_checking_production(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    source_path = tmp_path / "data/current/source-snapshot.json"
+    source_path.parent.mkdir(parents=True)
+    source_path.write_text(
+        json.dumps(
+            {
+                "source_snapshot_id": "source-test",
+                "source_revision": "revision-test",
+                "parsed_at": "2026-08-01T00:00:00Z",
+                "detected_project_entry_count": 3,
+                "unparsed_project_entry_count": 1,
+                "records": [{"project_id": "one"}, {"project_id": "two"}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    pointer_path = tmp_path / "data/serving/current.json"
+    pointer_path.parent.mkdir(parents=True)
+    pointer_path.write_text(
+        json.dumps(
+            {
+                "data_version": "data-test",
+                "manifest_path": "data-test/manifest.json",
+            }
+        ),
+        encoding="utf-8",
+    )
+    manifest_path = pointer_path.parent / "data-test/manifest.json"
+    manifest_path.parent.mkdir(parents=True)
+    manifest_path.write_text(json.dumps({"files": [{"path": "overview.json"}]}), encoding="utf-8")
+
+    macro_job_path = tmp_path / "data/macro-runs/macro-job/macro-insight-job.json"
+    macro_job_path.parent.mkdir(parents=True)
+    macro_job_path.write_text(json.dumps({"macro_job_id": "macro-job"}), encoding="utf-8")
+    report_path = tmp_path / "data/macro-insights/macro-report/macro-insight.json"
+    report_path.parent.mkdir(parents=True)
+    report_path.write_text(
+        json.dumps(
+            {
+                "report_id": "macro-report",
+                "report_type": "weekly",
+                "period_start": "2026-07-27",
+                "period_end": "2026-08-02",
+                "data_version": "data-test",
+                "generated_at": "2026-08-02T00:00:00Z",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    coverage = {
+        "project_count": 2,
+        "eligible_analyzed_project_count": 1,
+        "remaining_project_count": 1,
+        "remaining_unqueued_project_count": 1,
+        "active_queued_project_count": 0,
+        "ineligible_formal_project_count": 0,
+        "stale_formal_project_count": 0,
+        "analysis_coverage": 0.5,
+        "coverage_complete": False,
+        "research_budget_per_cycle": 8,
+        "minimum_full_budget_cycle_count": 1,
+        "estimated_total_research_hours_remaining": 0.1,
+        "minimum_model_family": "gpt-5.6",
+        "quality_policy_version": "1.2",
+    }
+    runs = {
+        "run_count": 1,
+        "active_run_count": 0,
+        "completed_run_count": 1,
+        "attention_run_count": 0,
+        "operator_attention_required": False,
+        "safe_to_start_daily_run": True,
+        "runs": [],
+    }
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(cid_insights, "inspect_coverage", lambda: coverage)
+    monkeypatch.setattr(cid_insights, "read_pipeline_json", lambda *arguments: runs)
+
+    snapshot = cid_insights.build_progress_snapshot(
+        completed_step="Compile",
+        run_id="run-test",
+        outcome="success",
+        progress_note="Compiled current data.",
+    )
+
+    assert snapshot["source_normalization"]["normalized_record_count"] == 2
+    assert snapshot["project_insight"]["eligible_analyzed_project_count"] == 1
+    assert snapshot["analytics_and_serving"]["data_version"] == "data-test"
+    assert snapshot["macro_insight"]["awaiting_owner_review_count"] == 1
+    assert snapshot["online_delivery"]["database"] == "not_checked"
+    assert snapshot["last_execution"]["step"] == "Compile"

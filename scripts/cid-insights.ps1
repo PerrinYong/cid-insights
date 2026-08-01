@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$Step,
@@ -31,7 +31,14 @@ param(
 
     [string]$Reviewer,
 
-    [string]$ReviewNote
+    [string]$ReviewNote,
+
+    [string]$CompletedStep,
+
+    [ValidateSet("success", "partial", "blocked", "failed")]
+    [string]$Outcome,
+
+    [string]$ProgressNote
 )
 
 $ErrorActionPreference = "Stop"
@@ -79,6 +86,15 @@ if ($PSBoundParameters.ContainsKey("Reviewer")) {
 }
 if ($PSBoundParameters.ContainsKey("ReviewNote")) {
     $arguments += @("--review-note", $ReviewNote)
+}
+if ($PSBoundParameters.ContainsKey("CompletedStep")) {
+    $arguments += @("--completed-step", $CompletedStep)
+}
+if ($PSBoundParameters.ContainsKey("Outcome")) {
+    $arguments += @("--outcome", $Outcome)
+}
+if ($PSBoundParameters.ContainsKey("ProgressNote")) {
+    $arguments += @("--progress-note", $ProgressNote)
 }
 
 Push-Location $repositoryRoot
