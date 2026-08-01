@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-0a326f11af4648bb9309",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L917",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-08-01T08:10:30Z",
+      "supports": [
+        "identity",
+        "product_model",
+        "business_and_technology",
+        "claims"
+      ],
+      "excerpt": "* :white_check_mark: [StarVeil AI - 星河入梦](https://starveilai.com/)：使用AI生成连续漫画的网站",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://starveilai.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-08-01T08:20:00Z",
+      "supports": ["product_model", "business_and_technology", "claims"],
+      "excerpt": "Choose a character or remix a comic you love to quickly make a shareable short comic.",
+      "strength": "explicit"
+    }
+  ]
+}

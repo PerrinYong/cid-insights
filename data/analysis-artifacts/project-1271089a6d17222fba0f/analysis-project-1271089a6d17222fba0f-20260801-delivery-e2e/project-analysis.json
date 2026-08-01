@@ -1,0 +1,215 @@
+{
+  "schema_version": "2.1",
+  "analysis_id": "analysis-project-1271089a6d17222fba0f-20260801-delivery-e2e",
+  "project_id": "project-1271089a6d17222fba0f",
+  "analyzed_at": "2026-08-01T08:20:00Z",
+  "identity": {
+    "project_name": "Detector de IA",
+    "developer_name": "ethanjamescolez",
+    "primary_url": "https://detector-de-ia.net/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向需要复核西班牙语文本的用户，通过概率信号、句子高亮和可导出报告辅助判断文本是否可能由 AI 生成。",
+    "short_summary": "Detector de IA 是免费且无需账户的文本复核网站，支持粘贴至少 300 字符或提交 PDF、DOCX、TXT、Markdown，结合概率信号、句子高亮和可导出报告；检测模型、准确率和服务端保留规则未公开。",
+    "why_it_matters": "它把检测结果从单一分数扩展为句子级提示与可导出报告，便于用户复核和沟通，但结果不能替代人工判断。",
+    "key_takeaways": [
+      "用句子级高亮解释总体概率信号",
+      "导出报告把一次检测变成可分享的复核材料"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "需要复核西班牙语文本的用户",
+      "学生、教师、编辑、内容团队和多语言审阅者"
+    ],
+    "usage_contexts": [
+      "检查粘贴文本时",
+      "检查文档并导出复核报告时"
+    ],
+    "jobs_to_be_done": [
+      "分析文本中的 AI 生成概率信号"
+    ],
+    "pain_points": [
+      "单一检测分数难以定位可疑句子",
+      "复核结果难以整理和分享"
+    ],
+    "existing_alternatives": [
+      "人工处理或通用工具"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "粘贴文本检查",
+      "文档检查",
+      "概率信号",
+      "句子高亮",
+      "报告导出"
+    ],
+    "workflow": [
+      "粘贴文本或提交文档",
+      "查看概率信号与句子高亮",
+      "导出报告"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "用句子级高亮解释总体概率信号",
+      "导出报告把一次检测变成可分享的复核材料"
+    ],
+    "tradeoffs": [
+      "官网明确概率结果不能作为作者身份或不当行为的唯一证据"
+    ],
+    "limitations": [
+      "检测准确率、误报边界和服务端数据处理仍未获官方细节"
+    ],
+    "comparable_projects": []
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "free"
+    ],
+    "technology_facts": [
+      {
+        "name": "PDF、DOCX、TXT 与 Markdown 的文本在浏览器中提取",
+        "category": "client_side_processing",
+        "evidence_ids": [
+          "ev-homepage"
+        ]
+      }
+    ],
+    "technology_inferences": [],
+    "business_perspective": {
+      "value_proposition": "以西班牙语优先的检测体验帮助用户从文本或文档中定位 AI 生成概率信号，并形成可分享报告。",
+      "adoption_drivers": [
+        "用句子级高亮解释总体概率信号",
+        "导出报告把一次检测变成可分享的复核材料"
+      ],
+      "retention_mechanisms": [
+        "可导出报告支持重复的教学或编辑复核流程"
+      ],
+      "distribution_channels": [
+        "项目官网或代码仓库"
+      ],
+      "business_risks": [
+        "概率信号可能被误用为确定性裁决"
+      ]
+    },
+    "commercial_model": {
+      "monetization_status": "unknown",
+      "revenue_logic": [],
+      "pricing_strategy": [],
+      "cost_drivers": [],
+      "scalability_constraints": [
+        "免费服务仍需承担检测推理与文档处理成本"
+      ]
+    },
+    "technical_implementation": {
+      "architecture_summary": "浏览器负责兼容文档的文本提取，检测服务返回概率与句子级信号，前端负责高亮展示并导出报告；检测模型、服务端存储和部署细节未知。",
+      "system_components": [
+        "浏览器文档文本提取",
+        "AI 文本检测",
+        "句子级高亮与报告导出"
+      ],
+      "data_and_storage": [
+        "兼容文档先在浏览器中提取文本"
+      ],
+      "ai_implementation": [],
+      "deployment_and_infrastructure": [],
+      "integrations": [],
+      "implementation_constraints": [
+        "检测模型、准确率、服务端文本保留与部署细节未公开"
+      ]
+    }
+  },
+  "taxonomy": {
+    "primary_domain": "ai_tools",
+    "secondary_domains": [
+      "education",
+      "productivity"
+    ],
+    "primary_jtbd": "analyze_data",
+    "capability_tags": [
+      "analysis",
+      "visualization",
+      "publishing"
+    ],
+    "user_tags": [
+      "general_users",
+      "students",
+      "content_creators"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-features",
+      "kind": "source_fact",
+      "statement": "上游记录明确其支持粘贴文本和文档检查，并提供概率信号、句子高亮和可导出报告。",
+      "evidence_ids": [
+        "ev-upstream"
+      ],
+      "confidence": 0.98
+    },
+    {
+      "claim_id": "claim-language",
+      "kind": "source_fact",
+      "statement": "上游记录将该产品描述为西班牙语优先的 AI 文本复核网站。",
+      "evidence_ids": [
+        "ev-upstream"
+      ],
+      "confidence": 0.98
+    },
+    {
+      "claim_id": "claim-interpretation",
+      "kind": "editorial_interpretation",
+      "statement": "句子高亮和报告导出让检测结果更适合人工复核与沟通。",
+      "evidence_ids": [
+        "ev-upstream"
+      ],
+      "confidence": 0.78
+    },
+    {
+      "claim_id": "claim-official-inputs",
+      "kind": "source_fact",
+      "statement": "官网支持至少 300 字符的粘贴文本以及 PDF、DOCX、TXT、Markdown 文档，并称兼容格式的文本在浏览器中提取。",
+      "evidence_ids": [
+        "ev-homepage"
+      ],
+      "confidence": 0.98
+    },
+    {
+      "claim_id": "claim-free-caution",
+      "kind": "source_fact",
+      "statement": "官网称服务免费且无需账户，并明确检测结果是概率信号、不能作为作者身份或不当行为的唯一证据。",
+      "evidence_ids": [
+        "ev-homepage"
+      ],
+      "confidence": 0.98
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.86,
+    "evidence_coverage": 1,
+    "unknown_fields": [
+      "检测模型、准确率和误报边界",
+      "服务端文本保存、删除和隐私边界",
+      "技术栈与部署"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

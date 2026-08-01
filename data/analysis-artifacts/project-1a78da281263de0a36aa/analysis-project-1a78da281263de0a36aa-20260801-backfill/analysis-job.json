@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.2",
+  "job_id": "backfill-delivery-e2e-20260801-002-project-1a78da281263de0a36aa-historical_backfill",
+  "run_id": "backfill-delivery-e2e-20260801-002",
+  "project_id": "project-1a78da281263de0a36aa",
+  "source_fingerprint": "f61db154505c1ec2596b0e9d55965e10e3f0021150ae3923b4e7c8edf61a1788",
+  "reason": "historical_backfill",
+  "source_record": {
+    "name": "Wan AI",
+    "description": "AI 视频生成器，可将文本或图像转换为视频",
+    "developer": "zongguowu",
+    "project_url": "https://wanai.dev/",
+    "github_url": null,
+    "source_board": "general",
+    "collected_on": "2026-04-17"
+  },
+  "research_targets": [
+    "upstream_record",
+    "project_homepage"
+  ],
+  "required_schema": "project-analysis-2.1",
+  "prompt_version": "project-research-2.4",
+  "evidence_snapshot_requirement": "required",
+  "taxonomy_version": "2026.1",
+  "output_directory": "data/runs/backfill-delivery-e2e-20260801-002/jobs/pending/backfill-delivery-e2e-20260801-002-project-1a78da281263de0a36aa-historical_backfill/output",
+  "trigger_mode": "incremental_queue",
+  "triggered_via": "owner_control",
+  "requested_at": "2026-08-01T08:26:11.751032Z"
+}

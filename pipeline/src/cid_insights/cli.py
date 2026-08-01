@@ -780,7 +780,6 @@ def main() -> None:
             report = inspect_analysis_coverage(
                 baseline_path=args.baseline,
                 analysis_root=args.analysis_root,
-                macro_insight_root=args.macro_insight_root,
                 runs_root=args.runs_root,
                 quality_policy_path=args.quality_policy,
                 schedule_path=args.schedule,

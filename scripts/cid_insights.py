@@ -330,6 +330,9 @@ def research_launch_environment(
     )
     environment.update(
         {
+            # Nested Codex runs use a workspace sandbox and cannot rely on the
+            # user's global uv cache being readable.
+            "UV_CACHE_DIR": str(REPOSITORY_ROOT / "data/owner/cache/uv"),
             "CID_INSIGHTS_WORKSPACE_ROOT": str(REPOSITORY_ROOT),
             "CID_INSIGHTS_RUN_ID": run_id,
             "CID_INSIGHTS_RUN_DIRECTORY": str(run_directory),
@@ -497,6 +500,7 @@ def macro_launch_environment(
     )
     environment.update(
         {
+            "UV_CACHE_DIR": str(REPOSITORY_ROOT / "data/owner/cache/uv"),
             "CID_INSIGHTS_WORKSPACE_ROOT": str(REPOSITORY_ROOT),
             "CID_INSIGHTS_MACRO_JOB_ID": macro_job_id,
             "CID_INSIGHTS_MACRO_JOB_PATH": str(job_path),
@@ -746,6 +750,7 @@ def phase_analyze(
             return None
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     if summary["analysis_job_count"] == 0:
+        complete_empty_analysis_run(effective_run_id)
         print(
             "No Analysis Job was created. Every requested project already has a reusable analysis."
         )
@@ -755,6 +760,12 @@ def phase_analyze(
         return None
     phase_research(effective_run_id, limit, execute_agent)
     return effective_run_id
+
+
+def complete_empty_analysis_run(run_id: str) -> None:
+    """Close a duplicate-only analysis run without rebuilding unchanged public assets."""
+    run_directory = f"data/runs/{run_id}"
+    run_pipeline("process-run", "--run-directory", run_directory)
 
 
 def phase_desktop_analyze(run_id: str, limit: int, batch_count: int) -> None:

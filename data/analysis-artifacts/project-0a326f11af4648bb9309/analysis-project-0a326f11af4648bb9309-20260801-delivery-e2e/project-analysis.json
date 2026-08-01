@@ -1,0 +1,182 @@
+{
+  "schema_version": "2.1",
+  "analysis_id": "analysis-project-0a326f11af4648bb9309-20260801-delivery-e2e",
+  "project_id": "project-0a326f11af4648bb9309",
+  "analyzed_at": "2026-08-01T08:20:00Z",
+  "identity": {
+    "project_name": "StarVeil AI - 星河入梦",
+    "developer_name": "Kajian",
+    "primary_url": "https://starveilai.com/",
+    "repository_url": null
+  },
+  "editorial": {
+    "one_sentence": "面向希望制作连续漫画的创作者，通过 AI 生成连续漫画内容，降低从创意到连贯画面的制作门槛。",
+    "short_summary": "StarVeil AI - 星河入梦提供一句话短漫画、角色选择、漫画混剪和故事驱动的高级连续漫画入口，并展示官方模板与社区作品供再创作；模型、角色一致性机制、定价与商业成绩未公开。",
+    "why_it_matters": "它把一句话、角色、已有漫画和完整故事设计为不同创作起点，并通过模板和社区作品降低漫画创作的空白页阻力。",
+    "key_takeaways": [
+      "用多种创作起点覆盖不同灵感成熟度",
+      "模板与社区作品同时承担示例、发现和再创作入口"
+    ]
+  },
+  "problem_model": {
+    "target_users": [
+      "希望制作连续漫画的内容创作者"
+    ],
+    "usage_contexts": [
+      "将故事创意制作成连续漫画时"
+    ],
+    "jobs_to_be_done": [
+      "生成连续漫画内容"
+    ],
+    "pain_points": [
+      "连续多格漫画制作耗时",
+      "跨画面保持叙事连贯具有难度"
+    ],
+    "existing_alternatives": [
+      "人工处理或通用工具"
+    ]
+  },
+  "product_model": {
+    "product_forms": [
+      "web"
+    ],
+    "platforms": [
+      "Web"
+    ],
+    "core_capabilities": [
+      "AI 连续漫画生成"
+    ],
+    "workflow": [
+      "选择角色、混剪喜欢的漫画或撰写故事",
+      "制作可分享的短漫画，或进入高级连续漫画流程",
+      "从官方模板或社区作品开始再创作"
+    ],
+    "ai_role": "core",
+    "delivery_mode": [
+      "cloud"
+    ],
+    "privacy_characteristics": []
+  },
+  "differentiation": {
+    "distinctive_points": [
+      "提供一句话、角色、混剪和故事等多个创作起点",
+      "用官方模板和社区作品连接发现与再创作"
+    ],
+    "tradeoffs": [
+      "具体生成效果、连续性质量和内容权利规则仍需实测或更多官方资料"
+    ],
+    "limitations": [
+      "商业与技术细节未获官方证据"
+    ],
+    "comparable_projects": []
+  },
+  "business_and_technology": {
+    "open_source": "unknown",
+    "pricing_model": [
+      "unknown"
+    ],
+    "technology_facts": [],
+    "technology_inferences": [],
+    "business_perspective": {
+      "value_proposition": "以 AI 连续漫画生成服务内容创作者，核心价值是缩短连续视觉内容的制作路径。",
+      "adoption_drivers": [
+        "一句话和混剪入口降低首次创作门槛",
+        "多语言界面覆盖更多创作者"
+      ],
+      "retention_mechanisms": [
+        "社区作品与模板提供持续灵感和再创作入口"
+      ],
+      "distribution_channels": [
+        "项目官网或代码仓库"
+      ],
+      "business_risks": [
+        "未公开生成质量、内容权利和商业规则"
+      ]
+    },
+    "commercial_model": {
+      "monetization_status": "unknown",
+      "revenue_logic": [],
+      "pricing_strategy": [],
+      "cost_drivers": [],
+      "scalability_constraints": [
+        "缺少公开商业与运行资料，无法判断规模化约束"
+      ]
+    },
+    "technical_implementation": {
+      "architecture_summary": "公开资料仅确认其为 AI 连续漫画网站；模型服务、前端、数据存储和部署架构均未知。",
+      "system_components": [],
+      "data_and_storage": [],
+      "ai_implementation": [],
+      "deployment_and_infrastructure": [],
+      "integrations": [],
+      "implementation_constraints": [
+        "模型、角色一致性、存储和部署细节未公开"
+      ]
+    }
+  },
+  "taxonomy": {
+    "primary_domain": "content_creation",
+    "secondary_domains": [
+      "ai_tools"
+    ],
+    "primary_jtbd": "generate_content",
+    "capability_tags": [
+      "generation"
+    ],
+    "user_tags": [
+      "content_creators"
+    ],
+    "technology_tags": [],
+    "taxonomy_suggestions": []
+  },
+  "claims": [
+    {
+      "claim_id": "claim-product",
+      "kind": "source_fact",
+      "statement": "上游记录将 StarVeil AI - 星河入梦描述为使用 AI 生成连续漫画的网站。",
+      "evidence_ids": [
+        "ev-upstream"
+      ],
+      "confidence": 0.98
+    },
+    {
+      "claim_id": "claim-focus",
+      "kind": "editorial_interpretation",
+      "statement": "产品方向聚焦连续漫画这一具体内容形态，而不是泛化的单张图片生成。",
+      "evidence_ids": [
+        "ev-upstream"
+      ],
+      "confidence": 0.72
+    },
+    {
+      "claim_id": "claim-official-workflow",
+      "kind": "source_fact",
+      "statement": "官网提供一句话短漫画、角色选择、漫画混剪和故事驱动的高级连续漫画入口。",
+      "evidence_ids": [
+        "ev-homepage"
+      ],
+      "confidence": 0.96
+    },
+    {
+      "claim_id": "claim-community",
+      "kind": "source_fact",
+      "statement": "官网展示官方模板和社区作品，并允许用户基于这些内容再创作。",
+      "evidence_ids": [
+        "ev-homepage"
+      ],
+      "confidence": 0.94
+    }
+  ],
+  "quality": {
+    "analysis_confidence": 0.82,
+    "evidence_coverage": 1,
+    "unknown_fields": [
+      "定价与收入模式",
+      "AI 模型与角色一致性机制",
+      "技术栈、存储和部署",
+      "隐私与内容权利规则"
+    ],
+    "review_required": false,
+    "review_reasons": []
+  }
+}

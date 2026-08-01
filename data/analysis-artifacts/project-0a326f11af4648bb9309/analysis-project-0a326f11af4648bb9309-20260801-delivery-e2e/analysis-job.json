@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.2",
+  "job_id": "backfill-delivery-e2e-20260801-001-project-0a326f11af4648bb9309-historical_backfill",
+  "run_id": "backfill-delivery-e2e-20260801-001",
+  "project_id": "project-0a326f11af4648bb9309",
+  "source_fingerprint": "29d47d468c984adc329b2bb73fc76a5d1ee6fd7491139197dc866e071d1719c2",
+  "reason": "historical_backfill",
+  "source_record": {
+    "name": "StarVeil AI - 星河入梦",
+    "description": "使用AI生成连续漫画的网站",
+    "developer": "Kajian",
+    "project_url": "https://starveilai.com/",
+    "github_url": null,
+    "source_board": "general",
+    "collected_on": "2026-05-29"
+  },
+  "research_targets": [
+    "upstream_record",
+    "project_homepage"
+  ],
+  "required_schema": "project-analysis-2.1",
+  "prompt_version": "project-research-2.4",
+  "evidence_snapshot_requirement": "required",
+  "taxonomy_version": "2026.1",
+  "output_directory": "data/runs/backfill-delivery-e2e-20260801-001/jobs/pending/backfill-delivery-e2e-20260801-001-project-0a326f11af4648bb9309-historical_backfill/output",
+  "trigger_mode": "incremental_queue",
+  "triggered_via": "owner_control",
+  "requested_at": "2026-08-01T08:08:36.702123Z"
+}

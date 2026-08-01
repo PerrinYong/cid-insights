@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.1",
+  "project_id": "project-16f48a045f11b9d24478",
+  "evidence": [
+    {
+      "evidence_id": "ev-upstream",
+      "source_type": "upstream_record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L1360",
+      "source_snapshot_id": "source-upstream-record",
+      "accessed_at": "2026-08-01T08:10:30Z",
+      "supports": [
+        "identity",
+        "product_model",
+        "business_and_technology",
+        "claims"
+      ],
+      "excerpt": "* :white_check_mark: [有名](https://nomai.data-ext.com)：用 AI 取好名字的网站，找到独特、易于品牌化的名称",
+      "strength": "explicit"
+    },
+    {
+      "evidence_id": "ev-homepage",
+      "source_type": "official_homepage",
+      "source_url": "https://nomai.data-ext.com/",
+      "source_snapshot_id": "source-official-homepage",
+      "accessed_at": "2026-08-01T08:20:00Z",
+      "supports": ["product_model", "business_and_technology", "claims"],
+      "excerpt": "官网称域名可用性使用 RDAP 和 DNS 双重检测，支持 .com、.ai、.io 等后缀。",
+      "strength": "explicit"
+    }
+  ]
+}

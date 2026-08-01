@@ -302,6 +302,21 @@ def _update_run_state(
                 DailyPhase.AGGREGATING,
                 f"{approved_count} analyses are approved for canonical merging.",
             )
+    is_empty_maintenance_run = not any(
+        (approved_count, review_required_count, rejected_count, pending_count)
+    ) and (
+        (run_directory / "manual-review-summary.json").is_file()
+        or (run_directory / "backfill-summary.json").is_file()
+    )
+    if is_empty_maintenance_run and run_state.phase is DailyPhase.AGGREGATING:
+        run_state.transition(
+            DailyPhase.PUBLICATION_READY,
+            "No new analyses require canonical publication.",
+        )
+        run_state.transition(
+            DailyPhase.COMPLETED,
+            "Duplicate-only analysis run completed without changing canonical assets.",
+        )
     _write_json(state_path, run_state.model_dump(mode="json"))
 
 

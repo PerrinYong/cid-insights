@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.2",
+  "job_id": "backfill-delivery-e2e-20260801-002-project-1cb22397f92207e56742-historical_backfill",
+  "run_id": "backfill-delivery-e2e-20260801-002",
+  "project_id": "project-1cb22397f92207e56742",
+  "source_fingerprint": "9e1a8802c69ab32e21b523085b01dcc61f6552ad255b5491019712bc08e025eb",
+  "reason": "historical_backfill",
+  "source_record": {
+    "name": "thesis_paper",
+    "description": "学位论文审查工具，调用大模型审查语言、参考文献、图表等问题",
+    "developer": "dong2019",
+    "project_url": "https://github.com/dong2019/thesis_paper",
+    "github_url": "https://github.com/dong2019/thesis_paper",
+    "source_board": "general",
+    "collected_on": "2026-04-13"
+  },
+  "research_targets": [
+    "upstream_record",
+    "project_homepage",
+    "github_readme",
+    "repository_metadata"
+  ],
+  "required_schema": "project-analysis-2.1",
+  "prompt_version": "project-research-2.4",
+  "evidence_snapshot_requirement": "required",
+  "taxonomy_version": "2026.1",
+  "output_directory": "data/runs/backfill-delivery-e2e-20260801-002/jobs/pending/backfill-delivery-e2e-20260801-002-project-1cb22397f92207e56742-historical_backfill/output",
+  "trigger_mode": "incremental_queue",
+  "triggered_via": "owner_control",
+  "requested_at": "2026-08-01T08:26:11.751531Z"
+}

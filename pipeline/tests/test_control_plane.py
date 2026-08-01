@@ -47,4 +47,21 @@ def test_codex_launch_environment_exposes_workspace_input_and_output_paths(
     assert environment["CID_INSIGHTS_RUN_ID"] == "backfill-test"
     assert environment["CID_INSIGHTS_RESEARCH_LIMIT"] == "3"
     assert environment["CID_INSIGHTS_EXECUTION_SURFACE"] == "codex_cli"
+    assert Path(environment["UV_CACHE_DIR"]).is_relative_to(cid_insights.REPOSITORY_ROOT)
     assert environment["PYTHONPATH"].endswith("existing-python-path")
+
+
+def test_empty_analysis_run_is_closed_without_rebuilding_public_assets(monkeypatch) -> None:
+    pipeline_calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(
+        cid_insights,
+        "run_pipeline",
+        lambda *arguments: pipeline_calls.append(arguments),
+    )
+
+    cid_insights.complete_empty_analysis_run("analysis-duplicate-only")
+
+    run_directory = "data/runs/analysis-duplicate-only"
+    assert pipeline_calls == [
+        ("process-run", "--run-directory", run_directory),
+    ]

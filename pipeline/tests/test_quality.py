@@ -186,6 +186,30 @@ def test_processing_routes_approved_review_rejected_and_pending_jobs(
     ).is_file()
 
 
+def test_processing_completes_duplicate_only_maintenance_run(tmp_path: Path) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "duplicate-only")
+    (run_directory / "manual-review-summary.json").write_text("{}\n", encoding="utf-8")
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    run_state.transition(DailyPhase.PREPARED, "No jobs were created.")
+    state_path.write_text(run_state.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    process_analysis_outputs(
+        run_directory=run_directory,
+        quality_policy_path=QUALITY_POLICY,
+        taxonomy_path=TAXONOMY,
+    )
+
+    completed_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    assert completed_state.phase is DailyPhase.COMPLETED
+    assert completed_state.job_counts == {
+        "approved": 0,
+        "review_required": 0,
+        "rejected": 0,
+        "pending": 0,
+    }
+
+
 def test_processing_persists_successful_research_attempt_history(
     tmp_path: Path,
 ) -> None:
@@ -577,7 +601,7 @@ def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
     assert len(artifact_directories) >= 20
     for artifact_directory in artifact_directories:
         bundle = load_analysis_bundle(artifact_directory)
-        job = AnalysisJob(
+        fallback_job = AnalysisJob(
             schema_version=("1.1" if bundle.source_snapshots is not None else "1.0"),
             job_id=bundle.run.job_id,
             run_id="content-regression",
@@ -600,6 +624,7 @@ def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
             ),
             output_directory=artifact_directory.as_posix(),
         )
+        job = bundle.job or fallback_job
 
         decision = review_analysis_bundle(
             job=job,

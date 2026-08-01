@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.2",
+  "job_id": "backfill-delivery-e2e-20260801-002-project-2a3b39ea2e3675510e8f-historical_backfill",
+  "run_id": "backfill-delivery-e2e-20260801-002",
+  "project_id": "project-2a3b39ea2e3675510e8f",
+  "source_fingerprint": "e70c35905089f840042b600011b94e16f6bb68857ebd9caeccb1a3aca9757203",
+  "reason": "historical_backfill",
+  "source_record": {
+    "name": "Qwen Image Edit",
+    "description": "AI 图像编辑工具，支持文本指令编辑、照片修复、去水印、专业头像生成和多图像处理",
+    "developer": "bytevirts",
+    "project_url": "https://qwen-image-edit.com/",
+    "github_url": null,
+    "source_board": "general",
+    "collected_on": "2026-03-27"
+  },
+  "research_targets": [
+    "upstream_record",
+    "project_homepage"
+  ],
+  "required_schema": "project-analysis-2.1",
+  "prompt_version": "project-research-2.4",
+  "evidence_snapshot_requirement": "required",
+  "taxonomy_version": "2026.1",
+  "output_directory": "data/runs/backfill-delivery-e2e-20260801-002/jobs/pending/backfill-delivery-e2e-20260801-002-project-2a3b39ea2e3675510e8f-historical_backfill/output",
+  "trigger_mode": "incremental_queue",
+  "triggered_via": "owner_control",
+  "requested_at": "2026-08-01T08:26:11.751032Z"
+}

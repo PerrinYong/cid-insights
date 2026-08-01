@@ -458,7 +458,13 @@ def inspect_run_directory(run_directory: Path) -> RunInspection:
                 )
             )
         publication_names = _completed_publication_names(run_kind)
-        if not any((run_directory / name).is_file() for name in publication_names):
+        is_empty_maintenance_run = run_kind in {
+            RunKind.BACKFILL,
+            RunKind.MANUAL_REVIEW,
+        } and not any(actual_counts.values())
+        if not is_empty_maintenance_run and not any(
+            (run_directory / name).is_file() for name in publication_names
+        ):
             expected_names = " or ".join(publication_names)
             issues.append(
                 RunStatusIssue(

@@ -188,7 +188,7 @@ def _write_macro_output(job_path: Path) -> Path:
             "execution_surface": "codex_cli",
             "reasoning_effort": "medium",
             "orchestration_prompt": "prompts/macro-insight-run.md",
-            "prompt_version": "macro-insight-1.0",
+            "prompt_version": job["prompt_version"],
             "report_schema_version": "1.0",
             "started_at": "2026-07-30T00:30:00Z",
             "completed_at": "2026-07-30T01:00:00Z",

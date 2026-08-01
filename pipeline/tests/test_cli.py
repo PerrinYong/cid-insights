@@ -425,6 +425,59 @@ def test_inspect_runs_command_outputs_machine_readable_recovery_status(
     assert report["runs"][0]["recommended_action"] == "publish"
 
 
+def test_inspect_coverage_command_routes_only_supported_paths(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    captured_arguments = {}
+
+    class CoverageReport:
+        def model_dump_json(self, *, indent: int) -> str:
+            assert indent == 2
+            return '{"coverage_complete": false}'
+
+    def fake_inspect(**arguments):
+        captured_arguments.update(arguments)
+        return CoverageReport()
+
+    monkeypatch.setattr(cli_module, "inspect_analysis_coverage", fake_inspect)
+    baseline_path = tmp_path / "source-snapshot.json"
+    analysis_root = tmp_path / "analysis-artifacts"
+    runs_root = tmp_path / "runs"
+    quality_policy_path = tmp_path / "quality.json"
+    schedule_path = tmp_path / "schedule.json"
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "inspect-coverage",
+            "--baseline",
+            str(baseline_path),
+            "--analysis-root",
+            str(analysis_root),
+            "--runs-root",
+            str(runs_root),
+            "--quality-policy",
+            str(quality_policy_path),
+            "--schedule",
+            str(schedule_path),
+        ],
+    )
+
+    main()
+
+    assert captured_arguments == {
+        "baseline_path": baseline_path,
+        "analysis_root": analysis_root,
+        "runs_root": runs_root,
+        "quality_policy_path": quality_policy_path,
+        "schedule_path": schedule_path,
+    }
+    assert capsys.readouterr().out == '{"coverage_complete": false}\n'
+
+
 def test_render_review_workspace_command_routes_local_paths(
     monkeypatch,
     capsys,

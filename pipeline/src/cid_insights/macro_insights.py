@@ -29,7 +29,7 @@ MACRO_OUTPUT_FILENAMES = (
 )
 MACRO_JOB_FILENAME = "macro-insight-job.json"
 MACRO_REVIEW_FILENAME = "owner-review.json"
-MACRO_PROMPT_VERSION = "macro-insight-1.0"
+MACRO_PROMPT_VERSION = "macro-insight-1.1"
 MACRO_REPORT_SCHEMA_VERSION = "1.0"
 
 

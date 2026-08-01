@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0",
+  "project_id": "project-1271089a6d17222fba0f",
+  "snapshots": [
+    {
+      "snapshot_id": "source-upstream-record",
+      "source_url": "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L626",
+      "captured_at": "2026-08-01T08:10:30Z",
+      "content_path": "source-snapshots/source-upstream-record.md",
+      "content_format": "markdown",
+      "content_sha256": "e83f960458228521607df071ca39dee6fa7fb77d31b12f3828cf392bf50cbfe0",
+      "byte_count": 310,
+      "truncated": false
+    },
+    {
+      "snapshot_id": "source-official-homepage",
+      "source_url": "https://detector-de-ia.net/",
+      "captured_at": "2026-08-01T08:20:00Z",
+      "content_path": "source-snapshots/source-official-homepage.md",
+      "content_format": "markdown",
+      "content_sha256": "b6974b9c298eaa87f6a4521f6d852048dcd06858356e0019e7a45cff2dab5075",
+      "byte_count": 913,
+      "truncated": false
+    }
+  ]
+}

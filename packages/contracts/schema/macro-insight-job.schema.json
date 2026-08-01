@@ -96,8 +96,11 @@
       "title": "Topic"
     },
     "prompt_version": {
-      "const": "macro-insight-1.0",
-      "default": "macro-insight-1.0",
+      "default": "macro-insight-1.1",
+      "enum": [
+        "macro-insight-1.0",
+        "macro-insight-1.1"
+      ],
       "title": "Prompt Version",
       "type": "string"
     },

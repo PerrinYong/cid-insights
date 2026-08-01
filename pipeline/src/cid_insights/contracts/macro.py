@@ -44,7 +44,7 @@ class MacroInsightJob(ContractModel):
     period_start: date
     period_end: date
     topic: str | None = Field(default=None, min_length=1, max_length=160)
-    prompt_version: Literal["macro-insight-1.0"] = "macro-insight-1.0"
+    prompt_version: Literal["macro-insight-1.0", "macro-insight-1.1"] = "macro-insight-1.1"
     report_schema_version: Literal["1.0"] = "1.0"
     taxonomy_version: str = Field(min_length=1)
     quality_policy_version: str = Field(min_length=1)
@@ -228,7 +228,7 @@ class MacroAgentRun(ContractModel):
         "ultra",
     ]
     orchestration_prompt: str = Field(min_length=1)
-    prompt_version: Literal["macro-insight-1.0"] = "macro-insight-1.0"
+    prompt_version: Literal["macro-insight-1.0", "macro-insight-1.1"] = "macro-insight-1.1"
     report_schema_version: Literal["1.0"] = "1.0"
     started_at: AwareDatetime
     completed_at: AwareDatetime

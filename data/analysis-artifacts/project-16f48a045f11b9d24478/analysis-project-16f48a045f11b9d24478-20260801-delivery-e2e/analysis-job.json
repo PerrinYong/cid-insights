@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.2",
+  "job_id": "backfill-delivery-e2e-20260801-001-project-16f48a045f11b9d24478-historical_backfill",
+  "run_id": "backfill-delivery-e2e-20260801-001",
+  "project_id": "project-16f48a045f11b9d24478",
+  "source_fingerprint": "acc735a61ca150f4ea745de303b44d683f47ae4d2de13e5ff3344ca355a4f2c3",
+  "reason": "historical_backfill",
+  "source_record": {
+    "name": "有名",
+    "description": "用 AI 取好名字的网站，找到独特、易于品牌化的名称",
+    "developer": "garfi99",
+    "project_url": "https://nomai.data-ext.com/",
+    "github_url": null,
+    "source_board": "general",
+    "collected_on": "2026-04-12"
+  },
+  "research_targets": [
+    "upstream_record",
+    "project_homepage"
+  ],
+  "required_schema": "project-analysis-2.1",
+  "prompt_version": "project-research-2.4",
+  "evidence_snapshot_requirement": "required",
+  "taxonomy_version": "2026.1",
+  "output_directory": "data/runs/backfill-delivery-e2e-20260801-001/jobs/pending/backfill-delivery-e2e-20260801-001-project-16f48a045f11b9d24478-historical_backfill/output",
+  "trigger_mode": "incremental_queue",
+  "triggered_via": "owner_control",
+  "requested_at": "2026-08-01T08:08:36.702123Z"
+}

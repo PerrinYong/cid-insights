@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.1",
+  "job_id": "backfill-delivery-e2e-20260801-001-project-0a326f11af4648bb9309-historical_backfill",
+  "project_id": "project-0a326f11af4648bb9309",
+  "source_fingerprint": "29d47d468c984adc329b2bb73fc76a5d1ee6fd7491139197dc866e071d1719c2",
+  "agent": "codex",
+  "model": "gpt-5.6-sol",
+  "execution_surface": "codex_cli",
+  "orchestration_prompt": "prompts/project-insight-run.md",
+  "reasoning_effort": "medium",
+  "prompt_version": "project-research-2.4",
+  "analysis_schema_version": "2.1",
+  "taxonomy_version": "2026.1",
+  "started_at": "2026-08-01T08:09:27.862931Z",
+  "completed_at": "2026-08-01T08:23:00Z",
+  "status": "success",
+  "sources_visited": [
+    "https://github.com/1c7/chinese-independent-developer/blob/a1960bb68f3db20d8111bfee4ad7ac44d4434eef/README.md#L917",
+    "https://starveilai.com/"
+  ],
+  "validation_summary": {
+    "json_valid": true,
+    "required_fields_complete": true,
+    "unsupported_claims": 0
+  },
+  "usage": {
+    "token_measurement": "unavailable",
+    "cost_measurement": "unavailable",
+    "note": "宿主未提供逐项目 token 与费用遥测。"
+  }
+}

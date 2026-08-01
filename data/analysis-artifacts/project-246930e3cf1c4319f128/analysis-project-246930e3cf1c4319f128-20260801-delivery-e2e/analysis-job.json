@@ -1,0 +1,31 @@
+{
+  "schema_version": "1.2",
+  "job_id": "backfill-delivery-e2e-20260801-001-project-246930e3cf1c4319f128-historical_backfill",
+  "run_id": "backfill-delivery-e2e-20260801-001",
+  "project_id": "project-246930e3cf1c4319f128",
+  "source_fingerprint": "14a22e29e9fe2778335641c3e0bba540648c5fb8b58c6aafc65da1826299130f",
+  "reason": "historical_backfill",
+  "source_record": {
+    "name": "SnapImg",
+    "description": "图片压缩工具，支持 PNG、JPEG、WebP、AVIF 格式，70%+ 压缩率同时保持画质。支持批量压缩、前后效果滑动对比，图片全程纯内存处理，不保存到磁盘，支持 Docker 自部署。",
+    "developer": "Moresl",
+    "project_url": "https://github.com/Moresl/snapimg",
+    "github_url": "https://github.com/Moresl/snapimg",
+    "source_board": "general",
+    "collected_on": "2026-03-23"
+  },
+  "research_targets": [
+    "upstream_record",
+    "project_homepage",
+    "github_readme",
+    "repository_metadata"
+  ],
+  "required_schema": "project-analysis-2.1",
+  "prompt_version": "project-research-2.4",
+  "evidence_snapshot_requirement": "required",
+  "taxonomy_version": "2026.1",
+  "output_directory": "data/runs/backfill-delivery-e2e-20260801-001/jobs/pending/backfill-delivery-e2e-20260801-001-project-246930e3cf1c4319f128-historical_backfill/output",
+  "trigger_mode": "incremental_queue",
+  "triggered_via": "owner_control",
+  "requested_at": "2026-08-01T08:08:36.702123Z"
+}

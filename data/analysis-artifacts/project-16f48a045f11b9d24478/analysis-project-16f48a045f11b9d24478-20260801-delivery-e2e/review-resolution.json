@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0",
+  "job_id": "backfill-delivery-e2e-20260801-001-project-16f48a045f11b9d24478-historical_backfill",
+  "run_id": "backfill-delivery-e2e-20260801-001",
+  "project_id": "project-16f48a045f11b9d24478",
+  "resolution": "requeue_after_review",
+  "reviewer_note": "复核官方项目入口：完成公网安全检查与有界 HTTP GET，补充官网可见文本快照、Evidence、业务/商业/技术结论和未知边界；带 Job 的 validate-bundle 已通过。",
+  "initial_disposition": "review_required",
+  "initial_reasons": [
+    "Analysis confidence is below the review threshold.",
+    "Agent marked the analysis as requiring human review."
+  ],
+  "initial_bundle_sha256": "26e0395c6dda68a042e4a3ad683762188d9481ae0fd515951f3282020d4f22be",
+  "resolved_bundle_sha256": "d953983373e2e16a1104a2e74fbdc0f4d85da7f6fd0425f3ddb11cd86f167b52",
+  "content_changed": true,
+  "resolved_at": "2026-08-01T08:23:48.720126Z"
+}

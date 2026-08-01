@@ -1,34 +1,34 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-084e5f521de0c3be1a0b",
+  "data_version": "data-0af4d7ecf05bdd805fbc",
   "source_revision": "a1960bb68f3db20d8111bfee4ad7ac44d4434eef",
-  "data_generated_at": "2026-07-29T17:56:48.152974Z",
+  "data_generated_at": "2026-08-01T08:36:09.269129Z",
   "viewport": {
     "width": 1440,
     "height": 900,
     "device_scale_factor": 1
   },
   "preview_project": {
-    "project_id": "project-217d07dc689ed4d21b09",
-    "project_name": "表极客手表应用商店",
+    "project_id": "project-2a3b39ea2e3675510e8f",
+    "project_name": "Qwen Image Edit",
     "analysis_agent": "codex",
     "analysis_model": "gpt-5.6-sol"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 142373,
-      "sha256": "d0ae543c41d7cfc39d453ba910b19f418c029e881f5a17751f11422f46a7c747"
+      "byte_count": 142471,
+      "sha256": "0cdc935e5aa6e8f2718e9d86a821923a91c6ffee557ec5aeb086a304ca3eb333"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 157455,
-      "sha256": "51c7cdeb3c2b53a4853070fd8aa92e359e6f2dc6e4ff68d82469188328dde7ac"
+      "byte_count": 157591,
+      "sha256": "49e0993e4b0b6cfcddd4d8b331248143d78e0117b8556f53910719a6262c4f58"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 128945,
-      "sha256": "78154f883c97448056df18e3d97eb153ca4b3380c54c222c9a02ab2854616356"
+      "byte_count": 128239,
+      "sha256": "7d6e02f6ecc5c4381f2b9ad7fbf4bec78736af425b9c51a57e50f3c75f249391"
     }
   ]
 }
