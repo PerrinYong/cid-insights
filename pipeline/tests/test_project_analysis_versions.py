@@ -10,15 +10,27 @@ from pydantic import ValidationError
 ANALYSIS_FIXTURE = Path("tests/fixtures/analysis-bundle/project-analysis.json")
 
 
+def _legacy_analysis_payload() -> dict:
+    payload = json.loads(ANALYSIS_FIXTURE.read_text(encoding="utf-8"))
+    payload["schema_version"] = "2.0"
+    for field_name in (
+        "business_perspective",
+        "commercial_model",
+        "technical_implementation",
+    ):
+        payload["business_and_technology"].pop(field_name, None)
+    return payload
+
+
 def test_project_analysis_20_remains_readable() -> None:
-    analysis = ProjectAnalysis.model_validate_json(ANALYSIS_FIXTURE.read_text(encoding="utf-8"))
+    analysis = ProjectAnalysis.model_validate(_legacy_analysis_payload())
 
     assert analysis.schema_version == "2.0"
     assert analysis.business_and_technology.business_perspective is None
 
 
 def test_project_analysis_21_requires_all_three_perspectives() -> None:
-    payload = json.loads(ANALYSIS_FIXTURE.read_text(encoding="utf-8"))
+    payload = _legacy_analysis_payload()
     payload["schema_version"] = "2.1"
 
     with pytest.raises(ValidationError, match="business, commercial"):

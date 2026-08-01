@@ -5,7 +5,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from cid_insights.analysis_provenance import analysis_run_meets_provenance_policy
+from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
 from cid_insights.contracts.analysis import AnalysisBundle, AnalysisJob
 from cid_insights.contracts.files import (
     analysis_bundle_sha256,
@@ -275,7 +275,11 @@ def review_analysis_bundle(
     checks.append(
         _check(
             "analysis_model_meets_publication_policy",
-            analysis_run_meets_provenance_policy(bundle.run, policy.analysis_provenance),
+            analysis_bundle_meets_publication_policy(
+                bundle.run,
+                bundle.analysis.schema_version,
+                policy.analysis_provenance,
+            ),
             (
                 f"Agent and model meet the publication policy "
                 f"({bundle.run.agent} / {bundle.run.model})."

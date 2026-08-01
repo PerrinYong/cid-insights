@@ -18,10 +18,15 @@ from typing import Any
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPOSITORY_ROOT / "pipeline/src"))
 
+from cid_insights.analysis_provenance import (  # noqa: E402
+    analysis_bundle_meets_publication_policy,
+)
+from cid_insights.contracts.files import load_analysis_bundle  # noqa: E402
 from cid_insights.model_policy import (  # noqa: E402
     MACRO_INSIGHT_MODEL_POLICY,
     PROJECT_INSIGHT_MODEL_POLICY,
 )
+from cid_insights.quality import load_quality_policy  # noqa: E402
 
 SCHEDULE_PATH = REPOSITORY_ROOT / "config/schedules/daily.json"
 CONTROL_STEPS_PATH = REPOSITORY_ROOT / "scripts/control-steps.json"
@@ -34,10 +39,27 @@ DESKTOP_PROJECT_REQUEST_PATH = REPOSITORY_ROOT / "data/owner/project-insight-des
 AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
 MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-message.md"
 PROGRESS_UPDATE_PROMPT_PATH = REPOSITORY_ROOT / "prompts/progress-update.md"
+DEPLOYMENT_CONTROL_PATH = REPOSITORY_ROOT / "scripts/deployment.py"
+LOCAL_PRODUCTION_ENV_PATH = REPOSITORY_ROOT / ".local/production.env"
+QUALITY_POLICY_PATH = REPOSITORY_ROOT / "config/quality/defaults.json"
 
 
 class ControlPlaneError(RuntimeError):
     """An actionable error at the human-operated control boundary."""
+
+
+def load_local_production_environment(path: Path = LOCAL_PRODUCTION_ENV_PATH) -> None:
+    """Load local-only production defaults without overriding explicit process values."""
+    if not path.is_file():
+        return
+    for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            raise ControlPlaneError(f"Invalid environment entry at {path}:{line_number}")
+        name, value = line.split("=", 1)
+        os.environ.setdefault(name.strip(), value.strip())
 
 
 def research_handoff_path(run_id: str) -> Path:
@@ -170,6 +192,10 @@ def run_command(command: str, *arguments: str) -> None:
     if executable is None:
         raise ControlPlaneError(f"Required command is unavailable: {command}")
     subprocess.run([executable, *arguments], cwd=REPOSITORY_ROOT, check=True)
+
+
+def run_deployment(action: str) -> None:
+    run_command("uv", "run", "python", str(DEPLOYMENT_CONTROL_PATH), action)
 
 
 def read_command_json(command: str, *arguments: str) -> dict[str, Any]:
@@ -1294,10 +1320,26 @@ def phase_compile() -> None:
 
 
 def require_online_submission_environment() -> None:
+    load_local_production_environment()
     if not os.environ.get("CID_API_BASE_URL", "").strip():
         raise ControlPlaneError("CID_API_BASE_URL is required for online submission.")
     if not os.environ.get("CID_API_WRITE_TOKEN", "").strip():
         raise ControlPlaneError("CID_API_WRITE_TOKEN is required for online submission.")
+
+
+def phase_ecs_smoke() -> None:
+    """Exercise the deployed read product and unauthenticated write boundary."""
+    load_local_production_environment()
+    base_url = (
+        os.environ.get("VITE_CID_API_BASE_URL", "").strip()
+        or os.environ.get("CID_API_BASE_URL", "").strip()
+    )
+    if not base_url:
+        raise ControlPlaneError(
+            "VITE_CID_API_BASE_URL or CID_API_BASE_URL is required for deployed smoke tests."
+        )
+    os.environ["CID_WEB_BASE_URL"] = base_url.rstrip("/")
+    run_command("npm", "--prefix", "apps/web", "run", "test:e2e:deployed")
 
 
 def current_raw_snapshot_manifest() -> Path:
@@ -1352,18 +1394,28 @@ def phase_submit_current() -> None:
         f"{snapshot_id}-normalized",
     )
     current_project_ids = {record["project_id"] for record in normalized["records"]}
-    analyses: list[tuple[dict[str, Any], Path]] = []
+    quality_policy = load_quality_policy(QUALITY_POLICY_PATH)
+    analyses: list[tuple[Any, Path]] = []
+    skipped_analysis_count = 0
     for analysis_path in (REPOSITORY_ROOT / "data/analysis-artifacts").glob(
         "*/*/project-analysis.json"
     ):
-        analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
-        if analysis["project_id"] in current_project_ids:
-            analyses.append((analysis, analysis_path))
+        bundle = load_analysis_bundle(analysis_path.parent)
+        if bundle.analysis.project_id not in current_project_ids:
+            continue
+        if not analysis_bundle_meets_publication_policy(
+            bundle.run,
+            bundle.analysis.schema_version,
+            quality_policy.analysis_provenance,
+        ):
+            skipped_analysis_count += 1
+            continue
+        analyses.append((bundle.analysis, analysis_path))
     analyses.sort(
         key=lambda item: (
-            item[0]["project_id"],
-            item[0]["analyzed_at"],
-            item[0]["analysis_id"],
+            item[0].project_id,
+            item[0].analyzed_at,
+            item[0].analysis_id,
         )
     )
     for analysis, analysis_path in analyses:
@@ -1374,10 +1426,13 @@ def phase_submit_current() -> None:
             "project-insight",
             str(analysis_path.parent),
             "--idempotency-key",
-            analysis["analysis_id"],
+            analysis.analysis_id,
         )
     phase_publish_online()
-    print(f"Submitted current source layers and {len(analyses)} project insight versions.")
+    print(
+        f"Submitted current source layers and {len(analyses)} eligible project insight versions; "
+        f"skipped {skipped_analysis_count} below the publication policy."
+    )
 
 
 def phase_publish_online() -> None:
@@ -1502,6 +1557,7 @@ def phase_verify() -> None:
         "apps/api/src",
         "apps/api/tests",
         "scripts/cid_insights.py",
+        "scripts/deployment.py",
     )
     run_command(
         "uv",
@@ -1514,6 +1570,7 @@ def phase_verify() -> None:
         "apps/api/src",
         "apps/api/tests",
         "scripts/cid_insights.py",
+        "scripts/deployment.py",
     )
     run_command("uv", "run", "python", "-m", "pytest", "-q")
     run_command("npm", "--prefix", "apps/web", "test")
@@ -1669,10 +1726,17 @@ def main() -> int:
             arguments.reviewer,
             arguments.review_note,
         ),
-        "databasemigrate": lambda: run_pipeline("mysql-migrate"),
-        "databasestatus": lambda: run_pipeline("mysql-status"),
+        "databasemigrate": lambda: run_deployment("migrate"),
+        "databasestatus": lambda: run_deployment("database-status"),
         "submitcurrent": phase_submit_current,
         "publishonline": phase_publish_online,
+        "ecspreflight": lambda: run_deployment("preflight"),
+        "ecsbootstrap": lambda: run_deployment("bootstrap"),
+        "ecsstage": lambda: run_deployment("stage"),
+        "ecsdeploy": lambda: run_deployment("deploy"),
+        "ecsdatabasemigrate": lambda: run_deployment("migrate"),
+        "ecsstatus": lambda: run_deployment("status"),
+        "ecssmoke": phase_ecs_smoke,
         "verify": phase_verify,
         "preview": lambda: run_command(
             "npm",

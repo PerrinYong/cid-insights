@@ -20,11 +20,13 @@ CID Insights 是私有生产仓库。数据链路为：
 - `data/`：原始、运行、正式 Insight、分析快照与 Serving 资产；不要手工伪造状态。
 - `packages/contracts/schema/`：跨程序数据契约。
 - `config/`：质量、分类、来源和调度策略。
+- `.local/`：仅存在于 Owner 工作站的私密部署清单、访问凭据和环境变量；整个目录禁止提交。
 - `docs/`：面向人类和 Agent 的定位、架构、开发与运维说明，不作为运行时输入。
 - `public/chinese-independent-developer-insights/`：公开成果子模块，不得包含私有实现或完整数据。
 
-部署边界：Linux 服务器运行 MySQL、FastAPI 和 Vue Web；Windows 本机执行项目级、宏观
-LLM Insight 及本地数据编译。Agent 不直连数据库，线上数据只通过认证 API 提交。
+部署边界：Linux ECS 以 systemd + Nginx 运行 FastAPI 和 Vue Web，MySQL 位于阿里云 RDS；
+Windows 本机执行项目级、宏观 LLM Insight 及数据编译。Agent 不直连数据库，线上数据只通过
+认证 API 提交。
 
 ## 2. 操作入口
 
@@ -62,6 +64,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 | 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze` |
 | 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove` |
 | 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
+| ECS 部署 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；检查用 `EcsStatus`、`EcsSmoke` |
 | 工程交付 | `Verify`、`Preview` |
 
 `Research`、`Analyze` 和 `MacroResearch` 带 `-ExecuteAgent` 时由脚本调用 Codex CLI；省略时
@@ -84,6 +87,10 @@ Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固�
 中的数字是权威事实，Agent 只补充阶段判断和下一步。`Progress` 不自动执行后续步骤。
 
 自动日常循环当前暂停。除非 Owner 明确恢复，不创建或启用定时任务。
+
+ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和环境变量；部署包不得包含
+`.local/`、`data/`、构建产物或公开子模块。RDS 连接信息不完整时，`EcsDeploy` 必须失败，
+不得以空 DSN 启动服务。
 
 ## 3. LLM Insight 的硬约束
 

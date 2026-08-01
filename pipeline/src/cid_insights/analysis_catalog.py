@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from cid_insights.analysis_provenance import analysis_run_meets_provenance_policy
+from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
 from cid_insights.contracts.analysis import AnalysisBundle, AnalysisJob
 from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.review import QualityPolicy
@@ -19,8 +19,9 @@ def load_latest_eligible_analysis_bundles(
 
     for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
         bundle = load_analysis_bundle(analysis_path.parent)
-        if not analysis_run_meets_provenance_policy(
+        if not analysis_bundle_meets_publication_policy(
             bundle.run,
+            bundle.analysis.schema_version,
             quality_policy.analysis_provenance,
         ):
             continue
@@ -53,8 +54,9 @@ def completed_analysis_directory_for_job(
         bundle = load_analysis_bundle(analysis_path.parent)
         if (
             bundle.run.source_fingerprint == job.source_fingerprint
-            and analysis_run_meets_provenance_policy(
+            and analysis_bundle_meets_publication_policy(
                 bundle.run,
+                bundle.analysis.schema_version,
                 quality_policy.analysis_provenance,
             )
         ):

@@ -23,6 +23,7 @@ __pycache__/
 
 # Environments
 .env
+.local/
 .venv
 env/
 venv/

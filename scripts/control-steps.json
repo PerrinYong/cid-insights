@@ -181,6 +181,62 @@
       "arguments": ""
     },
     {
+      "id": "ecspreflight",
+      "category": "deployment",
+      "execution": "remote_inspection",
+      "purpose": "验证本机私密配置、SSH、ECS 磁盘和 HTTP 端口部署前提。",
+      "phase": "EcsPreflight",
+      "arguments": ""
+    },
+    {
+      "id": "ecsbootstrap",
+      "category": "deployment",
+      "execution": "remote_mutation",
+      "purpose": "幂等建立 ECS 服务账号、目录、Swap、Python 3.12 和 Nginx 运行基础。",
+      "phase": "EcsBootstrap",
+      "arguments": ""
+    },
+    {
+      "id": "ecsstage",
+      "category": "deployment",
+      "execution": "remote_mutation",
+      "purpose": "本地构建 API Wheel 与 Web 静态资产，上传并安装不可变 Release，不写数据库、不启动服务。",
+      "phase": "EcsStage",
+      "arguments": ""
+    },
+    {
+      "id": "ecsdeploy",
+      "category": "deployment",
+      "execution": "remote_mutation",
+      "purpose": "构建并上传不可变 Release，执行 RDS Migration 并启动 API 与 Web。",
+      "phase": "EcsDeploy",
+      "arguments": ""
+    },
+    {
+      "id": "ecsdatabasemigrate",
+      "category": "deployment",
+      "execution": "remote_mutation",
+      "purpose": "使用 ECS 当前 Release 的隔离 Python 环境对 RDS MySQL 幂等执行 Schema Migration。",
+      "phase": "EcsDatabaseMigrate",
+      "arguments": ""
+    },
+    {
+      "id": "ecsstatus",
+      "category": "deployment",
+      "execution": "remote_inspection",
+      "purpose": "检查 ECS 资源、当前 Release、systemd API 和 Nginx Web 健康状态。",
+      "phase": "EcsStatus",
+      "arguments": ""
+    },
+    {
+      "id": "ecssmoke",
+      "category": "deployment",
+      "execution": "remote_inspection",
+      "purpose": "使用真实浏览器只读验证线上 API 数据一致性、主要页面、移动端布局和写入认证门禁。",
+      "phase": "EcsSmoke",
+      "arguments": ""
+    },
+    {
       "id": "verify",
       "category": "development",
       "execution": "deterministic_program",

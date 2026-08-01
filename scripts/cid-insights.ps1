@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$Step,

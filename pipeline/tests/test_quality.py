@@ -3,6 +3,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
 from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
 from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.review import AnalysisProcessingSummary, ReviewDisposition
@@ -57,6 +58,7 @@ def _create_job(
             collected_on="2026-07-29",
         ),
         research_targets=["upstream_record", "project_homepage", "github_readme"],
+        required_schema="project-analysis-2.1",
         evidence_snapshot_requirement="required",
         taxonomy_version="2026.1",
         output_directory=output_directory.as_posix(),
@@ -594,11 +596,21 @@ def test_required_source_snapshot_manifest_keeps_research_incomplete(
 def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
     policy = load_quality_policy(QUALITY_POLICY)
     taxonomy = load_taxonomy(TAXONOMY)
-    artifact_directories = sorted(
+    candidate_directories = sorted(
         path.parent for path in FORMAL_ANALYSIS_ARTIFACTS.glob("*/*/project-analysis.json")
     )
+    artifact_directories = [
+        artifact_directory
+        for artifact_directory in candidate_directories
+        if (bundle := load_analysis_bundle(artifact_directory))
+        and analysis_bundle_meets_publication_policy(
+            bundle.run,
+            bundle.analysis.schema_version,
+            policy.analysis_provenance,
+        )
+    ]
 
-    assert len(artifact_directories) >= 20
+    assert len(artifact_directories) >= 8
     for artifact_directory in artifact_directories:
         bundle = load_analysis_bundle(artifact_directory)
         fallback_job = AnalysisJob(

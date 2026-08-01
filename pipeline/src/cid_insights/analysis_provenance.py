@@ -29,6 +29,19 @@ def model_meets_minimum_family(model: str, minimum_model_family: str) -> bool:
     )
 
 
+def analysis_schema_meets_minimum(
+    analysis_schema_version: str,
+    minimum_analysis_schema_version: str,
+) -> bool:
+    """Return whether a Project Analysis schema meets the publication floor."""
+    try:
+        actual = tuple(int(part) for part in analysis_schema_version.split("."))
+        minimum = tuple(int(part) for part in minimum_analysis_schema_version.split("."))
+    except ValueError:
+        return False
+    return actual >= minimum
+
+
 def analysis_run_meets_provenance_policy(
     run: AgentRun,
     policy: AnalysisProvenancePolicy,
@@ -36,4 +49,16 @@ def analysis_run_meets_provenance_policy(
     """Return whether an Agent run is eligible to publish as current insight."""
     return run.agent in policy.eligible_agents and model_meets_minimum_family(
         run.model, policy.minimum_model_family
+    )
+
+
+def analysis_bundle_meets_publication_policy(
+    run: AgentRun,
+    analysis_schema_version: str,
+    policy: AnalysisProvenancePolicy,
+) -> bool:
+    """Apply the Agent/model and Project Analysis schema publication floors."""
+    return analysis_run_meets_provenance_policy(run, policy) and analysis_schema_meets_minimum(
+        analysis_schema_version,
+        policy.minimum_analysis_schema_version,
     )

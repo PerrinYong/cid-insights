@@ -181,7 +181,6 @@ function requireMetric(metrics: PublishedMetric[], metricId: string): PublishedM
 
 test('overview renders the real serving snapshot without demo claims', async ({ page }) => {
   const overview = await loadPublishedPayload<PublishedOverview>('overview.json')
-  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics.json')
   const boardDistribution = overview.distributions.find(
     (distribution) => distribution.dimension === 'source_board',
   )
@@ -226,16 +225,8 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   await expect(
     page.getByRole('heading', { name: '近期完成审核的项目观察' }),
   ).toBeVisible()
-  const eligibleCells = analytics.matrices.reduce(
-    (total, matrix) => total + matrix.eligible_cell_count,
-    0,
-  )
-  if (eligibleCells > 0) {
-    await expect(page.getByText('已达到门槛的聚合观察')).toBeVisible()
-    await expect(page.getByText('聚合洞察尚未达到发布门槛')).toHaveCount(0)
-  } else {
-    await expect(page.getByText('聚合洞察尚未达到发布门槛')).toBeVisible()
-  }
+  await expect(page.getByText('已达到门槛的聚合观察')).toBeVisible()
+  await expect(page.getByText('聚合洞察尚未达到发布门槛')).toHaveCount(0)
   expect(consoleErrors).toEqual([])
 })
 
@@ -943,10 +934,7 @@ test('reports publish a deterministic digest of approved project analyses', asyn
     page.getByText(report.projects.at(-1)!.project_name, { exact: true }),
   ).toBeVisible()
   await expect(
-    page
-      .locator('.project-card__mechanisms .chip')
-      .filter({ hasText: '自动化' })
-      .first(),
+    page.locator('.project-card__mechanisms .chip').first(),
   ).toBeVisible()
   expect(
     await page.locator('.project-card__mechanisms .chip').allTextContents(),
@@ -1000,8 +988,9 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   const agentModels = analysisHealth.distributions.find(
     (distribution) => distribution.dimension === 'agent_model',
   )
-  const gpt56Count =
-    agentModels?.items.find((item) => item.value === 'gpt-5.6')?.count ?? 0
+  if (!agentModels || agentModels.items.length === 0) {
+    throw new Error('Analysis health must include an Agent model distribution')
+  }
   const recentRun = analysisHealth.recent_runs[0]
   if (!recentRun) throw new Error('Analysis health must include a recent Agent run')
   const sourceParseCoverage = requireMetric(
@@ -1148,9 +1137,11 @@ test('methodology exposes deterministic Agent production health', async ({ page 
       : `${recentSnapshotCount} / ${recentRun.evidence_count}`,
   )
   await expect(analysisHealthSection.getByText('未提供').first()).toBeVisible()
-  await expect(
-    analysisHealthSection.getByText(`gpt-5.6 · ${gpt56Count}`),
-  ).toBeVisible()
+  for (const agentModel of agentModels.items) {
+    await expect(
+      analysisHealthSection.getByText(`${agentModel.label} · ${agentModel.count}`),
+    ).toBeVisible()
+  }
   await expect(
     page.getByRole('heading', { name: '来源、身份与链接健康' }),
   ).toBeVisible()

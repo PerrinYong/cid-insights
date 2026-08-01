@@ -4,6 +4,8 @@ import importlib.util
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 
 def _load_owner_control() -> ModuleType:
     module_path = Path(__file__).parents[2] / "scripts" / "cid_insights.py"
@@ -117,3 +119,37 @@ def test_control_step_catalog_supports_machine_readable_discovery(capsys) -> Non
     assert payload["execution"] == "deterministic_program"
     assert payload["commands"]["powershell"].endswith("-Phase Compile")
     assert payload["commands"]["posix"].endswith("cid-insights.sh compile")
+
+
+def test_local_production_environment_supplies_defaults_without_overriding_process_values(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    control = _load_owner_control()
+    environment_path = tmp_path / "production.env"
+    environment_path.write_text(
+        "CID_API_BASE_URL=https://configured.example\nCID_API_WRITE_TOKEN=file-token\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("CID_API_BASE_URL", raising=False)
+    monkeypatch.setenv("CID_API_WRITE_TOKEN", "explicit-token")
+
+    control.load_local_production_environment(environment_path)
+
+    assert control.os.environ["CID_API_BASE_URL"] == "https://configured.example"
+    assert control.os.environ["CID_API_WRITE_TOKEN"] == "explicit-token"
+
+
+def test_ecs_smoke_uses_configured_public_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    control = _load_owner_control()
+    commands: list[tuple[str, ...]] = []
+
+    def load_environment() -> None:
+        monkeypatch.setenv("VITE_CID_API_BASE_URL", "https://cidi.example/")
+
+    monkeypatch.setattr(control, "load_local_production_environment", load_environment)
+    monkeypatch.setattr(control, "run_command", lambda *command: commands.append(command))
+
+    control.phase_ecs_smoke()
+
+    assert control.os.environ["CID_WEB_BASE_URL"] == "https://cidi.example"
+    assert commands == [("npm", "--prefix", "apps/web", "run", "test:e2e:deployed")]

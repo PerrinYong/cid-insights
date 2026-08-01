@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.0",
+  "schema_version": "2.1",
   "analysis_id": "analysis-project-demo-20260729",
   "project_id": "project-demo",
   "analyzed_at": "2026-07-29T00:30:00Z",
@@ -50,7 +50,30 @@
         "evidence_ids": ["ev-002"]
       }
     ],
-    "technology_inferences": []
+    "technology_inferences": [],
+    "business_perspective": {
+      "value_proposition": "以证据约束的结构化分析降低独立项目研究成本。",
+      "adoption_drivers": ["可追溯研究结果"],
+      "retention_mechanisms": ["持续更新的项目档案"],
+      "distribution_channels": ["Web 产品"],
+      "business_risks": ["研究生产成本较高"]
+    },
+    "commercial_model": {
+      "monetization_status": "non_commercial",
+      "revenue_logic": [],
+      "pricing_strategy": ["免费"],
+      "cost_drivers": ["Agent 研究"],
+      "scalability_constraints": ["人工复核吞吐"]
+    },
+    "technical_implementation": {
+      "architecture_summary": "使用版本化数据契约连接 Agent 研究、确定性统计与 Web 呈现。",
+      "system_components": ["Agent 分析", "统计流水线", "Vue Web"],
+      "data_and_storage": ["JSON 分析资产"],
+      "ai_implementation": ["证据约束的项目研究"],
+      "deployment_and_infrastructure": ["静态 Web"],
+      "integrations": [],
+      "implementation_constraints": ["合成测试资产"]
+    }
   },
   "taxonomy": {
     "primary_domain": "developer_tools",
