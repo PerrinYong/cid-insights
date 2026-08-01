@@ -77,8 +77,11 @@ API 本地开发需要额外配置 `CID_API_WRITE_TOKEN` 和 `CID_API_CORS_ORIGI
 LLM 只在 Windows 工作站执行。Codex CLI 使用 `Analyze` / `AnalyzeLoop -ExecuteAgent`；
 ChatGPT Desktop 使用 `DesktopAnalyze` 生成的
 `data/owner/project-insight-desktop-request.md`。宏观分析的 `MacroResearch` 带
-`-ExecuteAgent` 时走 CLI，省略时生成 `data/owner/macro-insight-request.md`。两种界面共享
-同一 Prompt、Job、Schema、去重和校验逻辑；Linux API / Web 服务不安装 LLM 运行时。
+`-ExecuteAgent` 时走 CLI，省略时生成
+`data/macro-runs/<macro-job-id>/agent-request.md`。项目研究同样使用
+`data/runs/<run-id>/agent-request.md`；`data/owner/` 下的同名请求只是最近一次便捷别名。
+两种界面共享同一 Prompt、Job、Schema、去重和校验逻辑；Linux API / Web 服务不安装
+LLM 运行时。
 
 ## 3. API 模块变更
 

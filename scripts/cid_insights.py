@@ -31,6 +31,23 @@ class ControlPlaneError(RuntimeError):
     """An actionable error at the human-operated control boundary."""
 
 
+def research_handoff_path(run_id: str) -> Path:
+    """Return the immutable run-scoped Agent entry path used for parallel-safe execution."""
+    return REPOSITORY_ROOT / "data/runs" / run_id / "agent-request.md"
+
+
+def research_summary_path(run_id: str) -> Path:
+    return REPOSITORY_ROOT / "data/runs" / run_id / "agent-last-message.md"
+
+
+def macro_handoff_path(macro_job_id: str) -> Path:
+    return REPOSITORY_ROOT / "data/macro-runs" / macro_job_id / "agent-request.md"
+
+
+def macro_summary_path(macro_job_id: str) -> Path:
+    return REPOSITORY_ROOT / "data/macro-runs" / macro_job_id / "agent-last-message.md"
+
+
 def load_control_steps() -> dict[str, Any]:
     catalog = json.loads(CONTROL_STEPS_PATH.read_text(encoding="utf-8"))
     steps = catalog.get("steps")
@@ -318,6 +335,7 @@ def research_launch_environment(
     research_limit: int,
     execution_surface: str,
     handoff_path: Path,
+    agent_summary_path: Path | None = None,
 ) -> dict[str, str]:
     run_directory = REPOSITORY_ROOT / "data/runs" / run_id
     environment = os.environ.copy()
@@ -340,7 +358,7 @@ def research_launch_environment(
             "CID_INSIGHTS_RESEARCH_PROMPT": str(REPOSITORY_ROOT / "prompts/project-insight.md"),
             "CID_INSIGHTS_ORCHESTRATION_PROMPT": str(RESEARCH_RUN_PROMPT_PATH),
             "CID_INSIGHTS_HANDOFF_PATH": str(handoff_path),
-            "CID_INSIGHTS_AGENT_SUMMARY_PATH": str(AGENT_SUMMARY_PATH),
+            "CID_INSIGHTS_AGENT_SUMMARY_PATH": str(agent_summary_path or AGENT_SUMMARY_PATH),
             "CID_INSIGHTS_RESEARCH_LIMIT": str(research_limit),
             "CID_INSIGHTS_EXECUTION_SURFACE": execution_surface,
             "CID_INSIGHTS_AGENT_MODEL": "gpt-5.6-sol",
@@ -394,6 +412,7 @@ def run_codex_research(
     handoff_path: Path,
     *,
     environment: dict[str, str],
+    agent_summary_path: Path,
 ) -> None:
     executable = shutil.which("codex")
     if executable is None:
@@ -417,7 +436,7 @@ def run_codex_research(
         "--sandbox",
         "workspace-write",
         "--output-last-message",
-        str(AGENT_SUMMARY_PATH),
+        str(agent_summary_path),
         "-",
     ]
     subprocess.run(
@@ -429,7 +448,13 @@ def run_codex_research(
         env=environment,
         check=True,
     )
-    print(f"Codex research finished. Agent summary: {AGENT_SUMMARY_PATH}")
+    AGENT_SUMMARY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    AGENT_SUMMARY_PATH.write_text(
+        agent_summary_path.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    print(f"Codex research finished. Agent summary: {agent_summary_path}")
+    print(f"Latest Agent summary alias: {AGENT_SUMMARY_PATH}")
     print(
         "Run Finalize separately so deterministic validation and publication "
         "remain an explicit owner action."
@@ -487,6 +512,8 @@ def macro_launch_environment(
     *,
     macro_job_id: str,
     execution_surface: str,
+    handoff_path: Path | None = None,
+    agent_summary_path: Path | None = None,
 ) -> dict[str, str]:
     job_path = REPOSITORY_ROOT / "data/macro-runs" / macro_job_id / "macro-insight-job.json"
     job = json.loads(job_path.read_text(encoding="utf-8"))
@@ -507,8 +534,8 @@ def macro_launch_environment(
             "CID_INSIGHTS_MACRO_OUTPUT_DIRECTORY": str(REPOSITORY_ROOT / job["output_directory"]),
             "CID_INSIGHTS_MACRO_PROMPT": str(REPOSITORY_ROOT / "prompts/macro-insight.md"),
             "CID_INSIGHTS_ORCHESTRATION_PROMPT": str(MACRO_RUN_PROMPT_PATH),
-            "CID_INSIGHTS_HANDOFF_PATH": str(MACRO_HANDOFF_PATH),
-            "CID_INSIGHTS_AGENT_SUMMARY_PATH": str(MACRO_AGENT_SUMMARY_PATH),
+            "CID_INSIGHTS_HANDOFF_PATH": str(handoff_path or MACRO_HANDOFF_PATH),
+            "CID_INSIGHTS_AGENT_SUMMARY_PATH": str(agent_summary_path or MACRO_AGENT_SUMMARY_PATH),
             "CID_INSIGHTS_EXECUTION_SURFACE": execution_surface,
             "CID_INSIGHTS_AGENT_MODEL": "gpt-5.6-sol",
             "CID_INSIGHTS_REASONING_EFFORT": "medium",
@@ -531,11 +558,16 @@ def render_macro_handoff(*, macro_job_id: str, execution_surface: str) -> str:
     return handoff
 
 
-def run_codex_macro_insight(*, environment: dict[str, str]) -> None:
+def run_codex_macro_insight(
+    *,
+    environment: dict[str, str],
+    handoff_path: Path,
+    agent_summary_path: Path,
+) -> None:
     executable = shutil.which("codex")
     if executable is None:
         raise ControlPlaneError(
-            f"Codex CLI is unavailable. The shared macro Prompt remains at {MACRO_HANDOFF_PATH}."
+            f"Codex CLI is unavailable. The macro Prompt remains at {handoff_path}."
         )
     subprocess.run(
         [
@@ -552,17 +584,23 @@ def run_codex_macro_insight(*, environment: dict[str, str]) -> None:
             "--sandbox",
             "workspace-write",
             "--output-last-message",
-            str(MACRO_AGENT_SUMMARY_PATH),
+            str(agent_summary_path),
             "-",
         ],
         cwd=REPOSITORY_ROOT,
-        input=MACRO_HANDOFF_PATH.read_text(encoding="utf-8"),
+        input=handoff_path.read_text(encoding="utf-8"),
         text=True,
         encoding="utf-8",
         env=environment,
         check=True,
     )
-    print(f"Macro Agent finished. Summary: {MACRO_AGENT_SUMMARY_PATH}")
+    MACRO_AGENT_SUMMARY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    MACRO_AGENT_SUMMARY_PATH.write_text(
+        agent_summary_path.read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    print(f"Macro Agent finished. Summary: {agent_summary_path}")
+    print(f"Latest macro Agent summary alias: {MACRO_AGENT_SUMMARY_PATH}")
     print("Run MacroFinalize separately to validate and persist the local report artifact.")
 
 
@@ -571,26 +609,35 @@ def phase_macro_research(macro_job_id: str, execute_agent: bool) -> None:
     if not job_path.is_file():
         raise ControlPlaneError(f"Macro Insight Job does not exist: {job_path}")
     execution_surface = "codex_cli" if execute_agent else "chatgpt_desktop_session"
-    MACRO_HANDOFF_PATH.parent.mkdir(parents=True, exist_ok=True)
-    MACRO_HANDOFF_PATH.write_text(
-        render_macro_handoff(
-            macro_job_id=macro_job_id,
-            execution_surface=execution_surface,
-        ),
-        encoding="utf-8",
-    )
-    environment = macro_launch_environment(
+    scoped_handoff_path = macro_handoff_path(macro_job_id)
+    scoped_summary_path = macro_summary_path(macro_job_id)
+    scoped_handoff_path.parent.mkdir(parents=True, exist_ok=True)
+    rendered_handoff = render_macro_handoff(
         macro_job_id=macro_job_id,
         execution_surface=execution_surface,
     )
-    print(f"Shared macro Insight Prompt: {MACRO_HANDOFF_PATH.resolve()}")
+    scoped_handoff_path.write_text(rendered_handoff, encoding="utf-8")
+    MACRO_HANDOFF_PATH.parent.mkdir(parents=True, exist_ok=True)
+    MACRO_HANDOFF_PATH.write_text(rendered_handoff, encoding="utf-8")
+    environment = macro_launch_environment(
+        macro_job_id=macro_job_id,
+        execution_surface=execution_surface,
+        handoff_path=scoped_handoff_path,
+        agent_summary_path=scoped_summary_path,
+    )
+    print(f"Macro Insight Prompt: {scoped_handoff_path.resolve()}")
+    print(f"Latest macro Prompt alias: {MACRO_HANDOFF_PATH.resolve()}")
     print("Configured Agent: gpt-5.6-sol / medium")
     if execute_agent:
-        run_codex_macro_insight(environment=environment)
+        run_codex_macro_insight(
+            environment=environment,
+            handoff_path=scoped_handoff_path,
+            agent_summary_path=scoped_summary_path,
+        )
     else:
         print(
             "Run again with --execute-agent, or ask ChatGPT Desktop to execute "
-            f"{MACRO_HANDOFF_PATH.resolve()}."
+            f"{scoped_handoff_path.resolve()}."
         )
 
 
@@ -647,25 +694,34 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
         research_limit=research_limit,
         execution_surface=execution_surface,
     )
+    scoped_handoff_path = research_handoff_path(run_id)
+    scoped_summary_path = research_summary_path(run_id)
+    scoped_handoff_path.write_text(handoff, encoding="utf-8")
     RESEARCH_HANDOFF_PATH.write_text(handoff, encoding="utf-8")
     environment = research_launch_environment(
         run_id=run_id,
         research_limit=research_limit,
         execution_surface=execution_surface,
-        handoff_path=RESEARCH_HANDOFF_PATH,
+        handoff_path=scoped_handoff_path,
+        agent_summary_path=scoped_summary_path,
     )
 
-    print(f"Shared research Prompt: {RESEARCH_HANDOFF_PATH.resolve()}")
+    print(f"Research Prompt: {scoped_handoff_path.resolve()}")
+    print(f"Latest research Prompt alias: {RESEARCH_HANDOFF_PATH.resolve()}")
     print(f"Workspace root: {REPOSITORY_ROOT.resolve()}")
     print(f"Execution surface: {execution_surface}")
     print("Configured Agent: gpt-5.6-sol / medium")
     print("The Agent will only research pending jobs; run Finalize separately afterward.")
     if execute_agent:
-        run_codex_research(RESEARCH_HANDOFF_PATH, environment=environment)
+        run_codex_research(
+            scoped_handoff_path,
+            environment=environment,
+            agent_summary_path=scoped_summary_path,
+        )
     else:
         print(
             "Run this phase again with --execute-agent to invoke 'codex exec', "
-            f"or ask ChatGPT Desktop to execute {RESEARCH_HANDOFF_PATH.resolve()}."
+            f"or ask ChatGPT Desktop to execute {scoped_handoff_path.resolve()}."
         )
 
 

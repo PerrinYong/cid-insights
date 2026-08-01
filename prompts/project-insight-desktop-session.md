@@ -19,7 +19,8 @@
      -RunId {{RUN_ID_PREFIX}}-<三位序号> -Limit {{RESEARCH_LIMIT}}
    ```
 
-2. 完整读取并执行程序生成的 `data/owner/analysis-run-request.md`。该文件是本批唯一的
+2. 完整读取并执行程序生成的
+   `data/runs/backfill-{{RUN_ID_PREFIX}}-<三位序号>/agent-request.md`。该文件是本批唯一的
    Agent 编排 Prompt；它会加载 `prompts/project-insight.md`、Job 和 Schema，并逐项执行
    去重、Research Attempt、证据研究、格式化输出和校验。
 3. 本批 Agent 工作结束后运行：

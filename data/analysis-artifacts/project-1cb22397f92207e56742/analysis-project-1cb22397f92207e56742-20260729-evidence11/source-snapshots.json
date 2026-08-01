@@ -8,8 +8,8 @@
       "captured_at": "2026-08-01T08:28:33Z",
       "content_path": "source-snapshots/source-upstream-record.md",
       "content_format": "markdown",
-      "content_sha256": "45ec106c335a9a87bd3916dae86b4c7def67f08c62e9f3619c1a2e80cadcb341",
-      "byte_count": 327,
+      "content_sha256": "1fc24a7db89e9debd8d79b2480c4a7978ddb08ff16b14c228908c4deaa94552e",
+      "byte_count": 326,
       "truncated": false
     },
     {
@@ -18,8 +18,8 @@
       "captured_at": "2026-08-01T08:28:33Z",
       "content_path": "source-snapshots/source-official-guide.md",
       "content_format": "markdown",
-      "content_sha256": "6e96a1d9b3768a3288870ba9515401b635ae5e876b79507f3513ac8daa59c865",
-      "byte_count": 1120,
+      "content_sha256": "799a5cab211459a7cecac839b00aff3f44b64b0cbcfa11982e2bae80835905db",
+      "byte_count": 1119,
       "truncated": true
     }
   ]

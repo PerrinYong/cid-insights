@@ -68,6 +68,10 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 生成供当前 Agent 或 ChatGPT Desktop 执行的 Prompt。详细参数见
 `docs/operations/日常操作.md`。
 
+Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固定为：读取本文件 → 运行
+`Steps -Step <步骤>` → 调用控制面 → 如有运行级 `agent-request.md` 则完整执行它 → 报告结果。
+入口 Prompt 只负责说明任务和参数；分析规则以 `prompts/`、Job 和 Schema 为准。
+
 自动日常循环当前暂停。除非 Owner 明确恢复，不创建或启用定时任务。
 
 ## 3. LLM Insight 的硬约束
@@ -96,12 +100,13 @@ Desktop 与 Codex CLI 复用同一 Prompt、Job、Schema、去重和 Finalize �
 .\scripts\cid-insights.ps1 -Phase Analyze -RunId <run-id> -Limit <N>
 ```
 
-在 ChatGPT Desktop 输入：
+控制面会生成运行独占入口 `data/runs/<实际运行 ID>/agent-request.md`，并保留
+`data/owner/analysis-run-request.md` 作为最近一次请求的便捷别名。在 ChatGPT Desktop 输入：
 
 ```text
-请切换到 <仓库绝对路径>，完整执行
-<仓库绝对路径>\data\owner\analysis-run-request.md。
-严格遵循其中引用的 Prompt、Job、Schema、Attempt 和输出路径，不执行发布、部署或 Git 操作。
+请完整执行 data\runs\<实际运行 ID>\agent-request.md。先读取 AGENTS.md，并严格遵循该文件
+引用的 Prompt、Job、Schema、Attempt、模型、证据和输出路径；完成后报告校验结果，不执行
+Finalize、发布、部署或 Git 操作。
 ```
 
 有界多批回填：
@@ -113,10 +118,14 @@ Desktop 与 Codex CLI 复用同一 Prompt、Job、Schema、去重和 Finalize �
 Desktop 入口 Prompt：
 
 ```text
-请切换到 <仓库绝对路径>，完整执行
-<仓库绝对路径>\data\owner\project-insight-desktop-request.md。
-每批执行 Finalize 检查点；遇到复核、修复、失败或活动任务时停止并报告。
+请完整执行 data\owner\project-insight-desktop-request.md。按其中的批次检查点顺序处理；每批
+完成研究后执行 Finalize 和 Status，遇到复核、修复、失败或活动任务时停止并报告。
 ```
+
+多 Agent 并行由 Desktop 主 Session 的协调 Agent 调度。协调 Agent 先确定互不重叠的 Project
+ID，顺序创建独立 Run，再让每个子 Agent 只消费自己 Run 的 `agent-request.md`；禁止多个 Agent
+消费同一 Run。子 Agent 不执行 Finalize。全部研究结束后，协调 Agent 串行 Finalize 各 Run，
+最后统一执行 `Status`。入口话术见 `docs/operations/日常操作.md`。
 
 宏观周期或专题 Insight：
 
@@ -128,13 +137,10 @@ Desktop 入口 Prompt：
 Desktop 入口 Prompt：
 
 ```text
-请切换到 <仓库绝对路径>，完整执行
-<仓库绝对路径>\data\owner\macro-insight-request.md。
-只解释任务引用的冻结统计，不重新计算数字；完成后等待程序校验和 Owner 审核。
+请完整执行 data\macro-runs\<macro-job-id>\agent-request.md。先读取 AGENTS.md，只解释任务引用
+的冻结统计，所有 Claim 绑定可复算指标，不重新计算或修改数字；完成后报告结果，等待程序校验
+和 Owner 审核，不批准或发布。
 ```
-
-当前仓库示例绝对路径为
-`E:\1-Projects\chinese-independent-developer-insights`。若工程移动，以控制面输出的路径为准。
 
 ## 5. 迭代约定
 

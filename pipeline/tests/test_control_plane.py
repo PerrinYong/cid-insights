@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 
 CONTROL_PLANE_PATH = Path(__file__).resolve().parents[2] / "scripts/cid_insights.py"
@@ -49,6 +50,70 @@ def test_codex_launch_environment_exposes_workspace_input_and_output_paths(
     assert environment["CID_INSIGHTS_EXECUTION_SURFACE"] == "codex_cli"
     assert Path(environment["UV_CACHE_DIR"]).is_relative_to(cid_insights.REPOSITORY_ROOT)
     assert environment["PYTHONPATH"].endswith("existing-python-path")
+
+
+def test_agent_entry_and_summary_paths_are_isolated_by_run() -> None:
+    first_request = cid_insights.research_handoff_path("analysis-first")
+    second_request = cid_insights.research_handoff_path("analysis-second")
+    first_summary = cid_insights.research_summary_path("analysis-first")
+    macro_request = cid_insights.macro_handoff_path("macro-first")
+
+    assert first_request != second_request
+    assert first_request.parent.name == "analysis-first"
+    assert first_summary.parent == first_request.parent
+    assert macro_request.parent.name == "macro-first"
+    assert macro_request.name == "agent-request.md"
+
+
+def test_launch_environment_uses_run_scoped_agent_paths(monkeypatch) -> None:
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    request_path = cid_insights.research_handoff_path("analysis-parallel")
+    summary_path = cid_insights.research_summary_path("analysis-parallel")
+
+    environment = cid_insights.research_launch_environment(
+        run_id="analysis-parallel",
+        research_limit=1,
+        execution_surface="chatgpt_desktop_session",
+        handoff_path=request_path,
+        agent_summary_path=summary_path,
+    )
+
+    assert Path(environment["CID_INSIGHTS_HANDOFF_PATH"]) == request_path
+    assert Path(environment["CID_INSIGHTS_AGENT_SUMMARY_PATH"]) == summary_path
+
+
+def test_research_handoff_is_written_to_run_and_latest_alias(monkeypatch, tmp_path) -> None:
+    run_id = "analysis-parallel"
+    pending_job = tmp_path / "data/runs" / run_id / "jobs/pending" / "job-1"
+    pending_job.mkdir(parents=True)
+    latest_alias = tmp_path / "data/owner/analysis-run-request.md"
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(cid_insights, "RESEARCH_HANDOFF_PATH", latest_alias)
+
+    cid_insights.phase_research(run_id, limit=1, execute_agent=False)
+
+    scoped_request = tmp_path / "data/runs" / run_id / "agent-request.md"
+    assert scoped_request.read_text(encoding="utf-8") == latest_alias.read_text(encoding="utf-8")
+    assert run_id in scoped_request.read_text(encoding="utf-8")
+
+
+def test_macro_handoff_is_written_to_job_and_latest_alias(monkeypatch, tmp_path) -> None:
+    macro_job_id = "macro-parallel"
+    job_directory = tmp_path / "data/macro-runs" / macro_job_id
+    job_directory.mkdir(parents=True)
+    (job_directory / "macro-insight-job.json").write_text(
+        json.dumps({"output_directory": f"data/macro-runs/{macro_job_id}/output"}),
+        encoding="utf-8",
+    )
+    latest_alias = tmp_path / "data/owner/macro-insight-request.md"
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(cid_insights, "MACRO_HANDOFF_PATH", latest_alias)
+
+    cid_insights.phase_macro_research(macro_job_id, execute_agent=False)
+
+    scoped_request = job_directory / "agent-request.md"
+    assert scoped_request.read_text(encoding="utf-8") == latest_alias.read_text(encoding="utf-8")
+    assert macro_job_id in scoped_request.read_text(encoding="utf-8")
 
 
 def test_empty_analysis_run_is_closed_without_rebuilding_public_assets(monkeypatch) -> None:
