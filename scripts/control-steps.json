@@ -110,10 +110,18 @@
       "id": "desktopworkers",
       "category": "project_insight",
       "execution": "desktop_child_sessions",
-      "purpose": "顺序创建 N 个互斥单项目 Run，并优先复用已登记的 Desktop Worker Session。",
+      "purpose": "启动固定 Worker 池的滚动项目 Campaign；空闲 Worker 可立即补位，不等待整批完成。",
       "phase": "DesktopWorkers",
-      "arguments": "--run-id <wave-prefix> --worker-count <N>",
+      "arguments": "--run-id <campaign-id> --worker-count <并发数> [--limit <总项目数>]",
       "prompt": "prompts/project-insight-desktop-workers.md"
+    },
+    {
+      "id": "desktopworkernext",
+      "category": "project_insight",
+      "execution": "desktop_child_sessions",
+      "purpose": "为已完成并 Finalize 的单个 Worker 原子领取 Campaign 中的下一个未分析项目。",
+      "phase": "DesktopWorkerNext",
+      "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-10>"
     },
     {
       "id": "finalize",

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$Step,
@@ -18,6 +18,9 @@ param(
 
     [ValidateRange(1, 10)]
     [int]$WorkerCount,
+
+    [ValidatePattern("^worker-[0-9]{2}$")]
+    [string]$WorkerId,
 
     [string[]]$WorkerSession,
 
@@ -68,6 +71,9 @@ if ($PSBoundParameters.ContainsKey("BatchCount")) {
 }
 if ($PSBoundParameters.ContainsKey("WorkerCount")) {
     $arguments += @("--worker-count", $WorkerCount.ToString())
+}
+if ($PSBoundParameters.ContainsKey("WorkerId")) {
+    $arguments += @("--worker-id", $WorkerId)
 }
 if ($PSBoundParameters.ContainsKey("WorkerSession")) {
     foreach ($workerBinding in $WorkerSession) {

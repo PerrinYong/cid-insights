@@ -33,6 +33,143 @@ def test_desktop_project_request_resolves_bounded_batch_parameters() -> None:
     assert "backfill-desktop-test-<三位序号>" in request
 
 
+def test_desktop_worker_request_uses_rolling_refill_without_a_batch_barrier() -> None:
+    control = _load_owner_control()
+    request = control.render_desktop_workers_request(
+        run_id_prefix="campaign-test",
+        assignments=[
+            {
+                "worker_id": "worker-01",
+                "project_id": "project-1",
+                "run_id": "backfill-campaign-test-worker-01-item-0001",
+                "request_path": "data/runs/run-1/agent-request.md",
+                "session_action": "reuse",
+                "thread_id": "thread-1",
+                "campaign_total": 25,
+            }
+        ],
+    )
+
+    assert "总预算 25 个项目" in request
+    assert "DesktopWorkerNext" in request
+    assert "不等待其他 Worker" in request
+    assert "{{" not in request
+
+
+def test_refill_desktop_worker_rejects_a_worker_with_an_active_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    control = _load_owner_control()
+    campaign = {
+        "schema_version": "1.0",
+        "run_id_prefix": "campaign-test",
+        "worker_count": 2,
+        "total_project_count": 4,
+        "dispatched_count": 2,
+        "selection_strategy": "recent_first",
+        "assignments": [
+            {
+                "worker_id": "worker-01",
+                "run_id": "backfill-campaign-test-worker-01-item-0001",
+            }
+        ],
+    }
+    monkeypatch.setattr(control, "load_desktop_campaign", lambda _prefix: campaign)
+    monkeypatch.setattr(
+        control,
+        "inspect_runs",
+        lambda: {"runs": [{"run_id": campaign["assignments"][0]["run_id"]}]},
+    )
+
+    with pytest.raises(control.ControlPlaneError, match="still owns active Run"):
+        control.refill_desktop_worker(
+            run_id_prefix="campaign-test",
+            worker_id="worker-01",
+            selection_strategy="recent_first",
+        )
+
+
+def test_refill_desktop_worker_dispatches_immediately_after_its_run_is_terminal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    control = _load_owner_control()
+    campaign = {
+        "schema_version": "1.0",
+        "run_id_prefix": "campaign-test",
+        "worker_count": 2,
+        "total_project_count": 4,
+        "dispatched_count": 2,
+        "selection_strategy": "recent_first",
+        "assignments": [
+            {
+                "worker_id": "worker-01",
+                "run_id": "backfill-campaign-test-worker-01-item-0001",
+            }
+        ],
+    }
+    assignment = {
+        "worker_id": "worker-01",
+        "run_id": "backfill-campaign-test-worker-01-item-0003",
+        "request_path": "data/runs/run-3/agent-request.md",
+    }
+    saved: list[dict] = []
+    monkeypatch.setattr(control, "load_desktop_campaign", lambda _prefix: campaign)
+    monkeypatch.setattr(control, "inspect_runs", lambda: {"runs": []})
+    monkeypatch.setattr(control, "load_desktop_worker_pool", lambda: {})
+    monkeypatch.setattr(
+        control,
+        "dispatch_desktop_worker_assignment",
+        lambda **_arguments: assignment,
+    )
+    monkeypatch.setattr(control, "save_desktop_campaign", lambda value: saved.append(value))
+    monkeypatch.setattr(control, "write_desktop_campaign_handoff", lambda _value: None)
+
+    control.refill_desktop_worker(
+        run_id_prefix="campaign-test",
+        worker_id="worker-01",
+        selection_strategy="recent_first",
+    )
+
+    assert saved == [campaign]
+
+
+def test_backfill_allows_healthy_capacity_while_peer_runs_await_processing_or_review(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    control = _load_owner_control()
+    pipeline_calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(control, "require_baseline", lambda _message: None)
+    monkeypatch.setattr(
+        control,
+        "inspect_runs",
+        lambda: {
+            "selected_active_run_id": None,
+            "runs": [
+                {
+                    "run_id": "backfill-peer",
+                    "run_kind": "backfill",
+                    "recommended_action": "review",
+                }
+            ],
+        },
+    )
+    monkeypatch.setattr(
+        control,
+        "inspect_coverage",
+        lambda: {
+            "coverage_complete": False,
+            "remaining_unqueued_project_count": 5,
+        },
+    )
+    monkeypatch.setattr(
+        control, "run_pipeline", lambda *arguments: pipeline_calls.append(arguments)
+    )
+
+    control.phase_backfill("backfill-next", 1, "recent_first")
+
+    assert pipeline_calls[0][0] == "prepare-backfill"
+
+
 def test_owner_parser_exposes_cli_and_desktop_batch_surfaces() -> None:
     control = _load_owner_control()
     parser = control.create_argument_parser()

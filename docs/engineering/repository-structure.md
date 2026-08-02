@@ -141,11 +141,12 @@ API 与 Web Release 不接受缺少该记录的报告。
 `data/owner/project-insight-desktop-request.md`。它仍逐批加载共享的
 `prompts/project-insight-run.md`，不会形成第二套分析规则。
 
-`DesktopWorkers` 是常规并行入口：控制面顺序生成 N 个互斥单项目 Run、
+`DesktopWorkers` 是常规滚动并行入口：控制面启动固定 Worker 池和有界 Campaign，生成互斥单项目 Run、
 `data/owner/desktop-workers-manifest.json` 和协调 Prompt；当前 Desktop Session 再通过内置任务
 接口优先复用 `data/owner/desktop-worker-pool.json` 的稳定 Worker 映射，仅补建缺失或失效
 Session。控制面不启动 CLI 子进程冒充 Desktop Worker，Worker 不写共享状态，Finalize 仍由
-协调 Session 串行执行。
+协调 Session 串行执行。每个 Worker 完成后立即通过 `DesktopWorkerNext` 补位，不等待整批；
+Campaign 状态位于 `data/owner/desktop-worker-campaigns/`，使用原子写入和领取互斥锁。
 
 ### `apps/api/`：线上数据与查询边界
 

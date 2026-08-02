@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -49,6 +50,7 @@ DESKTOP_PROJECT_REQUEST_PATH = REPOSITORY_ROOT / "data/owner/project-insight-des
 DESKTOP_WORKERS_REQUEST_PATH = REPOSITORY_ROOT / "data/owner/desktop-workers-request.md"
 DESKTOP_WORKERS_MANIFEST_PATH = REPOSITORY_ROOT / "data/owner/desktop-workers-manifest.json"
 DESKTOP_WORKER_POOL_PATH = REPOSITORY_ROOT / "data/owner/desktop-worker-pool.json"
+DESKTOP_CAMPAIGNS_DIRECTORY = REPOSITORY_ROOT / "data/owner/desktop-worker-campaigns"
 AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
 MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-message.md"
 DEPLOYMENT_CONTROL_PATH = REPOSITORY_ROOT / "scripts/deployment.py"
@@ -147,6 +149,7 @@ def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
         "--limit": "-Limit",
         "--topic": "-Topic",
         "--worker-count": "-WorkerCount",
+        "--worker-id": "-WorkerId",
         "--worker-session": "-WorkerSession",
     }
     for cli_name, powershell_name in parameter_names.items():
@@ -950,6 +953,9 @@ def render_desktop_workers_request(
         "{{WORKSPACE_ROOT}}": REPOSITORY_ROOT.as_posix(),
         "{{RUN_ID_PREFIX}}": run_id_prefix,
         "{{WORKER_COUNT}}": str(len(assignments)),
+        "{{TOTAL_PROJECT_COUNT}}": str(
+            max(assignment.get("campaign_total", len(assignments)) for assignment in assignments)
+        ),
         "{{WORKER_ASSIGNMENTS}}": assignment_rows,
     }
     for placeholder, value in replacements.items():
@@ -957,6 +963,65 @@ def render_desktop_workers_request(
     if "{{" in request or "}}" in request:
         raise ControlPlaneError("Desktop Worker Prompt contains an unresolved placeholder.")
     return request
+
+
+def desktop_campaign_path(run_id_prefix: str) -> Path:
+    return DESKTOP_CAMPAIGNS_DIRECTORY / f"{run_id_prefix}.json"
+
+
+def save_desktop_campaign(campaign: dict[str, Any]) -> None:
+    path = desktop_campaign_path(campaign["run_id_prefix"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    campaign["updated_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    temporary_path = path.with_suffix(path.suffix + ".tmp")
+    temporary_path.write_text(
+        json.dumps(campaign, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    temporary_path.replace(path)
+
+
+def create_desktop_campaign(campaign: dict[str, Any]) -> None:
+    """Claim a new campaign id before any project Run is reserved."""
+    path = desktop_campaign_path(campaign["run_id_prefix"])
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x", encoding="utf-8") as campaign_file:
+            json.dump(campaign, campaign_file, ensure_ascii=False, indent=2)
+            campaign_file.write("\n")
+    except FileExistsError as error:
+        raise ControlPlaneError(
+            f"Desktop Worker campaign already exists: {path}. Use DesktopWorkerNext to continue it."
+        ) from error
+
+
+def load_desktop_campaign(run_id_prefix: str) -> dict[str, Any]:
+    path = desktop_campaign_path(run_id_prefix)
+    if not path.is_file():
+        raise ControlPlaneError(
+            f"Desktop Worker campaign does not exist: {path}. Run DesktopWorkers first."
+        )
+    campaign = json.loads(path.read_text(encoding="utf-8"))
+    if campaign.get("schema_version") != "1.0" or not isinstance(campaign.get("assignments"), list):
+        raise ControlPlaneError(f"Invalid Desktop Worker campaign: {path}")
+    return campaign
+
+
+@contextmanager
+def desktop_campaign_claim_lock(run_id_prefix: str):
+    """Serialize campaign claims so concurrent completions cannot lose an assignment."""
+    lock_path = desktop_campaign_path(run_id_prefix).with_suffix(".claim-lock")
+    try:
+        lock_path.mkdir(parents=True)
+    except FileExistsError as error:
+        raise ControlPlaneError(
+            f"Desktop Worker campaign claim is already in progress: {lock_path}. "
+            "Wait for the coordinator operation to finish; after a crashed process, "
+            "inspect active Runs before removing this local lock."
+        ) from error
+    try:
+        yield
+    finally:
+        lock_path.rmdir()
 
 
 def load_desktop_worker_pool(path: Path | None = None) -> dict[str, dict[str, str]]:
@@ -1375,11 +1440,7 @@ def phase_backfill(run_id: str, limit: int, selection_strategy: str) -> None:
     maintenance_runs = [
         run for run in inspection["runs"] if run["run_kind"] in {"backfill", "manual_review"}
     ]
-    blocking_maintenance_runs = [
-        run
-        for run in maintenance_runs
-        if run["run_kind"] != "backfill" or run["recommended_action"] != "research"
-    ]
+    blocking_maintenance_runs = [run for run in maintenance_runs if run["run_kind"] != "backfill"]
     if blocking_maintenance_runs:
         blocking_run = blocking_maintenance_runs[0]
         raise ControlPlaneError(
@@ -1495,84 +1556,171 @@ def phase_desktop_workers(
     *,
     run_id: str,
     worker_count: int,
+    total_project_count: int,
     selection_strategy: str,
 ) -> None:
-    """Prepare isolated one-project Runs for built-in Desktop child Sessions."""
+    """Start a rolling campaign backed by stable Desktop Worker Sessions."""
     if worker_count > MAX_PARALLEL_BACKFILL_RUNS:
         raise ControlPlaneError(
             f"DesktopWorkers supports at most {MAX_PARALLEL_BACKFILL_RUNS} workers per wave."
         )
     run_id_prefix = run_id.removeprefix("backfill-")
-    worker_pool = load_desktop_worker_pool()
-    assignments: list[dict[str, Any]] = []
-    selected_project_ids: set[str] = set()
-    for worker_index in range(1, worker_count + 1):
-        worker_id = f"worker-{worker_index:02d}"
-        effective_run_id = phase_analyze(
-            run_id=f"{run_id_prefix}-{worker_id}",
-            limit=1,
-            project_ids=[],
-            execute_agent=False,
-            selection_strategy=selection_strategy,
-        )
-        if effective_run_id is None:
-            break
-        pending_root = REPOSITORY_ROOT / "data/runs" / effective_run_id / "jobs/pending"
-        job_directories = sorted(path for path in pending_root.iterdir() if path.is_dir())
-        if len(job_directories) != 1:
-            raise ControlPlaneError(
-                f"Desktop Worker Run {effective_run_id} must contain exactly one pending Job."
-            )
-        job = json.loads((job_directories[0] / "analysis-job.json").read_text(encoding="utf-8"))
-        project_id = job["project_id"]
-        if project_id in selected_project_ids:
-            raise ControlPlaneError(f"Duplicate Desktop Worker project allocation: {project_id}")
-        selected_project_ids.add(project_id)
-        worker_binding = worker_pool.get(worker_id)
-        assignments.append(
-            {
-                "worker_id": worker_id,
-                "project_id": project_id,
-                "run_id": effective_run_id,
-                "job_id": job["job_id"],
-                "request_path": f"data/runs/{effective_run_id}/agent-request.md",
-                "session_action": "reuse" if worker_binding else "create_and_register",
-                "thread_id": worker_binding["thread_id"] if worker_binding else "待创建",
-                "host_id": worker_binding["host_id"] if worker_binding else "local",
-            }
-        )
-    if not assignments:
-        print("No unqueued project remains for Desktop Workers.")
-        return
-    manifest = {
-        "schema_version": "1.1",
+    campaign_path = desktop_campaign_path(run_id_prefix)
+    campaign: dict[str, Any] = {
+        "schema_version": "1.0",
         "run_id_prefix": run_id_prefix,
-        "worker_count": len(assignments),
+        "worker_count": worker_count,
+        "total_project_count": total_project_count,
+        "dispatched_count": 0,
+        "selection_strategy": selection_strategy,
         "execution_surface": "chatgpt_desktop_session",
         "model": PROJECT_INSIGHT_MODEL_POLICY.model,
         "reasoning_effort": PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort,
         "service_tier": PROJECT_INSIGHT_MODEL_POLICY.service_tier,
-        "worker_pool_path": "data/owner/desktop-worker-pool.json",
-        "reuse_policy": "prefer_registered_session",
-        "assignments": assignments,
+        "assignments": [],
     }
-    DESKTOP_WORKERS_MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
-    DESKTOP_WORKERS_MANIFEST_PATH.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8",
-    )
-    DESKTOP_WORKERS_REQUEST_PATH.write_text(
-        render_desktop_workers_request(
-            run_id_prefix=run_id_prefix,
-            assignments=assignments,
-        ),
-        encoding="utf-8",
-    )
+    create_desktop_campaign(campaign)
+    worker_pool = load_desktop_worker_pool()
+    for worker_index in range(1, min(worker_count, total_project_count) + 1):
+        assignment = dispatch_desktop_worker_assignment(
+            campaign=campaign,
+            worker_id=f"worker-{worker_index:02d}",
+            worker_pool=worker_pool,
+        )
+        if assignment is None:
+            break
+        save_desktop_campaign(campaign)
+    if not campaign["assignments"]:
+        print("No unqueued project remains for Desktop Workers.")
+        return
+    write_desktop_campaign_handoff(campaign)
+    print(f"Desktop Worker campaign: {campaign_path.resolve()}")
     print(f"Desktop Worker manifest: {DESKTOP_WORKERS_MANIFEST_PATH.resolve()}")
     print(f"Desktop coordinator Prompt: {DESKTOP_WORKERS_REQUEST_PATH.resolve()}")
     print(
-        f"Prepared {len(assignments)} isolated one-project Runs. "
-        "Ask the current Desktop Session to execute the coordinator Prompt."
+        f"Prepared {len(campaign['assignments'])} initial one-project Runs for a rolling "
+        f"{total_project_count}-project campaign. Refill each Worker with DesktopWorkerNext "
+        "as soon as its current Run is finalized; do not wait for a batch barrier."
+    )
+
+
+def dispatch_desktop_worker_assignment(
+    *,
+    campaign: dict[str, Any],
+    worker_id: str,
+    worker_pool: dict[str, dict[str, str]],
+) -> dict[str, Any] | None:
+    """Reserve one unique project for an idle Worker and append it to the campaign."""
+    if campaign["dispatched_count"] >= campaign["total_project_count"]:
+        return None
+    sequence = campaign["dispatched_count"] + 1
+    effective_run_id = phase_analyze(
+        run_id=(f"{campaign['run_id_prefix']}-{worker_id}-item-{sequence:04d}"),
+        limit=1,
+        project_ids=[],
+        execute_agent=False,
+        selection_strategy=campaign["selection_strategy"],
+    )
+    if effective_run_id is None:
+        return None
+    pending_root = REPOSITORY_ROOT / "data/runs" / effective_run_id / "jobs/pending"
+    job_directories = sorted(path for path in pending_root.iterdir() if path.is_dir())
+    if len(job_directories) != 1:
+        raise ControlPlaneError(
+            f"Desktop Worker Run {effective_run_id} must contain exactly one pending Job."
+        )
+    job = json.loads((job_directories[0] / "analysis-job.json").read_text(encoding="utf-8"))
+    project_id = job["project_id"]
+    if any(item["project_id"] == project_id for item in campaign["assignments"]):
+        raise ControlPlaneError(f"Duplicate Desktop Worker project allocation: {project_id}")
+    worker_binding = worker_pool.get(worker_id)
+    assignment = {
+        "sequence": sequence,
+        "worker_id": worker_id,
+        "project_id": project_id,
+        "run_id": effective_run_id,
+        "job_id": job["job_id"],
+        "request_path": f"data/runs/{effective_run_id}/agent-request.md",
+        "session_action": "reuse" if worker_binding else "create_and_register",
+        "thread_id": worker_binding["thread_id"] if worker_binding else "待创建",
+        "host_id": worker_binding["host_id"] if worker_binding else "local",
+        "campaign_total": campaign["total_project_count"],
+    }
+    campaign["assignments"].append(assignment)
+    campaign["dispatched_count"] = sequence
+    return assignment
+
+
+def write_desktop_campaign_handoff(campaign: dict[str, Any]) -> None:
+    inspection = inspect_runs()
+    active_assignments = [
+        assignment
+        for assignment in campaign["assignments"]
+        if find_run(inspection, assignment["run_id"]) is not None
+    ]
+    manifest = {
+        **campaign,
+        "active_assignments": active_assignments,
+        "remaining_dispatch_count": max(
+            campaign["total_project_count"] - campaign["dispatched_count"], 0
+        ),
+    }
+    DESKTOP_WORKERS_MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
+    DESKTOP_WORKERS_MANIFEST_PATH.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    DESKTOP_WORKERS_REQUEST_PATH.write_text(
+        render_desktop_workers_request(
+            run_id_prefix=campaign["run_id_prefix"],
+            assignments=active_assignments or campaign["assignments"][-1:],
+        ),
+        encoding="utf-8",
+    )
+
+
+def phase_desktop_worker_next(*, run_id: str, worker_id: str, selection_strategy: str) -> None:
+    """Refill one idle Worker without waiting for the rest of the campaign."""
+    run_id_prefix = run_id.removeprefix("backfill-")
+    with desktop_campaign_claim_lock(run_id_prefix):
+        refill_desktop_worker(
+            run_id_prefix=run_id_prefix,
+            worker_id=worker_id,
+            selection_strategy=selection_strategy,
+        )
+
+
+def refill_desktop_worker(*, run_id_prefix: str, worker_id: str, selection_strategy: str) -> None:
+    campaign = load_desktop_campaign(run_id_prefix)
+    valid_workers = {f"worker-{index:02d}" for index in range(1, campaign["worker_count"] + 1)}
+    if worker_id not in valid_workers:
+        raise ControlPlaneError(
+            f"Worker {worker_id!r} is outside this campaign's pool: {sorted(valid_workers)}"
+        )
+    worker_assignments = [
+        assignment for assignment in campaign["assignments"] if assignment["worker_id"] == worker_id
+    ]
+    if worker_assignments:
+        current_run_id = worker_assignments[-1]["run_id"]
+        if find_run(inspect_runs(), current_run_id) is not None:
+            raise ControlPlaneError(
+                f"Worker {worker_id} still owns active Run {current_run_id}. "
+                "Finalize or resolve it before requesting another project."
+            )
+    campaign["selection_strategy"] = selection_strategy
+    assignment = dispatch_desktop_worker_assignment(
+        campaign=campaign,
+        worker_id=worker_id,
+        worker_pool=load_desktop_worker_pool(),
+    )
+    save_desktop_campaign(campaign)
+    write_desktop_campaign_handoff(campaign)
+    if assignment is None:
+        print("Campaign dispatch budget is exhausted or no unqueued project remains.")
+        return
+    print(json.dumps(assignment, ensure_ascii=False, indent=2))
+    print(
+        f"Worker {worker_id} may immediately execute {assignment['request_path']}; "
+        "no other Worker needs to finish first."
     )
 
 
@@ -2007,6 +2155,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
         choices=range(1, MAX_PARALLEL_BACKFILL_RUNS + 1),
         default=1,
     )
+    parser.add_argument("--worker-id")
     parser.add_argument("--worker-session", action="append", default=[])
     parser.add_argument("--execute-agent", action="store_true")
     parser.add_argument("--project-id", action="append", default=[])
@@ -2067,6 +2216,10 @@ def main() -> int:
         raise ControlPlaneError("--batch-count is only valid with AnalyzeLoop or DesktopAnalyze.")
     if arguments.worker_count != 1 and arguments.phase != "desktopworkers":
         raise ControlPlaneError("--worker-count is only valid with DesktopWorkers.")
+    if arguments.worker_id is not None and arguments.phase != "desktopworkernext":
+        raise ControlPlaneError("--worker-id is only valid with DesktopWorkerNext.")
+    if arguments.phase == "desktopworkernext" and arguments.worker_id is None:
+        raise ControlPlaneError("DesktopWorkerNext requires --worker-id.")
     if arguments.worker_session and arguments.phase != "desktopworkerpool":
         raise ControlPlaneError("--worker-session is only valid with DesktopWorkerPool.")
     progress_arguments_used = (
@@ -2129,6 +2282,14 @@ def main() -> int:
         "desktopworkers": lambda: phase_desktop_workers(
             run_id=run_id,
             worker_count=arguments.worker_count,
+            total_project_count=(
+                arguments.limit if arguments.limit is not None else arguments.worker_count
+            ),
+            selection_strategy=selection_strategy,
+        ),
+        "desktopworkernext": lambda: phase_desktop_worker_next(
+            run_id=run_id,
+            worker_id=arguments.worker_id,
             selection_strategy=selection_strategy,
         ),
         "desktopworkerpool": lambda: phase_desktop_worker_pool(arguments.worker_session),

@@ -61,7 +61,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 | --- | --- |
 | 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review` |
 | 增量来源 | `Prepare` → `Research` → `Finalize` → `Status` |
-| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers` |
+| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`DesktopWorkerNext` |
 | 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove` |
 | 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
 | ECS 部署 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；检查用 `EcsStatus`、`EcsSmoke` |
@@ -144,17 +144,18 @@ Desktop 与 Codex CLI 复用同一 Prompt、Job、Schema、去重和 Finalize �
 日常并行回填优先使用 Desktop 内置独立子 Session：
 
 ```powershell
-.\scripts\cid-insights.ps1 -Phase DesktopWorkers -RunId <wave-prefix> -WorkerCount <N>
+.\scripts\cid-insights.ps1 -Phase DesktopWorkers -RunId <campaign-id> `
+  -WorkerCount <并发数> -Limit <总项目数>
 ```
 
-该步骤顺序创建 N 个互斥单项目 Run，并生成 `data/owner/desktop-workers-manifest.json` 和
+该步骤启动固定 Worker 池的滚动 Campaign，并生成 `data/owner/desktop-workers-manifest.json` 和
 `data/owner/desktop-workers-request.md`。当前协调 Session 完整执行请求文件，通过 Desktop
 内置任务接口优先复用 `data/owner/desktop-worker-pool.json` 已登记的稳定 Worker；仅在登记缺失
 或确认 Session 不可恢复时补建并用 `DesktopWorkerPool` 登记。不得每轮无条件新建 Session，
-也不得用 CLI 进程代替。Worker 只写自己
-Job 的 output，主 Session 等待全部 Worker 后串行 Finalize。N 当前上限为 10；宿主并发不足时
-保持独立 Session 排队并报告实际并发。尽力检索后仍无法确认的信息保持 unknown 或不写入，
-信息缺失本身不是复核理由。
+也不得用 CLI 进程代替。Worker 只写自己的 Job output。任一 Worker 完成后，主 Session 立即
+Finalize 该 Run，再调用 `DesktopWorkerNext -RunId <campaign-id> -WorkerId <worker-id>` 原子领取
+下一项目并发回同一 Session；不等待其他 Worker。单个异常只暂停对应 Worker，其余继续。并发
+上限为 10；尽力检索后仍无法确认的信息保持 unknown 或不写入，信息缺失本身不是复核理由。
 
 单批指定项目或接下来 N 个：
 

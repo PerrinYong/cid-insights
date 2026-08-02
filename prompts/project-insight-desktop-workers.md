@@ -2,7 +2,8 @@
 
 工程根目录：`{{WORKSPACE_ROOT}}`
 
-本轮前缀为 `{{RUN_ID_PREFIX}}`，程序已顺序创建 {{WORKER_COUNT}} 个互不重复的单项目 Run。
+Campaign 为 `{{RUN_ID_PREFIX}}`，总预算 {{TOTAL_PROJECT_COUNT}} 个项目；程序已创建
+{{WORKER_COUNT}} 个互不重复的初始单项目 Run。
 使用 ChatGPT/Codex Desktop 自带的独立子 Session 执行；不要用 CLI 子进程代替。
 优先复用已登记的稳定 Worker Session，避免每轮创建新 Session。
 
@@ -31,14 +32,22 @@
    部署或 Git 操作。
    ```
 
-4. 记录 Desktop 创建或 follow-up 接口确认的实际模型、推理强度和服务档位。若宿主限制并发，保留
-   独立 Session 并排队；不要把多个项目合并到一个 Session，也不要伪报并发数。
-5. 等全部 Worker 进入终态后，由当前协调 Session 按分配表顺序逐个执行 `Finalize`。Worker
-   不得执行 Finalize。
-6. 任一 Run 出现 Review、Repair、失败、模型不合规或活动 Attempt 时，停止新一轮并执行
-   `Inspect`。主协调 Session 应在既有权限内自主解决低风险、可逆问题，并留下
+4. 记录 Desktop follow-up 确认的实际模型、推理强度和服务档位。持续监听 Worker 完成事件；
+   任一 Worker 完成后立即处理该 Worker，不等待其他 Worker，不建立整批屏障。
+5. 对刚完成的 Run，协调 Session 串行执行 `Finalize`。成功晋级后立即运行：
+
+   ```powershell
+   .\scripts\cid-insights.ps1 -Phase DesktopWorkerNext `
+     -RunId {{RUN_ID_PREFIX}} -WorkerId <刚完成的 worker-id>
+   ```
+
+   若返回新 assignment，立即向同一个 Worker Session 发送新 `request_path`；若预算耗尽则让该
+   Worker 空闲。Worker 不执行 Finalize，也不自行领取项目。控制面保证同一 Worker 只有一个
+   活动 Run，活动 Run 和正式资产共同防止重复项目。
+6. 单个 Run 出现 Review、Repair、失败、模型不合规或活动 Attempt 时，只暂停对应 Worker 并执行
+   `Inspect`；其他 Worker 继续运行。主协调 Session 应在既有权限内自主解决低风险、可逆问题，并留下
    `review-resolution.json` 或运行记录；只有不可逆、越权、敏感或产品方向决策才请求 Owner。
-7. 全部晋级后执行 `Status`。达到数据库检查点条件时，只执行 `SubmitCurrent`、
+7. Campaign 预算耗尽且所有 Worker 空闲后执行一次 `Status`。达到数据库检查点条件时，只执行 `SubmitCurrent`、
    `DatabaseStatus` 和 `Progress`。不要为项目回填自动执行 `Compile`、重建 Web、渲染 README、
    生成截图或切换 Web Release；这些动作只在周/月统计、宏观分析或显式发布边界执行。
 8. 执行中若发现控制面、校验器、文档或 Prompt 缺陷，主协调 Session 先保留现场，再进行最小
