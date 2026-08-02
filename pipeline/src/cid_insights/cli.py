@@ -1045,6 +1045,8 @@ def main() -> None:
                         "for every evidence item"
                     )
                 if job.prior_analysis is not None:
+                    if bundle.analysis.analysis_id == job.prior_analysis.analysis_id:
+                        job_issues.append("perspective upgrade must create a new analysis_id")
                     prior_directory = args.job.parent / job.prior_analysis.input_directory
                     try:
                         prior_bundle = load_analysis_bundle(prior_directory)

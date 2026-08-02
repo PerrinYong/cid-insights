@@ -4,7 +4,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
-from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
+from cid_insights.contracts.analysis import (
+    AnalysisJob,
+    PriorAnalysisReference,
+    SourceRecordInput,
+)
 from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.review import AnalysisProcessingSummary, ReviewDisposition
 from cid_insights.quality import (
@@ -143,6 +147,56 @@ def test_new_analysis_jobs_require_the_actual_execution_surface(tmp_path: Path) 
         check.check_id == "execution_context_recorded" and check.status.value == "passed"
         for check in recorded_decision.checks
     )
+
+
+def test_perspective_upgrade_rejects_reused_analysis_id() -> None:
+    bundle = load_analysis_bundle(ANALYSIS_BUNDLE_FIXTURE)
+    job = AnalysisJob(
+        schema_version="1.4",
+        job_id="upgrade-analysis",
+        run_id="upgrade-run",
+        project_id=bundle.analysis.project_id,
+        source_fingerprint=bundle.run.source_fingerprint,
+        reason="perspective_upgrade",
+        source_record=SourceRecordInput(
+            name=bundle.analysis.identity.project_name,
+            description="Upgrade fixture",
+            developer=bundle.analysis.identity.developer_name,
+            project_url=bundle.analysis.identity.primary_url,
+            github_url=bundle.analysis.identity.repository_url,
+            source_board="general",
+        ),
+        research_targets=["upstream_record"],
+        required_schema="project-analysis-2.2",
+        prompt_version=bundle.run.prompt_version,
+        evidence_snapshot_requirement="required",
+        taxonomy_version="2026.2",
+        output_directory="output",
+        trigger_mode="incremental_queue",
+        triggered_via="owner_control",
+        requested_at=datetime(2026, 7, 29, tzinfo=timezone.utc),
+        required_model="gpt-5.6-terra",
+        required_reasoning_effort="medium",
+        required_service_tier="standard",
+        analysis_mode="perspective_upgrade",
+        prior_analysis=PriorAnalysisReference(
+            analysis_id=bundle.analysis.analysis_id,
+            schema_version="2.1",
+            bundle_sha256="b" * 64,
+        ),
+    )
+
+    decision = review_analysis_bundle(
+        job=job,
+        bundle=bundle,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    check = next(
+        check for check in decision.checks if check.check_id == "upgrade_analysis_id_is_new"
+    )
+    assert check.status.value == "failed"
 
 
 def test_processing_routes_approved_review_rejected_and_pending_jobs(

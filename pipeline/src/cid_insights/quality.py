@@ -233,6 +233,15 @@ def review_analysis_bundle(
     )
     checks.append(
         _check(
+            "upgrade_analysis_id_is_new",
+            job.prior_analysis is None
+            or bundle.analysis.analysis_id != job.prior_analysis.analysis_id,
+            "Analysis version identity is distinct from its upgrade input.",
+            "Perspective upgrades must create a new analysis_id.",
+        )
+    )
+    checks.append(
+        _check(
             "source_fingerprint_matches_job",
             bundle.run.source_fingerprint == job.source_fingerprint,
             "Agent Run references the exact Analysis Job source input.",
