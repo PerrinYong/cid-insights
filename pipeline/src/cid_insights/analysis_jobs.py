@@ -107,7 +107,7 @@ def create_analysis_job_for_record(
         source_record=job_source_record,
         research_targets=_research_targets(record),
         required_schema="project-analysis-2.2",
-        prompt_version="project-research-2.7",
+        prompt_version="project-research-2.8",
         evidence_snapshot_requirement="required",
         taxonomy_version=taxonomy_version,
         output_directory=(run_directory / "jobs" / "pending" / job_id / "output").as_posix(),
