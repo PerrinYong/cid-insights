@@ -120,7 +120,7 @@
       "id": "finalize",
       "category": "project_insight",
       "execution": "deterministic_program",
-      "purpose": "校验 Agent 输出、分流复核并晋级通过的项目 Insight。",
+        "purpose": "校验 Agent 输出、分流复核并晋级通过的项目 Insight；不编译统计、不构建 Web、不生成截图。",
       "phase": "Finalize",
       "arguments": "--run-id <run-id>"
     },
@@ -128,7 +128,7 @@
       "id": "compile",
       "category": "analytics",
       "execution": "deterministic_program",
-      "purpose": "重建 DuckDB、Parquet、统计指标、图表数据、Serving 和 Web 数据。",
+        "purpose": "在周/月统计、宏观分析或发布边界显式重建 DuckDB、Parquet、统计指标、图表数据、Serving 和 Web 数据。",
       "phase": "Compile",
       "arguments": ""
     },
@@ -185,7 +185,7 @@
       "id": "submitcurrent",
       "category": "online_storage",
       "execution": "authenticated_api",
-      "purpose": "通过认证 API 首次装载当前已校验数据。",
+        "purpose": "通过认证 API 幂等提交当前原始、规范化和项目 Insight 数据；不隐式发布统计或 Web Release。",
       "phase": "SubmitCurrent",
       "arguments": ""
     },

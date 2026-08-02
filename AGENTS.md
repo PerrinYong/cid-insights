@@ -60,7 +60,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 | 工作 | 步骤 |
 | --- | --- |
 | 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review` |
-| 增量来源 | `Prepare` → `Research` → `Finalize` → `Compile` |
+| 增量来源 | `Prepare` → `Research` → `Finalize` → `Status` |
 | 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers` |
 | 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove` |
 | 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
@@ -85,6 +85,18 @@ Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固�
 随后完整执行 `data/owner/progress-update-request.md`，更新
 `docs/operations/执行进度.md`。即使原步骤失败，也应在不破坏现场的前提下记录失败；程序快照
 中的数字是权威事实，Agent 只补充阶段判断和下一步。`Progress` 不自动执行后续步骤。
+
+### 生产链路的噪音预算
+
+核心回填链路只执行 `DesktopWorkers/Analyze → Research → Finalize → Status`，以及达到持久化
+检查点时执行 `SubmitCurrent → DatabaseStatus`。`Finalize` 只校验和晋级；`Status` 直接读取来源、
+正式资产和运行账本。不得在每个项目或每一轮后自动执行 `Compile`、重建 Web、渲染 README、
+重拍产品截图或切换 Web Release。
+
+`Compile` 只在周/月统计、宏观 Insight、显式预览或发布需要新数据版本时执行；`PublishOnline`
+只在已编译数据需要上线时执行。Web 构建、E2E 和截图仅在 Web/Server 实现变化、发布验收或明确
+视觉回归任务中执行。排障、Prompt/Schema/校验器迭代和相关测试必须保留，因为它们直接影响
+Insight 的质量、完整性或吞吐量。
 
 自动日常循环当前暂停。除非 Owner 明确恢复，不创建或启用定时任务。
 

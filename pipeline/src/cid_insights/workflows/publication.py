@@ -253,6 +253,142 @@ def _is_maintenance_run(run_directory: Path) -> bool:
     )
 
 
+def promote_approved_maintenance_analyses(
+    *,
+    run_directory: Path,
+    analysis_root: Path,
+) -> Path:
+    """Promote validated maintenance analyses without rebuilding derived products."""
+    if not _is_maintenance_run(run_directory):
+        raise ValueError("analysis promotion is limited to backfill or manual-review runs")
+
+    summary_path = run_directory / "analysis-promotion-summary.json"
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    if run_state.phase is DailyPhase.COMPLETED and summary_path.is_file():
+        return summary_path
+    if run_state.phase not in {DailyPhase.PARTIAL, DailyPhase.AGGREGATING}:
+        raise ValueError(
+            "maintenance run must be partial or aggregating before analysis promotion: "
+            f"{run_state.phase.value}"
+        )
+
+    pending_count = _job_directory_count(run_directory / "jobs" / "pending")
+    review_required_count = _job_directory_count(run_directory / "review-queue")
+    rejected_count = _job_directory_count(run_directory / "jobs" / "failed")
+    approved_count = _job_directory_count(run_directory / "jobs" / "completed")
+    if review_required_count or rejected_count:
+        raise ValueError("resolve review-required and rejected jobs before analysis promotion")
+    if not approved_count:
+        raise ValueError("analysis promotion requires at least one approved job")
+    if pending_count and run_state.phase is not DailyPhase.PARTIAL:
+        raise ValueError("maintenance runs with pending jobs must remain partial")
+    if not pending_count and run_state.phase is DailyPhase.PARTIAL:
+        raise ValueError("fully resolved maintenance runs must be aggregating before promotion")
+    validated_count = _validated_analysis_count(run_directory / "validated")
+    if validated_count != approved_count:
+        raise ValueError(
+            "approved maintenance jobs and validated analyses must match before promotion: "
+            f"{approved_count} approved, {validated_count} validated"
+        )
+
+    promoted_count = _promote_validated_analyses(
+        validated_root=run_directory / "validated",
+        analysis_root=analysis_root,
+    )
+    if not pending_count and run_state.phase is DailyPhase.AGGREGATING:
+        run_state.transition(
+            DailyPhase.PUBLICATION_READY,
+            "Validated maintenance analyses were promoted to the formal store.",
+        )
+        run_state.transition(
+            DailyPhase.COMPLETED,
+            "Maintenance run completed without rebuilding derived products.",
+        )
+        _write_json(state_path, run_state.model_dump(mode="json"))
+    _write_json(
+        summary_path,
+        {
+            "schema_version": "1.0",
+            "run_id": run_directory.name,
+            "promoted_at": datetime.now(timezone.utc).isoformat(),
+            "approved_analysis_count": approved_count,
+            "pending_analysis_count": pending_count,
+            "promoted_analysis_count": promoted_count,
+            "derived_products_rebuilt": False,
+            "run_completed": not pending_count,
+        },
+    )
+    return summary_path
+
+
+def promote_daily_run(
+    *,
+    run_directory: Path,
+    analysis_root: Path,
+    baseline_path: Path,
+    link_health_baseline_path: Path | None = None,
+    identity_review_baseline_path: Path | None = None,
+) -> Path:
+    """Promote a resolved daily run and its source baselines without compiling views."""
+    if _is_maintenance_run(run_directory):
+        raise ValueError("daily promotion cannot process a backfill or manual-review run")
+
+    summary_path = run_directory / "analysis-promotion-summary.json"
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    if run_state.phase is DailyPhase.COMPLETED and summary_path.is_file():
+        return summary_path
+    if run_state.phase is not DailyPhase.AGGREGATING:
+        raise ValueError(
+            "run must resolve pending, rejected, and review-required jobs before promotion: "
+            f"{run_state.phase.value}"
+        )
+
+    promoted_count = _promote_validated_analyses(
+        validated_root=run_directory / "validated",
+        analysis_root=analysis_root,
+    )
+    parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
+    _promote_source_baseline(parsed_snapshot_path=parsed_snapshot_path, baseline_path=baseline_path)
+    run_link_health_path = run_directory / "quality" / "link-health" / "snapshot.json"
+    if link_health_baseline_path is not None and run_link_health_path.is_file():
+        _promote_link_health_baseline(
+            run_snapshot_path=run_link_health_path,
+            baseline_path=link_health_baseline_path,
+        )
+    identity_review_path = run_directory / "quality" / "identity" / "review.json"
+    if identity_review_baseline_path is not None and identity_review_path.is_file():
+        _promote_identity_review_baseline(
+            run_review_path=identity_review_path,
+            baseline_path=identity_review_baseline_path,
+        )
+
+    run_state.transition(
+        DailyPhase.PUBLICATION_READY,
+        "Validated analyses and source baselines were promoted.",
+    )
+    run_state.transition(
+        DailyPhase.COMPLETED,
+        "Daily run completed without rebuilding derived products.",
+    )
+    _write_json(state_path, run_state.model_dump(mode="json"))
+    _write_json(
+        summary_path,
+        {
+            "schema_version": "1.0",
+            "run_id": run_directory.name,
+            "promoted_at": datetime.now(timezone.utc).isoformat(),
+            "promoted_analysis_count": promoted_count,
+            "baseline_path": baseline_path.as_posix(),
+            "source_baseline_advanced": True,
+            "derived_products_rebuilt": False,
+            "run_completed": True,
+        },
+    )
+    return summary_path
+
+
 def publish_approved_maintenance_analyses(
     *,
     run_directory: Path,

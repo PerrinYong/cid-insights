@@ -18,15 +18,24 @@ from typing import Any
 REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPOSITORY_ROOT / "pipeline/src"))
 
+from cid_insights.analysis_catalog import (  # noqa: E402
+    load_latest_eligible_analysis_bundles,
+)
+from cid_insights.analysis_jobs import (  # noqa: E402
+    analysis_input_fingerprint,
+    source_record_input,
+)
 from cid_insights.analysis_provenance import (  # noqa: E402
     analysis_bundle_meets_publication_policy,
 )
 from cid_insights.contracts.files import load_analysis_bundle  # noqa: E402
+from cid_insights.contracts.source import ParsedSourceSnapshot  # noqa: E402
 from cid_insights.model_policy import (  # noqa: E402
     MACRO_INSIGHT_MODEL_POLICY,
     PROJECT_INSIGHT_MODEL_POLICY,
 )
 from cid_insights.quality import load_quality_policy  # noqa: E402
+from cid_insights.source_records import representative_source_records  # noqa: E402
 
 SCHEDULE_PATH = REPOSITORY_ROOT / "config/schedules/daily.json"
 CONTROL_STEPS_PATH = REPOSITORY_ROOT / "scripts/control-steps.json"
@@ -524,25 +533,53 @@ def phase_progress(
 def phase_status() -> None:
     run_pipeline("write-analysis-history")
     coverage = inspect_coverage()
-    public_data_root = REPOSITORY_ROOT / "apps/web/public/data"
-    pointer_path = public_data_root / "current.json"
-    if not pointer_path.is_file():
-        raise ControlPlaneError("Published web data is missing. Run the Compile phase first.")
+    snapshot_path = REPOSITORY_ROOT / "data/current/source-snapshot.json"
+    if not snapshot_path.is_file():
+        raise ControlPlaneError("Current normalized source snapshot is missing. Run Prepare first.")
+    snapshot = ParsedSourceSnapshot.model_validate_json(snapshot_path.read_text(encoding="utf-8"))
+    representative_records = representative_source_records(snapshot)
+    source_boards_by_project: dict[str, set[str]] = {}
+    for record in snapshot.records:
+        source_boards_by_project.setdefault(record.project_id, set()).add(record.source_board)
 
-    pointer = json.loads(pointer_path.read_text(encoding="utf-8"))
-    projects_path = public_data_root / pointer["data_version"] / "projects.json"
-    if not projects_path.is_file():
-        raise ControlPlaneError(f"Published project index is missing: {projects_path}")
-    project_index = json.loads(projects_path.read_text(encoding="utf-8"))
-    projects = project_index["projects"]
+    quality_policy = load_quality_policy(QUALITY_POLICY_PATH)
+    eligible_bundles = load_latest_eligible_analysis_bundles(
+        REPOSITORY_ROOT / "data/analysis-artifacts",
+        quality_policy,
+    )
+    projects: list[dict[str, Any]] = []
+    for project_id, record in representative_records.items():
+        bundle = eligible_bundles.get(project_id)
+        current_fingerprint = analysis_input_fingerprint(source_record_input(record))
+        current_bundle = (
+            bundle
+            if bundle is not None and bundle.run.source_fingerprint == current_fingerprint
+            else None
+        )
+        projects.append(
+            {
+                "project_id": project_id,
+                "project_name": record.project_name,
+                "developer_name": record.developer_name,
+                "analysis_status": "approved" if current_bundle is not None else "pending",
+                "analysis_agent": current_bundle.run.agent if current_bundle is not None else None,
+                "analysis_model": current_bundle.run.model if current_bundle is not None else None,
+                "analysis_prompt_version": (
+                    current_bundle.run.prompt_version if current_bundle is not None else None
+                ),
+                "collected_on": record.collected_on.isoformat() if record.collected_on else None,
+                "status": record.project_status.value,
+                "primary_url": record.canonical_project_url or record.project_url,
+                "source_boards": sorted(source_boards_by_project[project_id]),
+            }
+        )
+
     approved_count = sum(project["analysis_status"] == "approved" for project in projects)
     if (
         len(projects) != coverage["project_count"]
         or approved_count != coverage["eligible_analyzed_project_count"]
     ):
-        raise ControlPlaneError(
-            "Published project status does not match the current formal coverage inspection."
-        )
+        raise ControlPlaneError("Formal analysis inventory does not match coverage inspection.")
 
     owner_directory = REPOSITORY_ROOT / "data/owner"
     owner_directory.mkdir(parents=True, exist_ok=True)
@@ -1401,16 +1438,9 @@ def find_run(inspection: dict[str, Any], run_id: str) -> dict[str, Any] | None:
 
 def publish_run(run: dict[str, Any], run_directory: str) -> None:
     command = (
-        "publish-approved" if run["run_kind"] in {"manual_review", "backfill"} else "publish-run"
+        "promote-approved" if run["run_kind"] in {"manual_review", "backfill"} else "promote-run"
     )
     run_pipeline(command, "--run-directory", run_directory)
-
-
-def render_public_summaries() -> None:
-    run_pipeline("write-analysis-history")
-    run_pipeline("render-readme-summary")
-    run_pipeline("render-owner-status")
-    run_command("npm", "--prefix", "apps/web", "run", "capture:previews")
 
 
 def phase_finalize(run_id: str) -> None:
@@ -1436,22 +1466,18 @@ def phase_finalize(run_id: str) -> None:
 
     run_pipeline("process-run", "--run-directory", run_directory)
     run = find_run(inspect_runs(), run_id)
-    summary_ready = False
     if run is None:
         print(f"Run {run_id} is already complete.")
-        summary_ready = True
     else:
         action = run["recommended_action"]
         if action == "publish":
             publish_run(run, run_directory)
-            summary_ready = True
         elif action == "research":
             if (
                 run["run_kind"] in {"manual_review", "backfill"}
                 and run["actual_job_counts"]["approved"] > 0
             ):
-                run_pipeline("publish-approved", "--run-directory", run_directory)
-                summary_ready = True
+                run_pipeline("promote-approved", "--run-directory", run_directory)
             print(
                 f"Run {run_id} still has pending research jobs. "
                 "The next local ChatGPT task should continue this run."
@@ -1471,8 +1497,6 @@ def phase_finalize(run_id: str) -> None:
             )
         else:
             raise ControlPlaneError(f"Run {run_id} cannot be finalized from action '{action}'.")
-    if summary_ready:
-        render_public_summaries()
 
 
 def phase_compile() -> None:
@@ -1513,10 +1537,9 @@ def phase_compile() -> None:
         "--output",
         "apps/web/public/data",
     )
-    render_public_summaries()
     print(
         f"Compiled formal analyses to {manifest_path}, DuckDB/Parquet, browser data, "
-        "and local Web data."
+        "and local Web data. Public summaries and screenshots are unchanged."
     )
 
 
@@ -1629,10 +1652,10 @@ def phase_submit_current() -> None:
             "--idempotency-key",
             analysis.analysis_id,
         )
-    phase_publish_online()
     print(
         f"Submitted current source layers and {len(analyses)} eligible project insight versions; "
-        f"skipped {skipped_analysis_count} below the publication policy."
+        f"skipped {skipped_analysis_count} below the publication policy. "
+        "Analytics, reports, and the Web Release were not published."
     )
 
 

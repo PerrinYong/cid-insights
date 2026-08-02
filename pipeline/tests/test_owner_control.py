@@ -153,3 +153,78 @@ def test_ecs_smoke_uses_configured_public_url(monkeypatch: pytest.MonkeyPatch) -
 
     assert control.os.environ["CID_WEB_BASE_URL"] == "https://cidi.example"
     assert commands == [("npm", "--prefix", "apps/web", "run", "test:e2e:deployed")]
+
+
+def test_finalize_only_processes_and_promotes_the_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    control = _load_owner_control()
+    run_id = "backfill-test"
+    (tmp_path / "data" / "runs" / run_id).mkdir(parents=True)
+    pipeline_calls: list[tuple[str, ...]] = []
+    published_runs: list[str] = []
+    states = iter([{"recommended_action": "publish"}, {"recommended_action": "publish"}])
+
+    monkeypatch.setattr(control, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(control, "inspect_runs", lambda: {})
+    monkeypatch.setattr(control, "find_run", lambda _inspection, _run_id: next(states))
+    monkeypatch.setattr(
+        control, "run_pipeline", lambda *arguments: pipeline_calls.append(arguments)
+    )
+    monkeypatch.setattr(
+        control,
+        "publish_run",
+        lambda _run, run_directory: published_runs.append(run_directory),
+    )
+
+    control.phase_finalize(run_id)
+
+    assert pipeline_calls == [("process-run", "--run-directory", f"data/runs/{run_id}")]
+    assert published_runs == [f"data/runs/{run_id}"]
+
+
+@pytest.mark.parametrize(
+    ("run_kind", "expected_command"),
+    [("backfill", "promote-approved"), ("daily", "promote-run")],
+)
+def test_run_promotion_does_not_call_publication_commands(
+    run_kind: str, expected_command: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    control = _load_owner_control()
+    pipeline_calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(
+        control, "run_pipeline", lambda *arguments: pipeline_calls.append(arguments)
+    )
+
+    control.publish_run({"run_kind": run_kind}, "data/runs/test")
+
+    assert pipeline_calls == [(expected_command, "--run-directory", "data/runs/test")]
+
+
+def test_submit_current_does_not_publish_analytics_or_web_release(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    control = _load_owner_control()
+    normalized_path = tmp_path / "data" / "current" / "source-snapshot.json"
+    normalized_path.parent.mkdir(parents=True)
+    normalized_path.write_text(
+        '{"source_snapshot_id":"source-test","records":[]}', encoding="utf-8"
+    )
+    raw_manifest = tmp_path / "snapshot.json"
+    raw_manifest.write_text("{}", encoding="utf-8")
+    commands: list[tuple[str, ...]] = []
+
+    monkeypatch.setattr(control, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(control, "require_online_submission_environment", lambda: None)
+    monkeypatch.setattr(control, "current_raw_snapshot_manifest", lambda: raw_manifest)
+    monkeypatch.setattr(control, "load_quality_policy", lambda _path: object())
+    monkeypatch.setattr(control, "run_command", lambda *command: commands.append(command))
+    monkeypatch.setattr(
+        control,
+        "phase_publish_online",
+        lambda: pytest.fail("SubmitCurrent must not publish analytics or a Web Release"),
+    )
+
+    control.phase_submit_current()
+
+    assert [command[3] for command in commands] == ["raw", "normalized"]

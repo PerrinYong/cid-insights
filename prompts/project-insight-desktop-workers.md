@@ -38,8 +38,9 @@
 6. 任一 Run 出现 Review、Repair、失败、模型不合规或活动 Attempt 时，停止新一轮并执行
    `Inspect`。主协调 Session 应在既有权限内自主解决低风险、可逆问题，并留下
    `review-resolution.json` 或运行记录；只有不可逆、越权、敏感或产品方向决策才请求 Owner。
-7. 全部晋级后执行 `Status`。达到数据库检查点条件时，由协调 Session 执行 `Compile`、
-   `SubmitCurrent`、`DatabaseStatus` 和 `Progress`。
+7. 全部晋级后执行 `Status`。达到数据库检查点条件时，只执行 `SubmitCurrent`、
+   `DatabaseStatus` 和 `Progress`。不要为项目回填自动执行 `Compile`、重建 Web、渲染 README、
+   生成截图或切换 Web Release；这些动作只在周/月统计、宏观分析或显式发布边界执行。
 8. 执行中若发现控制面、校验器、文档或 Prompt 缺陷，主协调 Session 先保留现场，再进行最小
    迭代、运行相关测试，并按 Owner 当前授权提交工程；修复不得改变分析事实或绕过质量门禁。
 

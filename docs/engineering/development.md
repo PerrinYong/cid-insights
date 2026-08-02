@@ -174,8 +174,8 @@ Pyright、ESLint、Prettier、Testing Library 和 Playwright 只在出现对应�
 
 ## 9. 产品预览截图
 
-README 中的产品预览必须来自当前已发布数据，不能保留与数据摘要冲突的旧截图。发布数据或
-核心页面发生可见变化后，在仓库根目录执行：
+README 产品预览是发布资料，不属于项目 Insight 日常生产。仅当核心页面实现、视觉系统或
+公开发布样本发生有意义的可见变化，并准备更新公开材料时，在仓库根目录执行：
 
 ```powershell
 npm --prefix apps/web run capture:previews
@@ -184,6 +184,6 @@ npm --prefix apps/web run capture:previews
 该命令先完成生产构建，再以固定的 1440 × 900 视口启动本地预览，使用当前数据版本自动选择
 一个已审核项目，并更新 `docs/assets/product-preview/` 中的首页、项目浏览和项目详情截图。
 同时生成的 `manifest.json` 记录数据版本、来源 revision、详情样本的 Agent / 模型来源、
-视口、文件大小和 SHA-256。统一 Verify 和 CI 会运行 `npm run test:previews`；数据已经更新
-但截图未同步、截图被意外修改或尺寸不正确时会阻止通过。提交前仍应逐张进行视觉检查；
+视口、文件大小和 SHA-256。截图任务会触发 Web 构建，因此不得在每个 `Finalize`、每轮回填或
+普通数据提交后自动执行。公开材料发布前应运行 `npm run test:previews` 并逐张视觉检查；
 截图只是 README 的效果预览，不替代桌面端、移动端和可访问性回归。

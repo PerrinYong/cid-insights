@@ -54,6 +54,8 @@ from cid_insights.workflows.daily import (
 )
 from cid_insights.workflows.preflight import inspect_production_readiness
 from cid_insights.workflows.publication import (
+    promote_approved_maintenance_analyses,
+    promote_daily_run,
     publish_approved_maintenance_analyses,
     publish_daily_run,
 )
@@ -691,6 +693,23 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_publication_arguments(partial_publication)
 
+    promotion = subparsers.add_parser(
+        "promote-run",
+        help="Promote a completed daily run without rebuilding derived products",
+    )
+    _add_publication_arguments(promotion)
+
+    partial_promotion = subparsers.add_parser(
+        "promote-approved",
+        help="Promote approved maintenance analyses without rebuilding derived products",
+    )
+    partial_promotion.add_argument("--run-directory", type=Path, required=True)
+    partial_promotion.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+
     mysql_migrate = subparsers.add_parser(
         "mysql-migrate",
         help="Apply versioned CID Insights schemas to Alibaba Cloud RDS MySQL",
@@ -1242,6 +1261,33 @@ def main() -> None:
             FileNotFoundError,
             OSError,
         ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "promote-run":
+        try:
+            summary_path = promote_daily_run(
+                run_directory=args.run_directory,
+                analysis_root=args.analysis_root,
+                baseline_path=args.baseline,
+                link_health_baseline_path=args.link_health_baseline,
+                identity_review_baseline_path=args.identity_review_baseline,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "promote-approved":
+        try:
+            summary_path = promote_approved_maintenance_analyses(
+                run_directory=args.run_directory,
+                analysis_root=args.analysis_root,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(summary_path)

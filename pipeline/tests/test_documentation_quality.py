@@ -4,8 +4,6 @@ import re
 from pathlib import Path
 from urllib.parse import unquote
 
-from cid_insights.owner_status import synchronize_owner_status
-
 EVERGREEN_DOCUMENTS = (
     Path("docs/engineering/testing.md"),
     Path("docs/planning/roadmap.md"),
@@ -15,8 +13,6 @@ DOCUMENT_ROOTS = (
     Path("CHANGELOG.md"),
     Path("pipeline/README.md"),
 )
-PUBLIC_DATA_ROOT = Path("apps/web/public/data")
-
 VOLATILE_PUBLICATION_CLAIMS = (
     re.compile(r"正式样本达到\s*\d"),
     re.compile(r"当前\s*\d[\d,]*\s*个.*正式"),
@@ -42,15 +38,12 @@ def test_evergreen_documents_do_not_copy_volatile_publication_counts() -> None:
     )
 
 
-def test_current_state_tracks_the_verified_publication() -> None:
-    assert (
-        synchronize_owner_status(
-            public_data_root=PUBLIC_DATA_ROOT,
-            document_path=Path("docs/planning/current-state.md"),
-            check=True,
-        )
-        == "unchanged"
-    )
+def test_current_state_contains_one_bounded_release_snapshot() -> None:
+    document = Path("docs/planning/current-state.md").read_text(encoding="utf-8")
+
+    assert document.count("<!-- cid-insights:owner-status:start -->") == 1
+    assert document.count("<!-- cid-insights:owner-status:end -->") == 1
+    assert "执行进度" in document
 
 
 def test_changelog_does_not_claim_implemented_analytics_are_missing() -> None:

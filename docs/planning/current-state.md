@@ -34,9 +34,10 @@ Web 可通过 `PublishOnline` 按依赖顺序发布。
 
 1. 由 Owner 按需驱动新增、变化或指定历史项目的 GPT-5.6+ 证据化 Insight；
 2. 使用 `Status` 明确已分析与未分析项目，覆盖积压不阻塞系统交付；
-3. 使用 `Finalize` 或 `Compile` 生成确定性分析、DuckDB / Parquet 和 Web JSON；
-4. 将增量原始、规范、LLM Insight、周期统计、报告和 Web Release 通过后端 API 提交到
-   阿里云 RDS MySQL；
+3. 使用 `Finalize` 晋级项目 Insight；在周/月统计、宏观分析或发布边界使用 `Compile` 生成
+   DuckDB / Parquet 和 Web JSON；
+4. 将增量原始、规范和项目 Insight 与周期统计、报告、Web Release 分两条链路提交到
+   阿里云 RDS MySQL，避免项目回填隐式触发展示发布；
 5. 在私有生产边界内完善数据和工程，在个人博客子域名发布公开 Web 产品。
 
 ## 2. 已确定的资产与发布策略
@@ -72,7 +73,8 @@ Web 可通过 `PublishOnline` 按依赖顺序发布。
 数据版本 `data-e55af87d3bd18a5bfbd0` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.3` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-08-02T06:31:39Z`
 <!-- cid-insights:owner-status:end -->
 
-README 的“当前公开数据摘要”由当前 Serving 版本确定性生成，是公开数字的首要入口。
+本区块记录最近一次明确生成的发布快照，不随每个项目 Insight 晋级自动改写。实时生产覆盖以
+[执行进度](../operations/执行进度.md)和 `Status` 为准；README 只在明确更新公开材料时同步。
 
 ## 4. 模型来源门槛
 

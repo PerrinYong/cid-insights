@@ -101,10 +101,11 @@ def _run_kind(run_directory: Path) -> RunKind:
 def _completed_publication_names(run_kind: RunKind) -> tuple[str, ...]:
     if run_kind in {RunKind.BACKFILL, RunKind.MANUAL_REVIEW}:
         return (
+            "analysis-promotion-summary.json",
             "maintenance-publication-summary.json",
             "publication-summary.json",
         )
-    return ("publication-summary.json",)
+    return ("analysis-promotion-summary.json", "publication-summary.json")
 
 
 def _job_directories(path: Path) -> list[Path]:
