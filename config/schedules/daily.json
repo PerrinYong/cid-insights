@@ -14,6 +14,7 @@
     365
   ],
   "local_automation": {
+    "enabled": false,
     "automation_id": "cid-insights",
     "execution_environment": "local",
     "at": "01:00",

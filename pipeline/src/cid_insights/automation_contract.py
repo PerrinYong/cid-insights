@@ -38,6 +38,15 @@ def default_local_automation_path(schedule_path: Path) -> Path:
     return Path.home() / ".codex" / "automations" / automation_id / "automation.toml"
 
 
+def local_automation_is_enabled(schedule_path: Path) -> bool:
+    """Return whether the schedule currently requires the Codex automation."""
+    schedule = _load_daily_schedule(schedule_path)
+    enabled = schedule["local_automation"].get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ValueError("local automation setting 'enabled' must be a boolean")
+    return enabled
+
+
 def _load_daily_schedule(schedule_path: Path) -> dict[str, Any]:
     schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
     if not isinstance(schedule, dict):

@@ -79,10 +79,17 @@ def _inspect(
     baseline_path: Path,
     *,
     automation_path: Path | None = None,
+    automation_enabled: bool = True,
 ):
     if automation_path is None:
         automation_path = repository_root.parent / f"{repository_root.name}-automation.toml"
         _write_local_automation(automation_path, repository_root=repository_root)
+    schedule_path = repository_root.parent / f"{repository_root.name}-schedule.json"
+    schedule = json.loads(
+        (PROJECT_ROOT / "config/schedules/daily.json").read_text(encoding="utf-8")
+    )
+    schedule["local_automation"]["enabled"] = automation_enabled
+    schedule_path.write_text(json.dumps(schedule), encoding="utf-8")
     return inspect_production_readiness(
         repository_root=repository_root,
         baseline_path=baseline_path,
@@ -92,8 +99,8 @@ def _inspect(
         identity_policy_path=PROJECT_ROOT / "config/identity/project-decisions.json",
         link_health_policy_path=PROJECT_ROOT / "config/quality/link-health.json",
         quality_policy_path=PROJECT_ROOT / "config/quality/defaults.json",
-        taxonomy_path=PROJECT_ROOT / "config/taxonomy/2026.1.json",
-        schedule_path=PROJECT_ROOT / "config/schedules/daily.json",
+        taxonomy_path=PROJECT_ROOT / "config/taxonomy/2026.2.json",
+        schedule_path=schedule_path,
         local_automation_path=automation_path,
     )
 
@@ -199,6 +206,28 @@ def test_preflight_blocks_a_missing_local_automation(tmp_path: Path) -> None:
     assert not report.safe_to_start
     assert report.local_automation_aligned is False
     assert {issue.code for issue in report.issues} == {"local_automation_missing"}
+
+
+def test_preflight_allows_manual_mode_with_a_paused_or_missing_automation(
+    tmp_path: Path,
+) -> None:
+    repository_root = tmp_path / "repository"
+    repository_root.mkdir()
+    _initialize_repository(repository_root)
+    baseline_path = repository_root / "current/source-snapshot.json"
+    _write_source_baseline(baseline_path)
+
+    report = _inspect(
+        repository_root,
+        baseline_path,
+        automation_path=tmp_path / "missing-automation.toml",
+        automation_enabled=False,
+    )
+
+    assert report.safe_to_start
+    assert report.local_automation_aligned is True
+    assert report.passed_check_count == report.required_check_count == 11
+    assert not report.issues
 
 
 def test_preflight_blocks_a_non_project_automation_target(tmp_path: Path) -> None:
