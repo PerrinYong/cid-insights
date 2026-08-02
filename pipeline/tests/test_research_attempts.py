@@ -155,6 +155,68 @@ def test_failed_attempt_output_is_archived_before_retry(tmp_path: Path) -> None:
     assert ledger.attempts[0].archived_output_directory == ("attempt-history/attempt-001-output")
 
 
+def test_review_resolution_authorizes_repair_attempt_without_archiving_bundle(
+    tmp_path: Path,
+) -> None:
+    job_directory = _job_directory(tmp_path)
+    schedule_path = _schedule(tmp_path)
+    started_at = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at,
+    )
+    _write_complete_output(job_directory)
+    finish_research_attempt(
+        job_directory=job_directory,
+        outcome="success",
+        now=started_at + timedelta(minutes=10),
+    )
+    (job_directory / "review-resolution.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "job_id": "job-demo",
+                "run_id": "daily",
+                "project_id": "project-demo",
+                "resolution": "requeue_after_review",
+                "reviewer_note": "Repair the reviewed bundle without discarding its evidence.",
+                "initial_disposition": "review_required",
+                "initial_reasons": ["Analysis confidence is below the review threshold."],
+                "initial_bundle_sha256": "a" * 64,
+                "resolved_bundle_sha256": "a" * 64,
+                "content_changed": False,
+                "resolved_at": (started_at + timedelta(minutes=15)).isoformat(),
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    repair = begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at + timedelta(minutes=20),
+    )
+
+    assert repair.started_new_attempt
+    assert repair.attempt_number == 2
+    assert (job_directory / "output" / "project-analysis.json").is_file()
+    assert not (job_directory / "attempt-history").exists()
+
+    finish_research_attempt(
+        job_directory=job_directory,
+        outcome="success",
+        now=started_at + timedelta(minutes=30),
+    )
+    with pytest.raises(ValueError, match="successful research attempt cannot be started again"):
+        begin_research_attempt(
+            job_directory=job_directory,
+            schedule_path=schedule_path,
+            now=started_at + timedelta(minutes=40),
+        )
+
+
 def test_retry_limit_requires_explicit_additional_authorization(tmp_path: Path) -> None:
     job_directory = _job_directory(tmp_path)
     schedule_path = _schedule(tmp_path)
