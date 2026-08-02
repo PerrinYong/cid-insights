@@ -59,7 +59,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 
 | 工作 | 步骤 |
 | --- | --- |
-| 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review` |
+| 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review`、`ResumeReview` |
 | 增量来源 | `Prepare` → `Research` → `Finalize` → `Status` |
 | 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`DesktopWorkerNext` |
 | 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove` |

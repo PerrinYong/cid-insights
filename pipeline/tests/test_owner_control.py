@@ -227,6 +227,26 @@ def test_owner_parser_exposes_agent_assisted_progress_surface() -> None:
     assert arguments.progress_note == "Two items require review."
 
 
+def test_owner_parser_exposes_review_resume_surface() -> None:
+    control = _load_owner_control()
+    arguments = control.create_argument_parser().parse_args(
+        [
+            "resumereview",
+            "--run-id",
+            "backfill-test",
+            "--job-id",
+            "job-test",
+            "--review-note",
+            "Corrected deterministic validation failures.",
+        ]
+    )
+
+    assert arguments.phase == "resumereview"
+    assert arguments.run_id == "backfill-test"
+    assert arguments.job_id == "job-test"
+    assert arguments.review_note == "Corrected deterministic validation failures."
+
+
 def test_control_step_catalog_drives_parser_and_describes_every_phase(capsys) -> None:
     control = _load_owner_control()
     catalog = control.load_control_steps()

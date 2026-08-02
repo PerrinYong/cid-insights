@@ -47,6 +47,14 @@
       "arguments": ""
     },
     {
+      "id": "resumereview",
+      "category": "project_insight",
+      "execution": "deterministic_program",
+      "purpose": "记录一次复核修订，并将指定 review 或 failed Job 返回确定性校验队列。",
+      "phase": "ResumeReview",
+      "arguments": "--run-id <run-id> --job-id <job-id> --review-note <note>"
+    },
+    {
       "id": "prepare",
       "category": "source_data",
       "execution": "deterministic_program",

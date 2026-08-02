@@ -137,6 +137,7 @@ def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
         "--batch-count": "-BatchCount",
         "--completed-step": "-CompletedStep",
         "--execute-agent": "-ExecuteAgent",
+        "--job-id": "-JobId",
         "--outcome": "-Outcome",
         "--period-start": "-PeriodStart",
         "--period-end": "-PeriodEnd",
@@ -1823,6 +1824,22 @@ def phase_finalize(run_id: str) -> None:
             raise ControlPlaneError(f"Run {run_id} cannot be finalized from action '{action}'.")
 
 
+def phase_resume_review(run_id: str, job_id: str, review_note: str) -> None:
+    """Return one reviewed or rejected Job to deterministic validation."""
+    run_directory = REPOSITORY_ROOT / "data/runs" / run_id
+    if not run_directory.is_dir():
+        raise ControlPlaneError(f"Run directory does not exist: data/runs/{run_id}")
+    run_pipeline(
+        "resume-review",
+        "--run-directory",
+        str(run_directory.relative_to(REPOSITORY_ROOT)),
+        "--job-id",
+        job_id,
+        "--note",
+        review_note,
+    )
+
+
 def phase_compile() -> None:
     require_baseline("Incremental baseline is missing. Bootstrap or complete a daily run first.")
     serving_arguments = [
@@ -2147,6 +2164,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--step", type=str.lower)
     parser.add_argument("--json", action="store_true", dest="json_output")
     parser.add_argument("--run-id", default=None)
+    parser.add_argument("--job-id")
     parser.add_argument("--limit", type=int, choices=range(1, 101))
     parser.add_argument("--batch-count", type=int, choices=range(1, 101), default=1)
     parser.add_argument(
@@ -2209,6 +2227,12 @@ def main() -> int:
         )
     if arguments.project_id and arguments.phase != "analyze":
         raise ControlPlaneError("--project-id is only valid with the Analyze phase.")
+    if arguments.job_id is not None and arguments.phase != "resumereview":
+        raise ControlPlaneError("--job-id is only valid with ResumeReview.")
+    if arguments.phase == "resumereview" and (
+        arguments.job_id is None or arguments.review_note is None
+    ):
+        raise ControlPlaneError("ResumeReview requires --job-id and --review-note.")
     if arguments.batch_count != 1 and arguments.phase not in {
         "analyzeloop",
         "desktopanalyze",
@@ -2258,6 +2282,9 @@ def main() -> int:
             progress_note=arguments.progress_note,
         ),
         "review": phase_review,
+        "resumereview": lambda: phase_resume_review(
+            run_id, arguments.job_id, arguments.review_note
+        ),
         "prepare": lambda: phase_prepare(run_id),
         "research": lambda: phase_research(run_id, limit, arguments.execute_agent),
         "backfill": lambda: phase_backfill(run_id, limit, selection_strategy),

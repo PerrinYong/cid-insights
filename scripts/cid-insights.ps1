@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "ResumeReview", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$Step,
@@ -9,6 +9,8 @@ param(
     [switch]$Json,
 
     [string]$RunId,
+
+    [string]$JobId,
 
     [ValidateRange(1, 100)]
     [int]$Limit,
@@ -62,6 +64,9 @@ if ($Json) {
 }
 if ($PSBoundParameters.ContainsKey("RunId")) {
     $arguments += @("--run-id", $RunId)
+}
+if ($PSBoundParameters.ContainsKey("JobId")) {
+    $arguments += @("--job-id", $JobId)
 }
 if ($PSBoundParameters.ContainsKey("Limit")) {
     $arguments += @("--limit", $Limit.ToString())
