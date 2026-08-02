@@ -20,6 +20,7 @@ __pycache__/
 *.egg
 .pytest_cache/
 .ruff_cache/
+.tmp/
 
 # Environments
 .env
