@@ -28,6 +28,8 @@ from cid_insights.quality import (
     check_analysis_content_consistency,
     load_analysis_job,
     load_quality_policy,
+    load_taxonomy,
+    review_analysis_bundle,
 )
 from cid_insights.readme_summary import synchronize_readme_summary
 from cid_insights.research_attempts import (
@@ -510,6 +512,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--job",
         type=Path,
         help="Also verify the bundle against its Analysis Job requirements",
+    )
+    validate.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    validate.add_argument(
+        "--taxonomy",
+        type=Path,
+        default=Path("config/taxonomy/2026.1.json"),
     )
 
     process = subparsers.add_parser(
@@ -1021,6 +1033,17 @@ def main() -> None:
                     )
                 if job_issues:
                     raise ValueError("\n".join(job_issues))
+                review = review_analysis_bundle(
+                    job=job,
+                    bundle=bundle,
+                    policy=load_quality_policy(args.quality_policy),
+                    taxonomy=load_taxonomy(args.taxonomy),
+                )
+                rejected_checks = [
+                    check.message for check in review.checks if check.status.value == "failed"
+                ]
+                if rejected_checks:
+                    raise ValueError("\n".join(rejected_checks))
         except (ValidationError, ValueError, FileNotFoundError) as error:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error

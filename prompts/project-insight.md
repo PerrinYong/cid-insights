@@ -14,7 +14,7 @@
 ## 输入
 
 - `analysis-job.json`
-- 当前 taxonomy
+- `config/taxonomy/{analysis-job.json.taxonomy_version}.json`；所有分类字段只能使用对应维度列出的值
 - `project-analysis.schema.json`
 - `evidence.schema.json`
 - `research-source-snapshots.schema.json`
@@ -34,7 +34,8 @@
 6. 从受控分类体系选择标签；默认不提交新词，仅在现有词表无法表达可跨项目复用的核心
    概念时写入建议字段。
 7. 明确区分事实、代码事实、结构化提取、分析推断和编辑洞察。
-8. 输出固定格式文件并运行项目提供的校验命令。
+8. 输出固定格式文件并运行项目提供的带 Job 校验命令；校验失败时在同一 Attempt 内修正并重跑，
+   不得把可由程序发现的 Taxonomy 或契约错误交给 Finalize。
 
 ## 输出
 

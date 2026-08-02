@@ -28,7 +28,8 @@ CLI 会提供 `CID_INSIGHTS_*` 环境变量；Desktop Session 没有环境变量
 5. `agent-run.json` 使用 Agent Run 1.2，记录实际 Agent、模型、推理强度、`service_tier`、
    执行界面、Prompt 与真实 UTC 时间；
    `orchestration_prompt` 写 `prompts/project-insight-run.md`。
-6. 每项执行带 Job 的 `validate-bundle`，再以真实结果完成 Research Attempt。
+6. 每项执行带 Job 的 `validate-bundle`；该命令同时检查 Schema、Job、Evidence 与受控 Taxonomy。
+   失败时在同一 Attempt 内修正并重跑，通过后才以 success 完成 Research Attempt。
 7. 不执行合并、统计、宏观 Insight、发布、前端构建、Git commit 或 push。
 
 结束时只报告成功、失败、待处理、待复核数量，以及实际 Agent、模型、推理强度和服务档位。

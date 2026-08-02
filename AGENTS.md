@@ -119,6 +119,8 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
 1. 正式入口必须先由程序创建 Job；不得绕过队列直接写 `data/analysis-artifacts/`。
 2. 程序按项目、来源指纹、正式资产和活动 Job 去重；执行前仍须调用 Attempt 检查。
 3. Agent 只写 Job 指定的 `output/`；`Finalize` 负责校验和晋级。
+   Worker 必须执行带 `--job` 的 `validate-bundle`；该前置门禁同时校验受控 Taxonomy，失败时在
+   同一 Attempt 内修正，不能把确定性错误推迟给协调器。
 4. 单项目 Insight 使用 `gpt-5.6-terra`、`medium`、Standard（非 Fast）；周报、月报、
    趋势及其他宏观 Insight 使用 `gpt-5.6-sol`、`medium`、Standard。实际 Agent、精确模型、
    推理强度、服务档位、执行界面、Prompt 版本、时间与结果路径必须写入运行记录。

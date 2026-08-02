@@ -340,6 +340,60 @@ def test_validate_bundle_command_enforces_analysis_job_snapshot_requirement(
     assert "requires Evidence 1.1 and source snapshots" in capsys.readouterr().err
 
 
+def test_validate_bundle_command_rejects_uncontrolled_taxonomy_before_finalize(
+    monkeypatch,
+    capsys,
+    tmp_path: Path,
+) -> None:
+    bundle_directory = tmp_path / "analysis-bundle"
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, bundle_directory)
+    analysis_path = bundle_directory / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["taxonomy"]["primary_jtbd"] = "invented_task"
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    job = AnalysisJob(
+        job_id="20260729-project-demo",
+        run_id="test-run",
+        project_id="project-demo",
+        source_fingerprint="a" * 64,
+        reason="historical_backfill",
+        source_record=SourceRecordInput(
+            name="示例项目",
+            description="用于测试的合成项目",
+            developer="示例开发者",
+            project_url="https://example.com",
+            source_board="general",
+        ),
+        research_targets=["upstream_record"],
+        required_schema="project-analysis-2.1",
+        evidence_snapshot_requirement="optional",
+        taxonomy_version="2026.1",
+        output_directory=bundle_directory.as_posix(),
+    )
+    job_path = tmp_path / "analysis-job.json"
+    job_path.write_text(job.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "cid-insights",
+            "validate-bundle",
+            "--directory",
+            str(bundle_directory),
+            "--job",
+            str(job_path),
+        ],
+    )
+
+    with pytest.raises(SystemExit) as exit_error:
+        main()
+
+    assert exit_error.value.code == 1
+    assert "Uncontrolled Job To Be Done: invented_task" in capsys.readouterr().err
+
+
 def test_export_schemas_command_keeps_public_filenames(
     monkeypatch,
     capsys,
