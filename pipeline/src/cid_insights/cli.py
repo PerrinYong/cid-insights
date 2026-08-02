@@ -65,6 +65,18 @@ from cid_insights.workflows.review import process_analysis_outputs, resume_revie
 from cid_insights.workflows.run_status import inspect_runs
 
 TRIGGERED_VIA_CHOICES = ("pipeline_cli", "owner_control", "scheduled_task")
+PRE_FINALIZE_REQUIRED_CHECKS = {
+    "project_name_is_consistent",
+    "domains_are_controlled",
+    "users_are_controlled",
+    "primary_jtbd_is_controlled",
+    "capabilities_are_controlled",
+    "product_forms_are_controlled",
+    "technologies_are_controlled",
+    "delivery_modes_are_controlled",
+    "ai_role_is_controlled",
+    "taxonomy_suggestions_reviewed",
+}
 
 
 def _format_validation_error(error: Exception) -> str:
@@ -1040,7 +1052,13 @@ def main() -> None:
                     taxonomy=load_taxonomy(args.taxonomy),
                 )
                 rejected_checks = [
-                    check.message for check in review.checks if check.status.value == "failed"
+                    check.message
+                    for check in review.checks
+                    if check.status.value == "failed"
+                    or (
+                        check.check_id in PRE_FINALIZE_REQUIRED_CHECKS
+                        and check.status.value != "passed"
+                    )
                 ]
                 if rejected_checks:
                     raise ValueError("\n".join(rejected_checks))
