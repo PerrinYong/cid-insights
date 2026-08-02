@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 
 import { chromium } from '@playwright/test'
@@ -39,10 +40,23 @@ async function waitForStablePage(page, baseUrl, route, readySelector) {
 }
 
 async function capture(page, fileName) {
-  await page.screenshot({
-    path: path.join(outputDirectory, fileName),
+  const screenshot = await page.screenshot({
     animations: 'disabled',
   })
+  const outputPath = path.join(outputDirectory, fileName)
+
+  // Windows preview/indexing processes can briefly hold an existing PNG open.
+  // The screenshot is already captured, so retry only the bounded file write.
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    try {
+      await writeFile(outputPath, screenshot)
+      return
+    } catch (error) {
+      const retryableCodes = new Set(['EACCES', 'EBUSY', 'EPERM', 'UNKNOWN'])
+      if (attempt === 5 || !retryableCodes.has(error?.code)) throw error
+      await delay(100 * 2 ** (attempt - 1))
+    }
+  }
 }
 
 async function describePreviewFile(fileName) {
