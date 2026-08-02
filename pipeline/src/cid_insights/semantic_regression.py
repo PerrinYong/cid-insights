@@ -88,6 +88,39 @@ def inspect_semantic_regressions(
                 if str(concept).casefold() not in editorial_text:
                     issues.append(f"required editorial concept is missing: {concept}")
 
+            business = analysis.business_and_technology.business_perspective
+            technical = analysis.business_and_technology.technical_implementation
+            business_text = "\n".join(
+                (
+                    (business.real_world_problem or "") if business is not None else "",
+                    *(business.demand_origins if business is not None else []),
+                )
+            ).casefold()
+            technical_text = "\n".join(
+                (
+                    (technical.technical_problem or "") if technical is not None else "",
+                    technical.architecture_summary if technical is not None else "",
+                )
+            ).casefold()
+            for concept in expected.get("required_business_concepts", []):
+                if str(concept).casefold() not in business_text:
+                    issues.append(f"required business concept is missing: {concept}")
+            for concept in expected.get("required_technical_concepts", []):
+                if str(concept).casefold() not in technical_text:
+                    issues.append(f"required technical concept is missing: {concept}")
+
+            required_taxonomy_tags = {
+                "required_human_need_tags": set(analysis.taxonomy.human_need_tags),
+                "required_technical_domain_tags": set(analysis.taxonomy.technical_domain_tags),
+                "required_technical_layer_tags": set(analysis.taxonomy.technical_layer_tags),
+            }
+            for expectation_name, actual_tags in required_taxonomy_tags.items():
+                for required_tag in expected.get(expectation_name, []):
+                    if required_tag not in actual_tags:
+                        issues.append(
+                            f"required taxonomy tag is missing ({expectation_name}): {required_tag}"
+                        )
+
         results.append(
             {
                 "project_id": project_id,

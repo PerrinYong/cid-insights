@@ -75,7 +75,7 @@
       "id": "backfill",
       "category": "project_insight",
       "execution": "deterministic_program",
-      "purpose": "从未覆盖项目中创建一个有界历史回填运行，不执行 LLM。",
+      "purpose": "优先为当前来源匹配的旧 Insight 创建双视角增量升级任务，再为未覆盖项目创建有界回填；不执行 LLM。",
       "phase": "Backfill",
       "arguments": "--run-id <run-id> --limit <N>"
     },
@@ -127,7 +127,7 @@
       "id": "desktopworkeradvance",
       "category": "project_insight",
       "execution": "desktop_child_sessions",
-      "purpose": "处理单个 Worker 的完成事件：Finalize 当前 Run，并立即原子领取下一个未分析项目。",
+      "purpose": "处理单个 Worker 的完成事件：Finalize 当前 Run，并立即原子领取下一个升级或未分析项目。",
       "phase": "DesktopWorkerAdvance",
       "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-10>"
     },
@@ -135,7 +135,7 @@
       "id": "desktopworkernext",
       "category": "project_insight",
       "execution": "desktop_child_sessions",
-      "purpose": "恢复入口：为已经单独 Finalize 的空闲 Worker 原子领取下一个未分析项目。",
+      "purpose": "恢复入口：为已经单独 Finalize 的空闲 Worker原子领取下一个升级或未分析项目。",
       "phase": "DesktopWorkerNext",
       "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-10>"
     },

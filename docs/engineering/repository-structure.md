@@ -142,6 +142,8 @@ API 与 Web Release 不接受缺少该记录的报告。
 `prompts/project-insight-run.md`，不会形成第二套分析规则。
 
 `DesktopWorkers` 是常规滚动并行入口：控制面启动固定 Worker 池和有界 Campaign，生成互斥单项目 Run、
+优先调度当前来源匹配的 2.0 / 2.1 双视角升级，再调度未覆盖项目；升级 Job 在自身目录隔离保存并
+预置旧 Bundle，Worker 只补充 2.2 新语义和必要证据，不覆盖历史正式资产。
 `data/owner/desktop-workers-manifest.json` 和协调 Prompt；当前 Desktop Session 再通过内置任务
 接口优先复用 `data/owner/desktop-worker-pool.json` 的稳定 Worker 映射，仅补建缺失或失效
 Session。控制面不启动 CLI 子进程冒充 Desktop Worker，Worker 不写共享状态，Finalize 仍由

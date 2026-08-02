@@ -6,7 +6,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
+from cid_insights.contracts.analysis import (
+    AnalysisBundle,
+    AnalysisJob,
+    PriorAnalysisReference,
+    SourceRecordInput,
+)
+from cid_insights.contracts.files import analysis_bundle_sha256
 from cid_insights.contracts.source import (
     ChangeKind,
     ChangeSet,
@@ -74,11 +80,25 @@ def create_analysis_job_for_record(
     trigger_mode: str,
     triggered_via: str,
     requested_at: datetime | None = None,
+    prior_analysis: tuple[AnalysisBundle, Path] | None = None,
 ) -> AnalysisJob:
+    if prior_analysis is not None:
+        reason = "perspective_upgrade"
     job_id = f"{run_id}-{record.project_id}-{reason}"
     job_source_record = source_record_input(record)
+    prior_reference = None
+    if prior_analysis is not None:
+        prior_bundle, prior_directory = prior_analysis
+        bundle_sha256 = analysis_bundle_sha256(prior_directory)
+        if bundle_sha256 is None:
+            raise ValueError(f"prior analysis bundle is incomplete: {prior_directory}")
+        prior_reference = PriorAnalysisReference(
+            analysis_id=prior_bundle.analysis.analysis_id,
+            schema_version=prior_bundle.analysis.schema_version,
+            bundle_sha256=bundle_sha256,
+        )
     return AnalysisJob(
-        schema_version="1.3",
+        schema_version="1.4",
         job_id=job_id,
         run_id=run_id,
         project_id=record.project_id,
@@ -87,7 +107,7 @@ def create_analysis_job_for_record(
         source_record=job_source_record,
         research_targets=_research_targets(record),
         required_schema="project-analysis-2.2",
-        prompt_version="project-research-2.6",
+        prompt_version="project-research-2.7",
         evidence_snapshot_requirement="required",
         taxonomy_version=taxonomy_version,
         output_directory=(run_directory / "jobs" / "pending" / job_id / "output").as_posix(),
@@ -97,6 +117,8 @@ def create_analysis_job_for_record(
         required_model=PROJECT_INSIGHT_MODEL_POLICY.model,
         required_reasoning_effort=PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort,
         required_service_tier=PROJECT_INSIGHT_MODEL_POLICY.service_tier,
+        analysis_mode="perspective_upgrade" if prior_analysis is not None else "full_research",
+        prior_analysis=prior_reference,
     )
 
 

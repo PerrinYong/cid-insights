@@ -202,9 +202,9 @@ python -m cid_insights inspect-runs --active-only
    - 存在 review required、rejected 或 repair issue 时不得部分发布。
    两种维护发布都不得更新来源基线。
    任一种维护发布成功后直接核对覆盖率和运行状态；不要编译 Serving、构建 Web 或生成截图。
-6. 已完成运行中的旧任务不再占用队列；当前质量策略不认可的旧模型结论，以及输入指纹不再
-   匹配当前规范来源记录的过期分析，都视为未覆盖，必须由符合
-   `analysis_provenance` 的实际模型重新研究。
+6. 已完成运行中的旧任务不再占用队列。模型合规、来源指纹仍匹配但 Schema 低于 2.2 的旧结论
+   优先进入 `perspective_upgrade`，复用原 Evidence 与快照补齐双视角；旧模型不合规或来源指纹
+   已变化的分析必须重新研究。
 7. 不在同一循环连续创建多个回填运行；剩余历史项目由后续每日循环渐进处理。
 
 ## 6. 项目 Insight 晋级后验证

@@ -11,20 +11,17 @@ ANALYSIS_ROOT = REPOSITORY_ROOT / "data/analysis-artifacts"
 QUALITY_POLICY_PATH = REPOSITORY_ROOT / "config/quality/defaults.json"
 
 
-def test_legacy_semantic_regressions_are_excluded_by_the_current_schema_policy() -> None:
+def test_project_analysis_22_semantic_regressions_are_current() -> None:
     report = inspect_semantic_regressions(
         regression_path=REGRESSION_PATH,
         analysis_root=ANALYSIS_ROOT,
         quality_policy_path=QUALITY_POLICY_PATH,
     )
 
-    assert report["ready"] is False
+    assert report["ready"] is True
     assert report["case_count"] >= 8
-    assert report["failed_count"] == report["case_count"]
-    assert all(
-        result["issues"] == ["no provenance-eligible published analysis exists"]
-        for result in report["results"]
-    )
+    assert report["passed_count"] == report["case_count"]
+    assert report["failed_count"] == 0
     assert report["human_reviewed_count"] + report["agent_curated_count"] == report["case_count"]
 
 

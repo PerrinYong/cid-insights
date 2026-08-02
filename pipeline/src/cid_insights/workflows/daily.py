@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import tempfile
 from datetime import date, datetime, timezone
 from enum import Enum
@@ -8,9 +9,17 @@ from pathlib import Path
 
 from pydantic import Field
 
-from cid_insights.analysis_jobs import create_analysis_job_for_record, create_analysis_jobs
+from cid_insights.analysis_catalog import load_latest_reusable_analysis_directories
+from cid_insights.analysis_jobs import (
+    analysis_input_fingerprint,
+    create_analysis_job_for_record,
+    create_analysis_jobs,
+    source_record_input,
+)
 from cid_insights.changes import detect_project_changes
+from cid_insights.contracts.analysis import AnalysisBundle
 from cid_insights.contracts.base import ContractModel
+from cid_insights.contracts.files import analysis_bundle_relative_paths
 from cid_insights.contracts.source import (
     IssueSeverity,
     ParsedSourceSnapshot,
@@ -113,7 +122,7 @@ class DailyRunState(ContractModel):
 
 
 class BackfillRunSummary(ContractModel):
-    schema_version: str = "1.3"
+    schema_version: str = "1.4"
     run_id: str
     source_snapshot_id: str
     source_revision: str
@@ -129,6 +138,8 @@ class BackfillRunSummary(ContractModel):
     skipped_outside_window_count: int = Field(ge=0)
     skipped_queued_count: int = Field(ge=0)
     analysis_job_count: int = Field(ge=0)
+    perspective_upgrade_job_count: int = Field(default=0, ge=0)
+    full_research_job_count: int = Field(default=0, ge=0)
     parsed_snapshot_path: str
     triggered_via: str = "legacy_unknown"
 
@@ -270,6 +281,51 @@ def _backfill_candidate(records: list[SourceRecord]) -> BackfillCandidate:
     )
 
 
+def _stage_prior_analysis(job_directory: Path, prior_directory: Path) -> None:
+    destination = job_directory / "input" / "prior-analysis"
+    for relative_path in analysis_bundle_relative_paths(prior_directory):
+        source_path = prior_directory / relative_path
+        destination_path = destination / relative_path
+        destination_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_path, destination_path)
+
+    output_directory = job_directory / "output"
+    seed_paths = {
+        Path("project-analysis.json"),
+        Path("project-brief.md"),
+        Path("evidence.json"),
+        Path("source-snapshots.json"),
+    }
+    for relative_path in analysis_bundle_relative_paths(prior_directory):
+        if relative_path not in seed_paths and relative_path.parts[:1] != ("source-snapshots",):
+            continue
+        source_path = prior_directory / relative_path
+        destination_path = output_directory / relative_path
+        destination_path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source_path, destination_path)
+
+
+def _current_reusable_analysis_directories(
+    *,
+    records_by_project: dict[str, list[SourceRecord]],
+    analysis_root: Path,
+    quality_policy_path: Path,
+) -> dict[str, tuple[AnalysisBundle, Path]]:
+    reusable_analyses = load_latest_reusable_analysis_directories(
+        analysis_root,
+        load_quality_policy(quality_policy_path),
+    )
+    return {
+        project_id: reusable_analysis
+        for project_id, reusable_analysis in reusable_analyses.items()
+        if project_id in records_by_project
+        and reusable_analysis[0].run.source_fingerprint
+        == analysis_input_fingerprint(
+            source_record_input(representative_source_record(records_by_project[project_id]))
+        )
+    }
+
+
 def prepare_backfill_run(
     *,
     runs_root: Path,
@@ -307,7 +363,7 @@ def prepare_backfill_run(
             or existing_summary.selection_strategy != selection_strategy
             or existing_summary.requested_limit != limit
             or (
-                existing_summary.schema_version == "1.3"
+                existing_summary.schema_version in {"1.3", "1.4"}
                 and existing_summary.triggered_via != triggered_via
             )
         ):
@@ -317,6 +373,7 @@ def prepare_backfill_run(
     baseline = _load_baseline(baseline_path)
     if baseline is None:
         raise ValueError("backfill requires an initialized source baseline")
+    quality_policy = load_quality_policy(quality_policy_path)
     analyzed_project_ids = current_analysis_project_ids(
         baseline,
         analysis_root=analysis_root,
@@ -329,6 +386,11 @@ def prepare_backfill_run(
     records_by_project: dict[str, list[SourceRecord]] = {}
     for record in baseline.records:
         records_by_project.setdefault(record.project_id, []).append(record)
+    current_reusable_analyses = _current_reusable_analysis_directories(
+        records_by_project=records_by_project,
+        analysis_root=analysis_root,
+        quality_policy_path=quality_policy_path,
+    )
     all_projects = [
         _backfill_candidate(project_records) for project_records in records_by_project.values()
     ]
@@ -350,15 +412,42 @@ def prepare_backfill_run(
         for candidate in window_candidates
         if candidate.record.project_id not in queued_project_ids
     ]
-    selected_candidates = select_backfill_candidates(
-        eligible_candidates=eligible_candidates,
+    upgrade_candidates = [
+        candidate
+        for candidate in eligible_candidates
+        if candidate.record.project_id in current_reusable_analyses
+    ]
+    full_research_candidates = [
+        candidate
+        for candidate in eligible_candidates
+        if candidate.record.project_id not in current_reusable_analyses
+    ]
+    selected_upgrade_candidates = select_backfill_candidates(
+        eligible_candidates=upgrade_candidates,
         all_projects=all_projects,
         analyzed_project_ids=analyzed_project_ids,
         queued_project_ids=queued_project_ids,
         selection_strategy=selection_strategy,
-        guardrails=load_quality_policy(quality_policy_path).trend_guardrails,
+        guardrails=quality_policy.trend_guardrails,
         limit=limit,
     )
+    selected_upgrade_ids = {
+        candidate.record.project_id for candidate in selected_upgrade_candidates
+    }
+    remaining_limit = limit - len(selected_upgrade_candidates)
+    selected_full_research_candidates = select_backfill_candidates(
+        eligible_candidates=full_research_candidates,
+        all_projects=all_projects,
+        analyzed_project_ids=analyzed_project_ids,
+        queued_project_ids=queued_project_ids | selected_upgrade_ids,
+        selection_strategy=selection_strategy,
+        guardrails=quality_policy.trend_guardrails,
+        limit=remaining_limit,
+    )
+    selected_candidates = [
+        *selected_upgrade_candidates,
+        *selected_full_research_candidates,
+    ]
     selected_records = [candidate.record for candidate in selected_candidates]
     jobs = [
         create_analysis_job_for_record(
@@ -369,6 +458,7 @@ def prepare_backfill_run(
             reason="historical_backfill",
             trigger_mode="incremental_queue",
             triggered_via=triggered_via,
+            prior_analysis=current_reusable_analyses.get(record.project_id),
         )
         for record in selected_records
     ]
@@ -377,6 +467,11 @@ def prepare_backfill_run(
     for job in jobs:
         job_directory = run_directory / "jobs" / "pending" / job.job_id
         _write_contract(job_directory / "analysis-job.json", job)
+        if job.prior_analysis is not None:
+            _stage_prior_analysis(
+                job_directory,
+                current_reusable_analyses[job.project_id][1],
+            )
         (job_directory / "output").mkdir(parents=True, exist_ok=True)
 
     summary = BackfillRunSummary(
@@ -397,6 +492,8 @@ def prepare_backfill_run(
         skipped_outside_window_count=len(candidates) - len(window_candidates),
         skipped_queued_count=len(window_candidates) - len(eligible_candidates),
         analysis_job_count=len(jobs),
+        perspective_upgrade_job_count=len(selected_upgrade_candidates),
+        full_research_job_count=len(selected_full_research_candidates),
         parsed_snapshot_path=parsed_snapshot_path.as_posix(),
         triggered_via=triggered_via,
     )
@@ -449,6 +546,11 @@ def prepare_manual_review_run(
     records_by_project: dict[str, list[SourceRecord]] = {}
     for record in baseline.records:
         records_by_project.setdefault(record.project_id, []).append(record)
+    current_reusable_analyses = _current_reusable_analysis_directories(
+        records_by_project=records_by_project,
+        analysis_root=analysis_root,
+        quality_policy_path=quality_policy_path,
+    )
     missing_project_ids = [
         project_id for project_id in requested_project_ids if project_id not in records_by_project
     ]
@@ -490,6 +592,7 @@ def prepare_manual_review_run(
             reason="manual_review",
             trigger_mode="specified_projects",
             triggered_via=triggered_via,
+            prior_analysis=current_reusable_analyses.get(record.project_id),
         )
         for record in selected_records
     ]
@@ -498,6 +601,11 @@ def prepare_manual_review_run(
     for job in jobs:
         job_directory = run_directory / "jobs" / "pending" / job.job_id
         _write_contract(job_directory / "analysis-job.json", job)
+        if job.prior_analysis is not None:
+            _stage_prior_analysis(
+                job_directory,
+                current_reusable_analyses[job.project_id][1],
+            )
         (job_directory / "output").mkdir(parents=True, exist_ok=True)
 
     summary = ManualReviewRunSummary(

@@ -2,10 +2,54 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
+from cid_insights.analysis_provenance import (
+    analysis_bundle_meets_publication_policy,
+    analysis_run_meets_provenance_policy,
+    analysis_schema_meets_minimum,
+)
 from cid_insights.contracts.analysis import AnalysisBundle, AnalysisJob
 from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.review import QualityPolicy
+
+
+def load_latest_reusable_analysis_directories(
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+) -> dict[str, tuple[AnalysisBundle, Path]]:
+    """Return current-model legacy bundles that can seed a schema upgrade.
+
+    Publication eligibility is intentionally not required: these bundles are the
+    inputs that need semantic supplementation before they may become current.
+    """
+    analyses_by_project: dict[str, list[tuple[AnalysisBundle, Path]]] = {}
+    if not analysis_root.exists():
+        return {}
+
+    provenance_policy = quality_policy.analysis_provenance
+    for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
+        bundle_directory = analysis_path.parent
+        bundle = load_analysis_bundle(bundle_directory)
+        if not analysis_run_meets_provenance_policy(bundle.run, provenance_policy):
+            continue
+        if analysis_schema_meets_minimum(
+            bundle.analysis.schema_version,
+            provenance_policy.minimum_analysis_schema_version,
+        ):
+            continue
+        analyses_by_project.setdefault(bundle.analysis.project_id, []).append(
+            (bundle, bundle_directory)
+        )
+
+    return {
+        project_id: max(
+            project_analyses,
+            key=lambda item: (
+                item[0].analysis.analyzed_at,
+                item[0].analysis.analysis_id,
+            ),
+        )
+        for project_id, project_analyses in analyses_by_project.items()
+    }
 
 
 def load_latest_eligible_analysis_bundles(

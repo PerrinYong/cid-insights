@@ -1,5 +1,41 @@
 {
   "$defs": {
+    "PriorAnalysisReference": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_id": {
+          "pattern": "^analysis-[a-zA-Z0-9._-]+$",
+          "title": "Analysis Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "enum": [
+            "2.0",
+            "2.1"
+          ],
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "bundle_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Bundle Sha256",
+          "type": "string"
+        },
+        "input_directory": {
+          "const": "input/prior-analysis",
+          "default": "input/prior-analysis",
+          "title": "Input Directory",
+          "type": "string"
+        }
+      },
+      "required": [
+        "analysis_id",
+        "schema_version",
+        "bundle_sha256"
+      ],
+      "title": "PriorAnalysisReference",
+      "type": "object"
+    },
     "SourceRecordInput": {
       "additionalProperties": false,
       "properties": {
@@ -83,7 +119,8 @@
         "1.0",
         "1.1",
         "1.2",
-        "1.3"
+        "1.3",
+        "1.4"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -116,7 +153,8 @@
         "primary_url_changed",
         "link_unreachable",
         "manual_review",
-        "historical_backfill"
+        "historical_backfill",
+        "perspective_upgrade"
       ],
       "title": "Reason",
       "type": "string"
@@ -258,6 +296,33 @@
       ],
       "default": null,
       "title": "Required Service Tier"
+    },
+    "analysis_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "full_research",
+            "perspective_upgrade"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Analysis Mode"
+    },
+    "prior_analysis": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PriorAnalysisReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "required": [

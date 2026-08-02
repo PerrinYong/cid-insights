@@ -118,6 +118,9 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
 
 1. 正式入口必须先由程序创建 Job；不得绕过队列直接写 `data/analysis-artifacts/`。
 2. 程序按项目、来源指纹、正式资产和活动 Job 去重；执行前仍须调用 Attempt 检查。
+   当前来源仍匹配但 Analysis Schema 低于 2.2 的正式资产，必须优先创建
+   `perspective_upgrade` Job：复用旧 Evidence 与来源快照，只补齐业务/技术双视角；旧版本保留，
+   不得以程序猜测代替 Agent 语义补充。升级积压清空后再继续全新项目。
 3. Agent 只写 Job 指定的 `output/`；`Finalize` 负责校验和晋级。
    Worker 必须执行带 `--job` 的 `validate-bundle`；该前置门禁同时校验受控 Taxonomy，失败时在
    同一 Attempt 内修正，不能把确定性错误推迟给协调器。

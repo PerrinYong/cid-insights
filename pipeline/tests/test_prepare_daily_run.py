@@ -31,6 +31,7 @@ def _write_analysis_run(
     *,
     model: str = "gpt-5.6",
     source_fingerprint: str | None = None,
+    analysis_schema_version: str = "2.2",
 ) -> None:
     run_directory = analysis_root / record.project_id / "analysis-existing"
     shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, run_directory)
@@ -51,11 +52,19 @@ def _write_analysis_run(
     run_path = run_directory / "agent-run.json"
     run = AgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
     run.model = model
+    run.analysis_schema_version = analysis_schema_version
     run.source_fingerprint = source_fingerprint or analysis_input_fingerprint(
         source_record_input(record)
     )
     run_path.write_text(
         run.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    analysis_path = run_directory / "project-analysis.json"
+    analysis_payload = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis_payload["schema_version"] = analysis_schema_version
+    analysis_path.write_text(
+        json.dumps(analysis_payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
@@ -161,7 +170,8 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     first_job_path = next((runs_root / "initial" / "jobs" / "pending").glob("*/analysis-job.json"))
     first_job = json.loads(first_job_path.read_text(encoding="utf-8"))
     assert first_job["output_directory"].startswith((runs_root / "initial").as_posix())
-    assert first_job["schema_version"] == "1.3"
+    assert first_job["schema_version"] == "1.4"
+    assert first_job["analysis_mode"] == "full_research"
     assert first_job["required_model"] == "gpt-5.6-terra"
     assert first_job["required_reasoning_effort"] == "medium"
     assert first_job["required_service_tier"] == "standard"
@@ -169,7 +179,7 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     assert first_job["triggered_via"] == "pipeline_cli"
     assert first_job["requested_at"]
     assert first_job["required_schema"] == "project-analysis-2.2"
-    assert first_job["prompt_version"] == "project-research-2.6"
+    assert first_job["prompt_version"] == "project-research-2.7"
     assert first_job["evidence_snapshot_requirement"] == "required"
 
     repeated = _prepare(
@@ -715,6 +725,55 @@ def test_backfill_reselects_formal_analysis_below_the_model_policy(
     }
 
     assert ineligible_project_id in selected_project_ids
+
+
+def test_backfill_prioritizes_and_seeds_legacy_perspective_upgrades(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    records = list(map(SourceRecord.model_validate, baseline["records"]))
+    legacy_record = records[-1]
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(
+        analysis_root,
+        legacy_record,
+        analysis_schema_version="2.1",
+    )
+
+    summary_path = prepare_backfill_run(
+        runs_root=tmp_path / "runs",
+        run_id="upgrade-perspectives",
+        baseline_path=baseline_path,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        taxonomy_version="2026.2",
+        limit=1,
+        selection_strategy="stable_sample",
+    )
+    summary = BackfillRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    job_path = next(
+        (tmp_path / "runs/upgrade-perspectives/jobs/pending").glob("*/analysis-job.json")
+    )
+    job = json.loads(job_path.read_text(encoding="utf-8"))
+    job_directory = job_path.parent
+
+    assert summary.perspective_upgrade_job_count == 1
+    assert summary.full_research_job_count == 0
+    assert job["project_id"] == legacy_record.project_id
+    assert job["reason"] == "perspective_upgrade"
+    assert job["analysis_mode"] == "perspective_upgrade"
+    assert job["prior_analysis"]["schema_version"] == "2.1"
+    assert (job_directory / "input/prior-analysis/project-analysis.json").is_file()
+    assert (job_directory / "output/project-analysis.json").is_file()
+    assert (job_directory / "output/evidence.json").is_file()
+    assert not (job_directory / "output/agent-run.json").exists()
 
 
 def test_backfill_reselects_formal_analysis_with_stale_source_input(

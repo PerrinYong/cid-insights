@@ -49,8 +49,15 @@ class SourceRecordInput(ContractModel):
     collected_on: date | None = None
 
 
+class PriorAnalysisReference(ContractModel):
+    analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
+    schema_version: Literal["2.0", "2.1"]
+    bundle_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+    input_directory: Literal["input/prior-analysis"] = "input/prior-analysis"
+
+
 class AnalysisJob(ContractModel):
-    schema_version: Literal["1.0", "1.1", "1.2", "1.3"] = "1.1"
+    schema_version: Literal["1.0", "1.1", "1.2", "1.3", "1.4"] = "1.1"
     job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
@@ -63,6 +70,7 @@ class AnalysisJob(ContractModel):
         "link_unreachable",
         "manual_review",
         "historical_backfill",
+        "perspective_upgrade",
     ]
     source_record: SourceRecordInput
     research_targets: list[
@@ -93,6 +101,8 @@ class AnalysisJob(ContractModel):
     required_model: str | None = Field(default=None, min_length=1)
     required_reasoning_effort: Literal["medium"] | None = None
     required_service_tier: Literal["standard"] | None = None
+    analysis_mode: Literal["full_research", "perspective_upgrade"] | None = None
+    prior_analysis: PriorAnalysisReference | None = None
 
     @model_validator(mode="after")
     def versioned_trigger_metadata(self) -> AnalysisJob:
@@ -100,7 +110,7 @@ class AnalysisJob(ContractModel):
             self.trigger_mode is None or self.triggered_via is None or self.requested_at is None
         ):
             raise ValueError("Analysis Job 1.2 requires complete trigger metadata")
-        if self.schema_version == "1.3" and (
+        if self.schema_version in {"1.3", "1.4"} and (
             self.trigger_mode is None
             or self.triggered_via is None
             or self.requested_at is None
@@ -108,7 +118,14 @@ class AnalysisJob(ContractModel):
             or self.required_reasoning_effort is None
             or self.required_service_tier is None
         ):
-            raise ValueError("Analysis Job 1.3 requires trigger metadata and model policy")
+            raise ValueError("Analysis Job 1.3+ requires trigger metadata and model policy")
+        if self.schema_version == "1.4":
+            if self.analysis_mode is None:
+                raise ValueError("Analysis Job 1.4 requires analysis_mode")
+            if self.analysis_mode == "perspective_upgrade" and self.prior_analysis is None:
+                raise ValueError("perspective upgrade requires a prior analysis reference")
+            if self.analysis_mode == "full_research" and self.prior_analysis is not None:
+                raise ValueError("full research must not reference a prior analysis")
         return self
 
 
@@ -556,7 +573,7 @@ class AnalysisBundle(ContractModel):
             raise ValueError("Analysis Job job_id must match the Agent run")
         if (
             self.job is not None
-            and self.job.schema_version == "1.3"
+            and self.job.schema_version in {"1.3", "1.4"}
             and (
                 self.run.model != self.job.required_model
                 or self.run.reasoning_effort != self.job.required_reasoning_effort

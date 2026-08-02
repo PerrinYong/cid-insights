@@ -13,6 +13,7 @@ from cid_insights.analysis_history import write_analysis_history
 from cid_insights.analytical_snapshot import build_analytical_snapshot
 from cid_insights.automation_contract import default_local_automation_path
 from cid_insights.contracts.files import (
+    analysis_bundle_sha256,
     export_contract_schemas,
     load_analysis_bundle,
 )
@@ -1043,6 +1044,31 @@ def main() -> None:
                         "Analysis Job requires Evidence 1.1 and source snapshots "
                         "for every evidence item"
                     )
+                if job.prior_analysis is not None:
+                    prior_directory = args.job.parent / job.prior_analysis.input_directory
+                    try:
+                        prior_bundle = load_analysis_bundle(prior_directory)
+                    except (ValueError, FileNotFoundError, OSError) as error:
+                        job_issues.append(f"prior analysis input is invalid: {error}")
+                    else:
+                        if prior_bundle.analysis.project_id != job.project_id:
+                            job_issues.append(
+                                "prior analysis project differs from the Analysis Job"
+                            )
+                        if prior_bundle.analysis.analysis_id != job.prior_analysis.analysis_id:
+                            job_issues.append("prior analysis id differs from the Analysis Job")
+                        if (
+                            prior_bundle.analysis.schema_version
+                            != job.prior_analysis.schema_version
+                        ):
+                            job_issues.append("prior analysis schema differs from the Analysis Job")
+                        if (
+                            analysis_bundle_sha256(prior_directory)
+                            != job.prior_analysis.bundle_sha256
+                        ):
+                            job_issues.append(
+                                "prior analysis bundle hash differs from the Analysis Job"
+                            )
                 if job_issues:
                     raise ValueError("\n".join(job_issues))
                 review = review_analysis_bundle(
