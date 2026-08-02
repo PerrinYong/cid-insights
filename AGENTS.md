@@ -83,9 +83,9 @@ Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固�
   -Outcome <success|partial|blocked|failed> -ProgressNote <简短结果>
 ```
 
-随后完整执行 `data/owner/progress-update-request.md`，更新
-`docs/operations/执行进度.md`。即使原步骤失败，也应在不破坏现场的前提下记录失败；程序快照
-中的数字是权威事实，Agent 只补充阶段判断和下一步。`Progress` 不自动执行后续步骤。
+`Progress` 会直接更新 `docs/operations/执行进度.md`，无需 Agent 再读取快照或改写文档。它使用
+固定模板和最多 10 条事件，Token 与文档大小不会随历史增长。即使原步骤失败，也应在不破坏
+现场的前提下记录失败；`Progress` 不自动执行后续步骤。
 
 ### 生产链路的噪音预算
 
@@ -98,6 +98,11 @@ Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固�
 只在已编译数据需要上线时执行。Web 构建、E2E 和截图仅在 Web/Server 实现变化、发布验收或明确
 视觉回归任务中执行。排障、Prompt/Schema/校验器迭代和相关测试必须保留，因为它们直接影响
 Insight 的质量、完整性或吞吐量。
+
+执行中发现流程、方案、框架、程序、文档或 Prompt 妨碍 Insight 的质量、速度或成本效率时，
+Agent 应在现有权限内完成最小可验证迭代并同步相关契约与测试，不把可自主解决的问题留给
+Owner。删除或跳过重复步骤前必须确认它对研究质量、证据完整性、去重、恢复、审计和持久化
+均无正向收益；不得用“提效”绕过质量门禁。
 
 `SubmitCurrent` 使用被 Git 忽略的 `.local/submission-ledger.json` 记录指定 API 已确认的内容
 指纹，只上传新增或变化资产；账本缺失、损坏或 API 目标变化时安全重传，服务端幂等键仍是最终

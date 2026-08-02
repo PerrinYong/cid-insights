@@ -63,7 +63,6 @@
 - `project-insight-desktop-session.md`：Desktop 多批循环入口模板；
 - `project-insight-desktop-workers.md`：Desktop 内置 N Worker 并行协调模板；
 - `project-insight.md`：单项目 Insight 的研究、证据和输出规范；
-- `progress-update.md`：让 Agent 依据程序快照维护 Owner 执行进度的约束。
 
 Prompt 的变更与代码变更采用相同审查标准。Prompt 版本必须写入 Agent Run，不能通过
 `docs/` 中的说明文字暗中改变生产行为。

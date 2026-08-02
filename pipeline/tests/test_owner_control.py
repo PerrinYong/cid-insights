@@ -120,6 +120,11 @@ def test_control_step_catalog_supports_machine_readable_discovery(capsys) -> Non
     assert payload["commands"]["powershell"].endswith("-Phase Compile")
     assert payload["commands"]["posix"].endswith("cid-insights.sh compile")
 
+    control.phase_steps("progress", True)
+    progress = __import__("json").loads(capsys.readouterr().out)
+    assert progress["execution"] == "deterministic_program"
+    assert "prompt" not in progress
+
 
 def test_local_production_environment_supplies_defaults_without_overriding_process_values(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -327,3 +332,70 @@ def test_progress_does_not_turn_missing_serving_into_backfill_work(
 
     suggested_steps = [action["step"] for action in snapshot["suggested_next_actions"]]
     assert suggested_steps == ["Analyze"]
+
+
+def test_progress_document_has_a_bounded_deterministic_history() -> None:
+    control = _load_owner_control()
+    snapshot = {
+        "generated_at": "2026-08-02T08:00:00Z",
+        "operating_mode": "manual_owner_triggered",
+        "source_normalization": {
+            "normalized_record_count": 12,
+            "unparsed_project_entry_count": 1,
+            "source_revision": "revision-1",
+        },
+        "project_insight": {
+            "project_count": 10,
+            "eligible_analyzed_project_count": 2,
+            "remaining_project_count": 8,
+            "active_queued_project_count": 0,
+            "ineligible_formal_project_count": 1,
+            "stale_formal_project_count": 0,
+            "analysis_coverage": 0.2,
+            "research_budget_per_cycle": 8,
+            "minimum_full_budget_cycle_count": 1,
+            "estimated_total_research_hours_remaining": 2.5,
+            "minimum_model_family": "gpt-5.6",
+            "quality_policy_version": "1.3",
+        },
+        "run_state": {
+            "run_count": 12,
+            "completed_run_count": 10,
+            "active_run_count": 2,
+            "attention_run_count": 0,
+        },
+        "analytics_and_serving": {
+            "status": "available",
+            "data_version": "data-1",
+            "document_count": 14,
+        },
+        "macro_insight": {
+            "job_count": 1,
+            "report_count": 1,
+            "awaiting_owner_review_count": 1,
+        },
+        "online_delivery": {
+            "database": "not_checked",
+            "api_submission": "not_checked",
+            "web_deployment": "not_checked",
+        },
+        "suggested_next_actions": [{"step": "Analyze", "reason": "Continue coverage."}],
+    }
+    events = [
+        {
+            "generated_at": f"2026-08-02T08:{index:02d}:00Z",
+            "step": "Finalize",
+            "run_id": f"run-{index}",
+            "outcome": "success",
+            "note": f"event-{index}",
+        }
+        for index in range(12)
+    ]
+
+    document = control.render_progress_document(snapshot, events)
+
+    assert "| event-0 |" not in document
+    assert "| event-1 |" not in document
+    assert "| event-2 |" in document
+    assert document.count("| `Finalize` |") == 10
+    assert "固定模板和最多 10 条事件" in document

@@ -33,11 +33,10 @@
     {
       "id": "progress",
       "category": "inspection",
-      "execution": "prompt_handoff",
-      "purpose": "汇总来源、项目 Insight、运行、统计、宏观报告与上线状态，并生成 Agent 更新进度文档的请求。",
+      "execution": "deterministic_program",
+      "purpose": "汇总来源、项目 Insight、运行、统计、宏观报告与上线状态，并以固定长度模板直接更新进度文档。",
       "phase": "Progress",
-      "arguments": "[--completed-step <step>] [--run-id <run-id>] [--outcome <success|partial|blocked|failed>] [--progress-note <text>]",
-      "prompt": "prompts/progress-update.md"
+      "arguments": "[--completed-step <step>] [--run-id <run-id>] [--outcome <success|partial|blocked|failed>] [--progress-note <text>]"
     },
     {
       "id": "review",

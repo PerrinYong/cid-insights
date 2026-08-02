@@ -51,7 +51,6 @@ DESKTOP_WORKERS_MANIFEST_PATH = REPOSITORY_ROOT / "data/owner/desktop-workers-ma
 DESKTOP_WORKER_POOL_PATH = REPOSITORY_ROOT / "data/owner/desktop-worker-pool.json"
 AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
 MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-message.md"
-PROGRESS_UPDATE_PROMPT_PATH = REPOSITORY_ROOT / "prompts/progress-update.md"
 DEPLOYMENT_CONTROL_PATH = REPOSITORY_ROOT / "scripts/deployment.py"
 LOCAL_PRODUCTION_ENV_PATH = REPOSITORY_ROOT / ".local/production.env"
 QUALITY_POLICY_PATH = REPOSITORY_ROOT / "config/quality/defaults.json"
@@ -530,21 +529,146 @@ def build_progress_snapshot(
     return snapshot
 
 
-def render_progress_update_request(snapshot_path: Path, document_path: Path) -> str:
-    request = PROGRESS_UPDATE_PROMPT_PATH.read_text(encoding="utf-8")
-    replacements = {
-        "{{PROGRESS_SNAPSHOT_PATH}}": str(snapshot_path.relative_to(REPOSITORY_ROOT)).replace(
-            "\\", "/"
-        ),
-        "{{PROGRESS_DOCUMENT_PATH}}": str(document_path.relative_to(REPOSITORY_ROOT)).replace(
-            "\\", "/"
-        ),
-    }
-    for placeholder, value in replacements.items():
-        request = request.replace(placeholder, value)
-    if "{{" in request or "}}" in request:
-        raise ControlPlaneError("Progress update Prompt contains an unresolved placeholder.")
-    return request
+def load_progress_events(path: Path) -> list[dict[str, Any]]:
+    if not path.is_file():
+        return []
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return []
+    events = payload.get("events") if isinstance(payload, dict) else None
+    return events if isinstance(events, list) else []
+
+
+def write_progress_events(events: list[dict[str, Any]], path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"schema_version": "1.0", "events": events[-10:]}
+    temporary_path = path.with_suffix(path.suffix + ".tmp")
+    temporary_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    temporary_path.replace(path)
+
+
+def markdown_cell(value: Any) -> str:
+    normalized_value = "—" if value is None or value == "" else value
+    return str(normalized_value).replace("|", "\\|").replace("\n", " ")
+
+
+def render_progress_document(snapshot: dict[str, Any], events: list[dict[str, Any]]) -> str:
+    source = snapshot["source_normalization"]
+    insight = snapshot["project_insight"]
+    runs = snapshot["run_state"]
+    analytics = snapshot["analytics_and_serving"]
+    macro = snapshot["macro_insight"]
+    online = snapshot["online_delivery"]
+    coverage_percent = insight["analysis_coverage"] * 100
+    event_rows = []
+    for event in reversed(events[-10:]):
+        event_rows.append(
+            "| {generated_at} | `{step}` | `{run_id}` | `{outcome}` | {note} |".format(
+                generated_at=markdown_cell(event.get("generated_at")),
+                step=markdown_cell(event.get("step")),
+                run_id=markdown_cell(event.get("run_id")),
+                outcome=markdown_cell(event.get("outcome")),
+                note=markdown_cell(event.get("note")),
+            )
+        )
+    action_rows = [
+        f"{index}. `{markdown_cell(action.get('step'))}`：{markdown_cell(action.get('reason'))}"
+        for index, action in enumerate(snapshot["suggested_next_actions"][:5], 1)
+    ] or ["1. 当前没有程序建议的下一动作。"]
+    return "\n".join(
+        [
+            "# CID Insights 执行进度",
+            "",
+            "> 本文由 `Progress` 确定性生成；固定模板和最多 10 条事件保证更新成本不随历史增长。",
+            "",
+            f"- 快照时间：`{snapshot['generated_at']}`",
+            f"- 运行模式：`{snapshot['operating_mode']}`",
+            (
+                f"- 当前覆盖：{insight['eligible_analyzed_project_count']:,} / "
+                f"{insight['project_count']:,}（{coverage_percent:.2f}%）"
+            ),
+            f"- 剩余项目：{insight['remaining_project_count']:,}",
+            "",
+            "## 流程地图",
+            "",
+            "| 阶段 | 当前事实 |",
+            "| --- | --- |",
+            (
+                f"| 来源规范化 | {source['normalized_record_count']:,} 条；未解析 "
+                f"{source['unparsed_project_entry_count'] or 0:,} 条；revision "
+                f"`{markdown_cell(source['source_revision'])}` |"
+            ),
+            (
+                f"| 单项目 Insight | 合格 {insight['eligible_analyzed_project_count']:,}；"
+                f"未覆盖 {insight['remaining_project_count']:,}；活动队列 "
+                f"{insight['active_queued_project_count']:,} |"
+            ),
+            (
+                f"| 运行状态 | 共 {runs['run_count']:,}；完成 "
+                f"{runs['completed_run_count']:,}；活动 {runs['active_run_count']:,}；"
+                f"需处理 {runs['attention_run_count']:,} |"
+            ),
+            (
+                f"| 统计 / Serving | `{analytics['status']}`；数据版本 "
+                f"`{markdown_cell(analytics['data_version'])}`；文档 "
+                f"{analytics['document_count']:,} |"
+            ),
+            (
+                f"| 宏观 Insight | Job {macro['job_count']:,}；报告 "
+                f"{macro['report_count']:,}；待审核 "
+                f"{macro['awaiting_owner_review_count']:,} |"
+            ),
+            (
+                f"| 线上交付 | 数据库 `{online['database']}`；API "
+                f"`{online['api_submission']}`；Web `{online['web_deployment']}` |"
+            ),
+            "",
+            "## 质量与容量",
+            "",
+            "| 指标 | 当前值 |",
+            "| --- | ---: |",
+            (
+                f"| 正式但不合格 / 已过期 | "
+                f"{insight['ineligible_formal_project_count']:,} / "
+                f"{insight['stale_formal_project_count']:,} |"
+            ),
+            (
+                f"| 每批预算 / 最少剩余批次 | {insight['research_budget_per_cycle']:,} / "
+                f"{insight['minimum_full_budget_cycle_count']:,} |"
+            ),
+            (
+                "| 预计剩余研究时间 | "
+                f"{markdown_cell(insight.get('estimated_total_research_hours_remaining'))} 小时 |"
+            ),
+            (
+                f"| 模型门槛 / 质量策略 | `{insight['minimum_model_family']}` / "
+                f"`{insight['quality_policy_version']}` |"
+            ),
+            "",
+            "## 最近执行",
+            "",
+            "| UTC 时间 | 步骤 | Run ID | 结果 | 摘要 |",
+            "| --- | --- | --- | --- | --- |",
+            *event_rows,
+            "",
+            "## 下一步",
+            "",
+            *action_rows,
+            "",
+            "## 边界",
+            "",
+            (
+                "- 本地 `Progress` 不连接生产 MySQL、API 或 Web；"
+                "线上状态未单独检查时保持 `not_checked`。"
+            ),
+            "- 覆盖率不足时不据此形成强生态趋势结论。",
+            "- 完整事实仍以运行账本、正式 Insight、数据库记录和发布清单为准。",
+            "",
+        ]
+    )
 
 
 def phase_progress(
@@ -564,20 +688,22 @@ def phase_progress(
     owner_directory = REPOSITORY_ROOT / "data/owner"
     owner_directory.mkdir(parents=True, exist_ok=True)
     snapshot_path = owner_directory / "progress-snapshot.json"
-    request_path = owner_directory / "progress-update-request.md"
+    events_path = owner_directory / "progress-events.json"
     document_path = REPOSITORY_ROOT / "docs/operations/执行进度.md"
     snapshot_path.write_text(
         json.dumps(snapshot, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    request_path.write_text(
-        render_progress_update_request(snapshot_path, document_path),
-        encoding="utf-8",
-    )
+    events = load_progress_events(events_path)
+    event = {"generated_at": snapshot["generated_at"], **snapshot["last_execution"]}
+    if not events or events[-1] != event:
+        events.append(event)
+    events = events[-10:]
+    write_progress_events(events, events_path)
+    document_path.write_text(render_progress_document(snapshot, events), encoding="utf-8")
     print(f"Progress snapshot: {snapshot_path}")
-    print(f"Agent update request: {request_path}")
     print(f"Owner progress document: {document_path}")
-    print("Next: ask the current Agent to execute data/owner/progress-update-request.md.")
+    print("Progress document updated deterministically; no Agent rewrite is required.")
 
 
 def phase_status() -> None:
