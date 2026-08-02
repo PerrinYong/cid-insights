@@ -61,7 +61,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 | --- | --- |
 | 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review`、`ResumeReview` |
 | 增量来源 | `Prepare` → `Research` → `Finalize` → `Status` |
-| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`DesktopWorkerNext` |
+| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`DesktopWorkerAdvance` |
 | 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove` |
 | 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
 | ECS 部署 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；检查用 `EcsStatus`、`EcsSmoke` |
@@ -155,8 +155,9 @@ Desktop 与 Codex CLI 复用同一 Prompt、Job、Schema、去重和 Finalize �
 内置任务接口优先复用 `data/owner/desktop-worker-pool.json` 已登记的稳定 Worker；仅在登记缺失
 或确认 Session 不可恢复时补建并用 `DesktopWorkerPool` 登记。不得每轮无条件新建 Session，
 也不得用 CLI 进程代替。Worker 只写自己的 Job output。任一 Worker 完成后，主 Session 立即
-Finalize 该 Run，再调用 `DesktopWorkerNext -RunId <campaign-id> -WorkerId <worker-id>` 原子领取
-下一项目并发回同一 Session；不等待其他 Worker。单个异常只暂停对应 Worker，其余继续。并发
+调用 `DesktopWorkerAdvance -RunId <campaign-id> -WorkerId <worker-id>` 完成 Finalize 与原子
+补位，并把新项目发回同一 Session；不等待其他 Worker。`DesktopWorkerNext` 只用于当前 Run 已
+单独 Finalize 后的恢复。单个异常只暂停对应 Worker，其余继续。并发
 上限为 10；尽力检索后仍无法确认的信息保持 unknown 或不写入，信息缺失本身不是复核理由。
 
 单批指定项目或接下来 N 个：

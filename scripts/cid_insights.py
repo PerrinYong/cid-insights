@@ -991,7 +991,8 @@ def create_desktop_campaign(campaign: dict[str, Any]) -> None:
             campaign_file.write("\n")
     except FileExistsError as error:
         raise ControlPlaneError(
-            f"Desktop Worker campaign already exists: {path}. Use DesktopWorkerNext to continue it."
+            f"Desktop Worker campaign already exists: {path}. Use DesktopWorkerAdvance "
+            "for completed Workers, or DesktopWorkerNext after a separate Finalize."
         ) from error
 
 
@@ -1600,8 +1601,8 @@ def phase_desktop_workers(
     print(f"Desktop coordinator Prompt: {DESKTOP_WORKERS_REQUEST_PATH.resolve()}")
     print(
         f"Prepared {len(campaign['assignments'])} initial one-project Runs for a rolling "
-        f"{total_project_count}-project campaign. Refill each Worker with DesktopWorkerNext "
-        "as soon as its current Run is finalized; do not wait for a batch barrier."
+        f"{total_project_count}-project campaign. Process each completion with "
+        "DesktopWorkerAdvance; do not wait for a batch barrier."
     )
 
 
@@ -1688,6 +1689,25 @@ def phase_desktop_worker_next(*, run_id: str, worker_id: str, selection_strategy
             worker_id=worker_id,
             selection_strategy=selection_strategy,
         )
+
+
+def phase_desktop_worker_advance(*, run_id: str, worker_id: str, selection_strategy: str) -> None:
+    """Finalize one Worker's current Run and immediately refill that Worker."""
+    run_id_prefix = run_id.removeprefix("backfill-")
+    campaign = load_desktop_campaign(run_id_prefix)
+    worker_assignments = [
+        assignment for assignment in campaign["assignments"] if assignment["worker_id"] == worker_id
+    ]
+    if not worker_assignments:
+        raise ControlPlaneError(
+            f"Worker {worker_id!r} has no assignment in campaign {run_id_prefix!r}."
+        )
+    phase_finalize(worker_assignments[-1]["run_id"])
+    phase_desktop_worker_next(
+        run_id=run_id_prefix,
+        worker_id=worker_id,
+        selection_strategy=selection_strategy,
+    )
 
 
 def refill_desktop_worker(*, run_id_prefix: str, worker_id: str, selection_strategy: str) -> None:
@@ -2240,10 +2260,13 @@ def main() -> int:
         raise ControlPlaneError("--batch-count is only valid with AnalyzeLoop or DesktopAnalyze.")
     if arguments.worker_count != 1 and arguments.phase != "desktopworkers":
         raise ControlPlaneError("--worker-count is only valid with DesktopWorkers.")
-    if arguments.worker_id is not None and arguments.phase != "desktopworkernext":
-        raise ControlPlaneError("--worker-id is only valid with DesktopWorkerNext.")
-    if arguments.phase == "desktopworkernext" and arguments.worker_id is None:
-        raise ControlPlaneError("DesktopWorkerNext requires --worker-id.")
+    desktop_worker_phases = {"desktopworkeradvance", "desktopworkernext"}
+    if arguments.worker_id is not None and arguments.phase not in desktop_worker_phases:
+        raise ControlPlaneError(
+            "--worker-id is only valid with DesktopWorkerAdvance or DesktopWorkerNext."
+        )
+    if arguments.phase in desktop_worker_phases and arguments.worker_id is None:
+        raise ControlPlaneError("DesktopWorkerAdvance and DesktopWorkerNext require --worker-id.")
     if arguments.worker_session and arguments.phase != "desktopworkerpool":
         raise ControlPlaneError("--worker-session is only valid with DesktopWorkerPool.")
     progress_arguments_used = (
@@ -2315,6 +2338,11 @@ def main() -> int:
             selection_strategy=selection_strategy,
         ),
         "desktopworkernext": lambda: phase_desktop_worker_next(
+            run_id=run_id,
+            worker_id=arguments.worker_id,
+            selection_strategy=selection_strategy,
+        ),
+        "desktopworkeradvance": lambda: phase_desktop_worker_advance(
             run_id=run_id,
             worker_id=arguments.worker_id,
             selection_strategy=selection_strategy,

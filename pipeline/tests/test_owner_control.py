@@ -51,9 +51,84 @@ def test_desktop_worker_request_uses_rolling_refill_without_a_batch_barrier() ->
     )
 
     assert "总预算 25 个项目" in request
-    assert "DesktopWorkerNext" in request
+    assert "DesktopWorkerAdvance" in request
     assert "不等待其他 Worker" in request
     assert "{{" not in request
+
+
+def test_desktop_worker_advance_finalizes_before_refill(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    control = _load_owner_control()
+    calls: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        control,
+        "load_desktop_campaign",
+        lambda _prefix: {
+            "assignments": [
+                {
+                    "worker_id": "worker-01",
+                    "run_id": "backfill-campaign-test-worker-01-item-0001",
+                }
+            ]
+        },
+    )
+    monkeypatch.setattr(
+        control,
+        "phase_finalize",
+        lambda run_id: calls.append(("finalize", run_id)),
+    )
+    monkeypatch.setattr(
+        control,
+        "phase_desktop_worker_next",
+        lambda **arguments: calls.append(("refill", arguments["worker_id"])),
+    )
+
+    control.phase_desktop_worker_advance(
+        run_id="campaign-test",
+        worker_id="worker-01",
+        selection_strategy="recent_first",
+    )
+
+    assert calls == [
+        ("finalize", "backfill-campaign-test-worker-01-item-0001"),
+        ("refill", "worker-01"),
+    ]
+
+
+def test_desktop_worker_advance_does_not_refill_after_finalize_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    control = _load_owner_control()
+    monkeypatch.setattr(
+        control,
+        "load_desktop_campaign",
+        lambda _prefix: {
+            "assignments": [
+                {
+                    "worker_id": "worker-01",
+                    "run_id": "backfill-campaign-test-worker-01-item-0001",
+                }
+            ]
+        },
+    )
+    monkeypatch.setattr(
+        control,
+        "phase_finalize",
+        lambda _run_id: (_ for _ in ()).throw(control.ControlPlaneError("review")),
+    )
+    monkeypatch.setattr(
+        control,
+        "phase_desktop_worker_next",
+        lambda **_arguments: pytest.fail("refill must not run after Finalize failure"),
+    )
+
+    with pytest.raises(control.ControlPlaneError, match="review"):
+        control.phase_desktop_worker_advance(
+            run_id="campaign-test",
+            worker_id="worker-01",
+            selection_strategy="recent_first",
+        )
 
 
 def test_refill_desktop_worker_rejects_a_worker_with_an_active_run(

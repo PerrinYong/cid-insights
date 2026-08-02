@@ -34,16 +34,18 @@ Campaign 为 `{{RUN_ID_PREFIX}}`，总预算 {{TOTAL_PROJECT_COUNT}} 个项目�
 
 4. 记录 Desktop follow-up 确认的实际模型、推理强度和服务档位。持续监听 Worker 完成事件；
    任一 Worker 完成后立即处理该 Worker，不等待其他 Worker，不建立整批屏障。
-5. 对刚完成的 Run，协调 Session 串行执行 `Finalize`。成功晋级后立即运行：
+5. 对刚完成的 Worker 立即运行一个完成事件步骤：
 
    ```powershell
-   .\scripts\cid-insights.ps1 -Phase DesktopWorkerNext `
+   .\scripts\cid-insights.ps1 -Phase DesktopWorkerAdvance `
      -RunId {{RUN_ID_PREFIX}} -WorkerId <刚完成的 worker-id>
    ```
 
-   若返回新 assignment，立即向同一个 Worker Session 发送新 `request_path`；若预算耗尽则让该
-   Worker 空闲。Worker 不执行 Finalize，也不自行领取项目。控制面保证同一 Worker 只有一个
-   活动 Run，活动 Run 和正式资产共同防止重复项目。
+   该步骤串行 Finalize 当前 Run，并在成功后原子领取下一项目。若返回新 assignment，立即向
+   同一个 Worker Session 发送新 `request_path`；若预算耗尽则让该 Worker 空闲。出现 Review、
+   Repair、活动 Attempt 或校验失败时不会补位。`DesktopWorkerNext` 仅用于当前 Run 已单独
+   Finalize 后的恢复。Worker 不执行 Finalize，也不自行领取项目。控制面保证同一 Worker 只有
+   一个活动 Run，活动 Run 和正式资产共同防止重复项目。
 6. 单个 Run 出现 Review、Repair、失败、模型不合规或活动 Attempt 时，只暂停对应 Worker 并执行
    `Inspect`；其他 Worker 继续运行。主协调 Session 应在既有权限内自主解决低风险、可逆问题，并留下
    `review-resolution.json` 或运行记录；只有不可逆、越权、敏感或产品方向决策才请求 Owner。

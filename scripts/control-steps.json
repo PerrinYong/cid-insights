@@ -124,10 +124,18 @@
       "prompt": "prompts/project-insight-desktop-workers.md"
     },
     {
+      "id": "desktopworkeradvance",
+      "category": "project_insight",
+      "execution": "desktop_child_sessions",
+      "purpose": "处理单个 Worker 的完成事件：Finalize 当前 Run，并立即原子领取下一个未分析项目。",
+      "phase": "DesktopWorkerAdvance",
+      "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-10>"
+    },
+    {
       "id": "desktopworkernext",
       "category": "project_insight",
       "execution": "desktop_child_sessions",
-      "purpose": "为已完成并 Finalize 的单个 Worker 原子领取 Campaign 中的下一个未分析项目。",
+      "purpose": "恢复入口：为已经单独 Finalize 的空闲 Worker 原子领取下一个未分析项目。",
       "phase": "DesktopWorkerNext",
       "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-10>"
     },

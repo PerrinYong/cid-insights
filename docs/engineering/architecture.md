@@ -286,7 +286,8 @@ RDS 是生产持久化系统，不取代文件契约、DuckDB 分析快照或 Se
 Insight 数量近似线性，不能被无变化的派生资产重建放大。
 
 Desktop 项目回填采用固定 Worker 池和滚动补位，不采用整批屏障。每个 Worker 同时只拥有一个
-单项目 Run；完成后由协调器串行 Finalize，再通过 `DesktopWorkerNext` 领取下一项目。Campaign
+单项目 Run；完成后由协调器通过 `DesktopWorkerAdvance` 一次完成串行 Finalize 与下一项目领取。
+`DesktopWorkerNext` 只用于 Run 已单独 Finalize 后的恢复。Campaign
 状态使用原子文件替换，领取使用本地互斥锁，活动 Run 与正式资产继续承担全局去重门禁。单个
 慢任务或异常只降低一个槽位，不阻塞其他 Worker 的持续吞吐。
 
