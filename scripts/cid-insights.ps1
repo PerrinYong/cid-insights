@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkers", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "MacroApprove", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$Step,
@@ -15,6 +15,9 @@ param(
 
     [ValidateRange(1, 100)]
     [int]$BatchCount,
+
+    [ValidateRange(1, 10)]
+    [int]$WorkerCount,
 
     [string[]]$ProjectId,
 
@@ -60,6 +63,9 @@ if ($PSBoundParameters.ContainsKey("Limit")) {
 }
 if ($PSBoundParameters.ContainsKey("BatchCount")) {
     $arguments += @("--batch-count", $BatchCount.ToString())
+}
+if ($PSBoundParameters.ContainsKey("WorkerCount")) {
+    $arguments += @("--worker-count", $WorkerCount.ToString())
 }
 if ($ExecuteAgent) {
     $arguments += "--execute-agent"

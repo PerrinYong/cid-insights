@@ -1,4 +1,0 @@
-{
-  "schema_version": "1.0", "project_id": "project-0b8b5d7976f68e27ea6a",
-  "snapshots": [{"snapshot_id": "source-official-homepage", "source_url": "https://metool.online/", "captured_at": "2026-08-01T08:28:31Z", "content_path": "source-snapshots/source-official-homepage.md", "content_format": "markdown", "content_sha256": "63d46fb2c2005b75948715bbd00d5a8762749fd912e3c967aac9694bada84faa", "byte_count": 715, "truncated": true}]
-}

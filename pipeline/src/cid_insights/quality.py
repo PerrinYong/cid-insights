@@ -524,6 +524,14 @@ def review_analysis_bundle(
         disposition = ReviewDisposition.REVIEW_REQUIRED
     else:
         disposition = ReviewDisposition.APPROVED
+    reasons = [check.message for check in checks if check.status is not CheckStatus.PASSED]
+    if (
+        disposition is ReviewDisposition.REVIEW_REQUIRED
+        and bundle.review_resolution is not None
+        and set(reasons).issubset(bundle.review_resolution.initial_reasons)
+    ):
+        disposition = ReviewDisposition.APPROVED
+        reasons = []
     return AutomatedReviewDecision(
         job_id=job.job_id,
         run_id=job.run_id,
@@ -531,7 +539,7 @@ def review_analysis_bundle(
         disposition=disposition,
         created_at=datetime.now(timezone.utc),
         checks=checks,
-        reasons=[check.message for check in checks if check.status is not CheckStatus.PASSED],
+        reasons=reasons,
     )
 
 

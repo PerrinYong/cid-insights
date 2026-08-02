@@ -45,10 +45,13 @@ npm-debug.log*
 # Data
 data/*
 !data/.gitkeep
-!data/analysis-artifacts/
-!data/analysis-artifacts/**
-!data/quarantine/
-!data/quarantine/**
+
+# Generated Web serving data is compiled locally and persisted through the API/RDS.
+apps/web/public/data/*
+!apps/web/public/data/.gitkeep
+
+# Owner-provided local screenshots and scratch assets.
+/assets/
 
 # OS specific
 .DS_Store

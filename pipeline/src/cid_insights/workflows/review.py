@@ -52,6 +52,27 @@ def _move_job(job_directory: Path, destination_root: Path) -> Path:
     return Path(shutil.move(str(job_directory), str(destination)))
 
 
+def _apply_matching_human_review(
+    *,
+    decision: AutomatedReviewDecision,
+    output_directory: Path,
+    resolution_path: Path,
+) -> AutomatedReviewDecision:
+    """Approve only review reasons explicitly covered by the current reviewed bundle."""
+    if decision.disposition is not ReviewDisposition.REVIEW_REQUIRED:
+        return decision
+    if not resolution_path.is_file() or decision.bundle_sha256 is None:
+        return decision
+    resolution = HumanReviewResolution.model_validate_json(
+        resolution_path.read_text(encoding="utf-8")
+    )
+    if resolution.resolved_bundle_sha256 != analysis_bundle_sha256(output_directory):
+        return decision
+    if not set(decision.reasons).issubset(resolution.initial_reasons):
+        return decision
+    return decision.model_copy(update={"disposition": ReviewDisposition.APPROVED, "reasons": []})
+
+
 def resume_review_job(
     *,
     run_directory: Path,
@@ -198,6 +219,7 @@ def _publish_validated_bundle(
         ]
     )
     execution = AnalysisExecutionRecord(
+        schema_version="1.1" if bundle.run.service_tier is not None else "1.0",
         analysis_id=bundle.analysis.analysis_id,
         project_id=bundle.analysis.project_id,
         job_id=bundle.run.job_id,
@@ -212,6 +234,7 @@ def _publish_validated_bundle(
         execution_surface=bundle.run.execution_surface or "legacy_unknown",
         orchestration_prompt=bundle.run.orchestration_prompt or "legacy_unknown",
         reasoning_effort=bundle.run.reasoning_effort,
+        service_tier=bundle.run.service_tier,
         prompt_version=bundle.run.prompt_version,
         started_at=bundle.run.started_at,
         completed_at=bundle.run.completed_at,
@@ -345,6 +368,11 @@ def process_analysis_outputs(
                 output_directory=output_directory,
                 policy=policy,
                 taxonomy=taxonomy,
+            )
+            decision = _apply_matching_human_review(
+                decision=decision,
+                output_directory=output_directory,
+                resolution_path=job_directory / "review-resolution.json",
             )
             _write_json(
                 output_directory / "review-decision.json",

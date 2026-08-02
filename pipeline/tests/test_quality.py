@@ -62,11 +62,14 @@ def _create_job(
         evidence_snapshot_requirement="required",
         taxonomy_version="2026.1",
         output_directory=output_directory.as_posix(),
-        trigger_mode="specified_projects" if schema_version == "1.2" else None,
-        triggered_via="owner_control" if schema_version == "1.2" else None,
+        trigger_mode=("specified_projects" if schema_version in {"1.2", "1.3"} else None),
+        triggered_via="owner_control" if schema_version in {"1.2", "1.3"} else None,
         requested_at=(
-            datetime(2026, 7, 29, tzinfo=timezone.utc) if schema_version == "1.2" else None
+            datetime(2026, 7, 29, tzinfo=timezone.utc) if schema_version in {"1.2", "1.3"} else None
         ),
+        required_model="gpt-5.6-terra" if schema_version == "1.3" else None,
+        required_reasoning_effort="medium" if schema_version == "1.3" else None,
+        required_service_tier="standard" if schema_version == "1.3" else None,
     )
     (job_directory / "analysis-job.json").write_text(
         json.dumps(job.model_dump(mode="json"), ensure_ascii=False, indent=2),
@@ -84,6 +87,11 @@ def _create_job(
         if execution_surface is not None:
             agent_run["execution_surface"] = execution_surface
             agent_run["orchestration_prompt"] = "prompts/project-insight-run.md"
+        if schema_version == "1.3":
+            agent_run["schema_version"] = "1.2"
+            agent_run["model"] = "gpt-5.6-terra"
+            agent_run["reasoning_effort"] = "medium"
+            agent_run["service_tier"] = "standard"
         agent_run_path.write_text(
             json.dumps(agent_run, ensure_ascii=False, indent=2),
             encoding="utf-8",
@@ -216,7 +224,12 @@ def test_processing_persists_successful_research_attempt_history(
     tmp_path: Path,
 ) -> None:
     run_directory = create_daily_run_workspace(tmp_path, "attempt-audit-run")
-    _create_job(run_directory=run_directory, job_id="attempt-audit")
+    _create_job(
+        run_directory=run_directory,
+        job_id="attempt-audit",
+        schema_version="1.3",
+        execution_surface="chatgpt_desktop_session",
+    )
     job_directory = run_directory / "jobs" / "pending" / "attempt-audit"
     begin_research_attempt(
         job_directory=job_directory,
@@ -245,8 +258,9 @@ def test_processing_persists_successful_research_attempt_history(
     assert bundle.job is not None
     assert bundle.execution is not None
     assert bundle.execution.model == bundle.run.model
-    assert bundle.execution.execution_surface == "legacy_unknown"
-    assert bundle.execution.orchestration_prompt == "legacy_unknown"
+    assert bundle.execution.service_tier == bundle.run.service_tier
+    assert bundle.execution.execution_surface == "chatgpt_desktop_session"
+    assert bundle.execution.orchestration_prompt == "prompts/project-insight-run.md"
     assert bundle.execution.completed_at == bundle.run.completed_at
     assert bundle.execution.artifact_directory == ("project-demo/analysis-project-demo-20260729")
     assert "project-analysis.json" in bundle.execution.result_files
@@ -269,6 +283,13 @@ def test_review_resolution_is_fingerprinted_and_persisted_with_validated_analysi
     analysis["quality"]["review_reasons"] = ["Official sources require human reconciliation."]
     analysis_path.write_text(
         json.dumps(analysis, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    agent_run_path = review_output / "agent-run.json"
+    agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
+    agent_run["status"] = "needs_review"
+    agent_run_path.write_text(
+        json.dumps(agent_run, ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
 

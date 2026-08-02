@@ -26,6 +26,114 @@ def test_research_handoff_uses_one_absolute_root_and_relative_project_paths() ->
     assert "{{" not in handoff
 
 
+def test_desktop_workers_request_contains_isolated_run_assignments() -> None:
+    request = cid_insights.render_desktop_workers_request(
+        run_id_prefix="goal-wave-001",
+        assignments=[
+            {
+                "worker_id": "worker-01",
+                "project_id": "project-a",
+                "run_id": "backfill-goal-wave-001-worker-01",
+                "job_id": "job-a",
+                "request_path": ("data/runs/backfill-goal-wave-001-worker-01/agent-request.md"),
+            },
+            {
+                "worker_id": "worker-02",
+                "project_id": "project-b",
+                "run_id": "backfill-goal-wave-001-worker-02",
+                "job_id": "job-b",
+                "request_path": ("data/runs/backfill-goal-wave-001-worker-02/agent-request.md"),
+            },
+        ],
+    )
+
+    assert "Desktop 自带的独立子 Session" in request
+    assert "project-a" in request and "project-b" in request
+    assert "backfill-goal-wave-001-worker-01" in request
+    assert "gpt-5.6-terra" in request
+    assert "{{" not in request
+
+
+def test_control_parser_accepts_desktop_worker_count() -> None:
+    arguments = cid_insights.create_argument_parser().parse_args(
+        ["desktopworkers", "--run-id", "goal-wave-001", "--worker-count", "10"]
+    )
+
+    assert arguments.phase == "desktopworkers"
+    assert arguments.worker_count == 10
+
+
+def test_backfill_allows_ten_project_locked_parallel_runs(monkeypatch) -> None:
+    active_runs = [
+        {
+            "run_id": f"backfill-worker-{index}",
+            "run_kind": "backfill",
+            "recommended_action": "research",
+        }
+        for index in range(1, 10)
+    ]
+    pipeline_calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(cid_insights, "require_baseline", lambda _message: None)
+    monkeypatch.setattr(
+        cid_insights,
+        "inspect_runs",
+        lambda: {
+            "selected_active_run_id": None,
+            "selected_maintenance_run_id": active_runs[0]["run_id"],
+            "runs": active_runs,
+        },
+    )
+    monkeypatch.setattr(
+        cid_insights,
+        "inspect_coverage",
+        lambda: {
+            "coverage_complete": False,
+            "remaining_unqueued_project_count": 10,
+        },
+    )
+    monkeypatch.setattr(
+        cid_insights,
+        "run_pipeline",
+        lambda *arguments: pipeline_calls.append(arguments),
+    )
+
+    cid_insights.phase_backfill("backfill-worker-10", 1, "trend_balanced")
+
+    assert pipeline_calls[0][:3] == (
+        "prepare-backfill",
+        "--run-id",
+        "backfill-worker-10",
+    )
+
+
+def test_backfill_rejects_an_eleventh_parallel_run(monkeypatch) -> None:
+    active_runs = [
+        {
+            "run_id": f"backfill-worker-{index}",
+            "run_kind": "backfill",
+            "recommended_action": "research",
+        }
+        for index in range(1, 11)
+    ]
+    monkeypatch.setattr(cid_insights, "require_baseline", lambda _message: None)
+    monkeypatch.setattr(
+        cid_insights,
+        "inspect_runs",
+        lambda: {
+            "selected_active_run_id": None,
+            "selected_maintenance_run_id": active_runs[0]["run_id"],
+            "runs": active_runs,
+        },
+    )
+
+    try:
+        cid_insights.phase_backfill("backfill-worker-11", 1, "trend_balanced")
+    except cid_insights.ControlPlaneError as error:
+        assert "At most 10 active backfill runs" in str(error)
+    else:
+        raise AssertionError("an eleventh active backfill run must be rejected")
+
+
 def test_codex_launch_environment_exposes_workspace_input_and_output_paths(
     monkeypatch,
 ) -> None:

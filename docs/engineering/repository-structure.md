@@ -61,6 +61,7 @@
 - `daily-production.md`：本地定时生产任务的编排指令；
 - `project-insight-run.md`：CLI 与 ChatGPT Desktop 单批任务共同使用的有界运行 Prompt；
 - `project-insight-desktop-session.md`：Desktop 多批循环入口模板；
+- `project-insight-desktop-workers.md`：Desktop 内置 N Worker 并行协调模板；
 - `project-insight.md`：单项目 Insight 的研究、证据和输出规范；
 - `progress-update.md`：让 Agent 依据程序快照维护 Owner 执行进度的约束。
 
@@ -85,8 +86,8 @@ scripts\cid-insights.bat <phase>
 
 三种入口调用同一个 `scripts/cid_insights.py`，阶段、默认值、校验、退出码和命令组合
 只有一份实现。Shell 和 BAT 使用 `--run-id`、`--limit`、`--project-id`、
-`--execute-agent`；PowerShell 保留 `-RunId`、`-Limit`、`-ProjectId`、
-`-ExecuteAgent` 的原生参数风格。`scripts/control-steps.json` 提供可发现的步骤目录，
+`--execute-agent`、`--worker-count`；PowerShell 保留 `-RunId`、`-Limit`、`-ProjectId`、
+`-ExecuteAgent`、`-WorkerCount` 的原生参数风格。`scripts/control-steps.json` 提供可发现的步骤目录，
 `Steps` 阶段向人类和 Agent 输出当前命令、执行类型与 Prompt。`Analyze` 统一提供指定项目和
 增量 N 两种入口。
 
@@ -118,16 +119,17 @@ Agent 负责语义研究，Python 负责确定性解析、校验、统计、编�
 
 ### `data/`：数据资产
 
-- `analysis-artifacts/`：通过审查的不可变 Insight 资产，进入 Git；
-- `quarantine/`：已作废的只读审计资产，永不参与正式聚合；
+- `analysis-artifacts/`：通过审查的不可变 Insight 资产，本地保留并提交 RDS，不进入 Git；
+- `quarantine/`：已作废的本地只读审计资产，永不参与正式聚合或上传；
 - `current/`：当前来源、身份和链接健康基线；
 - `runs/`：增量运行、任务、复核和失败现场；
 - `serving/`：面向产品消费的完整版本化数据；
 - `analytical/`：DuckDB、Canonical / Enriched / Metrics Parquet 和 SQL 对账；
 - `owner/`：本地清单、逐项目分析历史、交接和复核工作区。
 
-除正式 Insight 和隔离审计资产外，其余数据默认可重建并由 `.gitignore` 排除。
-`apps/web/public/data` 是 Serving 的部署适配副本，不是新的事实来源。
+整个 `data/` 默认由 `.gitignore` 排除，只保留目录占位符；正式 Raw、Normalized、Insight、
+Analytics、Report 和 Web Release 通过认证 API 持久化到 RDS。`apps/web/public/data` 是 Compile
+生成的 Serving 部署适配副本，同样不进入 Git，也不是新的事实来源。
 生产数据按层经认证 API 提交到阿里云 RDS；本地文件仍是 Agent、审核、分析构建和灾难恢复边界，
 不因引入数据库而被省略。
 
@@ -139,6 +141,11 @@ API 与 Web Release 不接受缺少该记录的报告。
 控制面将工程绝对路径、每批数量和批次数写入
 `data/owner/project-insight-desktop-request.md`。它仍逐批加载共享的
 `prompts/project-insight-run.md`，不会形成第二套分析规则。
+
+`DesktopWorkers` 是常规并行入口：控制面顺序生成 N 个互斥单项目 Run、
+`data/owner/desktop-workers-manifest.json` 和协调 Prompt；当前 Desktop Session 再通过内置任务
+接口创建独立子 Session。控制面不启动 CLI 子进程冒充 Desktop Worker，Worker 不写共享状态，
+Finalize 仍由协调 Session 串行执行。
 
 ### `apps/api/`：线上数据与查询边界
 

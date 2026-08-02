@@ -33,15 +33,19 @@ CONTROL_STEPS_PATH = REPOSITORY_ROOT / "scripts/control-steps.json"
 RESEARCH_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-run.md"
 MACRO_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/macro-insight-run.md"
 DESKTOP_PROJECT_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-desktop-session.md"
+DESKTOP_WORKERS_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-desktop-workers.md"
 RESEARCH_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/analysis-run-request.md"
 MACRO_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/macro-insight-request.md"
 DESKTOP_PROJECT_REQUEST_PATH = REPOSITORY_ROOT / "data/owner/project-insight-desktop-request.md"
+DESKTOP_WORKERS_REQUEST_PATH = REPOSITORY_ROOT / "data/owner/desktop-workers-request.md"
+DESKTOP_WORKERS_MANIFEST_PATH = REPOSITORY_ROOT / "data/owner/desktop-workers-manifest.json"
 AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
 MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-message.md"
 PROGRESS_UPDATE_PROMPT_PATH = REPOSITORY_ROOT / "prompts/progress-update.md"
 DEPLOYMENT_CONTROL_PATH = REPOSITORY_ROOT / "scripts/deployment.py"
 LOCAL_PRODUCTION_ENV_PATH = REPOSITORY_ROOT / ".local/production.env"
 QUALITY_POLICY_PATH = REPOSITORY_ROOT / "config/quality/defaults.json"
+MAX_PARALLEL_BACKFILL_RUNS = 10
 
 
 class ControlPlaneError(RuntimeError):
@@ -133,6 +137,7 @@ def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
         "--run-id": "-RunId",
         "--limit": "-Limit",
         "--topic": "-Topic",
+        "--worker-count": "-WorkerCount",
     }
     for cli_name, powershell_name in parameter_names.items():
         powershell_arguments = powershell_arguments.replace(cli_name, powershell_name)
@@ -713,6 +718,29 @@ def render_desktop_project_request(
     return request
 
 
+def render_desktop_workers_request(
+    *,
+    run_id_prefix: str,
+    assignments: list[dict[str, str]],
+) -> str:
+    request = DESKTOP_WORKERS_PROMPT_PATH.read_text(encoding="utf-8")
+    assignment_rows = "\n".join(
+        "| {worker_id} | `{project_id}` | `{run_id}` | `{request_path}` |".format(**assignment)
+        for assignment in assignments
+    )
+    replacements = {
+        "{{WORKSPACE_ROOT}}": REPOSITORY_ROOT.as_posix(),
+        "{{RUN_ID_PREFIX}}": run_id_prefix,
+        "{{WORKER_COUNT}}": str(len(assignments)),
+        "{{WORKER_ASSIGNMENTS}}": assignment_rows,
+    }
+    for placeholder, value in replacements.items():
+        request = request.replace(placeholder, value)
+    if "{{" in request or "}}" in request:
+        raise ControlPlaneError("Desktop Worker Prompt contains an unresolved placeholder.")
+    return request
+
+
 def run_codex_research(
     handoff_path: Path,
     *,
@@ -1056,10 +1084,23 @@ def phase_backfill(run_id: str, limit: int, selection_strategy: str) -> None:
             f"Finish active daily run '{inspection['selected_active_run_id']}' "
             "before preparing backfill."
         )
-    if inspection["selected_maintenance_run_id"] is not None:
+    maintenance_runs = [
+        run for run in inspection["runs"] if run["run_kind"] in {"backfill", "manual_review"}
+    ]
+    blocking_maintenance_runs = [
+        run
+        for run in maintenance_runs
+        if run["run_kind"] != "backfill" or run["recommended_action"] != "research"
+    ]
+    if blocking_maintenance_runs:
+        blocking_run = blocking_maintenance_runs[0]
         raise ControlPlaneError(
-            f"Resume maintenance run '{inspection['selected_maintenance_run_id']}' "
-            "before creating another backfill."
+            f"Resume maintenance run '{blocking_run['run_id']}' before creating another backfill."
+        )
+    if len(maintenance_runs) >= MAX_PARALLEL_BACKFILL_RUNS:
+        raise ControlPlaneError(
+            f"At most {MAX_PARALLEL_BACKFILL_RUNS} active backfill runs may reserve "
+            "projects concurrently."
         )
     coverage = inspect_coverage()
     if coverage["coverage_complete"]:
@@ -1159,6 +1200,84 @@ def phase_desktop_analyze(run_id: str, limit: int, batch_count: int) -> None:
     print(
         "Start a ChatGPT Desktop Session and ask it to execute that file. "
         "The generated Prompt owns batching, per-item validation, and Finalize checkpoints."
+    )
+
+
+def phase_desktop_workers(
+    *,
+    run_id: str,
+    worker_count: int,
+    selection_strategy: str,
+) -> None:
+    """Prepare isolated one-project Runs for built-in Desktop child Sessions."""
+    if worker_count > MAX_PARALLEL_BACKFILL_RUNS:
+        raise ControlPlaneError(
+            f"DesktopWorkers supports at most {MAX_PARALLEL_BACKFILL_RUNS} workers per wave."
+        )
+    run_id_prefix = run_id.removeprefix("backfill-")
+    assignments: list[dict[str, str]] = []
+    selected_project_ids: set[str] = set()
+    for worker_index in range(1, worker_count + 1):
+        worker_id = f"worker-{worker_index:02d}"
+        effective_run_id = phase_analyze(
+            run_id=f"{run_id_prefix}-{worker_id}",
+            limit=1,
+            project_ids=[],
+            execute_agent=False,
+            selection_strategy=selection_strategy,
+        )
+        if effective_run_id is None:
+            break
+        pending_root = REPOSITORY_ROOT / "data/runs" / effective_run_id / "jobs/pending"
+        job_directories = sorted(path for path in pending_root.iterdir() if path.is_dir())
+        if len(job_directories) != 1:
+            raise ControlPlaneError(
+                f"Desktop Worker Run {effective_run_id} must contain exactly one pending Job."
+            )
+        job = json.loads((job_directories[0] / "analysis-job.json").read_text(encoding="utf-8"))
+        project_id = job["project_id"]
+        if project_id in selected_project_ids:
+            raise ControlPlaneError(f"Duplicate Desktop Worker project allocation: {project_id}")
+        selected_project_ids.add(project_id)
+        assignments.append(
+            {
+                "worker_id": worker_id,
+                "project_id": project_id,
+                "run_id": effective_run_id,
+                "job_id": job["job_id"],
+                "request_path": f"data/runs/{effective_run_id}/agent-request.md",
+            }
+        )
+    if not assignments:
+        print("No unqueued project remains for Desktop Workers.")
+        return
+    manifest = {
+        "schema_version": "1.0",
+        "run_id_prefix": run_id_prefix,
+        "worker_count": len(assignments),
+        "execution_surface": "chatgpt_desktop_session",
+        "model": PROJECT_INSIGHT_MODEL_POLICY.model,
+        "reasoning_effort": PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort,
+        "service_tier": PROJECT_INSIGHT_MODEL_POLICY.service_tier,
+        "assignments": assignments,
+    }
+    DESKTOP_WORKERS_MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
+    DESKTOP_WORKERS_MANIFEST_PATH.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    DESKTOP_WORKERS_REQUEST_PATH.write_text(
+        render_desktop_workers_request(
+            run_id_prefix=run_id_prefix,
+            assignments=assignments,
+        ),
+        encoding="utf-8",
+    )
+    print(f"Desktop Worker manifest: {DESKTOP_WORKERS_MANIFEST_PATH.resolve()}")
+    print(f"Desktop coordinator Prompt: {DESKTOP_WORKERS_REQUEST_PATH.resolve()}")
+    print(
+        f"Prepared {len(assignments)} isolated one-project Runs. "
+        "Ask the current Desktop Session to execute the coordinator Prompt."
     )
 
 
@@ -1594,6 +1713,12 @@ def create_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--limit", type=int, choices=range(1, 101))
     parser.add_argument("--batch-count", type=int, choices=range(1, 101), default=1)
+    parser.add_argument(
+        "--worker-count",
+        type=int,
+        choices=range(1, MAX_PARALLEL_BACKFILL_RUNS + 1),
+        default=1,
+    )
     parser.add_argument("--execute-agent", action="store_true")
     parser.add_argument("--project-id", action="append", default=[])
     parser.add_argument(
@@ -1651,6 +1776,8 @@ def main() -> int:
         "desktopanalyze",
     }:
         raise ControlPlaneError("--batch-count is only valid with AnalyzeLoop or DesktopAnalyze.")
+    if arguments.worker_count != 1 and arguments.phase != "desktopworkers":
+        raise ControlPlaneError("--worker-count is only valid with DesktopWorkers.")
     progress_arguments_used = (
         arguments.completed_step != "manual_check"
         or arguments.outcome != "success"
@@ -1707,6 +1834,11 @@ def main() -> int:
             run_id=run_id,
             limit=limit,
             batch_count=arguments.batch_count,
+        ),
+        "desktopworkers": lambda: phase_desktop_workers(
+            run_id=run_id,
+            worker_count=arguments.worker_count,
+            selection_strategy=selection_strategy,
         ),
         "finalize": lambda: phase_finalize(run_id),
         "compile": phase_compile,

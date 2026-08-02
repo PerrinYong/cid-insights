@@ -112,7 +112,10 @@
 ### Project insight research
 
 - 程序先生成 Analysis Job，Agent 不扫描全库；
-- Codex / ChatGPT 只处理新增、实质变化和待复核项目；
+- Codex / ChatGPT 只处理新增、实质变化和待复核项目；常规批量入口由 Desktop 协调 Session
+  通过控制面创建 N 个互斥单项目 Run，再使用内置独立子 Session 并行研究；
+- Worker 在单项目契约内保持判断自主性；无法决定时上交证据、选项和风险，由主协调 Agent
+  在既有权限与质量门禁内决定并留痕，避免把可处理的不确定性升级为 Owner 阻塞；
 - 读取上游记录、官网、官方 GitHub、文档等公开证据；
 - 输出固定 Schema 的项目分析、业务与商业模式、技术实现、可读简报、证据和运行记录；
 - 全局幂等键至少包括输入哈希、Prompt、Schema 和标签版本；
@@ -169,7 +172,8 @@
 - 原始、规范、Project Insight、Analytics、Report 和 Web Release 按依赖顺序提交。
 
 部署边界：Linux 服务器运行 MySQL、FastAPI 和 Vue Web；Windows 工作站运行确定性编译与
-LLM Insight。Codex CLI 和 ChatGPT Desktop 共用工程 Prompt、Job、Schema 与校验器，产物
+LLM Insight。ChatGPT/Codex Desktop 内置独立子 Session 是常规并行入口，Codex CLI 是可选
+的串行/自动化入口；两者共用工程 Prompt、Job、Schema 与校验器，产物
 通过认证 API 上传。服务器不执行 LLM，Windows Agent 不持有数据库凭据。
 
 模型按任务角色固定：单项目 Insight 使用 `gpt-5.6-terra` / `medium` / Standard；周报、
@@ -252,8 +256,8 @@ Revision 引用和按 SHA-256 去重的内容 Blob。上游没有变化时不新
 
 通过质量审查后，规范实体进入 `core_*`，LLM 分析、模型版本、证据和来源快照进入
 `insight_*`。新项目分析使用 Project Analysis 2.1，显式分离业务/产品、商业模式和
-技术实现视角；2.0 保持历史只读兼容。本地不可变文件仍作为 Agent 交接、审核、重建和
-Git 审计资产。
+技术实现视角；2.0 保持历史只读兼容。本地不可变文件用于 Agent 交接、审核和重建，正式
+数据通过认证 API 持久化到 RDS；运行数据和完整分析资产不进入 Git。
 
 ### 派生层
 

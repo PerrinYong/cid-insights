@@ -100,6 +100,15 @@
       "prompt": "prompts/project-insight-desktop-session.md"
     },
     {
+      "id": "desktopworkers",
+      "category": "project_insight",
+      "execution": "desktop_child_sessions",
+      "purpose": "顺序创建 N 个互斥单项目 Run，并生成 Desktop 内置独立子 Session 协调入口。",
+      "phase": "DesktopWorkers",
+      "arguments": "--run-id <wave-prefix> --worker-count <N>",
+      "prompt": "prompts/project-insight-desktop-workers.md"
+    },
+    {
       "id": "finalize",
       "category": "project_insight",
       "execution": "deterministic_program",

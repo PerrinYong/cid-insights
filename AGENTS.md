@@ -61,7 +61,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 | --- | --- |
 | 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review` |
 | 增量来源 | `Prepare` → `Research` → `Finalize` → `Compile` |
-| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze` |
+| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers` |
 | 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove` |
 | 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
 | ECS 部署 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；检查用 `EcsStatus`、`EcsSmoke` |
@@ -106,11 +106,31 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
    不重新计算或修改数字。
 8. Agent 不修改 Taxonomy、不上传线上、不操作数据库、不部署，也不自行 commit / push。
 9. 遇到 `review`、`repair`、活动任务、模型不符或校验失败时停止并报告，不绕过门禁。
+10. Worker 应在 Prompt、Schema、Evidence 与既有授权范围内自主判断；公开信息缺失时保留
+    `unknown`，不要把可处理的不确定性升级为人类阻塞。
+11. Worker 确实无法决定时只向主协调 Agent 提交证据、选项和风险。主 Agent 负责作出低风险、
+    可逆且不越权的决定，并通过既有 Review Resolution 或运行记录留痕；只有不可逆操作、权限
+    扩张、敏感风险或产品方向变更才请求 Owner。
+12. 执行中发现程序、脚本、文档或 Prompt 缺陷时，由主 Agent 做最小修复并运行相关验证；
+    获得 Owner 提交授权时及时 commit / push。Worker 不修改共享工程或执行 Git 操作。
 
 ## 4. ChatGPT Desktop Session 入口
 
 Desktop 与 Codex CLI 复用同一 Prompt、Job、Schema、去重和 Finalize 规则。先由控制面生成
 请求文件，再让 Desktop 完整执行该文件；不要把它改写成临时自由提示词。
+
+日常并行回填优先使用 Desktop 内置独立子 Session：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase DesktopWorkers -RunId <wave-prefix> -WorkerCount <N>
+```
+
+该步骤顺序创建 N 个互斥单项目 Run，并生成 `data/owner/desktop-workers-manifest.json` 和
+`data/owner/desktop-workers-request.md`。当前协调 Session 完整执行请求文件，通过 Desktop
+内置任务接口创建同项目、同工作目录的独立 Worker；不得用 CLI 进程代替。Worker 只写自己
+Job 的 output，主 Session 等待全部 Worker 后串行 Finalize。N 当前上限为 10；宿主并发不足时
+保持独立 Session 排队并报告实际并发。尽力检索后仍无法确认的信息保持 unknown 或不写入，
+信息缺失本身不是复核理由。
 
 单批指定项目或接下来 N 个：
 
@@ -141,10 +161,9 @@ Desktop 入口 Prompt：
 完成研究后执行 Finalize 和 Status，遇到复核、修复、失败或活动任务时停止并报告。
 ```
 
-多 Agent 并行由 Desktop 主 Session 的协调 Agent 调度。协调 Agent 先确定互不重叠的 Project
-ID，顺序创建独立 Run，再让每个子 Agent 只消费自己 Run 的 `agent-request.md`；禁止多个 Agent
-消费同一 Run。子 Agent 不执行 Finalize。全部研究结束后，协调 Agent 串行 Finalize 各 Run，
-最后统一执行 `Status`。入口话术见 `docs/operations/日常操作.md`。
+`DesktopWorkers` 是多 Agent 并行的权威入口；手工逐个 `Analyze` 只用于恢复既有 Run 或指定
+项目。禁止多个 Agent 消费同一 Run。子 Agent 不执行 Finalize；入口话术见
+`docs/operations/日常操作.md`。
 
 宏观周期或专题 Insight：
 
