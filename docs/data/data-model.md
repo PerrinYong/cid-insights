@@ -198,16 +198,20 @@ Analysis Job 1.2 默认要求 Evidence 1.1 和来源快照，并记录触发模�
 | `problem_model` | object | 用户、情境、任务和痛点 |
 | `product_model` | object | 形态、平台、能力、工作流和 AI 角色 |
 | `differentiation` | object | 差异、权衡、限制和比较对象 |
-| `business_and_technology` | object | 业务/产品、商业模式、技术实现、开源、价格与技术事实/推断 |
-| `taxonomy` | object | 受控分类选择与建议 |
+| `business_and_technology` | object | 业务/产品、现实问题与需求来源、商业模式、技术问题与实现、开源、价格与技术栈事实/推断 |
+| `taxonomy` | object | 领域、用户、任务、能力、人类需要、技术范畴、技术层级、技术栈等受控分类与建议 |
 | `claims` | array | 类型化断言与 evidence 引用 |
 | `quality` | object | 置信、覆盖、未知和复核 |
 | `taxonomy_version` | string | 标签版本 |
 | `created_at` | datetime | 生成时间 |
 | `review_status` | enum | `pending` / `approved` / `rejected` / `needs_review` |
 
-新任务使用 Project Analysis 2.1，业务/产品、商业模式和技术实现三类视角均为必填。
-Project Analysis 2.0 保持历史只读兼容。技术事实和技术推断不得合并到同一无类型数组。
+新任务使用 Project Analysis 2.2。业务视角必须给出项目在现实世界中所属领域、解决的具体
+问题、使用场景、需求来源和人类需要；技术视角必须给出技术栈事实/推断、解决的技术问题、
+技术范畴和技术层级。`human_need_tags`、`technical_domain_tags` 与
+`technical_layer_tags` 使用受控 Taxonomy，以便 Python / DuckDB 确定性统计；叙述性结论仍
+通过 Claim / Evidence 约束。Project Analysis 2.0 / 2.1 保持历史只读兼容，但不计入当前正式
+覆盖。技术事实和技术推断不得合并到同一无类型数组。
 
 ### 9.1 AnalysisExecutionRecord
 

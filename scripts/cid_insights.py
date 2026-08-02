@@ -1871,7 +1871,7 @@ def phase_compile() -> None:
         "--output",
         "data/serving",
         "--taxonomy-version",
-        "2026.1",
+        "2026.2",
         "--quality-policy",
         "config/quality/defaults.json",
     ]

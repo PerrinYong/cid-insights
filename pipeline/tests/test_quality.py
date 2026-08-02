@@ -20,7 +20,7 @@ from cid_insights.workflows.review import process_analysis_outputs, resume_revie
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = Path("config/quality/defaults.json")
-TAXONOMY = Path("config/taxonomy/2026.1.json")
+TAXONOMY = Path("config/taxonomy/2026.2.json")
 DAILY_SCHEDULE = Path("config/schedules/daily.json")
 REAL_ANALYSIS_JOB = Path("tests/fixtures/opentypeless-analysis-job.json")
 LEGACY_ANALYSIS_ARTIFACT = Path(
@@ -58,9 +58,9 @@ def _create_job(
             collected_on="2026-07-29",
         ),
         research_targets=["upstream_record", "project_homepage", "github_readme"],
-        required_schema="project-analysis-2.1",
+        required_schema="project-analysis-2.2",
         evidence_snapshot_requirement="required",
-        taxonomy_version="2026.1",
+        taxonomy_version="2026.2",
         output_directory=output_directory.as_posix(),
         trigger_mode=("specified_projects" if schema_version in {"1.2", "1.3"} else None),
         triggered_via="owner_control" if schema_version in {"1.2", "1.3"} else None,
@@ -631,7 +631,16 @@ def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
         )
     ]
 
-    assert len(artifact_directories) >= 8
+    legacy_directories = [
+        artifact_directory
+        for artifact_directory in candidate_directories
+        if artifact_directory not in artifact_directories
+    ]
+    assert len(legacy_directories) >= 8
+    assert all(
+        load_analysis_bundle(artifact_directory).analysis.schema_version == "2.2"
+        for artifact_directory in artifact_directories
+    )
     for artifact_directory in artifact_directories:
         bundle = load_analysis_bundle(artifact_directory)
         fallback_job = AnalysisJob(

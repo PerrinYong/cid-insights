@@ -126,7 +126,7 @@ def _add_publication_arguments(command_parser: argparse.ArgumentParser) -> None:
         type=Path,
         default=Path("data/current/identity-review.json"),
     )
-    command_parser.add_argument("--taxonomy-version", default="2026.1")
+    command_parser.add_argument("--taxonomy-version", default="2026.2")
     command_parser.add_argument(
         "--quality-policy",
         type=Path,
@@ -218,7 +218,7 @@ def build_parser() -> argparse.ArgumentParser:
     inspect_readiness.add_argument(
         "--taxonomy",
         type=Path,
-        default=Path("config/taxonomy/2026.1.json"),
+        default=Path("config/taxonomy/2026.2.json"),
     )
     inspect_readiness.add_argument(
         "--schedule",
@@ -326,7 +326,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/sources/sources.json"),
     )
-    prepare.add_argument("--taxonomy-version", default="2026.1")
+    prepare.add_argument("--taxonomy-version", default="2026.2")
     prepare.add_argument(
         "--identity-decisions",
         type=Path,
@@ -414,7 +414,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/quality/defaults.json"),
     )
-    backfill.add_argument("--taxonomy-version", default="2026.1")
+    backfill.add_argument("--taxonomy-version", default="2026.2")
     backfill.add_argument("--limit", type=int, default=5)
     backfill.add_argument(
         "--collected-from",
@@ -454,7 +454,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("data/current/source-snapshot.json"),
     )
-    manual_review.add_argument("--taxonomy-version", default="2026.1")
+    manual_review.add_argument("--taxonomy-version", default="2026.2")
     manual_review.add_argument(
         "--analysis-root",
         type=Path,
@@ -533,7 +533,7 @@ def build_parser() -> argparse.ArgumentParser:
     validate.add_argument(
         "--taxonomy",
         type=Path,
-        default=Path("config/taxonomy/2026.1.json"),
+        default=Path("config/taxonomy/2026.2.json"),
     )
 
     process = subparsers.add_parser(
@@ -549,7 +549,7 @@ def build_parser() -> argparse.ArgumentParser:
     process.add_argument(
         "--taxonomy",
         type=Path,
-        default=Path("config/taxonomy/2026.1.json"),
+        default=Path("config/taxonomy/2026.2.json"),
     )
 
     resume_review = subparsers.add_parser(
@@ -575,7 +575,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("data/serving"),
     )
-    serving.add_argument("--taxonomy-version", default="2026.1")
+    serving.add_argument("--taxonomy-version", default="2026.2")
     serving.add_argument(
         "--quality-policy",
         type=Path,

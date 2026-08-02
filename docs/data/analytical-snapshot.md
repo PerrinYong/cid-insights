@@ -51,6 +51,10 @@ data/analytical/
 `manifest.json` 记录 DuckDB 版本、每张关系表的层次、行数、Parquet 路径、字节数和
 SHA-256，同时保存全部 SQL 对账结果。`current.json` 只在完整快照验证后切换。
 
+`enriched_project_dimensions` 将 Project Analysis 2.2 的业务与技术分类投影为长表，包含
+`human_need`、`technical_domain`、`technical_layer` 和 `technology`。Metrics 层从这些受控
+分类确定性生成分布、交叉矩阵、相似项目信号和趋势候选；自由文本结论不直接参与计数。
+
 ## 3. 构建
 
 安装 Python 3.12 和项目依赖：
@@ -107,6 +111,16 @@ FROM read_parquet(
   'data/analytical/<data_version>/metrics/matrix_cells.parquet'
 )
 WHERE eligible_for_insight;
+```
+
+例如，业务需要与技术范围的交叉关系直接读取冻结矩阵，而不让 LLM 重新计数：
+
+```sql
+SELECT x_value AS human_need, y_value AS technical_domain, count, share_of_x
+FROM matrix_cells
+WHERE matrix_id = 'human_need__technical_domain'
+  AND eligible_for_insight
+ORDER BY count DESC, human_need, technical_domain;
 ```
 
 分析查询必须显式过滤 `analysis_status = 'approved'`，除非任务本身是在审计 stale

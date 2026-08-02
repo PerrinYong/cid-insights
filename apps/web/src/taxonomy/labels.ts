@@ -103,6 +103,52 @@ const technologyLabels: Record<string, string> = {
   unknown: '待判断',
 }
 
+const humanNeedLabels: Record<string, string> = {
+  productivity_and_efficiency: '效率与生产力',
+  learning_and_growth: '学习与成长',
+  creativity_and_expression: '创造与表达',
+  communication_and_connection: '沟通与连接',
+  economic_activity_and_livelihood: '经济活动与生计',
+  safety_and_privacy: '安全与隐私',
+  health_and_wellbeing: '健康与福祉',
+  convenience_and_access: '便利与可获得性',
+  entertainment_and_recreation: '娱乐与休闲',
+  identity_and_belonging: '身份与归属',
+  accessibility_and_inclusion: '无障碍与包容',
+  other: '其他',
+  unknown: '待判断',
+}
+
+const technicalDomainLabels: Record<string, string> = {
+  application_software: '应用软件',
+  developer_experience: '开发者体验',
+  data_processing: '数据处理',
+  artificial_intelligence: '人工智能',
+  media_processing: '媒体处理',
+  security_and_privacy: '安全与隐私',
+  systems_and_infrastructure: '系统与基础设施',
+  networking_and_communication: '网络与通信',
+  automation_and_integration: '自动化与集成',
+  hardware_and_iot: '硬件与物联网',
+  other: '其他',
+  unknown: '待判断',
+}
+
+const technicalLayerLabels: Record<string, string> = {
+  user_experience: '用户体验层',
+  application: '应用层',
+  automation_orchestration: '自动化与编排层',
+  service_and_api: '服务与 API 层',
+  data: '数据层',
+  ai_model: 'AI 模型层',
+  runtime_and_platform: '运行时与平台层',
+  infrastructure_and_operations: '基础设施与运维层',
+  security: '安全层',
+  hardware: '硬件层',
+  cross_layer: '跨层',
+  unknown: '待判断',
+}
+
 const dimensionLabels: Record<string, Record<string, string>> = {
   primary_domain: domainLabels,
   product_form: productFormLabels,
@@ -159,6 +205,9 @@ const dimensionLabels: Record<string, Record<string, string>> = {
     unknown: '待判断',
   },
   capability: capabilityLabels,
+  human_need: humanNeedLabels,
+  technical_domain: technicalDomainLabels,
+  technical_layer: technicalLayerLabels,
   technology: technologyLabels,
 }
 
@@ -172,6 +221,9 @@ const dimensionNameLabels: Record<string, string> = {
   primary_jtbd: '用户任务',
   delivery_mode: '交付方式',
   capability: '核心能力',
+  human_need: '人类需要',
+  technical_domain: '技术范畴',
+  technical_layer: '技术层级',
   technology: '明确技术',
 }
 

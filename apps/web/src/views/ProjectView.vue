@@ -232,6 +232,28 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
               </li>
             </ul>
           </section>
+          <section v-if="analysis.business_and_technology.business_perspective">
+            <p class="eyebrow">Business perspective</p>
+            <h2>现实问题与需求来源</h2>
+            <p>
+              {{
+                analysis.business_and_technology.business_perspective.real_world_problem ??
+                analysis.business_and_technology.business_perspective.value_proposition
+              }}
+            </p>
+            <ul>
+              <li
+                v-for="origin in analysis.business_and_technology.business_perspective
+                  .demand_origins ?? []"
+                :key="origin"
+              >
+                {{ formatReaderText(origin) }}
+              </li>
+              <li v-for="need in analysis.taxonomy.human_need_tags ?? []" :key="need">
+                人类需要：{{ formatReaderText(need) }}
+              </li>
+            </ul>
+          </section>
           <section>
             <p class="eyebrow">Product mechanism</p>
             <h2>产品如何完成任务</h2>
@@ -241,6 +263,44 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 {{ formatReaderText(step) }}
               </li>
             </ol>
+          </section>
+          <section v-if="analysis.business_and_technology.technical_implementation">
+            <p class="eyebrow">Technical perspective</p>
+            <h2>技术问题、范围与实现层级</h2>
+            <p>
+              {{
+                analysis.business_and_technology.technical_implementation.technical_problem ??
+                analysis.business_and_technology.technical_implementation.architecture_summary
+              }}
+            </p>
+            <ul>
+              <li
+                v-for="domain in analysis.taxonomy.technical_domain_tags ?? []"
+                :key="`technical-domain-${domain}`"
+              >
+                技术范畴：{{ formatReaderText(domain) }}
+              </li>
+              <li
+                v-for="layer in analysis.taxonomy.technical_layer_tags ?? []"
+                :key="`technical-layer-${layer}`"
+              >
+                技术层级：{{ formatReaderText(layer) }}
+              </li>
+              <li
+                v-for="fact in analysis.business_and_technology.technology_facts"
+                :key="`technology-fact-${fact.name}-${fact.category}`"
+              >
+                技术事实：{{ fact.name }}（{{ formatReaderText(fact.category) }}）
+              </li>
+              <li
+                v-for="inference in analysis.business_and_technology.technology_inferences"
+                :key="`technology-inference-${inference.name}-${inference.category}`"
+              >
+                技术推断：{{ inference.name }}（{{
+                  Math.round(inference.confidence.value * 100)
+                }}%）
+              </li>
+            </ul>
           </section>
           <section class="highlight-section">
             <p class="eyebrow">Why it matters</p>

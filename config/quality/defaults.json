@@ -1,5 +1,5 @@
 {
-  "version": "1.3",
+  "version": "1.4",
   "blocking": {
     "schema_valid": true,
     "project_identity_matches": true,
@@ -30,6 +30,6 @@
       "chatgpt"
     ],
     "minimum_model_family": "gpt-5.6",
-    "minimum_analysis_schema_version": "2.1"
+    "minimum_analysis_schema_version": "2.2"
   }
 }

@@ -66,6 +66,9 @@ DIMENSIONS: dict[str, DimensionValues] = {
     "target_user": lambda project: _analysis_values(project, "user_tags"),
     "primary_jtbd": lambda project: _analysis_values(project, "primary_jtbd"),
     "capability": lambda project: _analysis_values(project, "capability_tags"),
+    "human_need": lambda project: _analysis_values(project, "human_need_tags"),
+    "technical_domain": lambda project: _analysis_values(project, "technical_domain_tags"),
+    "technical_layer": lambda project: _analysis_values(project, "technical_layer_tags"),
     "technology": lambda project: _analysis_values(project, "technology_tags"),
     "product_form": lambda project: _product_values(project, "product_forms"),
     "ai_role": lambda project: _product_values(project, "ai_role"),
@@ -79,7 +82,11 @@ MATRIX_DEFINITIONS = (
     ("target_user__primary_jtbd", "target_user", "primary_jtbd"),
     ("primary_domain__product_form", "primary_domain", "product_form"),
     ("primary_domain__ai_role", "primary_domain", "ai_role"),
+    ("primary_domain__human_need", "primary_domain", "human_need"),
     ("primary_domain__technology", "primary_domain", "technology"),
+    ("human_need__technical_domain", "human_need", "technical_domain"),
+    ("technical_domain__technical_layer", "technical_domain", "technical_layer"),
+    ("technical_domain__technology", "technical_domain", "technology"),
     ("primary_domain__pricing_model", "primary_domain", "pricing_model"),
     (
         "primary_domain__monetization_status",
@@ -95,6 +102,9 @@ INSIGHT_DIMENSIONS = (
     "ai_role",
     "product_form",
     "delivery_mode",
+    "human_need",
+    "technical_domain",
+    "technical_layer",
     "technology",
     "open_source",
     "pricing_model",
@@ -242,12 +252,12 @@ def _project_similarity(
     same_domain = left_analysis.taxonomy.primary_domain == right_analysis.taxonomy.primary_domain
     components = (
         (
-            0.30,
+            0.25,
             1.0 if same_jtbd else 0.0,
             (f"共同任务：{left_analysis.taxonomy.primary_jtbd}" if same_jtbd else None),
         ),
         (
-            0.20,
+            0.15,
             _jaccard(
                 set(left_analysis.taxonomy.user_tags),
                 set(right_analysis.taxonomy.user_tags),
@@ -255,7 +265,7 @@ def _project_similarity(
             "目标用户重合",
         ),
         (
-            0.20,
+            0.15,
             _jaccard(
                 set(left_analysis.taxonomy.capability_tags),
                 set(right_analysis.taxonomy.capability_tags),
@@ -263,7 +273,7 @@ def _project_similarity(
             "核心能力重合",
         ),
         (
-            0.15,
+            0.10,
             _jaccard(
                 set(left_analysis.product_model.product_forms),
                 set(right_analysis.product_model.product_forms),
@@ -274,6 +284,30 @@ def _project_similarity(
             0.10,
             1.0 if same_domain else 0.0,
             (f"共同领域：{left_analysis.taxonomy.primary_domain}" if same_domain else None),
+        ),
+        (
+            0.10,
+            _jaccard(
+                set(left_analysis.taxonomy.human_need_tags),
+                set(right_analysis.taxonomy.human_need_tags),
+            ),
+            "人类需要重合",
+        ),
+        (
+            0.05,
+            _jaccard(
+                set(left_analysis.taxonomy.technical_domain_tags),
+                set(right_analysis.taxonomy.technical_domain_tags),
+            ),
+            "技术范畴重合",
+        ),
+        (
+            0.05,
+            _jaccard(
+                set(left_analysis.taxonomy.technical_layer_tags),
+                set(right_analysis.taxonomy.technical_layer_tags),
+            ),
+            "技术层级重合",
         ),
         (
             0.05,

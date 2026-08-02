@@ -137,6 +137,28 @@
           "title": "Value Proposition",
           "type": "string"
         },
+        "real_world_problem": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Real World Problem"
+        },
+        "demand_origins": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Demand Origins",
+          "type": "array"
+        },
         "adoption_drivers": {
           "items": {
             "type": "string"
@@ -599,6 +621,30 @@
           "title": "Technology Tags",
           "type": "array"
         },
+        "human_need_tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Human Need Tags",
+          "type": "array"
+        },
+        "technical_domain_tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Technical Domain Tags",
+          "type": "array"
+        },
+        "technical_layer_tags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "title": "Technical Layer Tags",
+          "type": "array"
+        },
         "taxonomy_suggestions": {
           "items": {
             "type": "string"
@@ -625,6 +671,20 @@
           "minLength": 1,
           "title": "Architecture Summary",
           "type": "string"
+        },
+        "technical_problem": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Technical Problem"
         },
         "system_components": {
           "items": {
@@ -748,7 +808,8 @@
       "default": "2.0",
       "enum": [
         "2.0",
-        "2.1"
+        "2.1",
+        "2.2"
       ],
       "title": "Schema Version",
       "type": "string"

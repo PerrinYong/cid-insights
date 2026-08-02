@@ -25,6 +25,9 @@ def _analysis(
     index: int,
     domain: str,
     ai_role: str,
+    human_need: str = "productivity_and_efficiency",
+    technical_domain: str = "application_software",
+    technical_layer: str = "application",
 ) -> ProjectAnalysis:
     payload = copy.deepcopy(json.loads(ANALYSIS_FIXTURE.read_text(encoding="utf-8")))
     payload["analysis_id"] = f"analysis-{project_id}-{index}"
@@ -38,6 +41,9 @@ def _analysis(
             "primary_jtbd": "code_search",
             "capability_tags": ["search", "filtering"],
             "user_tags": ["developers"],
+            "human_need_tags": [human_need],
+            "technical_domain_tags": [technical_domain],
+            "technical_layer_tags": [technical_layer],
             "technology_tags": ["python"],
             "taxonomy_suggestions": [],
         }
@@ -58,6 +64,9 @@ def _project(
     collected_on: date,
     domain: str,
     ai_role: str,
+    human_need: str = "productivity_and_efficiency",
+    technical_domain: str = "application_software",
+    technical_layer: str = "application",
 ) -> CanonicalProject:
     suffix = f"{index:016x}"
     project_id = f"project-{suffix}"
@@ -102,6 +111,9 @@ def _project(
             index=index,
             domain=domain,
             ai_role=ai_role,
+            human_need=human_need,
+            technical_domain=technical_domain,
+            technical_layer=technical_layer,
         ),
     )
 
@@ -162,6 +174,29 @@ def test_analytics_builds_explainable_matrices_rules_similarity_and_change() -> 
         and rule.support_count == 20
         and rule.confidence == 1
         for rule in analytics.association_rules
+    )
+    business_technology_matrix = next(
+        matrix
+        for matrix in analytics.matrices
+        if matrix.matrix_id == "human_need__technical_domain"
+    )
+    business_technology_cell = next(
+        cell
+        for cell in business_technology_matrix.cells
+        if cell.x_value == "productivity_and_efficiency" and cell.y_value == "application_software"
+    )
+    assert business_technology_cell.count == 20
+    assert business_technology_cell.eligible_for_insight
+    technical_scope_matrix = next(
+        matrix
+        for matrix in analytics.matrices
+        if matrix.matrix_id == "technical_domain__technical_layer"
+    )
+    assert any(
+        cell.x_value == "application_software"
+        and cell.y_value == "application"
+        and cell.count == 20
+        for cell in technical_scope_matrix.cells
     )
     assert analytics.similar_projects
     assert [window.window for window in analytics.trend_windows] == [

@@ -76,9 +76,11 @@ class AnalysisJob(ContractModel):
             "repository_metadata",
         ]
     ] = Field(min_length=1)
-    required_schema: Literal["project-analysis-2.0", "project-analysis-2.1"] = (
-        "project-analysis-2.0"
-    )
+    required_schema: Literal[
+        "project-analysis-2.0",
+        "project-analysis-2.1",
+        "project-analysis-2.2",
+    ] = "project-analysis-2.0"
     prompt_version: str = "project-research-2.0"
     evidence_snapshot_requirement: Literal["optional", "required"] = "optional"
     taxonomy_version: str
@@ -164,6 +166,8 @@ class TechnologyInference(ContractModel):
 
 class BusinessPerspective(ContractModel):
     value_proposition: str = Field(min_length=1, max_length=500)
+    real_world_problem: str | None = Field(default=None, min_length=1, max_length=500)
+    demand_origins: list[str] = Field(default_factory=list, max_length=5)
     adoption_drivers: list[str] = Field(default_factory=list, max_length=5)
     retention_mechanisms: list[str] = Field(default_factory=list, max_length=5)
     distribution_channels: list[str] = Field(default_factory=list, max_length=5)
@@ -185,6 +189,7 @@ class CommercialModel(ContractModel):
 
 class TechnicalImplementation(ContractModel):
     architecture_summary: str = Field(min_length=1, max_length=500)
+    technical_problem: str | None = Field(default=None, min_length=1, max_length=500)
     system_components: list[str] = Field(default_factory=list, max_length=8)
     data_and_storage: list[str] = Field(default_factory=list, max_length=6)
     ai_implementation: list[str] = Field(default_factory=list, max_length=6)
@@ -210,6 +215,9 @@ class TaxonomySelection(ContractModel):
     capability_tags: list[str] = Field(min_length=1, max_length=6)
     user_tags: list[str] = Field(min_length=1, max_length=4)
     technology_tags: list[str] = Field(default_factory=list, max_length=8)
+    human_need_tags: list[str] = Field(default_factory=list, max_length=4)
+    technical_domain_tags: list[str] = Field(default_factory=list, max_length=4)
+    technical_layer_tags: list[str] = Field(default_factory=list, max_length=4)
     taxonomy_suggestions: list[str] = Field(default_factory=list, max_length=4)
 
 
@@ -244,7 +252,7 @@ class AnalysisQuality(ContractModel):
 
 
 class ProjectAnalysis(ContractModel):
-    schema_version: Literal["2.0", "2.1"] = "2.0"
+    schema_version: Literal["2.0", "2.1", "2.2"] = "2.0"
     analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
     analyzed_at: datetime
@@ -260,7 +268,7 @@ class ProjectAnalysis(ContractModel):
 
     @model_validator(mode="after")
     def versioned_perspectives(self) -> ProjectAnalysis:
-        if self.schema_version == "2.1":
+        if self.schema_version in {"2.1", "2.2"}:
             perspectives = self.business_and_technology
             if (
                 perspectives.business_perspective is None
@@ -270,6 +278,41 @@ class ProjectAnalysis(ContractModel):
                 raise ValueError(
                     "Project Analysis 2.1 requires business, commercial, and "
                     "technical implementation perspectives"
+                )
+        if self.schema_version == "2.2":
+            business = self.business_and_technology.business_perspective
+            technical = self.business_and_technology.technical_implementation
+            if business is None or technical is None:
+                raise ValueError(
+                    "Project Analysis 2.2 requires business and technical perspectives"
+                )
+            if business.real_world_problem is None or not business.demand_origins:
+                raise ValueError(
+                    "Project Analysis 2.2 requires a real-world problem and demand origins"
+                )
+            if technical.technical_problem is None:
+                raise ValueError("Project Analysis 2.2 requires a technical problem")
+            taxonomy = self.taxonomy
+            if (
+                not taxonomy.human_need_tags
+                or not taxonomy.technical_domain_tags
+                or not taxonomy.technical_layer_tags
+            ):
+                raise ValueError(
+                    "Project Analysis 2.2 requires human-need, technical-domain, "
+                    "and technical-layer classifications"
+                )
+            if not taxonomy.technology_tags:
+                raise ValueError("Project Analysis 2.2 requires a technology-stack classification")
+            technology = self.business_and_technology
+            if (
+                not technology.technology_facts
+                and not technology.technology_inferences
+                and "unknown" not in taxonomy.technology_tags
+            ):
+                raise ValueError(
+                    "Project Analysis 2.2 without technology facts or inferences must "
+                    "classify the technology stack as unknown"
                 )
         return self
 

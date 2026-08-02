@@ -389,7 +389,8 @@ Methodology
 已实现：
 
 - 新工程目录；
-- Project Analysis 2.1 与 Macro Insight Pydantic / JSON Schema；
+- Project Analysis 2.2 与 Macro Insight Pydantic / JSON Schema；项目级结果显式包含现实问题、
+  需求来源、人类需要、技术问题、技术范畴、技术层级与技术栈事实/推断；
 - 固定 revision 的四板面来源快照、解析、稳定身份和增量变化检测；
 - 增量 Analysis Job、分析 Bundle 关系、Evidence 1.1 来源快照与摘录复现校验；
 - approved、review、rejected、pending 四路分流；

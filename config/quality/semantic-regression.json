@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "version": "2026-08-02.1",
-  "purpose": "Curated semantic anchors for Project Analysis 2.1. Owner approval is recorded independently from Agent curation.",
+  "purpose": "Legacy curated semantic anchors for Project Analysis 2.1. They remain an audit baseline but must be re-curated from Project Analysis 2.2 before becoming current release gates.",
   "cases": [
     {
       "project_id": "project-0a326f11af4648bb9309",

@@ -19,6 +19,12 @@ def _legacy_analysis_payload() -> dict:
         "technical_implementation",
     ):
         payload["business_and_technology"].pop(field_name, None)
+    for field_name in (
+        "human_need_tags",
+        "technical_domain_tags",
+        "technical_layer_tags",
+    ):
+        payload["taxonomy"].pop(field_name, None)
     return payload
 
 
@@ -68,3 +74,36 @@ def test_project_analysis_21_requires_all_three_perspectives() -> None:
 
     assert analysis.schema_version == "2.1"
     assert analysis.business_and_technology.commercial_model is not None
+
+
+def test_project_analysis_22_requires_business_and_technical_scope() -> None:
+    payload = json.loads(ANALYSIS_FIXTURE.read_text(encoding="utf-8"))
+    payload["business_and_technology"]["business_perspective"]["demand_origins"] = []
+
+    with pytest.raises(ValidationError, match="demand origins"):
+        ProjectAnalysis.model_validate(payload)
+
+    payload = json.loads(ANALYSIS_FIXTURE.read_text(encoding="utf-8"))
+    payload["taxonomy"]["technical_layer_tags"] = []
+
+    with pytest.raises(ValidationError, match="technical-layer"):
+        ProjectAnalysis.model_validate(payload)
+
+
+def test_project_analysis_22_requires_a_technology_stack_result() -> None:
+    payload = json.loads(ANALYSIS_FIXTURE.read_text(encoding="utf-8"))
+    payload["taxonomy"]["technology_tags"] = []
+
+    with pytest.raises(ValidationError, match="technology-stack classification"):
+        ProjectAnalysis.model_validate(payload)
+
+    payload = json.loads(ANALYSIS_FIXTURE.read_text(encoding="utf-8"))
+    payload["business_and_technology"]["technology_facts"] = []
+    payload["business_and_technology"]["technology_inferences"] = []
+    payload["taxonomy"]["technology_tags"] = ["vue"]
+
+    with pytest.raises(ValidationError, match="classify the technology stack as unknown"):
+        ProjectAnalysis.model_validate(payload)
+
+    payload["taxonomy"]["technology_tags"] = ["unknown"]
+    assert ProjectAnalysis.model_validate(payload).schema_version == "2.2"

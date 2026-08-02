@@ -145,7 +145,8 @@
       "default": "project-analysis-2.0",
       "enum": [
         "project-analysis-2.0",
-        "project-analysis-2.1"
+        "project-analysis-2.1",
+        "project-analysis-2.2"
       ],
       "title": "Required Schema",
       "type": "string"

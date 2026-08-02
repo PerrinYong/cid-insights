@@ -117,8 +117,8 @@ class ProjectInsightSubmission(ContractModel):
                 project_ids.add(optional.project_id)
         if len(project_ids) != 1:
             raise ValueError("project_id must match throughout a project Insight submission")
-        if self.analysis.schema_version != "2.1":
-            raise ValueError("online project Insight submissions require Project Analysis 2.1")
+        if self.analysis.schema_version != "2.2":
+            raise ValueError("online project Insight submissions require Project Analysis 2.2")
         if not self.agent_run.model.lower().startswith("gpt-5.6"):
             raise ValueError("online project Insight submissions require GPT-5.6 or later")
         if (

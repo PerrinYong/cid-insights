@@ -108,7 +108,7 @@ def test_prepare_review_command_routes_selected_projects(
         "runs_root": Path("data/runs"),
         "run_id": "quality-repair",
         "baseline_path": baseline_path,
-        "taxonomy_version": "2026.1",
+        "taxonomy_version": "2026.2",
         "project_ids": ["project-a", "project-b"],
         "analysis_root": Path("data/analysis-artifacts"),
         "quality_policy_path": Path("config/quality/defaults.json"),
@@ -367,9 +367,9 @@ def test_validate_bundle_command_rejects_uncontrolled_taxonomy_before_finalize(
             source_board="general",
         ),
         research_targets=["upstream_record"],
-        required_schema="project-analysis-2.1",
+        required_schema="project-analysis-2.2",
         evidence_snapshot_requirement="optional",
-        taxonomy_version="2026.1",
+        taxonomy_version="2026.2",
         output_directory=bundle_directory.as_posix(),
     )
     job_path = tmp_path / "analysis-job.json"
@@ -421,9 +421,9 @@ def test_validate_bundle_command_rejects_review_only_uncontrolled_technology(
             source_board="general",
         ),
         research_targets=["upstream_record"],
-        required_schema="project-analysis-2.1",
+        required_schema="project-analysis-2.2",
         evidence_snapshot_requirement="optional",
-        taxonomy_version="2026.1",
+        taxonomy_version="2026.2",
         output_directory=bundle_directory.as_posix(),
     )
     job_path = tmp_path / "analysis-job.json"

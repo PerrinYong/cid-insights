@@ -45,6 +45,14 @@ describe('taxonomy presentation labels', () => {
     expect(labelDimensionValue('primary_domain', 'developer_tools')).toBe('开发工具')
     expect(labelDimensionValue('ai_role', 'agentic')).toBe('Agent 工作流')
     expect(labelDimensionValue('capability', 'structured_research')).toBe('结构化研究')
+    expect(labelDimension('human_need')).toBe('人类需要')
+    expect(labelDimensionValue('human_need', 'learning_and_growth')).toBe('学习与成长')
+    expect(labelDimensionValue('technical_domain', 'developer_experience')).toBe(
+      '开发者体验',
+    )
+    expect(labelDimensionValue('technical_layer', 'service_and_api')).toBe(
+      '服务与 API 层',
+    )
   })
 
   it('keeps unknown future values visible instead of hiding them', () => {

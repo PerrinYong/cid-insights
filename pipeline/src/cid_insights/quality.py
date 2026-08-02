@@ -21,8 +21,8 @@ from cid_insights.contracts.review import (
 )
 from cid_insights.identity import normalize_name
 from cid_insights.project_brief import (
-    PROJECT_BRIEF_SECTION_TITLES,
     ProjectBrief,
+    expected_project_brief_section_titles,
     first_paragraph,
     follows_one_sentence_contract,
     normalize_brief_text,
@@ -128,7 +128,8 @@ def check_analysis_content_consistency(bundle: AnalysisBundle) -> list[QualityCh
     checks.append(
         _check(
             "brief_sections_match_contract",
-            project_brief.section_titles == PROJECT_BRIEF_SECTION_TITLES,
+            project_brief.section_titles
+            == expected_project_brief_section_titles(bundle.analysis.schema_version),
             "Project brief contains the required sections in contract order.",
             "Project brief sections are missing, duplicated, added, or out of order.",
         )
@@ -407,6 +408,39 @@ def review_analysis_bundle(
             failed_status=CheckStatus.REVIEW,
         )
     )
+    for dimension, selected_values, check_id, label in (
+        (
+            "human_need",
+            bundle.analysis.taxonomy.human_need_tags,
+            "human_needs_are_controlled",
+            "Human-need tags",
+        ),
+        (
+            "technical_domain",
+            bundle.analysis.taxonomy.technical_domain_tags,
+            "technical_domains_are_controlled",
+            "Technical-domain tags",
+        ),
+        (
+            "technical_layer",
+            bundle.analysis.taxonomy.technical_layer_tags,
+            "technical_layers_are_controlled",
+            "Technical-layer tags",
+        ),
+    ):
+        values_are_controlled, unknown_values = _controlled_values(
+            taxonomy=taxonomy,
+            dimension=dimension,
+            selected_values=selected_values,
+        )
+        checks.append(
+            _check(
+                check_id,
+                values_are_controlled,
+                f"{label} use the controlled taxonomy.",
+                f"Uncontrolled {dimension} values: {', '.join(unknown_values)}.",
+            )
+        )
     delivery_modes_controlled, unknown_delivery_modes = _controlled_values(
         taxonomy=taxonomy,
         dimension="delivery_mode",

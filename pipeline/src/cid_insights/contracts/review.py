@@ -49,7 +49,7 @@ class PublicationGuardrails(ContractModel):
 class AnalysisProvenancePolicy(ContractModel):
     eligible_agents: list[Literal["codex", "chatgpt"]] = Field(min_length=1)
     minimum_model_family: str = Field(min_length=1)
-    minimum_analysis_schema_version: Literal["2.0", "2.1"] = "2.0"
+    minimum_analysis_schema_version: Literal["2.0", "2.1", "2.2"] = "2.0"
 
 
 class QualityPolicy(ContractModel):

@@ -244,7 +244,7 @@ export interface EvidenceItem {
 }
 
 export interface ProjectAnalysis {
-  schema_version: '2.0' | '2.1'
+  schema_version: '2.0' | '2.1' | '2.2'
   analysis_id: string
   analyzed_at: string
   identity: {
@@ -289,6 +289,41 @@ export interface ProjectAnalysis {
       category: string
       evidence_ids: string[]
     }>
+    technology_inferences: Array<{
+      name: string
+      category: string
+      confidence: {
+        value: number
+        rationale: string
+      }
+      evidence_ids: string[]
+    }>
+    business_perspective?: {
+      value_proposition: string
+      real_world_problem?: string | null
+      demand_origins?: string[]
+      adoption_drivers: string[]
+      retention_mechanisms: string[]
+      distribution_channels: string[]
+      business_risks: string[]
+    } | null
+    commercial_model?: {
+      monetization_status: string
+      revenue_logic: string[]
+      pricing_strategy: string[]
+      cost_drivers: string[]
+      scalability_constraints: string[]
+    } | null
+    technical_implementation?: {
+      architecture_summary: string
+      technical_problem?: string | null
+      system_components: string[]
+      data_and_storage: string[]
+      ai_implementation: string[]
+      deployment_and_infrastructure: string[]
+      integrations: string[]
+      implementation_constraints: string[]
+    } | null
   }
   taxonomy: {
     primary_domain: string
@@ -296,6 +331,9 @@ export interface ProjectAnalysis {
     primary_jtbd: string
     capability_tags: string[]
     user_tags: string[]
+    human_need_tags?: string[]
+    technical_domain_tags?: string[]
+    technical_layer_tags?: string[]
     technology_tags: string[]
   }
   claims: Array<{
