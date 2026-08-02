@@ -223,12 +223,14 @@ DatabaseMigrate
   → 只执行版本化 SQL Migration
   → 启动 FastAPI
   → SubmitCurrent
-  → API 按 Raw → Normalized → Project Insight → Analytics → Report → Web Release 装载
+  → API 按 Raw → Normalized → Project Insight 装载当前项目数据
+  → 首次需要展示版本时显式 Compile → PublishOnline
 ```
 
 `DatabaseMigrate` 不读取 `data/`，也不写业务数据；`SubmitCurrent` 不持有数据库账号，只使用
 `CID_API_BASE_URL` 与 `CID_API_WRITE_TOKEN`。首次装载和日常增量因此共用相同的认证、Schema、
-依赖、幂等和审计边界。
+依赖、幂等和审计边界。本机成功账本先过滤完全相同的重复请求，API / MySQL 幂等记录负责最终
+一致性；账本丢失只会触发安全重传。
 
 ## 11. 运维与成本边界
 

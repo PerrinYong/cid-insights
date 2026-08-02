@@ -75,7 +75,8 @@ Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固�
 `Steps -Step <步骤>` → 调用控制面 → 如有运行级 `agent-request.md` 则完整执行它 → 报告结果。
 入口 Prompt 只负责说明任务和参数；分析规则以 `prompts/`、Job 和 Schema 为准。
 
-完成 Owner 要求的控制步骤后，除 `Steps` 和 `Progress` 外，Agent 还应执行：
+进度文档只在一轮项目处理完成、数据库持久化检查点、异常暂停或 Owner 明确要求时更新；不要在
+每个项目、每次 `Finalize` 或只读检查后重复更新。到达上述边界时执行：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase Progress -CompletedStep <步骤> -RunId <run-id> `
@@ -97,6 +98,10 @@ Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固�
 只在已编译数据需要上线时执行。Web 构建、E2E 和截图仅在 Web/Server 实现变化、发布验收或明确
 视觉回归任务中执行。排障、Prompt/Schema/校验器迭代和相关测试必须保留，因为它们直接影响
 Insight 的质量、完整性或吞吐量。
+
+`SubmitCurrent` 使用被 Git 忽略的 `.local/submission-ledger.json` 记录指定 API 已确认的内容
+指纹，只上传新增或变化资产；账本缺失、损坏或 API 目标变化时安全重传，服务端幂等键仍是最终
+一致性门禁。不要为了“刷新”而删除账本。
 
 自动日常循环当前暂停。除非 Owner 明确恢复，不创建或启用定时任务。
 

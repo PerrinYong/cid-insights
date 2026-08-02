@@ -225,8 +225,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 - 本地只读 Owner 复核工作台从真实 review / rejected 队列生成，集中显示项目、
   Agent / Model、质量信号、原因、文件路径与恢复命令；pending 不混入复核，工作台不进入
   Git 或公开产品，修改与批准继续由现有文件和 `resume-review` 留痕完成；
-- `Preflight → Inspect / Review → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
-  Owner 入口；
+- 日常项目生产使用 `Inspect → Prepare/Analyze → 本地 Agent 研究 → Finalize → Status`；
+  `Verify`、`Preview`、统计编译和 Web 发布属于工程变更或明确发布边界，不是每轮回填的尾声；
 - 本地 `Verify` 在测试与构建前把 JSON Schema 导出到隔离临时目录，并以文件集与 SHA-256
   对账版本化契约；契约实现与公开 Schema 漂移会直接失败，临时目录在成功或失败后清理；
 - 本地 `Verify` 同时执行 `check-semantic-regression`，防止 Prompt、模型或编辑迭代在

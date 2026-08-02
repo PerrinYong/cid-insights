@@ -185,7 +185,7 @@
       "id": "submitcurrent",
       "category": "online_storage",
       "execution": "authenticated_api",
-        "purpose": "通过认证 API 幂等提交当前原始、规范化和项目 Insight 数据；不隐式发布统计或 Web Release。",
+        "purpose": "通过认证 API 增量提交当前原始、规范化和项目 Insight；本地成功账本跳过完全相同资产，不隐式发布统计或 Web Release。",
       "phase": "SubmitCurrent",
       "arguments": ""
     },

@@ -215,6 +215,7 @@ def test_submit_current_does_not_publish_analytics_or_web_release(
     commands: list[tuple[str, ...]] = []
 
     monkeypatch.setattr(control, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setenv("CID_API_BASE_URL", "https://cidi.example")
     monkeypatch.setattr(control, "require_online_submission_environment", lambda: None)
     monkeypatch.setattr(control, "current_raw_snapshot_manifest", lambda: raw_manifest)
     monkeypatch.setattr(control, "load_quality_policy", lambda _path: object())
@@ -228,3 +229,101 @@ def test_submit_current_does_not_publish_analytics_or_web_release(
     control.phase_submit_current()
 
     assert [command[3] for command in commands] == ["raw", "normalized"]
+
+
+def test_submission_ledger_skips_only_an_exact_acknowledged_asset(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    control = _load_owner_control()
+    resource_path = tmp_path / "analysis"
+    resource_path.mkdir()
+    commands: list[tuple[str, ...]] = []
+    ledger = {"schema_version": "1.0", "submissions": {}}
+
+    monkeypatch.setattr(control, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setenv("CID_API_BASE_URL", "https://cidi.example/")
+    monkeypatch.setattr(control, "run_command", lambda *command: commands.append(command))
+
+    assert control.submit_if_unconfirmed(
+        submission_kind="project-insight",
+        resource_path=resource_path,
+        idempotency_key="analysis-1",
+        content_fingerprint="sha-1",
+        ledger=ledger,
+    )
+    assert not control.submit_if_unconfirmed(
+        submission_kind="project-insight",
+        resource_path=resource_path,
+        idempotency_key="analysis-1",
+        content_fingerprint="sha-1",
+        ledger=ledger,
+    )
+    assert control.submit_if_unconfirmed(
+        submission_kind="project-insight",
+        resource_path=resource_path,
+        idempotency_key="analysis-1",
+        content_fingerprint="sha-2",
+        ledger=ledger,
+    )
+
+    assert len(commands) == 2
+    persisted = control.load_submission_ledger(tmp_path / ".local/submission-ledger.json")
+    entry = persisted["submissions"]["https://cidi.example|project-insight|analysis-1"]
+    assert entry["content_fingerprint"] == "sha-2"
+
+
+def test_invalid_submission_ledger_replays_safely(tmp_path: Path) -> None:
+    control = _load_owner_control()
+    ledger_path = tmp_path / "submission-ledger.json"
+    ledger_path.write_text("not-json", encoding="utf-8")
+
+    assert control.load_submission_ledger(ledger_path) == {
+        "schema_version": "1.0",
+        "submissions": {},
+    }
+
+
+def test_progress_does_not_turn_missing_serving_into_backfill_work(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    control = _load_owner_control()
+    coverage = {
+        "project_count": 10,
+        "eligible_analyzed_project_count": 2,
+        "remaining_project_count": 8,
+        "remaining_unqueued_project_count": 8,
+        "active_queued_project_count": 0,
+        "ineligible_formal_project_count": 0,
+        "stale_formal_project_count": 0,
+        "analysis_coverage": 0.2,
+        "coverage_complete": False,
+        "research_budget_per_cycle": 8,
+        "minimum_full_budget_cycle_count": 1,
+        "minimum_model_family": "gpt-5.6",
+        "quality_policy_version": "1.3",
+    }
+    runs = {
+        "run_count": 0,
+        "active_run_count": 0,
+        "completed_run_count": 0,
+        "attention_run_count": 0,
+        "operator_attention_required": False,
+        "safe_to_start_daily_run": True,
+        "runs": [],
+    }
+
+    monkeypatch.setattr(control, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(control, "inspect_coverage", lambda: coverage)
+    monkeypatch.setattr(control, "read_pipeline_json", lambda *_args: runs)
+    monkeypatch.setattr(
+        control,
+        "collect_macro_progress",
+        lambda: {"awaiting_owner_review_count": 0},
+    )
+
+    snapshot = control.build_progress_snapshot(
+        completed_step="Status", run_id="wave-test", outcome="success", progress_note=None
+    )
+
+    suggested_steps = [action["step"] for action in snapshot["suggested_next_actions"]]
+    assert suggested_steps == ["Analyze"]

@@ -28,7 +28,7 @@ from cid_insights.analysis_jobs import (  # noqa: E402
 from cid_insights.analysis_provenance import (  # noqa: E402
     analysis_bundle_meets_publication_policy,
 )
-from cid_insights.contracts.files import load_analysis_bundle  # noqa: E402
+from cid_insights.contracts.files import analysis_bundle_sha256, load_analysis_bundle  # noqa: E402
 from cid_insights.contracts.source import ParsedSourceSnapshot  # noqa: E402
 from cid_insights.model_policy import (  # noqa: E402
     MACRO_INSIGHT_MODEL_POLICY,
@@ -210,6 +210,64 @@ def run_command(command: str, *arguments: str) -> None:
     subprocess.run([executable, *arguments], cwd=REPOSITORY_ROOT, check=True)
 
 
+def load_submission_ledger(path: Path | None = None) -> dict[str, Any]:
+    """Load local upload acknowledgements; invalid state safely degrades to replay."""
+    path = path or REPOSITORY_ROOT / ".local/submission-ledger.json"
+    if not path.is_file():
+        return {"schema_version": "1.0", "submissions": {}}
+    try:
+        ledger = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        print(f"Ignoring unreadable submission ledger and replaying safely: {path}")
+        return {"schema_version": "1.0", "submissions": {}}
+    if ledger.get("schema_version") != "1.0" or not isinstance(ledger.get("submissions"), dict):
+        print(f"Ignoring invalid submission ledger and replaying safely: {path}")
+        return {"schema_version": "1.0", "submissions": {}}
+    return ledger
+
+
+def save_submission_ledger(ledger: dict[str, Any], path: Path | None = None) -> None:
+    path = path or REPOSITORY_ROOT / ".local/submission-ledger.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ledger["updated_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    temporary_path = path.with_suffix(path.suffix + ".tmp")
+    temporary_path.write_text(
+        json.dumps(ledger, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    temporary_path.replace(path)
+
+
+def submit_if_unconfirmed(
+    *,
+    submission_kind: str,
+    resource_path: Path,
+    idempotency_key: str,
+    content_fingerprint: str,
+    ledger: dict[str, Any],
+) -> bool:
+    """Submit one exact asset unless this API target already acknowledged it."""
+    api_target = os.environ["CID_API_BASE_URL"].rstrip("/")
+    ledger_key = f"{api_target}|{submission_kind}|{idempotency_key}"
+    existing = ledger["submissions"].get(ledger_key)
+    if isinstance(existing, dict) and existing.get("content_fingerprint") == content_fingerprint:
+        return False
+    run_command(
+        "uv",
+        "run",
+        "cid-insights-upload",
+        submission_kind,
+        str(resource_path),
+        "--idempotency-key",
+        idempotency_key,
+    )
+    ledger["submissions"][ledger_key] = {
+        "content_fingerprint": content_fingerprint,
+        "submitted_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+    }
+    save_submission_ledger(ledger)
+    return True
+
+
 def run_deployment(action: str) -> None:
     run_command("uv", "run", "python", str(DEPLOYMENT_CONTROL_PATH), action)
 
@@ -382,8 +440,6 @@ def build_progress_snapshot(
                 ),
             }
         )
-    if serving_pointer is None:
-        suggested_actions.append({"step": "Compile", "reason": "尚无当前 Serving 数据版本。"})
     if macro_progress["awaiting_owner_review_count"]:
         suggested_actions.append(
             {
@@ -394,12 +450,6 @@ def build_progress_snapshot(
                 ),
             }
         )
-    suggested_actions.append(
-        {
-            "step": "DatabaseStatus / PublishOnline",
-            "reason": "生产 MySQL、API 和 Web 部署未在本地进度检查中验证，需在上线时单独检查。",
-        }
-    )
 
     snapshot = {
         "schema_version": "1.0",
@@ -903,7 +953,7 @@ def run_codex_research(
     print(f"Codex research finished. Agent summary: {agent_summary_path}")
     print(f"Latest Agent summary alias: {AGENT_SUMMARY_PATH}")
     print(
-        "Run Finalize separately so deterministic validation and publication "
+        "Run Finalize separately so deterministic validation and promotion "
         "remain an explicit owner action."
     )
 
@@ -1596,27 +1646,27 @@ def current_raw_snapshot_manifest() -> Path:
 def phase_submit_current() -> None:
     """Load the current local data layers through the authenticated API."""
     require_online_submission_environment()
+    ledger = load_submission_ledger()
     normalized_path = REPOSITORY_ROOT / "data/current/source-snapshot.json"
     normalized = json.loads(normalized_path.read_text(encoding="utf-8"))
     snapshot_id = normalized["source_snapshot_id"]
-    run_command(
-        "uv",
-        "run",
-        "cid-insights-upload",
-        "raw",
-        str(current_raw_snapshot_manifest()),
-        "--idempotency-key",
-        snapshot_id,
+    raw_manifest_path = current_raw_snapshot_manifest()
+    raw_uploaded = submit_if_unconfirmed(
+        submission_kind="raw",
+        resource_path=raw_manifest_path,
+        idempotency_key=snapshot_id,
+        content_fingerprint=hashlib.sha256(raw_manifest_path.read_bytes()).hexdigest(),
+        ledger=ledger,
     )
-    run_command(
-        "uv",
-        "run",
-        "cid-insights-upload",
-        "normalized",
-        str(normalized_path),
-        "--idempotency-key",
-        f"{snapshot_id}-normalized",
+    normalized_uploaded = submit_if_unconfirmed(
+        submission_kind="normalized",
+        resource_path=normalized_path,
+        idempotency_key=f"{snapshot_id}-normalized",
+        content_fingerprint=hashlib.sha256(normalized_path.read_bytes()).hexdigest(),
+        ledger=ledger,
     )
+    submitted_count = int(raw_uploaded) + int(normalized_uploaded)
+    confirmed_asset_count = 2 - submitted_count
     current_project_ids = {record["project_id"] for record in normalized["records"]}
     quality_policy = load_quality_policy(QUALITY_POLICY_PATH)
     analyses: list[tuple[Any, Path]] = []
@@ -1642,18 +1692,25 @@ def phase_submit_current() -> None:
             item[0].analysis_id,
         )
     )
+    confirmed_analysis_count = 0
     for analysis, analysis_path in analyses:
-        run_command(
-            "uv",
-            "run",
-            "cid-insights-upload",
-            "project-insight",
-            str(analysis_path.parent),
-            "--idempotency-key",
-            analysis.analysis_id,
+        bundle_fingerprint = analysis_bundle_sha256(analysis_path.parent)
+        if bundle_fingerprint is None:
+            raise ControlPlaneError(f"Cannot fingerprint analysis bundle: {analysis_path.parent}")
+        uploaded = submit_if_unconfirmed(
+            submission_kind="project-insight",
+            resource_path=analysis_path.parent,
+            idempotency_key=analysis.analysis_id,
+            content_fingerprint=bundle_fingerprint,
+            ledger=ledger,
         )
+        submitted_count += int(uploaded)
+        confirmed_asset_count += int(not uploaded)
+        confirmed_analysis_count += int(not uploaded)
     print(
-        f"Submitted current source layers and {len(analyses)} eligible project insight versions; "
+        f"Submitted {submitted_count} changed assets; skipped {confirmed_asset_count} locally "
+        f"confirmed assets, including {confirmed_analysis_count} project insight versions; "
+        f"considered {len(analyses)} eligible versions and "
         f"skipped {skipped_analysis_count} below the publication policy. "
         "Analytics, reports, and the Web Release were not published."
     )
