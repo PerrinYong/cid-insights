@@ -39,6 +39,7 @@ MACRO_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/macro-insight-request.md"
 DESKTOP_PROJECT_REQUEST_PATH = REPOSITORY_ROOT / "data/owner/project-insight-desktop-request.md"
 DESKTOP_WORKERS_REQUEST_PATH = REPOSITORY_ROOT / "data/owner/desktop-workers-request.md"
 DESKTOP_WORKERS_MANIFEST_PATH = REPOSITORY_ROOT / "data/owner/desktop-workers-manifest.json"
+DESKTOP_WORKER_POOL_PATH = REPOSITORY_ROOT / "data/owner/desktop-worker-pool.json"
 AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
 MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-message.md"
 PROGRESS_UPDATE_PROMPT_PATH = REPOSITORY_ROOT / "prompts/progress-update.md"
@@ -138,6 +139,7 @@ def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
         "--limit": "-Limit",
         "--topic": "-Topic",
         "--worker-count": "-WorkerCount",
+        "--worker-session": "-WorkerSession",
     }
     for cli_name, powershell_name in parameter_names.items():
         powershell_arguments = powershell_arguments.replace(cli_name, powershell_name)
@@ -721,11 +723,14 @@ def render_desktop_project_request(
 def render_desktop_workers_request(
     *,
     run_id_prefix: str,
-    assignments: list[dict[str, str]],
+    assignments: list[dict[str, Any]],
 ) -> str:
     request = DESKTOP_WORKERS_PROMPT_PATH.read_text(encoding="utf-8")
     assignment_rows = "\n".join(
-        "| {worker_id} | `{project_id}` | `{run_id}` | `{request_path}` |".format(**assignment)
+        (
+            "| {worker_id} | `{project_id}` | `{run_id}` | `{request_path}` | "
+            "{session_action} | {thread_id} |"
+        ).format(**assignment)
         for assignment in assignments
     )
     replacements = {
@@ -739,6 +744,76 @@ def render_desktop_workers_request(
     if "{{" in request or "}}" in request:
         raise ControlPlaneError("Desktop Worker Prompt contains an unresolved placeholder.")
     return request
+
+
+def load_desktop_worker_pool(path: Path | None = None) -> dict[str, dict[str, str]]:
+    """Load stable Desktop Worker identities used across analysis waves."""
+    path = path or DESKTOP_WORKER_POOL_PATH
+    if not path.is_file():
+        return {}
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    workers = payload.get("workers")
+    if payload.get("schema_version") != "1.0" or not isinstance(workers, list):
+        raise ControlPlaneError(f"Invalid Desktop Worker pool: {path}")
+    bindings: dict[str, dict[str, str]] = {}
+    for worker in workers:
+        if not isinstance(worker, dict):
+            raise ControlPlaneError(f"Invalid Desktop Worker binding in {path}")
+        worker_id = worker.get("worker_id")
+        thread_id = worker.get("thread_id")
+        host_id = worker.get("host_id", "local")
+        if (
+            worker_id not in {f"worker-{index:02d}" for index in range(1, 11)}
+            or not isinstance(thread_id, str)
+            or not thread_id.strip()
+            or not isinstance(host_id, str)
+            or not host_id.strip()
+            or worker_id in bindings
+        ):
+            raise ControlPlaneError(f"Invalid Desktop Worker binding in {path}: {worker!r}")
+        bindings[worker_id] = {
+            "worker_id": worker_id,
+            "thread_id": thread_id.strip(),
+            "host_id": host_id.strip(),
+        }
+    return bindings
+
+
+def phase_desktop_worker_pool(worker_sessions: list[str]) -> None:
+    """Inspect or update the persistent mapping from Worker IDs to Desktop Sessions."""
+    bindings = load_desktop_worker_pool()
+    for raw_binding in worker_sessions:
+        worker_id, separator, thread_id = raw_binding.partition("=")
+        worker_id = worker_id.strip().lower()
+        thread_id = thread_id.strip()
+        if (
+            separator != "="
+            or worker_id not in {f"worker-{index:02d}" for index in range(1, 11)}
+            or not thread_id
+        ):
+            raise ControlPlaneError(
+                "--worker-session must use worker-01=<desktop-thread-id> through worker-10."
+            )
+        bindings[worker_id] = {
+            "worker_id": worker_id,
+            "thread_id": thread_id,
+            "host_id": "local",
+        }
+    payload = {
+        "schema_version": "1.0",
+        "updated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "execution_surface": "chatgpt_desktop_session",
+        "reuse_policy": "prefer_registered_session",
+        "workers": [bindings[worker_id] for worker_id in sorted(bindings)],
+    }
+    if worker_sessions:
+        DESKTOP_WORKER_POOL_PATH.parent.mkdir(parents=True, exist_ok=True)
+        DESKTOP_WORKER_POOL_PATH.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        print(f"Desktop Worker pool updated: {DESKTOP_WORKER_POOL_PATH.resolve()}")
+    print(json.dumps(payload, ensure_ascii=False, indent=2))
 
 
 def run_codex_research(
@@ -1215,7 +1290,8 @@ def phase_desktop_workers(
             f"DesktopWorkers supports at most {MAX_PARALLEL_BACKFILL_RUNS} workers per wave."
         )
     run_id_prefix = run_id.removeprefix("backfill-")
-    assignments: list[dict[str, str]] = []
+    worker_pool = load_desktop_worker_pool()
+    assignments: list[dict[str, Any]] = []
     selected_project_ids: set[str] = set()
     for worker_index in range(1, worker_count + 1):
         worker_id = f"worker-{worker_index:02d}"
@@ -1239,6 +1315,7 @@ def phase_desktop_workers(
         if project_id in selected_project_ids:
             raise ControlPlaneError(f"Duplicate Desktop Worker project allocation: {project_id}")
         selected_project_ids.add(project_id)
+        worker_binding = worker_pool.get(worker_id)
         assignments.append(
             {
                 "worker_id": worker_id,
@@ -1246,19 +1323,24 @@ def phase_desktop_workers(
                 "run_id": effective_run_id,
                 "job_id": job["job_id"],
                 "request_path": f"data/runs/{effective_run_id}/agent-request.md",
+                "session_action": "reuse" if worker_binding else "create_and_register",
+                "thread_id": worker_binding["thread_id"] if worker_binding else "待创建",
+                "host_id": worker_binding["host_id"] if worker_binding else "local",
             }
         )
     if not assignments:
         print("No unqueued project remains for Desktop Workers.")
         return
     manifest = {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "run_id_prefix": run_id_prefix,
         "worker_count": len(assignments),
         "execution_surface": "chatgpt_desktop_session",
         "model": PROJECT_INSIGHT_MODEL_POLICY.model,
         "reasoning_effort": PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort,
         "service_tier": PROJECT_INSIGHT_MODEL_POLICY.service_tier,
+        "worker_pool_path": "data/owner/desktop-worker-pool.json",
+        "reuse_policy": "prefer_registered_session",
         "assignments": assignments,
     }
     DESKTOP_WORKERS_MANIFEST_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -1719,6 +1801,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
         choices=range(1, MAX_PARALLEL_BACKFILL_RUNS + 1),
         default=1,
     )
+    parser.add_argument("--worker-session", action="append", default=[])
     parser.add_argument("--execute-agent", action="store_true")
     parser.add_argument("--project-id", action="append", default=[])
     parser.add_argument(
@@ -1778,6 +1861,8 @@ def main() -> int:
         raise ControlPlaneError("--batch-count is only valid with AnalyzeLoop or DesktopAnalyze.")
     if arguments.worker_count != 1 and arguments.phase != "desktopworkers":
         raise ControlPlaneError("--worker-count is only valid with DesktopWorkers.")
+    if arguments.worker_session and arguments.phase != "desktopworkerpool":
+        raise ControlPlaneError("--worker-session is only valid with DesktopWorkerPool.")
     progress_arguments_used = (
         arguments.completed_step != "manual_check"
         or arguments.outcome != "success"
@@ -1840,6 +1925,7 @@ def main() -> int:
             worker_count=arguments.worker_count,
             selection_strategy=selection_strategy,
         ),
+        "desktopworkerpool": lambda: phase_desktop_worker_pool(arguments.worker_session),
         "finalize": lambda: phase_finalize(run_id),
         "compile": phase_compile,
         "macroprepare": lambda: phase_macro_prepare(

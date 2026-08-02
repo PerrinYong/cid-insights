@@ -4,18 +4,22 @@
 
 本轮前缀为 `{{RUN_ID_PREFIX}}`，程序已顺序创建 {{WORKER_COUNT}} 个互不重复的单项目 Run。
 使用 ChatGPT/Codex Desktop 自带的独立子 Session 执行；不要用 CLI 子进程代替。
+优先复用已登记的稳定 Worker Session，避免每轮创建新 Session。
 
 ## 分配表
 
-| Worker | Project | Run | 请求文件 |
-| --- | --- | --- | --- |
+| Worker | Project | Run | 请求文件 | Session 动作 | Thread ID |
+| --- | --- | --- | --- | --- | --- |
 {{WORKER_ASSIGNMENTS}}
 
 ## 协调步骤
 
 1. 读取 `AGENTS.md`，并确认 `Inspect` 未报告既有 Review、Repair 或活动 Attempt。
-2. 为分配表中的每行创建一个同项目、同工作目录的独立子 Session。显式选择
-   `gpt-5.6-terra`、`medium`、Standard（关闭 Fast），一个 Session 只接收一个 Run。
+2. 对 `Session 动作=reuse` 的 Worker，使用 Desktop follow-up 接口向已登记 Thread 发送本轮
+   请求；不要创建新 Session。仅为 `create_and_register` 或已确认不可恢复的失效 Thread 创建
+   同项目、同工作目录的新 Session，并执行 `DesktopWorkerPool -WorkerSession
+   <worker-id>=<thread-id>` 更新登记。显式选择 `gpt-5.6-terra`、`medium`、Standard（关闭
+   Fast），一个 Session 同时只接收一个 Run。
 3. 向每个 Worker 发送：
 
    ```text
@@ -27,7 +31,7 @@
    部署或 Git 操作。
    ```
 
-4. 记录 Desktop 创建接口或界面确认的实际模型、推理强度和服务档位。若宿主限制并发，保留
+4. 记录 Desktop 创建或 follow-up 接口确认的实际模型、推理强度和服务档位。若宿主限制并发，保留
    独立 Session 并排队；不要把多个项目合并到一个 Session，也不要伪报并发数。
 5. 等全部 Worker 进入终态后，由当前协调 Session 按分配表顺序逐个执行 `Finalize`。Worker
    不得执行 Finalize。

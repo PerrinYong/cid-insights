@@ -113,7 +113,8 @@
 
 - 程序先生成 Analysis Job，Agent 不扫描全库；
 - Codex / ChatGPT 只处理新增、实质变化和待复核项目；常规批量入口由 Desktop 协调 Session
-  通过控制面创建 N 个互斥单项目 Run，再使用内置独立子 Session 并行研究；
+  通过控制面创建 N 个互斥单项目 Run，再优先复用稳定 Worker Pool 中的内置独立子 Session
+  并行研究；仅在 Session 缺失或确认失效时补建，避免长期任务造成 Session 膨胀；
 - Worker 在单项目契约内保持判断自主性；无法决定时上交证据、选项和风险，由主协调 Agent
   在既有权限与质量门禁内决定并留痕，避免把可处理的不确定性升级为 Owner 阻塞；
 - 读取上游记录、官网、官方 GitHub、文档等公开证据；

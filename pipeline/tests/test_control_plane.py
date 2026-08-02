@@ -36,6 +36,9 @@ def test_desktop_workers_request_contains_isolated_run_assignments() -> None:
                 "run_id": "backfill-goal-wave-001-worker-01",
                 "job_id": "job-a",
                 "request_path": ("data/runs/backfill-goal-wave-001-worker-01/agent-request.md"),
+                "session_action": "reuse",
+                "thread_id": "thread-a",
+                "host_id": "local",
             },
             {
                 "worker_id": "worker-02",
@@ -43,6 +46,9 @@ def test_desktop_workers_request_contains_isolated_run_assignments() -> None:
                 "run_id": "backfill-goal-wave-001-worker-02",
                 "job_id": "job-b",
                 "request_path": ("data/runs/backfill-goal-wave-001-worker-02/agent-request.md"),
+                "session_action": "create_and_register",
+                "thread_id": "待创建",
+                "host_id": "local",
             },
         ],
     )
@@ -50,6 +56,8 @@ def test_desktop_workers_request_contains_isolated_run_assignments() -> None:
     assert "Desktop 自带的独立子 Session" in request
     assert "project-a" in request and "project-b" in request
     assert "backfill-goal-wave-001-worker-01" in request
+    assert "thread-a" in request
+    assert "优先复用" in request
     assert "gpt-5.6-terra" in request
     assert "{{" not in request
 
@@ -61,6 +69,33 @@ def test_control_parser_accepts_desktop_worker_count() -> None:
 
     assert arguments.phase == "desktopworkers"
     assert arguments.worker_count == 10
+
+
+def test_desktop_worker_pool_persists_and_loads_stable_sessions(
+    tmp_path: Path, monkeypatch
+) -> None:
+    pool_path = tmp_path / "desktop-worker-pool.json"
+    monkeypatch.setattr(cid_insights, "DESKTOP_WORKER_POOL_PATH", pool_path)
+
+    cid_insights.phase_desktop_worker_pool(["worker-02=thread-b", "worker-01=thread-a"])
+
+    bindings = cid_insights.load_desktop_worker_pool(pool_path)
+    payload = json.loads(pool_path.read_text(encoding="utf-8"))
+    assert bindings["worker-01"]["thread_id"] == "thread-a"
+    assert bindings["worker-02"]["thread_id"] == "thread-b"
+    assert [worker["worker_id"] for worker in payload["workers"]] == [
+        "worker-01",
+        "worker-02",
+    ]
+
+
+def test_control_parser_accepts_desktop_worker_session_binding() -> None:
+    arguments = cid_insights.create_argument_parser().parse_args(
+        ["desktopworkerpool", "--worker-session", "worker-01=thread-a"]
+    )
+
+    assert arguments.phase == "desktopworkerpool"
+    assert arguments.worker_session == ["worker-01=thread-a"]
 
 
 def test_backfill_allows_ten_project_locked_parallel_runs(monkeypatch) -> None:

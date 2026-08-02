@@ -100,10 +100,18 @@
       "prompt": "prompts/project-insight-desktop-session.md"
     },
     {
+      "id": "desktopworkerpool",
+      "category": "project_insight",
+      "execution": "desktop_child_sessions",
+      "purpose": "登记或查看可跨批次复用的 Desktop Worker Session 池。",
+      "phase": "DesktopWorkerPool",
+      "arguments": "--worker-session <worker-01=thread-id>"
+    },
+    {
       "id": "desktopworkers",
       "category": "project_insight",
       "execution": "desktop_child_sessions",
-      "purpose": "顺序创建 N 个互斥单项目 Run，并生成 Desktop 内置独立子 Session 协调入口。",
+      "purpose": "顺序创建 N 个互斥单项目 Run，并优先复用已登记的 Desktop Worker Session。",
       "phase": "DesktopWorkers",
       "arguments": "--run-id <wave-prefix> --worker-count <N>",
       "prompt": "prompts/project-insight-desktop-workers.md"

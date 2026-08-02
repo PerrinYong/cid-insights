@@ -144,8 +144,9 @@ API 与 Web Release 不接受缺少该记录的报告。
 
 `DesktopWorkers` 是常规并行入口：控制面顺序生成 N 个互斥单项目 Run、
 `data/owner/desktop-workers-manifest.json` 和协调 Prompt；当前 Desktop Session 再通过内置任务
-接口创建独立子 Session。控制面不启动 CLI 子进程冒充 Desktop Worker，Worker 不写共享状态，
-Finalize 仍由协调 Session 串行执行。
+接口优先复用 `data/owner/desktop-worker-pool.json` 的稳定 Worker 映射，仅补建缺失或失效
+Session。控制面不启动 CLI 子进程冒充 Desktop Worker，Worker 不写共享状态，Finalize 仍由
+协调 Session 串行执行。
 
 ### `apps/api/`：线上数据与查询边界
 

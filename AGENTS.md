@@ -127,7 +127,9 @@ Desktop 与 Codex CLI 复用同一 Prompt、Job、Schema、去重和 Finalize �
 
 该步骤顺序创建 N 个互斥单项目 Run，并生成 `data/owner/desktop-workers-manifest.json` 和
 `data/owner/desktop-workers-request.md`。当前协调 Session 完整执行请求文件，通过 Desktop
-内置任务接口创建同项目、同工作目录的独立 Worker；不得用 CLI 进程代替。Worker 只写自己
+内置任务接口优先复用 `data/owner/desktop-worker-pool.json` 已登记的稳定 Worker；仅在登记缺失
+或确认 Session 不可恢复时补建并用 `DesktopWorkerPool` 登记。不得每轮无条件新建 Session，
+也不得用 CLI 进程代替。Worker 只写自己
 Job 的 output，主 Session 等待全部 Worker 后串行 Finalize。N 当前上限为 10；宿主并发不足时
 保持独立 Session 排队并报告实际并发。尽力检索后仍无法确认的信息保持 unknown 或不写入，
 信息缺失本身不是复核理由。
@@ -164,6 +166,16 @@ Desktop 入口 Prompt：
 `DesktopWorkers` 是多 Agent 并行的权威入口；手工逐个 `Analyze` 只用于恢复既有 Run 或指定
 项目。禁止多个 Agent 消费同一 Run。子 Agent 不执行 Finalize；入口话术见
 `docs/operations/日常操作.md`。
+
+首次建立或替换 Worker Session 后登记稳定映射：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase DesktopWorkerPool `
+  -WorkerSession worker-01=<thread-id>,worker-02=<thread-id>
+```
+
+不带 `-WorkerSession` 可查看当前池。每轮必须先确认旧 Worker 已终态，再向同一 Session 分配
+下一个 Run；同一 Worker 不得同时处理两个 Run。
 
 宏观周期或专题 Insight：
 
