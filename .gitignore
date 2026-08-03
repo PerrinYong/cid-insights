@@ -46,6 +46,7 @@ npm-debug.log*
 # Data
 data/*
 !data/.gitkeep
+/data.zip
 
 # Generated Web serving data is compiled locally and persisted through the API/RDS.
 apps/web/public/data/*
