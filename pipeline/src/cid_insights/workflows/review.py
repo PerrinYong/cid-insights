@@ -111,6 +111,15 @@ def resume_review_job(
         if decision_path.is_file()
         else None
     )
+    processing_error_path = source_directory / "processing-error.json"
+    resolution_kind = (
+        "metadata_correction"
+        if source_directory == failed_directory
+        and processing_error_path.is_file()
+        and decision is not None
+        and decision.disposition is ReviewDisposition.APPROVED
+        else "requeue_after_review"
+    )
     job_path = source_directory / "analysis-job.json"
     job = load_analysis_job(job_path) if job_path.is_file() else None
     resolved_bundle_sha256 = analysis_bundle_sha256(source_directory / "output")
@@ -137,6 +146,7 @@ def resume_review_job(
             if job is not None
             else job_id
         ),
+        resolution=resolution_kind,
         reviewer_note=reviewer_note.strip(),
         initial_disposition=(
             previous_resolution.initial_disposition
@@ -165,6 +175,8 @@ def resume_review_job(
         resolution_path,
         resolution.model_dump(mode="json"),
     )
+    if processing_error_path.is_file():
+        processing_error_path.unlink()
     resumed_directory = _move_job(source_directory, pending_root)
 
     if run_state is not None:
