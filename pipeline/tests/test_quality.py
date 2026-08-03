@@ -645,6 +645,37 @@ def test_agent_run_completion_must_not_be_in_the_future(tmp_path: Path) -> None:
     )
 
 
+def test_agent_run_must_not_complete_before_job_request(tmp_path: Path) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "agent-run-before-job")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="agent-run-before-job-check",
+        schema_version="1.3",
+        execution_surface="chatgpt_desktop_session",
+    )
+    job_path = run_directory / "jobs/pending/agent-run-before-job-check/analysis-job.json"
+    job_payload = json.loads(job_path.read_text(encoding="utf-8"))
+    job_payload["requested_at"] = "2026-07-29T01:00:00Z"
+    job_path.write_text(
+        json.dumps(job_payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(job_path),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    assert any(
+        check.check_id == "agent_run_completion_follows_job_request"
+        and check.status.value == "failed"
+        for check in decision.checks
+    )
+
+
 def test_required_source_snapshot_manifest_keeps_research_incomplete(
     tmp_path: Path,
 ) -> None:

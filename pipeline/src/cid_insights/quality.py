@@ -258,6 +258,14 @@ def review_analysis_bundle(
     )
     checks.append(
         _check(
+            "agent_run_completion_follows_job_request",
+            job.requested_at is None or bundle.run.completed_at >= job.requested_at,
+            "Agent run completes at or after the Analysis Job request.",
+            "Agent run completes before the Analysis Job was requested.",
+        )
+    )
+    checks.append(
+        _check(
             "execution_context_recorded",
             job.schema_version != "1.2"
             or (
