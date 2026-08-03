@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+from contextlib import nullcontext
 from pathlib import Path
 from types import ModuleType
 
@@ -80,7 +81,12 @@ def test_desktop_worker_advance_finalizes_before_refill(
     )
     monkeypatch.setattr(
         control,
-        "phase_desktop_worker_next",
+        "desktop_campaign_claim_lock",
+        lambda _prefix: nullcontext(),
+    )
+    monkeypatch.setattr(
+        control,
+        "refill_desktop_worker",
         lambda **arguments: calls.append(("refill", arguments["worker_id"])),
     )
 
@@ -119,7 +125,12 @@ def test_desktop_worker_advance_does_not_refill_after_finalize_failure(
     )
     monkeypatch.setattr(
         control,
-        "phase_desktop_worker_next",
+        "desktop_campaign_claim_lock",
+        lambda _prefix: nullcontext(),
+    )
+    monkeypatch.setattr(
+        control,
+        "refill_desktop_worker",
         lambda **_arguments: pytest.fail("refill must not run after Finalize failure"),
     )
 
@@ -129,6 +140,52 @@ def test_desktop_worker_advance_does_not_refill_after_finalize_failure(
             worker_id="worker-01",
             selection_strategy="recent_first",
         )
+
+
+def test_desktop_worker_advance_locks_finalize_and_refill(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    control = _load_owner_control()
+    calls: list[str] = []
+
+    class RecordingLock:
+        def __enter__(self) -> None:
+            calls.append("lock-enter")
+
+        def __exit__(self, *_arguments: object) -> None:
+            calls.append("lock-exit")
+
+    monkeypatch.setattr(
+        control,
+        "desktop_campaign_claim_lock",
+        lambda _prefix: RecordingLock(),
+    )
+    monkeypatch.setattr(
+        control,
+        "load_desktop_campaign",
+        lambda _prefix: {
+            "assignments": [
+                {
+                    "worker_id": "worker-01",
+                    "run_id": "backfill-campaign-test-worker-01-item-0001",
+                }
+            ]
+        },
+    )
+    monkeypatch.setattr(control, "phase_finalize", lambda _run_id: calls.append("finalize"))
+    monkeypatch.setattr(
+        control,
+        "refill_desktop_worker",
+        lambda **_arguments: calls.append("refill"),
+    )
+
+    control.phase_desktop_worker_advance(
+        run_id="campaign-test",
+        worker_id="worker-01",
+        selection_strategy="recent_first",
+    )
+
+    assert calls == ["lock-enter", "finalize", "refill", "lock-exit"]
 
 
 def test_refill_desktop_worker_rejects_a_worker_with_an_active_run(

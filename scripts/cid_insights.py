@@ -1694,20 +1694,26 @@ def phase_desktop_worker_next(*, run_id: str, worker_id: str, selection_strategy
 def phase_desktop_worker_advance(*, run_id: str, worker_id: str, selection_strategy: str) -> None:
     """Finalize one Worker's current Run and immediately refill that Worker."""
     run_id_prefix = run_id.removeprefix("backfill-")
-    campaign = load_desktop_campaign(run_id_prefix)
-    worker_assignments = [
-        assignment for assignment in campaign["assignments"] if assignment["worker_id"] == worker_id
-    ]
-    if not worker_assignments:
-        raise ControlPlaneError(
-            f"Worker {worker_id!r} has no assignment in campaign {run_id_prefix!r}."
+    # Promotion changes the project-selection set. Keep promotion and refill in one
+    # campaign transaction so another coordinator process cannot claim the same
+    # project from a stale pre-promotion view.
+    with desktop_campaign_claim_lock(run_id_prefix):
+        campaign = load_desktop_campaign(run_id_prefix)
+        worker_assignments = [
+            assignment
+            for assignment in campaign["assignments"]
+            if assignment["worker_id"] == worker_id
+        ]
+        if not worker_assignments:
+            raise ControlPlaneError(
+                f"Worker {worker_id!r} has no assignment in campaign {run_id_prefix!r}."
+            )
+        phase_finalize(worker_assignments[-1]["run_id"])
+        refill_desktop_worker(
+            run_id_prefix=run_id_prefix,
+            worker_id=worker_id,
+            selection_strategy=selection_strategy,
         )
-    phase_finalize(worker_assignments[-1]["run_id"])
-    phase_desktop_worker_next(
-        run_id=run_id_prefix,
-        worker_id=worker_id,
-        selection_strategy=selection_strategy,
-    )
 
 
 def refill_desktop_worker(*, run_id_prefix: str, worker_id: str, selection_strategy: str) -> None:
