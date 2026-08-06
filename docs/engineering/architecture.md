@@ -395,7 +395,7 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 
 - Python 3.12+、uv、Pydantic；
 - DuckDB + Parquet；
-- Alibaba Cloud RDS for MySQL 8.4、InnoDB、`utf8mb4`；
+- Alibaba Cloud RDS for MySQL 8.0、InnoDB、`utf8mb4`；当前生产实例为 8.0.36；
 - FastAPI + Uvicorn；
 - Vue 3 + TypeScript + Vite + Apache ECharts；
 - 前后端独立部署，静态 Serving 仅作本地回退；
@@ -406,14 +406,19 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - 公开成果仓库以 Git submodule 保持独立历史和权限；
 - 遗留原型不作为兼容目标。
 
-实施方案仍需细化：
+已完成生产验证：
+
+- ECS、Nginx、FastAPI、Vue Web 与 HTTPS 域名已经上线；
+- RDS Migration、私网连接、认证上传、增量项目数据和公开读取 API 已完成真实联调；
+- 初始 2,725 个项目已完成 Project Analysis 2.2 / Taxonomy 2026.2 双视角 Insight 并持久化。
+
+实施与运营仍需细化：
 
 - 发布文件分片大小和搜索索引实现；
-- 首次历史回填范围；
-- Agent 研究评估集、定时任务配置和 Prompt 版本；
-- 真实 RDS 的 Migration、首次增量装载、恢复与容量联调；
-- 周报、月报、趋势 Insight 的自动周期调度；人工批准记录和 Web 发布投影已实现；
-- 个人博客子域名、前端托管、ECS API 和凭据注入；
+- 增量 Agent 研究评估集与自动任务恢复条件；当前生产循环由 Owner 手动触发；
+- RDS 备份恢复、容量、告警和最小权限的持续演练；
+- 周报、月报、趋势 Insight 的稳定周期调度；人工批准记录和 Web 发布投影已实现；
+- 最新本地数据与线上 current Web Release 的审核发布节奏；
 - Web 公开字段与私有字段；
 - 公开成果摘要的受控更新方式；
 - 每项质量规则的真实基线阈值。

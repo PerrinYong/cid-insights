@@ -3,7 +3,7 @@
 > 状态：已接受
 > 日期：2026-08-01
 > 决策者：Project Owner
-> 实现：工程代码已完成；真实 RDS 生产验收待完成
+> 实现：工程代码与真实 RDS 基础联调已完成；生产恢复和长期运维仍需持续验收
 
 ## 背景
 
@@ -18,7 +18,8 @@ PostgreSQL 独有的查询能力。
 
 ## 决策
 
-1. 生产持久化目标改为阿里云 RDS MySQL，优先选择 MySQL 8.4、InnoDB 和 `utf8mb4`。
+1. 生产持久化采用阿里云 RDS MySQL 8.0、InnoDB 和 `utf8mb4`；当前实例为 8.0.36，工程不
+   依赖 8.4 专有能力。
 2. 使用一个 `cid_insights` Database；原始、规范、项目 Insight、统计、报告和运维仍保持
    逻辑分层，但不依赖 PostgreSQL Schema。
 3. 数据只在真实变化时新增：

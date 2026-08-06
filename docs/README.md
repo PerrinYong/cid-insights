@@ -50,7 +50,7 @@
 
 ## 规划
 
-- [当前状态与差距](planning/current-state.md)：现有代码审计和定位差距。
+- [当前状态与差距](planning/current-state.md)：当前实现、生产验证、限制和下一步。
 - [项目定位对齐矩阵](planning/alignment-matrix.md)：定位章节、权威文档和功能状态映射。
 - [路线图](planning/roadmap.md)：阶段目标和完成定义。
 - [实施方案输入模板](planning/implementation-input-template.md)：下轮功能方案的必要输入。

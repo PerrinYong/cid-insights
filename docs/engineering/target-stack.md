@@ -112,7 +112,8 @@ DuckDB 可直接、高效读取 Parquet：
 
 ### Alibaba Cloud RDS for MySQL
 
-- RDS MySQL 8.4、InnoDB 和 `utf8mb4` 是生产持久化目标；
+- RDS MySQL 8.0、InnoDB 和 `utf8mb4` 是生产持久化基线；当前实例为 8.0.36，工程不依赖
+  8.4 专有能力；
 - 使用一个 `cid_insights` Database，通过表前缀保持原始、规范、Insight、统计、报告、
   发布和运维的逻辑边界；
 - 原始资料按 revision 和内容哈希增量保存，项目和 Project Insight 只在真实变化时新增；

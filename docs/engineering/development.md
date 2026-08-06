@@ -53,8 +53,8 @@ Remove-Item Env:VITE_BASE_PATH
 MySQL 连接变量统一使用 `CID_MYSQL_*`。本地测试、分析和编译不连接数据库。下列数据库
 命令只在 ECS、隔离的数据库开发环境或维护主机执行：
 
-当前命令、PyMySQL 和 SQL Migration 面向 MySQL 8。首次连接真实 RDS 前应先验证私网、
-白名单、TLS CA、最低权限账号和备份策略。
+当前命令、PyMySQL 和 SQL Migration 面向 MySQL 8。生产实例已完成首次连接和项目数据装载；
+新建环境、轮换凭据或调整网络时，仍须重新验证私网、白名单、TLS CA、最低权限账号和备份策略。
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase DatabaseMigrate

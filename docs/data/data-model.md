@@ -383,7 +383,8 @@ Source Record 与正式 Analysis Artifact。
 Owner 决定由独立 `MacroInsightReview` / `owner-review.json` 保存：`report_id`、
 `decision`、`reviewer`、`decided_at`、`report_bundle_sha256` 和可选说明。它不修改 Agent
 报告；只有哈希匹配的 `approved` 决定可以进入 MySQL Report 和 Web Release。周/月/趋势
-周期化存储、上传和读取接口已经实现，真实 RDS 环境仍需部署验收。
+周期化存储、上传和读取接口已经实现，并完成真实 RDS 基础联调。正式报告仍需 Owner 批准；
+备份恢复、告警和长期运行继续按生产运维要求验收。
 
 ## 18. InsightReport 与 WebRelease
 
@@ -461,8 +462,9 @@ Release，避免前端读取到一半新、一半旧的数据。Serving Bundle �
 Parquet、RDS 和 Web 层保持一致。数据库表只接受程序校验后的结果；Agent 不直接写表。
 详细结构和迁移状态见 [RDS 数据存储](rds-storage.md)。
 
-当前代码已经采用上述 MySQL 映射。真实 RDS 的网络、TLS、备份、恢复和首批装载仍需生产
-环境验证，不能因本地实现通过测试就标记为生产上线。
+当前代码已经采用上述 MySQL 映射；真实 RDS Migration、ECS 私网连接、首次项目数据装载、
+幂等提交和公开读取已经完成基础验证。TLS CA 强制校验、自动备份、恢复、告警和长期容量仍需
+持续生产验收，不能以基础连通代替灾难恢复能力。
 
 `ApiSubmission` 记录 `submission_id`、`submission_kind`、`idempotency_key`、
 `payload_sha256`、`resource_id` 和提交时间。它只负责传输与幂等审计，不替代对应领域实体。

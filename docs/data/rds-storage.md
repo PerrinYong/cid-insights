@@ -1,11 +1,13 @@
 # 阿里云 RDS MySQL 数据存储
 
-> 实现状态：MySQL Migration、Store、增量 API 与控制面已实现；真实 RDS 联调待生产验收
+> 实现状态：MySQL Migration、Store、增量 API 与控制面已实现，并完成真实 RDS 基础联调；
+> 备份恢复、告警和长期容量仍需持续生产验收
 > 决策依据：[ADR 0011](../adr/0011-rds-mysql-incremental-storage-and-web-release.md)
 
 ## 1. 结论
 
-生产数据库采用阿里云 RDS MySQL，优先选择 MySQL 8.4、InnoDB 和 `utf8mb4`。数据库长期
+生产数据库采用阿里云 RDS MySQL 8.0、InnoDB 和 `utf8mb4`；当前生产实例版本为 8.0.36。
+数据库长期
 保存领域数据和周期分析结果，不按天复制完整 Web Serving Bundle。
 
 数据增长遵循三条规则：
@@ -14,9 +16,9 @@
 2. 单项目 Insight 只在首次分析或需要重分析时新增；
 3. 统计和报告按周、月或明确专题保存，Web Release 只保存版本引用。
 
-当前代码、Migration 和 API Store 已使用 MySQL 8 方言与 PyMySQL。由于仓库不保存生产
-凭据，本地测试覆盖契约、SQL 结构、幂等边界和流程装配；私网、TLS、备份与恢复必须在真实
-RDS 实例上另行验收。
+当前代码、Migration 和 API Store 使用 MySQL 8 方言与 PyMySQL。私网连接、Migration、认证
+API、增量写入与公开读取已经在真实 RDS 上完成基础验收；仓库不保存生产凭据。TLS 配置、
+最小权限、备份恢复、告警和容量仍必须在生产环境持续演练。
 
 ## 2. 数据层与写入节奏
 
@@ -260,5 +262,5 @@ Migration 即可；在真正迁移前，不维护 PostgreSQL 类别名、配置�
 6. `sh`、PowerShell、Batch 与 Python CLI 控制入口；
 7. `DatabaseMigrate`、`SubmitCurrent`、`PublishOnline` 分工明确，无直连同步旁路。
 
-待生产环境验收：真实 RDS Migration、私网与白名单、TLS CA、并发连接、事务回滚、备份、
-恢复演练和首次全量装载。未完成这些检查前，不宣称生产数据库已经上线。
+已完成真实 RDS Migration、ECS 私网连接、访问控制、首次项目数据装载和公开读取基础验收。
+仍需持续生产验收：TLS CA 强制校验、并发连接、事务回滚、自动备份、监控告警和恢复演练。
