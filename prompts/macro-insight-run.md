@@ -25,6 +25,6 @@
 
    不执行 Promote、批准、在线提交或发布。
 8. `agent-run.json` 使用 Macro Agent Run 2.0，记录 `service_tier=standard`、
-   `prompt_version=macro-insight-2.4`、`report_schema_version=2.0`。
+   `prompt_version=macro-insight-2.5`、`report_schema_version=2.0`。
 
 结束时报告 Report ID、Analytics Run ID、Claim 数、引用数、校验结果及实际模型配置。

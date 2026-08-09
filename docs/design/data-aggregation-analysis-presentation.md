@@ -1,9 +1,8 @@
 # 数据聚合、分析与结果呈现设计
 
-> 版本：V2.0<br>
+> 版本：V2.1<br>
 > 日期：2026-08-10<br>
-> 状态：已接受并实现；统计方法以[研究统计与 Macro Insight](../data/research-analytics.md)为准<br>
-> 替代：基于 DeepSeek 的逐项目批量标签与自由报告方案
+> 状态：已接受并实现；统计方法以[研究统计与 Macro Insight](../data/research-analytics.md)为准
 
 ## 1. 决策摘要
 
@@ -16,9 +15,11 @@ CID Insights 采用：
 视角分析项目在现实世界中所属的领域、解决的具体问题、应用场景、需求来源及其对应的人类
 需要。两个视角都必须形成可读结论与受控分类，并进入同一条证据、校验、聚合和呈现链路。
 
-每天由 Codex / ChatGPT 研究新增或实质变化项目，读取上游记录、官网、官方 GitHub、文档等公开证据，输出固定格式项目分析资产。确定性程序负责变化检测、校验、合并、指标、趋势和统计输入包。随后由独立的聚合级 Agent 基于冻结统计结果形成业务、社会与技术层面的宏观解释；程序验证其数字和引用后再进入报告与发布。
-
-旧 `step3_analyze` 及其 DeepSeek 逐项目标签结果只作历史参考，不再进入目标主链路。
+由 Owner 通过 Codex / ChatGPT Main Session 或控制面增量研究新增或实质变化项目，
+读取上游记录、官网、官方 GitHub、文档等公开证据，输出固定格式项目分析资产。
+确定性程序负责变化检测、校验、合并、指标、趋势和统计输入包。随后由独立的聚合级
+Agent 基于冻结统计结果形成业务、社会与技术层面的宏观解释；程序验证其数字和
+引用后再进入报告与发布。自动日常循环当前暂停，不改变这一生产契约。
 
 ### 资产与发布边界
 
@@ -32,7 +33,7 @@ CID Insights 采用：
 
 - 生产持久化目标是阿里云 RDS MySQL；
 - Raw、Normalized Project 和 Project Insight 按真实变化增量保存，不按天复制；
-- Python / DuckDB 每周计算一次当前总体与周度统计，每月计算一次月度统计；
+- Python / DuckDB 在周、月、Macro 或发布边界对同一输入只编译一次；
 - 趋势统计由程序按周或按月更新；
 - 周报、月报和有必要独立发布的趋势报告都由“程序统计与图表数据 + LLM 解释”组成；
 - Web Release 只引用当前项目集合、Analytics Run 和报告，不在 RDS 中复制完整 Serving Bundle。
@@ -388,53 +389,48 @@ Methodology
 
 框架确认：
 
-- 本地 Codex / ChatGPT Scheduled task 可以研究项目文件，但机器和应用必须保持运行；
-- 云端 Scheduled task 不能直接访问本机目录；
-- 初期使用独立任务和隔离 worktree；
-- 每个日常循环共享最多 8 个项目的研究额度：新增与实质变化优先，剩余额度才用于人工
-  复核或历史回填；
-- 日常来源运行与维护运行分别巡检；维护积压不阻塞上游同步，人工复核优先于普通回填；
-- 覆盖计算必须应用当前 Agent / 模型来源策略，旧模型资产和隔离资产不计入正式覆盖；
-- 在启用无人值守前手动测试 Prompt 并审核最初几次运行；
-- GitHub Actions 负责代码和契约质量，不冒充本地研究 Agent。
-- 聚合级 Agent 使用独立任务、独立 Prompt 和独立运行记录；其幂等键至少包含数据版本、报告类型、时间窗口、Prompt 和 Schema 版本。
+- 优先使用统一周期维护入口；单步入口保留用于补跑、恢复、审核、上传和部署；
+- 项目研究使用稳定 Worker Pool 滚动补位，一个 Worker 同时只处理一个 Run；
+- 新增、实质变化和待复核优先；正式资产、来源指纹、活动 Job 与 Attempt 共同去重；
+- `Finalize` 只校验和晋级；不在每个项目后重复 Compile、Web 构建、README、截图或发布；
+- 聚合级 Agent 使用独立 Job、Prompt 和运行记录；幂等输入包含数据版本、报告类型、
+  时间窗口、Prompt 和 Schema 版本；
+- 自动生产循环当前暂停；GitHub Actions 只负责工程质量，ECS cron 只负责上游
+  Raw / Normalized 同步。
 
-## 14. 当前实现边界
+## 14. 当前实现基线
 
 已实现：
 
-- 新工程目录；
 - Project Analysis 2.2 与 Macro Insight Pydantic / JSON Schema；项目级结果显式包含现实问题、
   需求来源、人类需要、技术问题、技术范畴、技术层级与技术栈事实/推断；
 - 固定 revision 的四板面来源快照、解析、稳定身份和增量变化检测；
 - 增量 Analysis Job、分析 Bundle 关系、Evidence 1.1 来源快照与摘录复现校验；
 - approved、review、rejected、pending 四路分流；
-- 每日运行状态机、可重试发布和来源基线推进；
+- 运行状态机、可重试发布和来源基线推进；
 - Agent Prompt 与运行手册；
-- 基础指标、交叉矩阵、关联规则、可解释相似度和洞察候选；
-- 16 张 Canonical / Enriched / Metrics DuckDB + Parquet 关系表、不可变分析快照和
-  跨项目、开发者、声明、证据、矩阵、趋势窗口与报告的 SQL 对账；
+- Research Analytics 2.0 的 Metric Registry、周/月周期、置信区间、两期比较、FDR、
+  来源调整 GEE、敏感性、矩阵、候选和 Chart Dataset / Spec；
+- 24 张 Canonical / Enriched / Metrics DuckDB + Parquet 关系表、不可变分析快照和
+  15 项 SQL 对账；
 - 分析输入指纹、过期分析状态和质量策略版本；
 - 带校验和的不可变 serving bundle；
 - MySQL 单 Database、逻辑表前缀、Macro Job / Report、版本化 Migration、幂等事务同步、
   轻量 Web Release 和运行审计已实现；
-- Vue 真实数据页面、ECharts 图表、组合筛选、分页与 URL 状态；
-- 趋势候选按维度分组的两期占比点线比较、完整分子分母、集中限制说明与代表项目下钻；
+- Vue 真实数据页面、ECharts 6.1、排序条形图、带区间时间序列、效应量森林图、
+  热力矩阵、数据表、CSV、组合筛选、分页与 URL 状态；
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
 - 已持续发布通过 Codex / ChatGPT GPT-5.6 最低模型门槛的正式真实分析；当前数量由
   README 与 `docs/planning/current-state.md` 的受控数据区块确定，不在设计文档复制；
-- 可按收录日期限定范围、优先覆盖不同开发者的稳定样本回填，以及要求两期分别达到
-  n≥10 和 10% 分析覆盖率的趋势发布门槛。
-- 模型策略感知的覆盖巡检、日常与维护双队列选择，以及使用每日剩余研究额度的持续回填。
-- 项目级 Agent Insight、确定性统计、Metric Snapshot 和 Insight Candidate 主链路；
-- Macro Insight Job、业务与技术双视角报告、指标引用复算、CLI / Desktop 控制面和
-  RDS 持久化。
+- Macro Report 2.0 / Prompt 2.4、有界 Research Pack、Typed Reference、数字与措辞门禁、
+  确定性 Markdown 和 Owner 批准；
+- MySQL Migration 0005、增量提交、轻量 Web Release、FastAPI 读写边界与 ECS 部署。
 
-后续实现：
+后续产品化：
 
 - taxonomy 词表完整治理；
-- Macro Insight 无人值守周期调度；人工触发、Owner 批准记录与 Web 投影已经实现；
-- RDS 生产实例、VPC、白名单、TLS、密钥和首次真实同步验收；
+- Owner 明确恢复后的 Macro Insight 无人值守周期调度；
+- ECS cron、日志轮转、失败告警与 RDS 备份恢复演练；
 - 跨版本预置查询与更多指标的 SQL 双算迁移；
-- 批量历史分析、历史 Evidence 1.0 快照迁移和二次语义校验；
-- 生产部署、报告和人工复核界面。
+- 报告编辑、人工复核与 Taxonomy 治理界面；
+- 在真实用户行为证明需要后，再扩展订阅、收藏和个性化。

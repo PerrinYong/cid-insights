@@ -12,6 +12,7 @@
 ├── pipeline/
 │   ├── src/cid_insights/            # Python 数据生产与编译实现
 │   │   ├── contracts/               # 数据契约与跨文件一致性
+│   │   ├── research_analytics/      # 统计口径、推断、趋势与图表契约
 │   │   ├── storage/                 # RDS 迁移、持久化与同步
 │   │   └── workflows/               # 运行生命周期与状态流转
 │   └── tests/                       # 流水线行为与质量回归
@@ -58,7 +59,7 @@
 
 保存参与系统运行的版本化 Prompt：
 
-- `daily-production.md`：本地定时生产任务的编排指令；
+- `daily-production.md`：已暂停的本地日常自动化契约，不代表当前已启用；
 - `maintenance-assessment.md`：Owner 聊天询问当前维护需求时使用的非执行评估契约；
 - `maintenance-cycle.md`：Main Session 日、周、月维护的统一契约；
 - `project-insight-goal.md`：Main Session 长期项目分析 Goal 的协调契约；
@@ -115,7 +116,9 @@ scripts\cid-insights.bat <phase>
 - `storage/`：MySQL 持久化配置、版本化迁移、幂等同步和状态检查；数据库无关协议为未来
   PostgreSQL Adapter 保留边界，当前只有 `mysql.py` 实现；
 - `workflows/`：每日运行、回填、复核、覆盖检查和发布生命周期；
-- 顶层领域模块：来源解析、身份、变化、证据质量、指标、Serving 和分析快照；
+- `research_analytics/`：时间语义、Metric Registry、统计方法、Research Analytics
+  编译和 Chart Dataset / Spec；
+- 顶层领域模块：来源解析、身份、变化、证据质量、Serving 和分析快照；
 - `cli.py`：Python 命令行适配，只把命令映射到领域函数；
 - `tests/`：行为、质量门槛和兼容性验证。
 
@@ -184,12 +187,15 @@ FastAPI 后端只承担真实在线职责：
 
 ### `apps/web/`：面向用户的产品应用
 
-当前 Web 是 Vue 3 + TypeScript + Vite + ECharts 的独立前端：
+当前 Web 是 Vue 3 + TypeScript + Vite + ECharts 6.1 的独立前端：
 
 - `src/data` 只读取版本化 Web JSON，并处理加载、缓存与展示适配；
 - `src/components` 保存可复用的产品和可视化组件；
 - `src/views` 按用户任务组织页面；
 - `src/charts` 只负责图表库装配；
+- Research 图表只消费版本化 `ChartDataset + ChartSpec`，不在浏览器重算统计；
+- 浏览器只下载页面所需图表、候选及其引用闭包，完整观察表保留在
+  Serving、DuckDB / Parquet 和 RDS；
 - 生产环境通过公开 API 读取当前发布投影；
 - `public/data` 只作为无 RDS 的本地预览、CI 和灾难降级数据。
 
@@ -251,7 +257,8 @@ data/
 │       ├── metrics/
 │       └── catalog.duckdb
 ├── insights/
-├── publications/
+├── macro-runs/
+├── macro-insights/
 ├── serving/
 ├── current/
 ├── owner/

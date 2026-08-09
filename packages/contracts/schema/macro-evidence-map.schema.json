@@ -55,6 +55,7 @@
             "matrix",
             "insight_candidate",
             "comparison",
+            "rolling_window",
             "trend",
             "chart"
           ],

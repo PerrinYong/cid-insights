@@ -30,10 +30,10 @@ MACRO_AGENT_OUTPUT_FILENAMES = (
 MACRO_OUTPUT_FILENAMES = (*MACRO_AGENT_OUTPUT_FILENAMES, "macro-report.md")
 MACRO_JOB_FILENAME = "macro-insight-job.json"
 MACRO_REVIEW_FILENAME = "owner-review.json"
-MACRO_PROMPT_VERSION = "macro-insight-2.4"
+MACRO_PROMPT_VERSION = "macro-insight-2.5"
 MACRO_REPORT_SCHEMA_VERSION = "2.0"
 _TYPED_REFERENCE = re.compile(
-    r"\{\{(metric|matrix|insight_candidate|comparison|trend|chart):([^:}]+):([^}]+)\}\}"
+    r"\{\{(metric|matrix|insight_candidate|comparison|rolling_window|trend|chart):([^:}]+):([^}]+)\}\}"
 )
 _CAUSAL_LANGUAGE = re.compile(r"导致|造成|驱动|证明|because of|caused by", re.IGNORECASE)
 _UPWARD_LANGUAGE = re.compile(r"上升|增加|增长|提高|increas|grow", re.IGNORECASE)
@@ -266,6 +266,11 @@ def prepare_macro_insight_job(
                 and date.fromisoformat(population["period"]["end"]) >= resolved_start
             ],
             "observations": report_observations,
+            "rolling_windows": [
+                item
+                for item in research.get("rolling_windows", [])
+                if report_type == "trend" or item.get("metric_id") in report_metric_ids
+            ],
             "comparisons": [
                 item
                 for item in research.get("comparisons", [])
@@ -376,6 +381,9 @@ def prepare_macro_insight_job(
         allowed_comparison_ids=sorted(
             _collect_values(frozen_research.get("comparisons", []), "comparison_id")
         ),
+        allowed_rolling_window_ids=sorted(
+            _collect_values(frozen_research.get("rolling_windows", []), "rolling_window_id")
+        ),
         allowed_trend_ids=sorted(_collect_values(frozen_research.get("trends", []), "trend_id")),
         allowed_chart_ids=sorted(
             _collect_values(frozen_research.get("chart_specs", []), "chart_id")
@@ -476,6 +484,7 @@ def _find_source_object(
         "matrix": "matrix_id",
         "insight_candidate": "insight_id",
         "comparison": "comparison_id",
+        "rolling_window": "rolling_window_id",
         "trend": "trend_id",
         "chart": "chart_id",
     }[reference.source_kind]
@@ -692,6 +701,7 @@ def validate_macro_insight_bundle(
             *claim.matrix_ids,
             *claim.insight_candidate_ids,
             *claim.comparison_ids,
+            *claim.rolling_window_ids,
             *claim.trend_ids,
             *claim.chart_ids,
         }

@@ -89,6 +89,29 @@ def test_operations_migration_has_idempotent_submission_ledger() -> None:
     assert "TRUNCATE TABLE" not in migration.upper()
 
 
+def test_research_measurement_migration_persists_population_and_inference_gates() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath(
+        "0006_research_measurement_contract.sql"
+    ).read_text(encoding="utf-8")
+
+    for column in (
+        "total_project_count",
+        "analyzed_project_count",
+        "analysis_coverage",
+        "repeat_developer_share",
+        "source_board_project_counts",
+        "recent_coverage",
+        "baseline_coverage",
+        "precision_met",
+        "coverage_met",
+        "comparison_id",
+        "analytics_rolling_windows",
+    ):
+        assert column in migration
+    assert "DROP TABLE" not in migration.upper()
+    assert "TRUNCATE TABLE" not in migration.upper()
+
+
 def test_serving_paths_map_to_stable_database_document_identities() -> None:
     assert _document_identity("overview.json") == ("overview", "root")
     assert _document_identity("analysis-health.json") == ("analysis_health", "root")

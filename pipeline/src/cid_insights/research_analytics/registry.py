@@ -8,8 +8,11 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from cid_insights.contracts.research_analytics import (
+    DenominatorDefinition,
     InterpretationBoundary,
     MetricDefinition,
+    MinimumPrecision,
+    NumeratorDefinition,
     PeriodGrain,
 )
 
@@ -34,6 +37,8 @@ class RegistryDefaults(BaseModel):
     estimator: str
     uncertainty_method: str
     confidence_level: float = Field(gt=0, lt=1)
+    minimum_denominator: int = Field(ge=1)
+    maximum_interval_width_pp: float = Field(gt=0, le=100)
     minimum_material_effect_pp: float = Field(ge=0)
 
 
@@ -82,11 +87,20 @@ class MetricRegistry:
             period_grain=grain,
             dimension=dimension,
             dimension_value=value,
+            numerator_definition=NumeratorDefinition(
+                taxonomy_dimension=dimension,
+                taxonomy_value=value,
+            ),
+            denominator_definition=DenominatorDefinition(),
             multi_value_policy=("multi_label" if dimension_definition.multi_value else "exclusive"),
             taxonomy_version=taxonomy_version,
             estimator="proportion",
             uncertainty_method="wilson",
             confidence_level=defaults.confidence_level,
+            minimum_precision=MinimumPrecision(
+                minimum_denominator=defaults.minimum_denominator,
+                maximum_interval_width_pp=defaults.maximum_interval_width_pp,
+            ),
             minimum_material_effect_pp=defaults.minimum_material_effect_pp,
             interpretation_boundary=self.document.interpretation_boundary,
         )

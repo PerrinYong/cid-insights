@@ -1,10 +1,25 @@
 # 研究统计与 Macro Insight
 
-> 当前契约：Research Analytics 2.0、Macro Report 2.0、Macro Prompt 2.4
+> 当前契约：Research Analytics 2.0、Metric Registry 2026.2、统计方法 2.1、Macro Report 2.0、Macro Prompt 2.5
 
 本系统把“程序可复算的统计事实”和“LLM 的解释性判断”分开：Python 生成并冻结测量、比较、
 趋势、矩阵和图表数据；`gpt-5.6-sol` 只读取有界研究包，生成带类型与引用的宏观结论；程序再
 解析数字、校验证据并编译报告。
+
+实现的单一事实源：
+
+| 内容 | 位置 |
+| --- | --- |
+| Metric Registry 与统计默认值 | `config/analytics/metrics.json` |
+| 时间、统计、编译与图表逻辑 | `pipeline/src/cid_insights/research_analytics/` |
+| Research / Macro 数据契约 | `pipeline/src/cid_insights/contracts/` |
+| Macro 研究方法 | `prompts/macro-insight.md` |
+| 控制面步骤 | `scripts/control-steps.json` |
+| RDS 持久化 | `pipeline/src/cid_insights/storage/migrations/0005_research_analytics_v2.sql`、`0006_research_measurement_contract.sql` |
+| Web 图表适配 | `apps/web/src/charts/research-chart.ts` |
+
+文档解释这些契约，不作为运行时输入；任何方法或版本变更都必须先修改上述
+实现资产及其测试，再同步本文。
 
 ## 1. 统计口径
 
@@ -13,6 +28,10 @@
 - 当前未结束周期标记为 `partial`，不参与正式比较。
 - 多标签维度允许一个项目进入多个类别；每个类别的分母仍是全部合格项目。
 - `unknown` 保留在分母中，同时输出 `unknown_count`、coverage 和 known-only 敏感值。
+- 每个 MetricDefinition 显式保存指标语义、分子、分母、单位、时间粒度、缺失值策略、允许维度、
+  最小样本量和最大区间宽度；不能只依赖指标名称解释口径。
+- 每个 ISO 周和自然月，包括零项目周期，都保存总体项目数、合格分析数、分析覆盖率、开发者数、
+  重复开发者占比、来源板面构成和项目 ID；周期计数必须与总体对账。
 - 指标定义由 `config/analytics/metrics.json` 版本化；Analytics Run 绑定来源、项目 Insight、
   Taxonomy、Metric Registry、统计方法、质量门槛和代码指纹。
 
@@ -29,13 +48,15 @@
 | 时间趋势 | 按开发者聚类的二项 GEE，来源板面调整 |
 | 鲁棒性 | Theil–Sen、未调整模型、开发者归一化敏感性 |
 | 交叉关系 | count、行/列分母、support、lift；关联不解释为因果 |
+| 平滑观察 | 周度 4/8/12/52 周、月度 3/6/12 月尾随窗口；只汇总完整周期 |
 
-GEE 只对样本、覆盖和实际变化幅度通过确定性预筛的候选执行。结果分为 `strong`、
+GEE 只对样本、覆盖、区间精度和实际变化幅度通过确定性预筛的候选执行。结果分为 `strong`、
 `moderate`、`watch`、`insufficient`；确认性措辞必须同时满足效应量、FDR、方向一致性、来源调整
 和开发者归一化敏感性门槛。
 
-时间序列采用稀疏持久化：`period_populations` 保存每个周期的总体分母，
-`observations` 保存 snapshot 与非零周期观察；缺失类别表示该周期计数为零。正式比较和趋势模型
+时间序列采用稀疏持久化：`period_populations` 保存每个周期的完整总体与覆盖信息，
+`observations` 保存 snapshot 与非零周期观察，`rolling_windows` 保存预先计算的尾随窗口；缺失类别
+表示该周期计数为零。正式比较和趋势模型
 在稀疏化前使用完整周期数据计算，因此压缩不改变统计结果。
 
 ## 3. 产物
@@ -45,10 +66,10 @@ GEE 只对样本、覆盖和实际变化幅度通过确定性预筛的候选执�
 - Serving `analytics.json`；
 - DuckDB `catalog.duckdb`；
 - Canonical、Enriched、Metrics Parquet；
-- Research Metric、Period Population、Comparison、Trend、Matrix、Chart Dataset / Spec；
+- Research Metric、Period Population、Rolling Window、Comparison、Trend、Matrix、Chart Dataset / Spec；
 - Web 可消费的 ECharts 数据契约。
 
-真实 2,725 项目基线已验证：23 张 DuckDB 关系表、15 项对账全部通过。统计编译是周/月、
+真实 2,725 项目基线已验证：24 张 DuckDB 关系表、15 项对账全部通过。统计编译是周/月、
 Macro 或发布边界操作，不进入每个项目 Insight 的热路径。
 
 ## 4. Macro Insight
@@ -64,7 +85,7 @@ Compile
 ```
 
 `MacroPrepare` 默认选择最近一个完整 ISO 周或完整自然月；`trend` 默认覆盖全部已完成自然月。
-程序只把当前周期观察、有实际幅度的比较、可发布趋势、Top Insight Candidate、压缩矩阵、图表
+程序只把当前周期观察、滚动窗口、有实际幅度的比较、可发布趋势、Top Insight Candidate、压缩矩阵、图表
 说明和限制写入冻结研究包，避免让 Agent 读取全量 Serving。
 
 每个 Claim 必须声明：
@@ -74,18 +95,22 @@ Compile
 - Evidence Grade、替代解释和限制；
 - Typed Reference，例如 `{{comparison:<id>:share_change_pp}}`。
 
-LLM 不写最终数字、不重新计算指标。程序从冻结输入解析 Typed Reference，拒绝缺失引用、数字
+LLM 不写最终数字、不重新计算指标。程序从冻结输入解析 Metric、Rolling Window、Comparison、
+Trend、Matrix 和 Chart Typed Reference，拒绝缺失引用、数字
 漂移、无外部证据的因果措辞和证据等级不匹配的强结论，再确定性生成 Markdown。公开前必须由
 Owner 审核，报告绑定精确 `analytics_run_id`、模型、推理强度、服务档位和 Prompt 版本。
 
 ## 5. Web 图表
 
 前端使用 ECharts 6.1 的 tree-shakable 模块，消费 `ChartDataset + ChartSpec`，不在浏览器重算
-统计口径。当前包含：排序条形图、带区间时间序列、效应量森林图和交叉热力矩阵。
+统计口径。当前包含：排序条形图、带程序计算置信区间的时间序列、带差值区间的效应量森林图、
+来源活动图和交叉热力矩阵。ChartSpec 显式携带方法、分母、时间口径、Taxonomy / Registry /
+统计方法版本和限制；图表点击只使用预编译 `project_ids` 下钻，不在浏览器反推项目集合。
 
 完整 Research Analytics 保存在 Serving、DuckDB / Parquet 和 RDS；浏览器投影只保留当前页面
 消费的图表、候选及其 Metric / Comparison / Trend 引用闭包，不传输原始观察表、全量关联规则或
-全量相似度。当前真实基线的完整 `analytics.json` 为 46.94 MB，契约有效的浏览器投影为 3.60 MB。
+全量相似度。当前真实基线的完整 `analytics.json` 为 57.66 MiB，契约有效的浏览器投影为
+7.49 MiB；投影增长来自预计算滚动窗口和图表下钻项目 ID，而不是把统计移到浏览器。
 
 每张图必须提供问题、时间/样本/口径、直接值、证据等级、限制、CSV、数据表和项目下钻。默认
 SVG；高密度矩阵使用 Canvas。状态不能只依赖颜色，键盘和表格是正式替代路径。
@@ -97,10 +122,23 @@ SVG；高密度矩阵使用 Canvas。状态不能只依赖颜色，键盘和表�
   Spec、报告 Claim 与 Typed Reference。
 - Web Release：引用 Project Dataset、Analytics Run 和已审核报告，不把统计方法交给前端。
 
-Migration 为 `0005_research_analytics_v2.sql`。未来迁移 PostgreSQL 时保留领域契约和 Store 边界，
+Migration 为 `0005_research_analytics_v2.sql` 和 `0006_research_measurement_contract.sql`。未来迁移 PostgreSQL 时保留领域契约和 Store 边界，
 不在当前阶段维护第二套数据库实现。
 
-## 7. 操作
+## 7. 分阶段边界
+
+当前实现对应方案 Phase 1–4：正式测量契约、统计推断、图表契约和 Macro Insight V2 已进入主
+链路。以下能力按方案保留为后续阶段，不以占位实现冒充完成：
+
+- Phase 5：统计模拟校准、Macro Gold Set / Eval、研究图表视觉回归、Taxonomy Bridge 与历史
+  Restatement；在 Bridge 建立前，需求来源、隐私和技术事实/推断仍保留为项目级证据，不把自由文本
+  强行聚合成伪精确指标。
+- Phase 6：Change Point、长期演化分析、外部 Context Pack 和更完整的专题研究工作流。
+
+任何上述能力进入正式链路时，都必须先版本化 Schema、Registry / Taxonomy、方法、迁移、测试和
+历史可比性策略。
+
+## 8. 操作
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase Compile

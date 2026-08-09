@@ -322,9 +322,22 @@ Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapsh
 | `status` | enum | `open` / `accepted` / `resolved` / `false_positive` |
 | `message` | string | 说明 |
 
-## 16. MetricSnapshot
+## 16. Research Analytics
 
-统计结果必须携带：
+统计结果按 `analytics_run_id` 冻结，不使用一个无类型 `MetricSnapshot` 承载全部语义。
+当前实体为：
+
+| 实体 | 职责 |
+| --- | --- |
+| `PeriodPopulation` | 完整/部分周期、项目分母、coverage 和 unknown |
+| `ResearchMetricDefinition` | 维度、人群、分母、时间轴和方法定义 |
+| `ResearchMetricObservation` | 某周期/快照的数量、占比和置信区间 |
+| `ResearchComparison` | 两期效应量、Newcombe 区间、p/q 值和 Evidence Grade |
+| `ResearchTrendResult` | GEE 趋势与 Theil–Sen、未调整、开发者归一化敏感性 |
+| `ResearchMatrix` | 交叉单元格的 count、分母、support 和 lift |
+| `ChartDataset` / `ChartSpec` | 前端可直接呈现的数据和图表意图 |
+
+所有实体必须能回到：
 
 - `metric_id` 和可读名称；
 - 计算时间；
@@ -333,13 +346,13 @@ Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapsh
 - 样本量和分母；
 - 过滤条件；
 - 标签版本；
-- 数值和单位；
+- 数值、单位、区间和 Evidence Grade；
 - 计算方法版本；
 - 已知限制。
 
 多标签统计中，标签数量之和可能大于项目数量，必须显式说明。
 
-当前实现将 Canonical、Enriched 和 Metrics 对象按 `data_version` 写入 16 张
+当前实现将 Canonical、Enriched 和 Metrics 对象按 `data_version` 写入 24 张
 Parquet 关系表和同结构 DuckDB catalog。关系、行数、文件校验和与跨层对账由
 Analytical Snapshot 1.0 manifest 约束；详见
 [DuckDB / Parquet 分析快照](analytical-snapshot.md)。该快照可重建，不替代原始
@@ -376,9 +389,11 @@ Source Record 与正式 Analysis Artifact。
 | `agent_run` | object | Agent、精确模型、Prompt、时间和状态 |
 | `review_status` | enum | Agent 输出固定从 `needs_review` 开始 |
 
-程序必须验证报告中的数值、时间窗口和引用均存在于 MacroInsightJob；Agent 不得重算或
-修改 Metric Snapshot。每周报告、每月报告和趋势报告都由“程序统计部分 + LLM 解释部分”
-组成，保存 Agent、精确 Model、Reasoning、Prompt、Evidence Map 和审核状态。
+程序必须验证报告中的 Typed Reference、时间窗口和方向均存在于同一
+`analytics_run_id`；Agent 不得重算或修改冻结统计。每周报告、每月报告和趋势报告
+都由“程序统计部分 + LLM 解释部分”组成，保存 Agent、精确 Model、Reasoning、
+Service Tier、Prompt、Claim、Typed Reference、Evidence Map 和审核状态。最终数字与
+Markdown 由程序解析冻结输入生成。
 
 Owner 决定由独立 `MacroInsightReview` / `owner-review.json` 保存：`report_id`、
 `decision`、`reviewer`、`decided_at`、`report_bundle_sha256` 和可选说明。它不修改 Agent

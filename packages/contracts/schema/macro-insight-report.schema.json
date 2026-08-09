@@ -111,6 +111,13 @@
           "title": "Comparison Ids",
           "type": "array"
         },
+        "rolling_window_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Rolling Window Ids",
+          "type": "array"
+        },
         "trend_ids": {
           "items": {
             "type": "string"

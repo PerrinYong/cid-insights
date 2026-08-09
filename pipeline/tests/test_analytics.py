@@ -238,6 +238,38 @@ def test_analytics_builds_explainable_matrices_rules_similarity_and_change() -> 
     assert analytics.research.temporal_semantics.reporting_timezone == "Asia/Shanghai"
     assert analytics.research.metric_definitions
     assert analytics.research.chart_specs
+    assert analytics.research.run.metric_registry_version == "2026.2"
+    assert analytics.research.run.statistical_method_version == "2.1"
+    definition = analytics.research.metric_definitions[0]
+    assert definition.numerator_definition.taxonomy_dimension == definition.dimension
+    assert definition.numerator_definition.taxonomy_value == definition.dimension_value
+    assert definition.denominator_definition.policy == "all_eligible_projects"
+    assert definition.minimum_precision.minimum_denominator == 10
+    assert any(
+        item.period.grain == "iso_week" and item.total_project_count == 0
+        for item in analytics.research.period_populations
+    )
+    snapshot_population = next(
+        item for item in analytics.research.period_populations if item.period.grain == "snapshot"
+    )
+    assert snapshot_population.total_project_count == 20
+    assert snapshot_population.analyzed_project_count == 20
+    assert snapshot_population.developer_count == 20
+    assert snapshot_population.source_board_project_counts == {"general": 20}
+    assert any(spec.variant == "source_activity" for spec in analytics.research.chart_specs)
+    assert {item.window_size for item in analytics.research.rolling_windows} >= {3, 4, 8, 12}
+    assert all(
+        item.period_ids[-1] == item.end_period_id for item in analytics.research.rolling_windows
+    )
+    datasets_by_id = {item.dataset_id: item for item in analytics.research.chart_datasets}
+    assert all(
+        not spec.drilldown or "project_ids" in datasets_by_id[spec.dataset_id].columns
+        for spec in analytics.research.chart_specs
+    )
+    assert all(
+        spec.provenance.analytics_run_id == analytics.research.run.analytics_run_id
+        for spec in analytics.research.chart_specs
+    )
     assert all(
         observation.denominator > 0
         for observation in analytics.research.observations

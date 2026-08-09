@@ -4,6 +4,10 @@ import { ref } from 'vue'
 defineProps<{
   analyticsRunId: string
   metricIds: string[]
+  methodology: string
+  denominatorDescription: string
+  timeBasis: string
+  taxonomyVersions: string[]
   limitations: string[]
 }>()
 
@@ -24,6 +28,22 @@ const open = ref(false)
         <div>
           <dt>Metric</dt>
           <dd>{{ metricIds.join('、') || '矩阵统计' }}</dd>
+        </div>
+        <div>
+          <dt>方法</dt>
+          <dd>{{ methodology }}</dd>
+        </div>
+        <div>
+          <dt>分母</dt>
+          <dd>{{ denominatorDescription }}</dd>
+        </div>
+        <div>
+          <dt>时间</dt>
+          <dd>{{ timeBasis }}</dd>
+        </div>
+        <div>
+          <dt>Taxonomy</dt>
+          <dd>{{ taxonomyVersions.join('、') }}</dd>
         </div>
       </dl>
       <ul>

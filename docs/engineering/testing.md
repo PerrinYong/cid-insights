@@ -99,7 +99,26 @@
 - 空集；
 - 与项目明细对账。
 
-图表不重复定义指标。
+研究统计另外固定：
+
+- ISO 周、自然月、`Asia/Shanghai` 和 `partial` 周期排除；
+- `unknown` 进入总分母、coverage 与 known-only 敏感值；
+- Wilson 区间、Newcombe 差值区间、score test 和 BH FDR；
+- 开发者聚类、来源调整 GEE，以及 Theil–Sen、未调整与开发者归一化敏感性；
+- 时间序列稀疏持久化不改变周期分母、比较和模型结果；
+- Evidence Grade 与效应量、FDR、方向一致性和敏感性门槛一致。
+
+图表不重复定义指标。`ChartDataset + ChartSpec` 必须通过契约、数据表/CSV 替代路径和
+浏览器回归；最小浏览器投影必须保留图表、候选及其指标引用闭包，不携带未使用的
+全量观察、关联规则或相似度。
+
+### Macro Insight 契约测试
+
+- `research-pack.json` 只来自同一冻结 `analytics_run_id`，且大小有界；
+- Typed Reference 能解析到 Metric / Comparison / Trend / Matrix / Chart / 代表项目；
+- 程序拒绝数字漂移、方向矛盾、缺少引用、Evidence Grade 不匹配和无证据因果措辞；
+- 最终 Markdown 由程序解析冻结数字生成，Agent 输出不得成为第二数值事实源；
+- 未经 `MacroApprove` 或 Bundle 哈希不匹配的报告不能上传或进入 Web Release。
 
 ## 5. Agent 研究测试
 

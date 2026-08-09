@@ -1,6 +1,6 @@
 # 系统架构
 
-> 状态：已接受的目标架构<br>
+> 状态：已实现并验证的当前架构<br>
 > 技术选型见[目标技术栈](target-stack.md)。遗留实现不构成兼容约束。
 
 ## 1. 架构目标
@@ -148,12 +148,13 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 - 统一时间、样本、分母、过滤和标签版本；
 - 不从展示层重复计算核心指标。
 
-### Content
+### Research analytics and content
 
-- 由 Research Analytics 2.0 生成版本化指标定义、周期总体、观察、比较、趋势、矩阵、候选和
-  Chart Dataset / Spec；
+- 由 Research Analytics 2.0 生成版本化指标定义、完整周期总体、滚动窗口、观察、比较、趋势、
+  矩阵、候选和 Chart Dataset / Spec；
 - Wilson / Newcombe 区间、BH FDR、来源调整 GEE、Theil–Sen 与开发者归一化敏感性均由程序计算；
-- 时间序列稀疏持久化，但分母和正式模型在稀疏化前计算，统计语义不随存储优化变化；
+- 时间序列稀疏持久化，但分母、覆盖、零项目周期、滚动窗口和正式模型在稀疏化前计算，统计语义
+  不随存储优化变化；
 - 发现、统计和代表项目形成明确引用关系；
 - 将任务所需指标、候选、代表项目、方法和限制裁剪为有界 `research-pack.json`；
 - 报告内容有草稿、审核、发布状态；
@@ -189,7 +190,7 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 - 不执行 LLM，不重新计算本地统计，不接受缺少 GPT-5.6 模型来源的 Insight；
 - 原始、规范、Project Insight、Analytics、Report 和 Web Release 按依赖顺序提交。
 
-部署边界：Linux 服务器运行 MySQL、FastAPI 和 Vue Web；Windows 工作站运行确定性编译与
+部署边界：Linux ECS 运行 FastAPI、Nginx 和 Vue Web，阿里云 RDS 托管 MySQL；Windows 工作站运行确定性编译与
 LLM Insight。ChatGPT/Codex Desktop 内置独立子 Session 是常规并行入口，Codex CLI 是可选
 的串行/自动化入口；两者共用工程 Prompt、Job、Schema 与校验器，产物
 通过认证 API 上传。服务器不执行 LLM，Windows Agent 不持有数据库凭据。
@@ -328,7 +329,8 @@ MySQL 仍按幂等键验证最终一致性。本机账本不是生产事实，�
 获取、解析、身份、变化和基础统计不能依赖 LLM 才能完成。
 
 项目级 Agent 负责理解单个项目，Python 负责所有全局计算，聚合级 Agent 只解释冻结的
-统计事实。任何宏观报告中的数值都必须能回到 Metric Snapshot。
+统计事实。任何宏观报告中的数值都必须通过 Typed Reference 回到同一
+`analytics_run_id` 下的 Metric Observation、Comparison 或 Trend Result。
 
 ### 幂等
 

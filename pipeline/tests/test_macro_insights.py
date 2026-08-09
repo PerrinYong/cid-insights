@@ -318,7 +318,7 @@ def test_macro_job_and_bundle_are_idempotent_and_reproducible(tmp_path: Path) ->
     assert bundle.job.required_model == "gpt-5.6-sol"
     assert bundle.job.required_reasoning_effort == "medium"
     assert bundle.job.required_service_tier == "standard"
-    assert bundle.job.prompt_version == "macro-insight-2.4"
+    assert bundle.job.prompt_version == "macro-insight-2.5"
     analytics_input = next(
         item for item in bundle.job.input_documents if item.document_type == "analytics"
     )

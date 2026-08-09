@@ -522,9 +522,22 @@ export interface ResearchMetricDefinition {
   period_grain: 'snapshot' | 'iso_week' | 'calendar_month'
   dimension?: string | null
   dimension_value?: string | null
+  numerator_definition: {
+    taxonomy_dimension: string
+    taxonomy_value: string
+    matching_rule: 'project_has_dimension_value'
+  }
+  denominator_definition: {
+    population_rule: 'approved_project_insights'
+    policy: 'all_eligible_projects'
+  }
   multi_value_policy: 'exclusive' | 'multi_label' | 'not_applicable'
   denominator_policy: 'all_eligible_projects'
   unknown_policy: 'include_in_denominator'
+  minimum_precision: {
+    minimum_denominator: number
+    maximum_interval_width_pp: number
+  }
   minimum_material_effect_pp: number
   interpretation_boundary: {
     represents: string
@@ -570,9 +583,13 @@ export interface ResearchComparison {
   baseline_denominator: number
   recent_share: number
   baseline_share: number
+  recent_coverage: number
+  baseline_coverage: number
   share_change_pp: number
   p_value?: number | null
   q_value?: number | null
+  precision_met: boolean
+  coverage_met: boolean
   material_effect: boolean
   comparable: boolean
   limitations: string[]
@@ -581,6 +598,7 @@ export interface ResearchComparison {
 export interface ResearchTrend {
   trend_id: string
   metric_id: string
+  comparison_id: string
   grain: 'iso_week' | 'calendar_month'
   direction: 'increasing' | 'decreasing' | 'stable' | 'indeterminate'
   evidence_grade: EvidenceGrade
@@ -629,6 +647,14 @@ export interface ResearchChartSpec {
   drilldown: boolean
   accessibility_summary: string
   table_fallback: boolean
+  methodology: string
+  denominator_description: string
+  time_basis: string
+  provenance: {
+    analytics_run_id: string
+    metric_versions: Record<string, number>
+    taxonomy_versions: string[]
+  }
   analytics_run_id: string
   metric_ids: string[]
   limitations: string[]
@@ -652,10 +678,33 @@ export interface ResearchAnalyticsPayload {
   period_populations: Array<{
     period: ResearchMetricObservation['period']
     denominator: number
+    total_project_count: number
+    analyzed_project_count: number
+    analysis_coverage: number
+    developer_count: number
+    repeat_developer_count: number
+    repeat_developer_share: number
+    source_board_project_counts: Record<string, number>
+    project_ids: string[]
   }>
   metric_definitions: ResearchMetricDefinition[]
   observations: ResearchMetricObservation[]
   series: Array<{ series_id: string; metric_id: string; observation_ids: string[] }>
+  rolling_windows: Array<{
+    rolling_window_id: string
+    metric_id: string
+    grain: 'iso_week' | 'calendar_month'
+    window_size: number
+    period_ids: string[]
+    end_period_id: string
+    count: number
+    denominator: number
+    value: number
+    unknown_count: number
+    coverage: number
+    uncertainty: ResearchMetricObservation['uncertainty']
+    project_ids: string[]
+  }>
   comparisons: ResearchComparison[]
   trends: ResearchTrend[]
   matrices: Array<{

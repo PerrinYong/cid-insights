@@ -361,6 +361,36 @@
       "title": "ChartEncoding",
       "type": "object"
     },
+    "ChartProvenance": {
+      "additionalProperties": false,
+      "properties": {
+        "analytics_run_id": {
+          "title": "Analytics Run Id",
+          "type": "string"
+        },
+        "metric_versions": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Metric Versions",
+          "type": "object"
+        },
+        "taxonomy_versions": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Taxonomy Versions",
+          "type": "array"
+        }
+      },
+      "required": [
+        "analytics_run_id",
+        "metric_versions",
+        "taxonomy_versions"
+      ],
+      "title": "ChartProvenance",
+      "type": "object"
+    },
     "ChartSpec": {
       "additionalProperties": false,
       "properties": {
@@ -485,6 +515,21 @@
           "title": "Table Fallback",
           "type": "boolean"
         },
+        "methodology": {
+          "title": "Methodology",
+          "type": "string"
+        },
+        "denominator_description": {
+          "title": "Denominator Description",
+          "type": "string"
+        },
+        "time_basis": {
+          "title": "Time Basis",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/ChartProvenance"
+        },
         "analytics_run_id": {
           "title": "Analytics Run Id",
           "type": "string"
@@ -514,6 +559,10 @@
         "subtitle",
         "renderer",
         "accessibility_summary",
+        "methodology",
+        "denominator_description",
+        "time_basis",
+        "provenance",
         "analytics_run_id",
         "metric_ids",
         "limitations"
@@ -584,6 +633,18 @@
           "title": "Baseline Share",
           "type": "number"
         },
+        "recent_coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Recent Coverage",
+          "type": "number"
+        },
+        "baseline_coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Baseline Coverage",
+          "type": "number"
+        },
         "absolute_count_change": {
           "title": "Absolute Count Change",
           "type": "integer"
@@ -635,6 +696,14 @@
           "default": null,
           "title": "Q Value"
         },
+        "precision_met": {
+          "title": "Precision Met",
+          "type": "boolean"
+        },
+        "coverage_met": {
+          "title": "Coverage Met",
+          "type": "boolean"
+        },
         "material_effect": {
           "title": "Material Effect",
           "type": "boolean"
@@ -663,9 +732,13 @@
         "baseline_denominator",
         "recent_share",
         "baseline_share",
+        "recent_coverage",
+        "baseline_coverage",
         "absolute_count_change",
         "share_change_pp",
         "difference_uncertainty",
+        "precision_met",
+        "coverage_met",
         "material_effect",
         "comparable",
         "limitations"
@@ -767,6 +840,25 @@
         "cells"
       ],
       "title": "CrossTabulation",
+      "type": "object"
+    },
+    "DenominatorDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "population_rule": {
+          "const": "approved_project_insights",
+          "default": "approved_project_insights",
+          "title": "Population Rule",
+          "type": "string"
+        },
+        "policy": {
+          "const": "all_eligible_projects",
+          "default": "all_eligible_projects",
+          "title": "Policy",
+          "type": "string"
+        }
+      },
+      "title": "DenominatorDefinition",
       "type": "object"
     },
     "InsightCandidate": {
@@ -1015,6 +1107,12 @@
           "default": null,
           "title": "Dimension Value"
         },
+        "numerator_definition": {
+          "$ref": "#/$defs/NumeratorDefinition"
+        },
+        "denominator_definition": {
+          "$ref": "#/$defs/DenominatorDefinition"
+        },
         "multi_value_policy": {
           "enum": [
             "exclusive",
@@ -1068,6 +1166,9 @@
           "title": "Confidence Level",
           "type": "number"
         },
+        "minimum_precision": {
+          "$ref": "#/$defs/MinimumPrecision"
+        },
         "minimum_material_effect_pp": {
           "minimum": 0,
           "title": "Minimum Material Effect Pp",
@@ -1083,11 +1184,14 @@
         "public_name",
         "public_description",
         "period_grain",
+        "numerator_definition",
+        "denominator_definition",
         "multi_value_policy",
         "taxonomy_version",
         "estimator",
         "uncertainty_method",
         "confidence_level",
+        "minimum_precision",
         "minimum_material_effect_pp",
         "interpretation_boundary"
       ],
@@ -1213,6 +1317,53 @@
       "title": "MetricSeries",
       "type": "object"
     },
+    "MinimumPrecision": {
+      "additionalProperties": false,
+      "properties": {
+        "minimum_denominator": {
+          "minimum": 1,
+          "title": "Minimum Denominator",
+          "type": "integer"
+        },
+        "maximum_interval_width_pp": {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Maximum Interval Width Pp",
+          "type": "number"
+        }
+      },
+      "required": [
+        "minimum_denominator",
+        "maximum_interval_width_pp"
+      ],
+      "title": "MinimumPrecision",
+      "type": "object"
+    },
+    "NumeratorDefinition": {
+      "additionalProperties": false,
+      "properties": {
+        "taxonomy_dimension": {
+          "title": "Taxonomy Dimension",
+          "type": "string"
+        },
+        "taxonomy_value": {
+          "title": "Taxonomy Value",
+          "type": "string"
+        },
+        "matching_rule": {
+          "const": "project_has_dimension_value",
+          "default": "project_has_dimension_value",
+          "title": "Matching Rule",
+          "type": "string"
+        }
+      },
+      "required": [
+        "taxonomy_dimension",
+        "taxonomy_value"
+      ],
+      "title": "NumeratorDefinition",
+      "type": "object"
+    },
     "Period": {
       "additionalProperties": false,
       "properties": {
@@ -1280,11 +1431,63 @@
           "minimum": 0,
           "title": "Denominator",
           "type": "integer"
+        },
+        "total_project_count": {
+          "minimum": 0,
+          "title": "Total Project Count",
+          "type": "integer"
+        },
+        "analyzed_project_count": {
+          "minimum": 0,
+          "title": "Analyzed Project Count",
+          "type": "integer"
+        },
+        "analysis_coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Analysis Coverage",
+          "type": "number"
+        },
+        "developer_count": {
+          "minimum": 0,
+          "title": "Developer Count",
+          "type": "integer"
+        },
+        "repeat_developer_count": {
+          "minimum": 0,
+          "title": "Repeat Developer Count",
+          "type": "integer"
+        },
+        "repeat_developer_share": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Repeat Developer Share",
+          "type": "number"
+        },
+        "source_board_project_counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "title": "Source Board Project Counts",
+          "type": "object"
+        },
+        "project_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Project Ids",
+          "type": "array"
         }
       },
       "required": [
         "period",
-        "denominator"
+        "denominator",
+        "total_project_count",
+        "analyzed_project_count",
+        "analysis_coverage",
+        "developer_count",
+        "repeat_developer_count",
+        "repeat_developer_share"
       ],
       "title": "PeriodPopulation",
       "type": "object"
@@ -1330,6 +1533,13 @@
             "$ref": "#/$defs/MetricSeries"
           },
           "title": "Series",
+          "type": "array"
+        },
+        "rolling_windows": {
+          "items": {
+            "$ref": "#/$defs/RollingWindowObservation"
+          },
+          "title": "Rolling Windows",
           "type": "array"
         },
         "comparisons": {
@@ -1389,6 +1599,7 @@
         "metric_definitions",
         "observations",
         "series",
+        "rolling_windows",
         "comparisons",
         "trends",
         "matrices",
@@ -1606,6 +1817,102 @@
       "title": "ResearchMatrixCell",
       "type": "object"
     },
+    "RollingWindowObservation": {
+      "additionalProperties": false,
+      "properties": {
+        "rolling_window_id": {
+          "title": "Rolling Window Id",
+          "type": "string"
+        },
+        "analytics_run_id": {
+          "title": "Analytics Run Id",
+          "type": "string"
+        },
+        "metric_id": {
+          "title": "Metric Id",
+          "type": "string"
+        },
+        "grain": {
+          "enum": [
+            "iso_week",
+            "calendar_month"
+          ],
+          "title": "Grain",
+          "type": "string"
+        },
+        "window_size": {
+          "minimum": 1,
+          "title": "Window Size",
+          "type": "integer"
+        },
+        "period_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Period Ids",
+          "type": "array"
+        },
+        "end_period_id": {
+          "title": "End Period Id",
+          "type": "string"
+        },
+        "count": {
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "denominator": {
+          "minimum": 0,
+          "title": "Denominator",
+          "type": "integer"
+        },
+        "value": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Value",
+          "type": "number"
+        },
+        "unknown_count": {
+          "minimum": 0,
+          "title": "Unknown Count",
+          "type": "integer"
+        },
+        "coverage": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Coverage",
+          "type": "number"
+        },
+        "uncertainty": {
+          "$ref": "#/$defs/Uncertainty"
+        },
+        "project_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Project Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "rolling_window_id",
+        "analytics_run_id",
+        "metric_id",
+        "grain",
+        "window_size",
+        "period_ids",
+        "end_period_id",
+        "count",
+        "denominator",
+        "value",
+        "unknown_count",
+        "coverage",
+        "uncertainty"
+      ],
+      "title": "RollingWindowObservation",
+      "type": "object"
+    },
     "SimilarProject": {
       "additionalProperties": false,
       "properties": {
@@ -1740,6 +2047,10 @@
         },
         "metric_id": {
           "title": "Metric Id",
+          "type": "string"
+        },
+        "comparison_id": {
+          "title": "Comparison Id",
           "type": "string"
         },
         "grain": {
@@ -1963,6 +2274,7 @@
         "trend_id",
         "analytics_run_id",
         "metric_id",
+        "comparison_id",
         "grain",
         "period_ids",
         "direction",

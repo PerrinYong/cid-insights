@@ -70,11 +70,10 @@ SHA-256，同时保存全部 SQL 对账结果。`current.json` 只在完整快�
 uv sync --extra dev --locked
 ```
 
-日常发布会自动构建：
+周/月统计、Macro 或发布边界通过控制面构建：
 
 ```powershell
-uv run python -m cid_insights publish-run `
-  --run-directory data/runs/<run_id>
+.\scripts\cid-insights.ps1 -Phase Compile
 ```
 
 也可以从已有、校验和完整的 serving 版本单独重建：
@@ -146,9 +145,12 @@ Analytical Snapshot 1.0 在每次构建时从不同发布对象交叉验证：
 7. 矩阵单元总数；
 8. 达到样本门槛的矩阵单元数；
 9. 趋势窗口覆盖记录数；
-10. Research 周期总体、指标定义和观察数；
-11. Research Chart Spec 数；
-12. 当前实现中的 Serving Publication 数及项目数。
+10. Research 周期总体数；
+11. Research 指标定义数；
+12. Research 指标观察数；
+13. Research Chart Spec 数；
+14. Serving 报告投影数；
+15. Serving 报告与代表项目关系数。
 
 任一检查失败都会使 `build-analytical` 失败。`publish-run` 将保持
 `aggregating`，不会发布新的浏览器指针，也不会推进来源、链接健康或身份复核基线。
@@ -163,8 +165,9 @@ Analytical Snapshot 1.0 在每次构建时从不同发布对象交叉验证：
   提供跨版本专题 SQL，维护者可以直接 `ATTACH` 多个 catalog 或读取多个 Parquet
   版本。两者语义不同：前者观察分析与质量覆盖，后者用于明细级数据差异研究。
 - `data/analytical` 是可重建运行产物，不进入 Git；正式 Analysis Artifact 和浏览器
-  serving 数据仍按照仓库发布策略管理。
+  Serving 数据也不进入私有仓库版本历史，正式数据通过认证 API 增量持久化。
 - 阿里云 RDS MySQL 是目标生产持久化系统。Raw、Core 和 Project Insight 按真实变化保存，
   Analytics 和 Report 按周、月或专题冻结，Web Release 只保存当前引用。它不取代 DuckDB /
-  Parquet 的可重建计算与独立对账职责。当前 `publications.parquet` 仍是本地 Serving
-  兼容表，不表示 RDS 要永久保存每个完整 Bundle。详见 [RDS 数据存储](rds-storage.md)。
+  Parquet 的可重建计算与独立对账职责。`publications.parquet` 是本地 Serving 报告投影的
+  关系表名，不是线上 Publication 存储模型；RDS 中的 `WebRelease` 只保存引用，
+  不永久复制每个完整 Bundle。详见 [RDS 数据存储](rds-storage.md)。

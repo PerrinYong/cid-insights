@@ -72,7 +72,7 @@ RDS 持久化和 Web 图表契约已实现；报告定时生产仍保持手动�
 | 链接检查覆盖 | 2,725 / 2,725（100.0%） | 2,162 / 2,725 站点存在或限制自动检查；563 待复查 |
 | 达到门槛的变化候选 | 101 | 低覆盖或小样本时由程序抑制 |
 
-数据版本 `data-148d158da4df65ea3ff1` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.2` · 质量策略 `1.4` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-08-09T20:46:22Z`
+数据版本 `data-bbb417668226b26172ae` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.2` · 质量策略 `1.4` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-08-09T22:00:25Z`
 <!-- cid-insights:owner-status:end -->
 
 本区块记录最近一次明确生成的发布快照，不随每个项目 Insight 晋级自动改写。实时生产覆盖以
@@ -148,9 +148,11 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 - Canonical 项目数据；
 - Research Analytics 2.0 的版本化 Metric Registry；
-- ISO 周与自然月周期总体、稀疏观察、Wilson 区间、Newcombe 两期比较与 BH FDR；
+- ISO 周与自然月周期总体、零项目周期、4/8/12/52 周及 3/6/12 月滚动窗口、稀疏观察、
+  Wilson 区间、Newcombe 两期比较与 BH FDR；
 - 按开发者聚类且调整来源板面的 GEE 趋势，以及 Theil–Sen、未调整模型和开发者归一化敏感性；
-- 交叉矩阵、关联、相似度、Evidence Grade、候选与 Chart Dataset / Spec；
+- 显式分子/分母/最小精度、周期覆盖和开发者构成、交叉矩阵、关联、相似度、Evidence Grade、
+  候选与带方法和溯源的 Chart Dataset / Spec；
 - DuckDB + Parquet Analytical Snapshot；
 - SQL 对账、文件清单和 SHA-256；
 - 不可变 Serving 版本和原子 `current.json`；
@@ -210,14 +212,11 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### 日常运行
 
-- 本地 Codex 自动任务 `cid-insights` 当前暂停；Owner 先用手动脚本和 Desktop Session
-  跑通流程，恢复后单项目任务按目标契约使用 `gpt-5.6-terra`、`medium`、Standard，
-  宏观任务使用 `gpt-5.6-sol`、`medium`、Standard，在
-  Asia/Shanghai 每天 01:00 执行并只通知失败运行；
-- `inspect-production-readiness` 在恢复无人值守写入前确定性验证仓库、完整 Git 工作区、
-  来源基线、关键配置、链接健康 / 身份审计兼容性，以及实际 Codex Desktop automation
-  与版本化日程在启用状态、时间、模型、推理强度、通知、执行环境、项目绑定、目录和 Prompt
-  上的一致性，失败时非零退出；
+- 本地自动生产循环当前暂停；Owner 通过统一 Main Session 周期入口或单步控制面
+  显式启动，执行契约见 `prompts/maintenance-cycle.md`；
+- 单项目研究使用 `gpt-5.6-terra` / `medium` / Standard；周、月、趋势与其他宏观研究
+  使用 `gpt-5.6-sol` / `medium` / Standard；实际运行记录而不是配置声明是模型证明；
+- Desktop 项目研究使用稳定 Worker Pool 滚动补位，不等待整批、不重复新建 Session；
 - 未完成日常与维护运行由 `inspect-runs --active-only` 确定性选择和恢复，不在持久文档中
   复制易漂移的本地队列数量；巡检同时区分 active、超时、失败和重试耗尽的研究任务，
   分别返回 `wait`、`research` 或 `repair`；
@@ -241,19 +240,16 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
   对账版本化契约；契约实现与公开 Schema 漂移会直接失败，临时目录在成功或失败后清理；
 - 本地 `Verify` 同时执行 `check-semantic-regression`，防止 Prompt、模型或编辑迭代在
   结构仍合法时悄然改变代表性项目的稳定语义；
-- 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；
-- 每日研究额度由单一日程配置约束；当前统一额度为 8，新增优先，剩余容量自动恢复或
-  创建有界回填；
-- 运行状态、覆盖状态、恢复建议和发布摘要；
+- 新增、实质变化和人工复核优先；每次处理数量和并发度由启动参数显式给出，
+  不再把暂停日程中的历史额度当作当前手动运行上限；
 - 维护批次已批准结果的检查点发布；有 pending 时保留批次，全部解决后收口批次，两个
   阶段都不推进来源基线；
-- GitHub Actions 负责质量与可选 Pages，不承担本地 ChatGPT 研究；
+- GitHub Actions 负责质量与可选 Pages，不承担本地 ChatGPT 研究；ECS cron 仅处理上游
+  Raw / Normalized 同步；
 - 静态托管或 ECS 只决定个人博客子域名的技术承载方式，不改变私有生产边界。
 
-桌面应用保存真正的触发器；`config/schedules/daily.json` 保存可版本化的期望契约。
-`inspect-production-readiness` 当前已确定性证明两者对齐；任何时间、模型、目录或 Prompt
-变更只要尚未同步就会阻断生产。研究结果仍以每个 `agent-run.json` 记录的实际模型为准，
-不能用任务配置冒充运行证明。
+`config/schedules/daily.json` 只保留暂停自动化的版本化契约，不表示已启用。恢复无人值守前
+必须重新执行生产就绪检查并由 Owner 明确授权。
 
 ## 6. 当前运行方法
 
@@ -322,9 +318,10 @@ Owner 分析接下来 N 个未覆盖项目：
   官方入口 404、项目名称冲突和人工复核留痕；全部运行最终为 0 活动、0 告警；
 - 基于冻结统计生成并校验一份真实周报 Macro Insight；报告保持 `needs_review`，等待 Owner
   审核，不因系统验收而绕过人工发布门槛；
-- 同一正式输入重复编译保持数据版本 `data-0af4d7ecf05bdd805fbc` 不变；
-- 2026-08-10 使用全部 2,725 个当前合格项目完成 Research Analytics 2.0 真实编译：23 张
+- 2026-08-10 使用全部 2,725 个当前合格项目完成 Research Analytics 2.0 真实编译：24 张
   DuckDB 关系表、15 项独立对账全部通过；Serving 与 Analytical Snapshot 共享同一数据版本；
+- 完整 Research Analytics `analytics.json` 约 57.66 MiB，契约有效的浏览器投影约
+  7.49 MiB；Web 不下载全量观察、关联规则和相似度，新增体积来自预计算滚动窗口和项目下钻；
 - 周报与全历史月度趋势的 MacroPrepare 已生成有界研究包并通过契约校验；
 - 真实上游 revision 增量同步和零变化幂等；
 - 单项目真实 Agent 研究、Evidence、来源快照、校验和发布；
@@ -350,6 +347,8 @@ Owner 分析接下来 N 个未覆盖项目：
 - 排队、待研究数量、观测耗时和容量情景由 `inspect-coverage` 实时计算，不在本文复制；
 - 主链接首次健康检查已经覆盖全部 2,725 个正式项目；异常结果仍需按连续失败门槛复查，
   当前精确数量以上方自动生成区块为准；
+- Research QA 的模拟校准、Macro Gold Set / Eval、Taxonomy Bridge / 历史 Restatement，以及
+  Change Point、外部 Context Pack 和长期演化分析仍按方案 Phase 5–6 后续实施；
 - 本地复核工作台目前是只读索引；任务内容修订与 `resume-review` 留痕仍通过文件和 CLI，
   不提供绕过质量门禁的页面内批准。
 

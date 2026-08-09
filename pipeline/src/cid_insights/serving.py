@@ -58,7 +58,7 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "4.5"
+SERVING_GENERATOR_VERSION = "4.7"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
 BROWSER_RESEARCH_CHART_IDS = frozenset(
     {
@@ -1462,14 +1462,6 @@ def publish_frontend_bundle(
                         for item in research.get("chart_datasets", [])
                         if item.get("dataset_id") in dataset_ids
                     ]
-                    for dataset in research["chart_datasets"]:
-                        dataset["columns"] = [
-                            column
-                            for column in dataset.get("columns", [])
-                            if column != "project_ids"
-                        ]
-                        for row in dataset.get("rows", []):
-                            row.pop("project_ids", None)
                     research["insight_candidates"] = research.get("insight_candidates", [])[:50]
                     comparison_ids = {
                         item.get("comparison_id") for item in research["insight_candidates"]
@@ -1493,6 +1485,16 @@ def publish_frontend_bundle(
                         item.get("metric_id")
                         for item in [*research["comparisons"], *research["trends"]]
                     }
+                    metric_ids.update(
+                        metric_id
+                        for chart_spec in research["chart_specs"]
+                        for metric_id in chart_spec.get("metric_ids", [])
+                    )
+                    research["rolling_windows"] = [
+                        item
+                        for item in research.get("rolling_windows", [])
+                        if item.get("metric_id") in metric_ids
+                    ]
                     research["metric_definitions"] = [
                         item
                         for item in research.get("metric_definitions", [])

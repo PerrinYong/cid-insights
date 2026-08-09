@@ -6,6 +6,12 @@
 
 ### Framework
 
+- 对齐《CID Insights 程序统计分析与 Macro Insight 系统设计》Phase 1–4：Metric Registry
+  显式保存分子、分母与精度门槛；周/月周期保存原始总体、分析覆盖、开发者与来源构成并覆盖
+  零项目周期；新增 4/8/12/52 周、3/6/12 月滚动窗口，比较门禁保存覆盖与精度状态，趋势绑定
+  Comparison。Chart Dataset / Spec 新增方法、时间、分母、版本溯源、程序计算区间和项目下钻，
+  Macro Prompt 2.5 支持滚动窗口 Typed Reference。RDS Migration 0006、DuckDB 第 24 张关系表、
+  API Store、Web 契约与测试同步完成；2,725 个真实项目编译通过 15 项对账，全量 Verify 通过。
 - 完成 2026-08-01 第一阶段真实交付验收：使用 `gpt-5.6-sol` / `medium` 对 10 个真实 CID
   项目执行两批增量研究、证据校验、人工复核恢复、正式晋级与确定性编译，正式覆盖由
   111 增至 121。验收覆盖研究进程中断恢复、活动 Attempt 幂等等待、已分析项目重复触发、

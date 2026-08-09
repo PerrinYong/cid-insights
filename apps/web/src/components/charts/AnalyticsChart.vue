@@ -15,6 +15,7 @@ const props = defineProps<{
 }>()
 
 const tableVisible = ref(false)
+const selectedProjectIds = ref<string[]>([])
 const option = computed(() => researchChartOption(props.spec, props.dataset))
 const initOptions = computed(() => ({ renderer: props.spec.renderer }))
 
@@ -33,6 +34,16 @@ function downloadData(): void {
     rows,
   )
 }
+
+function showProjectDrilldown(event: { data?: unknown }): void {
+  if (!props.spec.drilldown) return
+  const rawRow = Array.isArray(event.data) ? event.data.at(-1) : event.data
+  if (!rawRow || typeof rawRow !== 'object' || !("project_ids" in rawRow)) return
+  const projectIds = (rawRow as { project_ids?: unknown }).project_ids
+  selectedProjectIds.value = Array.isArray(projectIds)
+    ? projectIds.filter((value): value is string => typeof value === 'string').slice(0, 12)
+    : []
+}
 </script>
 
 <template>
@@ -47,11 +58,26 @@ function downloadData(): void {
       :option="option"
       :init-options="initOptions"
       autoresize
+      @click="showProjectDrilldown"
     />
+    <aside v-if="selectedProjectIds.length" class="analytics-chart__drilldown" aria-live="polite">
+      <strong>对应项目</strong>
+      <RouterLink
+        v-for="(projectId, index) in selectedProjectIds"
+        :key="projectId"
+        :to="`/projects/${projectId}`"
+      >
+        项目 {{ index + 1 }}
+      </RouterLink>
+    </aside>
     <footer>
       <MethodologyDrawer
         :analytics-run-id="spec.analytics_run_id"
         :metric-ids="spec.metric_ids"
+        :methodology="spec.methodology"
+        :denominator-description="spec.denominator_description"
+        :time-basis="spec.time_basis"
+        :taxonomy-versions="spec.provenance.taxonomy_versions"
         :limitations="spec.limitations"
       />
       <div>
@@ -81,6 +107,16 @@ function downloadData(): void {
 .analytics-chart h3 { margin: 3px 0 5px; font-size: 21px; }
 .analytics-chart header > p:last-child { color: var(--ink-faint); font-size: 12px; }
 .analytics-chart__canvas { width: 100%; height: 440px; }
+.analytics-chart__drilldown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 10px 20px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+.analytics-chart__drilldown a { color: var(--blue); font-weight: 700; }
 .analytics-chart > footer {
   display: flex;
   gap: 18px;

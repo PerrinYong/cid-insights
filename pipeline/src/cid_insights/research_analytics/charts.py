@@ -5,17 +5,46 @@ from datetime import datetime
 from cid_insights.contracts.research_analytics import (
     ChartDataset,
     ChartEncoding,
+    ChartProvenance,
     ChartSpec,
     ComparisonResult,
     MetricDefinition,
     MetricObservation,
+    PeriodPopulation,
     ResearchInsightCandidate,
     ResearchMatrix,
 )
 
 PUBLIC_WEEKLY_DIMENSIONS = frozenset(
-    {"primary_domain", "ai_role", "human_need", "technical_domain", "technical_layer"}
+    {
+        "source_board",
+        "primary_domain",
+        "ai_role",
+        "human_need",
+        "technical_domain",
+        "technical_layer",
+    }
 )
+
+
+def _provenance(
+    *,
+    analytics_run_id: str,
+    definitions_by_id: dict[str, MetricDefinition],
+    metric_ids: list[str],
+) -> ChartProvenance:
+    selected = [definitions_by_id[metric_id] for metric_id in metric_ids]
+    taxonomy_versions = sorted(
+        {
+            definition.taxonomy_version
+            for definition in (selected or list(definitions_by_id.values()))
+        }
+    )
+    return ChartProvenance(
+        analytics_run_id=analytics_run_id,
+        metric_versions={item.metric_id: item.metric_version for item in selected},
+        taxonomy_versions=taxonomy_versions,
+    )
 
 
 def compile_chart_contracts(
@@ -24,6 +53,7 @@ def compile_chart_contracts(
     generated_at: datetime,
     definitions: list[MetricDefinition],
     observations: list[MetricObservation],
+    period_populations: list[PeriodPopulation],
     comparisons: list[ComparisonResult],
     candidates: list[ResearchInsightCandidate],
     matrices: list[ResearchMatrix],
@@ -31,6 +61,77 @@ def compile_chart_contracts(
     definitions_by_id = {item.metric_id: item for item in definitions}
     datasets: list[ChartDataset] = []
     specs: list[ChartSpec] = []
+
+    for grain, public_grain in (("iso_week", "ISO 周"), ("calendar_month", "自然月")):
+        populations = [item for item in period_populations if item.period.grain == grain]
+        if not populations:
+            continue
+        dataset_id = f"chart-dataset-{grain}-source-activity"
+        datasets.append(
+            ChartDataset(
+                dataset_id=dataset_id,
+                analytics_run_id=analytics_run_id,
+                columns=[
+                    "period",
+                    "period_status",
+                    "total_project_count",
+                    "analyzed_project_count",
+                    "analysis_coverage",
+                    "developer_count",
+                    "repeat_developer_count",
+                    "repeat_developer_share",
+                    "source_board_project_counts",
+                    "project_ids",
+                ],
+                rows=[
+                    {
+                        "period": item.period.period_id,
+                        "period_status": item.period.status,
+                        "total_project_count": item.total_project_count,
+                        "analyzed_project_count": item.analyzed_project_count,
+                        "analysis_coverage": item.analysis_coverage,
+                        "developer_count": item.developer_count,
+                        "repeat_developer_count": item.repeat_developer_count,
+                        "repeat_developer_share": item.repeat_developer_share,
+                        "source_board_project_counts": item.source_board_project_counts,
+                        "project_ids": item.project_ids,
+                    }
+                    for item in populations
+                ],
+                metric_ids=[],
+                generated_at=generated_at,
+            )
+        )
+        specs.append(
+            ChartSpec(
+                chart_id=f"chart-{grain}-source-activity",
+                dataset_id=dataset_id,
+                family="trend",
+                variant="source_activity",
+                question=f"每{public_grain}上游新增收录和分析覆盖如何变化？",
+                title=f"{public_grain}收录活动",
+                subtitle="同时保留新增项目、已分析项目、开发者与重复开发者口径。",
+                renderer="svg",
+                x=ChartEncoding(field="period", type="time"),
+                y=ChartEncoding(field="total_project_count", type="quantitative", unit="count"),
+                zoom=True,
+                drilldown=True,
+                accessibility_summary=(
+                    f"按{public_grain}展示上游新增项目数、已分析项目数及分析覆盖率。"
+                ),
+                methodology="按上游新增收录日期聚合规范项目；未结束周期标记为 partial。",
+                denominator_description="每个周期内上游新增收录的全部规范项目。",
+                time_basis="upstream_added_at / Asia/Shanghai",
+                provenance=_provenance(
+                    analytics_run_id=analytics_run_id,
+                    definitions_by_id=definitions_by_id,
+                    metric_ids=[],
+                ),
+                analytics_run_id=analytics_run_id,
+                metric_ids=[],
+                limitations=["收录活动不等于项目创建或发布活动。"],
+            )
+        )
 
     snapshot_dimensions = sorted(
         {
@@ -63,6 +164,7 @@ def compile_chart_contracts(
                     "ci_high",
                     "coverage",
                     "unknown_count",
+                    "project_ids",
                 ],
                 rows=[
                     {
@@ -74,6 +176,7 @@ def compile_chart_contracts(
                         "ci_high": item.uncertainty.high,
                         "coverage": item.coverage,
                         "unknown_count": item.unknown_count,
+                        "project_ids": item.project_ids,
                     }
                     for item in dimension_observations
                 ],
@@ -96,6 +199,14 @@ def compile_chart_contracts(
                 drilldown=True,
                 accessibility_summary=(
                     f"按占比从高到低展示 {dimension}，同时提供样本量、区间和数据表。"
+                ),
+                methodology="项目计数与占比；区间使用 Wilson 95% 置信区间。",
+                denominator_description="全部通过当前质量门禁的项目级 Insight。",
+                time_basis="all-time snapshot by upstream_added_at",
+                provenance=_provenance(
+                    analytics_run_id=analytics_run_id,
+                    definitions_by_id=definitions_by_id,
+                    metric_ids=metric_ids,
                 ),
                 analytics_run_id=analytics_run_id,
                 metric_ids=metric_ids,
@@ -132,8 +243,10 @@ def compile_chart_contracts(
                     "share",
                     "ci_low",
                     "ci_high",
+                    "ci_span",
                     "coverage",
                     "unknown_count",
+                    "project_ids",
                 ],
                 rows=[
                     {
@@ -145,8 +258,15 @@ def compile_chart_contracts(
                         "share": item.value,
                         "ci_low": item.uncertainty.low,
                         "ci_high": item.uncertainty.high,
+                        "ci_span": (
+                            item.uncertainty.high - item.uncertainty.low
+                            if item.uncertainty.low is not None
+                            and item.uncertainty.high is not None
+                            else None
+                        ),
                         "coverage": item.coverage,
                         "unknown_count": item.unknown_count,
+                        "project_ids": item.project_ids,
                     }
                     for item in group
                 ],
@@ -177,6 +297,14 @@ def compile_chart_contracts(
                 accessibility_summary=(
                     f"展示 {dimension} 各类别在新增收录样本中的周期占比与 Wilson 区间。"
                 ),
+                methodology="周期占比与 Wilson 95% 置信区间；正式趋势另经 GEE 与敏感性门禁。",
+                denominator_description="对应周期内通过当前质量门禁的项目级 Insight。",
+                time_basis=f"{grain} by upstream_added_at / Asia/Shanghai",
+                provenance=_provenance(
+                    analytics_run_id=analytics_run_id,
+                    definitions_by_id=definitions_by_id,
+                    metric_ids=metric_ids,
+                ),
                 analytics_run_id=analytics_run_id,
                 metric_ids=metric_ids,
                 limitations=["时间轴是上游收录日期，不是项目发布日期。"],
@@ -200,6 +328,7 @@ def compile_chart_contracts(
                     "ci_low_pp",
                     "ci_high_pp",
                     "evidence_grade",
+                    "project_ids",
                 ],
                 rows=[
                     {
@@ -219,6 +348,9 @@ def compile_chart_contracts(
                         "evidence_grade": candidate_by_comparison[
                             item.comparison_id
                         ].evidence_grade,
+                        "project_ids": candidate_by_comparison[
+                            item.comparison_id
+                        ].representative_project_ids,
                     }
                     for item in forest_comparisons
                 ],
@@ -244,6 +376,14 @@ def compile_chart_contracts(
                 uncertainty_high_field="ci_high_pp",
                 drilldown=True,
                 accessibility_summary="以森林图展示候选变化的效应量、区间和证据等级。",
+                methodology="两期占比差、Newcombe 95% 区间与 BH FDR；证据等级含敏感性结果。",
+                denominator_description="近期与基线完整周期内通过当前质量门禁的项目级 Insight。",
+                time_basis="completed rolling periods by upstream_added_at / Asia/Shanghai",
+                provenance=_provenance(
+                    analytics_run_id=analytics_run_id,
+                    definitions_by_id=definitions_by_id,
+                    metric_ids=[item.metric_id for item in forest_comparisons],
+                ),
                 analytics_run_id=analytics_run_id,
                 metric_ids=[item.metric_id for item in forest_comparisons],
                 limitations=["统计支持与实际意义必须同时成立。"],
@@ -286,6 +426,14 @@ def compile_chart_contracts(
                 y=ChartEncoding(field="y", type="category"),
                 drilldown=True,
                 accessibility_summary="二维交叉矩阵，可通过数据表和项目下钻读取全部单元格。",
+                methodology="项目级共现计数、行列占比、support 与 lift。",
+                denominator_description="同时具有两维分类的全部通过质量门禁项目。",
+                time_basis="all-time snapshot by upstream_added_at",
+                provenance=_provenance(
+                    analytics_run_id=analytics_run_id,
+                    definitions_by_id=definitions_by_id,
+                    metric_ids=[],
+                ),
                 analytics_run_id=analytics_run_id,
                 metric_ids=[],
                 limitations=["共现关系不能解释为因果关系。"],

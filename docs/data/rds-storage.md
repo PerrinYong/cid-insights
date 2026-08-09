@@ -142,8 +142,10 @@ Agent 生成的 `macro-insight.json` 固定为 `needs_review`。Owner 使用 `Ma
 Web 前端通过 `GET /api/v1/reports` 读取当前 Web Release 的报告引用，通过
 `GET /api/v1/reports/{report_id}` 下钻；两个入口都只返回 `approved` 报告。
 
-实体使用 `report_insight_jobs` 与 `report_insight_reports`，`report_type` 至少支持 `weekly`、`monthly`、`trend`
-和 `topic`。
+实体使用 `report_insight_jobs` 与 `report_insight_reports`，`report_type` 支持 `weekly`、`monthly`、
+`quarterly`、`trend` 和 `topic`。Research Analytics 2.0 对应 Migration
+`0005_research_analytics_v2.sql` 与 `0006_research_measurement_contract.sql`。后者补充正式分子/分母与
+精度契约、周期覆盖与开发者构成、滚动窗口、比较门禁和趋势引用。
 
 ## 7. Web Release，不保存每日完整 Publication
 

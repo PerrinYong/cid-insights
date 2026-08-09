@@ -53,6 +53,7 @@ class MacroInsightJob(ContractModel):
         "macro-insight-2.2",
         "macro-insight-2.3",
         "macro-insight-2.4",
+        "macro-insight-2.5",
     ] = "macro-insight-1.1"
     report_schema_version: Literal["1.0", "2.0"] = "1.0"
     taxonomy_version: str = Field(min_length=1)
@@ -64,6 +65,7 @@ class MacroInsightJob(ContractModel):
     allowed_project_ids: list[str]
     analytics_run_id: str | None = None
     allowed_comparison_ids: list[str] = Field(default_factory=list)
+    allowed_rolling_window_ids: list[str] = Field(default_factory=list)
     allowed_trend_ids: list[str] = Field(default_factory=list)
     allowed_chart_ids: list[str] = Field(default_factory=list)
     representative_project_sets: list[dict[str, JsonScalar | list[str]]] = Field(
@@ -100,6 +102,7 @@ class MacroInsightJob(ContractModel):
                 "macro-insight-2.2",
                 "macro-insight-2.3",
                 "macro-insight-2.4",
+                "macro-insight-2.5",
             }:
                 raise ValueError("Macro Insight Job 2.0 requires the V2 Prompt and report schema")
             if self.analytics_run_id is None:
@@ -115,6 +118,7 @@ class MacroInsightJob(ContractModel):
             (self.allowed_matrix_ids, "allowed_matrix_ids"),
             (self.allowed_insight_candidate_ids, "allowed_insight_candidate_ids"),
             (self.allowed_comparison_ids, "allowed_comparison_ids"),
+            (self.allowed_rolling_window_ids, "allowed_rolling_window_ids"),
             (self.allowed_trend_ids, "allowed_trend_ids"),
             (self.allowed_chart_ids, "allowed_chart_ids"),
             (self.allowed_project_ids, "allowed_project_ids"),
@@ -147,6 +151,7 @@ class MacroClaim(ContractModel):
     matrix_ids: list[str] = Field(default_factory=list)
     insight_candidate_ids: list[str] = Field(default_factory=list)
     comparison_ids: list[str] = Field(default_factory=list)
+    rolling_window_ids: list[str] = Field(default_factory=list)
     trend_ids: list[str] = Field(default_factory=list)
     chart_ids: list[str] = Field(default_factory=list)
     project_ids: list[str] = Field(default_factory=list, max_length=12)
@@ -165,6 +170,7 @@ class MacroClaim(ContractModel):
                 self.matrix_ids,
                 self.insight_candidate_ids,
                 self.comparison_ids,
+                self.rolling_window_ids,
                 self.trend_ids,
             )
         ):
@@ -251,7 +257,15 @@ class MacroInsightReview(ContractModel):
 class MacroStatisticReference(ContractModel):
     statistic_reference_id: str = Field(pattern=r"^stat-ref-[a-zA-Z0-9._-]+$")
     source_document_type: Literal["analytics", "overview", "reports"]
-    source_kind: Literal["metric", "matrix", "insight_candidate", "comparison", "trend", "chart"]
+    source_kind: Literal[
+        "metric",
+        "matrix",
+        "insight_candidate",
+        "comparison",
+        "rolling_window",
+        "trend",
+        "chart",
+    ]
     source_id: str
     field_path: str = Field(min_length=1, max_length=240)
     observed_value: JsonScalar
@@ -320,6 +334,7 @@ class MacroAgentRun(ContractModel):
         "macro-insight-2.2",
         "macro-insight-2.3",
         "macro-insight-2.4",
+        "macro-insight-2.5",
     ] = "macro-insight-1.1"
     report_schema_version: Literal["1.0", "2.0"] = "1.0"
     started_at: AwareDatetime
@@ -418,6 +433,9 @@ class MacroInsightBundle(ContractModel):
         comparison_ids = {
             comparison_id for claim in claims for comparison_id in claim.comparison_ids
         }
+        rolling_window_ids = {
+            rolling_window_id for claim in claims for rolling_window_id in claim.rolling_window_ids
+        }
         trend_ids = {trend_id for claim in claims for trend_id in claim.trend_ids}
         chart_ids = {chart_id for claim in claims for chart_id in claim.chart_ids}
         project_ids = {project_id for claim in claims for project_id in claim.project_ids}
@@ -432,6 +450,8 @@ class MacroInsightBundle(ContractModel):
             raise ValueError("macro report references an insight candidate outside the job input")
         if not comparison_ids <= set(self.job.allowed_comparison_ids):
             raise ValueError("macro report references a comparison outside the job input")
+        if not rolling_window_ids <= set(self.job.allowed_rolling_window_ids):
+            raise ValueError("macro report references a rolling window outside the job input")
         if not trend_ids <= set(self.job.allowed_trend_ids):
             raise ValueError("macro report references a trend outside the job input")
         if not chart_ids <= set(self.job.allowed_chart_ids):

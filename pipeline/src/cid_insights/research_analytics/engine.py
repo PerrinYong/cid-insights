@@ -18,6 +18,7 @@ from cid_insights.contracts.research_analytics import (
     ResearchInsightCandidate,
     ResearchMatrix,
     ResearchMatrixCell,
+    RollingWindowObservation,
     TrendModelResult,
 )
 from cid_insights.contracts.review import TrendGuardrails
@@ -47,6 +48,11 @@ MATRIX_DEFINITIONS = (
     ("capability__delivery_mode", "capability", "delivery_mode"),
     ("source_board__primary_domain", "source_board", "primary_domain"),
 )
+
+ROLLING_WINDOW_SIZES = {
+    "iso_week": (4, 8, 12, 52),
+    "calendar_month": (3, 6, 12),
+}
 
 
 def _approved_projects(dataset: CanonicalDataset) -> list[CanonicalProject]:
@@ -165,6 +171,53 @@ def _projects_in_period(projects: list[CanonicalProject], period: Period) -> lis
     ]
 
 
+def _period_population(
+    *,
+    period: Period,
+    all_projects: list[CanonicalProject],
+    analyzed_projects: list[CanonicalProject],
+) -> PeriodPopulation:
+    if period.grain == "snapshot":
+        period_projects = all_projects
+        period_analyzed_projects = analyzed_projects
+        prior_developers: set[str] = set()
+    else:
+        period_projects = _projects_in_period(all_projects, period)
+        period_analyzed_projects = _projects_in_period(analyzed_projects, period)
+        prior_developers = {
+            project.developer_id
+            for project in all_projects
+            if project.first_collected_on is not None and project.first_collected_on < period.start
+        }
+    current_developers = {project.developer_id for project in period_projects}
+    repeat_developer_count = len(current_developers & prior_developers)
+    source_board_project_counts = {
+        board: sum(board in project.source_boards for project in period_projects)
+        for board in sorted(
+            {board for project in period_projects for board in project.source_boards}
+        )
+    }
+    total_project_count = len(period_projects)
+    analyzed_project_count = len(period_analyzed_projects)
+    developer_count = len(current_developers)
+    return PeriodPopulation(
+        period=period,
+        denominator=analyzed_project_count,
+        total_project_count=total_project_count,
+        analyzed_project_count=analyzed_project_count,
+        analysis_coverage=(
+            analyzed_project_count / total_project_count if total_project_count else 0.0
+        ),
+        developer_count=developer_count,
+        repeat_developer_count=repeat_developer_count,
+        repeat_developer_share=(
+            repeat_developer_count / developer_count if developer_count else 0.0
+        ),
+        source_board_project_counts=source_board_project_counts,
+        project_ids=sorted(project.project_id for project in period_projects),
+    )
+
+
 def _observed_values(projects: list[CanonicalProject], dimension: str) -> set[str]:
     return {value for project in projects for value in dimension_values(project, dimension)}
 
@@ -217,12 +270,19 @@ def _build_measurements(
     registry: MetricRegistry,
     analytics_run_id: str,
     guardrails: TrendGuardrails,
-) -> tuple[list[MetricDefinition], list[MetricObservation], list[MetricSeries]]:
+) -> tuple[
+    list[PeriodPopulation],
+    list[MetricDefinition],
+    list[MetricObservation],
+    list[MetricSeries],
+]:
     definitions: list[MetricDefinition] = []
     observations: list[MetricObservation] = []
     series: list[MetricSeries] = []
-    snapshot = _snapshot_period(projects)
-    dates = [project.first_collected_on for project in projects if project.first_collected_on]
+    snapshot = _snapshot_period(dataset.projects)
+    dates = [
+        project.first_collected_on for project in dataset.projects if project.first_collected_on
+    ]
     periods_by_grain = {
         "iso_week": build_periods(dates=dates, generated_at=dataset.generated_at, grain="iso_week"),
         "calendar_month": build_periods(
@@ -233,6 +293,18 @@ def _build_measurements(
         grain: {period.period_id: _projects_in_period(projects, period) for period in periods}
         for grain, periods in periods_by_grain.items()
     }
+    period_populations = [
+        _period_population(
+            period=period,
+            all_projects=dataset.projects,
+            analyzed_projects=projects,
+        )
+        for period in (
+            snapshot,
+            *periods_by_grain["iso_week"],
+            *periods_by_grain["calendar_month"],
+        )
+    ]
     for dimension in registry.dimension_definitions:
         project_values = {
             project.project_id: dimension_values(project, dimension) for project in projects
@@ -275,8 +347,6 @@ def _build_measurements(
                         if period.grain == "snapshot"
                         else projects_by_period[grain][period.period_id]
                     )
-                    if not period_projects and period.grain != "snapshot":
-                        continue
                     metric_observations.append(
                         _observation(
                             analytics_run_id=analytics_run_id,
@@ -296,11 +366,69 @@ def _build_measurements(
                             observation_ids=[item.observation_id for item in metric_observations],
                         )
                     )
-    return definitions, observations, series
+    return period_populations, definitions, observations, series
 
 
 def _aggregate_observations(observations: list[MetricObservation]) -> tuple[int, int]:
     return sum(item.count for item in observations), sum(item.denominator for item in observations)
+
+
+def _build_rolling_windows(
+    *,
+    analytics_run_id: str,
+    definitions: list[MetricDefinition],
+    observations: list[MetricObservation],
+    series: list[MetricSeries],
+) -> list[RollingWindowObservation]:
+    definitions_by_id = {item.metric_id: item for item in definitions}
+    observations_by_id = {item.observation_id: item for item in observations}
+    rolling_windows: list[RollingWindowObservation] = []
+    for metric_series in series:
+        closed = [
+            observations_by_id[observation_id]
+            for observation_id in metric_series.observation_ids
+            if observations_by_id[observation_id].period.status == "closed"
+        ]
+        for window_size in ROLLING_WINDOW_SIZES[metric_series.grain]:
+            if len(closed) < window_size:
+                continue
+            window = closed[-window_size:]
+            count, denominator = _aggregate_observations(window)
+            unknown_count = sum(item.unknown_count for item in window)
+            definition = definitions_by_id[metric_series.metric_id]
+            period_ids = [item.period.period_id for item in window]
+            rolling_windows.append(
+                RollingWindowObservation(
+                    rolling_window_id=(
+                        f"rolling-{metric_series.grain}-{definition.dimension}-"
+                        f"{definition.dimension_value}-latest{window_size}"
+                    ),
+                    analytics_run_id=analytics_run_id,
+                    metric_id=metric_series.metric_id,
+                    grain=metric_series.grain,
+                    window_size=window_size,
+                    period_ids=period_ids,
+                    end_period_id=period_ids[-1],
+                    count=count,
+                    denominator=denominator,
+                    value=count / denominator if denominator else 0.0,
+                    unknown_count=unknown_count,
+                    coverage=((denominator - unknown_count) / denominator if denominator else 0.0),
+                    uncertainty=wilson_interval(
+                        count,
+                        denominator,
+                        definition.confidence_level,
+                    ),
+                    project_ids=sorted(
+                        {
+                            project_id
+                            for observation in window
+                            for project_id in observation.project_ids
+                        }
+                    ),
+                )
+            )
+    return rolling_windows
 
 
 def _build_comparisons(
@@ -349,12 +477,22 @@ def _build_comparisons(
         )
         definition = definitions_by_id[metric_series.metric_id]
         material = abs(share_change * 100) >= definition.minimum_material_effect_pp
-        comparable = (
-            recent_denominator >= guardrails.minimum_projects_per_cell * 2
-            and baseline_denominator >= guardrails.minimum_projects_per_cell * 2
-            and recent_coverage >= guardrails.formal_analysis_coverage
+        interval_width_pp = (
+            (uncertainty.high - uncertainty.low) * 100
+            if uncertainty.low is not None and uncertainty.high is not None
+            else None
+        )
+        precision_met = (
+            recent_denominator >= definition.minimum_precision.minimum_denominator
+            and baseline_denominator >= definition.minimum_precision.minimum_denominator
+            and interval_width_pp is not None
+            and interval_width_pp <= definition.minimum_precision.maximum_interval_width_pp
+        )
+        coverage_met = (
+            recent_coverage >= guardrails.formal_analysis_coverage
             and baseline_coverage >= guardrails.formal_analysis_coverage
         )
+        comparable = precision_met and coverage_met
         comparison_id = (
             f"comparison-{metric_series.grain}-{definition.dimension}-"
             f"{definition.dimension_value}-latest{window}-previous{window}"
@@ -372,6 +510,8 @@ def _build_comparisons(
                 baseline_denominator=baseline_denominator,
                 recent_share=recent_share,
                 baseline_share=baseline_share,
+                recent_coverage=recent_coverage,
+                baseline_coverage=baseline_coverage,
                 absolute_count_change=recent_count - baseline_count,
                 share_change_pp=share_change * 100,
                 relative_share_change=(
@@ -379,12 +519,18 @@ def _build_comparisons(
                 ),
                 difference_uncertainty=uncertainty,
                 p_value=p_value,
+                precision_met=precision_met,
+                coverage_met=coverage_met,
                 material_effect=material,
                 comparable=comparable,
                 limitations=[
                     "比较只使用完整周期。",
                     "时间轴是上游收录日期，不代表项目发布日期。",
-                    *([] if comparable else ["样本量或正式分析覆盖率不足，不形成确认性趋势结论。"]),
+                    *(
+                        []
+                        if comparable
+                        else ["区间精度或正式分析覆盖率不足，不形成确认性趋势结论。"]
+                    ),
                 ],
             )
         )
@@ -530,6 +676,7 @@ def _build_trends(
                 trend_id=f"trend-{metric_series.grain}-{definition.dimension}-{definition.dimension_value}",
                 analytics_run_id=analytics_run_id,
                 metric_id=metric_series.metric_id,
+                comparison_id=comparison.comparison_id,
                 grain=metric_series.grain,
                 period_ids=[item.period.period_id for item in period_observations],
                 direction=adjusted_direction,
@@ -742,7 +889,7 @@ def build_research_analytics(
     analytics_run_id = _analytics_run_id(
         dataset=dataset, registry=registry, code_revision=code_revision
     )
-    definitions, observations, series = _build_measurements(
+    period_populations, definitions, observations, series = _build_measurements(
         dataset=dataset,
         projects=projects,
         registry=registry,
@@ -755,6 +902,12 @@ def build_research_analytics(
         observations=observations,
         series=series,
         guardrails=guardrails,
+    )
+    rolling_windows = _build_rolling_windows(
+        analytics_run_id=analytics_run_id,
+        definitions=definitions,
+        observations=observations,
+        series=series,
     )
     trends = _build_trends(
         analytics_run_id=analytics_run_id,
@@ -778,19 +931,11 @@ def build_research_analytics(
         generated_at=dataset.generated_at,
         definitions=definitions,
         observations=observations,
+        period_populations=period_populations,
         comparisons=comparisons,
         candidates=candidates,
         matrices=matrices,
     )
-    period_populations_by_id: dict[str, PeriodPopulation] = {}
-    for observation in observations:
-        existing = period_populations_by_id.get(observation.period.period_id)
-        if existing is not None and existing.denominator != observation.denominator:
-            raise ValueError("period denominator differs across metric observations")
-        period_populations_by_id[observation.period.period_id] = PeriodPopulation(
-            period=observation.period,
-            denominator=observation.denominator,
-        )
     retained_observations = [
         item for item in observations if item.period.grain == "snapshot" or item.count > 0
     ]
@@ -823,12 +968,13 @@ def build_research_analytics(
         ),
         temporal_semantics=temporal_semantics(),
         period_populations=sorted(
-            period_populations_by_id.values(),
+            period_populations,
             key=lambda item: (item.period.start, item.period.grain),
         ),
         metric_definitions=definitions,
         observations=retained_observations,
         series=retained_series,
+        rolling_windows=rolling_windows,
         comparisons=comparisons,
         trends=trends,
         matrices=matrices,

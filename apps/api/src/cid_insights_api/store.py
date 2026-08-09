@@ -542,9 +542,21 @@ class MySqlApiStore:
                         """
                         INSERT INTO analytics_period_populations
                             (analytics_run_id, period_id, period_grain, period_start,
-                             period_end, period_status, observed_days, total_days, denominator)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                        ON DUPLICATE KEY UPDATE denominator=VALUES(denominator)
+                             period_end, period_status, observed_days, total_days, denominator,
+                             total_project_count, analyzed_project_count, analysis_coverage,
+                             developer_count, repeat_developer_count, repeat_developer_share,
+                             source_board_project_counts, project_ids)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE
+                            denominator=VALUES(denominator),
+                            total_project_count=VALUES(total_project_count),
+                            analyzed_project_count=VALUES(analyzed_project_count),
+                            analysis_coverage=VALUES(analysis_coverage),
+                            developer_count=VALUES(developer_count),
+                            repeat_developer_count=VALUES(repeat_developer_count),
+                            repeat_developer_share=VALUES(repeat_developer_share),
+                            source_board_project_counts=VALUES(source_board_project_counts),
+                            project_ids=VALUES(project_ids)
                         """,
                         (
                             submission.analytics_run_id,
@@ -556,6 +568,14 @@ class MySqlApiStore:
                             period["observed_days"],
                             period["total_days"],
                             population["denominator"],
+                            population["total_project_count"],
+                            population["analyzed_project_count"],
+                            population["analysis_coverage"],
+                            population["developer_count"],
+                            population["repeat_developer_count"],
+                            population["repeat_developer_share"],
+                            _json_text(population["source_board_project_counts"]),
+                            _json_text(population["project_ids"]),
                         ),
                     )
                 for candidate in analytics_payload.get("insight_candidates", []):
@@ -633,13 +653,42 @@ class MySqlApiStore:
                             _json_text(observation),
                         ),
                     )
+                for rolling_window in research.get("rolling_windows", []):
+                    uncertainty = rolling_window["uncertainty"]
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_rolling_windows
+                            (analytics_run_id, rolling_window_id, metric_id, period_grain,
+                             window_size, end_period_id, metric_count, denominator,
+                             metric_value, unknown_count, coverage, ci_low, ci_high, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            rolling_window["rolling_window_id"],
+                            rolling_window["metric_id"],
+                            rolling_window["grain"],
+                            rolling_window["window_size"],
+                            rolling_window["end_period_id"],
+                            rolling_window["count"],
+                            rolling_window["denominator"],
+                            rolling_window["value"],
+                            rolling_window["unknown_count"],
+                            rolling_window["coverage"],
+                            uncertainty.get("low"),
+                            uncertainty.get("high"),
+                            _json_text(rolling_window),
+                        ),
+                    )
                 for comparison in research.get("comparisons", []):
                     cursor.execute(
                         """
                         INSERT INTO analytics_comparisons
                             (analytics_run_id, comparison_id, metric_id, share_change_pp,
-                             p_value, q_value, material_effect, comparable, payload)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                             recent_coverage, baseline_coverage, p_value, q_value,
+                             precision_met, coverage_met, material_effect, comparable, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE payload=VALUES(payload)
                         """,
                         (
@@ -647,8 +696,12 @@ class MySqlApiStore:
                             comparison["comparison_id"],
                             comparison["metric_id"],
                             comparison["share_change_pp"],
+                            comparison["recent_coverage"],
+                            comparison["baseline_coverage"],
                             comparison.get("p_value"),
                             comparison.get("q_value"),
+                            comparison["precision_met"],
+                            comparison["coverage_met"],
                             comparison["material_effect"],
                             comparison["comparable"],
                             _json_text(comparison),
@@ -658,16 +711,17 @@ class MySqlApiStore:
                     cursor.execute(
                         """
                         INSERT INTO analytics_trend_results
-                            (analytics_run_id, trend_id, metric_id, direction,
+                            (analytics_run_id, trend_id, metric_id, comparison_id, direction,
                              evidence_grade, p_value, q_value, sensitivity_conflict,
                              confounding_warning, payload)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE payload=VALUES(payload)
                         """,
                         (
                             submission.analytics_run_id,
                             trend["trend_id"],
                             trend["metric_id"],
+                            trend["comparison_id"],
                             trend["direction"],
                             trend["evidence_grade"],
                             trend.get("p_value"),

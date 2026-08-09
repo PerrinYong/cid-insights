@@ -1,7 +1,7 @@
 # 目标技术栈
 
-> 状态：已接受，并已建立框架<br>
-> 决策基线：V1.2 数据聚合、分析与结果呈现设计
+> 状态：已实现并验证<br>
+> 分析基线：Research Analytics 2.0 / Metric Registry 2026.2 / 统计方法 2.1 / Macro Report 2.0 / Macro Prompt 2.5
 
 ## 1. 总体选择
 
@@ -12,7 +12,7 @@ Codex / ChatGPT project insight research
     ↓
 Pydantic + JSON Schema quality gates
     ↓
-DuckDB + Parquet canonical analytics
+DuckDB + Parquet + SciPy / statsmodels research analytics
     ↓
 Codex / ChatGPT macro insight research
     ↓
@@ -20,7 +20,7 @@ Alibaba Cloud RDS for MySQL production persistence
     ↓
 FastAPI public read + authenticated submission API
     ↓
-Vue 3 + TypeScript + Vite + ECharts
+Vue 3 + TypeScript + Vite + ECharts 6.1
 ```
 
 生产数据持久化目标使用阿里云 RDS MySQL。Web 与后端独立部署：Vue 只读取公开 API，
@@ -28,7 +28,8 @@ Vue 3 + TypeScript + Vite + ECharts
 API Store、Migration 和上传协议已经按 ADR 0011 切换为 MySQL 增量模型；旧版本未上线，
 因此不保留 Publication 兼容适配。`ApiStore` 端口为未来 PostgreSQL Adapter 保留迁移空间。
 
-部署拓扑保持简单：Linux 服务器承载 MySQL、FastAPI 和静态 Vue Web；Windows 工作站承载
+部署拓扑保持简单：Linux ECS 承载 FastAPI、Nginx 和静态 Vue Web；阿里云 RDS
+托管 MySQL；Windows 工作站承载
 Python / DuckDB 编译、Codex CLI 与 ChatGPT Desktop。Windows 通过 HTTPS Submission API
 上传已校验资产，不通过公网直接访问 MySQL。
 
@@ -51,12 +52,13 @@ Vite 生产构建可直接部署为静态站点：
 
 ### 数据可视化
 
-Apache ECharts 是主要图表层：
+Apache ECharts 6.1 是主要图表层：
 
 - 模块化导入；
 - SVG Renderer；
 - ARIA 组件；
-- 条形、折线、堆叠、矩阵和局部关系；
+- 排序条形、带区间时间序列、效应量森林图和热力矩阵；
+- 消费程序生成的 `ChartDataset + ChartSpec`，高密度矩阵用 Canvas，其余默认 SVG；
 - 所有核心指标由程序计算，图表组件不猜测口径。
 
 ECharts ARIA 需要显式启用，颜色之外还应使用文字、线型、形状和直接标签：
@@ -104,11 +106,11 @@ Pydantic 是分析契约单一代码来源：
 DuckDB 可直接、高效读取 Parquet：
 [DuckDB Parquet Overview](https://duckdb.org/docs/stable/data/parquet/overview)。
 
-当前数据规模下，版本化、确定性的交叉矩阵、关联规则、相似度和洞察候选仍由经过
-契约测试的 Python 领域逻辑生成。发布流程已将 Canonical、Enriched 和 Metrics
-规范化为 16 张 DuckDB / Parquet 关系表，并从 SQL 独立对账项目、开发者、分析、
-声明、证据、矩阵、趋势窗口和报告数量，不改变现有 Analytics Payload 契约。跨版本预置查询及
-更多指标的 SQL 等价迁移将在具有双算回归证据后逐项进行。
+当前 Research Analytics 2.0 由版本化 Python 领域逻辑与 SciPy / statsmodels 生成：
+Wilson 区间、Newcombe 差值区间、score test、BH FDR、来源调整的开发者聚类 GEE、
+Theil–Sen 和开发者归一化敏感性。DuckDB / Parquet 将 Canonical、Enriched 与
+Metrics 规范化为 24 张关系表，并完成 15 项 SQL 独立对账。全局统计与图表
+口径不在 LLM、Web 或 SQL 查询中重复实现。
 
 ### Alibaba Cloud RDS for MySQL
 
@@ -156,23 +158,24 @@ Codex / ChatGPT 是单项目研究者，不是逐行标签 API：
 - 只能写入单任务输出目录；
 - 不计算全局指标，不修改正式数据或 taxonomy。
 
-本地 Scheduled task 可以在项目目录或隔离 worktree 中运行，但依赖机器开机和桌面应用运行。
-当前手动运行方式见[日常操作](../operations/日常操作.md)。
-
-旧 DeepSeek `step3_analyze` 正式退出目标主链路。
+当前由 Owner 通过 Codex / ChatGPT Main Session 或控制面显式启动；自动日常循环保持
+暂停。Desktop 内置子 Session 是并行项目研究的常规入口，Codex CLI 是有界串行或
+自动化备选；两者共用 Job、Prompt、Schema、Attempt 和 Finalize 门禁。
 
 ### 聚合级 Macro Insight Agent
 
 聚合级 Agent 在 DuckDB / Parquet 完成统计并冻结输入后运行：
 
-- 输入 Metric Snapshot、Insight Candidate、交叉矩阵、代表项目和方法限制；
+- 输入由同一 `analytics_run_id` 裁剪的 Research Metric、Comparison、Trend、
+  Insight Candidate、交叉矩阵、代表项目和方法限制；
 - 输出业务、商业、社会与技术趋势的宏观解释；
 - 每项结论引用指标和必要的代表项目；
 - 不扫描原始项目集合，不重新计算或修改统计数字；
 - 使用独立 Prompt、Schema、Agent Run 和质量门槛；
 - 周、月、季度或专题触发，首阶段公开前人工复核。
 
-该部分是目标技术框架，当前仍需实现 Macro Insight Job、报告契约和引用校验。
+当前 Macro Report 2.0 / Prompt 2.4 已实现 Typed Reference、数字解析、证据等级、
+方向一致性、因果措辞和 Owner 批准门禁。
 
 ## 5. 内容与审核
 
@@ -209,14 +212,14 @@ Vite 生成独立 HTML、CSS 和 JavaScript。后端以 RDS 中的 current Web R
 线上引用；发布失败不影响前端构建或上一个公开版本。完整 Serving Bundle 只作为本地预览、
 静态部署或短期回滚产物，不按发布版本永久复制到 RDS。
 
-## 7. 自动化
+## 7. 自动化与控制面
 
-- Codex / ChatGPT Scheduled task：项目级增量研究；
-- Codex / ChatGPT 周期任务：聚合级宏观研判；
-- ECS cron：上游原始数据与规范化数据同步；
+- Codex / ChatGPT Main Session：统一周期维护、项目级滚动并行研究和宏观研究；
+- ECS cron：仅做上游 Raw / Normalized 增量同步，不执行 LLM；
 - GitHub Actions：代码、Schema、测试、构建质量和可选前端部署，不执行生产数据同步；
 - 确定性 CLI：同步、校验、聚合、宏观输入冻结、报告引用校验、浏览器数据发布和来源基线推进；
-- ECS cron 先人工运行同一脚本验收，再安装定时任务。
+- 定时研究能力保留但当前未启用；上传、报告批准、Web Release 和 ECS 部署仍是
+  显式、独立、可审计的步骤。
 
 ## 8. 工程质量
 

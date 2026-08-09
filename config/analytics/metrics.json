@@ -1,9 +1,10 @@
 {
-  "schema_version": "1.0",
-  "registry_version": "2026.1",
-  "statistical_method_version": "2.0",
+  "schema_version": "1.1",
+  "registry_version": "2026.2",
+  "statistical_method_version": "2.1",
   "reporting_timezone": "Asia/Shanghai",
   "dimensions": [
+    {"id": "source_board", "public_name": "来源板面", "multi_value": true},
     {"id": "primary_domain", "public_name": "产品领域", "multi_value": false},
     {"id": "target_user", "public_name": "目标用户", "multi_value": true},
     {"id": "primary_jtbd", "public_name": "核心任务", "multi_value": false},
@@ -29,6 +30,8 @@
     "estimator": "proportion",
     "uncertainty_method": "wilson",
     "confidence_level": 0.95,
+    "minimum_denominator": 10,
+    "maximum_interval_width_pp": 50.0,
     "minimum_material_effect_pp": 5.0
   },
   "interpretation_boundary": {
