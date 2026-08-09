@@ -204,6 +204,10 @@ def phase_steps(step_id: str | None, json_output: bool) -> None:
     print(f"POSIX: {commands['posix']}")
     if step.get("prompt"):
         print(f"Prompt: {step['prompt']}")
+    if step.get("session_prompt"):
+        print(f"Main Session Prompt: {step['session_prompt']}")
+    for session_prompt in step.get("session_prompts", []):
+        print(f"Main Session Prompt: {session_prompt}")
 
 
 def run_command(command: str, *arguments: str) -> None:

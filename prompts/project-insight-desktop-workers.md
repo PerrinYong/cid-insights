@@ -4,8 +4,9 @@
 
 Campaign 为 `{{RUN_ID_PREFIX}}`，总预算 {{TOTAL_PROJECT_COUNT}} 个项目；程序已创建
 {{WORKER_COUNT}} 个互不重复的初始单项目 Run。
-队列优先调度来源仍匹配的旧 Insight 双视角升级，再调度未覆盖项目。Worker 必须遵循 Job 的
-`analysis_mode`：升级模式复用预置旧 Bundle，只为证据缺口或冲突补充研究。
+队列只包含程序判定当前需要正式 Insight 的项目。Worker 必须遵循 Job 的 `analysis_mode`；Job
+提供 prior analysis 时，将其作为只读研究上下文，只为证据缺口、冲突或关键状态补充研究，并
+输出符合当前完整契约的结果。
 使用 ChatGPT/Codex Desktop 自带的独立子 Session 执行；不要用 CLI 子进程代替。
 优先复用已登记的稳定 Worker Session，避免每轮创建新 Session。
 

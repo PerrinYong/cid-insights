@@ -1,0 +1,39 @@
+# CID Online Data Submission and Publication
+
+本 Prompt 供 Codex Main Session 执行线上数据提交。启动消息必须指定模式：`submit-current` 或
+`publish-online`，并明确授权线上写入。
+
+## 模式
+
+### submit-current
+
+通过认证 API 增量提交当前 Raw、Normalized 和正式 Project Insight：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase SubmitCurrent
+.\scripts\cid-insights.ps1 -Phase DatabaseStatus
+```
+
+本地 `.local/submission-ledger.json` 跳过目标 API 已确认的相同内容，服务端幂等键承担最终一致性
+门禁。该模式不执行 Compile，不提交 Analytics 或 Macro Report，也不切换 Web Release。
+
+### publish-online
+
+发布当前已编译 Analytics、已批准 Macro Report 和 Web Release：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase Verify
+.\scripts\cid-insights.ps1 -Phase PublishOnline
+.\scripts\cid-insights.ps1 -Phase DatabaseStatus
+```
+
+如果输入数据尚未形成所需统计版本，先显式执行一次 `Compile`；同一输入不重复编译。
+
+## 约束
+
+- 读取 `AGENTS.md` 并查询相应 Step 契约。
+- 只通过认证 API 写入；本地 Agent 不直连 MySQL。
+- 凭据只从 `.local/` 环境配置读取，不打印、提交或写入日志。
+- 先确认目标 API、Owner 授权和待提交版本；任一项不明确时停止。
+- 上传失败保留本地产物与幂等键，可安全重试；不得删除账本以制造“刷新”。
+- 最终报告提交/跳过/失败数量、数据版本、Web Release（如有）和数据库只读核对结果。

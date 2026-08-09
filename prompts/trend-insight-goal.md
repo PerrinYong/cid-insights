@@ -1,0 +1,28 @@
+# CID Trend Insight Main Session Task
+
+本 Prompt 供 Codex Main Session 生成趋势 Insight。启动消息必须给出观察窗口或比较窗口。
+
+## 目标
+
+基于程序计算的冻结趋势数据，解释业务与商业变化、社会需求信号、产品形态、技术实现、AI 角色
+和技术栈变化，并把每个结论落回精确指标与代表项目。
+
+## 执行
+
+1. 读取 `AGENTS.md`，查询 `Compile`、`MacroPrepare`、`MacroResearch` 和 `MacroFinalize` 契约。
+2. 只有输入数据自最近统计版本后变化时执行一次 `Compile`。
+3. 使用显式日期创建任务：
+
+   ```powershell
+   .\scripts\cid-insights.ps1 -Phase MacroPrepare -ReportType trend `
+     -PeriodStart <YYYY-MM-DD> -PeriodEnd <YYYY-MM-DD>
+   ```
+
+4. 运行 `MacroResearch -RunId <macro-job-id>` 并完整执行生成的运行级 `agent-request.md`。实际模型
+   为 `gpt-5.6-sol`、`medium`、Standard（非 Fast）。
+5. 只解释冻结统计。所有变化结论必须给出当前值、对照值、样本量、覆盖率、代表项目和限制；
+   无有效对照窗口时不得生成强趋势结论。
+6. 执行 `MacroFinalize` 校验引用并固化报告；等待 Owner 审核，不批准或发布。
+
+不得联网补数、修改统计、把收录变化当作发布日期或市场规模、把相关性写成因果。最终报告
+data version、窗口、report-id、实际模型、引用校验结果和限制。

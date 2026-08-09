@@ -59,10 +59,16 @@
 保存参与系统运行的版本化 Prompt：
 
 - `daily-production.md`：本地定时生产任务的编排指令；
+- `maintenance-assessment.md`：Owner 聊天询问当前维护需求时使用的非执行评估契约；
+- `maintenance-cycle.md`：Main Session 日、周、月维护的统一契约；
+- `project-insight-goal.md`：Main Session 长期项目分析 Goal 的协调契约；
 - `project-insight-run.md`：CLI 与 ChatGPT Desktop 单批任务共同使用的有界运行 Prompt；
 - `project-insight-desktop-session.md`：Desktop 多批循环入口模板；
 - `project-insight-desktop-workers.md`：Desktop 内置 N Worker 并行协调模板；
 - `project-insight.md`：单项目 Insight 的研究、证据和输出规范；
+- `macro-insight-goal.md`、`trend-insight-goal.md`：Main Session 宏观与趋势任务契约；
+- `macro-insight-run.md`、`macro-insight.md`：宏观运行与统计解释规范；
+- `online-publication.md`、`web-deployment.md`：线上数据发布与服务部署契约。
 
 Prompt 的变更与代码变更采用相同审查标准。Prompt 版本必须写入 Agent Run，不能通过
 `docs/` 中的说明文字暗中改变生产行为。
@@ -141,9 +147,9 @@ API 与 Web Release 不接受缺少该记录的报告。
 `data/owner/project-insight-desktop-request.md`。它仍逐批加载共享的
 `prompts/project-insight-run.md`，不会形成第二套分析规则。
 
-`DesktopWorkers` 是常规滚动并行入口：控制面启动固定 Worker 池和有界 Campaign，生成互斥单项目 Run、
-优先调度当前来源匹配的 2.0 / 2.1 双视角升级，再调度未覆盖项目；升级 Job 在自身目录隔离保存并
-预置旧 Bundle，Worker 只补充 2.2 新语义和必要证据，不覆盖历史正式资产。
+`DesktopWorkers` 是常规滚动并行入口：控制面启动固定 Worker 池和有界 Campaign，根据正式资产、
+来源指纹和活动 Job 生成互斥单项目 Run。Job 可以隔离提供 prior analysis 作为只读研究上下文；
+Worker 始终输出符合当前完整契约的结果，不覆盖历史正式资产。
 `data/owner/desktop-workers-manifest.json` 和协调 Prompt；当前 Desktop Session 再通过内置任务
 接口优先复用 `data/owner/desktop-worker-pool.json` 的稳定 Worker 映射，仅补建缺失或失效
 Session。控制面不启动 CLI 子进程冒充 Desktop Worker，Worker 不写共享状态，Finalize 仍由

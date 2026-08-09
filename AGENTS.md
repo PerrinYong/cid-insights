@@ -75,6 +75,11 @@ Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固�
 `Steps -Step <步骤>` → 调用控制面 → 如有运行级 `agent-request.md` 则完整执行它 → 报告结果。
 入口 Prompt 只负责说明任务和参数；分析规则以 `prompts/`、Job 和 Schema 为准。
 
+Owner 询问“当前需要做什么维护”“最近有哪些任务”或同义问题时，不视为执行授权。Agent 必须
+完整执行 `prompts/maintenance-assessment.md`：检查本地覆盖、活动与异常、上游 revision、周期
+报告和必要的线上状态，按优先级给出任务、参数与可直接确认的执行 Prompt，然后停止等待 Owner。
+不得在评估阶段运行 `Prepare`、创建 Job、执行 LLM、Compile、上传、发布、部署或批准报告。
+
 进度文档只在一轮项目处理完成、数据库持久化检查点、异常暂停或 Owner 明确要求时更新；不要在
 每个项目、每次 `Finalize` 或只读检查后重复更新。到达上述边界时执行：
 
@@ -117,10 +122,9 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
 ## 3. LLM Insight 的硬约束
 
 1. 正式入口必须先由程序创建 Job；不得绕过队列直接写 `data/analysis-artifacts/`。
-2. 程序按项目、来源指纹、正式资产和活动 Job 去重；执行前仍须调用 Attempt 检查。
-   当前来源仍匹配但 Analysis Schema 低于 2.2 的正式资产，必须优先创建
-   `perspective_upgrade` Job：复用旧 Evidence 与来源快照，只补齐业务/技术双视角；旧版本保留，
-   不得以程序猜测代替 Agent 语义补充。升级积压清空后再继续全新项目。
+2. 程序按项目、来源指纹、正式资产和活动 Job 判断当前待分析队列；执行前仍须调用 Attempt
+   检查。已有合格正式结果且来源未实质变化的项目不得重复分析。Job 如提供 prior analysis，
+   Agent 只把它作为只读研究上下文，并产出符合当前完整契约的新结果。
 3. Agent 只写 Job 指定的 `output/`；`Finalize` 负责校验和晋级。
    Worker 必须执行带 `--job` 的 `validate-bundle`；该前置门禁同时校验受控 Taxonomy，失败时在
    同一 Attempt 内修正，不能把确定性错误推迟给协调器。
@@ -147,6 +151,21 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
 
 Desktop 与 Codex CLI 复用同一 Prompt、Job、Schema、去重和 Finalize 规则。先由控制面生成
 请求文件，再让 Desktop 完整执行该文件；不要把它改写成临时自由提示词。
+
+Main Session 的启动消息只说明本次任务和参数，完整协调规则由工程 Prompt 提供：
+
+| 任务 | Main Session Prompt |
+| --- | --- |
+| 聊天式维护评估 | `prompts/maintenance-assessment.md` |
+| 日/周/月周期维护 | `prompts/maintenance-cycle.md` |
+| 长期项目 Insight Goal | `prompts/project-insight-goal.md` |
+| 总体、周/月/季和专题宏观 Insight | `prompts/macro-insight-goal.md` |
+| 趋势 Insight | `prompts/trend-insight-goal.md` |
+| 数据提交与 Web 数据发布 | `prompts/online-publication.md` |
+| API / Web 服务部署 | `prompts/web-deployment.md` |
+
+启动话术见 `docs/operations/日常操作.md`。生产 Prompt 只描述当前契约；历史迁移原因放在 ADR 或
+版本历史中，不进入日常启动 Prompt。
 
 日常并行回填优先使用 Desktop 内置独立子 Session：
 

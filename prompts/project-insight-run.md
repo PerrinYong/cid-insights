@@ -24,8 +24,8 @@ CLI 会提供 `CID_INSIGHTS_*` 环境变量；Desktop Session 没有环境变量
 1. 实际使用 `gpt-5.6-terra`、`medium`、Standard（非 Fast）；宿主不符合时停止，不得伪造运行记录。
 2. 只处理 `data/runs/{{RUN_ID}}/jobs/pending/`，不创建运行、不重算已分析项目。
 3. 每项开始前执行 `begin-research-attempt`；只有 `started_new_attempt=true` 才继续。
-4. 先读取 Job 的 `analysis_mode`。`perspective_upgrade` 必须复用 Job 隔离保存的旧 Bundle，
-   只为证据缺口或冲突补充研究；`full_research` 才执行完整研究。两种模式均按
+4. 先读取 Job 的 `analysis_mode`。Job 提供 prior analysis 时，把它作为隔离的只读研究上下文，
+   只为证据缺口、冲突或关键状态补充研究；否则执行完整研究。两种模式均按
    `project-analysis-2.2` 同时输出业务/产品、商业模式、技术实现视角及证据。业务视角
    必须覆盖现实问题、需求来源与人类需要；技术视角必须覆盖技术问题、技术范畴、技术层级
    以及技术栈事实与推断。

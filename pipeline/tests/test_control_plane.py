@@ -62,6 +62,32 @@ def test_desktop_workers_request_contains_isolated_run_assignments() -> None:
     assert "{{" not in request
 
 
+def test_main_session_prompts_are_discoverable_and_current(capsys) -> None:
+    catalog = cid_insights.load_control_steps()
+    referenced_prompts: set[str] = set()
+    for step in catalog["steps"]:
+        if step.get("session_prompt"):
+            referenced_prompts.add(step["session_prompt"])
+        referenced_prompts.update(step.get("session_prompts", []))
+
+    assert referenced_prompts == {
+        "prompts/maintenance-cycle.md",
+        "prompts/macro-insight-goal.md",
+        "prompts/online-publication.md",
+        "prompts/project-insight-goal.md",
+        "prompts/trend-insight-goal.md",
+        "prompts/web-deployment.md",
+    }
+    for prompt_path in referenced_prompts:
+        content = (cid_insights.REPOSITORY_ROOT / prompt_path).read_text(encoding="utf-8")
+        assert "旧结果双视角升级" not in content
+        assert "先完成旧" not in content
+
+    cid_insights.phase_steps("desktopworkers", json_output=False)
+    output = capsys.readouterr().out
+    assert "Main Session Prompt: prompts/project-insight-goal.md" in output
+
+
 def test_control_parser_accepts_desktop_worker_count() -> None:
     arguments = cid_insights.create_argument_parser().parse_args(
         ["desktopworkers", "--run-id", "goal-wave-001", "--worker-count", "10"]

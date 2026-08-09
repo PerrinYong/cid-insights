@@ -1,0 +1,64 @@
+# CID Project Insight Main Session Goal
+
+本 Prompt 供 Codex Main Session 协调长期项目分析。启动消息只提供本次参数；本文件规定完整执行契约。
+
+## 本次参数
+
+- Campaign ID：由启动消息提供，必须唯一且稳定；
+- 目标数量：`N` 或“直到当前待分析队列为空”；
+- 并发数：1–10；
+- 数据库检查点：由启动消息明确，未指定时只保留本地正式资产。
+
+## 目标
+
+持续为当前缺少合格正式 Insight、来源已发生实质变化或被程序明确要求重新研究的项目生成正式
+Analysis Artifact。使用 ChatGPT/Codex Desktop 原生独立子 Session，保证项目不重复、写入不
+冲突、Worker 持续有工作，并让 Main Session 监督质量、恢复和进度。
+
+## 执行
+
+1. 读取 `AGENTS.md`，查询 `Inspect`、`Status`、`DesktopWorkerPool` 和 `DesktopWorkers` 契约。
+2. 运行 `Inspect` 与 `Status`。存在 Review、Repair 或活动 Attempt 时，先按控制面恢复；不得为
+   同一项目创建第二个活动 Job。
+3. 在 Main Session 创建或继续一个 Goal，目标就是本文件定义的 Campaign。不要为每一轮新建
+   Goal，也不要把 Worker 当成独立 Goal。
+4. 运行：
+
+   ```powershell
+   .\scripts\cid-insights.ps1 -Phase DesktopWorkers -RunId <campaign-id> `
+     -WorkerCount <并发数> -Limit <目标数量>
+   ```
+
+5. 完整执行 `data/owner/desktop-workers-request.md`。优先复用
+   `data/owner/desktop-worker-pool.json` 中已登记的稳定 Worker；只在登记缺失或 Session 已确认
+   不可恢复时创建并登记新子 Session。必须使用 Desktop 原生子 Session，不得以 Codex CLI 子进程
+   冒充。
+6. Worker 完整执行其 Run 的 `agent-request.md`。该请求继续加载
+   `prompts/project-insight-run.md`、`prompts/project-insight.md`、Job、Schema 与 Taxonomy。
+   Worker 只写自己的 Job output，不执行 Finalize、数据库、部署或 Git 操作。
+7. 任一 Worker 完成后，Main Session 立即执行 `DesktopWorkerAdvance`，完成该 Run 的 Finalize
+   和原子补位，并把新 `request_path` 发回同一 Worker；不得等待其他 Worker 形成批次屏障。
+8. 单个 Worker 出现 Review、Repair、失败、模型不合规或活动 Attempt 时，只暂停该 Worker。
+   Main Session 在既有权限内解决低风险、可逆问题并留痕；其余 Worker 继续。
+9. 只有到达启动消息指定的数据库检查点时，才执行 `SubmitCurrent` → `DatabaseStatus`。
+   Campaign 结束、异常暂停或数据库检查点时执行一次 `Progress`。
+
+## 约束
+
+- 单项目模型固定为 `gpt-5.6-terra`、`medium`、Standard（非 Fast）。
+- Job、来源指纹、活动 Attempt 与正式资产是去重依据；Main Session 和 Worker 不自行猜测队列。
+- 当前 Job 如提供 prior analysis，只把它作为只读研究上下文；仍须产出符合当前 Schema、Prompt、
+  Evidence 和 Taxonomy 的完整结果。入口 Prompt 不描述历史版本迁移。
+- 可确认信息尽力研究；公开资料不足时保留 `unknown`，不得编造，也不因未知本身阻塞。
+- 不在项目回填循环中自动执行 `Compile`、宏观分析、Web 构建、截图、部署或 Web Release。
+- 发现影响质量、速度或成本的控制面、Prompt、Schema、校验器或文档缺陷时，保留现场并做最小
+  可验证修复；不得绕过证据、去重、校验、审计和恢复门禁。
+
+## 完成条件
+
+达到目标数量、当前待分析队列为空，或出现需要 Owner 权限/方向决定的阻塞时停止。最终报告：
+
+- 成功晋级、跳过、Review、Repair、失败和剩余数量；
+- 实际 Worker 数、模型、推理强度、服务档位和 Session 复用情况；
+- 正式结果与运行记录路径；
+- 最近数据库检查点和未完成事项。
