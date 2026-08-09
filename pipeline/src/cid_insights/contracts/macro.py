@@ -36,7 +36,7 @@ class MacroInputDocument(ContractModel):
 
 
 class MacroInsightJob(ContractModel):
-    schema_version: Literal["1.0", "1.1"] = "1.0"
+    schema_version: Literal["1.0", "1.1", "2.0"] = "1.0"
     macro_job_id: str = Field(pattern=r"^macro-job-[a-zA-Z0-9._-]+$")
     report_id: str = Field(pattern=r"^macro-report-[a-zA-Z0-9._-]+$")
     report_type: MacroReportType
@@ -44,10 +44,17 @@ class MacroInsightJob(ContractModel):
     period_start: date
     period_end: date
     topic: str | None = Field(default=None, min_length=1, max_length=160)
-    prompt_version: Literal["macro-insight-1.0", "macro-insight-1.1", "macro-insight-1.2"] = (
-        "macro-insight-1.1"
-    )
-    report_schema_version: Literal["1.0"] = "1.0"
+    prompt_version: Literal[
+        "macro-insight-1.0",
+        "macro-insight-1.1",
+        "macro-insight-1.2",
+        "macro-insight-2.0",
+        "macro-insight-2.1",
+        "macro-insight-2.2",
+        "macro-insight-2.3",
+        "macro-insight-2.4",
+    ] = "macro-insight-1.1"
+    report_schema_version: Literal["1.0", "2.0"] = "1.0"
     taxonomy_version: str = Field(min_length=1)
     quality_policy_version: str = Field(min_length=1)
     input_documents: list[MacroInputDocument] = Field(min_length=2, max_length=3)
@@ -55,6 +62,16 @@ class MacroInsightJob(ContractModel):
     allowed_matrix_ids: list[str]
     allowed_insight_candidate_ids: list[str]
     allowed_project_ids: list[str]
+    analytics_run_id: str | None = None
+    allowed_comparison_ids: list[str] = Field(default_factory=list)
+    allowed_trend_ids: list[str] = Field(default_factory=list)
+    allowed_chart_ids: list[str] = Field(default_factory=list)
+    representative_project_sets: list[dict[str, JsonScalar | list[str]]] = Field(
+        default_factory=list
+    )
+    quality_summary: dict[str, JsonScalar] = Field(default_factory=dict)
+    methodology: dict[str, JsonScalar | list[str]] = Field(default_factory=dict)
+    known_limitations: list[str] = Field(default_factory=list)
     output_directory: str
     triggered_via: Literal["pipeline_cli", "owner_control", "scheduled_task"]
     requested_at: AwareDatetime
@@ -70,12 +87,25 @@ class MacroInsightJob(ContractModel):
             raise ValueError("topic reports require a topic")
         if self.report_type != "topic" and self.topic is not None:
             raise ValueError("only topic reports may specify a topic")
-        if self.schema_version == "1.1" and (
+        if self.schema_version in {"1.1", "2.0"} and (
             self.required_model is None
             or self.required_reasoning_effort is None
             or self.required_service_tier is None
         ):
             raise ValueError("Macro Insight Job 1.1 requires model policy")
+        if self.schema_version == "2.0":
+            if self.report_schema_version != "2.0" or self.prompt_version not in {
+                "macro-insight-2.0",
+                "macro-insight-2.1",
+                "macro-insight-2.2",
+                "macro-insight-2.3",
+                "macro-insight-2.4",
+            }:
+                raise ValueError("Macro Insight Job 2.0 requires the V2 Prompt and report schema")
+            if self.analytics_run_id is None:
+                raise ValueError("Macro Insight Job 2.0 requires analytics_run_id")
+            if not self.methodology or not self.known_limitations:
+                raise ValueError("Macro Insight Job 2.0 requires methodology and limitations")
         if len(self.input_documents) != len(
             {document.document_type for document in self.input_documents}
         ):
@@ -84,6 +114,9 @@ class MacroInsightJob(ContractModel):
             (self.allowed_metric_ids, "allowed_metric_ids"),
             (self.allowed_matrix_ids, "allowed_matrix_ids"),
             (self.allowed_insight_candidate_ids, "allowed_insight_candidate_ids"),
+            (self.allowed_comparison_ids, "allowed_comparison_ids"),
+            (self.allowed_trend_ids, "allowed_trend_ids"),
+            (self.allowed_chart_ids, "allowed_chart_ids"),
             (self.allowed_project_ids, "allowed_project_ids"),
         ):
             if len(values) != len(set(values)):
@@ -104,24 +137,45 @@ class MacroClaim(ContractModel):
         "implication",
         "watch_signal",
     ]
+    kind: (
+        Literal["statistical_observation", "interpretation", "hypothesis", "implication"] | None
+    ) = None
     headline: str = Field(min_length=4, max_length=160)
-    statement: str = Field(min_length=20, max_length=1_200)
+    statement: str | None = Field(default=None, min_length=20, max_length=1_200)
+    statement_template: str | None = Field(default=None, min_length=20, max_length=2_000)
     metric_ids: list[str] = Field(default_factory=list)
     matrix_ids: list[str] = Field(default_factory=list)
     insight_candidate_ids: list[str] = Field(default_factory=list)
+    comparison_ids: list[str] = Field(default_factory=list)
+    trend_ids: list[str] = Field(default_factory=list)
+    chart_ids: list[str] = Field(default_factory=list)
     project_ids: list[str] = Field(default_factory=list, max_length=12)
+    external_evidence_ids: list[str] = Field(default_factory=list)
+    evidence_grade: Literal["strong", "moderate", "watch", "insufficient"] | None = None
+    alternative_explanations: list[str] = Field(default_factory=list, max_length=6)
+    limitations: list[str] = Field(default_factory=list, max_length=6)
     confidence: float = Field(ge=0, le=1)
     caveats: list[str] = Field(default_factory=list, max_length=6)
 
     @model_validator(mode="after")
     def claim_has_statistical_support(self) -> MacroClaim:
-        if not self.metric_ids and not self.matrix_ids and not self.insight_candidate_ids:
+        if not any(
+            (
+                self.metric_ids,
+                self.matrix_ids,
+                self.insight_candidate_ids,
+                self.comparison_ids,
+                self.trend_ids,
+            )
+        ):
             raise ValueError("every macro claim requires deterministic statistical support")
+        if self.statement is None and self.statement_template is None:
+            raise ValueError("macro claim requires a statement or statement_template")
         return self
 
 
 class MacroInsightReport(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "2.0"] = "1.0"
     report_id: str = Field(pattern=r"^macro-report-[a-zA-Z0-9._-]+$")
     macro_job_id: str = Field(pattern=r"^macro-job-[a-zA-Z0-9._-]+$")
     data_version: str = Field(min_length=1)
@@ -132,11 +186,14 @@ class MacroInsightReport(ContractModel):
     topic: str | None = Field(default=None, min_length=1, max_length=160)
     title: str = Field(min_length=4, max_length=180)
     executive_summary: str = Field(min_length=40, max_length=2_000)
+    data_health_summary: str | None = Field(default=None, min_length=20, max_length=1_200)
     business_findings: list[MacroClaim] = Field(min_length=1, max_length=12)
     technology_findings: list[MacroClaim] = Field(min_length=1, max_length=12)
     social_findings: list[MacroClaim] = Field(default_factory=list, max_length=8)
     cross_perspective_findings: list[MacroClaim] = Field(default_factory=list, max_length=8)
     watch_signals: list[MacroClaim] = Field(default_factory=list, max_length=8)
+    counterevidence: list[MacroClaim] = Field(default_factory=list, max_length=8)
+    what_to_watch_next: list[str] = Field(default_factory=list, max_length=8)
     limitations: list[str] = Field(min_length=1, max_length=12)
     review_status: Literal["needs_review", "approved", "rejected"] = "needs_review"
 
@@ -150,6 +207,7 @@ class MacroInsightReport(ContractModel):
             *self.social_findings,
             *self.cross_perspective_findings,
             *self.watch_signals,
+            *self.counterevidence,
         ]
         claim_ids = [claim.claim_id for claim in claims]
         if len(claim_ids) != len(set(claim_ids)):
@@ -162,6 +220,19 @@ class MacroInsightReport(ContractModel):
             claim.perspective in technology_perspectives for claim in self.technology_findings
         ):
             raise ValueError("technology findings require a technology perspective")
+        if self.schema_version == "2.0":
+            if self.data_health_summary is None or not self.what_to_watch_next:
+                raise ValueError("Macro Insight Report 2.0 requires data health and watch items")
+            for claim in claims:
+                if (
+                    claim.kind is None
+                    or claim.statement_template is None
+                    or claim.evidence_grade is None
+                ):
+                    raise ValueError(
+                        "Macro Insight Report 2.0 requires typed claims, templates, "
+                        "and evidence grades"
+                    )
         return self
 
 
@@ -180,7 +251,7 @@ class MacroInsightReview(ContractModel):
 class MacroStatisticReference(ContractModel):
     statistic_reference_id: str = Field(pattern=r"^stat-ref-[a-zA-Z0-9._-]+$")
     source_document_type: Literal["analytics", "overview", "reports"]
-    source_kind: Literal["metric", "matrix", "insight_candidate"]
+    source_kind: Literal["metric", "matrix", "insight_candidate", "comparison", "trend", "chart"]
     source_id: str
     field_path: str = Field(min_length=1, max_length=240)
     observed_value: JsonScalar
@@ -217,7 +288,7 @@ class MacroEvidenceMap(ContractModel):
 
 
 class MacroAgentRun(ContractModel):
-    schema_version: Literal["1.0", "1.1"] = "1.0"
+    schema_version: Literal["1.0", "1.1", "2.0"] = "1.0"
     macro_job_id: str = Field(pattern=r"^macro-job-[a-zA-Z0-9._-]+$")
     report_id: str = Field(pattern=r"^macro-report-[a-zA-Z0-9._-]+$")
     data_version: str = Field(min_length=1)
@@ -240,10 +311,17 @@ class MacroAgentRun(ContractModel):
     ]
     service_tier: Literal["standard", "fast"] | None = None
     orchestration_prompt: str = Field(min_length=1)
-    prompt_version: Literal["macro-insight-1.0", "macro-insight-1.1", "macro-insight-1.2"] = (
-        "macro-insight-1.1"
-    )
-    report_schema_version: Literal["1.0"] = "1.0"
+    prompt_version: Literal[
+        "macro-insight-1.0",
+        "macro-insight-1.1",
+        "macro-insight-1.2",
+        "macro-insight-2.0",
+        "macro-insight-2.1",
+        "macro-insight-2.2",
+        "macro-insight-2.3",
+        "macro-insight-2.4",
+    ] = "macro-insight-1.1"
+    report_schema_version: Literal["1.0", "2.0"] = "1.0"
     started_at: AwareDatetime
     completed_at: AwareDatetime
     status: Literal["success", "needs_review", "failed"]
@@ -253,7 +331,7 @@ class MacroAgentRun(ContractModel):
     def completion_follows_start(self) -> MacroAgentRun:
         if self.completed_at < self.started_at:
             raise ValueError("completed_at must not precede started_at")
-        if self.schema_version == "1.1" and self.service_tier is None:
+        if self.schema_version in {"1.1", "2.0"} and self.service_tier is None:
             raise ValueError("Macro Agent Run 1.1 requires service_tier")
         return self
 
@@ -289,7 +367,7 @@ class MacroInsightBundle(ContractModel):
             != 1
         ):
             raise ValueError("report_id must match across the macro bundle")
-        if self.job.schema_version == "1.1" and (
+        if self.job.schema_version in {"1.1", "2.0"} and (
             self.run.model != self.job.required_model
             or self.run.reasoning_effort != self.job.required_reasoning_effort
             or self.run.service_tier != self.job.required_service_tier
@@ -325,6 +403,7 @@ class MacroInsightBundle(ContractModel):
             *self.report.social_findings,
             *self.report.cross_perspective_findings,
             *self.report.watch_signals,
+            *self.report.counterevidence,
         ]
         claim_ids = {claim.claim_id for claim in claims}
         evidence_claim_ids = {claim.claim_id for claim in self.evidence.claims}
@@ -336,6 +415,11 @@ class MacroInsightBundle(ContractModel):
         candidate_ids = {
             candidate_id for claim in claims for candidate_id in claim.insight_candidate_ids
         }
+        comparison_ids = {
+            comparison_id for claim in claims for comparison_id in claim.comparison_ids
+        }
+        trend_ids = {trend_id for claim in claims for trend_id in claim.trend_ids}
+        chart_ids = {chart_id for claim in claims for chart_id in claim.chart_ids}
         project_ids = {project_id for claim in claims for project_id in claim.project_ids}
         project_ids.update(
             project_id for evidence in self.evidence.claims for project_id in evidence.project_ids
@@ -346,6 +430,12 @@ class MacroInsightBundle(ContractModel):
             raise ValueError("macro report references a matrix outside the job input")
         if not candidate_ids <= set(self.job.allowed_insight_candidate_ids):
             raise ValueError("macro report references an insight candidate outside the job input")
+        if not comparison_ids <= set(self.job.allowed_comparison_ids):
+            raise ValueError("macro report references a comparison outside the job input")
+        if not trend_ids <= set(self.job.allowed_trend_ids):
+            raise ValueError("macro report references a trend outside the job input")
+        if not chart_ids <= set(self.job.allowed_chart_ids):
+            raise ValueError("macro report references a chart outside the job input")
         if not project_ids <= set(self.job.allowed_project_ids):
             raise ValueError("macro report references a project outside the job input")
         return self

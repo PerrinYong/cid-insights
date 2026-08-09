@@ -483,7 +483,7 @@ export interface TrendWindowCoverage {
 }
 
 export interface AnalyticsPayload {
-  schema_version: '1.0'
+  schema_version: '2.0'
   meta: ServingMeta
   guardrails: {
     minimum_projects_per_cell: number
@@ -509,6 +509,167 @@ export interface AnalyticsPayload {
   }>
   similar_projects: SimilarProject[]
   insight_candidates: InsightCandidate[]
+  research: ResearchAnalyticsPayload
+}
+
+export type EvidenceGrade = 'strong' | 'moderate' | 'watch' | 'insufficient'
+
+export interface ResearchMetricDefinition {
+  metric_id: string
+  metric_version: number
+  public_name: string
+  public_description: string
+  period_grain: 'snapshot' | 'iso_week' | 'calendar_month'
+  dimension?: string | null
+  dimension_value?: string | null
+  multi_value_policy: 'exclusive' | 'multi_label' | 'not_applicable'
+  denominator_policy: 'all_eligible_projects'
+  unknown_policy: 'include_in_denominator'
+  minimum_material_effect_pp: number
+  interpretation_boundary: {
+    represents: string
+    does_not_represent: string[]
+  }
+}
+
+export interface ResearchMetricObservation {
+  observation_id: string
+  metric_id: string
+  period: {
+    period_id: string
+    grain: 'snapshot' | 'iso_week' | 'calendar_month'
+    start: string
+    end: string
+    status: 'closed' | 'partial'
+    observed_days: number
+    total_days: number
+  }
+  value: number
+  count: number
+  denominator: number
+  unknown_count: number
+  coverage: number
+  known_only_value?: number | null
+  uncertainty: {
+    method: 'none' | 'wilson' | 'newcombe' | 'theil_sen'
+    confidence_level: number
+    low?: number | null
+    high?: number | null
+  }
+  project_ids: string[]
+}
+
+export interface ResearchComparison {
+  comparison_id: string
+  metric_id: string
+  recent_period_ids: string[]
+  baseline_period_ids: string[]
+  recent_count: number
+  baseline_count: number
+  recent_denominator: number
+  baseline_denominator: number
+  recent_share: number
+  baseline_share: number
+  share_change_pp: number
+  p_value?: number | null
+  q_value?: number | null
+  material_effect: boolean
+  comparable: boolean
+  limitations: string[]
+}
+
+export interface ResearchTrend {
+  trend_id: string
+  metric_id: string
+  grain: 'iso_week' | 'calendar_month'
+  direction: 'increasing' | 'decreasing' | 'stable' | 'indeterminate'
+  evidence_grade: EvidenceGrade
+  q_value?: number | null
+  sensitivity_conflict: boolean
+  confounding_warning: boolean
+  limitations: string[]
+}
+
+export interface ResearchInsightCandidate {
+  insight_id: string
+  metric_id: string
+  question: string
+  comparison_id: string
+  trend_id?: string | null
+  direction: 'increasing' | 'decreasing' | 'stable' | 'indeterminate'
+  evidence_grade: EvidenceGrade
+  representative_project_ids: string[]
+  limitations: string[]
+}
+
+export interface ResearchChartDataset {
+  dataset_id: string
+  analytics_run_id: string
+  columns: string[]
+  rows: Array<Record<string, unknown>>
+  metric_ids: string[]
+  generated_at: string
+}
+
+export interface ResearchChartSpec {
+  chart_id: string
+  dataset_id: string
+  family: 'kpi' | 'bar' | 'trend' | 'comparison' | 'forest' | 'matrix'
+  variant: string
+  question: string
+  title: string
+  subtitle: string
+  renderer: 'svg' | 'canvas'
+  x?: { field: string; type: string; unit: string } | null
+  y?: { field: string; type: string; unit: string } | null
+  series_field?: string | null
+  uncertainty_low_field?: string | null
+  uncertainty_high_field?: string | null
+  zoom: boolean
+  drilldown: boolean
+  accessibility_summary: string
+  table_fallback: boolean
+  analytics_run_id: string
+  metric_ids: string[]
+  limitations: string[]
+}
+
+export interface ResearchAnalyticsPayload {
+  schema_version: '2.0'
+  run: {
+    analytics_run_id: string
+    run_type: string
+    metric_registry_version: string
+    statistical_method_version: string
+    code_revision: string
+    generated_at: string
+  }
+  temporal_semantics: {
+    reporting_timezone: 'Asia/Shanghai'
+    primary_time_basis: 'upstream_added_at'
+    public_interpretation: string
+  }
+  period_populations: Array<{
+    period: ResearchMetricObservation['period']
+    denominator: number
+  }>
+  metric_definitions: ResearchMetricDefinition[]
+  observations: ResearchMetricObservation[]
+  series: Array<{ series_id: string; metric_id: string; observation_ids: string[] }>
+  comparisons: ResearchComparison[]
+  trends: ResearchTrend[]
+  matrices: Array<{
+    matrix_id: string
+    question: string
+    x_dimension: string
+    y_dimension: string
+    sample_size: number
+    cells: Array<Record<string, unknown>>
+  }>
+  insight_candidates: ResearchInsightCandidate[]
+  chart_datasets: ResearchChartDataset[]
+  chart_specs: ResearchChartSpec[]
+  known_limitations: string[]
 }
 
 interface CurrentServingVersion {

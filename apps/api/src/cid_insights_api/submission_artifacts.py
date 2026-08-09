@@ -145,6 +145,8 @@ def load_analytics_submission(
     generated_date = manifest.generated_at.date()
     effective_start = period_start or generated_date
     effective_end = period_end or generated_date
+    analytics_document = json.loads(_read_utf8_text(manifest_path.parent / "analytics.json"))
+    research_run_id = analytics_document.get("research", {}).get("run", {}).get("analytics_run_id")
     suffix = (
         manifest.data_version
         if run_type == "current"
@@ -165,7 +167,7 @@ def load_analytics_submission(
         if manifest_path.parent.joinpath(path).is_file()
     }
     return AnalyticsSubmission(
-        analytics_run_id=f"analytics-{suffix}",
+        analytics_run_id=research_run_id or f"analytics-{suffix}",
         run_type=run_type,
         period_start=effective_start,
         period_end=effective_end,
@@ -182,13 +184,17 @@ def load_web_release_submission(
 ) -> WebReleaseSubmission:
     manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
     overview = json.loads(_read_utf8_text(manifest_path.parent / "overview.json"))
+    analytics = json.loads(_read_utf8_text(manifest_path.parent / "analytics.json"))
+    research_run_id = analytics.get("research", {}).get("run", {}).get("analytics_run_id")
     manifest_files = {item.path: item for item in manifest.files}
     project_file = manifest_files.get("canonical.json") or manifest_files.get("projects.json")
     if project_file is None:
         raise ValueError("serving manifest must contain canonical.json or projects.json")
     return WebReleaseSubmission(
         release_id=f"web-release-{manifest.data_version}",
-        analytics_run_id=analytics_run_id or f"analytics-{manifest.data_version}",
+        analytics_run_id=(
+            analytics_run_id or research_run_id or f"analytics-{manifest.data_version}"
+        ),
         report_ids=report_ids or [],
         source_revision=overview["meta"]["source_revision"],
         project_dataset_fingerprint=project_file.sha256,
@@ -227,7 +233,11 @@ def load_insight_report_submission(
     if review.report_bundle_sha256 != macro_bundle_sha256(directory):
         raise ValueError("Owner review does not match the current macro report bundle")
     return InsightReportSubmission(
-        analytics_run_id=analytics_run_id or f"analytics-{macro.report.data_version}",
+        analytics_run_id=(
+            analytics_run_id
+            or macro.job.analytics_run_id
+            or f"analytics-{macro.report.data_version}"
+        ),
         job=macro.job,
         report=macro.report,
         evidence=macro.evidence,

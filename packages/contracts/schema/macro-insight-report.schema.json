@@ -31,6 +31,24 @@
           "title": "Claim Type",
           "type": "string"
         },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "statistical_observation",
+                "interpretation",
+                "hypothesis",
+                "implication"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Kind"
+        },
         "headline": {
           "maxLength": 160,
           "minLength": 4,
@@ -38,10 +56,32 @@
           "type": "string"
         },
         "statement": {
-          "maxLength": 1200,
-          "minLength": 20,
-          "title": "Statement",
-          "type": "string"
+          "anyOf": [
+            {
+              "maxLength": 1200,
+              "minLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Statement"
+        },
+        "statement_template": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "minLength": 20,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Statement Template"
         },
         "metric_ids": {
           "items": {
@@ -64,12 +104,74 @@
           "title": "Insight Candidate Ids",
           "type": "array"
         },
+        "comparison_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Comparison Ids",
+          "type": "array"
+        },
+        "trend_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Trend Ids",
+          "type": "array"
+        },
+        "chart_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Chart Ids",
+          "type": "array"
+        },
         "project_ids": {
           "items": {
             "type": "string"
           },
           "maxItems": 12,
           "title": "Project Ids",
+          "type": "array"
+        },
+        "external_evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "External Evidence Ids",
+          "type": "array"
+        },
+        "evidence_grade": {
+          "anyOf": [
+            {
+              "enum": [
+                "strong",
+                "moderate",
+                "watch",
+                "insufficient"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Evidence Grade"
+        },
+        "alternative_explanations": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Alternative Explanations",
+          "type": "array"
+        },
+        "limitations": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 6,
+          "title": "Limitations",
           "type": "array"
         },
         "confidence": {
@@ -92,7 +194,6 @@
         "perspective",
         "claim_type",
         "headline",
-        "statement",
         "confidence"
       ],
       "title": "MacroClaim",
@@ -102,8 +203,11 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0",
       "default": "1.0",
+      "enum": [
+        "1.0",
+        "2.0"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -174,6 +278,20 @@
       "title": "Executive Summary",
       "type": "string"
     },
+    "data_health_summary": {
+      "anyOf": [
+        {
+          "maxLength": 1200,
+          "minLength": 20,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Data Health Summary"
+    },
     "business_findings": {
       "items": {
         "$ref": "#/$defs/MacroClaim"
@@ -214,6 +332,22 @@
       },
       "maxItems": 8,
       "title": "Watch Signals",
+      "type": "array"
+    },
+    "counterevidence": {
+      "items": {
+        "$ref": "#/$defs/MacroClaim"
+      },
+      "maxItems": 8,
+      "title": "Counterevidence",
+      "type": "array"
+    },
+    "what_to_watch_next": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 8,
+      "title": "What To Watch Next",
       "type": "array"
     },
     "limitations": {

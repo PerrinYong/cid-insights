@@ -150,19 +150,23 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 
 ### Content
 
+- 由 Research Analytics 2.0 生成版本化指标定义、周期总体、观察、比较、趋势、矩阵、候选和
+  Chart Dataset / Spec；
+- Wilson / Newcombe 区间、BH FDR、来源调整 GEE、Theil–Sen 与开发者归一化敏感性均由程序计算；
+- 时间序列稀疏持久化，但分母和正式模型在稀疏化前计算，统计语义不随存储优化变化；
 - 发现、统计和代表项目形成明确引用关系；
-- 将指标、候选洞察、代表项目、方法和限制冻结为 Macro Insight Job；
+- 将任务所需指标、候选、代表项目、方法和限制裁剪为有界 `research-pack.json`；
 - 报告内容有草稿、审核、发布状态；
 - 编辑解释不能覆盖计算结果。
 
 ### Macro insight research
 
-- 只读取冻结的 Metric Snapshot、Insight Candidate、交叉矩阵和已审核项目分析；
+- 只读取 `MacroPrepare` 从同一 Analytics Run 冻结的有界研究包；
 - 从业务、商业、社会与技术视角解释整体结构和变化；
-- 每项结论绑定指标、候选洞察和必要的代表项目；
+- 每项结论声明类型、视角、证据等级、替代解释与限制，并通过 Typed Reference 绑定统计字段；
 - 不重新计算或修改统计数字，不把相关性写成因果；
-- 输出独立的宏观分析、可读报告、引用映射和 Agent Run；
-- 程序校验数字、时间窗口和引用后，公开报告再进入人工复核。
+- Agent 输出结构化宏观分析、引用映射和 Agent Run；最终数字与 Markdown 由程序解析和编译；
+- 程序校验引用、数字、时间窗口、证据等级与受限措辞后，公开报告再进入人工复核。
 
 ### Production persistence
 
@@ -231,6 +235,8 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 
 - 不读取内部批次目录和处理临时文件；
 - 只消费发布契约；
+- 浏览器只接收当前页面所需 Chart Dataset / Spec 与引用闭包；完整统计表留在 Serving / RDS，
+  避免把科研计算资产作为每位访问者的页面载荷；
 - 统一处理加载、错误、部分可用、过期和空状态；
 - 重要结果显示来源和限制。
 
@@ -397,7 +403,7 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - DuckDB + Parquet；
 - Alibaba Cloud RDS for MySQL 8.0、InnoDB、`utf8mb4`；当前生产实例为 8.0.36；
 - FastAPI + Uvicorn；
-- Vue 3 + TypeScript + Vite + Apache ECharts；
+- Vue 3 + TypeScript + Vite + Apache ECharts 6.1；
 - 前后端独立部署，静态 Serving 仅作本地回退；
 - 私有 Git-backed 人工审核；
 - GitHub Actions 质量验证与可选前端部署；

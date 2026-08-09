@@ -43,7 +43,8 @@
       "default": "1.0",
       "enum": [
         "1.0",
-        "1.1"
+        "1.1",
+        "2.0"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -103,14 +104,22 @@
       "enum": [
         "macro-insight-1.0",
         "macro-insight-1.1",
-        "macro-insight-1.2"
+        "macro-insight-1.2",
+        "macro-insight-2.0",
+        "macro-insight-2.1",
+        "macro-insight-2.2",
+        "macro-insight-2.3",
+        "macro-insight-2.4"
       ],
       "title": "Prompt Version",
       "type": "string"
     },
     "report_schema_version": {
-      "const": "1.0",
       "default": "1.0",
+      "enum": [
+        "1.0",
+        "2.0"
+      ],
       "title": "Report Schema Version",
       "type": "string"
     },
@@ -159,6 +168,130 @@
         "type": "string"
       },
       "title": "Allowed Project Ids",
+      "type": "array"
+    },
+    "analytics_run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Analytics Run Id"
+    },
+    "allowed_comparison_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Comparison Ids",
+      "type": "array"
+    },
+    "allowed_trend_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Trend Ids",
+      "type": "array"
+    },
+    "allowed_chart_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Chart Ids",
+      "type": "array"
+    },
+    "representative_project_sets": {
+      "items": {
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": "object"
+      },
+      "title": "Representative Project Sets",
+      "type": "array"
+    },
+    "quality_summary": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Quality Summary",
+      "type": "object"
+    },
+    "methodology": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Methodology",
+      "type": "object"
+    },
+    "known_limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Known Limitations",
       "type": "array"
     },
     "output_directory": {

@@ -58,8 +58,19 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "3.9"
+SERVING_GENERATOR_VERSION = "4.5"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
+BROWSER_RESEARCH_CHART_IDS = frozenset(
+    {
+        "chart-validated-signals",
+        "chart-calendar_month-primary_domain",
+        "chart-calendar_month-technical_domain",
+        "chart-calendar_month-human_need",
+        "chart-matrix-human_need__technical_domain",
+        "chart-matrix-technical_domain__technical_layer",
+        "chart-matrix-primary_domain__product_form",
+    }
+)
 UNSTRUCTURED_SOURCE_ISSUE_CODES = frozenset(
     {
         "invalid_project_entry",
@@ -87,6 +98,14 @@ def _json_bytes(value: dict) -> bytes:
 def _write_json(path: Path, value: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(_json_bytes(value))
+
+
+def _write_compact_json(path: Path, value: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
 
 
 def _data_version(
@@ -1418,6 +1437,67 @@ def publish_frontend_bundle(
             destination_path = temporary_directory / relative_path
             destination_path.parent.mkdir(parents=True, exist_ok=True)
             browser_payload = json.loads(source_path.read_text(encoding="utf-8"))
+            if relative_path == Path("analytics.json"):
+                browser_payload["association_rules"] = []
+                browser_payload["similar_projects"] = []
+                research = browser_payload.get("research")
+                if isinstance(research, dict):
+                    # The browser consumes compiled chart contracts and bounded candidates. Full
+                    # measurement tables remain in the verified Serving/RDS analytics asset for
+                    # reproducibility and Macro research; shipping them to every reader would add
+                    # tens of megabytes without improving the product interaction.
+                    research["period_populations"] = []
+                    research["observations"] = []
+                    research["series"] = []
+                    research["matrices"] = []
+                    chart_specs = [
+                        item
+                        for item in research.get("chart_specs", [])
+                        if item.get("chart_id") in BROWSER_RESEARCH_CHART_IDS
+                    ]
+                    dataset_ids = {item.get("dataset_id") for item in chart_specs}
+                    research["chart_specs"] = chart_specs
+                    research["chart_datasets"] = [
+                        item
+                        for item in research.get("chart_datasets", [])
+                        if item.get("dataset_id") in dataset_ids
+                    ]
+                    for dataset in research["chart_datasets"]:
+                        dataset["columns"] = [
+                            column
+                            for column in dataset.get("columns", [])
+                            if column != "project_ids"
+                        ]
+                        for row in dataset.get("rows", []):
+                            row.pop("project_ids", None)
+                    research["insight_candidates"] = research.get("insight_candidates", [])[:50]
+                    comparison_ids = {
+                        item.get("comparison_id") for item in research["insight_candidates"]
+                    }
+                    research["comparisons"] = [
+                        item
+                        for item in research.get("comparisons", [])
+                        if item.get("comparison_id") in comparison_ids
+                    ]
+                    trend_ids = {
+                        item.get("trend_id")
+                        for item in research["insight_candidates"]
+                        if item.get("trend_id") is not None
+                    }
+                    research["trends"] = [
+                        item
+                        for item in research.get("trends", [])
+                        if item.get("trend_id") in trend_ids
+                    ]
+                    metric_ids = {
+                        item.get("metric_id")
+                        for item in [*research["comparisons"], *research["trends"]]
+                    }
+                    research["metric_definitions"] = [
+                        item
+                        for item in research.get("metric_definitions", [])
+                        if item.get("metric_id") in metric_ids
+                    ]
             destination_path.write_text(
                 json.dumps(
                     browser_payload,
@@ -1561,7 +1641,7 @@ def build_serving_bundle(
                 projects=project_items,
             ).model_dump(mode="json", exclude_none=True),
         )
-        _write_json(
+        _write_compact_json(
             temporary_directory / "analytics.json",
             analytics.model_dump(mode="json"),
         )

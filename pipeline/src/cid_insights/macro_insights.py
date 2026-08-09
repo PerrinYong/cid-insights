@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
+import re
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -22,16 +22,30 @@ from cid_insights.contracts.macro import (
 from cid_insights.contracts.serving import ServingManifest
 from cid_insights.model_policy import MACRO_INSIGHT_MODEL_POLICY
 
-MACRO_OUTPUT_FILENAMES = (
+MACRO_AGENT_OUTPUT_FILENAMES = (
     "macro-insight.json",
-    "macro-report.md",
     "metric-evidence-map.json",
     "agent-run.json",
 )
+MACRO_OUTPUT_FILENAMES = (*MACRO_AGENT_OUTPUT_FILENAMES, "macro-report.md")
 MACRO_JOB_FILENAME = "macro-insight-job.json"
 MACRO_REVIEW_FILENAME = "owner-review.json"
-MACRO_PROMPT_VERSION = "macro-insight-1.2"
-MACRO_REPORT_SCHEMA_VERSION = "1.0"
+MACRO_PROMPT_VERSION = "macro-insight-2.4"
+MACRO_REPORT_SCHEMA_VERSION = "2.0"
+_TYPED_REFERENCE = re.compile(
+    r"\{\{(metric|matrix|insight_candidate|comparison|trend|chart):([^:}]+):([^}]+)\}\}"
+)
+_CAUSAL_LANGUAGE = re.compile(r"导致|造成|驱动|证明|because of|caused by", re.IGNORECASE)
+_UPWARD_LANGUAGE = re.compile(r"上升|增加|增长|提高|increas|grow", re.IGNORECASE)
+_DOWNWARD_LANGUAGE = re.compile(r"下降|减少|降低|declin|decreas|drop", re.IGNORECASE)
+_DIRECTIONAL_FIELDS = {
+    "share_change_pp",
+    "absolute_change",
+    "count_change",
+    "slope_per_period",
+    "adjusted_slope",
+    "unadjusted_slope",
+}
 
 
 def _sha256_bytes(content: bytes) -> str:
@@ -65,7 +79,14 @@ def _derive_period(
     period_start: date | None,
     period_end: date | None,
 ) -> tuple[date, date]:
-    end = period_end or generated_on
+    if period_end is not None:
+        end = period_end
+    elif report_type == "weekly":
+        end = generated_on - timedelta(days=generated_on.weekday() + 1)
+    elif report_type == "monthly":
+        end = generated_on.replace(day=1) - timedelta(days=1)
+    else:
+        end = generated_on
     if period_start is not None:
         return period_start, end
     if report_type == "weekly":
@@ -75,6 +96,8 @@ def _derive_period(
     if report_type == "quarterly":
         quarter_start_month = ((end.month - 1) // 3) * 3 + 1
         return end.replace(month=quarter_start_month, day=1), end
+    if report_type == "trend":
+        return end - timedelta(days=364), end
     raise ValueError("topic reports require an explicit period_start")
 
 
@@ -85,6 +108,7 @@ def _stable_macro_ids(
     period_start: date,
     period_end: date,
     topic: str | None,
+    analytics_run_id: str,
 ) -> tuple[str, str]:
     identity = "|".join(
         (
@@ -93,6 +117,7 @@ def _stable_macro_ids(
             period_start.isoformat(),
             period_end.isoformat(),
             topic or "",
+            analytics_run_id,
             MACRO_PROMPT_VERSION,
             MACRO_REPORT_SCHEMA_VERSION,
         )
@@ -153,6 +178,24 @@ def prepare_macro_insight_job(
         )
         documents[document_type] = json.loads(content)
 
+    analytics_meta = documents["analytics"].get("meta", {})
+    research = documents["analytics"].get("research")
+    if not isinstance(research, dict) or research.get("schema_version") != "2.0":
+        raise ValueError("Macro Insight V2 requires Research Analytics 2.0 input")
+    if report_type == "trend":
+        closed_periods = [
+            population["period"]
+            for population in research.get("period_populations", [])
+            if population["period"]["grain"] == "calendar_month"
+            and population["period"]["status"] == "closed"
+        ]
+        if closed_periods:
+            period_start = period_start or min(
+                date.fromisoformat(period["start"]) for period in closed_periods
+            )
+            period_end = period_end or max(
+                date.fromisoformat(period["end"]) for period in closed_periods
+            )
     generated_on = manifest.generated_at.date()
     resolved_start, resolved_end = _derive_period(
         report_type=report_type,
@@ -160,14 +203,115 @@ def prepare_macro_insight_job(
         period_start=period_start,
         period_end=period_end,
     )
+    research_run = research.get("run", {})
     macro_job_id, report_id = _stable_macro_ids(
         data_version=manifest.data_version,
         report_type=report_type,
         period_start=resolved_start,
         period_end=resolved_end,
         topic=topic,
+        analytics_run_id=str(research_run["analytics_run_id"]),
     )
-    analytics_meta = documents["analytics"].get("meta", {})
+    report_candidates = sorted(
+        research.get("insight_candidates", []),
+        key=lambda item: (
+            {"strong": 0, "moderate": 1, "watch": 2, "insufficient": 3}.get(
+                item.get("evidence_grade"), 4
+            ),
+            item.get("insight_id", ""),
+        ),
+    )[:50]
+    report_metric_ids = {
+        item.get("metric_id") for item in report_candidates if item.get("metric_id")
+    }
+    report_observations = [
+        observation
+        for observation in research.get("observations", [])
+        if report_type in {"weekly", "monthly"}
+        and observation["period"]["grain"]
+        == ("iso_week" if report_type == "weekly" else "calendar_month")
+        and date.fromisoformat(observation["period"]["start"]) <= resolved_end
+        and date.fromisoformat(observation["period"]["end"]) >= resolved_start
+    ]
+    compact_matrices = []
+    for matrix in research.get("matrices", []):
+        cells = sorted(
+            matrix.get("cells", []),
+            key=lambda cell: (
+                -cell.get("count", 0),
+                -cell.get("lift", 0),
+                cell.get("x_value", ""),
+                cell.get("y_value", ""),
+            ),
+        )[:20]
+        compact_matrices.append(
+            {
+                **{key: value for key, value in matrix.items() if key != "cells"},
+                "cells": [
+                    {key: value for key, value in cell.items() if key != "project_ids"}
+                    for cell in cells
+                ],
+            }
+        )
+    frozen_analytics = {
+        "meta": analytics_meta,
+        "research": {
+            "schema_version": research.get("schema_version"),
+            "run": research.get("run"),
+            "temporal_semantics": research.get("temporal_semantics"),
+            "period_populations": [
+                population
+                for population in research.get("period_populations", [])
+                if date.fromisoformat(population["period"]["start"]) <= resolved_end
+                and date.fromisoformat(population["period"]["end"]) >= resolved_start
+            ],
+            "observations": report_observations,
+            "comparisons": [
+                item
+                for item in research.get("comparisons", [])
+                if item.get("material_effect")
+                and (report_type == "trend" or item.get("metric_id") in report_metric_ids)
+            ],
+            "trends": [
+                item
+                for item in research.get("trends", [])
+                if item.get("evidence_grade") != "insufficient"
+                and (report_type == "trend" or item.get("metric_id") in report_metric_ids)
+            ],
+            "matrices": compact_matrices,
+            "insight_candidates": report_candidates,
+            "chart_specs": [
+                item
+                for item in research.get("chart_specs", [])
+                if item.get("family") in {"forest", "matrix"}
+                or bool(set(item.get("metric_ids", [])) & report_metric_ids)
+            ],
+            "known_limitations": research.get("known_limitations", []),
+        },
+    }
+    frozen_content = (
+        json.dumps(frozen_analytics, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+        + "\n"
+    ).encode("utf-8")
+    frozen_path = output_root.resolve() / macro_job_id / "input" / "research-pack.json"
+    frozen_path.parent.mkdir(parents=True, exist_ok=True)
+    if frozen_path.is_file() and frozen_path.read_bytes() != frozen_content:
+        raise ValueError(f"macro research pack already differs: {macro_job_id}")
+    frozen_path.write_bytes(frozen_content)
+    input_documents = [
+        document for document in input_documents if document.document_type != "analytics"
+    ]
+    input_documents.insert(
+        0,
+        MacroInputDocument(
+            document_type="analytics",
+            relative_path=frozen_path.relative_to(repository_root).as_posix(),
+            sha256=_sha256_bytes(frozen_content),
+            byte_count=len(frozen_content),
+        ),
+    )
+    documents["analytics"] = frozen_analytics
+    frozen_research = frozen_analytics["research"]
     output_directory = (output_root / macro_job_id / "output").resolve()
     try:
         relative_output_directory = output_directory.relative_to(repository_root).as_posix()
@@ -176,7 +320,7 @@ def prepare_macro_insight_job(
 
     all_documents = list(documents.values())
     job = MacroInsightJob(
-        schema_version="1.1",
+        schema_version="2.0",
         macro_job_id=macro_job_id,
         report_id=report_id,
         report_type=report_type,
@@ -185,6 +329,7 @@ def prepare_macro_insight_job(
         period_end=resolved_end,
         topic=topic,
         prompt_version=MACRO_PROMPT_VERSION,
+        report_schema_version=MACRO_REPORT_SCHEMA_VERSION,
         taxonomy_version=str(analytics_meta.get("taxonomy_version", "unknown")),
         quality_policy_version=str(analytics_meta.get("quality_policy_version", "unknown")),
         input_documents=input_documents,
@@ -221,7 +366,53 @@ def prepare_macro_insight_job(
                 for document in all_documents
                 for value in _collect_values(document, "similar_project_id")
             }
+            | {
+                value
+                for item in report_candidates
+                for value in item.get("representative_project_ids", [])
+            }
         ),
+        analytics_run_id=str(research_run["analytics_run_id"]),
+        allowed_comparison_ids=sorted(
+            _collect_values(frozen_research.get("comparisons", []), "comparison_id")
+        ),
+        allowed_trend_ids=sorted(_collect_values(frozen_research.get("trends", []), "trend_id")),
+        allowed_chart_ids=sorted(
+            _collect_values(frozen_research.get("chart_specs", []), "chart_id")
+        ),
+        representative_project_sets=[
+            {
+                "insight_id": item.get("insight_id"),
+                "project_ids": item.get("representative_project_ids", []),
+            }
+            for item in frozen_research.get("insight_candidates", [])
+            if isinstance(item, dict)
+        ],
+        quality_summary={
+            "sample_size": analytics_meta.get("sample_size"),
+            "analyzed_sample_size": analytics_meta.get("analyzed_sample_size"),
+            "analysis_coverage": (
+                analytics_meta.get("analyzed_sample_size", 0) / analytics_meta.get("sample_size", 1)
+                if analytics_meta.get("sample_size", 0)
+                else 0.0
+            ),
+            "strong_trend_count": sum(
+                item.get("evidence_grade") == "strong"
+                for item in frozen_research.get("trends", [])
+                if isinstance(item, dict)
+            ),
+        },
+        methodology={
+            "time_basis": research.get("temporal_semantics", {}).get("primary_time_basis"),
+            "metric_registry_version": research_run.get("metric_registry_version"),
+            "statistical_method_version": research_run.get("statistical_method_version"),
+            "claim_policy": [
+                "LLM 不重新计算或修改统计数字。",
+                "所有数字通过 typed metric reference 由程序解析。",
+                "统计观察、解释、假设和行动含义必须明确区分。",
+            ],
+        },
+        known_limitations=list(frozen_research.get("known_limitations", [])),
         output_directory=relative_output_directory,
         triggered_via=triggered_via,
         requested_at=requested_at or datetime.now(timezone.utc),
@@ -250,24 +441,29 @@ def prepare_macro_insight_job(
 
 
 def load_macro_insight_bundle(*, job_path: Path, output_directory: Path) -> MacroInsightBundle:
+    job = MacroInsightJob.model_validate_json(job_path.read_text(encoding="utf-8"))
     report_path = output_directory / "macro-insight.json"
     evidence_path = output_directory / "metric-evidence-map.json"
     run_path = output_directory / "agent-run.json"
+    required_paths = [report_path, evidence_path, run_path]
     markdown_path = output_directory / "macro-report.md"
-    for path in (report_path, evidence_path, run_path, markdown_path):
+    if job.schema_version != "2.0":
+        required_paths.append(markdown_path)
+    for path in required_paths:
         if not path.is_file():
             raise FileNotFoundError(f"macro Insight output is missing: {path.name}")
-    markdown = markdown_path.read_text(encoding="utf-8").strip()
-    if not markdown or not markdown.startswith("# "):
-        raise ValueError("macro-report.md must be non-empty and start with a level-one title")
     bundle = MacroInsightBundle(
-        job=MacroInsightJob.model_validate_json(job_path.read_text(encoding="utf-8")),
+        job=job,
         report=MacroInsightReport.model_validate_json(report_path.read_text(encoding="utf-8")),
         evidence=MacroEvidenceMap.model_validate_json(evidence_path.read_text(encoding="utf-8")),
         run=MacroAgentRun.model_validate_json(run_path.read_text(encoding="utf-8")),
     )
-    if markdown.splitlines()[0] != f"# {bundle.report.title}":
-        raise ValueError("macro-report.md title must match macro-insight.json")
+    if markdown_path.is_file():
+        markdown = markdown_path.read_text(encoding="utf-8").strip()
+        if not markdown or not markdown.startswith("# "):
+            raise ValueError("macro-report.md must be non-empty and start with a level-one title")
+        if markdown.splitlines()[0] != f"# {bundle.report.title}":
+            raise ValueError("macro-report.md title must match macro-insight.json")
     return bundle
 
 
@@ -279,6 +475,9 @@ def _find_source_object(
         "metric": "metric_id",
         "matrix": "matrix_id",
         "insight_candidate": "insight_id",
+        "comparison": "comparison_id",
+        "trend": "trend_id",
+        "chart": "chart_id",
     }[reference.source_kind]
     if isinstance(document, dict):
         if document.get(id_field) == reference.source_id:
@@ -315,6 +514,126 @@ def _scalar_values_equal(actual: Any, observed: Any) -> bool:
     return actual == observed
 
 
+def _format_statistic(value: Any, field_path: str) -> str:
+    if isinstance(value, bool):
+        return "是" if value else "否"
+    if isinstance(value, int):
+        return f"{value:,}"
+    if isinstance(value, float):
+        leaf = field_path.rsplit(".", 1)[-1]
+        if leaf in {"share", "recent_share", "baseline_share", "coverage", "value"}:
+            return f"{value:.1%}"
+        if leaf.endswith("_pp"):
+            return f"{value:+.1f} 个百分点"
+        if leaf in {"p_value", "q_value"}:
+            return f"{value:.3g}"
+        return f"{value:.3g}"
+    return str(value)
+
+
+def _compile_claim_statement(
+    *,
+    claim: Any,
+    references_by_source: dict[tuple[str, str, str], MacroStatisticReference],
+) -> str:
+    template = claim.statement_template or claim.statement
+    if template is None:
+        raise ValueError(f"macro claim has no statement template: {claim.claim_id}")
+
+    def replace(match: re.Match[str]) -> str:
+        source_kind, source_id, field_path = match.groups()
+        reference = references_by_source.get((source_kind, source_id, field_path))
+        if reference is None:
+            raise ValueError(
+                f"typed statistic reference is not mapped for {claim.claim_id}: {match.group(0)}"
+            )
+        return _format_statistic(reference.observed_value, reference.field_path)
+
+    compiled = _TYPED_REFERENCE.sub(replace, template)
+    if "{{" in compiled or "}}" in compiled:
+        raise ValueError(f"unresolved typed statistic reference in {claim.claim_id}")
+    return compiled
+
+
+def _report_claims(report: MacroInsightReport) -> list[Any]:
+    return [
+        *report.business_findings,
+        *report.technology_findings,
+        *report.social_findings,
+        *report.cross_perspective_findings,
+        *report.watch_signals,
+        *report.counterevidence,
+    ]
+
+
+def _compile_report(bundle: MacroInsightBundle) -> MacroInsightReport:
+    references_by_source = {
+        (item.source_kind, item.source_id, item.field_path): item
+        for item in bundle.evidence.statistics
+    }
+
+    def compile_claims(claims: list[Any]) -> list[Any]:
+        return [
+            claim.model_copy(
+                update={
+                    "statement": _compile_claim_statement(
+                        claim=claim, references_by_source=references_by_source
+                    )
+                }
+            )
+            for claim in claims
+        ]
+
+    return bundle.report.model_copy(
+        update={
+            "business_findings": compile_claims(bundle.report.business_findings),
+            "technology_findings": compile_claims(bundle.report.technology_findings),
+            "social_findings": compile_claims(bundle.report.social_findings),
+            "cross_perspective_findings": compile_claims(bundle.report.cross_perspective_findings),
+            "watch_signals": compile_claims(bundle.report.watch_signals),
+            "counterevidence": compile_claims(bundle.report.counterevidence),
+        }
+    )
+
+
+def render_macro_report(report: MacroInsightReport) -> str:
+    sections = [
+        ("业务、产品与商业模式", report.business_findings),
+        ("技术实现与技术栈", report.technology_findings),
+        ("社会需求与用户任务", report.social_findings),
+        ("跨视角模式", report.cross_perspective_findings),
+        ("后续观察信号", report.watch_signals),
+        ("反证与替代解释", report.counterevidence),
+    ]
+    lines = [f"# {report.title}", "", "## 执行摘要", "", report.executive_summary]
+    if report.data_health_summary:
+        lines.extend(("", "## 数据健康", "", report.data_health_summary))
+    for title, claims in sections:
+        if not claims:
+            continue
+        lines.extend(("", f"## {title}", ""))
+        for claim in claims:
+            lines.extend(
+                (
+                    f"### {claim.headline}",
+                    "",
+                    claim.statement or "",
+                    "",
+                    f"证据等级：{claim.evidence_grade or '未分级'}。",
+                )
+            )
+            caveats = [*claim.alternative_explanations, *claim.limitations, *claim.caveats]
+            if caveats:
+                lines.extend(("", "限制与替代解释："))
+                lines.extend(f"- {item}" for item in caveats)
+    if report.what_to_watch_next:
+        lines.extend(("", "## 下一周期观察", ""))
+        lines.extend(f"- {item}" for item in report.what_to_watch_next)
+    lines.extend(("", "## 数据范围与限制", ""))
+    lines.extend(f"- {item}" for item in report.limitations)
+    return "\n".join(lines).rstrip() + "\n"
+
+
 def validate_macro_insight_bundle(
     *,
     repository_root: Path,
@@ -347,16 +666,7 @@ def validate_macro_insight_bundle(
     references_by_id = {
         reference.statistic_reference_id: reference for reference in bundle.evidence.statistics
     }
-    claims_by_id = {
-        claim.claim_id: claim
-        for claim in (
-            *bundle.report.business_findings,
-            *bundle.report.technology_findings,
-            *bundle.report.social_findings,
-            *bundle.report.cross_perspective_findings,
-            *bundle.report.watch_signals,
-        )
-    }
+    claims_by_id = {claim.claim_id: claim for claim in _report_claims(bundle.report)}
     for reference in bundle.evidence.statistics:
         document = source_documents.get(reference.source_document_type)
         if document is None:
@@ -381,6 +691,9 @@ def validate_macro_insight_bundle(
             *claim.metric_ids,
             *claim.matrix_ids,
             *claim.insight_candidate_ids,
+            *claim.comparison_ids,
+            *claim.trend_ids,
+            *claim.chart_ids,
         }
         mapped_source_ids = {
             references_by_id[reference_id].source_id
@@ -399,6 +712,45 @@ def validate_macro_insight_bundle(
     }
     if referenced_statistic_ids != set(references_by_id):
         raise ValueError("every macro statistic reference must support a report claim")
+    if bundle.job.schema_version == "2.0":
+        if (
+            bundle.job.analytics_run_id
+            != source_documents["analytics"]["research"]["run"]["analytics_run_id"]
+        ):
+            raise ValueError("macro job analytics_run_id differs from frozen analytics input")
+        for claim in _report_claims(bundle.report):
+            template = claim.statement_template or ""
+            if _CAUSAL_LANGUAGE.search(template) and not claim.external_evidence_ids:
+                raise ValueError(
+                    f"unsupported causal language in closed-book claim: {claim.claim_id}"
+                )
+            if any(term in template for term in ("显著上升", "强趋势", "明确趋势")) and (
+                claim.evidence_grade != "strong"
+            ):
+                raise ValueError(
+                    f"strong trend language requires strong evidence: {claim.claim_id}"
+                )
+            claim_evidence = next(
+                item for item in bundle.evidence.claims if item.claim_id == claim.claim_id
+            )
+            directional_values = [
+                float(references_by_id[reference_id].observed_value)
+                for reference_id in claim_evidence.statistic_reference_ids
+                if references_by_id[reference_id].field_path.split(".")[-1] in _DIRECTIONAL_FIELDS
+                and isinstance(references_by_id[reference_id].observed_value, (int, float))
+            ]
+            if _UPWARD_LANGUAGE.search(template) and any(value < 0 for value in directional_values):
+                raise ValueError(
+                    f"upward language contradicts referenced direction: {claim.claim_id}"
+                )
+            if _DOWNWARD_LANGUAGE.search(template) and any(
+                value > 0 for value in directional_values
+            ):
+                raise ValueError(
+                    f"downward language contradicts referenced direction: {claim.claim_id}"
+                )
+        compiled_report = _compile_report(bundle)
+        return bundle.model_copy(update={"report": compiled_report})
     return bundle
 
 
@@ -426,24 +778,28 @@ def promote_macro_insight_bundle(
         output_directory=output_directory,
     )
     destination = destination_root / bundle.report.report_id
-    source_paths = {
-        MACRO_JOB_FILENAME: job_path,
-        **{filename: output_directory / filename for filename in MACRO_OUTPUT_FILENAMES},
+    rendered_markdown = render_macro_report(bundle.report)
+    rendered_report = bundle.report.model_dump_json(indent=2) + "\n"
+    source_content = {
+        MACRO_JOB_FILENAME: job_path.read_bytes(),
+        "macro-insight.json": rendered_report.encode("utf-8"),
+        "metric-evidence-map.json": output_directory.joinpath(
+            "metric-evidence-map.json"
+        ).read_bytes(),
+        "agent-run.json": output_directory.joinpath("agent-run.json").read_bytes(),
+        "macro-report.md": rendered_markdown.encode("utf-8"),
     }
     if destination.exists():
-        for filename, source_path in source_paths.items():
+        for filename, content in source_content.items():
             destination_path = destination / filename
-            if (
-                not destination_path.is_file()
-                or source_path.read_bytes() != destination_path.read_bytes()
-            ):
+            if not destination_path.is_file() or content != destination_path.read_bytes():
                 raise ValueError(
                     f"macro report already exists with different content: {bundle.report.report_id}"
                 )
         return destination
     destination.mkdir(parents=True)
-    for filename, source_path in source_paths.items():
-        shutil.copy2(source_path, destination / filename)
+    for filename, content in source_content.items():
+        destination.joinpath(filename).write_bytes(content)
     return destination
 
 

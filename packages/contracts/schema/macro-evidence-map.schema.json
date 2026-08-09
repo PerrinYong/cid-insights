@@ -53,7 +53,10 @@
           "enum": [
             "metric",
             "matrix",
-            "insight_candidate"
+            "insight_candidate",
+            "comparison",
+            "trend",
+            "chart"
           ],
           "title": "Source Kind",
           "type": "string"

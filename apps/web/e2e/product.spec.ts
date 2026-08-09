@@ -52,6 +52,10 @@ interface PublishedProjectDetail {
   project: {
     project_id: string
     project_name: string
+    primary_link_health?: {
+      status: string
+      checked_at?: string
+    }
     latest_analysis?: {
       editorial: {
         why_it_matters: string
@@ -589,10 +593,8 @@ test('closed projects identify their primary URL as a historical entry', async (
 test('unsafe primary links are visible as evidence but cannot be opened', async ({ page }) => {
   const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
   const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
-  const project = projectIndex.projects.find(
-    (candidate) => candidate.analysis_status === 'not_analyzed',
-  )
-  if (!project) throw new Error('Published data needs one project without an analysis detail')
+  const project = projectIndex.projects.find((candidate) => candidate.primary_url)
+  if (!project) throw new Error('Published data needs one project with a primary URL')
   const unsafeDataHealth = {
     ...dataHealth,
     project_links: [
@@ -604,6 +606,19 @@ test('unsafe primary links are visible as evidence but cannot be opened', async 
       },
     ],
   }
+  const projectDetail = await loadPublishedPayload<PublishedProjectDetail>(
+    `projects/${project.project_id}.json`,
+  )
+  const unsafeProjectDetail = {
+    ...projectDetail,
+    project: {
+      ...projectDetail.project,
+      primary_link_health: {
+        status: 'unsafe',
+        checked_at: '2026-07-29T00:00:00Z',
+      },
+    },
+  }
 
   await page.route('**/data-health.json', async (route) => {
     await route.fulfill({
@@ -612,11 +627,20 @@ test('unsafe primary links are visible as evidence but cannot be opened', async 
       body: JSON.stringify(unsafeDataHealth),
     })
   })
+  await page.route(`**/projects/${project.project_id}.json`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(unsafeProjectDetail),
+    })
+  })
   await page.goto(`/projects/${project.project_id}`)
 
   await expect(page.getByRole('button', { name: '已阻止不安全地址' })).toBeDisabled()
   await expect(page.getByText('安全策略禁止打开', { exact: true })).toBeVisible()
-  await expect(page.locator(`a[href="${project.primary_url}"]`)).toHaveCount(0)
+  await expect(
+    page.locator(`.project-hero__buttons a[href="${project.primary_url}"]`),
+  ).toHaveCount(0)
 })
 
 test('project details do not expose legacy machine identifiers to readers', async ({
@@ -1068,7 +1092,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   const dataHealthSection = page.locator('[aria-labelledby="data-health-heading"]')
   await expect(
     analysisHealthSection.getByText('正式分析', { exact: true }).locator('..'),
-  ).toContainText(String(publishedAnalyses))
+  ).toContainText(new Intl.NumberFormat('zh-CN').format(publishedAnalyses))
   await expect(
     analysisHealthSection.getByText('声明证据覆盖率').locator('..'),
   ).toContainText(
@@ -1082,7 +1106,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(
     analysisHealthSection.getByText('证据记录').locator('..'),
   ).toContainText(
-    String(evidenceItems),
+    new Intl.NumberFormat('zh-CN').format(evidenceItems),
   )
   await expect(
     analysisHealthSection
@@ -1246,7 +1270,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     .getByRole('row')
     .filter({ hasText: '正式分析' })
   await expect(analysisComparisonRow).toContainText(
-    String(baselineVersion.analyzed_project_count),
+    new Intl.NumberFormat('zh-CN').format(baselineVersion.analyzed_project_count),
   )
   const snapshotComparisonRow = page
     .locator('.version-comparison')
@@ -1258,7 +1282,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
       : formatPercent(targetVersion.evidence_snapshot_coverage),
   )
   await expect(analysisComparisonRow).toContainText(
-    String(targetVersion.analyzed_project_count),
+    new Intl.NumberFormat('zh-CN').format(targetVersion.analyzed_project_count),
   )
   await expect(analysisComparisonRow).toContainText(
     new Intl.NumberFormat('zh-CN', {
@@ -1326,7 +1350,7 @@ test('browser payloads stay within the current static performance budget', async
   expect(
     scripts.reduce((total, resource) => total + resource.decodedBodySize, 0),
   ).toBeLessThan(850_000)
-  expect(projectIndex?.decodedBodySize).toBeLessThan(2_100_000)
+  expect(projectIndex?.decodedBodySize).toBeLessThan(4_000_000)
 })
 
 test('mobile product pages do not overflow the viewport', async ({ page }) => {

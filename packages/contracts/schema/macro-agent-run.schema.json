@@ -112,7 +112,8 @@
       "default": "1.0",
       "enum": [
         "1.0",
-        "1.1"
+        "1.1",
+        "2.0"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -194,14 +195,22 @@
       "enum": [
         "macro-insight-1.0",
         "macro-insight-1.1",
-        "macro-insight-1.2"
+        "macro-insight-1.2",
+        "macro-insight-2.0",
+        "macro-insight-2.1",
+        "macro-insight-2.2",
+        "macro-insight-2.3",
+        "macro-insight-2.4"
       ],
       "title": "Prompt Version",
       "type": "string"
     },
     "report_schema_version": {
-      "const": "1.0",
       "default": "1.0",
+      "enum": [
+        "1.0",
+        "2.0"
+      ],
       "title": "Report Schema Version",
       "type": "string"
     },

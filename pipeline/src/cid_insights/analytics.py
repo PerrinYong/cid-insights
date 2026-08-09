@@ -4,6 +4,7 @@ import hashlib
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from datetime import date
+from pathlib import Path
 
 from cid_insights.contracts.metrics import (
     AnalyticsGuardrails,
@@ -20,6 +21,7 @@ from cid_insights.contracts.metrics import (
 )
 from cid_insights.contracts.review import TrendGuardrails
 from cid_insights.contracts.serving import CanonicalDataset, CanonicalProject
+from cid_insights.research_analytics import build_research_analytics
 from cid_insights.trend_windows import build_trend_periods
 
 DimensionValues = Callable[[CanonicalProject], set[str]]
@@ -596,6 +598,7 @@ def build_analytics_payload(
     dataset: CanonicalDataset,
     guardrails: TrendGuardrails,
     limitations: list[str],
+    metric_registry_path: Path | None = None,
 ) -> AnalyticsPayload:
     analyzed_projects = _analyzed_projects(dataset)
     trend_windows = _trend_window_coverage(
@@ -646,5 +649,11 @@ def build_analytics_payload(
             analyzed_projects=analyzed_projects,
             guardrails=guardrails,
             trend_windows=trend_windows,
+        ),
+        research=build_research_analytics(
+            dataset=dataset,
+            guardrails=guardrails,
+            registry_path=metric_registry_path,
+            known_limitations=limitations,
         ),
     )

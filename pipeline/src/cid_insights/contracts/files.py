@@ -28,6 +28,7 @@ from cid_insights.contracts.research import (
     RESEARCH_ATTEMPT_LEDGER_FILENAME,
     ResearchAttemptLedger,
 )
+from cid_insights.contracts.research_analytics import ResearchAnalyticsPayload
 from cid_insights.contracts.review import AutomatedReviewDecision, HumanReviewResolution
 from cid_insights.contracts.serving import (
     AnalysisHealthPayload,
@@ -82,6 +83,7 @@ PUBLIC_SCHEMA_MODELS = {
     "review-resolution.schema.json": HumanReviewResolution,
     "overview.schema.json": OverviewPayload,
     "analytics.schema.json": AnalyticsPayload,
+    "research-analytics.schema.json": ResearchAnalyticsPayload,
     "project-index.schema.json": ProjectIndexPayload,
     "project-detail.schema.json": ProjectDetailPayload,
     "reports.schema.json": ReportsPayload,

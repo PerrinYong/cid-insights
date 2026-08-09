@@ -44,6 +44,13 @@ data/analytical/
         ├── similar_projects.parquet
         ├── trend_window_coverage.parquet
         ├── insight_candidates.parquet
+        ├── research_period_populations.parquet
+        ├── research_metric_definitions.parquet
+        ├── research_metric_observations.parquet
+        ├── research_comparisons.parquet
+        ├── research_trend_results.parquet
+        ├── research_chart_datasets.parquet
+        ├── research_chart_specs.parquet
         ├── publications.parquet
         └── publication_projects.parquet
 ```
@@ -139,8 +146,9 @@ Analytical Snapshot 1.0 在每次构建时从不同发布对象交叉验证：
 7. 矩阵单元总数；
 8. 达到样本门槛的矩阵单元数；
 9. 趋势窗口覆盖记录数；
-10. 当前实现中的 Serving Publication 数；
-11. 当前实现中的 Serving Publication 项目数。
+10. Research 周期总体、指标定义和观察数；
+11. Research Chart Spec 数；
+12. 当前实现中的 Serving Publication 数及项目数。
 
 任一检查失败都会使 `build-analytical` 失败。`publish-run` 将保持
 `aggregating`，不会发布新的浏览器指针，也不会推进来源、链接健康或身份复核基线。

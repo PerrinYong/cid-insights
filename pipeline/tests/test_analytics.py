@@ -232,6 +232,21 @@ def test_analytics_builds_explainable_matrices_rules_similarity_and_change() -> 
     assert "近期覆盖 10/10（100.0%）" in domain_candidate.limitations[1]
     assert "对照期覆盖 10/10（100.0%）" in domain_candidate.limitations[1]
     assert "研究样本选择" in domain_candidate.limitations[1]
+    assert analytics.schema_version == "2.0"
+    assert analytics.research.schema_version == "2.0"
+    assert analytics.research.run.analytics_run_id.startswith("analytics-")
+    assert analytics.research.temporal_semantics.reporting_timezone == "Asia/Shanghai"
+    assert analytics.research.metric_definitions
+    assert analytics.research.chart_specs
+    assert all(
+        observation.denominator > 0
+        for observation in analytics.research.observations
+        if observation.period.grain != "snapshot"
+    )
+    assert all(
+        observation.unknown_count <= observation.denominator
+        for observation in analytics.research.observations
+    )
 
 
 def test_analytics_suppresses_small_samples_instead_of_emitting_insights() -> None:

@@ -85,7 +85,7 @@ raw_content_blobs
 
 - 项目、开发者和分析覆盖盘点；
 - 领域、用户、Job To Be Done、产品形态、AI Role 和技术构成；
-- 时间窗口、趋势、变化量和样本门槛；
+- 时间窗口、周期总体、置信区间、两期变化、FDR、来源调整趋势和敏感性分析；
 - 交叉矩阵、关联、相似项目和代表项目；
 - 图表直接消费的类别、序列、坐标、注释和限制。
 
@@ -93,13 +93,23 @@ raw_content_blobs
 
 ```text
 analytics_runs
-analytics_metrics
+analytics_period_populations
+analytics_metric_definitions
+analytics_metric_observations
+analytics_comparisons
+analytics_trend_results
+analytics_matrices
 analytics_chart_datasets
+analytics_chart_specs
 analytics_insight_candidates
 ```
 
-`analytics_chart_datasets` 是前端图表的唯一统计输入。前端只负责交互和呈现，不重新解释
-统计口径。
+观察按 ISO 周和自然月计算；当前未结束周期不进入正式比较。`period_populations` 保存周期分母，
+观察按 snapshot 与非零周期稀疏存储；比较和模型在稀疏化前完成。统计方法、门槛和可复算规则见
+[研究统计与 Macro Insight](research-analytics.md)。`analytics_chart_datasets` 与
+`analytics_chart_specs` 是前端图表的唯一统计输入，前端只负责交互和呈现，不重新解释口径。
+RDS 与本地 Serving 保存完整研究资产；Web current projection 只发布页面所需图表、候选及其
+引用闭包，不复制未使用的观察表、全量关联规则和全量相似度到浏览器响应。
 
 ## 6. 周报、月报和趋势报告
 
@@ -119,9 +129,10 @@ analytics_insight_candidates
 1. **程序统计部分**：时间范围、样本量、Metric、Chart Dataset、代表项目和限制；
 2. **LLM 解释部分**：业务、商业、社会、技术和跨视角说明，以及不确定性。
 
-LLM 只能读取已冻结的 `analytics_run_id`，每项结论必须绑定 Metric、Matrix、Trend 或
-代表项目；不得重新计算或修改数字。报告保存 Agent、精确 Model、Reasoning、Service Tier、Prompt、
-Evidence Map 和审核状态。
+LLM 只能读取 `MacroPrepare` 从已冻结 `analytics_run_id` 裁剪的 `research-pack.json`。每项
+结论必须以 Typed Reference 绑定 Metric、Comparison、Trend、Matrix、Chart 或代表项目；不得
+重新计算或修改数字。程序解析引用、验证证据等级和受限措辞，并确定性编译 Markdown。报告保存
+Agent、精确 Model、Reasoning、Service Tier、Prompt、Claim、Reference、Evidence Map 和审核状态。
 
 Agent 生成的 `macro-insight.json` 固定为 `needs_review`。Owner 使用 `MacroApprove` 生成
 `owner-review.json`，记录 reviewer、时间、决定、说明和精确报告 Bundle SHA-256；数据库将

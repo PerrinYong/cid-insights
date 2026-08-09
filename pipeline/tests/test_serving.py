@@ -838,6 +838,15 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     }
     assert not (browser_manifest_path.parent / "canonical.json").exists()
     assert not (browser_manifest_path.parent / "projects/project-cafebabe.json").exists()
+    browser_analytics = json.loads(
+        (browser_manifest_path.parent / "analytics.json").read_text(encoding="utf-8")
+    )
+    assert browser_analytics["research"]["observations"] == []
+    assert browser_analytics["association_rules"] == []
+    assert browser_analytics["similar_projects"] == []
+    AnalyticsPayload.model_validate(browser_analytics)
+    assert "chart_datasets" in browser_analytics["research"]
+    assert "chart_specs" in browser_analytics["research"]
     obsolete_version_directory = public_data_root / f"data-{'a' * 20}"
     obsolete_version_directory.mkdir()
     (obsolete_version_directory / "stale.json").write_text("{}", encoding="utf-8")

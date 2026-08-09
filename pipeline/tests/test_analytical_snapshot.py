@@ -100,7 +100,7 @@ def test_analytical_snapshot_is_queryable_reconciled_and_idempotent(
         manifest_path.read_text(encoding="utf-8")
     )
 
-    assert len(manifest.relations) == 16
+    assert len(manifest.relations) == 23
     assert all(check.passed for check in manifest.reconciliations)
     assert (output_root / "current.json").is_file()
     relation_names = {relation.relation_name for relation in manifest.relations}

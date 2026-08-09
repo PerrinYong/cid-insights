@@ -157,7 +157,7 @@ class ProjectInsightSubmission(ContractModel):
 
 class ServingDocumentSubmission(ContractModel):
     path: str = Field(min_length=1, max_length=240)
-    content: str = Field(min_length=2, max_length=10_000_000)
+    content: str = Field(min_length=2, max_length=64_000_000)
 
 
 def _validate_complete_serving_documents(

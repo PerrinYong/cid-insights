@@ -153,7 +153,7 @@
       "id": "compile",
       "category": "analytics",
       "execution": "deterministic_program",
-        "purpose": "在周/月统计、宏观分析或发布边界显式重建 DuckDB、Parquet、统计指标、图表数据、Serving 和 Web 数据。",
+        "purpose": "在周/月统计、宏观分析或发布边界显式构建 Research Analytics 2.0、DuckDB、Parquet、图表契约、Serving 和 Web 数据。",
       "phase": "Compile",
       "arguments": ""
     },
@@ -161,7 +161,7 @@
       "id": "macroprepare",
       "category": "macro_insight",
       "execution": "deterministic_program",
-      "purpose": "从冻结统计创建周报、月报、趋势或专题 Macro Job。",
+        "purpose": "从冻结的 Research Analytics 创建有界研究包及周报、月报、趋势或专题 Macro Job。",
       "phase": "MacroPrepare",
       "arguments": "--report-type <weekly|monthly|trend|quarterly|topic> [--period-start <YYYY-MM-DD>] [--period-end <YYYY-MM-DD>] [--topic <text>]",
       "session_prompts": [
@@ -173,7 +173,7 @@
       "id": "macroresearch",
       "category": "macro_insight",
       "execution": "llm_cli_or_prompt_handoff",
-      "purpose": "解释 Macro Job 的冻结统计；可调用 Codex CLI 或生成 Desktop Prompt。",
+        "purpose": "只解释 Macro Job 的冻结研究包并输出带类型引用的结论；可调用 Codex CLI 或生成 Desktop Prompt。",
       "phase": "MacroResearch",
       "arguments": "--run-id <macro-job-id> [--execute-agent]",
       "prompt": "prompts/macro-insight-run.md"

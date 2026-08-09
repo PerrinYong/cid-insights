@@ -1,8 +1,8 @@
 # 数据聚合、分析与结果呈现设计
 
-> 版本：V1.4<br>
-> 日期：2026-08-02<br>
-> 状态：已接受，并已建立工程框架<br>
+> 版本：V2.0<br>
+> 日期：2026-08-10<br>
+> 状态：已接受并实现；统计方法以[研究统计与 Macro Insight](../data/research-analytics.md)为准<br>
 > 替代：基于 DeepSeek 的逐项目批量标签与自由报告方案
 
 ## 1. 决策摘要
@@ -61,20 +61,21 @@ CID Insights 采用：
 - 项目身份、来源变化和任务清单；
 - JSON Schema、证据、taxonomy 与质量校验；
 - 不可变分析版本和复核队列；
-- DuckDB 聚合、趋势、共现和相似度；
-- Analytics Run、Metric、Trend、Chart Dataset、Insight Candidate 与 Serving Bundle；
+- DuckDB 聚合、共现和相似度；
+- Research Analytics 2.0：周期总体、置信区间、比较、FDR、来源调整趋势、敏感性、矩阵与候选；
+- Analytics Run、Metric Registry、Chart Dataset / Spec 与 Serving Bundle；
 - 将通过校验的增量领域资产、周期统计、报告和轻量 Web Release 经认证 API 提交到阿里云
   RDS MySQL。
 
 ### 2.3 聚合级 Agent Insight
 
-输入是程序冻结的统计包，不是原始项目集合。Agent 负责：
+输入是程序从同一 Analytics Run 裁剪的有界 `research-pack.json`，不是原始项目集合。Agent 负责：
 
 - 解释产品方向、用户问题和商业模式变化；
 - 结合社会环境与工作方式变化提出有边界的可能解释；
 - 解释技术栈、架构、AI 角色和交付方式的变化；
 - 识别反例、替代解释、局限和后续观察信号；
-- 为每项结论引用 `metric_id`、`insight_id` 和必要的 `project_id`。
+- 为每项结论声明类型、视角、证据等级、替代解释和限制，并使用 Typed Reference 绑定统计字段。
 
 Agent 不重新计算或修改数字，不将相关性写成因果，不绕过已审核的项目级分析。
 
@@ -109,16 +110,15 @@ schema / evidence / taxonomy / quality gates
     ↓
 review queue or canonical merge
     ↓
-DuckDB metrics + insight candidates
+Research Analytics 2.0 + Chart Dataset / Spec
     ↓
-frozen macro insight input
+bounded research-pack.json
     ↓
 Codex / ChatGPT macro research
     ↓
-macro-insight.json + macro-report.md
-+ metric-evidence-map.json + agent-run.json
+macro-insight.json + metric-evidence-map.json + agent-run.json
     ↓
-numeric and reference validation + review
+typed-reference / wording validation + deterministic Markdown + review
     ↓
 versioned serving bundle for preview/deploy
     ↓
@@ -231,7 +231,7 @@ Agent、LLM 模型和版本上下文，使用户能够评估结论质量。
 - Open Source；
 - Source Board。
 
-### 变化
+### 变化与统计推断
 
 ```text
 recent_count
@@ -241,10 +241,17 @@ previous_share
 absolute_change
 share_change
 growth_ratio
-rolling_average
+Wilson 95% CI
+Newcombe difference interval
+Benjamini-Hochberg FDR
+source-adjusted clustered GEE
+Theil-Sen and developer-normalized sensitivity
 ```
 
-默认同时展示数量、占比、对照和样本。收录日期只代表进入上游列表的时间，不代表项目发布日期。
+默认同时展示数量、占比、区间、对照、效应量、样本、覆盖率和证据等级。正式比较只使用完整
+自然周期；确认性措辞必须通过效应量、FDR、方向一致性、来源调整和敏感性门槛。收录日期只代表
+进入上游列表的时间，不代表项目发布日期。完整口径见
+[研究统计与 Macro Insight](../data/research-analytics.md)。
 
 ### 交叉与关系
 
@@ -298,14 +305,16 @@ Agent 直接生成并经过校验：
 - 代表项目；
 - 样本限制。
 
-程序将 Metric Snapshot、Insight Candidate、交叉矩阵、代表项目、已审核项目分析、方法版本和限制冻结为 Macro Insight Job。聚合级 Agent 输出：
+程序将当前周期观察、有实际幅度的比较、可发布趋势、候选、压缩矩阵、图表、代表项目、方法
+版本和限制裁剪为 Macro Insight Job。聚合级 Agent 输出：
 
 ```text
 macro-insight.json
-macro-report.md
 metric-evidence-map.json
 agent-run.json
 ```
+
+最终 `macro-report.md` 由程序解析 Typed Reference 并确定性生成，LLM 不直接抄写正式数字。
 
 宏观报告至少覆盖：
 

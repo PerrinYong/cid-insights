@@ -3,10 +3,12 @@ import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onMounted, ref } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
+import AnalyticsChart from '@/components/charts/AnalyticsChart.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import InsightCandidateGroups from '@/components/trends/InsightCandidateGroups.vue'
+import EvidenceGrade from '@/components/data/EvidenceGrade.vue'
 import {
   loadAnalytics,
   loadOverview,
@@ -68,6 +70,30 @@ const statusRows = computed(() => {
   }))
 })
 const trendWindows = computed(() => analytics.value?.trend_windows ?? [])
+const researchChartPairs = computed(() => {
+  const research = analytics.value?.research
+  if (!research) return []
+  const preferred = [
+    'chart-validated-signals',
+    'chart-calendar_month-primary_domain',
+    'chart-calendar_month-technical_domain',
+    'chart-calendar_month-human_need',
+  ]
+  return preferred.flatMap((chartId) => {
+    const spec = research.chart_specs.find((item) => item.chart_id === chartId)
+    if (!spec) return []
+    const dataset = research.chart_datasets.find(
+      (item) => item.dataset_id === spec.dataset_id,
+    )
+    return dataset ? [{ spec, dataset }] : []
+  })
+})
+const researchCandidates = computed(
+  () => analytics.value?.research.insight_candidates.slice(0, 8) ?? [],
+)
+const researchComparisons = computed(
+  () => new Map(analytics.value?.research.comparisons.map((item) => [item.comparison_id, item])),
+)
 const percentage = new Intl.NumberFormat('zh-CN', {
   style: 'percent',
   maximumFractionDigits: 1,
@@ -236,6 +262,40 @@ const statusOption = computed<EChartsCoreOption>(() => {
       :projects="projectIndex?.projects ?? []"
       :project-index-error="projectIndexError"
     />
+
+    <section v-if="dataReady && analytics?.research" class="research-summary">
+      <header class="section-heading">
+        <div>
+          <p class="eyebrow">Validated research signals</p>
+          <h2>效应、不确定性和敏感性共同决定结论强度</h2>
+        </div>
+        <p>{{ analytics.research.temporal_semantics.public_interpretation }}</p>
+      </header>
+      <div v-if="researchCandidates.length" class="research-signals">
+        <article v-for="candidate in researchCandidates" :key="candidate.insight_id" class="panel">
+          <EvidenceGrade :grade="candidate.evidence_grade" />
+          <h3>{{ candidate.question }}</h3>
+          <p v-if="researchComparisons.get(candidate.comparison_id)">
+            近期 {{ percentage.format(researchComparisons.get(candidate.comparison_id)!.recent_share) }}；
+            基线 {{ percentage.format(researchComparisons.get(candidate.comparison_id)!.baseline_share) }}；
+            变化 {{ researchComparisons.get(candidate.comparison_id)!.share_change_pp.toFixed(1) }} 个百分点。
+          </p>
+          <small>{{ candidate.limitations[0] }}</small>
+        </article>
+      </div>
+      <div v-else class="research-empty panel">
+        当前没有达到实际幅度门槛的变化；“无结论”是正式研究结果。
+      </div>
+    </section>
+
+    <section v-if="researchChartPairs.length" class="research-charts">
+      <AnalyticsChart
+        v-for="pair in researchChartPairs"
+        :key="pair.spec.chart_id"
+        :spec="pair.spec"
+        :dataset="pair.dataset"
+      />
+    </section>
 
     <section
       v-if="dataReady && trendWindows.length"
@@ -440,12 +500,47 @@ const statusOption = computed<EChartsCoreOption>(() => {
   list-style: none;
 }
 
+.research-summary,
+.research-charts {
+  display: grid;
+  gap: 18px;
+}
+
+.research-signals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.research-signals article,
+.research-empty {
+  padding: 22px;
+}
+
+.research-signals h3 {
+  margin: 12px 0 9px;
+  font-size: 18px;
+}
+
+.research-signals p {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.research-signals small {
+  color: var(--ink-faint);
+}
+
 @media (max-width: 720px) {
   .trend-callout {
     grid-template-columns: 1fr;
   }
 
   .trend-coverage__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .research-signals {
     grid-template-columns: 1fr;
   }
 }

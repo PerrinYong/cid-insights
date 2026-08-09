@@ -1,37 +1,30 @@
-# CID Insights 宏观 Insight 运行任务
+# CID Insights Macro Insight 运行任务
 
-工程根目录：
-
-```text
-{{WORKSPACE_ROOT}}
-```
-
-切换到该目录，读取：
+读取并完整执行：
 
 - `data/macro-runs/{{MACRO_JOB_ID}}/macro-insight-job.json`
 - `prompts/macro-insight.md`
-- Job 指定的输入文件
-- `packages/contracts/schema/macro-insight-report.schema.json`
-- `packages/contracts/schema/macro-evidence-map.schema.json`
-- `packages/contracts/schema/macro-agent-run.schema.json`
+- Job 指定的冻结输入
+- Macro Report、Evidence Map 与 Agent Run 的 JSON Schema
 
 执行界面：`{{EXECUTION_SURFACE}}`。
 
-约束：
+硬约束：
 
-1. 实际使用 `gpt-5.6-sol`、`medium`、Standard（非 Fast）；不符合时停止，不得伪造记录。
-2. 输入是确定性统计产物；不联网、不重算、不修改、不引入外部数字。
-3. 同时输出业务/产品/商业、社会需求、技术实现/技术栈视角。
-4. 每个 Claim 必须绑定可复算的 Metric、Matrix 或 Insight Candidate。
-5. 只写 Job 的输出目录，不修改单项目分析、统计、RDS、Web 或历史报告。
-6. 完成后运行：
+1. 使用 `gpt-5.6-sol`、`medium`、Standard（非 Fast）；不符合时停止，不伪造记录。
+2. 只解释 Research Analytics 2.0；不联网、不计数、不重算、不修改统计。
+3. 业务、技术和跨视角结论必须同时存在；Claim 区分观察、解释、假设和行动含义。
+4. 数字只使用 typed metric reference；每个引用在 Evidence Map 中解析到精确标量。
+5. 案例只从 Job 的代表项目集合选择；低覆盖、混杂或敏感性冲突必须进入限制。
+6. 只写 Job 输出目录，不生成 Markdown，不修改项目 Insight、RDS、Web 或历史报告。
+7. 完成后运行：
 
    ```text
    uv run python -m cid_insights validate-macro-insight --repository-root . --job data/macro-runs/{{MACRO_JOB_ID}}/macro-insight-job.json --output-directory data/macro-runs/{{MACRO_JOB_ID}}/output
    ```
 
-   不执行 Promote、在线提交或发布。
-7. `agent-run.json` 使用 Macro Agent Run 1.1，记录 `service_tier=standard`；
-   `orchestration_prompt` 写 `prompts/macro-insight-run.md`。
+   不执行 Promote、批准、在线提交或发布。
+8. `agent-run.json` 使用 Macro Agent Run 2.0，记录 `service_tier=standard`、
+   `prompt_version=macro-insight-2.4`、`report_schema_version=2.0`。
 
-结束时报告 Report ID、数据版本、Claim 数、校验结果，以及实际 Agent、模型、推理强度和服务档位。
+结束时报告 Report ID、Analytics Run ID、Claim 数、引用数、校验结果及实际模型配置。

@@ -458,6 +458,9 @@ class MySqlApiStore:
                 document.path: json.loads(document.content) for document in submission.documents
             }
             overview = documents["overview.json"]
+            analytics_payload = documents["analytics.json"]
+            research = analytics_payload.get("research", {})
+            research_run = research.get("run", {})
             meta = overview["meta"]
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -484,8 +487,10 @@ class MySqlApiStore:
                     INSERT INTO analytics_runs
                         (analytics_run_id, data_version, run_type, period_start, period_end,
                          source_snapshot_id, source_revision, taxonomy_version,
-                         quality_policy_version, generated_at, payload_sha256, metadata)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                         quality_policy_version, metric_registry_version,
+                         statistical_method_version, code_revision, restates_run_id,
+                         restatement_reason, generated_at, payload_sha256, metadata)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                     ON DUPLICATE KEY UPDATE
                         payload_sha256=VALUES(payload_sha256), metadata=VALUES(metadata)
                     """,
@@ -499,6 +504,11 @@ class MySqlApiStore:
                         meta["source_revision"],
                         meta["taxonomy_version"],
                         meta["quality_policy_version"],
+                        research_run.get("metric_registry_version"),
+                        research_run.get("statistical_method_version"),
+                        research_run.get("code_revision"),
+                        research_run.get("restates_run_id"),
+                        research_run.get("restatement_reason"),
                         _naive_utc(manifest.generated_at),
                         payload_hash,
                         _json_text({"manifest": manifest, "documents": list(documents)}),
@@ -525,8 +535,29 @@ class MySqlApiStore:
             upsert_metrics_from_document(
                 connection, submission.analytics_run_id, "overview", overview
             )
-            analytics_payload = documents["analytics.json"]
             with connection.cursor() as cursor:
+                for population in research.get("period_populations", []):
+                    period = population["period"]
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_period_populations
+                            (analytics_run_id, period_id, period_grain, period_start,
+                             period_end, period_status, observed_days, total_days, denominator)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE denominator=VALUES(denominator)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            period["period_id"],
+                            period["grain"],
+                            period["start"],
+                            period["end"],
+                            period["status"],
+                            period["observed_days"],
+                            period["total_days"],
+                            population["denominator"],
+                        ),
+                    )
                 for candidate in analytics_payload.get("insight_candidates", []):
                     cursor.execute(
                         """
@@ -549,6 +580,156 @@ class MySqlApiStore:
                             ),
                             candidate["strength"],
                             _json_text(candidate),
+                        ),
+                    )
+                for definition in research.get("metric_definitions", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_metric_definitions
+                            (analytics_run_id, metric_id, metric_version, period_grain,
+                             dimension_name, dimension_value, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            definition["metric_id"],
+                            definition["metric_version"],
+                            definition["period_grain"],
+                            definition.get("dimension"),
+                            definition.get("dimension_value"),
+                            _json_text(definition),
+                        ),
+                    )
+                for observation in research.get("observations", []):
+                    period = observation["period"]
+                    uncertainty = observation["uncertainty"]
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_metric_observations
+                            (analytics_run_id, observation_id, metric_id, period_id,
+                             period_grain, period_start, period_end, period_status,
+                             metric_value, metric_count, denominator, unknown_count,
+                             coverage, ci_low, ci_high, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            observation["observation_id"],
+                            observation["metric_id"],
+                            period["period_id"],
+                            period["grain"],
+                            period["start"],
+                            period["end"],
+                            period["status"],
+                            observation["value"],
+                            observation["count"],
+                            observation["denominator"],
+                            observation["unknown_count"],
+                            observation["coverage"],
+                            uncertainty.get("low"),
+                            uncertainty.get("high"),
+                            _json_text(observation),
+                        ),
+                    )
+                for comparison in research.get("comparisons", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_comparisons
+                            (analytics_run_id, comparison_id, metric_id, share_change_pp,
+                             p_value, q_value, material_effect, comparable, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            comparison["comparison_id"],
+                            comparison["metric_id"],
+                            comparison["share_change_pp"],
+                            comparison.get("p_value"),
+                            comparison.get("q_value"),
+                            comparison["material_effect"],
+                            comparison["comparable"],
+                            _json_text(comparison),
+                        ),
+                    )
+                for trend in research.get("trends", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_trend_results
+                            (analytics_run_id, trend_id, metric_id, direction,
+                             evidence_grade, p_value, q_value, sensitivity_conflict,
+                             confounding_warning, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            trend["trend_id"],
+                            trend["metric_id"],
+                            trend["direction"],
+                            trend["evidence_grade"],
+                            trend.get("p_value"),
+                            trend.get("q_value"),
+                            trend["sensitivity_conflict"],
+                            trend["confounding_warning"],
+                            _json_text(trend),
+                        ),
+                    )
+                for matrix in research.get("matrices", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_matrices
+                            (analytics_run_id, matrix_id, x_dimension, y_dimension,
+                             sample_size, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            matrix["matrix_id"],
+                            matrix["x_dimension"],
+                            matrix["y_dimension"],
+                            matrix["sample_size"],
+                            _json_text(matrix),
+                        ),
+                    )
+                for chart in research.get("chart_datasets", []):
+                    payload_text = _json_text(chart)
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_chart_datasets
+                            (analytics_run_id, chart_id, chart_type, source_path, sha256, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE sha256=VALUES(sha256), payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            chart["dataset_id"],
+                            "research_dataset",
+                            f"analytics/charts/{chart['dataset_id']}.json",
+                            hashlib.sha256(payload_text.encode()).hexdigest(),
+                            payload_text,
+                        ),
+                    )
+                for chart in research.get("chart_specs", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_chart_specs
+                            (analytics_run_id, chart_id, dataset_id, chart_family,
+                             renderer, question, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            chart["chart_id"],
+                            chart["dataset_id"],
+                            chart["family"],
+                            chart["renderer"],
+                            chart["question"],
+                            _json_text(chart),
                         ),
                     )
 
@@ -683,6 +864,57 @@ class MySqlApiStore:
                         submission.report_markdown,
                     ),
                 )
+                claims = [
+                    *report.business_findings,
+                    *report.technology_findings,
+                    *report.social_findings,
+                    *report.cross_perspective_findings,
+                    *report.watch_signals,
+                    *report.counterevidence,
+                ]
+                evidence_claims = {item.claim_id: item for item in submission.evidence.claims}
+                references = {
+                    item.statistic_reference_id: item for item in submission.evidence.statistics
+                }
+                for claim in claims:
+                    cursor.execute(
+                        """
+                        INSERT INTO report_claims
+                            (report_id, claim_id, claim_kind, perspective,
+                             evidence_grade, statement_text, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            report.report_id,
+                            claim.claim_id,
+                            claim.kind or claim.claim_type,
+                            claim.perspective,
+                            claim.evidence_grade,
+                            claim.statement or claim.statement_template or "",
+                            _json_text(claim),
+                        ),
+                    )
+                    for reference_id in evidence_claims[claim.claim_id].statistic_reference_ids:
+                        reference = references[reference_id]
+                        cursor.execute(
+                            """
+                            INSERT INTO report_claim_references
+                                (report_id, claim_id, statistic_reference_id, source_kind,
+                                 source_id, field_path, observed_value)
+                            VALUES (%s,%s,%s,%s,%s,%s,%s)
+                            ON DUPLICATE KEY UPDATE observed_value=VALUES(observed_value)
+                            """,
+                            (
+                                report.report_id,
+                                claim.claim_id,
+                                reference.statistic_reference_id,
+                                reference.source_kind,
+                                reference.source_id,
+                                reference.field_path,
+                                _json_text(reference.observed_value),
+                            ),
+                        )
 
         return self._transactional_submit(
             kind="insight_report",

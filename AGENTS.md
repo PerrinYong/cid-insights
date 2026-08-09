@@ -135,8 +135,9 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
 6. 事实、代码事实、推断和编辑判断必须分离；关键 Claim 必须绑定公开 Evidence。
 7. 单项目 Agent 必须形成业务与技术双视角：业务侧研究现实领域与问题、场景、需求来源、人类需要、
    产品机制和商业模式；技术侧研究技术栈事实/推断、技术问题、技术范畴、技术层级和实现方式。
-   宏观 Agent 只解释冻结的统计结果，
-   不重新计算或修改数字。
+   宏观 Agent 只读取 `MacroPrepare` 生成的有界 `research-pack.json`，解释 Research Analytics
+   2.0 的冻结统计，不重新计算或修改数字；Claim 使用类型化引用，最终数字与 Markdown 由程序解析、
+   校验和编译。
 8. Agent 不修改 Taxonomy、不上传线上、不操作数据库、不部署，也不自行 commit / push。
 9. 遇到 `review`、`repair`、活动任务、模型不符或校验失败时停止并报告，不绕过门禁。
 10. Worker 应在 Prompt、Schema、Evidence 与既有授权范围内自主判断；公开信息缺失时保留
@@ -268,6 +269,7 @@ Desktop 入口 Prompt：
 - 运行与恢复：`docs/operations/运行质量与恢复参考.md`
 - 当前执行进度：`docs/operations/执行进度.md`
 - 数据库存储：`docs/data/rds-storage.md`
+- 研究统计与 Macro：`docs/data/research-analytics.md`
 - 当前阶段：`docs/planning/current-state.md`
 
 本文件只规定 Agent 开始工作时必须知道的入口与约束；细节以上述文档和实际代码为准。

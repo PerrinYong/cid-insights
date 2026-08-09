@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import AnalyticsChart from '@/components/charts/AnalyticsChart.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
@@ -47,6 +48,22 @@ const yValues = computed(() => [...new Set(eligibleCells.value.map((cell) => cel
 const maximumCount = computed(() =>
   Math.max(1, ...eligibleCells.value.map((cell) => cell.count)),
 )
+const researchMatrixCharts = computed(() => {
+  const research = analytics.value?.research
+  if (!research) return []
+  const ids = [
+    'chart-matrix-human_need__technical_domain',
+    'chart-matrix-technical_domain__technical_layer',
+    'chart-matrix-primary_domain__product_form',
+  ]
+  return ids.flatMap((chartId) => {
+    const spec = research.chart_specs.find((item) => item.chart_id === chartId)
+    const dataset = spec
+      ? research.chart_datasets.find((item) => item.dataset_id === spec.dataset_id)
+      : undefined
+    return spec && dataset ? [{ spec, dataset }] : []
+  })
+})
 
 function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
   return eligibleCells.value.find(
@@ -89,7 +106,23 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
       </div>
     </section>
 
-    <section v-else-if="dataReady" class="matrix-panel panel">
+    <section v-if="researchMatrixCharts.length" class="research-matrices">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Business × Technology</p>
+          <h2>从人类需要下钻到技术范畴与实现层级</h2>
+        </div>
+        <p>单元格包含 count、行列分母、support 与 lift；关联不解释为因果。</p>
+      </div>
+      <AnalyticsChart
+        v-for="pair in researchMatrixCharts"
+        :key="pair.spec.chart_id"
+        :spec="pair.spec"
+        :dataset="pair.dataset"
+      />
+    </section>
+
+    <section v-if="dataReady && eligibleCells.length" class="matrix-panel panel">
       <header>
         <div>
           <p class="eyebrow">User × Job To Be Done</p>
@@ -189,6 +222,11 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
   padding: 32px;
   border-left: 3px solid var(--blue);
   background: var(--blue-soft);
+}
+
+.research-matrices {
+  display: grid;
+  gap: 18px;
 }
 
 .matrix-panel {

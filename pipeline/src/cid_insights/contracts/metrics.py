@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import Field
 
 from cid_insights.contracts.base import ContractModel
+from cid_insights.contracts.research_analytics import ResearchAnalyticsPayload
 
 
 class AnalyticsGuardrails(ContractModel):
@@ -119,7 +120,7 @@ class AnalyticsMeta(ContractModel):
 
 
 class AnalyticsPayload(ContractModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["2.0"] = "2.0"
     meta: AnalyticsMeta
     guardrails: AnalyticsGuardrails
     trend_windows: list[TrendWindowCoverage]
@@ -127,3 +128,4 @@ class AnalyticsPayload(ContractModel):
     association_rules: list[AssociationRule]
     similar_projects: list[SimilarProject]
     insight_candidates: list[InsightCandidate]
+    research: ResearchAnalyticsPayload

@@ -1,7 +1,7 @@
 # 当前状态
 
-> 更新时间：2026-08-07
-> 实施基线：V1.8
+> 更新时间：2026-08-10
+> 实施基线：Research Analytics 2.0 / Macro Insight 2.0
 
 日常执行的当前数字、最近任务和下一步见
 [执行进度](../operations/执行进度.md)；本文保留阶段判断、交付边界和长期差距。
@@ -26,10 +26,10 @@
 新鲜度门槛。后续只需增量处理新增、实质变化或明确要求重分析的项目。实际操作命令见
 [日常操作](../operations/日常操作.md)。
 
-第二个 LLM 步骤已经进入工程框架：Python 完成整体统计后，Macro Insight Agent 基于冻结
-指标，从业务、商业、社会和技术视角形成宏观报告。Job、Report、Metric Evidence Map、
-Agent Run、指标复算校验、控制面入口和 MySQL Migration 已实现；报告定时生产仍保持手动，
-Web 可通过 `PublishOnline` 按依赖顺序发布。
+第二个 LLM 步骤已经进入工程框架：Python 完成 Research Analytics 2.0 后，Macro Insight
+Agent 只读取有界冻结研究包，从业务、商业、社会和技术视角形成带类型引用的宏观结论；程序
+解析统计值、校验引用和措辞并编译最终报告。Job、Report、Evidence Map、Agent Run、控制面、
+RDS 持久化和 Web 图表契约已实现；报告定时生产仍保持手动，Web 可通过 `PublishOnline` 发布。
 
 当前重点不是继续扩展宽泛标签或重复回填已经合格的项目，而是：
 
@@ -72,7 +72,7 @@ Web 可通过 `PublishOnline` 按依赖顺序发布。
 | 链接检查覆盖 | 2,725 / 2,725（100.0%） | 2,162 / 2,725 站点存在或限制自动检查；563 待复查 |
 | 达到门槛的变化候选 | 101 | 低覆盖或小样本时由程序抑制 |
 
-数据版本 `data-1d9fe44a5158bfff96f3` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.2` · 质量策略 `1.4` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-08-04T03:23:33Z`
+数据版本 `data-148d158da4df65ea3ff1` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.2` · 质量策略 `1.4` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-08-09T20:46:22Z`
 <!-- cid-insights:owner-status:end -->
 
 本区块记录最近一次明确生成的发布快照，不随每个项目 Insight 晋级自动改写。实时生产覆盖以
@@ -147,8 +147,10 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 ### 确定性分析与发布
 
 - Canonical 项目数据；
-- 基础盘点、构成、交叉矩阵、关联、相似度和趋势候选；
-- 双期项目数与分析覆盖门槛；
+- Research Analytics 2.0 的版本化 Metric Registry；
+- ISO 周与自然月周期总体、稀疏观察、Wilson 区间、Newcombe 两期比较与 BH FDR；
+- 按开发者聚类且调整来源板面的 GEE 趋势，以及 Theil–Sen、未调整模型和开发者归一化敏感性；
+- 交叉矩阵、关联、相似度、Evidence Grade、候选与 Chart Dataset / Spec；
 - DuckDB + Parquet Analytical Snapshot；
 - SQL 对账、文件清单和 SHA-256；
 - 不可变 Serving 版本和原子 `current.json`；
@@ -161,8 +163,10 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 - `MacroPrepare → MacroResearch → MacroFinalize → MacroApprove` 独立控制面；
 - 周、月、趋势、季度与专题任务契约；
+- `MacroPrepare` 从同一 Analytics Run 生成有界 `research-pack.json`，不把全量 Serving 交给 Agent；
 - 业务/商业/社会与技术/技术栈双主线输出；
-- 每个 Claim 绑定 Metric、Matrix 或 Insight Candidate，并复算字段路径与精确值；
+- 每个 Claim 声明类型、视角、证据等级、替代解释和限制，并通过 Typed Reference 绑定冻结字段；
+- LLM 不写最终数字；程序解析引用、阻断数字漂移和越界措辞，并确定性生成 Markdown；
 - CLI 与 Desktop 复用同一 Prompt；Agent Run 保存实际模型、推理强度和数据版本；
 - 不可变报告资产默认进入人工复核状态；`MacroApprove` 生成独立
   `owner-review.json`，不改写 Agent 报告。认证 API 校验批准决定和报告 Bundle 哈希后才允许
@@ -185,7 +189,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### 产品网页
 
-- Vue 3、TypeScript、Vite、Apache ECharts；
+- Vue 3、TypeScript、Vite、Apache ECharts 6.1；
 - 生产数据经 FastAPI 公开读接口加载，本地测试可回退到 Serving 快照；
 - Overview、Discover、Projects、Project、Trends、Landscape、Reports、Methodology；
 - 项目搜索、筛选、排序、分页、可复制 URL 和 CSV；
@@ -195,6 +199,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
   URL 的来源记录保持可追溯但不生成伪项目身份；
 - 历史分析中的机器式字段值在详情页转换为可阅读文本，不直接暴露下划线标识；
 - 图表数据表、CSV、键盘、移动端、reduced motion 与 axe 回归。
+- Research 图表由版本化 Chart Dataset / Spec 驱动，已覆盖排序条形图、带区间时间序列、
+  效应量森林图和交叉热力矩阵；浏览器不重算统计口径；
 - 所有主要数据页面使用统一、可访问的首次加载状态；Discover、Trends、Landscape 和
   Reports 在请求完成前不会把“尚未加载”误显示为无分析、样本不足或未达到发布门槛；
 - 所有数据请求失败状态提供可键盘操作的同页重试；失败的版本指针或 Payload Promise
@@ -317,7 +323,9 @@ Owner 分析接下来 N 个未覆盖项目：
 - 基于冻结统计生成并校验一份真实周报 Macro Insight；报告保持 `needs_review`，等待 Owner
   审核，不因系统验收而绕过人工发布门槛；
 - 同一正式输入重复编译保持数据版本 `data-0af4d7ecf05bdd805fbc` 不变；
-- 完整验证通过 252 个 Python 测试、15 个 Web 单元测试和 46 个桌面 / 移动浏览器 E2E；
+- 2026-08-10 使用全部 2,725 个当前合格项目完成 Research Analytics 2.0 真实编译：23 张
+  DuckDB 关系表、15 项独立对账全部通过；Serving 与 Analytical Snapshot 共享同一数据版本；
+- 周报与全历史月度趋势的 MacroPrepare 已生成有界研究包并通过契约校验；
 - 真实上游 revision 增量同步和零变化幂等；
 - 单项目真实 Agent 研究、Evidence、来源快照、校验和发布；
 - 人工复核、拒绝、恢复和发布中断重试；

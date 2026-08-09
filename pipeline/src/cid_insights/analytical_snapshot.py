@@ -541,6 +541,133 @@ def _metrics_relations(
         )
         for insight in analytics.insight_candidates
     )
+    research = analytics.research
+    period_population_rows = tuple(
+        (
+            dataset.data_version,
+            research.run.analytics_run_id,
+            population.period.period_id,
+            population.period.grain,
+            population.period.start,
+            population.period.end,
+            population.period.status,
+            population.period.observed_days,
+            population.period.total_days,
+            population.denominator,
+        )
+        for population in research.period_populations
+    )
+    metric_definition_rows = tuple(
+        (
+            dataset.data_version,
+            research.run.analytics_run_id,
+            definition.metric_id,
+            definition.metric_version,
+            definition.period_grain,
+            definition.dimension,
+            definition.dimension_value,
+            definition.multi_value_policy,
+            definition.denominator_policy,
+            definition.unknown_policy,
+            definition.uncertainty_method,
+            definition.minimum_material_effect_pp,
+            _json(definition.model_dump(mode="json")),
+        )
+        for definition in research.metric_definitions
+    )
+    metric_observation_rows = tuple(
+        (
+            dataset.data_version,
+            research.run.analytics_run_id,
+            observation.observation_id,
+            observation.metric_id,
+            observation.period.period_id,
+            observation.period.grain,
+            observation.period.start,
+            observation.period.end,
+            observation.period.status,
+            observation.value,
+            observation.count,
+            observation.denominator,
+            observation.unknown_count,
+            observation.coverage,
+            observation.known_only_value,
+            observation.uncertainty.low,
+            observation.uncertainty.high,
+            _json(observation.project_ids),
+        )
+        for observation in research.observations
+    )
+    comparison_rows = tuple(
+        (
+            dataset.data_version,
+            research.run.analytics_run_id,
+            comparison.comparison_id,
+            comparison.metric_id,
+            comparison.recent_count,
+            comparison.baseline_count,
+            comparison.recent_denominator,
+            comparison.baseline_denominator,
+            comparison.recent_share,
+            comparison.baseline_share,
+            comparison.share_change_pp,
+            comparison.difference_uncertainty.low,
+            comparison.difference_uncertainty.high,
+            comparison.p_value,
+            comparison.q_value,
+            comparison.material_effect,
+            comparison.comparable,
+            _json(comparison.model_dump(mode="json")),
+        )
+        for comparison in research.comparisons
+    )
+    trend_result_rows = tuple(
+        (
+            dataset.data_version,
+            research.run.analytics_run_id,
+            trend.trend_id,
+            trend.metric_id,
+            trend.grain,
+            trend.direction,
+            trend.coefficient,
+            trend.standard_error,
+            trend.p_value,
+            trend.q_value,
+            trend.robust_slope,
+            trend.source_adjusted_direction,
+            trend.developer_normalized_direction,
+            trend.sensitivity_conflict,
+            trend.confounding_warning,
+            trend.evidence_grade,
+            _json(trend.model_dump(mode="json")),
+        )
+        for trend in research.trends
+    )
+    chart_dataset_rows = tuple(
+        (
+            dataset.data_version,
+            research.run.analytics_run_id,
+            chart.dataset_id,
+            _json(chart.columns),
+            _json(chart.rows),
+            _json(chart.metric_ids),
+        )
+        for chart in research.chart_datasets
+    )
+    chart_spec_rows = tuple(
+        (
+            dataset.data_version,
+            research.run.analytics_run_id,
+            chart.chart_id,
+            chart.dataset_id,
+            chart.family,
+            chart.variant,
+            chart.question,
+            chart.renderer,
+            _json(chart.model_dump(mode="json")),
+        )
+        for chart in research.chart_specs
+    )
     report_rows = tuple(
         (
             dataset.data_version,
@@ -694,6 +821,146 @@ def _metrics_relations(
         ),
         _RelationSpec(
             layer="metrics",
+            name="research_period_populations",
+            columns=(
+                ("data_version", "VARCHAR"),
+                ("analytics_run_id", "VARCHAR"),
+                ("period_id", "VARCHAR"),
+                ("period_grain", "VARCHAR"),
+                ("period_start", "DATE"),
+                ("period_end", "DATE"),
+                ("period_status", "VARCHAR"),
+                ("observed_days", "INTEGER"),
+                ("total_days", "INTEGER"),
+                ("denominator", "BIGINT"),
+            ),
+            rows=period_population_rows,
+        ),
+        _RelationSpec(
+            layer="metrics",
+            name="research_metric_definitions",
+            columns=(
+                ("data_version", "VARCHAR"),
+                ("analytics_run_id", "VARCHAR"),
+                ("metric_id", "VARCHAR"),
+                ("metric_version", "INTEGER"),
+                ("period_grain", "VARCHAR"),
+                ("dimension", "VARCHAR"),
+                ("dimension_value", "VARCHAR"),
+                ("multi_value_policy", "VARCHAR"),
+                ("denominator_policy", "VARCHAR"),
+                ("unknown_policy", "VARCHAR"),
+                ("uncertainty_method", "VARCHAR"),
+                ("minimum_material_effect_pp", "DOUBLE"),
+                ("payload_json", "JSON"),
+            ),
+            rows=metric_definition_rows,
+        ),
+        _RelationSpec(
+            layer="metrics",
+            name="research_metric_observations",
+            columns=(
+                ("data_version", "VARCHAR"),
+                ("analytics_run_id", "VARCHAR"),
+                ("observation_id", "VARCHAR"),
+                ("metric_id", "VARCHAR"),
+                ("period_id", "VARCHAR"),
+                ("period_grain", "VARCHAR"),
+                ("period_start", "DATE"),
+                ("period_end", "DATE"),
+                ("period_status", "VARCHAR"),
+                ("metric_value", "DOUBLE"),
+                ("count", "BIGINT"),
+                ("denominator", "BIGINT"),
+                ("unknown_count", "BIGINT"),
+                ("coverage", "DOUBLE"),
+                ("known_only_value", "DOUBLE"),
+                ("ci_low", "DOUBLE"),
+                ("ci_high", "DOUBLE"),
+                ("project_ids_json", "JSON"),
+            ),
+            rows=metric_observation_rows,
+        ),
+        _RelationSpec(
+            layer="metrics",
+            name="research_comparisons",
+            columns=(
+                ("data_version", "VARCHAR"),
+                ("analytics_run_id", "VARCHAR"),
+                ("comparison_id", "VARCHAR"),
+                ("metric_id", "VARCHAR"),
+                ("recent_count", "BIGINT"),
+                ("baseline_count", "BIGINT"),
+                ("recent_denominator", "BIGINT"),
+                ("baseline_denominator", "BIGINT"),
+                ("recent_share", "DOUBLE"),
+                ("baseline_share", "DOUBLE"),
+                ("share_change_pp", "DOUBLE"),
+                ("difference_ci_low", "DOUBLE"),
+                ("difference_ci_high", "DOUBLE"),
+                ("p_value", "DOUBLE"),
+                ("q_value", "DOUBLE"),
+                ("material_effect", "BOOLEAN"),
+                ("comparable", "BOOLEAN"),
+                ("payload_json", "JSON"),
+            ),
+            rows=comparison_rows,
+        ),
+        _RelationSpec(
+            layer="metrics",
+            name="research_trend_results",
+            columns=(
+                ("data_version", "VARCHAR"),
+                ("analytics_run_id", "VARCHAR"),
+                ("trend_id", "VARCHAR"),
+                ("metric_id", "VARCHAR"),
+                ("period_grain", "VARCHAR"),
+                ("direction", "VARCHAR"),
+                ("coefficient", "DOUBLE"),
+                ("standard_error", "DOUBLE"),
+                ("p_value", "DOUBLE"),
+                ("q_value", "DOUBLE"),
+                ("robust_slope", "DOUBLE"),
+                ("source_adjusted_direction", "VARCHAR"),
+                ("developer_normalized_direction", "VARCHAR"),
+                ("sensitivity_conflict", "BOOLEAN"),
+                ("confounding_warning", "BOOLEAN"),
+                ("evidence_grade", "VARCHAR"),
+                ("payload_json", "JSON"),
+            ),
+            rows=trend_result_rows,
+        ),
+        _RelationSpec(
+            layer="metrics",
+            name="research_chart_datasets",
+            columns=(
+                ("data_version", "VARCHAR"),
+                ("analytics_run_id", "VARCHAR"),
+                ("dataset_id", "VARCHAR"),
+                ("columns_json", "JSON"),
+                ("rows_json", "JSON"),
+                ("metric_ids_json", "JSON"),
+            ),
+            rows=chart_dataset_rows,
+        ),
+        _RelationSpec(
+            layer="metrics",
+            name="research_chart_specs",
+            columns=(
+                ("data_version", "VARCHAR"),
+                ("analytics_run_id", "VARCHAR"),
+                ("chart_id", "VARCHAR"),
+                ("dataset_id", "VARCHAR"),
+                ("family", "VARCHAR"),
+                ("variant", "VARCHAR"),
+                ("question", "VARCHAR"),
+                ("renderer", "VARCHAR"),
+                ("payload_json", "JSON"),
+            ),
+            rows=chart_spec_rows,
+        ),
+        _RelationSpec(
+            layer="metrics",
             name="publications",
             columns=(
                 ("data_version", "VARCHAR"),
@@ -815,6 +1082,26 @@ def _reconcile(
             "trend_window_count",
             len(analytics.trend_windows),
             "SELECT count(*) FROM trend_window_coverage",
+        ),
+        (
+            "research_period_population_count",
+            len(analytics.research.period_populations),
+            "SELECT count(*) FROM research_period_populations",
+        ),
+        (
+            "research_metric_definition_count",
+            len(analytics.research.metric_definitions),
+            "SELECT count(*) FROM research_metric_definitions",
+        ),
+        (
+            "research_metric_observation_count",
+            len(analytics.research.observations),
+            "SELECT count(*) FROM research_metric_observations",
+        ),
+        (
+            "research_chart_spec_count",
+            len(analytics.research.chart_specs),
+            "SELECT count(*) FROM research_chart_specs",
         ),
         (
             "publication_count",
