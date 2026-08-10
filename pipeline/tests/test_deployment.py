@@ -234,6 +234,8 @@ def test_production_proxy_accepts_current_publication_bundle() -> None:
     nginx = (repository_root / "deploy/nginx.conf").read_text(encoding="utf-8")
 
     assert "client_max_body_size 256m;" in nginx
+    assert "proxy_request_buffering off;" in nginx
+    assert "proxy_buffering off;" in nginx
 
 
 def test_container_nginx_proxies_to_compose_api_without_recomputing_web_data() -> None:
