@@ -244,8 +244,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
   不再把暂停日程中的历史额度当作当前手动运行上限；
 - 维护批次已批准结果的检查点发布；有 pending 时保留批次，全部解决后收口批次，两个
   阶段都不推进来源基线；
-- GitHub Actions 负责质量与可选 Pages，不承担本地 ChatGPT 研究；ECS cron 仅处理上游
-  Raw / Normalized 同步；
+- GitHub Actions 负责应用质量、生产 Compose / Dockerfile 与可选 Pages 验证，不承担本地
+  ChatGPT 研究或生产凭据托管；暂停的 ECS 上游同步尚未迁入容器任务；
 - 静态托管或 ECS 只决定个人博客子域名的技术承载方式，不改变私有生产边界。
 
 `config/schedules/daily.json` 只保留暂停自动化的版本化契约，不表示已启用。恢复无人值守前
@@ -365,9 +365,11 @@ Owner 分析接下来 N 个未覆盖项目：
 - 已提供 ECS cron 上游同步脚本；脚本带运行锁，通过 API 上传 Raw 与 Normalized 数据，
   不向仓库提交每日原始 Markdown；
 - GitHub Actions 不承担生产数据同步，避免额外账单消耗；
-- FastAPI、Vue Web 与 Nginx 已部署到 ECS；`https://cidi.pystone.net`、公开读取 API 和真实
-  RDS 均已完成基础连通验收。线上 current Web Release 仍独立于本地最新 Serving，需要显式
-  验证和发布，不以本地编译自动切换。
+- FastAPI、Vue Web 与 Nginx 已由 Docker Compose 隔离部署到 ECS；生产 Release
+  `20260810T114534Z` 对应 commit `308c8be`，API / Web 容器健康、MySQL 0001–0007 Migration
+  对齐、真实 Chromium 冒烟 4/4 通过。`https://cidi.pystone.net`、公开读取 API 和真实 RDS
+  均已完成连通验收。线上 current Web Release 仍独立于本地最新 Serving，需要显式验证和发布，
+  不以本地编译或应用部署自动切换。
 
 ### 尚未完成或尚未验证
 
