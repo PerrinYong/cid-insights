@@ -3,6 +3,7 @@ import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pytest
 from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
 from cid_insights.contracts.analysis import (
     AnalysisJob,
@@ -417,6 +418,10 @@ def test_review_resolution_is_fingerprinted_and_persisted_with_validated_analysi
     )
 
 
+@pytest.mark.skipif(
+    not LEGACY_ANALYSIS_ARTIFACT.is_dir(),
+    reason="requires the private quarantined legacy corpus",
+)
 def test_legacy_gpt5_analysis_is_rejected_by_publication_policy() -> None:
     decision, bundle = validate_analysis_job_output(
         job=load_analysis_job(REAL_ANALYSIS_JOB),
@@ -699,6 +704,10 @@ def test_required_source_snapshot_manifest_keeps_research_incomplete(
     assert summary.approved_count == 0
 
 
+@pytest.mark.skipif(
+    not FORMAL_ANALYSIS_ARTIFACTS.is_dir(),
+    reason="requires the private formal analysis corpus",
+)
 def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
     policy = load_quality_policy(QUALITY_POLICY)
     taxonomy = load_taxonomy(TAXONOMY)

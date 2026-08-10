@@ -15,6 +15,10 @@ from cid_insights.readme_summary import (
 )
 
 PUBLIC_DATA_ROOT = Path("apps/web/public/data")
+pytestmark = pytest.mark.skipif(
+    not (PUBLIC_DATA_ROOT / "current.json").is_file(),
+    reason="requires the private compiled Web publication",
+)
 
 
 def _current_overview() -> OverviewPayload:

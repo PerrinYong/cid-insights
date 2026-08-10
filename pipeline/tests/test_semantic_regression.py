@@ -3,12 +3,17 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
 from cid_insights.semantic_regression import inspect_semantic_regressions
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 REGRESSION_PATH = REPOSITORY_ROOT / "config/quality/semantic-regression.json"
 ANALYSIS_ROOT = REPOSITORY_ROOT / "data/analysis-artifacts"
 QUALITY_POLICY_PATH = REPOSITORY_ROOT / "config/quality/defaults.json"
+pytestmark = pytest.mark.skipif(
+    not ANALYSIS_ROOT.is_dir(),
+    reason="requires the private formal analysis corpus",
+)
 
 
 def test_project_analysis_22_semantic_regressions_are_current() -> None:

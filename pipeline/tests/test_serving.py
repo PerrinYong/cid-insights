@@ -966,6 +966,10 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert next_version_history.current_data_version == next_generator_manifest_path.parent.name
 
 
+@pytest.mark.skipif(
+    not Path("apps/web/public/data/current.json").is_file(),
+    reason="requires the private compiled Web publication",
+)
 def test_repository_public_data_keeps_only_the_current_deployable_bundle() -> None:
     public_data_root = Path("apps/web/public/data")
     current = CurrentServingVersion.model_validate_json(
