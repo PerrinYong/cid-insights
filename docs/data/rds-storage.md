@@ -275,6 +275,7 @@ Migration 即可；在真正迁移前，不维护 PostgreSQL 类别名、配置�
 5. Bearer Token、Schema、依赖顺序、内容哈希和幂等回执；
 6. `sh`、PowerShell、Batch 与 Python CLI 控制入口；
 7. `DatabaseMigrate`、`SubmitCurrent`、`PublishOnline` 分工明确，无直连同步旁路。
+8. Research Analytics 的 `metric_id` 使用 `utf8mb4_bin`，可稳定保存包含原始中文维度值的指标标识。
 
 已完成真实 RDS Migration、ECS 私网连接、访问控制、首次项目数据装载和公开读取基础验收。
 仍需持续生产验收：TLS CA 强制校验、并发连接、事务回滚、自动备份、监控告警和恢复演练。

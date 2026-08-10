@@ -123,6 +123,24 @@ def test_macro_validation_migration_replaces_owner_approval_storage() -> None:
     assert "ELSE 'legacy_unvalidated'" in migration
 
 
+def test_metric_identifier_migration_accepts_unicode_dimension_values() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0008_unicode_metric_identifiers.sql").read_text(
+        encoding="utf-8"
+    )
+
+    for table in (
+        "analytics_metric_definitions",
+        "analytics_metric_observations",
+        "analytics_comparisons",
+        "analytics_trend_results",
+        "analytics_rolling_windows",
+    ):
+        assert f"ALTER TABLE {table}" in migration
+    assert migration.count("CHARACTER SET utf8mb4 COLLATE utf8mb4_bin") == 5
+    assert "DROP TABLE" not in migration.upper()
+    assert "TRUNCATE TABLE" not in migration.upper()
+
+
 def test_serving_paths_map_to_stable_database_document_identities() -> None:
     assert _document_identity("overview.json") == ("overview", "root")
     assert _document_identity("analysis-health.json") == ("analysis_health", "root")
