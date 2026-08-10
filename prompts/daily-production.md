@@ -99,17 +99,20 @@
 4. 只写入 Analysis Job 的 `output_directory`。
 5. `agent-run.json.source_fingerprint` 必须逐字复制 Analysis Job 中的值。
 6. 每项事实绑定实际访问的证据；推断和未知信息明确标记。
-7. 所有带 `Z` 的时间使用真实 UTC；本地时间必须先转换，不得直接追加 `Z`。
-8. 宿主若明确提供 token 与费用，则写入 `agent-run.json.usage`；否则将 token 和
+7. 项目简介、摘要和所有分析结论必须保留上游已知信息，并具体说明用户任务/场景、产品能力/
+   工作流和问题/结果。可套用于无关项目的通用句必须在同一 Attempt 内重写，不能因 Schema 合法
+   而通过。
+8. 所有带 `Z` 的时间使用真实 UTC；本地时间必须先转换，不得直接追加 `Z`。
+9. 宿主若明确提供 token 与费用，则写入 `agent-run.json.usage`；否则将 token 和
    cost measurement 记为 `unavailable`，不得从耗时猜测用量或费用。
-9. 新产物使用 Agent Run 1.2，必须写入实际执行者、实际 LLM 模型标识、
+10. 新产物使用 Agent Run 1.2，必须写入实际执行者、实际 LLM 模型标识、
    `reasoning_effort`、`service_tier`、`execution_surface=chatgpt_desktop_scheduled_task` 和
    `orchestration_prompt=prompts/daily-production.md`，以及 Prompt / Schema /
    Taxonomy 版本。当前任务标准配置为
    `gpt-5.6-terra` + `medium` + `standard`；产物仍以宿主实际报告值为准。模型、推理强度
    或服务档位不得写成
    `unknown`、通用占位符或人为升级后的名称。
-10. 运行：
+11. 运行：
 
    ```powershell
    python -m cid_insights validate-bundle `
@@ -117,7 +120,7 @@
      --job <job_directory>/analysis-job.json
    ```
 
-11. 校验通过后立即执行：
+12. 校验通过后立即执行：
 
     ```powershell
     python -m cid_insights finish-research-attempt `
@@ -125,7 +128,7 @@
       --outcome success
     ```
 
-12. 研究或校验明确失败且当前任务仍可执行命令时，执行：
+13. 研究或校验明确失败且当前任务仍可执行命令时，执行：
 
     ```powershell
     python -m cid_insights finish-research-attempt `
