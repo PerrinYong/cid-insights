@@ -306,19 +306,28 @@ test('data pages distinguish loading from empty or insufficient samples', async 
     },
   ]
 
+  let releaseDataRequests: () => void = () => undefined
+  let dataRequestsReleased = Promise.resolve()
   await page.route('**/data/**', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 350))
+    await dataRequestsReleased
     await route.continue()
   })
 
   for (const loadingCase of loadingCases) {
+    dataRequestsReleased = new Promise<void>((resolve) => {
+      releaseDataRequests = resolve
+    })
     await page.goto(loadingCase.path)
     const loadingNotice = page.getByTestId('data-loading')
-    await expect(loadingNotice).toHaveText(loadingCase.message)
-    await expect(loadingNotice).toHaveAttribute('role', 'status')
-    await expect(loadingNotice).toHaveAttribute('aria-busy', 'true')
-    if (loadingCase.prematureConclusion) {
-      await expect(page.getByText(loadingCase.prematureConclusion, { exact: true })).toHaveCount(0)
+    try {
+      await expect(loadingNotice).toHaveText(loadingCase.message)
+      await expect(loadingNotice).toHaveAttribute('role', 'status')
+      await expect(loadingNotice).toHaveAttribute('aria-busy', 'true')
+      if (loadingCase.prematureConclusion) {
+        await expect(page.getByText(loadingCase.prematureConclusion, { exact: true })).toHaveCount(0)
+      }
+    } finally {
+      releaseDataRequests()
     }
     await expect(loadingNotice).toHaveCount(0, { timeout: 5_000 })
   }

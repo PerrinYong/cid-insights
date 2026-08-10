@@ -216,6 +216,7 @@ def test_production_compose_isolates_api_web_and_migration() -> None:
     assert "cid-insights/api:${CID_RELEASE_ID}" in compose
     assert "cid-insights/web:${CID_RELEASE_ID}" in compose
     assert 'ports:\n      - "80:80"\n      - "443:443"' in compose
+    assert "mem_limit: 1024m" in compose
     assert 'expose:\n      - "8080"' in compose
     assert "condition: service_healthy" in compose
     assert "profiles:\n      - operations" in compose
@@ -226,6 +227,13 @@ def test_production_compose_isolates_api_web_and_migration() -> None:
     api_dockerfile = (repository_root / "deploy/docker/api.Dockerfile").read_text(encoding="utf-8")
     assert "UV_PROJECT_ENVIRONMENT=/opt/cid-insights/venv" in api_dockerfile
     assert "COPY --from=builder /opt/cid-insights/venv /opt/cid-insights/venv" in api_dockerfile
+
+
+def test_production_proxy_accepts_current_publication_bundle() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    nginx = (repository_root / "deploy/nginx.conf").read_text(encoding="utf-8")
+
+    assert "client_max_body_size 256m;" in nginx
 
 
 def test_container_nginx_proxies_to_compose_api_without_recomputing_web_data() -> None:
