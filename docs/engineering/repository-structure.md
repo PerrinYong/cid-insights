@@ -62,7 +62,7 @@
 
 - `daily-production.md`：已暂停的本地日常自动化契约，不代表当前已启用；
 - `maintenance-assessment.md`：Owner 聊天询问当前维护需求时使用的非执行评估契约；
-- `maintenance-cycle.md`：Main Session 日、周、月维护的统一契约；
+- `maintenance-cycle.md`：Main Session 根据当前进度自动执行来源、项目、周期分析与线上发布的统一契约；
 - `project-insight-goal.md`：Main Session 长期项目分析 Goal 的协调契约；
 - `project-insight-run.md`：CLI 与 ChatGPT Desktop 单批任务共同使用的有界运行 Prompt；
 - `project-insight-desktop-session.md`：Desktop 多批循环入口模板；

@@ -212,7 +212,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### 日常运行
 
-- 本地自动生产循环当前暂停；Owner 通过统一 Main Session 周期入口或单步控制面
+- 本地自动生产循环当前暂停；Owner 通过无参数的 Main Session 统一维护入口或单步控制面
   显式启动，执行契约见 `prompts/maintenance-cycle.md`；
 - 单项目研究使用 `gpt-5.6-terra` / `medium` / Standard；周、月、趋势与其他宏观研究
   使用 `gpt-5.6-sol` / `medium` / Standard；实际运行记录而不是配置声明是模型证明；

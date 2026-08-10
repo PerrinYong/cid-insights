@@ -78,8 +78,15 @@ Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固�
 
 Owner 询问“当前需要做什么维护”“最近有哪些任务”或同义问题时，不视为执行授权。Agent 必须
 完整执行 `prompts/maintenance-assessment.md`：检查本地覆盖、活动与异常、上游 revision、周期
-报告和必要的线上状态，按优先级给出任务、参数与可直接确认的执行 Prompt，然后停止等待 Owner。
+报告和必要的线上状态，按优先级给出任务与可直接确认的执行 Prompt，然后停止等待 Owner。
 不得在评估阶段运行 `Prepare`、创建 Job、执行 LLM、Compile、上传、发布或部署。
+
+Owner 明确要求“执行统一维护”或在评估后确认“按刚才建议执行”时，完整执行
+`prompts/maintenance-cycle.md`。Owner 无需提供周期、截止日期、Run ID 或线上模式：Agent 以
+`Asia/Shanghai` 当前时间为截止点，根据当前进度自动确定任务并生成 ID。必须先同步
+`config/sources/sources.json` 指定的真实项目资料源，再判断队列、统计和报告是否完成；公共成果
+Submodule 不是资料源。统一维护默认授权通过已配置的认证 API 增量更新 RDS 和必要的 Web Release，
+但不授权部署 ECS、修改服务实现或基础设施。
 
 进度文档只在一轮项目处理完成、数据库持久化检查点、异常暂停或 Owner 明确要求时更新；不要在
 每个项目、每次 `Finalize` 或只读检查后重复更新。到达上述边界时执行：
@@ -159,7 +166,7 @@ Main Session 的启动消息只说明本次任务和参数，完整协调规则�
 | 任务 | Main Session Prompt |
 | --- | --- |
 | 聊天式维护评估 | `prompts/maintenance-assessment.md` |
-| 日/周/月周期维护 | `prompts/maintenance-cycle.md` |
+| 统一维护 | `prompts/maintenance-cycle.md` |
 | 长期项目 Insight Goal | `prompts/project-insight-goal.md` |
 | 总体、周/月/季和专题宏观 Insight | `prompts/macro-insight-goal.md` |
 | 趋势 Insight | `prompts/trend-insight-goal.md` |

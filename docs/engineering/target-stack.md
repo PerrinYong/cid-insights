@@ -214,12 +214,12 @@ Vite 生成独立 HTML、CSS 和 JavaScript。后端以 RDS 中的 current Web R
 
 ## 7. 自动化与控制面
 
-- Codex / ChatGPT Main Session：统一周期维护、项目级滚动并行研究和宏观研究；
+- Codex / ChatGPT Main Session：统一维护、项目级滚动并行研究和宏观研究；
 - ECS cron：仅做上游 Raw / Normalized 增量同步，不执行 LLM；
 - GitHub Actions：代码、Schema、测试、构建质量和可选前端部署，不执行生产数据同步；
 - 确定性 CLI：同步、校验、聚合、宏观输入冻结、报告引用校验、浏览器数据发布和来源基线推进；
-- 定时研究能力保留但当前未启用；上传、Web Release 和 ECS 部署仍是
-  显式、独立、可审计的步骤。
+- 定时研究能力保留但当前未启用；明确启动统一维护后，认证上传和必要的 Web Release 是默认且
+  可审计的收尾步骤；ECS 部署仍是独立授权的步骤。
 
 ## 8. 工程质量
 

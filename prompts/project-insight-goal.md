@@ -1,13 +1,15 @@
 # CID Project Insight Main Session Goal
 
-本 Prompt 供 Codex Main Session 协调长期项目分析。启动消息只提供本次参数；本文件规定完整执行契约。
+本 Prompt 供 Codex Main Session 协调长期项目分析。启动消息可以提供目标数量和并发；本文件规定
+完整执行契约。
 
 ## 本次参数
 
-- Campaign ID：由启动消息提供，必须唯一且稳定；
+- Campaign ID：优先由控制面生成；需要显式值时由 Main Session 生成唯一、稳定的 ID；
 - 目标数量：`N` 或“直到当前待分析队列为空”；
 - 并发数：1–10；
-- 数据库检查点：由启动消息明确，未指定时只保留本地正式资产。
+- 数据库检查点：独立 Project Insight Goal 未指定时只保留本地正式资产；统一维护调用本 Goal 时，
+  完成后默认提交线上。
 
 ## 目标
 
@@ -17,30 +19,35 @@ Analysis Artifact。使用 ChatGPT/Codex Desktop 原生独立子 Session，保�
 
 ## 执行
 
-1. 读取 `AGENTS.md`，查询 `Inspect`、`Status`、`DesktopWorkerPool` 和 `DesktopWorkers` 契约。
-2. 运行 `Inspect` 与 `Status`。存在 Review、Repair 或活动 Attempt 时，先按控制面恢复；不得为
+1. 读取 `AGENTS.md`，查询 `Preflight`、`Inspect`、`Prepare`、`Status`、`DesktopWorkerPool` 和
+   `DesktopWorkers` 契约。
+2. 运行 `Preflight` 与 `Inspect`，获取 `config/sources/sources.json` 指定的上游最新 revision，
+   然后以自动生成的 Run ID 执行 `Prepare`。必须先让本地来源快照对齐现实来源，再确定分析队列；
+   公共成果 Submodule 不是项目资料源。
+3. 运行 `Status`。存在 Review、Repair 或活动 Attempt 时，先按控制面恢复；不得为
    同一项目创建第二个活动 Job。
-3. 在 Main Session 创建或继续一个 Goal，目标就是本文件定义的 Campaign。不要为每一轮新建
+4. 在 Main Session 创建或继续一个 Goal，目标就是本文件定义的 Campaign。不要为每一轮新建
    Goal，也不要把 Worker 当成独立 Goal。
-4. 运行：
+5. 运行：
 
    ```powershell
    .\scripts\cid-insights.ps1 -Phase DesktopWorkers -RunId <campaign-id> `
      -WorkerCount <并发数> -Limit <目标数量>
    ```
 
-5. 完整执行 `data/owner/desktop-workers-request.md`。优先复用
+6. 完整执行 `data/owner/desktop-workers-request.md`。优先复用
    `data/owner/desktop-worker-pool.json` 中已登记的稳定 Worker；只在登记缺失或 Session 已确认
    不可恢复时创建并登记新子 Session。必须使用 Desktop 原生子 Session，不得以 Codex CLI 子进程
    冒充。
-6. Worker 完整执行其 Run 的 `agent-request.md`。该请求继续加载
+7. Worker 完整执行其 Run 的 `agent-request.md`。该请求继续加载
    `prompts/project-insight-run.md`、`prompts/project-insight.md`、Job、Schema 与 Taxonomy。
    Worker 只写自己的 Job output，不执行 Finalize、数据库、部署或 Git 操作。
-7. 任一 Worker 完成后，Main Session 立即执行 `DesktopWorkerAdvance`，完成该 Run 的 Finalize
+8. 任一 Worker 完成后，Main Session 立即执行 `DesktopWorkerAdvance`，完成该 Run 的 Finalize
    和原子补位，并把新 `request_path` 发回同一 Worker；不得等待其他 Worker 形成批次屏障。
-8. 单个 Worker 出现 Review、Repair、失败、模型不合规或活动 Attempt 时，只暂停该 Worker。
+9. 单个 Worker 出现 Review、Repair、失败、模型不合规或活动 Attempt 时，只暂停该 Worker。
    Main Session 在既有权限内解决低风险、可逆问题并留痕；其余 Worker 继续。
-9. 只有到达启动消息指定的数据库检查点时，才执行 `SubmitCurrent` → `DatabaseStatus`。
+10. 只有到达启动消息指定的数据库检查点，或由统一维护调用本 Goal 时，才执行
+   `SubmitCurrent` → `DatabaseStatus`。
    Campaign 结束、异常暂停或数据库检查点时执行一次 `Progress`。
 
 ## 约束
@@ -56,7 +63,8 @@ Analysis Artifact。使用 ChatGPT/Codex Desktop 原生独立子 Session，保�
 
 ## 完成条件
 
-达到目标数量、当前待分析队列为空，或出现需要 Owner 权限/方向决定的阻塞时停止。最终报告：
+达到目标数量、当前待分析队列为空，或出现需要 Owner 权限/方向决定的阻塞时停止。只有本地来源
+revision 已对齐本次执行时取得的上游最新 revision，“队列为空”才有效。最终报告：
 
 - 成功晋级、跳过、Review、Repair、失败和剩余数量；
 - 实际 Worker 数、模型、推理强度、服务档位和 Session 复用情况；
