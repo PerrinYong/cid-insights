@@ -187,14 +187,6 @@
       "arguments": "--run-id <macro-job-id>"
     },
     {
-      "id": "macroapprove",
-      "category": "macro_insight",
-      "execution": "owner_decision",
-      "purpose": "记录 Owner 对宏观报告的不可变批准决定。",
-      "phase": "MacroApprove",
-      "arguments": "--run-id <report-id> --reviewer <name> --review-note <note>"
-    },
-    {
       "id": "databasemigrate",
       "category": "online_storage",
       "execution": "deterministic_program",
@@ -223,7 +215,7 @@
       "id": "publishonline",
       "category": "online_storage",
       "execution": "authenticated_api",
-      "purpose": "通过认证 API 幂等提交统计、已批准报告并切换当前 Web Release。",
+      "purpose": "通过认证 API 幂等提交统计、已验证报告并切换当前 Web Release。",
       "phase": "PublishOnline",
       "arguments": "",
       "session_prompt": "prompts/online-publication.md"

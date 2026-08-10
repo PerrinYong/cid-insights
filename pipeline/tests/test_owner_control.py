@@ -612,7 +612,7 @@ def test_progress_does_not_turn_missing_serving_into_backfill_work(
     monkeypatch.setattr(
         control,
         "collect_macro_progress",
-        lambda: {"awaiting_owner_review_count": 0},
+        lambda: {"pending_validation_count": 0},
     )
 
     snapshot = control.build_progress_snapshot(
@@ -661,7 +661,8 @@ def test_progress_document_has_a_bounded_deterministic_history() -> None:
         "macro_insight": {
             "job_count": 1,
             "report_count": 1,
-            "awaiting_owner_review_count": 1,
+            "validated_report_count": 1,
+            "pending_validation_count": 0,
         },
         "online_delivery": {
             "database": "not_checked",

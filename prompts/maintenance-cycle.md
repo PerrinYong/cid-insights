@@ -12,7 +12,7 @@
 - 周期：`daily`、`weekly` 或 `monthly`；
 - 截止日期：按 `Asia/Shanghai` 解释；
 - Run ID：本次维护的稳定前缀；
-- 线上模式：`local-only`、`submit-current` 或 `publish-approved`；
+- 线上模式：`local-only`、`submit-current` 或 `publish-validated`；
 - 项目并发：仅在新增项目数量较多、控制面能建立互斥单项目 Run 时使用，范围 1–10。
 
 ## 共同前置
@@ -40,7 +40,7 @@ Prepare → Project Research → Finalize → Status
 ```
 
 - 没有新增或变化时结束，不启动 LLM、不执行 Compile。
-- `submit-current` 或 `publish-approved` 模式下，执行 `SubmitCurrent` → `DatabaseStatus`，增量上传
+- `submit-current` 或 `publish-validated` 模式下，执行 `SubmitCurrent` → `DatabaseStatus`，增量上传
   Raw、Normalized 和正式 Project Insight。
 - 不生成周期统计、宏观报告、趋势报告或 Web Release。
 
@@ -54,9 +54,9 @@ Prepare → Project Research → Finalize → Status
    周一至周日。
 4. 按 `prompts/trend-insight-goal.md` 创建并完成一个 `trend` Macro Job。默认观察最近 8 个完整
    自然周，用最近 4 周与此前 4 周比较；数据不足时只描述结构和弱信号。
-5. 两份报告都执行 `MacroFinalize`，保持 `needs_review`，报告 report-id 并等待 Owner 审核。
-6. `submit-current` 模式只执行 `SubmitCurrent`。只有 Owner 已明确批准相关报告且启动消息选择
-   `publish-approved` 时，才执行 `PublishOnline` → `DatabaseStatus`。
+5. 两份报告都执行 `MacroFinalize`；只有全部确定性门禁通过并固化为 `validated` 才视为完成。
+6. `submit-current` 模式只执行 `SubmitCurrent`。启动消息明确选择 `publish-validated` 时，才执行
+   `PublishOnline` → `DatabaseStatus`；该步骤只会选择已验证报告。
 
 ## Monthly
 
@@ -67,8 +67,8 @@ Prepare → Project Research → Finalize → Status
 3. 按 `prompts/macro-insight-goal.md` 创建并完成 `monthly` Macro Job；周期为最近一个完整自然月。
 4. 按 `prompts/trend-insight-goal.md` 创建并完成一个 `trend` Macro Job。默认观察最近 6 个完整
    自然月，用最近 3 个月与此前 3 个月比较；数据不足时只描述结构和弱信号。
-5. 两份报告都执行 `MacroFinalize`，保持 `needs_review`，报告 report-id 并等待 Owner 审核。
-6. 线上行为与 Weekly 相同：项目数据可通过 `SubmitCurrent` 提交，统计、已批准报告和 Web
+5. 两份报告都执行 `MacroFinalize`；只有全部确定性门禁通过并固化为 `validated` 才视为完成。
+6. 线上行为与 Weekly 相同：项目数据可通过 `SubmitCurrent` 提交，统计、已验证报告和 Web
    Release 只通过 `PublishOnline` 发布。
 
 ## 模型与职责
@@ -78,8 +78,8 @@ Prepare → Project Research → Finalize → Status
 - Weekly、Monthly、Trend：`gpt-5.6-sol`、`medium`、Standard；只解释冻结统计，所有 Claim
   绑定可复算指标，不联网补数、不修改数字。
 - Python / DuckDB 负责计数、比例、矩阵、时间窗口、趋势候选和图表数据。
-- Owner 负责宏观报告批准；Agent 未获得包含 report-id、reviewer 和 review-note 的明确授权时，
-  不执行 `MacroApprove`。
+- `MacroFinalize` 负责宏观报告的确定性验证与不可变晋级；系统性问题通过统计方法、Prompt、
+  Schema 或 validator 修复后重新生成，不以人工签字绕过质量门禁。
 
 ## 噪音与完成条件
 
@@ -89,4 +89,4 @@ Prepare → Project Research → Finalize → Status
 - 在周期完成、数据库检查点或异常暂停时执行一次 `Progress`，不逐项目更新。
 
 最终报告：来源 revision、项目新增/变化/晋级/异常数量、Analytics Data Version、周期与趋势
-report-id、实际模型、Owner 审核状态、线上提交/发布状态和下一次维护事项。
+report-id、实际模型、确定性验证状态、线上提交/发布状态和下一次维护事项。

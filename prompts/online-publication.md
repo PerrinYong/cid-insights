@@ -19,7 +19,7 @@
 
 ### publish-online
 
-发布当前已编译 Analytics、已批准 Macro Report 和 Web Release：
+发布当前已编译 Analytics、已验证 Macro Report 和 Web Release：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase Verify

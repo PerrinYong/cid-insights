@@ -20,7 +20,6 @@ from cid_insights.contracts.macro import (
     MacroInsightBundle,
     MacroInsightJob,
     MacroInsightReport,
-    MacroInsightReview,
 )
 from cid_insights.contracts.research import ResearchAttemptLedger
 from cid_insights.contracts.review import HumanReviewResolution
@@ -222,7 +221,7 @@ class AnalyticsSubmission(ContractModel):
 
 
 class InsightReportSubmission(ContractModel):
-    """A reviewed LLM narrative bound to one frozen analytics run."""
+    """A deterministically validated LLM narrative bound to one analytics run."""
 
     schema_version: Literal["1.0"] = "1.0"
     analytics_run_id: str = Field(pattern=r"^analytics-[a-zA-Z0-9._-]+$")
@@ -230,7 +229,6 @@ class InsightReportSubmission(ContractModel):
     report: MacroInsightReport
     evidence: MacroEvidenceMap
     agent_run: MacroAgentRun
-    review: MacroInsightReview
     report_markdown: str = Field(min_length=1, max_length=300_000)
 
     @model_validator(mode="after")
@@ -242,10 +240,10 @@ class InsightReportSubmission(ContractModel):
             agent_run=self.agent_run,
             report_markdown=self.report_markdown,
         )
-        if self.review.report_id != self.report.report_id:
-            raise ValueError("Owner review report_id must match the macro report")
-        if self.review.decision != "approved":
-            raise ValueError("only Owner-approved reports may be submitted")
+        if self.report.validation_status != "validated":
+            raise ValueError("only deterministically validated reports may be submitted")
+        if self.agent_run.status != "success":
+            raise ValueError("only successful Macro Agent runs may be submitted")
         return self
 
 

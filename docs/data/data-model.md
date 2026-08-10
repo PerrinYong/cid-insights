@@ -387,19 +387,20 @@ Source Record 与正式 Analysis Artifact。
 | `limitations` | array | 样本、方法和解释限制 |
 | `watch_signals` | array | 后续应继续观察的信号 |
 | `agent_run` | object | Agent、精确模型、Prompt、时间和状态 |
-| `review_status` | enum | Agent 输出固定从 `needs_review` 开始 |
+| `validation_status` | enum | Agent 输出为 `pending_validation`，程序晋级后为 `validated` |
 
 程序必须验证报告中的 Typed Reference、时间窗口和方向均存在于同一
 `analytics_run_id`；Agent 不得重算或修改冻结统计。每周报告、每月报告和趋势报告
 都由“程序统计部分 + LLM 解释部分”组成，保存 Agent、精确 Model、Reasoning、
-Service Tier、Prompt、Claim、Typed Reference、Evidence Map 和审核状态。最终数字与
+Service Tier、Prompt、Claim、Typed Reference、Evidence Map 和验证状态。最终数字与
 Markdown 由程序解析冻结输入生成。
 
-Owner 决定由独立 `MacroInsightReview` / `owner-review.json` 保存：`report_id`、
-`decision`、`reviewer`、`decided_at`、`report_bundle_sha256` 和可选说明。它不修改 Agent
-报告；只有哈希匹配的 `approved` 决定可以进入 MySQL Report 和 Web Release。周/月/趋势
-周期化存储、上传和读取接口已经实现，并完成真实 RDS 基础联调。正式报告仍需 Owner 批准；
-备份恢复、告警和长期运行继续按生产运维要求验收。
+Agent 报告固定写为 `pending_validation`。程序通过 `MacroFinalize` 校验 Typed Reference、时间、
+方向、Evidence Grade 和受限措辞，并将通过门禁的不可变正式报告写为 `validated`；只有
+`validated` 报告可以进入 MySQL Report 和 Web Release。周/月/趋势周期化存储、上传和读取接口
+已经实现，并完成真实 RDS 基础联调；Migration 0007 将旧 `review_status` / `owner_review`
+存储迁移为 `validation_status`：历史 `approved` 映射为 `validated`，其余旧状态标记为
+`legacy_unvalidated`。备份恢复、告警和长期运行继续按生产运维要求验收。
 
 ## 18. InsightReport 与 WebRelease
 

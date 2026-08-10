@@ -39,7 +39,7 @@ RDS 持久化和 Web 图表契约已实现；报告定时生产仍保持手动�
    DuckDB / Parquet 和 Web JSON；
 4. 将增量原始、规范和项目 Insight 与周期统计、报告、Web Release 分两条链路提交到
    阿里云 RDS MySQL，避免项目回填隐式触发展示发布；
-5. 审核首份 Macro Insight，建立周报、月报和趋势内容节奏，并把最新合格数据发布到已经上线的
+5. 生成并验证首份当前契约 Macro Insight，建立周报、月报和趋势内容节奏，并把最新合格数据发布到已经上线的
    `cidi.pystone.net`。
 
 ## 2. 已确定的资产与发布策略
@@ -163,16 +163,16 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### 聚合级 Macro Insight
 
-- `MacroPrepare → MacroResearch → MacroFinalize → MacroApprove` 独立控制面；
+- `MacroPrepare → MacroResearch → MacroFinalize` 独立控制面；
 - 周、月、趋势、季度与专题任务契约；
 - `MacroPrepare` 从同一 Analytics Run 生成有界 `research-pack.json`，不把全量 Serving 交给 Agent；
 - 业务/商业/社会与技术/技术栈双主线输出；
 - 每个 Claim 声明类型、视角、证据等级、替代解释和限制，并通过 Typed Reference 绑定冻结字段；
 - LLM 不写最终数字；程序解析引用、阻断数字漂移和越界措辞，并确定性生成 Markdown；
 - CLI 与 Desktop 复用同一 Prompt；Agent Run 保存实际模型、推理强度和数据版本；
-- 不可变报告资产默认进入人工复核状态；`MacroApprove` 生成独立
-  `owner-review.json`，不改写 Agent 报告。认证 API 校验批准决定和报告 Bundle 哈希后才允许
-  写入 `report_insight_reports`，并绑定冻结的 `analytics_run_id`。
+- Agent 报告固定进入 `pending_validation`；`MacroFinalize` 复算引用、方向、证据等级和受限措辞，
+  通过后固化 `validated` 不可变报告。认证 API 只允许已验证报告写入
+  `report_insight_reports`，并绑定对应周期的 `analytics_run_id`。
 
 ### 生产数据持久化
 
@@ -316,8 +316,8 @@ Owner 分析接下来 N 个未覆盖项目：
   121，研究、复核、恢复、晋级、编译和 Web 展示链路全部执行成功；
 - 验收覆盖一次研究启动中断恢复、活动 Attempt 去重、已分析项目重复触发、官网可读性回退、
   官方入口 404、项目名称冲突和人工复核留痕；全部运行最终为 0 活动、0 告警；
-- 基于冻结统计生成并校验一份真实周报 Macro Insight；报告保持 `needs_review`，等待 Owner
-  审核，不因系统验收而绕过人工发布门槛；
+- 基于早期冻结统计生成并校验过一份 Macro Report 1.0 周报；该历史报告仍是旧
+  `needs_review` 资产，不满足当前 Macro Report 2.1 的 `validated` 发布门槛；
 - 2026-08-10 使用全部 2,725 个当前合格项目完成 Research Analytics 2.0 真实编译：24 张
   DuckDB 关系表、15 项独立对账全部通过；Serving 与 Analytical Snapshot 共享同一数据版本；
 - 完整 Research Analytics `analytics.json` 约 57.66 MiB，契约有效的浏览器投影约
@@ -367,7 +367,7 @@ Owner 分析接下来 N 个未覆盖项目：
 - GitHub Actions 不承担生产数据同步，避免额外账单消耗；
 - FastAPI、Vue Web 与 Nginx 已部署到 ECS；`https://cidi.pystone.net`、公开读取 API 和真实
   RDS 均已完成基础连通验收。线上 current Web Release 仍独立于本地最新 Serving，需要显式
-  审核和发布，不以本地编译自动切换。
+  验证和发布，不以本地编译自动切换。
 
 ### 尚未完成或尚未验证
 
@@ -381,7 +381,7 @@ Owner 分析接下来 N 个未覆盖项目：
 
 ## 9. 下一阶段优先级
 
-1. Owner 审核首份真实 Macro Insight，验证批准后的报告上传和 Web 发布门槛；
+1. 使用当前 Macro Report 2.1 / Prompt 2.6 生成首份真实报告，验证确定性晋级、上传和 Web 发布门槛；
 2. 将本地最新合格数据版本显式发布为线上 current Web Release，并核对页面、API 和 RDS；
 3. 用手动控制面保持新增和实质变化项目零积压；自动日常循环在 Owner 明确恢复前保持暂停；
 4. 建立每周统计与周报、每月统计与月报、趋势统计与必要趋势报告的稳定节奏；

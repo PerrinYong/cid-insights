@@ -4,6 +4,7 @@ import json
 from datetime import date
 from pathlib import Path
 
+from cid_insights.analytics_identity import analytics_submission_run_id
 from cid_insights.contracts.analysis import (
     AgentRun,
     AnalysisExecutionRecord,
@@ -17,7 +18,6 @@ from cid_insights.contracts.macro import (
     MacroEvidenceMap,
     MacroInsightJob,
     MacroInsightReport,
-    MacroInsightReview,
 )
 from cid_insights.contracts.research import (
     RESEARCH_ATTEMPT_LEDGER_FILENAME,
@@ -26,7 +26,6 @@ from cid_insights.contracts.research import (
 from cid_insights.contracts.review import HumanReviewResolution
 from cid_insights.contracts.serving import ServingManifest
 from cid_insights.contracts.source import ParsedSourceSnapshot, UpstreamSnapshot
-from cid_insights.macro_insights import macro_bundle_sha256
 from pydantic import BaseModel
 
 from cid_insights_api.contracts import (
@@ -147,14 +146,6 @@ def load_analytics_submission(
     effective_end = period_end or generated_date
     analytics_document = json.loads(_read_utf8_text(manifest_path.parent / "analytics.json"))
     research_run_id = analytics_document.get("research", {}).get("run", {}).get("analytics_run_id")
-    suffix = (
-        manifest.data_version
-        if run_type == "current"
-        else (
-            f"{run_type}-{effective_start.isoformat()}-"
-            f"{effective_end.isoformat()}-{manifest.data_version}"
-        )
-    )
     selected_paths = {
         path
         for path in (
@@ -167,7 +158,13 @@ def load_analytics_submission(
         if manifest_path.parent.joinpath(path).is_file()
     }
     return AnalyticsSubmission(
-        analytics_run_id=research_run_id or f"analytics-{suffix}",
+        analytics_run_id=analytics_submission_run_id(
+            data_version=manifest.data_version,
+            research_run_id=research_run_id,
+            run_type=run_type,
+            period_start=effective_start,
+            period_end=effective_end,
+        ),
         run_type=run_type,
         period_start=effective_start,
         period_end=effective_end,
@@ -227,11 +224,6 @@ def load_insight_report_submission(
     analytics_run_id: str | None = None,
 ) -> InsightReportSubmission:
     macro = load_macro_insight_submission(directory)
-    review = MacroInsightReview.model_validate_json(
-        directory.joinpath("owner-review.json").read_text(encoding="utf-8")
-    )
-    if review.report_bundle_sha256 != macro_bundle_sha256(directory):
-        raise ValueError("Owner review does not match the current macro report bundle")
     return InsightReportSubmission(
         analytics_run_id=(
             analytics_run_id
@@ -242,6 +234,5 @@ def load_insight_report_submission(
         report=macro.report,
         evidence=macro.evidence,
         agent_run=macro.agent_run,
-        review=review,
         report_markdown=macro.report_markdown,
     )

@@ -112,6 +112,17 @@ def test_research_measurement_migration_persists_population_and_inference_gates(
     assert "TRUNCATE TABLE" not in migration.upper()
 
 
+def test_macro_validation_migration_replaces_owner_approval_storage() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0007_automatic_macro_validation.sql").read_text(
+        encoding="utf-8"
+    )
+
+    assert "review_status validation_status" in migration
+    assert "DROP COLUMN owner_review" in migration
+    assert "THEN 'validated'" in migration
+    assert "ELSE 'legacy_unvalidated'" in migration
+
+
 def test_serving_paths_map_to_stable_database_document_identities() -> None:
     assert _document_identity("overview.json") == ("overview", "root")
     assert _document_identity("analysis-health.json") == ("analysis_health", "root")

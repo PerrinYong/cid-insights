@@ -422,9 +422,9 @@ Methodology
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
 - 已持续发布通过 Codex / ChatGPT GPT-5.6 最低模型门槛的正式真实分析；当前数量由
   README 与 `docs/planning/current-state.md` 的受控数据区块确定，不在设计文档复制；
-- Macro Report 2.0 / Prompt 2.4、有界 Research Pack、Typed Reference、数字与措辞门禁、
-  确定性 Markdown 和 Owner 批准；
-- MySQL Migration 0005、增量提交、轻量 Web Release、FastAPI 读写边界与 ECS 部署。
+- Macro Report 2.1 / Prompt 2.6、有界 Research Pack、Typed Reference、数字与措辞门禁、
+  确定性 Markdown 和自动确定性验证；
+- MySQL Migration 0005–0007、增量提交、轻量 Web Release、FastAPI 读写边界与 ECS 部署。
 
 后续产品化：
 

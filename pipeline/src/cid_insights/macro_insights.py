@@ -15,7 +15,6 @@ from cid_insights.contracts.macro import (
     MacroInsightBundle,
     MacroInsightJob,
     MacroInsightReport,
-    MacroInsightReview,
     MacroReportType,
     MacroStatisticReference,
 )
@@ -29,9 +28,8 @@ MACRO_AGENT_OUTPUT_FILENAMES = (
 )
 MACRO_OUTPUT_FILENAMES = (*MACRO_AGENT_OUTPUT_FILENAMES, "macro-report.md")
 MACRO_JOB_FILENAME = "macro-insight-job.json"
-MACRO_REVIEW_FILENAME = "owner-review.json"
-MACRO_PROMPT_VERSION = "macro-insight-2.5"
-MACRO_REPORT_SCHEMA_VERSION = "2.0"
+MACRO_PROMPT_VERSION = "macro-insight-2.6"
+MACRO_REPORT_SCHEMA_VERSION = "2.1"
 _TYPED_REFERENCE = re.compile(
     r"\{\{(metric|matrix|insight_candidate|comparison|rolling_window|trend|chart):([^:}]+):([^}]+)\}\}"
 )
@@ -656,10 +654,10 @@ def validate_macro_insight_bundle(
     )
     if not model_meets_minimum_family(bundle.run.model, "gpt-5.6"):
         raise ValueError("macro Insight model must be GPT-5.6 or later")
-    if bundle.run.status not in {"success", "needs_review"}:
-        raise ValueError("failed macro Agent runs cannot be promoted")
-    if bundle.report.review_status != "needs_review":
-        raise ValueError("Agent-produced macro reports must enter Owner review")
+    if bundle.run.status != "success":
+        raise ValueError("only successful macro Agent runs can be promoted")
+    if bundle.report.validation_status != "pending_validation":
+        raise ValueError("Agent-produced macro reports must await deterministic validation")
     if not (bundle.run.started_at <= bundle.report.generated_at <= bundle.run.completed_at):
         raise ValueError("macro report generated_at must fall within the Agent run")
     source_documents: dict[str, Any] = {}
@@ -764,17 +762,6 @@ def validate_macro_insight_bundle(
     return bundle
 
 
-def macro_bundle_sha256(directory: Path) -> str:
-    digest = hashlib.sha256()
-    for filename in (MACRO_JOB_FILENAME, *MACRO_OUTPUT_FILENAMES):
-        path = directory / filename
-        digest.update(filename.encode("utf-8"))
-        digest.update(b"\0")
-        digest.update(path.read_bytes())
-        digest.update(b"\0")
-    return digest.hexdigest()
-
-
 def promote_macro_insight_bundle(
     *,
     repository_root: Path,
@@ -787,9 +774,10 @@ def promote_macro_insight_bundle(
         job_path=job_path,
         output_directory=output_directory,
     )
-    destination = destination_root / bundle.report.report_id
-    rendered_markdown = render_macro_report(bundle.report)
-    rendered_report = bundle.report.model_dump_json(indent=2) + "\n"
+    validated_report = bundle.report.model_copy(update={"validation_status": "validated"})
+    destination = destination_root / validated_report.report_id
+    rendered_markdown = render_macro_report(validated_report)
+    rendered_report = validated_report.model_dump_json(indent=2) + "\n"
     source_content = {
         MACRO_JOB_FILENAME: job_path.read_bytes(),
         "macro-insight.json": rendered_report.encode("utf-8"),
@@ -804,51 +792,11 @@ def promote_macro_insight_bundle(
             destination_path = destination / filename
             if not destination_path.is_file() or content != destination_path.read_bytes():
                 raise ValueError(
-                    f"macro report already exists with different content: {bundle.report.report_id}"
+                    "macro report already exists with different content: "
+                    f"{validated_report.report_id}"
                 )
         return destination
     destination.mkdir(parents=True)
     for filename, content in source_content.items():
         destination.joinpath(filename).write_bytes(content)
     return destination
-
-
-def record_macro_insight_review(
-    *,
-    report_directory: Path,
-    decision: str,
-    reviewer: str,
-    note: str | None = None,
-) -> Path:
-    """Record an immutable Owner decision without rewriting Agent-owned files."""
-
-    report = MacroInsightReport.model_validate_json(
-        report_directory.joinpath("macro-insight.json").read_text(encoding="utf-8")
-    )
-    if report.review_status != "needs_review":
-        raise ValueError("only needs_review macro reports can receive an Owner decision")
-    review = MacroInsightReview(
-        report_id=report.report_id,
-        decision=decision,
-        reviewer=reviewer,
-        decided_at=datetime.now(timezone.utc),
-        report_bundle_sha256=macro_bundle_sha256(report_directory),
-        note=note,
-    )
-    review_path = report_directory / MACRO_REVIEW_FILENAME
-    if review_path.exists():
-        existing = MacroInsightReview.model_validate_json(review_path.read_text(encoding="utf-8"))
-        if (
-            existing.report_id != review.report_id
-            or existing.decision != review.decision
-            or existing.reviewer != review.reviewer
-            or existing.report_bundle_sha256 != review.report_bundle_sha256
-            or existing.note != review.note
-        ):
-            raise ValueError("macro report already has a different Owner review decision")
-        return review_path
-    review_path.write_text(
-        review.model_dump_json(indent=2) + "\n",
-        encoding="utf-8",
-    )
-    return review_path

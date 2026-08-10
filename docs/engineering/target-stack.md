@@ -1,7 +1,7 @@
 # 目标技术栈
 
 > 状态：已实现并验证<br>
-> 分析基线：Research Analytics 2.0 / Metric Registry 2026.2 / 统计方法 2.1 / Macro Report 2.0 / Macro Prompt 2.5
+> 分析基线：Research Analytics 2.0 / Metric Registry 2026.2 / 统计方法 2.1 / Macro Report 2.1 / Macro Prompt 2.6
 
 ## 1. 总体选择
 
@@ -172,10 +172,10 @@ Codex / ChatGPT 是单项目研究者，不是逐行标签 API：
 - 每项结论引用指标和必要的代表项目；
 - 不扫描原始项目集合，不重新计算或修改统计数字；
 - 使用独立 Prompt、Schema、Agent Run 和质量门槛；
-- 周、月、季度或专题触发，首阶段公开前人工复核。
+- 周、月、季度或专题触发，通过确定性校验后进入发布边界。
 
-当前 Macro Report 2.0 / Prompt 2.4 已实现 Typed Reference、数字解析、证据等级、
-方向一致性、因果措辞和 Owner 批准门禁。
+当前 Macro Report 2.1 / Prompt 2.6 已实现 Typed Reference、数字解析、证据等级、
+方向一致性、因果措辞和自动确定性验证门禁。
 
 ## 5. 内容与审核
 
@@ -218,7 +218,7 @@ Vite 生成独立 HTML、CSS 和 JavaScript。后端以 RDS 中的 current Web R
 - ECS cron：仅做上游 Raw / Normalized 增量同步，不执行 LLM；
 - GitHub Actions：代码、Schema、测试、构建质量和可选前端部署，不执行生产数据同步；
 - 确定性 CLI：同步、校验、聚合、宏观输入冻结、报告引用校验、浏览器数据发布和来源基线推进；
-- 定时研究能力保留但当前未启用；上传、报告批准、Web Release 和 ECS 部署仍是
+- 定时研究能力保留但当前未启用；上传、Web Release 和 ECS 部署仍是
   显式、独立、可审计的步骤。
 
 ## 8. 工程质量

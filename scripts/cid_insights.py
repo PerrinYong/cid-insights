@@ -29,6 +29,7 @@ from cid_insights.analysis_jobs import (  # noqa: E402
 from cid_insights.analysis_provenance import (  # noqa: E402
     analysis_bundle_meets_publication_policy,
 )
+from cid_insights.analytics_identity import analytics_submission_run_id  # noqa: E402
 from cid_insights.contracts.files import analysis_bundle_sha256, load_analysis_bundle  # noqa: E402
 from cid_insights.contracts.source import ParsedSourceSnapshot  # noqa: E402
 from cid_insights.model_policy import (  # noqa: E402
@@ -145,7 +146,6 @@ def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
         "--project-id": "-ProjectId",
         "--report-type": "-ReportType",
         "--review-note": "-ReviewNote",
-        "--reviewer": "-Reviewer",
         "--run-id": "-RunId",
         "--limit": "-Limit",
         "--topic": "-Topic",
@@ -373,7 +373,6 @@ def collect_macro_progress() -> dict[str, Any]:
         report = load_json_file(report_path)
         if report is None:
             continue
-        review = load_json_file(report_path.parent / "owner-review.json")
         reports.append(
             {
                 "report_id": report.get("report_id"),
@@ -382,24 +381,36 @@ def collect_macro_progress() -> dict[str, Any]:
                 "period_end": report.get("period_end"),
                 "data_version": report.get("data_version"),
                 "generated_at": report.get("generated_at"),
-                "review_status": (
-                    review.get("decision") if review is not None else "awaiting_owner_review"
-                ),
+                "validation_status": report.get("validation_status", "legacy_unvalidated"),
             }
         )
+
+    promoted_report_ids = {report.get("report_id") for report in reports}
+    pending_validation_count = 0
+    for output_path in sorted(
+        (REPOSITORY_ROOT / "data/macro-runs").glob("*/output/macro-insight.json")
+    ):
+        output = load_json_file(output_path)
+        if (
+            output is not None
+            and output.get("validation_status") == "pending_validation"
+            and output.get("report_id") not in promoted_report_ids
+        ):
+            pending_validation_count += 1
 
     reports.sort(key=lambda value: value.get("generated_at") or "", reverse=True)
     report_type_counts: dict[str, int] = {}
     for report in reports:
         report_type = str(report.get("report_type") or "unknown")
         report_type_counts[report_type] = report_type_counts.get(report_type, 0) + 1
-    approved_count = sum(report["review_status"] == "approved" for report in reports)
+    validated_count = sum(report["validation_status"] == "validated" for report in reports)
     return {
         "job_count": len(jobs),
         "report_count": len(reports),
-        "approved_report_count": approved_count,
-        "awaiting_owner_review_count": sum(
-            report["review_status"] == "awaiting_owner_review" for report in reports
+        "validated_report_count": validated_count,
+        "pending_validation_count": pending_validation_count,
+        "legacy_unvalidated_report_count": sum(
+            report["validation_status"] == "legacy_unvalidated" for report in reports
         ),
         "report_type_counts": report_type_counts,
         "latest_reports": reports[:5],
@@ -447,13 +458,13 @@ def build_progress_snapshot(
                 ),
             }
         )
-    if macro_progress["awaiting_owner_review_count"]:
+    if macro_progress["pending_validation_count"]:
         suggested_actions.append(
             {
-                "step": "MacroApprove",
+                "step": "MacroFinalize",
                 "reason": (
-                    f"有 {macro_progress['awaiting_owner_review_count']} 份宏观报告等待 "
-                    "Owner 审核；只有明确审核后才能批准。"
+                    f"有 {macro_progress['pending_validation_count']} 份宏观报告等待 "
+                    "确定性校验；执行 MacroFinalize，失败时修复同一运行后重试。"
                 ),
             }
         )
@@ -626,8 +637,9 @@ def render_progress_document(snapshot: dict[str, Any], events: list[dict[str, An
             ),
             (
                 f"| 宏观 Insight | Job {macro['job_count']:,}；报告 "
-                f"{macro['report_count']:,}；待审核 "
-                f"{macro['awaiting_owner_review_count']:,} |"
+                f"{macro['report_count']:,}；已验证 {macro['validated_report_count']:,}；"
+                f"待确定性校验 {macro['pending_validation_count']:,}；历史未验证 "
+                f"{macro.get('legacy_unvalidated_report_count', 0):,} |"
             ),
             (
                 f"| 线上交付 | 数据库 `{online['database']}`；API "
@@ -1362,22 +1374,6 @@ def phase_macro_finalize(macro_job_id: str) -> None:
     )
 
 
-def phase_macro_approve(report_id: str, reviewer: str, note: str | None) -> None:
-    report_directory = REPOSITORY_ROOT / "data/macro-insights" / report_id
-    if not report_directory.is_dir():
-        raise ControlPlaneError(f"Promoted Macro Insight does not exist: {report_directory}")
-    run_pipeline(
-        "review-macro-insight",
-        "--report-directory",
-        str(report_directory.relative_to(REPOSITORY_ROOT)),
-        "--decision",
-        "approved",
-        "--reviewer",
-        reviewer,
-        *(["--note", note] if note else []),
-    )
-
-
 def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
     run_directory = REPOSITORY_ROOT / "data/runs" / run_id
     if not run_directory.is_dir():
@@ -2038,12 +2034,23 @@ def phase_submit_current() -> None:
 
 
 def phase_publish_online() -> None:
-    """Submit deterministic analytics, reviewed reports, then switch the Web projection."""
+    """Submit analytics and validated reports, then switch the Web projection."""
     require_online_submission_environment()
     manifest_path = current_serving_manifest_path()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     data_version = manifest["data_version"]
-    analytics_run_id = f"analytics-{data_version}"
+    analytics_payload = json.loads(
+        manifest_path.parent.joinpath("analytics.json").read_text(encoding="utf-8")
+    )
+    research_run_id = analytics_payload.get("research", {}).get("run", {}).get("analytics_run_id")
+    generated_date = datetime.fromisoformat(manifest["generated_at"].replace("Z", "+00:00")).date()
+    analytics_run_id = analytics_submission_run_id(
+        data_version=data_version,
+        research_run_id=research_run_id,
+        run_type="current",
+        period_start=generated_date,
+        period_end=generated_date,
+    )
     run_command(
         "uv",
         "run",
@@ -2054,31 +2061,26 @@ def phase_publish_online() -> None:
         analytics_run_id,
     )
 
-    approved_reports: list[tuple[dict[str, Any], Path]] = []
+    validated_reports: list[tuple[dict[str, Any], Path]] = []
     macro_root = REPOSITORY_ROOT / "data/macro-insights"
     if macro_root.is_dir():
         for report_path in macro_root.glob("*/macro-insight.json"):
             report = json.loads(report_path.read_text(encoding="utf-8"))
-            review_path = report_path.parent / "owner-review.json"
-            review = (
-                json.loads(review_path.read_text(encoding="utf-8"))
-                if review_path.is_file()
-                else None
-            )
             if (
                 report.get("data_version") == data_version
-                and review is not None
-                and review.get("decision") == "approved"
+                and report.get("validation_status") == "validated"
             ):
-                approved_reports.append((report, report_path.parent))
+                validated_reports.append((report, report_path.parent))
     report_bindings: list[tuple[str, str]] = []
-    for report, report_directory in approved_reports:
+    for report, report_directory in validated_reports:
         report_id = report["report_id"]
-        periodic_run_suffix = (
-            f"{report['report_type']}-{report['period_start']}-"
-            f"{report['period_end']}-{data_version}"
+        periodic_analytics_run_id = analytics_submission_run_id(
+            data_version=data_version,
+            research_run_id=research_run_id,
+            run_type=report["report_type"],
+            period_start=datetime.fromisoformat(report["period_start"]).date(),
+            period_end=datetime.fromisoformat(report["period_end"]).date(),
         )
-        periodic_analytics_run_id = f"analytics-{periodic_run_suffix}"
         run_command(
             "uv",
             "run",
@@ -2121,7 +2123,7 @@ def phase_publish_online() -> None:
         release_arguments.extend(["--report-id", report_id])
     run_command("uv", *release_arguments)
     print(
-        f"Published {data_version}: analytics + {len(report_bindings)} reviewed reports "
+        f"Published {data_version}: analytics + {len(report_bindings)} validated reports "
         "+ current Web projection."
     )
 
@@ -2215,7 +2217,6 @@ def create_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--period-start")
     parser.add_argument("--period-end")
     parser.add_argument("--topic")
-    parser.add_argument("--reviewer", default=os.environ.get("CID_OWNER_ID", "owner"))
     parser.add_argument("--review-note")
     parser.add_argument("--completed-step", default="manual_check")
     parser.add_argument(
@@ -2236,8 +2237,8 @@ def main() -> int:
         raise ControlPlaneError("--step and --json are only valid with the Steps phase.")
 
     run_id = arguments.run_id
-    if arguments.phase in {"macroresearch", "macrofinalize", "macroapprove"} and run_id is None:
-        raise ControlPlaneError("MacroResearch, MacroFinalize, and MacroApprove require --run-id.")
+    if arguments.phase in {"macroresearch", "macrofinalize"} and run_id is None:
+        raise ControlPlaneError("MacroResearch and MacroFinalize require --run-id.")
     if run_id is None:
         from datetime import date
 
@@ -2371,11 +2372,6 @@ def main() -> int:
             arguments.execute_agent,
         ),
         "macrofinalize": lambda: phase_macro_finalize(run_id),
-        "macroapprove": lambda: phase_macro_approve(
-            run_id,
-            arguments.reviewer,
-            arguments.review_note,
-        ),
         "databasemigrate": lambda: run_deployment("migrate"),
         "databasestatus": lambda: run_deployment("database-status"),
         "submitcurrent": phase_submit_current,

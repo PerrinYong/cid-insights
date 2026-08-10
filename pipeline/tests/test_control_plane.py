@@ -378,6 +378,7 @@ def test_progress_snapshot_combines_pipeline_stages_without_checking_production(
                 "period_end": "2026-08-02",
                 "data_version": "data-test",
                 "generated_at": "2026-08-02T00:00:00Z",
+                "validation_status": "validated",
             }
         ),
         encoding="utf-8",
@@ -422,6 +423,46 @@ def test_progress_snapshot_combines_pipeline_stages_without_checking_production(
     assert snapshot["source_normalization"]["normalized_record_count"] == 2
     assert snapshot["project_insight"]["eligible_analyzed_project_count"] == 1
     assert snapshot["analytics_and_serving"]["data_version"] == "data-test"
-    assert snapshot["macro_insight"]["awaiting_owner_review_count"] == 1
+    assert snapshot["macro_insight"]["validated_report_count"] == 1
+    assert snapshot["macro_insight"]["pending_validation_count"] == 0
     assert snapshot["online_delivery"]["database"] == "not_checked"
     assert snapshot["last_execution"]["step"] == "Compile"
+
+
+def test_macro_progress_separates_pending_validation_from_legacy_reports(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    pending_path = tmp_path / "data/macro-runs/macro-job/output/macro-insight.json"
+    pending_path.parent.mkdir(parents=True)
+    pending_path.write_text(
+        json.dumps(
+            {
+                "report_id": "macro-report-pending",
+                "report_type": "weekly",
+                "generated_at": "2026-08-10T00:00:00Z",
+                "validation_status": "pending_validation",
+            }
+        ),
+        encoding="utf-8",
+    )
+    legacy_path = tmp_path / "data/macro-insights/macro-report-legacy/macro-insight.json"
+    legacy_path.parent.mkdir(parents=True)
+    legacy_path.write_text(
+        json.dumps(
+            {
+                "report_id": "macro-report-legacy",
+                "report_type": "weekly",
+                "generated_at": "2026-08-01T00:00:00Z",
+                "review_status": "needs_review",
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+
+    progress = cid_insights.collect_macro_progress()
+
+    assert progress["pending_validation_count"] == 1
+    assert progress["legacy_unvalidated_report_count"] == 1
+    assert progress["validated_report_count"] == 0

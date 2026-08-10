@@ -118,7 +118,7 @@
 - Typed Reference 能解析到 Metric / Comparison / Trend / Matrix / Chart / 代表项目；
 - 程序拒绝数字漂移、方向矛盾、缺少引用、Evidence Grade 不匹配和无证据因果措辞；
 - 最终 Markdown 由程序解析冻结数字生成，Agent 输出不得成为第二数值事实源；
-- 未经 `MacroApprove` 或 Bundle 哈希不匹配的报告不能上传或进入 Web Release。
+- 未通过 `MacroFinalize` 确定性验证的报告不能上传或进入 Web Release。
 
 ## 5. Agent 研究测试
 

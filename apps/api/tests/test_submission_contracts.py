@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
+from cid_insights.analytics_identity import analytics_submission_run_id
 from cid_insights.contracts.serving import ServingFile, ServingManifest
 from cid_insights.contracts.source import SourceFileSnapshot, UpstreamSnapshot
 from cid_insights_api.client import (
@@ -24,6 +25,29 @@ def test_submission_builder_aliases_match_their_loaders() -> None:
     assert raw_snapshot_submission is load_raw_snapshot_submission
     assert analytics_submission is load_analytics_submission
     assert web_release_submission is load_web_release_submission
+
+
+def test_analytics_submission_ids_match_their_logical_scope() -> None:
+    assert (
+        analytics_submission_run_id(
+            data_version="data-test",
+            research_run_id="analytics-research-test",
+            run_type="current",
+            period_start=date(2026, 8, 1),
+            period_end=date(2026, 8, 1),
+        )
+        == "analytics-research-test"
+    )
+    assert (
+        analytics_submission_run_id(
+            data_version="data-test",
+            research_run_id="analytics-research-test",
+            run_type="weekly",
+            period_start=date(2026, 7, 27),
+            period_end=date(2026, 8, 2),
+        )
+        == "analytics-weekly-2026-07-27-2026-08-02-data-test"
+    )
 
 
 def test_raw_snapshot_upload_preserves_original_line_endings(tmp_path: Path) -> None:

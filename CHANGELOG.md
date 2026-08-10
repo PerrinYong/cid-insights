@@ -6,6 +6,11 @@
 
 ### Framework
 
+- 将 Macro Report 发布门禁从日常 Owner 批准改为确定性验证：Macro Prompt 2.6 / Report 2.1
+  固定 `pending_validation → MacroFinalize → validated`，API、MySQL、Web Release 和控制面只接受
+  已验证报告；Migration 0007 将旧审批列迁移为验证状态并移除 `owner_review`。同时统一当前与
+  周期 Analytics Submission ID 的生成规则，确保 Analytics、Report 和 Web Release 依赖串联
+  使用同一逻辑作用域标识；项目级 Review / Repair 机制保持不变。
 - 对齐《CID Insights 程序统计分析与 Macro Insight 系统设计》Phase 1–4：Metric Registry
   显式保存分子、分母与精度门槛；周/月周期保存原始总体、分析覆盖、开发者与来源构成并覆盖
   零项目周期；新增 4/8/12/52 周、3/6/12 月滚动窗口，比较门禁保存覆盖与精度状态，趋势绑定

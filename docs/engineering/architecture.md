@@ -44,7 +44,7 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 │ Web Release                                │
 │ Lightweight refs · Current pointer         │
 └──────────────────────┬──────────────────────┘
-                       │ approved data and content
+                       │ validated data and content
 ┌──────────────────────▼──────────────────────┐
 │ Macro Insight Research                     │
 │ Frozen metrics · Macro report · References │
@@ -157,7 +157,7 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
   不随存储优化变化；
 - 发现、统计和代表项目形成明确引用关系；
 - 将任务所需指标、候选、代表项目、方法和限制裁剪为有界 `research-pack.json`；
-- 报告内容有草稿、审核、发布状态；
+- 报告内容有生成、确定性验证和发布状态；
 - 编辑解释不能覆盖计算结果。
 
 ### Macro insight research
@@ -425,7 +425,7 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - 发布文件分片大小和搜索索引实现；
 - 增量 Agent 研究评估集与自动任务恢复条件；当前生产循环由 Owner 手动触发；
 - RDS 备份恢复、容量、告警和最小权限的持续演练；
-- 周报、月报、趋势 Insight 的稳定周期调度；人工批准记录和 Web 发布投影已实现；
+- 周报、月报、趋势 Insight 的稳定周期调度；确定性验证和 Web 发布投影已实现；
 - 最新本地数据与线上 current Web Release 的审核发布节奏；
 - Web 公开字段与私有字段；
 - 公开成果摘要的受控更新方式；

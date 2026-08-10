@@ -111,7 +111,7 @@ MySQL 增量存储、周期 Report 绑定和轻量 Web Release 已实现并完�
 Project、Trends、Landscape、Reports 和 Methodology 均消费真实版本化数据，已具备搜索、
 筛选、详情、证据下钻、图表数据表、错误恢复、移动端和键盘回归。公开 Beta 已发布到
 Project Owner 个人博客子域名 `cidi.pystone.net`，由 ECS 上的 Nginx、FastAPI 和 Vue Web
-提供服务；最新本地数据仍需经过显式审核和 Web Release 切换才进入线上。
+提供服务；最新本地数据仍需经过显式验证和 Web Release 切换才进入线上。
 
 ## 5. 阶段 3：稳定内容产品
 
@@ -143,8 +143,9 @@ Project Owner 个人博客子域名 `cidi.pystone.net`，由 ECS 上的 Nginx、
 - 用户能够从内容继续探索项目。
 
 **当前状态：工程能力已实现，运营节奏尚未完成。** Macro Job、冻结指标、双主线报告、指标
-复算、Owner 审核、上传与 Web Release 依赖门禁均已具备；已有一份真实宏观报告等待 Owner
-审核，数据库尚无正式批准报告。下一步是跑稳周报、月报、趋势与专题的生产和发布节奏。
+复算、确定性验证、上传与 Web Release 依赖门禁均已具备；现有早期 Macro Report 1.0 不满足
+当前 2.1 验证门槛，数据库尚无正式 validated 报告。下一步是跑稳周报、月报、趋势与专题的
+生产和发布节奏。
 
 ## 6. 阶段 4：洞察产品化
 
@@ -168,7 +169,7 @@ Project Owner 个人博客子域名 `cidi.pystone.net`，由 ECS 上的 Nginx、
 私有生产、公开 Web、公开摘要仓库和内容业务的边界已经由
 [ADR 0007](../adr/0007-private-production-public-publication.md)确定。公开成果仓库及其
 submodule 边界、个人博客子域名、ECS/RDS 基础部署和首次项目数据装载已经完成。下一阶段
-需要将最新全覆盖数据切换到线上 current Web Release、审核首份宏观报告，跑稳周报、月报、
+需要将最新全覆盖数据切换到线上 current Web Release、生成并验证首份当前契约宏观报告，跑稳周报、月报、
 趋势和专题的生产发布节奏，并建立公开摘要的受控更新与内容分发。后端 API 继续承担公开读取
 和受认证写入；自动日常循环在 Owner 明确恢复前保持暂停。操作入口见
 [日常操作](../operations/日常操作.md)，功能细节仍使用

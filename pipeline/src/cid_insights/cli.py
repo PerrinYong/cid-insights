@@ -20,7 +20,6 @@ from cid_insights.contracts.files import (
 from cid_insights.macro_insights import (
     prepare_macro_insight_job,
     promote_macro_insight_bundle,
-    record_macro_insight_review,
     validate_macro_insight_bundle,
 )
 from cid_insights.owner_review_workspace import write_owner_review_workspace
@@ -642,15 +641,6 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("data/macro-insights"),
     )
 
-    review_macro = subparsers.add_parser(
-        "review-macro-insight",
-        help="Record an immutable Owner approval or rejection for a macro report",
-    )
-    review_macro.add_argument("--report-directory", type=Path, required=True)
-    review_macro.add_argument("--decision", choices=("approved", "rejected"), required=True)
-    review_macro.add_argument("--reviewer", required=True)
-    review_macro.add_argument("--note")
-
     frontend_publication = subparsers.add_parser(
         "publish-web-data",
         help="Publish verified browser payloads from a serving manifest",
@@ -1267,20 +1257,6 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(destination)
-        return
-
-    if args.command == "review-macro-insight":
-        try:
-            review_path = record_macro_insight_review(
-                report_directory=args.report_directory,
-                decision=args.decision,
-                reviewer=args.reviewer,
-                note=args.note,
-            )
-        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
-            print(_format_validation_error(error), file=sys.stderr)
-            raise SystemExit(1) from error
-        print(review_path)
         return
 
     if args.command == "publish-run":

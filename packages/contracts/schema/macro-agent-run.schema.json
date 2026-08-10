@@ -201,7 +201,8 @@
         "macro-insight-2.2",
         "macro-insight-2.3",
         "macro-insight-2.4",
-        "macro-insight-2.5"
+        "macro-insight-2.5",
+        "macro-insight-2.6"
       ],
       "title": "Prompt Version",
       "type": "string"
@@ -210,7 +211,8 @@
       "default": "1.0",
       "enum": [
         "1.0",
-        "2.0"
+        "2.0",
+        "2.1"
       ],
       "title": "Report Schema Version",
       "type": "string"

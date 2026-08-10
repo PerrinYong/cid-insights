@@ -54,8 +54,9 @@ class MacroInsightJob(ContractModel):
         "macro-insight-2.3",
         "macro-insight-2.4",
         "macro-insight-2.5",
+        "macro-insight-2.6",
     ] = "macro-insight-1.1"
-    report_schema_version: Literal["1.0", "2.0"] = "1.0"
+    report_schema_version: Literal["1.0", "2.0", "2.1"] = "1.0"
     taxonomy_version: str = Field(min_length=1)
     quality_policy_version: str = Field(min_length=1)
     input_documents: list[MacroInputDocument] = Field(min_length=2, max_length=3)
@@ -96,15 +97,16 @@ class MacroInsightJob(ContractModel):
         ):
             raise ValueError("Macro Insight Job 1.1 requires model policy")
         if self.schema_version == "2.0":
-            if self.report_schema_version != "2.0" or self.prompt_version not in {
+            if self.report_schema_version not in {"2.0", "2.1"} or self.prompt_version not in {
                 "macro-insight-2.0",
                 "macro-insight-2.1",
                 "macro-insight-2.2",
                 "macro-insight-2.3",
                 "macro-insight-2.4",
                 "macro-insight-2.5",
+                "macro-insight-2.6",
             }:
-                raise ValueError("Macro Insight Job 2.0 requires the V2 Prompt and report schema")
+                raise ValueError("Macro Insight Job 2.0 requires a V2 Prompt and report schema")
             if self.analytics_run_id is None:
                 raise ValueError("Macro Insight Job 2.0 requires analytics_run_id")
             if not self.methodology or not self.known_limitations:
@@ -181,7 +183,7 @@ class MacroClaim(ContractModel):
 
 
 class MacroInsightReport(ContractModel):
-    schema_version: Literal["1.0", "2.0"] = "1.0"
+    schema_version: Literal["1.0", "2.0", "2.1"] = "1.0"
     report_id: str = Field(pattern=r"^macro-report-[a-zA-Z0-9._-]+$")
     macro_job_id: str = Field(pattern=r"^macro-job-[a-zA-Z0-9._-]+$")
     data_version: str = Field(min_length=1)
@@ -201,7 +203,7 @@ class MacroInsightReport(ContractModel):
     counterevidence: list[MacroClaim] = Field(default_factory=list, max_length=8)
     what_to_watch_next: list[str] = Field(default_factory=list, max_length=8)
     limitations: list[str] = Field(min_length=1, max_length=12)
-    review_status: Literal["needs_review", "approved", "rejected"] = "needs_review"
+    validation_status: Literal["pending_validation", "validated"] = "pending_validation"
 
     @model_validator(mode="after")
     def validate_report(self) -> MacroInsightReport:
@@ -226,9 +228,9 @@ class MacroInsightReport(ContractModel):
             claim.perspective in technology_perspectives for claim in self.technology_findings
         ):
             raise ValueError("technology findings require a technology perspective")
-        if self.schema_version == "2.0":
+        if self.schema_version in {"2.0", "2.1"}:
             if self.data_health_summary is None or not self.what_to_watch_next:
-                raise ValueError("Macro Insight Report 2.0 requires data health and watch items")
+                raise ValueError("Macro Insight Report 2.x requires data health and watch items")
             for claim in claims:
                 if (
                     claim.kind is None
@@ -236,22 +238,10 @@ class MacroInsightReport(ContractModel):
                     or claim.evidence_grade is None
                 ):
                     raise ValueError(
-                        "Macro Insight Report 2.0 requires typed claims, templates, "
+                        "Macro Insight Report 2.x requires typed claims, templates, "
                         "and evidence grades"
                     )
         return self
-
-
-class MacroInsightReview(ContractModel):
-    """Immutable Owner decision for one exact promoted macro report bundle."""
-
-    schema_version: Literal["1.0"] = "1.0"
-    report_id: str = Field(pattern=r"^macro-report-[a-zA-Z0-9._-]+$")
-    decision: Literal["approved", "rejected"]
-    reviewer: str = Field(min_length=1, max_length=160)
-    decided_at: AwareDatetime
-    report_bundle_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-    note: str | None = Field(default=None, max_length=2_000)
 
 
 class MacroStatisticReference(ContractModel):
@@ -335,8 +325,9 @@ class MacroAgentRun(ContractModel):
         "macro-insight-2.3",
         "macro-insight-2.4",
         "macro-insight-2.5",
+        "macro-insight-2.6",
     ] = "macro-insight-1.1"
-    report_schema_version: Literal["1.0", "2.0"] = "1.0"
+    report_schema_version: Literal["1.0", "2.0", "2.1"] = "1.0"
     started_at: AwareDatetime
     completed_at: AwareDatetime
     status: Literal["success", "needs_review", "failed"]
@@ -411,6 +402,8 @@ class MacroInsightBundle(ContractModel):
             or self.run.report_schema_version != self.job.report_schema_version
         ):
             raise ValueError("macro Agent run versions must match the job")
+        if self.report.schema_version != self.job.report_schema_version:
+            raise ValueError("macro report schema version must match the job")
 
         claims = [
             *self.report.business_findings,

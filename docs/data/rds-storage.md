@@ -132,20 +132,21 @@ RDS 与本地 Serving 保存完整研究资产；Web current projection 只发�
 LLM 只能读取 `MacroPrepare` 从已冻结 `analytics_run_id` 裁剪的 `research-pack.json`。每项
 结论必须以 Typed Reference 绑定 Metric、Comparison、Trend、Matrix、Chart 或代表项目；不得
 重新计算或修改数字。程序解析引用、验证证据等级和受限措辞，并确定性编译 Markdown。报告保存
-Agent、精确 Model、Reasoning、Service Tier、Prompt、Claim、Reference、Evidence Map 和审核状态。
+Agent、精确 Model、Reasoning、Service Tier、Prompt、Claim、Reference、Evidence Map 和验证状态。
 
-Agent 生成的 `macro-insight.json` 固定为 `needs_review`。Owner 使用 `MacroApprove` 生成
-`owner-review.json`，记录 reviewer、时间、决定、说明和精确报告 Bundle SHA-256；数据库将
-该决定保存到 `owner_review` JSON 列。未批准、被拒绝或哈希不匹配的报告不能进入 Report
-上传与 Web Release。
+Agent 生成的 `macro-insight.json` 固定为 `validation_status=pending_validation`。
+`MacroFinalize` 复算引用、方向、证据等级和受限措辞，只有全部门禁通过才把不可变正式报告写为
+`validation_status=validated`。数据库保存 `validation_status`，不保存日常 Owner 审批记录；
+未验证报告不能进入 Report 上传与 Web Release。Migration 0007 将历史 `approved` 映射为
+`validated`，其余旧审批状态标记为 `legacy_unvalidated`，不会伪装成当前待验证报告。
 
 Web 前端通过 `GET /api/v1/reports` 读取当前 Web Release 的报告引用，通过
-`GET /api/v1/reports/{report_id}` 下钻；两个入口都只返回 `approved` 报告。
+`GET /api/v1/reports/{report_id}` 下钻；两个入口都只返回 `validated` 报告。
 
 实体使用 `report_insight_jobs` 与 `report_insight_reports`，`report_type` 支持 `weekly`、`monthly`、
 `quarterly`、`trend` 和 `topic`。Research Analytics 2.0 对应 Migration
-`0005_research_analytics_v2.sql` 与 `0006_research_measurement_contract.sql`。后者补充正式分子/分母与
-精度契约、周期覆盖与开发者构成、滚动窗口、比较门禁和趋势引用。
+`0005_research_analytics_v2.sql`、`0006_research_measurement_contract.sql` 与
+`0007_automatic_macro_validation.sql`。后者将旧报告审批列迁移为确定性验证状态。
 
 ## 7. Web Release，不保存每日完整 Publication
 

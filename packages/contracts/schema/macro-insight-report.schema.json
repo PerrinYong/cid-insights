@@ -213,7 +213,8 @@
       "default": "1.0",
       "enum": [
         "1.0",
-        "2.0"
+        "2.0",
+        "2.1"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -366,14 +367,13 @@
       "title": "Limitations",
       "type": "array"
     },
-    "review_status": {
-      "default": "needs_review",
+    "validation_status": {
+      "default": "pending_validation",
       "enum": [
-        "needs_review",
-        "approved",
-        "rejected"
+        "pending_validation",
+        "validated"
       ],
-      "title": "Review Status",
+      "title": "Validation Status",
       "type": "string"
     }
   },

@@ -28,7 +28,7 @@ CID Insights 以业务与技术双视角作为项目 Insight 的核心分析理�
 
 本仓库 `PerrinYong/cid-insights` 是私有生产仓库，保存完整工程、Prompt、运行记录和分析
 数据；生产持久化采用阿里云 RDS for MySQL，按真实变化增量保存项目资产，并按周、月
-保存统计与报告。浏览器只消费经审核的当前 Web Release。
+保存统计与报告。浏览器只消费通过确定性校验的当前 Web Release。
 公开仓库
 [`PerrinYong/chinese-independent-developer-insights`](https://github.com/PerrinYong/chinese-independent-developer-insights)
 作为 `public/chinese-independent-developer-insights` 子模块维护，只发布成果摘要、产品截图、
@@ -103,8 +103,8 @@ CID Insights 将项目事实、研究证据和确定性统计连接起来，使�
 - **Reports / Methodology**：洞察报告、分析口径、模型来源与已知限制。
 
 公开 Beta 已部署在 [cidi.pystone.net](https://cidi.pystone.net)。预览图和上方摘要展示当前
-本地已校验数据版本；线上 Web Release 通过独立审核和发布步骤更新，因此可能暂时落后于本地
-最新版本。周期宏观报告仍需 Owner 审核后才能进入线上产品。
+本地已校验数据版本；线上 Web Release 通过独立验证和发布步骤更新，因此可能暂时落后于本地
+最新版本。周期宏观报告必须通过引用、方向、证据等级和措辞的确定性校验后才能进入线上产品。
 
 ## 可信边界
 

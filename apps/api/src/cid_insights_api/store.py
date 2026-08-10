@@ -89,7 +89,6 @@ def _decode_report_row(row: dict[str, Any]) -> dict[str, Any]:
         "narrative",
         "metric_evidence",
         "agent_run",
-        "owner_review",
     ):
         row[field] = _json_value(row[field])
     return row
@@ -881,12 +880,12 @@ class MySqlApiStore:
                          period_start, period_end, topic, generated_at, agent, model,
                          execution_surface, reasoning_effort, service_tier, prompt_version,
                          report_schema_version,
-                         review_status, bundle_sha256, artifact_path,
+                         validation_status, bundle_sha256, artifact_path,
                          statistical_summary, narrative,
-                         metric_evidence, agent_run, owner_review, report_markdown, is_current)
+                         metric_evidence, agent_run, report_markdown, is_current)
                     VALUES (
                         %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
-                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE
                     )
                     ON DUPLICATE KEY UPDATE is_current=TRUE
                     """,
@@ -907,14 +906,13 @@ class MySqlApiStore:
                         run.service_tier,
                         run.prompt_version,
                         job.report_schema_version,
-                        submission.review.decision,
+                        report.validation_status,
                         report_hash,
                         job.output_directory,
                         _json_text(statistical_summary),
                         _json_text(narrative),
                         _json_text(submission.evidence),
                         _json_text(run),
-                        _json_text(submission.review),
                         submission.report_markdown,
                     ),
                 )
@@ -996,7 +994,7 @@ class MySqlApiStore:
                     )
                 for report_id in submission.report_ids:
                     cursor.execute(
-                        "SELECT review_status FROM report_insight_reports WHERE report_id=%s",
+                        "SELECT validation_status FROM report_insight_reports WHERE report_id=%s",
                         (report_id,),
                     )
                     report_row = cursor.fetchone()
@@ -1004,9 +1002,9 @@ class MySqlApiStore:
                         raise ResourceDependencyMissing(
                             f"report {report_id} must be submitted first"
                         )
-                    if report_row["review_status"] != "approved":
+                    if report_row["validation_status"] != "validated":
                         raise ResourceDependencyMissing(
-                            f"report {report_id} must be Owner-approved before Web release"
+                            f"report {report_id} must be validated before Web release"
                         )
                 manifest_hash = hashlib.sha256(
                     canonical_json_bytes(manifest.model_dump(mode="json"))
@@ -1129,11 +1127,11 @@ class MySqlApiStore:
             cursor.execute(
                 f"""
                 SELECT report_id, report_type, period_start, period_end, topic, generated_at,
-                       model, reasoning_effort, prompt_version, review_status,
+                       model, reasoning_effort, prompt_version, validation_status,
                        statistical_summary, narrative, metric_evidence, agent_run,
-                       owner_review, report_markdown
+                       report_markdown
                 FROM report_insight_reports
-                WHERE report_id IN ({placeholders}) AND review_status='approved'
+                WHERE report_id IN ({placeholders}) AND validation_status='validated'
                 """,
                 tuple(report_ids),
             )
@@ -1146,11 +1144,11 @@ class MySqlApiStore:
             cursor.execute(
                 """
                 SELECT report_id, report_type, period_start, period_end, topic, generated_at,
-                       model, reasoning_effort, prompt_version, review_status,
+                       model, reasoning_effort, prompt_version, validation_status,
                        statistical_summary, narrative, metric_evidence, agent_run,
-                       owner_review, report_markdown
+                       report_markdown
                 FROM report_insight_reports
-                WHERE report_id=%s AND review_status='approved'
+                WHERE report_id=%s AND validation_status='validated'
                 """,
                 (report_id,),
             )

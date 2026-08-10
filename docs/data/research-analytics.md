@@ -1,6 +1,6 @@
 # 研究统计与 Macro Insight
 
-> 当前契约：Research Analytics 2.0、Metric Registry 2026.2、统计方法 2.1、Macro Report 2.0、Macro Prompt 2.5
+> 当前契约：Research Analytics 2.0、Metric Registry 2026.2、统计方法 2.1、Macro Report 2.1、Macro Prompt 2.6
 
 本系统把“程序可复算的统计事实”和“LLM 的解释性判断”分开：Python 生成并冻结测量、比较、
 趋势、矩阵和图表数据；`gpt-5.6-sol` 只读取有界研究包，生成带类型与引用的宏观结论；程序再
@@ -81,7 +81,7 @@ Compile
   → MacroResearch (gpt-5.6-sol / medium / Standard)
   → validate-macro-insight
   → MacroFinalize
-  → Owner MacroApprove
+  → validated Report
 ```
 
 `MacroPrepare` 默认选择最近一个完整 ISO 周或完整自然月；`trend` 默认覆盖全部已完成自然月。
@@ -96,9 +96,11 @@ Compile
 - Typed Reference，例如 `{{comparison:<id>:share_change_pp}}`。
 
 LLM 不写最终数字、不重新计算指标。程序从冻结输入解析 Metric、Rolling Window、Comparison、
-Trend、Matrix 和 Chart Typed Reference，拒绝缺失引用、数字
-漂移、无外部证据的因果措辞和证据等级不匹配的强结论，再确定性生成 Markdown。公开前必须由
-Owner 审核，报告绑定精确 `analytics_run_id`、模型、推理强度、服务档位和 Prompt 版本。
+Trend、Matrix 和 Chart Typed Reference，拒绝缺失引用、数字漂移、无外部证据的因果措辞和
+证据等级不匹配的强结论，再确定性生成 Markdown。Agent 输出固定为
+`validation_status=pending_validation`；`MacroFinalize` 通过全部门禁后写入不可变
+`validation_status=validated` 报告。报告绑定精确 `analytics_run_id`、模型、推理强度、服务档位
+和 Prompt 版本。系统性问题通过统计方法、Prompt、Schema 或 validator 修复，不以人工签字绕过。
 
 ## 5. Web 图表
 
@@ -120,10 +122,12 @@ SVG；高密度矩阵使用 Canvas。状态不能只依赖颜色，键盘和表�
 - DuckDB / Parquet：本地可重建计算、SQL 查询和独立对账。
 - RDS MySQL：`analytics_runs`、周期总体、指标定义/观察、比较、趋势、矩阵、Chart Dataset /
   Spec、报告 Claim 与 Typed Reference。
-- Web Release：引用 Project Dataset、Analytics Run 和已审核报告，不把统计方法交给前端。
+- Web Release：引用 Project Dataset、Analytics Run 和已验证报告，不把统计方法交给前端。
 
-Migration 为 `0005_research_analytics_v2.sql` 和 `0006_research_measurement_contract.sql`。未来迁移 PostgreSQL 时保留领域契约和 Store 边界，
-不在当前阶段维护第二套数据库实现。
+Analytics Migration 为 `0005_research_analytics_v2.sql` 和
+`0006_research_measurement_contract.sql`；Macro 验证状态由
+`0007_automatic_macro_validation.sql` 迁移。未来迁移 PostgreSQL 时保留领域契约和 Store
+边界，不在当前阶段维护第二套数据库实现。
 
 ## 7. 分阶段边界
 
@@ -147,7 +151,6 @@ Migration 为 `0005_research_analytics_v2.sql` 和 `0006_research_measurement_co
 .\scripts\cid-insights.ps1 -Phase MacroPrepare -ReportType trend
 .\scripts\cid-insights.ps1 -Phase MacroResearch -RunId <macro-job-id>
 .\scripts\cid-insights.ps1 -Phase MacroFinalize -RunId <macro-job-id>
-.\scripts\cid-insights.ps1 -Phase MacroApprove -RunId <report-id> -Reviewer <name>
 ```
 
 命令、Agent 入口和恢复规则见[日常操作](../operations/日常操作.md)。

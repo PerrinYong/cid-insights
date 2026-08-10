@@ -24,11 +24,11 @@ class FakeStore:
         return None
 
     def current_insight_reports(self) -> list[dict[str, Any]]:
-        return [{"report_id": "macro-report-test", "review_status": "approved"}]
+        return [{"report_id": "macro-report-test", "validation_status": "validated"}]
 
     def insight_report(self, report_id: str) -> dict[str, Any] | None:
         if report_id == "macro-report-test":
-            return {"report_id": report_id, "review_status": "approved"}
+            return {"report_id": report_id, "validation_status": "validated"}
         return None
 
 
@@ -37,7 +37,7 @@ def test_health_and_public_documents_are_readable_without_writer_auth() -> None:
 
     assert client.get("/health").json()["status"] == "ok"
     assert client.get("/api/v1/web-releases/current").status_code == 200
-    assert client.get("/api/v1/reports").json()["reports"][0]["review_status"] == "approved"
+    assert client.get("/api/v1/reports").json()["reports"][0]["validation_status"] == "validated"
     assert client.get("/api/v1/reports/macro-report-test").status_code == 200
     assert client.get("/api/v1/reports/missing").status_code == 404
     assert (

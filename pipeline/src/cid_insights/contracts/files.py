@@ -21,7 +21,6 @@ from cid_insights.contracts.macro import (
     MacroEvidenceMap,
     MacroInsightJob,
     MacroInsightReport,
-    MacroInsightReview,
 )
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.research import (
@@ -68,7 +67,6 @@ PUBLIC_SCHEMA_MODELS = {
     "agent-run.schema.json": AgentRun,
     "macro-insight-job.schema.json": MacroInsightJob,
     "macro-insight-report.schema.json": MacroInsightReport,
-    "macro-insight-review.schema.json": MacroInsightReview,
     "macro-evidence-map.schema.json": MacroEvidenceMap,
     "macro-agent-run.schema.json": MacroAgentRun,
     "source-manifest.schema.json": SourceManifest,

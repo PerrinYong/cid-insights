@@ -25,7 +25,7 @@
 | 12. 目标产品形态 | [系统架构](../engineering/architecture.md)、[V1.1 设计](../design/data-aggregation-analysis-presentation.md) | 已对齐 | 框架已实现 |
 | 13. 核心产品模块 | [信息架构](../product/information-architecture.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 8 个核心路由已接入真实数据并完成浏览器回归 |
 | 14. 当前实现基础 | [当前状态与差距](current-state.md) | 已对齐 | 框架已实现 |
-| 15. 下一阶段方向 | [路线图](roadmap.md) | 已对齐 | 增量维护、首份宏观报告审核、周期内容与最新 Web Release 发布 |
+| 15. 下一阶段方向 | [路线图](roadmap.md) | 已对齐 | 增量维护、首份当前契约宏观报告验证、周期内容与最新 Web Release 发布 |
 | 16. 日常内容维护 | [日常操作](../operations/日常操作.md) | 已对齐 | 手动控制面、恢复门禁、复核和原子发布已运行 |
 | 17. 结果呈现升级 | [V1.1 设计](../design/data-aggregation-analysis-presentation.md)、[视觉框架](../design/frontend-visual-framework.md) | 已对齐 | 真实数据页面、图表、下钻和报告样本已实现 |
 | 18. 产品设计原则 | [项目定位](../product/positioning.md#15-产品设计原则)、根 README | 已对齐 | 核心页面已完成桌面、移动端、无障碍与载荷回归 |
@@ -60,6 +60,6 @@
 
 定位 V1.5 与当前实现已经形成闭环：真实数据、2,725 个双视角项目 Insight、确定性分析、
 RDS 持久化、FastAPI、Vue Web 和个人博客子域名均已打通。线上 current Web Release 仍落后于
-本地最新全覆盖版本，首份 Macro Insight 仍待 Owner 审核，稳定周/月内容节奏和生产恢复能力
+本地最新全覆盖版本，首份当前契约 Macro Insight 仍待生成和确定性验证，稳定周/月内容节奏和生产恢复能力
 尚未完成。准确状态以[当前状态与差距](current-state.md)和
 [执行进度](../operations/执行进度.md)为准。

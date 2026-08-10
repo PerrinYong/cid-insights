@@ -9,9 +9,9 @@ import pytest
 from cid_insights.macro_insights import (
     prepare_macro_insight_job,
     promote_macro_insight_bundle,
-    record_macro_insight_review,
     validate_macro_insight_bundle,
 )
+from cid_insights_api.submission_artifacts import load_insight_report_submission
 
 
 def _write_json(path: Path, payload: dict[str, object]) -> tuple[str, int]:
@@ -25,7 +25,7 @@ def _serving_manifest(repository_root: Path) -> Path:
     version_root.mkdir(parents=True)
     documents = {
         "analytics.json": {
-            "schema_version": "2.0",
+            "schema_version": "2.1",
             "meta": {
                 "generated_at": "2026-07-30T00:00:00Z",
                 "source_snapshot_id": "source-test",
@@ -192,7 +192,7 @@ def _write_macro_output(job_path: Path) -> Path:
     _write_json(
         output_directory / "macro-insight.json",
         {
-            "schema_version": "2.0",
+            "schema_version": "2.1",
             "report_id": job["report_id"],
             "macro_job_id": job["macro_job_id"],
             "data_version": job["data_version"],
@@ -215,7 +215,7 @@ def _write_macro_output(job_path: Path) -> Path:
             "counterevidence": [],
             "what_to_watch_next": ["观察后续完整周期中的方向一致性。"],
             "limitations": ["测试数据只用于验证宏观 Insight 工程契约。"],
-            "review_status": "needs_review",
+            "validation_status": "pending_validation",
         },
     )
     _write_json(
@@ -269,10 +269,10 @@ def _write_macro_output(job_path: Path) -> Path:
             "service_tier": "standard",
             "orchestration_prompt": "prompts/macro-insight-run.md",
             "prompt_version": job["prompt_version"],
-            "report_schema_version": "2.0",
+            "report_schema_version": "2.1",
             "started_at": "2026-07-30T00:30:00Z",
             "completed_at": "2026-07-30T01:00:00Z",
-            "status": "needs_review",
+            "status": "success",
             "usage": {
                 "token_measurement": "unavailable",
                 "cost_measurement": "unavailable",
@@ -318,7 +318,7 @@ def test_macro_job_and_bundle_are_idempotent_and_reproducible(tmp_path: Path) ->
     assert bundle.job.required_model == "gpt-5.6-sol"
     assert bundle.job.required_reasoning_effort == "medium"
     assert bundle.job.required_service_tier == "standard"
-    assert bundle.job.prompt_version == "macro-insight-2.5"
+    assert bundle.job.prompt_version == "macro-insight-2.6"
     analytics_input = next(
         item for item in bundle.job.input_documents if item.document_type == "analytics"
     )
@@ -329,30 +329,62 @@ def test_macro_job_and_bundle_are_idempotent_and_reproducible(tmp_path: Path) ->
     assert destination.joinpath("macro-insight.json").is_file()
     assert destination.joinpath("macro-report.md").is_file()
     assert "50.0%" in destination.joinpath("macro-report.md").read_text(encoding="utf-8")
-
-    review_path = record_macro_insight_review(
-        report_directory=destination,
-        decision="approved",
-        reviewer="owner",
-        note="Reviewed against the frozen metrics.",
+    promoted_report = json.loads(
+        destination.joinpath("macro-insight.json").read_text(encoding="utf-8")
     )
-    repeated_review_path = record_macro_insight_review(
-        report_directory=destination,
-        decision="approved",
-        reviewer="owner",
-        note="Reviewed against the frozen metrics.",
+    assert promoted_report["validation_status"] == "validated"
+    submission = load_insight_report_submission(
+        destination,
+        analytics_run_id="analytics-weekly-2026-07-24-2026-07-30-data-test",
     )
-    review = json.loads(review_path.read_text(encoding="utf-8"))
-    assert repeated_review_path == review_path
-    assert review["decision"] == "approved"
-    assert review["report_bundle_sha256"]
+    assert submission.report.validation_status == "validated"
+    assert submission.agent_run.status == "success"
 
-    with pytest.raises(ValueError, match="different Owner review"):
-        record_macro_insight_review(
-            report_directory=destination,
-            decision="rejected",
-            reviewer="owner",
+
+def test_macro_bundle_requires_the_report_schema_declared_by_the_job(tmp_path: Path) -> None:
+    manifest_path = _serving_manifest(tmp_path)
+    job_path = prepare_macro_insight_job(
+        repository_root=tmp_path,
+        serving_manifest_path=manifest_path,
+        output_root=tmp_path / "data/macro-runs",
+        report_type="weekly",
+    )
+    output_directory = _write_macro_output(job_path)
+    report_path = output_directory / "macro-insight.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    report["schema_version"] = "2.0"
+    _write_json(report_path, report)
+
+    with pytest.raises(ValueError, match="report schema version must match"):
+        validate_macro_insight_bundle(
+            repository_root=tmp_path,
+            job_path=job_path,
+            output_directory=output_directory,
         )
+
+
+def test_report_submission_rejects_a_non_successful_agent_run(tmp_path: Path) -> None:
+    manifest_path = _serving_manifest(tmp_path)
+    job_path = prepare_macro_insight_job(
+        repository_root=tmp_path,
+        serving_manifest_path=manifest_path,
+        output_root=tmp_path / "data/macro-runs",
+        report_type="weekly",
+    )
+    output_directory = _write_macro_output(job_path)
+    destination = promote_macro_insight_bundle(
+        repository_root=tmp_path,
+        job_path=job_path,
+        output_directory=output_directory,
+        destination_root=tmp_path / "data/macro-insights",
+    )
+    run_path = destination / "agent-run.json"
+    run = json.loads(run_path.read_text(encoding="utf-8"))
+    run["status"] = "needs_review"
+    _write_json(run_path, run)
+
+    with pytest.raises(ValueError, match="only successful Macro Agent runs"):
+        load_insight_report_submission(destination, analytics_run_id="analytics-weekly-test")
 
 
 def test_macro_bundle_rejects_a_changed_statistic(tmp_path: Path) -> None:

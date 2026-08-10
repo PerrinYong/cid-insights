@@ -141,9 +141,10 @@ Analytics、Report 和 Web Release 通过认证 API 持久化到 RDS。`apps/web
 生产数据按层经认证 API 提交到阿里云 RDS；本地文件仍是 Agent、审核、分析构建和灾难恢复边界，
 不因引入数据库而被省略。
 
-`data/macro-insights/{report_id}/owner-review.json` 是 Owner 对精确报告 Bundle 的不可变决定，
-与 Agent 生成的 `macro-insight.json` 分离。`scripts/` 中的 `MacroApprove` 是人工批准入口；
-API 与 Web Release 不接受缺少该记录的报告。
+`data/macro-runs/{macro_job_id}/output/macro-insight.json` 由 Agent 写为
+`validation_status=pending_validation`；`MacroFinalize` 通过全部确定性门禁后，将不可变正式报告
+晋级到 `data/macro-insights/{report_id}/` 并写为 `validation_status=validated`。API 与 Web
+Release 不接受未验证报告。
 
 `prompts/project-insight-desktop-session.md` 是 Windows ChatGPT Desktop 的批量入口模板；
 控制面将工程绝对路径、每批数量和批次数写入

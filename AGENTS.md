@@ -9,7 +9,7 @@ CID Insights 是私有生产仓库。数据链路为：
 ```text
 上游原始记录 → Python 清洗与规范化 → 单项目 LLM Insight
 → Python / DuckDB 确定性统计与图表数据 → 宏观 LLM Insight
-→ Owner 审核 → FastAPI 提交 → MySQL → Vue Web
+→ 确定性报告校验 → FastAPI 提交 → MySQL → Vue Web
 ```
 
 - `pipeline/`：解析、校验、去重、统计、编译与运行状态；LLM 不在这里计算指标。
@@ -62,7 +62,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 | 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review`、`ResumeReview` |
 | 增量来源 | `Prepare` → `Research` → `Finalize` → `Status` |
 | 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`DesktopWorkerAdvance` |
-| 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` → `MacroApprove` |
+| 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` |
 | 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
 | ECS 部署 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；检查用 `EcsStatus`、`EcsSmoke` |
 | 工程交付 | `Verify`、`Preview` |
@@ -78,7 +78,7 @@ Owner 用自然语言要求“执行某步骤”时，Agent 的入口流程固�
 Owner 询问“当前需要做什么维护”“最近有哪些任务”或同义问题时，不视为执行授权。Agent 必须
 完整执行 `prompts/maintenance-assessment.md`：检查本地覆盖、活动与异常、上游 revision、周期
 报告和必要的线上状态，按优先级给出任务、参数与可直接确认的执行 Prompt，然后停止等待 Owner。
-不得在评估阶段运行 `Prepare`、创建 Job、执行 LLM、Compile、上传、发布、部署或批准报告。
+不得在评估阶段运行 `Prepare`、创建 Job、执行 LLM、Compile、上传、发布或部署。
 
 进度文档只在一轮项目处理完成、数据库持久化检查点、异常暂停或 Owner 明确要求时更新；不要在
 每个项目、每次 `Finalize` 或只读检查后重复更新。到达上述边界时执行：
@@ -239,8 +239,8 @@ Desktop 入口 Prompt：
 
 ```text
 请完整执行 data\macro-runs\<macro-job-id>\agent-request.md。先读取 AGENTS.md，只解释任务引用
-的冻结统计，所有 Claim 绑定可复算指标，不重新计算或修改数字；完成后报告结果，等待程序校验
-和 Owner 审核，不批准或发布。
+的冻结统计，所有 Claim 绑定可复算指标，不重新计算或修改数字；完成后报告结果，等待程序通过
+`MacroFinalize` 完成确定性校验，不自动发布。
 ```
 
 ## 5. 迭代约定

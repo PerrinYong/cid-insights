@@ -23,8 +23,8 @@
    该请求继续加载 `prompts/macro-insight-run.md`、`prompts/macro-insight.md`、Job 和 Schema。
 5. Agent 使用 `gpt-5.6-sol`、`medium`、Standard（非 Fast），只解释 Job 冻结的统计输入；所有
    Claim 绑定 Metric、Matrix 或 Insight Candidate，不联网补数、不重新计算或修改数字。
-6. 执行 `MacroFinalize`，复算引用并固化不可变报告。报告保持 `needs_review`；没有 Owner 明确
-   提供 reviewer 与 review-note 时，不执行 `MacroApprove`。
+6. 执行 `MacroFinalize`，复算引用、方向、证据等级和受限措辞；全部门禁通过后固化
+   `validation_status=validated` 的不可变报告。失败时修复同一运行，不绕过校验。
 
 ## 约束与结果
 
@@ -32,4 +32,4 @@
 - 收录日期不是项目发布日期；相关性、共现和份额变化不得表述为因果关系。
 - 低覆盖、小样本或没有可比窗口时，只陈述结构与观察信号。
 - 不上传、不发布、不部署、不操作 Git，除非启动消息另行明确授权。
-- 最终报告 data version、period、report-id、实际模型、引用校验结果、限制和待审核状态。
+- 最终报告 data version、period、report-id、实际模型、引用校验结果、限制和验证状态。

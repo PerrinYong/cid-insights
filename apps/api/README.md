@@ -7,7 +7,7 @@
 CID Insights 的独立后端服务，提供：
 
 - Vue Web 使用的公开只读发布接口；
-- 当前 Web Release 引用的已批准报告列表与报告详情接口；
+- 当前 Web Release 引用的已验证报告列表与报告详情接口；
 - 原始上游快照和规范化快照上传接口；
 - 本地 Project Insight、周期 Analytics、Insight Report 和 Web Release 上传接口；
 - 基于 `Idempotency-Key`、内容哈希和稳定资源 ID 的幂等写入；
@@ -57,12 +57,12 @@ DatabaseMigrate（只建表）
 端口；未来若迁移 PostgreSQL，新增 Store Adapter 与 Migration 即可，不在当前版本维护
 PostgreSQL 别名、SQL 或双实现。
 
-Report 不是 Agent 草稿直传：Owner 必须先运行 `MacroApprove`，生成与精确报告 Bundle
-SHA-256 绑定的 `owner-review.json`。Report 接口只接受 `approved` 决定，Web Release 也会
-再次检查所引用报告的数据库审核状态。
+Report 不是 Agent 草稿直传：Agent 输出固定为 `pending_validation`，`MacroFinalize` 复算
+Typed Reference、方向、证据等级和受限措辞并生成 `validated` 不可变报告。Report 接口只接受
+`validated` 报告，Web Release 也会再次检查数据库验证状态。
 
 公开读取入口为 `GET /api/v1/reports` 和 `GET /api/v1/reports/{report_id}`；列表只返回当前
-Web Release 引用且仍为 `approved` 的报告，详情接口不会暴露未批准报告。
+Web Release 引用且仍为 `validated` 的报告，详情接口不会暴露未验证报告。
 
 本地完整编译后一键发布：
 
