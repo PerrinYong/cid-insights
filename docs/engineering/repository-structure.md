@@ -26,6 +26,7 @@
 │   └── cid_insights.py              # 三种入口共享的控制面编排
 ├── prompts/                         # Agent 可执行的版本化指令
 ├── config/                          # 版本化规则和运行配置
+├── deploy/                          # 生产 Dockerfile、Compose、Nginx 与 ECS 检查脚本
 ├── data/                            # 数据资产与可重建运行数据
 ├── packages/contracts/schema/       # 生成的跨语言 JSON Schema
 ├── tests/fixtures/                  # 合成且可审计的测试输入
@@ -39,7 +40,7 @@
 目录名称按“它本质上是什么”划分，而不是按使用者或开发阶段划分。Prompt 会影响系统行为，
 因此与代码一样属于实现资产；运行手册解释如何操作系统，因此属于文档。
 
-## 2. 七个一级边界
+## 2. 一级边界
 
 ### `docs/`：知识与操作说明
 
@@ -107,6 +108,17 @@ scripts\cid-insights.bat <phase>
 - 不重复实现解析、质量、聚合或发布规则。
 
 控制面应保持薄、可读和可审计。业务规则属于 `pipeline/`，不是 PowerShell。
+
+### `deploy/`：生产容器运行契约
+
+- `docker/api.Dockerfile`：固定 Python 运行时、非 root API 与一次性 Migration 镜像；
+- `docker/web.Dockerfile`：Node Builder 与只含静态产物的 Nginx Runtime；
+- `compose.production.yml`：内部 API 网络、公开 80/443、健康检查、资源限制、安全能力和有界日志；
+- `nginx.conf`：HTTPS、SPA、缓存、压缩与 `/api/` 反向代理；
+- `bootstrap-ecs.sh` / `status-ecs.sh`：幂等宿主准备与只读状态检查。
+
+生产凭据不属于 `deploy/`，由 Owner 控制面从 `.local/production.env` 写入 ECS
+`/etc/cid-insights/`，再以环境文件或只读挂载提供给指定容器。
 
 ### `pipeline/`：数据生产与编译实现
 

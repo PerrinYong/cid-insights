@@ -265,7 +265,7 @@
       "id": "ecsstatus",
       "category": "deployment",
       "execution": "remote_inspection",
-      "purpose": "检查 ECS 资源、当前 Release、systemd API 和 Nginx Web 健康状态。",
+      "purpose": "检查 ECS 资源、当前不可变 Release、Docker Compose API 和 Nginx Web 健康状态。",
       "phase": "EcsStatus",
       "arguments": ""
     },

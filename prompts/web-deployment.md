@@ -10,9 +10,10 @@
 2. 运行 `EcsPreflight`；只从 `.local/production.env` 读取 SSH、RDS、Token 和域名配置，不显示
    任何凭据。
 3. 运行 `Verify`。失败时停止并修复，不部署未通过验证的 Release。
-4. 需要仅验证部署物时执行 `EcsStage`；正式上线执行 `EcsDeploy`。部署使用不可变 Release，
-   Migration 幂等执行，不把 `.local/`、`data/` 或临时构建物打入部署包。
-5. 执行 `EcsStatus` 与 `EcsSmoke`，核对 systemd、Nginx、API、Web、数据版本、认证门禁和主要
+4. 需要仅验证部署物时执行 `EcsStage`；正式上线执行 `EcsDeploy`。本地构建固定为
+   `linux/amd64` 的 API / Web 镜像并随不可变 Release 上传，ECS 不依赖运行时镜像仓库。
+   Migration 由独立一次性容器幂等执行；不得把 `.local/`、`data/` 或临时构建物打入部署包。
+5. 执行 `EcsStatus` 与 `EcsSmoke`，核对 Docker Compose、Nginx、API、Web、数据版本、认证门禁和主要
    桌面/移动页面。
 
 不得删除服务器数据、旧 Release、Aiteni 备份或 RDS 内容；需要清理、回滚或扩大权限时必须有

@@ -468,7 +468,6 @@ def test_export_schemas_command_keeps_public_filenames(
         "macro-evidence-map.schema.json",
         "macro-insight-job.schema.json",
         "macro-insight-report.schema.json",
-        "macro-insight-review.schema.json",
         "analysis-job.schema.json",
         "analysis-execution.schema.json",
         "evidence.schema.json",

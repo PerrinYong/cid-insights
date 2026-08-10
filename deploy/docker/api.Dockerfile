@@ -1,0 +1,26 @@
+FROM python:3.12-slim-bookworm AS builder
+
+COPY --from=ghcr.io/astral-sh/uv:0.10.2 /uv /uvx /bin/
+
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+WORKDIR /build
+
+COPY pyproject.toml uv.lock README.md ./
+COPY pipeline ./pipeline
+COPY apps/api ./apps/api
+RUN uv sync --frozen --no-dev --no-editable
+
+FROM python:3.12-slim-bookworm AS runtime
+
+ENV PATH="/opt/cid-insights/venv/bin:${PATH}" \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+RUN groupadd --gid 10001 cid-insights \
+    && useradd --uid 10001 --gid cid-insights --no-create-home --shell /usr/sbin/nologin cid-insights
+COPY --from=builder /build/.venv /opt/cid-insights/venv
+
+USER 10001:10001
+EXPOSE 8080
+CMD ["uvicorn", "cid_insights_api.app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "*"]

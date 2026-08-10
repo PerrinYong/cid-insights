@@ -24,7 +24,8 @@ CID Insights 是私有生产仓库。数据链路为：
 - `docs/`：面向人类和 Agent 的定位、架构、开发与运维说明，不作为运行时输入。
 - `public/chinese-independent-developer-insights/`：公开成果子模块，不得包含私有实现或完整数据。
 
-部署边界：Linux ECS 以 systemd + Nginx 运行 FastAPI 和 Vue Web，MySQL 位于阿里云 RDS；
+部署边界：Linux ECS 以 Docker Compose 隔离运行 FastAPI 与 Nginx/Vue Web，并用一次性 Migration
+容器访问位于阿里云 RDS 的 MySQL；
 Windows 本机执行项目级、宏观 LLM Insight 及数据编译。Agent 不直连数据库，线上数据只通过
 认证 API 提交。
 

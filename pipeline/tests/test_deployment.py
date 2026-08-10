@@ -90,7 +90,9 @@ def test_archive_excludes_private_and_runtime_directories() -> None:
 
     paths = {path.as_posix() for path in deployment.repository_files()}
 
-    assert "deploy/cid-insights-api.service" in paths
+    assert "deploy/compose.production.yml" in paths
+    assert "deploy/docker/api.Dockerfile" in paths
+    assert "deploy/docker/web.Dockerfile" in paths
     assert "deploy/nginx.conf" in paths
     assert "scripts/deployment.py" in paths
     assert not any(path.startswith(".local/") for path in paths)
@@ -108,7 +110,7 @@ def test_runtime_secret_directory_allows_service_group_traversal() -> None:
     assert "install -d -m 0700 -o root -g root" in deployment_script
 
 
-def test_database_status_runs_inside_ecs_with_migration_environment(
+def test_database_status_uses_one_shot_migration_container_with_legacy_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     deployment = _load_deployment_module()
@@ -130,8 +132,11 @@ def test_database_status_runs_inside_ecs_with_migration_environment(
     deployment.database_status(connection)
 
     assert len(scripts) == 1
+    assert "compose.production.yml" in scripts[0]
+    assert "run --rm --no-deps migration" in scripts[0]
+    assert "cid-insights mysql-status" in scripts[0]
     assert ". /etc/cid-insights/migration.env" in scripts[0]
-    assert "/current/venv/bin/cid-insights mysql-status" in scripts[0]
+    assert '"$release/venv/bin/cid-insights" mysql-status' in scripts[0]
 
 
 def test_nginx_compresses_large_api_and_web_payloads() -> None:
@@ -189,14 +194,45 @@ def test_nginx_configuration_redirects_http_and_serves_https(tmp_path: Path) -> 
     assert "__CID_" not in rendered
 
 
-def test_deployment_validates_nginx_before_switching_current_release() -> None:
+def test_deployment_migrates_and_health_checks_before_switching_release() -> None:
     repository_root = Path(__file__).resolve().parents[2]
     deployment_script = (repository_root / "scripts/deployment.py").read_text(encoding="utf-8")
     deployment_block = deployment_script.split("previous_release=", 1)[1]
 
-    assert deployment_block.index("nginx -t") < deployment_block.index(
+    assert deployment_block.index("run --rm --no-deps migration") < deployment_block.rindex(
+        "up --detach --remove-orphans api web"
+    )
+    assert deployment_block.index("healthy=false") < deployment_block.index(
         "ln -sfnT {shlex.quote(release_root)}"
     )
+    assert "rollback" in deployment_block
+
+
+def test_production_compose_isolates_api_web_and_migration() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    compose = (repository_root / "deploy/compose.production.yml").read_text(encoding="utf-8")
+
+    assert "cid-insights/api:${CID_RELEASE_ID}" in compose
+    assert "cid-insights/web:${CID_RELEASE_ID}" in compose
+    assert 'ports:\n      - "80:80"\n      - "443:443"' in compose
+    assert 'expose:\n      - "8080"' in compose
+    assert "condition: service_healthy" in compose
+    assert "profiles:\n      - operations" in compose
+    assert "no-new-privileges:true" in compose
+    assert "read_only: true" in compose
+    assert "max-size: 10m" in compose
+
+
+def test_container_nginx_proxies_to_compose_api_without_recomputing_web_data() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    nginx_configuration = (repository_root / "deploy/nginx.conf").read_text(encoding="utf-8")
+
+    assert "root /usr/share/nginx/html;" in nginx_configuration
+    assert "proxy_pass http://api:8080;" in nginx_configuration
+    assert "try_files $uri $uri/ /index.html;" in nginx_configuration
+
+    web_dockerfile = (repository_root / "deploy/docker/web.Dockerfile").read_text(encoding="utf-8")
+    assert "find dist -type f -name '*.map' -delete" in web_dockerfile
 
 
 def test_ecs_status_reports_http_and_https_listeners() -> None:

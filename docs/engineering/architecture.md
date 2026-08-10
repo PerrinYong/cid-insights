@@ -190,7 +190,8 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 - 不执行 LLM，不重新计算本地统计，不接受缺少 GPT-5.6 模型来源的 Insight；
 - 原始、规范、Project Insight、Analytics、Report 和 Web Release 按依赖顺序提交。
 
-部署边界：Linux ECS 运行 FastAPI、Nginx 和 Vue Web，阿里云 RDS 托管 MySQL；Windows 工作站运行确定性编译与
+部署边界：Linux ECS 以 Docker Compose 隔离运行 FastAPI 与 Nginx/Vue Web，并通过一次性
+Migration 容器访问阿里云 RDS MySQL；Windows 工作站运行确定性编译与
 LLM Insight。ChatGPT/Codex Desktop 内置独立子 Session 是常规并行入口，Codex CLI 是可选
 的串行/自动化入口；两者共用工程 Prompt、Job、Schema 与校验器，产物
 通过认证 API 上传。服务器不执行 LLM，Windows Agent 不持有数据库凭据。
@@ -390,10 +391,12 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 2. 上传客户端通过 HTTPS 将数据包提交到后端；
 3. FastAPI 事务式写入 RDS，并切换轻量 Web Release 的 current 指针；
 4. Vue/Vite 独立构建，通过公开 API 读取当前数据；
-5. 前端和 API 分别部署到个人博客子域名对应的 Web 与 API 入口；
+5. API 与 Web 构建为固定 `linux/amd64` 镜像，打包为带 SHA-256 的不可变 Release，通过 SSH
+   上传到 ECS 后由 Docker Compose 切换；生产启动不依赖外部镜像仓库；
 6. 数据回滚切换 RDS 当前版本，不要求重新构建前端。
 
-前端可部署到静态主机/CDN，API 部署到 ECS 并通过 VPC 私网访问 RDS。公开成果仓库通过
+当前产品前端与 API 部署到同一 ECS 的隔离容器，Nginx 只公开 80/443，API 只暴露到 Compose
+内部网络并通过 VPC 私网访问 RDS。未来前端仍可独立迁移到静态主机/CDN。公开成果仓库通过
 `public/chinese-independent-developer-insights` 子模块接入，只保存定位、摘要、产品截图和
 网站入口，不是生产数据库、后端或 Web 构建源。
 
@@ -406,9 +409,9 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - Alibaba Cloud RDS for MySQL 8.0、InnoDB、`utf8mb4`；当前生产实例为 8.0.36；
 - FastAPI + Uvicorn；
 - Vue 3 + TypeScript + Vite + Apache ECharts 6.1；
-- 前后端独立部署，静态 Serving 仅作本地回退；
+- Docker Compose 隔离 API、Web 与一次性 Migration，静态 Serving 仅作本地回退；
 - 私有 Git-backed 人工审核；
-- GitHub Actions 质量验证与可选前端部署；
+- GitHub Actions 验证应用、生产 Compose 和精确 Dockerfile；Owner 控制面负责带回滚的生产 CD；
 - ECS cron 上游原始数据与规范化数据同步；
 - 私有生产仓库、公开摘要仓库与公开 Web 分离；
 - 公开成果仓库以 Git submodule 保持独立历史和权限；
@@ -416,7 +419,8 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 
 已完成生产验证：
 
-- ECS、Nginx、FastAPI、Vue Web 与 HTTPS 域名已经上线；
+- ECS、Nginx、FastAPI、Vue Web 与 HTTPS 域名已经上线；Docker Compose 运行时由当前发布流程
+  管理，历史宿主机 systemd/Nginx 只保留为首次迁移失败时的回滚点；
 - RDS Migration、私网连接、认证上传、增量项目数据和公开读取 API 已完成真实联调；
 - 初始 2,725 个项目已完成 Project Analysis 2.2 / Taxonomy 2026.2 双视角 Insight 并持久化。
 

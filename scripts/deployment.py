@@ -1,4 +1,4 @@
-"""Owner-controlled ECS deployment using local-only configuration and native SSH."""
+"""Owner-controlled Docker Compose deployment to ECS using local-only configuration."""
 
 from __future__ import annotations
 
@@ -20,9 +20,12 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 LOCAL_ENV_PATH = REPOSITORY_ROOT / ".local/production.env"
 BOOTSTRAP_SCRIPT_PATH = REPOSITORY_ROOT / "deploy/bootstrap-ecs.sh"
 STATUS_SCRIPT_PATH = REPOSITORY_ROOT / "deploy/status-ecs.sh"
-SYSTEMD_UNIT_PATH = REPOSITORY_ROOT / "deploy/cid-insights-api.service"
 NGINX_CONFIGURATION_PATH = REPOSITORY_ROOT / "deploy/nginx.conf"
+COMPOSE_CONFIGURATION_PATH = REPOSITORY_ROOT / "deploy/compose.production.yml"
+API_DOCKERFILE_PATH = REPOSITORY_ROOT / "deploy/docker/api.Dockerfile"
+WEB_DOCKERFILE_PATH = REPOSITORY_ROOT / "deploy/docker/web.Dockerfile"
 TLS_DIRECTORY = PurePosixPath("/etc/cid-insights/tls")
+COMPOSE_PROJECT = "cid-insights"
 
 ARCHIVE_EXCLUDED_PREFIXES = (
     ".git/",
@@ -216,13 +219,19 @@ def run_ssh_script(connection: EcsConnection, script: str) -> None:
 def ecs_preflight(connection: EcsConnection) -> None:
     command = (
         'set -eu; test "$(id -u)" -eq 0; command -v dnf >/dev/null; '
+        "command -v docker >/dev/null; docker compose version >/dev/null; "
+        "systemctl is-active --quiet docker; "
         "test \"$(df -Pk / | awk 'NR == 2 {print $4}')\" -ge 4194304; "
         "if ss -lntH | awk '{print $4}' | grep -q ':80$' "
-        "&& ! systemctl is-active --quiet nginx; then "
-        "echo 'TCP port 80 is occupied by a non-Nginx service' >&2; exit 1; fi; "
+        "&& ! systemctl is-active --quiet nginx "
+        "&& ! docker ps --filter label=com.docker.compose.project=cid-insights "
+        "--format '{{.Ports}}' | grep -q ':80->'; then "
+        "echo 'TCP port 80 is occupied outside the CID deployment' >&2; exit 1; fi; "
         "if ss -lntH | awk '{print $4}' | grep -q ':443$' "
-        "&& ! systemctl is-active --quiet nginx; then "
-        "echo 'TCP port 443 is occupied by a non-Nginx service' >&2; exit 1; fi; "
+        "&& ! systemctl is-active --quiet nginx "
+        "&& ! docker ps --filter label=com.docker.compose.project=cid-insights "
+        "--format '{{.Ports}}' | grep -q ':443->'; then "
+        "echo 'TCP port 443 is occupied outside the CID deployment' >&2; exit 1; fi; "
         "printf 'ECS deployment preflight passed.\\n'"
     )
     subprocess.run([*ssh_arguments(connection), command], check=True)
@@ -392,11 +401,10 @@ def run_local(command: list[str], *, environment: dict[str, str] | None = None) 
     subprocess.run(command, cwd=REPOSITORY_ROOT, env=environment, check=True)
 
 
-def npm_command() -> str:
-    executable_name = "npm.cmd" if os.name == "nt" else "npm"
-    executable = shutil.which(executable_name)
+def docker_command() -> str:
+    executable = shutil.which("docker")
     if executable is None:
-        raise DeploymentError(f"required local executable is unavailable: {executable_name}")
+        raise DeploymentError("required local executable is unavailable: docker")
     return executable
 
 
@@ -406,67 +414,98 @@ def build_release_archive(
     release_id: str,
     api_url: str,
     nginx_configuration: str,
+    rds_ca_path: PurePosixPath,
+    tls_certificate_path: PurePosixPath,
+    tls_private_key_path: PurePosixPath,
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="cid-insights-release-") as directory:
         bundle_root = Path(directory) / "bundle"
-        package_root = bundle_root / "package"
-        web_root = bundle_root / "web"
-        package_root.mkdir(parents=True)
-
-        run_local(["uv", "build", "--wheel", "--out-dir", str(package_root)])
-        requirements_path = bundle_root / "requirements.txt"
+        bundle_root.mkdir(parents=True)
+        docker = docker_command()
+        api_image = f"cid-insights/api:{release_id}"
+        web_image = f"cid-insights/web:{release_id}"
         run_local(
             [
-                "uv",
-                "export",
-                "--quiet",
-                "--frozen",
-                "--no-dev",
-                "--no-emit-project",
-                "--no-header",
-                "--output-file",
-                str(requirements_path),
+                docker,
+                "build",
+                "--platform",
+                "linux/amd64",
+                "--file",
+                str(API_DOCKERFILE_PATH),
+                "--tag",
+                api_image,
+                ".",
             ]
         )
-        web_environment = os.environ.copy()
-        web_environment["VITE_CID_API_BASE_URL"] = api_url
-        npm = npm_command()
-        run_local([npm, "--prefix", "apps/web", "ci"], environment=web_environment)
-        run_local([npm, "--prefix", "apps/web", "run", "build"], environment=web_environment)
-
-        source_web_root = REPOSITORY_ROOT / "apps/web/dist"
-        for source_path in source_web_root.rglob("*"):
-            if not source_path.is_file() or source_path.suffix == ".map":
-                continue
-            relative_path = source_path.relative_to(source_web_root)
-            destination_path = web_root / relative_path
-            destination_path.parent.mkdir(parents=True, exist_ok=True)
-            destination_path.write_bytes(source_path.read_bytes())
-
-        deploy_root = bundle_root / "deploy"
-        deploy_root.mkdir()
-        (deploy_root / SYSTEMD_UNIT_PATH.name).write_bytes(SYSTEMD_UNIT_PATH.read_bytes())
-        (deploy_root / NGINX_CONFIGURATION_PATH.name).write_text(
-            nginx_configuration, encoding="utf-8", newline="\n"
+        run_local(
+            [
+                docker,
+                "build",
+                "--platform",
+                "linux/amd64",
+                "--file",
+                str(WEB_DOCKERFILE_PATH),
+                "--build-arg",
+                f"VITE_CID_API_BASE_URL={api_url}",
+                "--tag",
+                web_image,
+                ".",
+            ]
         )
-        wheel_paths = list(package_root.glob("*.whl"))
-        if len(wheel_paths) != 1 or not (web_root / "index.html").is_file():
-            raise DeploymentError("release build did not produce exactly one wheel and Web index")
-        wheel_sha256 = hashlib.sha256(wheel_paths[0].read_bytes()).hexdigest()
+        image_archive = bundle_root / "images.tar"
+        run_local([docker, "save", "--output", str(image_archive), api_image, web_image])
+
+        (bundle_root / "compose.production.yml").write_bytes(
+            COMPOSE_CONFIGURATION_PATH.read_bytes()
+        )
+        (bundle_root / "nginx.conf").write_text(nginx_configuration, encoding="utf-8", newline="\n")
+        release_environment = render_environment_entries(
+            [
+                ("CID_RELEASE_ID", release_id),
+                ("CID_RDS_CA_PATH", str(rds_ca_path)),
+                ("CID_TLS_CERTIFICATE_PATH", str(tls_certificate_path)),
+                ("CID_TLS_PRIVATE_KEY_PATH", str(tls_private_key_path)),
+            ]
+        )
+        (bundle_root / "release.env").write_text(
+            release_environment, encoding="utf-8", newline="\n"
+        )
+        source_revision = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=REPOSITORY_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
         (bundle_root / "release-manifest.json").write_text(
             json.dumps(
                 {
                     "release_id": release_id,
                     "api_url": api_url,
-                    "wheel": wheel_paths[0].name,
-                    "wheel_sha256": wheel_sha256,
-                    "dependencies": "uv.lock",
+                    "source_revision": source_revision,
+                    "platform": "linux/amd64",
+                    "images": {"api": api_image, "web": web_image},
                 },
                 ensure_ascii=False,
                 indent=2,
             )
             + "\n",
             encoding="utf-8",
+        )
+        checksum_paths = [
+            bundle_root / "compose.production.yml",
+            image_archive,
+            bundle_root / "nginx.conf",
+            bundle_root / "release-manifest.json",
+            bundle_root / "release.env",
+        ]
+        (bundle_root / "SHA256SUMS").write_text(
+            "".join(
+                f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
+                for path in checksum_paths
+            ),
+            encoding="utf-8",
+            newline="\n",
         )
 
         with tarfile.open(destination, "w:gz") as archive:
@@ -489,6 +528,7 @@ def copy_to_ecs(connection: EcsConnection, local_path: Path, remote_path: str) -
 def stage_release(connection: EcsConnection, environment: dict[str, str]) -> tuple[str, str]:
     api_url = public_api_url(environment)
     tls_configuration = TlsConfiguration.from_environment(environment)
+    _, remote_ca_path = rds_certificate_paths(environment)
     validate_tls_material(tls_configuration)
     release_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     remote_archive = f"/tmp/cid-insights-{release_id}.tar.gz"
@@ -499,32 +539,24 @@ def stage_release(connection: EcsConnection, environment: dict[str, str]) -> tup
             release_id=release_id,
             api_url=api_url,
             nginx_configuration=render_nginx_configuration(tls_configuration),
+            rds_ca_path=remote_ca_path,
+            tls_certificate_path=tls_configuration.remote_certificate,
+            tls_private_key_path=tls_configuration.remote_private_key,
         )
         copy_to_ecs(connection, archive_path, remote_archive)
 
     release_root = connection.service_root / "releases" / release_id
     quoted_release_root = shlex.quote(str(release_root))
     quoted_service_root = shlex.quote(str(connection.service_root))
-    index_url = shlex.quote(
-        environment.get("CID_DEPLOY_PYPI_INDEX_URL", "https://mirrors.aliyun.com/pypi/simple/")
-    )
     script = f"""set -eu
 install -d -m 0750 -o root -g cid-insights {quoted_release_root}
 tar -xzf {shlex.quote(remote_archive)} -C {quoted_release_root}
-/opt/cid-insights/python/bin/python3.12 -m venv {quoted_release_root}/venv
-wheel=$(find {quoted_release_root}/package -maxdepth 1 -type f -name '*.whl' -print -quit)
-test -n "$wheel"
-expected_wheel_sha=$(/opt/cid-insights/python/bin/python3.12 -c \
-  'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["wheel_sha256"])' \
-  {quoted_release_root}/release-manifest.json)
-actual_wheel_sha=$(sha256sum "$wheel" | awk '{{print $1}}')
-test "$actual_wheel_sha" = "$expected_wheel_sha"
-{quoted_release_root}/venv/bin/python -m pip install --disable-pip-version-check \
-  --cache-dir /var/cache/cid-insights/pip --index-url {index_url} \
-  --require-hashes -r {quoted_release_root}/requirements.txt
-{quoted_release_root}/venv/bin/python -m pip install --disable-pip-version-check \
-  --no-deps "$wheel"
-{quoted_release_root}/venv/bin/python -c 'import cid_insights_api, cid_insights'
+(cd {quoted_release_root} && sha256sum --check SHA256SUMS)
+docker load --input {quoted_release_root}/images.tar >/dev/null
+docker image inspect cid-insights/api:{release_id} cid-insights/web:{release_id} >/dev/null
+(cd {quoted_release_root} && docker compose --project-name {COMPOSE_PROJECT} \
+  --env-file release.env --file compose.production.yml config --no-interpolate --quiet)
+rm -f {quoted_release_root}/images.tar
 chown -R root:cid-insights {quoted_release_root}
 chmod -R g+rX,o-rwx {quoted_release_root}
 ln -sfnT {quoted_release_root} {quoted_service_root}/staged
@@ -565,13 +597,17 @@ def deploy_release(connection: EcsConnection, environment: dict[str, str]) -> No
         copy_to_ecs(connection, tls_configuration.local_private_key, remote_tls_private_key_upload)
 
     service_root = str(connection.service_root)
+    container_health_template = (
+        "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}"
+    )
+    public_domain = shlex.quote(tls_configuration.public_domain)
     script = f"""set -eu
 cleanup_uploads() {{
   rm -rf {shlex.quote(remote_upload_directory)}
 }}
 trap cleanup_uploads EXIT INT TERM
 install -d -m 0750 -o root -g cid-insights /etc/cid-insights
-install -m 0640 -o root -g cid-insights {shlex.quote(remote_ca_upload)} \
+install -m 0644 -o root -g root {shlex.quote(remote_ca_upload)} \
   {shlex.quote(str(remote_ca_path))}
 install -d -m 0700 -o root -g root {shlex.quote(str(TLS_DIRECTORY))}
 install -m 0644 -o root -g root {shlex.quote(remote_tls_certificate_upload)} \
@@ -581,49 +617,53 @@ install -m 0600 -o root -g root {shlex.quote(remote_tls_private_key_upload)} \
 install -m 0600 -o root -g root {shlex.quote(remote_api_environment)} /etc/cid-insights/api.env
 install -m 0600 -o root -g root {shlex.quote(remote_migration_environment)} \
   /etc/cid-insights/migration.env
-set -a
-. /etc/cid-insights/migration.env
-set +a
-{shlex.quote(release_root)}/venv/bin/cid-insights mysql-migrate
-install -m 0644 {shlex.quote(release_root)}/deploy/cid-insights-api.service \
-  /etc/systemd/system/cid-insights-api.service
-if [ ! -f /etc/nginx/nginx.conf.pre-cid-insights ]; then
-  cp /etc/nginx/nginx.conf /etc/nginx/nginx.conf.pre-cid-insights
-fi
-install -m 0644 {shlex.quote(release_root)}/deploy/nginx.conf /etc/nginx/nginx.conf
 previous_release=$(readlink -f {shlex.quote(service_root)}/current 2>/dev/null || true)
-systemctl daemon-reload
-nginx -t
-ln -sfnT {shlex.quote(release_root)} {shlex.quote(service_root)}/current
-systemctl enable cid-insights-api nginx >/dev/null
-if ! systemctl restart cid-insights-api || ! systemctl restart nginx; then
-  if [ -n "$previous_release" ] && [ -d "$previous_release" ]; then
-    ln -sfnT "$previous_release" {shlex.quote(service_root)}/current
+legacy_active=false
+if systemctl is-active --quiet nginx || systemctl is-active --quiet cid-insights-api; then
+  legacy_active=true
+fi
+compose() {{
+  docker compose --project-name {COMPOSE_PROJECT} --env-file "$1/release.env" \
+    --file "$1/compose.production.yml" "${{@:2}}"
+}}
+rollback() {{
+  compose {shlex.quote(release_root)} down --remove-orphans >/dev/null 2>&1 || true
+  if [ -n "$previous_release" ] && [ -f "$previous_release/compose.production.yml" ]; then
+    compose "$previous_release" up --detach --remove-orphans api web || true
+  elif [ "$legacy_active" = true ]; then
+    systemctl enable nginx cid-insights-api >/dev/null 2>&1 || true
     systemctl restart cid-insights-api nginx || true
-  else
-    systemctl stop cid-insights-api nginx || true
   fi
+}}
+compose {shlex.quote(release_root)} run --rm --no-deps migration cid-insights mysql-migrate
+systemctl stop nginx cid-insights-api >/dev/null 2>&1 || true
+if ! compose {shlex.quote(release_root)} up --detach --remove-orphans api web; then
+  rollback
   exit 1
 fi
 healthy=false
 for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-  if curl -fsS --max-time 5 http://127.0.0.1:8080/health >/dev/null \
-    && curl -fsS --max-time 5 http://127.0.0.1/healthz >/dev/null; then
+  api_health=$(docker inspect --format {shlex.quote(container_health_template)} \
+    {COMPOSE_PROJECT}-api-1 2>/dev/null || true)
+  web_health=$(docker inspect --format {shlex.quote(container_health_template)} \
+    {COMPOSE_PROJECT}-web-1 2>/dev/null || true)
+  if [ "$api_health" = healthy ] && [ "$web_health" = healthy ] \
+    && curl -fsS --max-time 5 http://127.0.0.1/healthz >/dev/null \
+    && curl -fsS --max-time 5 --resolve {public_domain}:443:127.0.0.1 \
+      https://{public_domain}/healthz >/dev/null; then
     healthy=true
     break
   fi
   sleep 2
 done
 if [ "$healthy" != true ]; then
-  journalctl -u cid-insights-api -n 30 --no-pager >&2 || true
-  if [ -n "$previous_release" ] && [ -d "$previous_release" ]; then
-    ln -sfnT "$previous_release" {shlex.quote(service_root)}/current
-    systemctl restart cid-insights-api nginx || true
-  else
-    systemctl stop cid-insights-api nginx || true
-  fi
+  compose {shlex.quote(release_root)} ps >&2 || true
+  compose {shlex.quote(release_root)} logs --tail 50 api web >&2 || true
+  rollback
   exit 1
 fi
+ln -sfnT {shlex.quote(release_root)} {shlex.quote(service_root)}/current
+systemctl disable nginx cid-insights-api >/dev/null 2>&1 || true
 rm -f {shlex.quote(service_root)}/staged
 printf 'release={release_id} deployed\n'
 """
@@ -644,11 +684,18 @@ def run_remote_database_command(connection: EcsConnection, command: str) -> None
     service_root = shlex.quote(str(connection.service_root))
     script = f"""set -eu
 test -L {service_root}/current
+release=$(readlink -f {service_root}/current)
 test -f /etc/cid-insights/migration.env
-set -a
-. /etc/cid-insights/migration.env
-set +a
-{service_root}/current/venv/bin/cid-insights {command}
+if [ -f "$release/compose.production.yml" ]; then
+  docker compose --project-name {COMPOSE_PROJECT} --env-file "$release/release.env" \
+    --file "$release/compose.production.yml" run --rm --no-deps migration \
+    cid-insights {command}
+else
+  set -a
+  . /etc/cid-insights/migration.env
+  set +a
+  "$release/venv/bin/cid-insights" {command}
+fi
 """
     run_ssh_script(connection, script)
 

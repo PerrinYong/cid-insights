@@ -32,9 +32,9 @@ jobs:
       - name: Check Owner status summary
         run: uv run python -m cid_insights render-owner-status --check
       - name: Lint pipeline
-        run: uv run ruff check pipeline/src pipeline/tests apps/api/src apps/api/tests scripts/cid_insights.py
+        run: uv run ruff check pipeline/src pipeline/tests apps/api/src apps/api/tests scripts/cid_insights.py scripts/deployment.py
       - name: Check pipeline formatting
-        run: uv run ruff format --check pipeline/src pipeline/tests apps/api/src apps/api/tests scripts/cid_insights.py
+        run: uv run ruff format --check pipeline/src pipeline/tests apps/api/src apps/api/tests scripts/cid_insights.py scripts/deployment.py
       - name: Test pipeline
         run: uv run pytest
 
@@ -70,6 +70,44 @@ jobs:
         env:
           VITE_BASE_PATH: /chinese-independent-developer-insights/
         run: npm run test:pages
+
+  production-containers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Validate production Compose contract
+        run: docker compose --file deploy/compose.production.yml config --no-interpolate --quiet
+      - name: Build production API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/api.Dockerfile
+          load: true
+          platforms: linux/amd64
+          tags: cid-insights/api:ci
+          cache-from: type=gha,scope=cid-insights-api
+          cache-to: type=gha,mode=max,scope=cid-insights-api
+      - name: Verify production API runtime
+        run: >-
+          docker run --rm --entrypoint python cid-insights/api:ci
+          -c "import cid_insights, cid_insights_api; print('api-container-ok')"
+      - name: Build production Web image
+        uses: docker/build-push-action@v6
+        with:
+          build-args: VITE_CID_API_BASE_URL=https://cidi.pystone.net
+          context: .
+          file: deploy/docker/web.Dockerfile
+          load: true
+          platforms: linux/amd64
+          tags: cid-insights/web:ci
+          cache-from: type=gha,scope=cid-insights-web
+          cache-to: type=gha,mode=max,scope=cid-insights-web
+      - name: Verify production Web artifact
+        run: |
+          docker run --rm --entrypoint sh cid-insights/web:ci -c \
+            "test -s /usr/share/nginx/html/index.html && \
+            ! find /usr/share/nginx/html -type f -name '*.map' -print -quit | grep -q ."
 
   pages-package:
     if: >-
