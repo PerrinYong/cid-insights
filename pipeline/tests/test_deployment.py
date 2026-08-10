@@ -254,5 +254,8 @@ def test_github_quality_keeps_private_data_checks_conditional() -> None:
 
     assert workflow.count("id: publication") == 2
     assert workflow.count("if: steps.publication.outputs.available == 'true'") == 7
+    assert workflow.count("actions/checkout@v6") == 4
+    assert workflow.count("actions/setup-node@v6") == 2
+    assert "actions/setup-python@v6" in workflow
     assert "Build production API image" in workflow
     assert "Build production Web image" in workflow
