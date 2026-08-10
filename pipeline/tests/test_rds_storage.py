@@ -141,6 +141,18 @@ def test_metric_identifier_migration_accepts_unicode_dimension_values() -> None:
     assert "TRUNCATE TABLE" not in migration.upper()
 
 
+def test_derived_analytics_identifier_migration_accepts_unicode_values() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath(
+        "0009_unicode_derived_analytics_identifiers.sql"
+    ).read_text(encoding="utf-8")
+
+    for column in ("comparison_id", "trend_id", "rolling_window_id"):
+        assert f"COLUMN {column}" in migration
+    assert migration.count("CHARACTER SET utf8mb4 COLLATE utf8mb4_bin") == 4
+    assert "DROP TABLE" not in migration.upper()
+    assert "TRUNCATE TABLE" not in migration.upper()
+
+
 def test_serving_paths_map_to_stable_database_document_identities() -> None:
     assert _document_identity("overview.json") == ("overview", "root")
     assert _document_identity("analysis-health.json") == ("analysis_health", "root")

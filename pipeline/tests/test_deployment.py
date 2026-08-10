@@ -236,6 +236,8 @@ def test_production_proxy_accepts_current_publication_bundle() -> None:
     assert "client_max_body_size 256m;" in nginx
     assert "proxy_request_buffering off;" in nginx
     assert "proxy_buffering off;" in nginx
+    assert "proxy_send_timeout 600s;" in nginx
+    assert "proxy_read_timeout 600s;" in nginx
 
 
 def test_container_nginx_proxies_to_compose_api_without_recomputing_web_data() -> None:

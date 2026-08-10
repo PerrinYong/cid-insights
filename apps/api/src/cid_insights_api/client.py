@@ -38,6 +38,17 @@ insight_report_submission = load_insight_report_submission
 web_release_submission = load_web_release_submission
 
 
+def _request_timeout_seconds() -> int:
+    raw_value = os.environ.get("CID_API_REQUEST_TIMEOUT_SECONDS", "600")
+    try:
+        timeout = int(raw_value)
+    except ValueError as error:
+        raise ValueError("CID_API_REQUEST_TIMEOUT_SECONDS must be an integer") from error
+    if not 1 <= timeout <= 3600:
+        raise ValueError("CID_API_REQUEST_TIMEOUT_SECONDS must be between 1 and 3600")
+    return timeout
+
+
 def submit(
     *,
     api_base_url: str,
@@ -58,7 +69,7 @@ def submit(
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=120) as response:
+        with urllib.request.urlopen(request, timeout=_request_timeout_seconds()) as response:
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
         detail = error.read().decode("utf-8", errors="replace")
