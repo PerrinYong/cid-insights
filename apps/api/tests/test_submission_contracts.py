@@ -15,6 +15,7 @@ from cid_insights_api.client import (
 )
 from cid_insights_api.store import _json_text
 from cid_insights_api.submission_artifacts import (
+    iter_web_release_document_batches,
     load_analytics_submission,
     load_raw_snapshot_submission,
     load_web_release_submission,
@@ -134,7 +135,15 @@ def test_analytics_and_web_release_builders_separate_periodic_data_from_projecti
         "overview.json",
         "analytics.json",
     }
-    assert {document.path for document in release.documents} == set(documents)
+    batches = list(
+        iter_web_release_document_batches(
+            manifest_path,
+            release_id=release.release_id,
+            target_batch_bytes=100,
+        )
+    )
+    assert {document.path for batch in batches for document in batch.documents} == set(documents)
+    assert all(batch.release_id == release.release_id for batch in batches)
     assert release.project_dataset_fingerprint == next(
         item.sha256 for item in files if item.path == "projects.json"
     )

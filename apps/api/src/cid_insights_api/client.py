@@ -22,6 +22,7 @@ from cid_insights_api.contracts import (
     NormalizedSnapshotSubmission,
 )
 from cid_insights_api.submission_artifacts import (
+    iter_web_release_document_batches,
     load_analytics_submission,
     load_insight_report_submission,
     load_normalized_snapshot_submission,
@@ -240,12 +241,33 @@ def main() -> None:
             analytics_run_id=arguments.analytics_run_id,
             report_ids=arguments.report_id,
         )
-        submission_result = _submit_contract(
+        release_idempotency_key = arguments.idempotency_key or contract.release_id
+        batch_receipts = []
+        for batch_index, batch in enumerate(
+            iter_web_release_document_batches(
+                arguments.path,
+                release_id=contract.release_id,
+            ),
+            start=1,
+        ):
+            batch_receipts.append(
+                _submit_contract(
+                    batch,
+                    route="/api/v1/submissions/web-release-documents",
+                    resource_id=f"{contract.release_id}-documents-{batch_index:04d}",
+                    idempotency_key=(f"{release_idempotency_key}-documents-{batch_index:04d}"),
+                )
+            )
+        release_receipt = _submit_contract(
             contract,
             route="/api/v1/submissions/web-releases",
             resource_id=contract.release_id,
-            idempotency_key=arguments.idempotency_key,
+            idempotency_key=release_idempotency_key,
         )
+        submission_result = {
+            "document_batches": batch_receipts,
+            "release": release_receipt,
+        }
     else:
         parser_error = f"unsupported upload command: {arguments.command}"
         raise ValueError(parser_error)

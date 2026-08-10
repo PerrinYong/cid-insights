@@ -184,8 +184,8 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 ### Web API
 
 - 公开 GET 接口只读取当前 Web Release 引用的项目、统计和报告；
-- 受认证 POST 接口分别接收原始变化、规范变化、Project Insight、Analytics、Report 和
-  Web Release；
+- 受认证 POST 接口分别接收原始变化、规范变化、Project Insight、Analytics、Report，以及
+  Web Release 的有界文档批次和轻量提交记录；
 - 每次提交携带 `Idempotency-Key`，数据库记录内容哈希、资源 ID 和提交回执；
 - 不执行 LLM，不重新计算本地统计，不接受缺少 GPT-5.6 模型来源的 Insight；
 - 原始、规范、Project Insight、Analytics、Report 和 Web Release 按依赖顺序提交。
@@ -221,7 +221,8 @@ client.py ────────────→ submission_artifacts.py ──
 
 `apps/api` 已实现 MySQL 分层增量提交协议。公开读取使用
 `/api/v1/web-releases/current/documents/{path}`，写入只接受 Raw、Normalized、Project
-Insight、Analytics、Report 与 Web Release，不存在整包 Publication 或数据库直写旁路。
+Insight、Analytics、Report 与 Web Release；Web Release 文档先分批暂存，再以 Manifest 原子
+提交，不存在整包 Publication 或数据库直写旁路。
 
 `ApiStore` 是数据库无关端口，`MySqlApiStore` 是当前唯一适配器。这个边界允许未来新增
 PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容别名。
@@ -229,8 +230,8 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 ### Web release
 
 - 引用当前 Source Revision、Project Dataset、Analytics Run 和已发布报告；
-- 只保存轻量 Manifest 和 current 指针，不复制全部项目详情；
-- 完整校验后原子切换当前 Release；
+- 历史只保存轻量 Manifest 和 current 指针，项目详情只保留一份当前投影；
+- 文档按有界批次幂等暂存，完整校验路径、字节数和 SHA-256 后原子切换当前 Release；
 - Serving Bundle 只用于本地预览、静态部署和少量短期回滚。
 
 ### Presentation

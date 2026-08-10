@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterator
 from datetime import date
 from pathlib import Path
 
@@ -37,6 +38,7 @@ from cid_insights_api.contracts import (
     RawSnapshotSubmission,
     RawSourceFileContent,
     ServingDocumentSubmission,
+    WebReleaseDocumentBatchSubmission,
     WebReleaseSubmission,
 )
 
@@ -196,8 +198,44 @@ def load_web_release_submission(
         source_revision=overview["meta"]["source_revision"],
         project_dataset_fingerprint=project_file.sha256,
         manifest=manifest,
-        documents=_serving_documents(manifest_path),
     )
+
+
+def iter_web_release_document_batches(
+    manifest_path: Path,
+    *,
+    release_id: str,
+    target_batch_bytes: int = 8_000_000,
+    max_batch_documents: int = 400,
+) -> Iterator[WebReleaseDocumentBatchSubmission]:
+    """Read Serving documents incrementally and keep ordinary request bodies bounded."""
+    if target_batch_bytes < 1:
+        raise ValueError("target_batch_bytes must be positive")
+    if not 1 <= max_batch_documents <= 512:
+        raise ValueError("max_batch_documents must be between 1 and 512")
+    manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
+    documents: list[ServingDocumentSubmission] = []
+    batch_bytes = 0
+    for manifest_file in manifest.files:
+        if documents and (
+            batch_bytes + manifest_file.byte_count > target_batch_bytes
+            or len(documents) >= max_batch_documents
+        ):
+            yield WebReleaseDocumentBatchSubmission(
+                release_id=release_id,
+                documents=documents,
+            )
+            documents = []
+            batch_bytes = 0
+        documents.append(
+            ServingDocumentSubmission(
+                path=manifest_file.path,
+                content=_read_utf8_text(manifest_path.parent / manifest_file.path),
+            )
+        )
+        batch_bytes += manifest_file.byte_count
+    if documents:
+        yield WebReleaseDocumentBatchSubmission(release_id=release_id, documents=documents)
 
 
 def load_macro_insight_submission(directory: Path) -> MacroInsightSubmission:

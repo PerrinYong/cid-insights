@@ -23,6 +23,7 @@ from cid_insights_api.contracts import (
     ProjectInsightSubmission,
     RawSnapshotSubmission,
     SubmissionReceipt,
+    WebReleaseDocumentBatchSubmission,
     WebReleaseSubmission,
     canonical_json_bytes,
 )
@@ -48,6 +49,9 @@ class ApiStore(Protocol):
     ) -> SubmissionReceipt: ...
     def submit_web_release(
         self, submission: WebReleaseSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+    def submit_web_release_documents(
+        self, submission: WebReleaseDocumentBatchSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
     def current_web_release(self) -> dict[str, Any] | None: ...
     def current_web_release_document(self, path: str) -> dict[str, Any] | None: ...
@@ -977,6 +981,62 @@ class MySqlApiStore:
             metadata={"analytics_run_id": submission.analytics_run_id, "model": run.model},
         )
 
+    def submit_web_release_documents(
+        self,
+        submission: WebReleaseDocumentBatchSubmission,
+        *,
+        idempotency_key: str,
+    ) -> SubmissionReceipt:
+        def write(connection: pymysql.Connection) -> None:
+            with connection.cursor() as cursor:
+                for document in submission.documents:
+                    content = document.content.encode("utf-8")
+                    content_sha256 = hashlib.sha256(content).hexdigest()
+                    document_type, document_key = _document_identity(document.path)
+                    cursor.execute(
+                        """
+                        SELECT sha256, byte_count
+                        FROM web_release_staged_documents
+                        WHERE release_id=%s AND source_path=%s
+                        """,
+                        (submission.release_id, document.path),
+                    )
+                    existing = cursor.fetchone()
+                    if existing and (
+                        existing["sha256"] != content_sha256
+                        or existing["byte_count"] != len(content)
+                    ):
+                        raise SubmissionConflict(
+                            f"staged Web Release document {document.path} already differs"
+                        )
+                    cursor.execute(
+                        """
+                        INSERT INTO web_release_staged_documents
+                            (release_id, source_path, document_type, document_key,
+                             sha256, byte_count, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE updated_at=CURRENT_TIMESTAMP(6)
+                        """,
+                        (
+                            submission.release_id,
+                            document.path,
+                            document_type,
+                            document_key,
+                            content_sha256,
+                            len(content),
+                            document.content,
+                        ),
+                    )
+
+        return self._transactional_submit(
+            kind="web_release_document_batch",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=submission.release_id,
+            write=write,
+            metadata={"document_count": len(submission.documents)},
+        )
+
     def submit_web_release(
         self, submission: WebReleaseSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt:
@@ -1010,6 +1070,34 @@ class MySqlApiStore:
                     canonical_json_bytes(manifest.model_dump(mode="json"))
                 ).hexdigest()
                 release_payload_hash = _payload_sha256(submission)
+                expected_documents = {
+                    item.path: (item.sha256, item.byte_count) for item in manifest.files
+                }
+                cursor.execute(
+                    """
+                    SELECT source_path, sha256, byte_count
+                    FROM web_release_staged_documents
+                    WHERE release_id=%s
+                    """,
+                    (submission.release_id,),
+                )
+                staged_documents = {
+                    row["source_path"]: (row["sha256"], row["byte_count"])
+                    for row in cursor.fetchall()
+                }
+                if staged_documents != expected_documents:
+                    missing_count = len(set(expected_documents) - set(staged_documents))
+                    unexpected_count = len(set(staged_documents) - set(expected_documents))
+                    mismatched_count = sum(
+                        staged_documents.get(path) != identity
+                        for path, identity in expected_documents.items()
+                        if path in staged_documents
+                    )
+                    raise ResourceDependencyMissing(
+                        "staged Web Release documents do not match the manifest "
+                        f"(missing={missing_count}, unexpected={unexpected_count}, "
+                        f"mismatched={mismatched_count})"
+                    )
                 cursor.execute(
                     "SELECT payload_sha256 FROM web_releases WHERE release_id=%s",
                     (submission.release_id,),
@@ -1039,34 +1127,31 @@ class MySqlApiStore:
                         manifest.schema_version,
                         manifest_hash,
                         release_payload_hash,
-                        len(submission.documents),
+                        len(manifest.files),
                     ),
                 )
                 cursor.execute("DELETE FROM web_current_documents")
-                for document in submission.documents:
-                    document_type, document_key = _document_identity(document.path)
-                    cursor.execute(
-                        """
-                        INSERT INTO web_current_documents
-                            (source_path, release_id, document_type, document_key,
-                             sha256, byte_count, payload)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s)
-                        """,
-                        (
-                            document.path,
-                            submission.release_id,
-                            document_type,
-                            document_key,
-                            hashlib.sha256(document.content.encode()).hexdigest(),
-                            len(document.content.encode("utf-8")),
-                            document.content,
-                        ),
-                    )
+                cursor.execute(
+                    """
+                    INSERT INTO web_current_documents
+                        (source_path, release_id, document_type, document_key,
+                         sha256, byte_count, payload)
+                    SELECT source_path, %s, document_type, document_key,
+                           sha256, byte_count, payload
+                    FROM web_release_staged_documents
+                    WHERE release_id=%s
+                    """,
+                    (submission.release_id, submission.release_id),
+                )
                 cursor.execute(
                     """
                     UPDATE web_releases SET status='superseded'
                     WHERE release_id<>%s AND status='current'
                     """,
+                    (submission.release_id,),
+                )
+                cursor.execute(
+                    "DELETE FROM web_release_staged_documents WHERE release_id=%s",
                     (submission.release_id,),
                 )
                 cursor.execute(
@@ -1087,7 +1172,7 @@ class MySqlApiStore:
             write=write,
             metadata={
                 "data_version": manifest.data_version,
-                "document_count": len(submission.documents),
+                "document_count": len(manifest.files),
             },
         )
 

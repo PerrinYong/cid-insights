@@ -153,6 +153,18 @@ def test_derived_analytics_identifier_migration_accepts_unicode_values() -> None
     assert "TRUNCATE TABLE" not in migration.upper()
 
 
+def test_web_release_staging_migration_supports_bounded_atomic_publication() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0010_staged_web_release_documents.sql").read_text(
+        encoding="utf-8"
+    )
+
+    assert "web_release_staged_documents" in migration
+    assert "PRIMARY KEY (release_id, source_path)" in migration
+    assert "payload JSON NOT NULL" in migration
+    assert "DROP TABLE" not in migration.upper()
+    assert "TRUNCATE TABLE" not in migration.upper()
+
+
 def test_serving_paths_map_to_stable_database_document_identities() -> None:
     assert _document_identity("overview.json") == ("overview", "root")
     assert _document_identity("analysis-health.json") == ("analysis_health", "root")

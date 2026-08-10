@@ -172,6 +172,12 @@ status
 复制这些文档。若部署静态 JSON，可从相同本地产物或 MySQL 构建部署包，只保留当前版本和
 少量回滚版本。
 
+上传时不把整份 Serving Bundle 放进一个请求。客户端按约 8 MB 将普通文档分批写入
+`web_release_staged_documents`，超过批次目标的单个冻结文档独立提交；每批都有稳定幂等键。
+最后只提交轻量 Manifest，API 在同一事务中核对路径、字节数和 SHA-256，以 `INSERT ... SELECT`
+替换当前投影并切换指针，然后删除暂存数据。未完整上传的批次不会影响线上当前版本，也不会形成
+历史 Serving 副本。
+
 因此数据库存储增长取决于真实数据变化和周期内容，而不是取决于每天是否运行或发布网页。
 
 ## 8. MySQL 物理设计
@@ -229,7 +235,8 @@ ops_*
 ID 或幂等键对应不同内容时失败。Agent 和浏览器都不能直接连接数据库。
 
 当前 API 只使用 `raw-snapshots`、`normalized-snapshots`、`project-insights`、`analytics`、
-`reports` 和 `web-releases`。整包 `publications`、旧 `macro-insights` 和直连
+`reports`、`web-release-documents` 和 `web-releases`。前者暂存有界文档批次，后者完成 Manifest
+核对和原子提交。整包 `publications`、旧 `macro-insights` 和直连
 `DatabaseSync` 均已删除，因为旧版本从未上线，无兼容对象。
 
 ## 10. 新 MySQL 实例初始化

@@ -31,6 +31,19 @@ class FakeStore:
             return {"report_id": report_id, "validation_status": "validated"}
         return None
 
+    def submit_web_release_documents(
+        self, submission: Any, *, idempotency_key: str
+    ) -> dict[str, Any]:
+        self.submissions.append((submission.release_id, idempotency_key))
+        return {
+            "submission_id": "submission-test",
+            "submission_kind": "web_release_document_batch",
+            "idempotency_key": idempotency_key,
+            "payload_sha256": "a" * 64,
+            "resource_id": submission.release_id,
+            "replayed": False,
+        }
+
 
 def test_health_and_public_documents_are_readable_without_writer_auth() -> None:
     client = TestClient(create_app(store=FakeStore()))
@@ -61,6 +74,7 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/api/v1/submissions/project-insights",
         "/api/v1/submissions/analytics",
         "/api/v1/submissions/reports",
+        "/api/v1/submissions/web-release-documents",
         "/api/v1/submissions/web-releases",
     }
     for route in (
@@ -69,6 +83,7 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/api/v1/submissions/project-insights",
         "/api/v1/submissions/analytics",
         "/api/v1/submissions/reports",
+        "/api/v1/submissions/web-release-documents",
         "/api/v1/submissions/web-releases",
     ):
         parameters = schema["paths"][route]["post"]["parameters"]
@@ -145,3 +160,29 @@ def test_write_api_rejects_payloads_above_the_configured_limit() -> None:
     )
 
     assert response.status_code == 413
+
+
+def test_authenticated_web_release_document_batch_is_staged() -> None:
+    store = FakeStore()
+    settings = ApiSettings(
+        mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
+        write_token="a" * 32,
+        cors_origins=(),
+    )
+    client = TestClient(create_app(store=store, settings=settings))
+
+    response = client.post(
+        "/api/v1/submissions/web-release-documents",
+        headers={
+            "Authorization": f"Bearer {'a' * 32}",
+            "Idempotency-Key": "web-release-data-test-documents-0001",
+        },
+        json={
+            "release_id": "web-release-data-test",
+            "documents": [{"path": "overview.json", "content": '{"ok":true}'}],
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["submission_kind"] == "web_release_document_batch"
+    assert store.submissions == [("web-release-data-test", "web-release-data-test-documents-0001")]

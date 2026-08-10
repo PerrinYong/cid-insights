@@ -16,6 +16,7 @@ from cid_insights_api.contracts import (
     ProjectInsightSubmission,
     RawSnapshotSubmission,
     SubmissionReceipt,
+    WebReleaseDocumentBatchSubmission,
     WebReleaseSubmission,
 )
 from cid_insights_api.dependencies import (
@@ -237,6 +238,22 @@ def create_app(
         configured_store: ApiStoreDependency,
     ) -> SubmissionReceipt:
         return configured_store.submit_insight_report(
+            submission,
+            idempotency_key=idempotency_key,
+        )
+
+    @application.post(
+        "/api/v1/submissions/web-release-documents",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_web_release_documents(
+        submission: WebReleaseDocumentBatchSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_web_release_documents(
             submission,
             idempotency_key=idempotency_key,
         )

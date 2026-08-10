@@ -159,26 +159,9 @@ class ServingDocumentSubmission(ContractModel):
     content: str = Field(min_length=2, max_length=64_000_000)
 
 
-def _validate_complete_serving_documents(
-    manifest: ServingManifest,
-    documents: list[ServingDocumentSubmission],
-) -> None:
-    documents_by_path = {document.path: document for document in documents}
-    if len(documents_by_path) != len(documents):
-        raise ValueError("Web Release document paths must be unique")
-    manifest_files = {item.path: item for item in manifest.files}
-    if set(documents_by_path) != set(manifest_files):
-        raise ValueError("Web Release documents must exactly match the serving manifest")
-    for path, document in documents_by_path.items():
-        expected = manifest_files[path]
-        _validate_utf8_content_integrity(
-            content_text=document.content,
-            expected_byte_count=expected.byte_count,
-            expected_sha256=expected.sha256,
-            subject=f"Web Release document {path}",
-        )
-        if not isinstance(json.loads(document.content), dict):
-            raise ValueError(f"Web Release document {path} must contain a JSON object")
+def _validate_json_object_document(document: ServingDocumentSubmission, *, subject: str) -> None:
+    if not isinstance(json.loads(document.content), dict):
+        raise ValueError(f"{subject} must contain a JSON object")
 
 
 class AnalyticsSubmission(ContractModel):
@@ -247,8 +230,28 @@ class InsightReportSubmission(ContractModel):
         return self
 
 
+class WebReleaseDocumentBatchSubmission(ContractModel):
+    """A bounded, retryable batch staged before a Web Release is committed."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    release_id: str = Field(pattern=r"^web-release-[a-zA-Z0-9._-]+$")
+    documents: list[ServingDocumentSubmission] = Field(min_length=1, max_length=512)
+
+    @model_validator(mode="after")
+    def validate_documents(self) -> WebReleaseDocumentBatchSubmission:
+        paths = [document.path for document in self.documents]
+        if len(paths) != len(set(paths)):
+            raise ValueError("staged Web Release document paths must be unique")
+        for document in self.documents:
+            _validate_json_object_document(
+                document,
+                subject=f"staged Web Release document {document.path}",
+            )
+        return self
+
+
 class WebReleaseSubmission(ContractModel):
-    """A lightweight release record plus the single replaceable Web projection."""
+    """A small commit record that atomically promotes already staged documents."""
 
     schema_version: Literal["1.0"] = "1.0"
     release_id: str = Field(pattern=r"^web-release-[a-zA-Z0-9._-]+$")
@@ -257,11 +260,9 @@ class WebReleaseSubmission(ContractModel):
     source_revision: str = Field(min_length=1, max_length=160)
     project_dataset_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
     manifest: ServingManifest
-    documents: list[ServingDocumentSubmission] = Field(min_length=1)
 
     @model_validator(mode="after")
-    def documents_match_release(self) -> WebReleaseSubmission:
-        _validate_complete_serving_documents(self.manifest, self.documents)
+    def validate_release_references(self) -> WebReleaseSubmission:
         if len(self.report_ids) != len(set(self.report_ids)):
             raise ValueError("Web Release report_ids must be unique")
         return self
@@ -306,6 +307,7 @@ class SubmissionReceipt(ContractModel):
         "project_insight",
         "analytics",
         "insight_report",
+        "web_release_document_batch",
         "web_release",
     ]
     idempotency_key: str
