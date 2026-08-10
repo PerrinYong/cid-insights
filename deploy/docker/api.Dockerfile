@@ -3,7 +3,8 @@ FROM python:3.12-slim-bookworm AS builder
 COPY --from=ghcr.io/astral-sh/uv:0.10.2 /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy
+    UV_LINK_MODE=copy \
+    UV_PROJECT_ENVIRONMENT=/opt/cid-insights/venv
 WORKDIR /build
 
 COPY pyproject.toml uv.lock README.md ./
@@ -19,7 +20,7 @@ ENV PATH="/opt/cid-insights/venv/bin:${PATH}" \
 
 RUN groupadd --gid 10001 cid-insights \
     && useradd --uid 10001 --gid cid-insights --no-create-home --shell /usr/sbin/nologin cid-insights
-COPY --from=builder /build/.venv /opt/cid-insights/venv
+COPY --from=builder /opt/cid-insights/venv /opt/cid-insights/venv
 
 USER 10001:10001
 EXPOSE 8080

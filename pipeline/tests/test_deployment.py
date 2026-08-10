@@ -222,6 +222,10 @@ def test_production_compose_isolates_api_web_and_migration() -> None:
     assert "read_only: true" in compose
     assert "max-size: 10m" in compose
 
+    api_dockerfile = (repository_root / "deploy/docker/api.Dockerfile").read_text(encoding="utf-8")
+    assert "UV_PROJECT_ENVIRONMENT=/opt/cid-insights/venv" in api_dockerfile
+    assert "COPY --from=builder /opt/cid-insights/venv /opt/cid-insights/venv" in api_dockerfile
+
 
 def test_container_nginx_proxies_to_compose_api_without_recomputing_web_data() -> None:
     repository_root = Path(__file__).resolve().parents[2]

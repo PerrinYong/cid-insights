@@ -89,9 +89,10 @@ jobs:
           cache-from: type=gha,scope=cid-insights-api
           cache-to: type=gha,mode=max,scope=cid-insights-api
       - name: Verify production API runtime
-        run: >-
-          docker run --rm --entrypoint python cid-insights/api:ci
-          -c "import cid_insights, cid_insights_api; print('api-container-ok')"
+        run: |
+          docker run --rm --entrypoint python cid-insights/api:ci \
+            -c "import cid_insights, cid_insights_api; print('api-container-ok')"
+          docker run --rm --entrypoint cid-insights cid-insights/api:ci --help
       - name: Build production Web image
         uses: docker/build-push-action@v6
         with:
