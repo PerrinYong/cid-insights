@@ -216,7 +216,7 @@ def test_production_compose_isolates_api_web_and_migration() -> None:
     assert "cid-insights/api:${CID_RELEASE_ID}" in compose
     assert "cid-insights/web:${CID_RELEASE_ID}" in compose
     assert 'ports:\n      - "80:80"\n      - "443:443"' in compose
-    assert "mem_limit: 1024m" in compose
+    assert "mem_limit: 1536m" in compose
     assert 'expose:\n      - "8080"' in compose
     assert "condition: service_healthy" in compose
     assert "profiles:\n      - operations" in compose
