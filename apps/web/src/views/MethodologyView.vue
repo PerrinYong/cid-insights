@@ -31,25 +31,13 @@ async function loadPageData(): Promise<void> {
   analysisHealth.value = undefined
   dataHealth.value = undefined
   versionHistory.value = undefined
-  try {
-    const [
-      overviewPayload,
-      healthPayload,
-      dataHealthPayload,
-      versionHistoryPayload,
-    ] = await Promise.all([
-      loadOverview(),
-      loadAnalysisHealth(),
-      loadDataHealth(),
-      loadVersionHistory(),
-    ])
-    overview.value = overviewPayload
-    analysisHealth.value = healthPayload
-    dataHealth.value = dataHealthPayload
-    versionHistory.value = versionHistoryPayload
-  } catch (error) {
+  const recordError = (error: unknown): void => {
     loadError.value = error instanceof Error ? error.message : '无法读取数据版本。'
   }
+  void loadOverview().then((payload) => { overview.value = payload }).catch(recordError)
+  void loadAnalysisHealth().then((payload) => { analysisHealth.value = payload }).catch(recordError)
+  void loadDataHealth().then((payload) => { dataHealth.value = payload }).catch(recordError)
+  void loadVersionHistory().then((payload) => { versionHistory.value = payload }).catch(recordError)
 }
 
 onMounted(loadPageData)
@@ -205,8 +193,8 @@ function sourceEntryReason(
       @retry="loadPageData"
     />
     <DataLoadingNotice
-      v-else-if="!overview || !analysisHealth || !dataHealth || !versionHistory"
-      message="正在读取方法与生产健康数据…"
+      v-else-if="!overview"
+      message="方法与版本信息正在准备"
     />
     <DataScopeNotice v-else :meta="overview.meta" />
 

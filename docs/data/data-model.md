@@ -213,6 +213,11 @@ Analysis Job 1.2 默认要求 Evidence 1.1 和来源快照，并记录触发模�
 通过 Claim / Evidence 约束。Project Analysis 2.0 / 2.1 保持历史只读兼容，但不计入当前正式
 覆盖。技术事实和技术推断不得合并到同一无类型数组。
 
+`editorial` 不是填充性文案字段。`one_sentence` 必须明确具体用户任务或场景、具体产品能力或
+工作流、具体问题或结果；`short_summary` 必须保留上游简介中已知的项目定位、主要功能和必要
+边界。任何可在替换项目名后用于多个无关项目的通用句都不满足语义契约。公开信息不足时以精确
+`unknown` 和限制描述缺口，不得生成看似完整但没有对象特有信息的摘要。
+
 ### 9.1 AnalysisExecutionRecord
 
 正式 Analysis Artifact 同时保存 `analysis-job.json` 和 `analysis-execution.json`。
@@ -388,6 +393,10 @@ Source Record 与正式 Analysis Artifact。
 | `watch_signals` | array | 后续应继续观察的信号 |
 | `agent_run` | object | Agent、精确模型、Prompt、时间和状态 |
 | `validation_status` | enum | Agent 输出为 `pending_validation`，程序晋级后为 `validated` |
+
+Macro Claim 的 `headline` 与 `statement_template` 必须表达具体维度或群体、实际观察或变化、时间/
+比较窗口和解释含义。Typed Reference 负责提供冻结数字，但引用本身不能替代结论；没有说明“什么
+发生了什么变化以及为何有意义”的通用句不属于有效 Claim。
 
 程序必须验证报告中的 Typed Reference、时间窗口和方向均存在于同一
 `analytics_run_id`；Agent 不得重算或修改冻结统计。每周报告、每月报告和趋势报告

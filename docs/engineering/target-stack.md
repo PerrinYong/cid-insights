@@ -1,7 +1,7 @@
 # 目标技术栈
 
 > 状态：已实现并验证<br>
-> 分析基线：Research Analytics 2.0 / Metric Registry 2026.2 / 统计方法 2.1 / Macro Report 2.1 / Macro Prompt 2.6
+> 分析基线：Research Analytics 2.0 / Metric Registry 2026.2 / 统计方法 2.1 / Macro Report 2.1 / Macro Prompt 2.7
 
 ## 1. 总体选择
 
@@ -174,7 +174,7 @@ Codex / ChatGPT 是单项目研究者，不是逐行标签 API：
 - 使用独立 Prompt、Schema、Agent Run 和质量门槛；
 - 周、月、季度或专题触发，通过确定性校验后进入发布边界。
 
-当前 Macro Report 2.1 / Prompt 2.6 已实现 Typed Reference、数字解析、证据等级、
+当前 Macro Report 2.1 / Prompt 2.7 已实现 Typed Reference、数字解析、证据等级、
 方向一致性、因果措辞和自动确定性验证门禁。
 
 ## 5. 内容与审核

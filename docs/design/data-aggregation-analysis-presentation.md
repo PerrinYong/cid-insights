@@ -80,6 +80,10 @@ Agent 基于冻结统计结果形成业务、社会与技术层面的宏观解�
 
 Agent 不重新计算或修改数字，不将相关性写成因果，不绕过已审核的项目级分析。
 
+两级 Agent 都受同一信息密度契约约束。项目级摘要必须保留具体用户任务、产品能力、问题和上游
+已知简介信息；聚合级结论必须指出具体维度、观察或变化、窗口与含义。删除项目名、指标 ID 和
+数字后仍可批量套用的句子不构成洞察，不能进入正式资产或展示层。
+
 ### 2.4 产品呈现
 
 页面围绕三个能力组织：
@@ -423,7 +427,7 @@ Methodology
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
 - 已持续发布通过 Codex / ChatGPT GPT-5.6 最低模型门槛的正式真实分析；当前数量由
   README 与 `docs/planning/current-state.md` 的受控数据区块确定，不在设计文档复制；
-- Macro Report 2.1 / Prompt 2.6、有界 Research Pack、Typed Reference、数字与措辞门禁、
+- Macro Report 2.1 / Prompt 2.7、有界 Research Pack、Typed Reference、数字与措辞门禁、
   确定性 Markdown 和自动确定性验证；
 - MySQL Migration 0005–0007、增量提交、轻量 Web Release、FastAPI 读写边界与 ECS 部署。
 

@@ -5,6 +5,7 @@ from typing import Any
 from cid_insights.storage.mysql import MySqlSettings
 from cid_insights_api.app import create_app
 from cid_insights_api.settings import ApiSettings
+from cid_insights_api.store import WebReleaseDocument
 from fastapi.testclient import TestClient
 
 
@@ -16,12 +17,27 @@ class FakeStore:
         return {"status": "ok", "database_name": "test"}
 
     def current_web_release(self) -> dict[str, Any] | None:
-        return {"data_version": "data-test", "manifest": {"schema_version": "1.0"}}
+        return {
+            "release_id": "web-release-data-test-browser",
+            "data_version": "data-test",
+            "manifest_sha256": "b" * 64,
+        }
 
-    def current_web_release_document(self, path: str) -> dict[str, Any] | None:
+    def current_web_release_document(self, path: str) -> WebReleaseDocument | None:
         if path == "overview.json":
-            return {"schema_version": "1.0", "meta": {"data_version": "data-test"}}
+            return WebReleaseDocument(
+                release_id="web-release-data-test-browser",
+                path=path,
+                sha256="c" * 64,
+                byte_count=61,
+                content='{"schema_version":"1.0","meta":{"data_version":"data-test"}}',
+            )
         return None
+
+    def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None:
+        if release_id != "web-release-data-test-browser":
+            return None
+        return self.current_web_release_document(path)
 
     def current_insight_reports(self) -> list[dict[str, Any]]:
         return [{"report_id": "macro-report-test", "validation_status": "validated"}]
@@ -57,6 +73,19 @@ def test_health_and_public_documents_are_readable_without_writer_auth() -> None:
         client.get("/api/v1/web-releases/current/documents/overview.json").json()["schema_version"]
         == "1.0"
     )
+    versioned = client.get(
+        "/api/v1/web-releases/web-release-data-test-browser/documents/overview.json"
+    )
+    assert versioned.status_code == 200
+    assert versioned.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert versioned.headers["etag"] == f'W/"{"c" * 64}"'
+    assert (
+        client.get(
+            "/api/v1/web-releases/web-release-data-test-browser/documents/overview.json",
+            headers={"If-None-Match": versioned.headers["etag"]},
+        ).status_code
+        == 304
+    )
     assert client.get("/api/v1/web-releases/current/documents/missing.json").status_code == 404
 
 
@@ -67,6 +96,7 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/health",
         "/api/v1/web-releases/current",
         "/api/v1/web-releases/current/documents/{document_path}",
+        "/api/v1/web-releases/{release_id}/documents/{document_path}",
         "/api/v1/reports",
         "/api/v1/reports/{report_id}",
         "/api/v1/submissions/raw-snapshots",

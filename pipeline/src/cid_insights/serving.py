@@ -35,6 +35,7 @@ from cid_insights.contracts.serving import (
     OverviewPayload,
     PrimaryLinkHealth,
     ProjectDetailPayload,
+    ProjectDetailSimilarity,
     ProjectIndexPayload,
     ProjectLinkHealthSummary,
     ProjectListItem,
@@ -58,8 +59,21 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "4.7"
+SERVING_GENERATOR_VERSION = "4.9"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
+BROWSER_PROJECTION_VERSION = "2.3"
+BROWSER_PROJECT_PAGE_SIZE = 50
+BROWSER_PROJECT_SEARCH_SHARD_SIZE = 350
+BROWSER_DRILLDOWN_SHARD_SIZE = 50
+BROWSER_MAX_DOCUMENT_BYTES = 500_000
+BROWSER_INITIAL_DOCUMENT_MAX_BYTES = 500_000
+BROWSER_FORBIDDEN_DOCUMENTS = frozenset(
+    {
+        "analytics.json",
+        "canonical.json",
+        "projects.json",
+    }
+)
 BROWSER_RESEARCH_CHART_IDS = frozenset(
     {
         "chart-validated-signals",
@@ -1392,17 +1406,11 @@ def publish_frontend_bundle(
     )
     browser_payload_paths = [
         Path("overview.json"),
-        Path("projects.json"),
-        Path("analytics.json"),
         Path("reports.json"),
         Path("analysis-health.json"),
         Path("data-health.json"),
         Path("version-history.json"),
-        *[
-            Path("projects") / f"{project.project_id}.json"
-            for project in project_index.projects
-            if project.analysis_status != "not_analyzed"
-        ],
+        *[Path("projects") / f"{project.project_id}.json" for project in project_index.projects],
     ]
 
     version_directory = public_data_root / manifest.data_version
@@ -1411,16 +1419,21 @@ def publish_frontend_bundle(
         published_manifest = ServingManifest.model_validate_json(
             published_manifest_path.read_text(encoding="utf-8")
         )
-        _validate_serving_manifest(version_directory, published_manifest)
-        _write_current_version(
-            serving_root=public_data_root,
-            data_version=manifest.data_version,
-        )
-        _prune_obsolete_frontend_versions(
-            public_data_root=public_data_root,
-            current_data_version=manifest.data_version,
-        )
-        return published_manifest_path
+        projection_path = version_directory / "projection.json"
+        if projection_path.is_file():
+            projection = json.loads(projection_path.read_text(encoding="utf-8"))
+            if projection.get("projection_version") == BROWSER_PROJECTION_VERSION:
+                _validate_serving_manifest(version_directory, published_manifest)
+                _write_current_version(
+                    serving_root=public_data_root,
+                    data_version=manifest.data_version,
+                )
+                _prune_obsolete_frontend_versions(
+                    public_data_root=public_data_root,
+                    current_data_version=manifest.data_version,
+                )
+                return published_manifest_path
+        shutil.rmtree(version_directory)
     if version_directory.exists():
         raise FileExistsError(
             f"frontend data version exists without a valid manifest: {version_directory}"
@@ -1437,69 +1450,6 @@ def publish_frontend_bundle(
             destination_path = temporary_directory / relative_path
             destination_path.parent.mkdir(parents=True, exist_ok=True)
             browser_payload = json.loads(source_path.read_text(encoding="utf-8"))
-            if relative_path == Path("analytics.json"):
-                browser_payload["association_rules"] = []
-                browser_payload["similar_projects"] = []
-                research = browser_payload.get("research")
-                if isinstance(research, dict):
-                    # The browser consumes compiled chart contracts and bounded candidates. Full
-                    # measurement tables remain in the verified Serving/RDS analytics asset for
-                    # reproducibility and Macro research; shipping them to every reader would add
-                    # tens of megabytes without improving the product interaction.
-                    research["period_populations"] = []
-                    research["observations"] = []
-                    research["series"] = []
-                    research["matrices"] = []
-                    chart_specs = [
-                        item
-                        for item in research.get("chart_specs", [])
-                        if item.get("chart_id") in BROWSER_RESEARCH_CHART_IDS
-                    ]
-                    dataset_ids = {item.get("dataset_id") for item in chart_specs}
-                    research["chart_specs"] = chart_specs
-                    research["chart_datasets"] = [
-                        item
-                        for item in research.get("chart_datasets", [])
-                        if item.get("dataset_id") in dataset_ids
-                    ]
-                    research["insight_candidates"] = research.get("insight_candidates", [])[:50]
-                    comparison_ids = {
-                        item.get("comparison_id") for item in research["insight_candidates"]
-                    }
-                    research["comparisons"] = [
-                        item
-                        for item in research.get("comparisons", [])
-                        if item.get("comparison_id") in comparison_ids
-                    ]
-                    trend_ids = {
-                        item.get("trend_id")
-                        for item in research["insight_candidates"]
-                        if item.get("trend_id") is not None
-                    }
-                    research["trends"] = [
-                        item
-                        for item in research.get("trends", [])
-                        if item.get("trend_id") in trend_ids
-                    ]
-                    metric_ids = {
-                        item.get("metric_id")
-                        for item in [*research["comparisons"], *research["trends"]]
-                    }
-                    metric_ids.update(
-                        metric_id
-                        for chart_spec in research["chart_specs"]
-                        for metric_id in chart_spec.get("metric_ids", [])
-                    )
-                    research["rolling_windows"] = [
-                        item
-                        for item in research.get("rolling_windows", [])
-                        if item.get("metric_id") in metric_ids
-                    ]
-                    research["metric_definitions"] = [
-                        item
-                        for item in research.get("metric_definitions", [])
-                        if item.get("metric_id") in metric_ids
-                    ]
             destination_path.write_text(
                 json.dumps(
                     browser_payload,
@@ -1510,10 +1460,266 @@ def publish_frontend_bundle(
                 + "\n",
                 encoding="utf-8",
             )
+
+        projects = sorted(
+            project_index.projects,
+            key=lambda project: (
+                project.collected_on is None,
+                -(project.collected_on.toordinal() if project.collected_on else 0),
+                project.project_name.casefold(),
+                project.project_id,
+            ),
+        )
+        facet_fields = {
+            "primary_domain": lambda item: [item.primary_domain],
+            "user": lambda item: item.user_tags,
+            "primary_jtbd": lambda item: [item.primary_jtbd],
+            "product_form": lambda item: item.product_forms,
+            "ai_role": lambda item: [item.ai_role],
+            "status": lambda item: [item.status],
+            "source_board": lambda item: item.source_boards,
+            "delivery_mode": lambda item: item.delivery_modes,
+            "capability": lambda item: item.capability_tags,
+            "technology": lambda item: item.technology_tags,
+        }
+        facets = {
+            name: sorted({str(value) for project in projects for value in select(project) if value})
+            for name, select in facet_fields.items()
+        }
+        page_count = max(
+            1,
+            (len(projects) + BROWSER_PROJECT_PAGE_SIZE - 1) // BROWSER_PROJECT_PAGE_SIZE,
+        )
+        shard_count = max(
+            1,
+            (len(projects) + BROWSER_PROJECT_SEARCH_SHARD_SIZE - 1)
+            // BROWSER_PROJECT_SEARCH_SHARD_SIZE,
+        )
+        _write_compact_json(
+            temporary_directory / "projection.json",
+            {
+                "schema_version": "1.0",
+                "projection_version": BROWSER_PROJECTION_VERSION,
+                "data_version": manifest.data_version,
+            },
+        )
+        _write_compact_json(
+            temporary_directory / "projects" / "index.json",
+            {
+                "schema_version": "1.0",
+                "meta": project_index.meta.model_dump(mode="json"),
+                "total": len(projects),
+                "page_size": BROWSER_PROJECT_PAGE_SIZE,
+                "page_count": page_count,
+                "search_shard_count": shard_count,
+                "facets": facets,
+            },
+        )
+        _write_compact_json(
+            temporary_directory / "projects" / "references.json",
+            {
+                "schema_version": "1.0",
+                "projects": [
+                    {
+                        "project_id": project.project_id,
+                        "project_name": project.project_name,
+                    }
+                    for project in projects
+                ],
+            },
+        )
+        for index in range(page_count):
+            page_projects = projects[
+                index * BROWSER_PROJECT_PAGE_SIZE : (index + 1) * BROWSER_PROJECT_PAGE_SIZE
+            ]
+            _write_compact_json(
+                temporary_directory / "projects" / "pages" / f"{index + 1:03d}.json",
+                {
+                    "schema_version": "1.0",
+                    "meta": project_index.meta.model_dump(mode="json"),
+                    "page": index + 1,
+                    "page_size": BROWSER_PROJECT_PAGE_SIZE,
+                    "total": len(projects),
+                    "projects": [
+                        project.model_dump(mode="json", exclude_none=True)
+                        for project in page_projects
+                    ],
+                },
+            )
+        for index in range(shard_count):
+            shard_projects = projects[
+                index * BROWSER_PROJECT_SEARCH_SHARD_SIZE : (index + 1)
+                * BROWSER_PROJECT_SEARCH_SHARD_SIZE
+            ]
+            _write_compact_json(
+                temporary_directory / "projects" / "search" / f"{index + 1:03d}.json",
+                {
+                    "schema_version": "1.0",
+                    "projects": [
+                        project.model_dump(mode="json", exclude_none=True)
+                        for project in shard_projects
+                    ],
+                },
+            )
+
+        analytics_payload = json.loads(
+            (serving_directory / "analytics.json").read_text(encoding="utf-8")
+        )
+        research = analytics_payload["research"]
+        research_candidates = research.get("insight_candidates", [])[:50]
+        comparison_ids = {item.get("comparison_id") for item in research_candidates}
+        trend_ids = {
+            item.get("trend_id") for item in research_candidates if item.get("trend_id") is not None
+        }
+
+        def research_projection(*, include_signals: bool) -> dict:
+            return {
+                "schema_version": research["schema_version"],
+                "run": research["run"],
+                "temporal_semantics": research["temporal_semantics"],
+                "period_populations": [],
+                "metric_definitions": [],
+                "observations": [],
+                "series": [],
+                "rolling_windows": [],
+                "comparisons": (
+                    [
+                        item
+                        for item in research.get("comparisons", [])
+                        if item.get("comparison_id") in comparison_ids
+                    ]
+                    if include_signals
+                    else []
+                ),
+                "trends": (
+                    [
+                        item
+                        for item in research.get("trends", [])
+                        if item.get("trend_id") in trend_ids
+                    ]
+                    if include_signals
+                    else []
+                ),
+                "matrices": [],
+                "insight_candidates": research_candidates if include_signals else [],
+                "chart_datasets": [],
+                "chart_specs": [],
+                "known_limitations": research.get("known_limitations", []),
+            }
+
+        def analytics_projection(
+            *,
+            matrices: list[dict] | None = None,
+            include_signals: bool = False,
+        ) -> dict:
+            return {
+                "schema_version": analytics_payload["schema_version"],
+                "meta": analytics_payload["meta"],
+                "guardrails": analytics_payload["guardrails"],
+                "trend_windows": (
+                    analytics_payload.get("trend_windows", []) if include_signals else []
+                ),
+                "matrices": matrices or [],
+                "association_rules": [],
+                "similar_projects": [],
+                "insight_candidates": (
+                    analytics_payload.get("insight_candidates", []) if include_signals else []
+                ),
+                "research": research_projection(include_signals=include_signals),
+            }
+
+        target_user_matrix = []
+        for item in analytics_payload.get("matrices", []):
+            if item.get("matrix_id") != "target_user__primary_jtbd":
+                continue
+            browser_matrix = dict(item)
+            browser_matrix["cells"] = [
+                {key: value for key, value in cell.items() if key != "project_ids"}
+                for cell in item.get("cells", [])
+            ]
+            target_user_matrix.append(browser_matrix)
+        _write_compact_json(
+            temporary_directory / "analytics" / "overview.json",
+            analytics_projection(matrices=target_user_matrix),
+        )
+        _write_compact_json(
+            temporary_directory / "analytics" / "trends.json",
+            analytics_projection(include_signals=True),
+        )
+        _write_compact_json(
+            temporary_directory / "analytics" / "landscape.json",
+            analytics_projection(matrices=target_user_matrix),
+        )
+        datasets_by_id = {item["dataset_id"]: item for item in research.get("chart_datasets", [])}
+        for spec in research.get("chart_specs", []):
+            if spec.get("chart_id") not in BROWSER_RESEARCH_CHART_IDS:
+                continue
+            dataset = datasets_by_id[spec["dataset_id"]]
+            browser_rows = []
+            drilldown_rows = []
+            for row_index, row in enumerate(dataset.get("rows", [])):
+                browser_row = dict(row)
+                project_ids = browser_row.pop("project_ids", [])
+                browser_rows.append(browser_row)
+                drilldown_rows.append({"row_index": row_index, "project_ids": project_ids})
+            browser_dataset = dict(dataset)
+            browser_dataset["columns"] = [
+                column for column in dataset.get("columns", []) if column != "project_ids"
+            ]
+            browser_dataset["rows"] = browser_rows
+            chart_id = spec["chart_id"]
+            _write_compact_json(
+                temporary_directory / "analytics" / "charts" / f"{chart_id}.json",
+                {
+                    "schema_version": "1.0",
+                    "drilldown_shard_size": BROWSER_DRILLDOWN_SHARD_SIZE,
+                    "spec": spec,
+                    "dataset": browser_dataset,
+                },
+            )
+            for shard_start in range(0, len(drilldown_rows), BROWSER_DRILLDOWN_SHARD_SIZE):
+                shard_number = shard_start // BROWSER_DRILLDOWN_SHARD_SIZE + 1
+                _write_compact_json(
+                    temporary_directory
+                    / "analytics"
+                    / "drilldowns"
+                    / dataset["dataset_id"]
+                    / f"{shard_number:03d}.json",
+                    {
+                        "schema_version": "1.0",
+                        "dataset_id": dataset["dataset_id"],
+                        "rows": drilldown_rows[
+                            shard_start : shard_start + BROWSER_DRILLDOWN_SHARD_SIZE
+                        ],
+                    },
+                )
         published_manifest = _build_manifest(
             temporary_directory,
             manifest.data_version,
         )
+        initial_documents = {
+            "overview.json",
+            "reports.json",
+            "projects/index.json",
+            "analytics/overview.json",
+            "analytics/trends.json",
+            "analytics/landscape.json",
+        }
+        for item in published_manifest.files:
+            if item.path in BROWSER_FORBIDDEN_DOCUMENTS:
+                raise ValueError(f"forbidden browser document: {item.path}")
+            if item.byte_count > BROWSER_MAX_DOCUMENT_BYTES:
+                raise ValueError(
+                    f"browser document exceeds {BROWSER_MAX_DOCUMENT_BYTES} bytes: {item.path}"
+                )
+            if (
+                item.path in initial_documents
+                and item.byte_count > BROWSER_INITIAL_DOCUMENT_MAX_BYTES
+            ):
+                raise ValueError(
+                    "initial browser document exceeds "
+                    f"{BROWSER_INITIAL_DOCUMENT_MAX_BYTES} bytes: {item.path}"
+                )
         _write_json(
             temporary_directory / "manifest.json",
             published_manifest.model_dump(mode="json"),
@@ -1627,6 +1833,7 @@ def build_serving_bundle(
         similarities_by_project: dict[str, list[SimilarProject]] = defaultdict(list)
         for similarity in analytics.similar_projects:
             similarities_by_project[similarity.project_id].append(similarity)
+        project_names = {project.project_id: project.project_name for project in dataset.projects}
         project_items = [_project_list_item(project) for project in dataset.projects]
         _write_json(
             temporary_directory / "canonical.json",
@@ -1669,7 +1876,13 @@ def build_serving_bundle(
                 ProjectDetailPayload(
                     meta=meta,
                     project=project,
-                    similar_projects=similarities_by_project[project.project_id],
+                    similar_projects=[
+                        ProjectDetailSimilarity(
+                            **similarity.model_dump(mode="python"),
+                            similar_project_name=project_names[similarity.similar_project_id],
+                        )
+                        for similarity in similarities_by_project[project.project_id]
+                    ],
                 ).model_dump(mode="json"),
             )
         manifest = _build_manifest(temporary_directory, dataset.data_version)

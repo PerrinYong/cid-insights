@@ -5,6 +5,7 @@ import json
 from datetime import UTC, date, datetime
 from pathlib import Path
 
+import pytest
 from cid_insights.analytics_identity import analytics_submission_run_id
 from cid_insights.contracts.serving import ServingFile, ServingManifest
 from cid_insights.contracts.source import SourceFileSnapshot, UpstreamSnapshot
@@ -12,6 +13,10 @@ from cid_insights_api.client import (
     analytics_submission,
     raw_snapshot_submission,
     web_release_submission,
+)
+from cid_insights_api.contracts import (
+    ServingDocumentSubmission,
+    WebReleaseDocumentBatchSubmission,
 )
 from cid_insights_api.store import _json_text
 from cid_insights_api.submission_artifacts import (
@@ -90,7 +95,7 @@ def test_raw_snapshot_upload_preserves_original_line_endings(tmp_path: Path) -> 
 def test_analytics_and_web_release_builders_separate_periodic_data_from_projection(
     tmp_path: Path,
 ) -> None:
-    documents = {
+    full_documents = {
         "overview.json": {
             "meta": {
                 "source_revision": "a" * 40,
@@ -101,33 +106,67 @@ def test_analytics_and_web_release_builders_separate_periodic_data_from_projecti
             "metrics": [],
         },
         "analytics.json": {"distributions": []},
-        "projects.json": {"projects": []},
     }
-    files: list[ServingFile] = []
-    for name, payload in documents.items():
+    full_root = tmp_path / "full"
+    full_root.mkdir()
+    full_files: list[ServingFile] = []
+    for name, payload in full_documents.items():
         content = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        tmp_path.joinpath(name).write_bytes(content)
-        files.append(
+        full_root.joinpath(name).write_bytes(content)
+        full_files.append(
             ServingFile(
                 path=name,
                 sha256=hashlib.sha256(content).hexdigest(),
                 byte_count=len(content),
             )
         )
-    manifest = ServingManifest(
+    full_manifest = ServingManifest(
         data_version="data-test",
         generated_at=datetime.now(UTC),
-        files=files,
+        files=full_files,
     )
-    manifest_path = tmp_path / "manifest.json"
-    manifest_path.write_text(
-        json.dumps(manifest.model_dump(mode="json")),
+    full_manifest_path = full_root / "manifest.json"
+    full_manifest_path.write_text(
+        json.dumps(full_manifest.model_dump(mode="json")),
         encoding="utf-8",
     )
 
-    analytics = load_analytics_submission(manifest_path, run_type="weekly")
+    browser_documents = {
+        "overview.json": full_documents["overview.json"],
+        "projects/index.json": {"projects": []},
+        "projects/pages/001.json": {"projects": []},
+        "analytics/overview.json": {"association_rules": [], "research": {"observations": []}},
+        "analytics/trends.json": {
+            "association_rules": [],
+            "research": {"observations": [], "run": {"analytics_run_id": "analytics-test"}},
+        },
+        "analytics/landscape.json": {"association_rules": [], "research": {"observations": []}},
+    }
+    browser_root = tmp_path / "browser"
+    browser_files: list[ServingFile] = []
+    for name, payload in browser_documents.items():
+        path = browser_root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        content = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        path.write_bytes(content)
+        browser_files.append(
+            ServingFile(
+                path=name, sha256=hashlib.sha256(content).hexdigest(), byte_count=len(content)
+            )
+        )
+    browser_manifest = ServingManifest(
+        data_version="data-test",
+        generated_at=datetime.now(UTC),
+        files=browser_files,
+    )
+    browser_manifest_path = browser_root / "manifest.json"
+    browser_manifest_path.write_text(
+        json.dumps(browser_manifest.model_dump(mode="json")), encoding="utf-8"
+    )
+
+    analytics = load_analytics_submission(full_manifest_path, run_type="weekly")
     release = load_web_release_submission(
-        manifest_path,
+        browser_manifest_path,
         analytics_run_id=analytics.analytics_run_id,
     )
 
@@ -137,15 +176,17 @@ def test_analytics_and_web_release_builders_separate_periodic_data_from_projecti
     }
     batches = list(
         iter_web_release_document_batches(
-            manifest_path,
+            browser_manifest_path,
             release_id=release.release_id,
             target_batch_bytes=100,
         )
     )
-    assert {document.path for batch in batches for document in batch.documents} == set(documents)
+    assert {document.path for batch in batches for document in batch.documents} == set(
+        browser_documents
+    )
     assert all(batch.release_id == release.release_id for batch in batches)
     assert release.project_dataset_fingerprint == next(
-        item.sha256 for item in files if item.path == "projects.json"
+        item.sha256 for item in browser_files if item.path == "projects/index.json"
     )
 
 
@@ -160,3 +201,42 @@ def test_mysql_json_encoder_preserves_nested_contract_structure() -> None:
 
     assert encoded["manifest"]["data_version"] == "data-test"
     assert isinstance(encoded["manifest"]["files"], list)
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("private/canonical.json", {}),
+        ("analytics/observations/current.json", {}),
+        ("analytics/association-rules/current.json", {}),
+        ("analytics/chart.json", {"research": {"observations": [{"value": 1}]}}),
+        ("analytics/chart.json", {"nested": {"association_rules": [{"lift": 2}]}}),
+    ],
+)
+def test_web_release_document_gate_rejects_full_analytics_material(
+    path: str,
+    payload: dict,
+) -> None:
+    with pytest.raises(ValueError):
+        WebReleaseDocumentBatchSubmission(
+            release_id="web-release-test",
+            documents=[
+                ServingDocumentSubmission(
+                    path=path,
+                    content=json.dumps(payload),
+                )
+            ],
+        )
+
+
+def test_web_release_document_gate_enforces_a_500_kilobyte_ceiling() -> None:
+    with pytest.raises(ValueError, match="exceeds 500000 bytes"):
+        WebReleaseDocumentBatchSubmission(
+            release_id="web-release-test",
+            documents=[
+                ServingDocumentSubmission(
+                    path="projects/search/001.json",
+                    content=json.dumps({"value": "x" * 500_000}),
+                )
+            ],
+        )

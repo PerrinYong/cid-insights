@@ -145,6 +145,36 @@ h3 {
   text-underline-offset: 4px;
 }
 
+.data-skeleton {
+  display: grid;
+  min-height: 86px;
+  gap: 10px;
+  align-content: center;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.data-skeleton__line {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  animation: data-skeleton-pulse 1.6s ease-in-out infinite alternate;
+}
+
+.data-skeleton__line--short { width: 22%; }
+.data-skeleton__line--medium { width: 58%; }
+
+@keyframes data-skeleton-pulse {
+  to { opacity: 0.42; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-skeleton__line { animation: none; }
+}
+
 .data-notice {
   display: flex;
   gap: 12px;

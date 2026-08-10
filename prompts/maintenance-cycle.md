@@ -84,6 +84,8 @@ Analytics、已验证 Macro 或线上版本。只执行尚未完成或因来源�
 - Weekly、Monthly、Trend：`gpt-5.6-sol`、`medium`、Standard；只解释冻结统计，所有 Claim
   绑定可复算指标，不联网补数、不修改数字。
 - Python / DuckDB 负责计数、比例、矩阵、时间窗口、趋势候选和图表数据。
+- 项目简介、摘要及所有项目/Macro/趋势结论必须保留具体对象、任务、能力、问题或变化；模板性
+  低信息表达不计为完成，即使 JSON Schema、Evidence 或 Typed Reference 校验通过。
 - `MacroFinalize` 负责宏观报告的确定性验证与不可变晋级；系统性问题通过统计方法、Prompt、
   Schema 或 validator 修复后重新生成，不以人工签字绕过质量门禁。
 

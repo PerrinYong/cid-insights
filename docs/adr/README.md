@@ -24,6 +24,7 @@ ADR 用于记录会长期影响产品、数据或系统边界的决定。
 | [0009](0009-two-stage-llm-insight.md) | Accepted | 项目级与聚合级 LLM Insight 由确定性统计隔离 |
 | [0010](0010-separate-web-api-and-online-submission.md) | Accepted | Web 前后端分离与线上数据提交 |
 | [0011](0011-rds-mysql-incremental-storage-and-web-release.md) | Accepted | RDS MySQL、增量数据资产与轻量 Web Release |
+| [0012](0012-browser-projection-and-immutable-release-data.md) | Accepted | Browser Projection 与不可变 Release 数据 |
 
 ## 新 ADR 模板
 

@@ -57,6 +57,8 @@ Analysis Artifact。使用 ChatGPT/Codex Desktop 原生独立子 Session，保�
 - 当前 Job 如提供 prior analysis，只把它作为只读研究上下文；仍须产出符合当前 Schema、Prompt、
   Evidence 和 Taxonomy 的完整结果。入口 Prompt 不描述历史版本迁移。
 - 可确认信息尽力研究；公开资料不足时保留 `unknown`，不得编造，也不因未知本身阻塞。
+- 项目简介和所有分析字段必须保留具体任务、能力、问题及上游已知信息；替换项目名后仍可用于
+  无关项目的模板句视为失败，由 Worker 在同一 Attempt 内重写，不得晋级为正式 Insight。
 - 不在项目回填循环中自动执行 `Compile`、宏观分析、Web 构建、截图、部署或 Web Release。
 - 发现影响质量、速度或成本的控制面、Prompt、Schema、校验器或文档缺陷时，保留现场并做最小
   可验证修复；不得绕过证据、去重、校验、审计和恢复门禁。

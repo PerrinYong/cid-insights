@@ -194,11 +194,15 @@ class ProjectIndexPayload(ContractModel):
     projects: list[ProjectListItem]
 
 
+class ProjectDetailSimilarity(SimilarProject):
+    similar_project_name: str
+
+
 class ProjectDetailPayload(ContractModel):
     schema_version: Literal["1.0"] = "1.0"
     meta: ServingMeta
     project: CanonicalProject
-    similar_projects: list[SimilarProject] = Field(default_factory=list)
+    similar_projects: list[ProjectDetailSimilarity] = Field(default_factory=list)
 
 
 class ProjectObservationReport(ContractModel):

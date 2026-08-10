@@ -167,18 +167,21 @@ schema_version
 status
 ```
 
-为保持现有 Web GET 协议，`web_current_documents` 同时保存一份可替换的当前 Serving
-投影。每次发布在事务中替换它，并用 `web_current_release` 原子切换指针；历史 Release 不
-复制这些文档。若部署静态 JSON，可从相同本地产物或 MySQL 构建部署包，只保留当前版本和
-少量回滚版本。
+`web_current_documents` 保存可替换的当前 Browser Projection，并由 `web_current_release`
+原子切换指针。为了支持真正不可变的版本 URL，`web_release_documents` 只保存 Release、路径和
+内容哈希映射，`web_release_document_blobs` 按 SHA-256 去重正文；历史 Release 不重复保存相同
+内容。完整 Analytics 仍由 `analytics_*` 表持久化，不进入浏览器文档。
 
 上传时不把整份 Serving Bundle 放进一个请求。客户端按约 8 MB 将普通文档分批写入
 `web_release_staged_documents`，超过批次目标的单个冻结文档独立提交；每批都有稳定幂等键。
-最后只提交轻量 Manifest，API 在同一事务中核对路径、字节数和 SHA-256，以 `INSERT ... SELECT`
-替换当前投影并切换指针，然后删除暂存数据。未完整上传的批次不会影响线上当前版本，也不会形成
-历史 Serving 副本。
+最后只提交轻量 Manifest，API 在同一事务中核对路径、字节数和 SHA-256，将内容写入去重 Blob、
+建立版本映射、替换当前投影并切换指针，然后删除暂存数据。未完整上传的批次不会影响线上当前版本。
 
-因此数据库存储增长取决于真实数据变化和周期内容，而不是取决于每天是否运行或发布网页。
+Web Release 门禁拒绝 `canonical.json`、`projects.json`、完整 observations 和 association rules，
+并限制每个文档最多 500 KB。项目分页、搜索索引、页面 Analytics、Chart Dataset 与下钻分片均由
+确定性 Browser Projection 编译器生成。
+
+因此正文存储增长取决于真实内容变化，发布频率主要增加轻量版本映射。
 
 ## 8. MySQL 物理设计
 

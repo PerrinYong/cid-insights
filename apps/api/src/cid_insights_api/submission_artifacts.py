@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Iterator
 from datetime import date
@@ -183,14 +184,16 @@ def load_web_release_submission(
 ) -> WebReleaseSubmission:
     manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
     overview = json.loads(_read_utf8_text(manifest_path.parent / "overview.json"))
-    analytics = json.loads(_read_utf8_text(manifest_path.parent / "analytics.json"))
+    analytics_path = manifest_path.parent / "analytics" / "trends.json"
+    analytics = json.loads(_read_utf8_text(analytics_path))
     research_run_id = analytics.get("research", {}).get("run", {}).get("analytics_run_id")
     manifest_files = {item.path: item for item in manifest.files}
-    project_file = manifest_files.get("canonical.json") or manifest_files.get("projects.json")
+    project_file = manifest_files.get("projects/index.json")
     if project_file is None:
-        raise ValueError("serving manifest must contain canonical.json or projects.json")
+        raise ValueError("browser manifest must contain projects/index.json")
+    manifest_sha256 = hashlib.sha256(manifest_path.read_bytes()).hexdigest()
     return WebReleaseSubmission(
-        release_id=f"web-release-{manifest.data_version}",
+        release_id=f"web-release-{manifest.data_version}-{manifest_sha256[:12]}",
         analytics_run_id=(
             analytics_run_id or research_run_id or f"analytics-{manifest.data_version}"
         ),

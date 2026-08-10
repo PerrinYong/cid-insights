@@ -9,37 +9,62 @@ import PrimaryLinkHealthNotice from '@/components/data/PrimaryLinkHealthNotice.v
 import StatusPill from '@/components/data/StatusPill.vue'
 import { formatReaderText, formatTargetUser } from '@/content/reader-text'
 import {
-  loadDataHealth,
   loadProject,
-  loadProjects,
   toProjectSummary,
-  type DataHealthPayload,
   type ProjectDetailPayload,
-  type ProjectIndexPayload,
   type ServingProject,
 } from '@/data/serving'
 import { labelClaimKind, labelSimilaritySignal } from '@/taxonomy/labels'
 import type { EvidenceState } from '@/types/presentation'
 
 const route = useRoute()
-const projectItem = ref<ServingProject>()
-const projectIndex = ref<ProjectIndexPayload>()
-const dataHealth = ref<DataHealthPayload>()
 const detail = ref<ProjectDetailPayload>()
 const loadError = ref('')
 const loading = ref(true)
 let latestProjectLoadSequence = 0
 
+const projectItem = computed<ServingProject | undefined>(() => {
+  const project = detail.value?.project
+  if (!project) return undefined
+  const analysis = project.latest_analysis
+  return {
+    project_id: project.project_id,
+    project_name: project.project_name,
+    developer_name: project.developer_name,
+    primary_url: project.primary_url,
+    status: project.status,
+    collected_on: project.first_collected_on,
+    source_boards: project.source_boards,
+    one_sentence:
+      analysis?.editorial.one_sentence ?? project.source_records[0]?.project_description ?? '',
+    why_it_matters: analysis?.editorial.why_it_matters,
+    analysis_status: project.analysis_status,
+    primary_domain: analysis?.taxonomy.primary_domain,
+    primary_jtbd: analysis?.taxonomy.primary_jtbd,
+    user_tags: analysis?.taxonomy.user_tags ?? [],
+    usage_contexts: analysis?.problem_model.usage_contexts ?? [],
+    product_forms: analysis?.product_model.product_forms ?? [],
+    ai_role: analysis?.product_model.ai_role,
+    delivery_modes: analysis?.product_model.delivery_mode ?? [],
+    technology_tags: analysis?.taxonomy.technology_tags ?? [],
+    evidence_coverage: analysis?.quality.evidence_coverage,
+    capability_tags: analysis?.taxonomy.capability_tags ?? [],
+    key_takeaways: analysis?.editorial.key_takeaways ?? [],
+    evidence_count: project.evidence?.evidence.length ?? 0,
+    inference_count:
+      analysis?.claims.filter((claim) => claim.kind === 'reasoned_inference').length ?? 0,
+    analysis_agent: project.analysis_run?.agent,
+    analysis_model: project.analysis_run?.model,
+    analysis_prompt_version: project.analysis_run?.prompt_version,
+  }
+})
 const summary = computed(() =>
   projectItem.value ? toProjectSummary(projectItem.value) : undefined,
 )
 const primaryLinkHealth = computed(() => {
   const detailedHealth = detail.value?.project.primary_link_health
   if (detailedHealth) return detailedHealth
-  const publishedHealth = dataHealth.value?.project_links.find(
-    (item) => item.project_id === projectItem.value?.project_id,
-  )
-  return publishedHealth ?? { status: 'not_checked' as const }
+  return { status: 'not_checked' as const }
 })
 const primaryLinkIsSafe = computed(() => primaryLinkHealth.value.status !== 'unsafe')
 const primaryLinkLabel = computed(() => {
@@ -53,18 +78,11 @@ const relatedProjects = computed(() =>
   (detail.value?.similar_projects ?? [])
     .map((similarity) => ({
       similarity,
-      project: projectIndex.value?.projects.find(
-        (project) => project.project_id === similarity.similar_project_id,
-      ),
+      project: {
+        project_id: similarity.similar_project_id,
+        project_name: similarity.similar_project_name ?? '相关项目',
+      },
     }))
-    .filter(
-      (
-        item,
-      ): item is {
-        similarity: NonNullable<ProjectDetailPayload['similar_projects']>[number]
-        project: ServingProject
-      } => Boolean(item.project),
-    ),
 )
 
 function evidenceState(kind: string): EvidenceState {
@@ -82,28 +100,12 @@ async function loadCurrentProject(): Promise<void> {
   const loadSequence = ++latestProjectLoadSequence
   loading.value = true
   loadError.value = ''
-  projectItem.value = undefined
   detail.value = undefined
   const projectId = String(route.params.id)
   try {
-    const [loadedProjectIndex, loadedDataHealth] = await Promise.all([
-      loadProjects(),
-      loadDataHealth(),
-    ])
+    const loadedDetail = await loadProject(projectId)
     if (loadSequence !== latestProjectLoadSequence) return
-    projectIndex.value = loadedProjectIndex
-    dataHealth.value = loadedDataHealth
-    projectItem.value = projectIndex.value.projects.find(
-      (project) => project.project_id === projectId,
-    )
-    if (!projectItem.value) {
-      throw new Error('项目不存在于当前发布版本。')
-    }
-    if (projectItem.value.analysis_status !== 'not_analyzed') {
-      const loadedDetail = await loadProject(projectId)
-      if (loadSequence !== latestProjectLoadSequence) return
-      detail.value = loadedDetail
-    }
+    detail.value = loadedDetail
   } catch (error) {
     if (loadSequence !== latestProjectLoadSequence) return
     loadError.value = error instanceof Error ? error.message : '无法读取项目。'

@@ -1,6 +1,6 @@
 # 研究统计与 Macro Insight
 
-> 当前契约：Research Analytics 2.0、Metric Registry 2026.2、统计方法 2.1、Macro Report 2.1、Macro Prompt 2.6
+> 当前契约：Research Analytics 2.0、Metric Registry 2026.2、统计方法 2.1、Macro Report 2.1、Macro Prompt 2.7
 
 本系统把“程序可复算的统计事实”和“LLM 的解释性判断”分开：Python 生成并冻结测量、比较、
 趋势、矩阵和图表数据；`gpt-5.6-sol` 只读取有界研究包，生成带类型与引用的宏观结论；程序再
@@ -94,6 +94,11 @@ Compile
 - 业务、技术、社会或跨视角 perspective；
 - Evidence Grade、替代解释和限制；
 - Typed Reference，例如 `{{comparison:<id>:share_change_pp}}`。
+
+每个 Claim 还必须形成真实结论：明确具体维度或群体、观察/变化内容、周期或比较窗口，以及这项
+证据在业务、技术、社会或跨视角上的含义。Typed Reference 只保证数字正确，不能把“相关指标
+呈现变化”“该趋势值得关注”之类的模板句变成有效洞察。删除指标 ID 和数字后仍可套用于任意
+指标的句子视为低信息量失败；研究包无法支持具体结论时应省略该 Claim，而不是填充空泛叙述。
 
 LLM 不写最终数字、不重新计算指标。程序从冻结输入解析 Metric、Rolling Window、Comparison、
 Trend、Matrix 和 Chart Typed Reference，拒绝缺失引用、数字漂移、无外部证据的因果措辞和

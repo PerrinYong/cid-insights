@@ -4,6 +4,7 @@ import hashlib
 import json
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -30,6 +31,15 @@ from cid_insights_api.contracts import (
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
 
 
+@dataclass(frozen=True)
+class WebReleaseDocument:
+    release_id: str
+    path: str
+    sha256: str
+    byte_count: int
+    content: str
+
+
 class ApiStore(Protocol):
     def health(self) -> dict[str, Any]: ...
     def submit_raw_snapshot(
@@ -54,7 +64,8 @@ class ApiStore(Protocol):
         self, submission: WebReleaseDocumentBatchSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
     def current_web_release(self) -> dict[str, Any] | None: ...
-    def current_web_release_document(self, path: str) -> dict[str, Any] | None: ...
+    def current_web_release_document(self, path: str) -> WebReleaseDocument | None: ...
+    def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None: ...
     def current_insight_reports(self) -> list[dict[str, Any]]: ...
     def insight_report(self, report_id: str) -> dict[str, Any] | None: ...
 
@@ -1130,6 +1141,27 @@ class MySqlApiStore:
                         len(manifest.files),
                     ),
                 )
+                cursor.execute(
+                    """
+                    INSERT INTO web_release_document_blobs (sha256, byte_count, payload)
+                    SELECT sha256, byte_count, payload
+                    FROM web_release_staged_documents
+                    WHERE release_id=%s
+                    ON DUPLICATE KEY UPDATE sha256=VALUES(sha256)
+                    """,
+                    (submission.release_id,),
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO web_release_documents
+                        (release_id, source_path, document_type, document_key, sha256)
+                    SELECT release_id, source_path, document_type, document_key, sha256
+                    FROM web_release_staged_documents
+                    WHERE release_id=%s
+                    ON DUPLICATE KEY UPDATE sha256=VALUES(sha256)
+                    """,
+                    (submission.release_id,),
+                )
                 cursor.execute("DELETE FROM web_current_documents")
                 cursor.execute(
                     """
@@ -1194,13 +1226,51 @@ class MySqlApiStore:
         row["report_ids"] = _json_value(row["report_ids"])
         return row
 
-    def current_web_release_document(self, path: str) -> dict[str, Any] | None:
+    @staticmethod
+    def _web_release_document(row: dict[str, Any] | None) -> WebReleaseDocument | None:
+        if row is None:
+            return None
+        payload = row["payload"]
+        content = (
+            payload.decode("utf-8")
+            if isinstance(payload, bytes)
+            else payload
+            if isinstance(payload, str)
+            else _json_text(payload)
+        )
+        return WebReleaseDocument(
+            release_id=row["release_id"],
+            path=row["source_path"],
+            sha256=row["sha256"],
+            byte_count=row["byte_count"],
+            content=content,
+        )
+
+    def current_web_release_document(self, path: str) -> WebReleaseDocument | None:
         with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
             cursor.execute(
-                "SELECT payload FROM web_current_documents WHERE source_path=%s", (path,)
+                """
+                SELECT release_id, source_path, sha256, byte_count, payload
+                FROM web_current_documents WHERE source_path=%s
+                """,
+                (path,),
             )
             row = cursor.fetchone()
-        return _json_value(row["payload"]) if row else None
+        return self._web_release_document(row)
+
+    def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None:
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT d.release_id, d.source_path, d.sha256, b.byte_count, b.payload
+                FROM web_release_documents d
+                JOIN web_release_document_blobs b ON b.sha256=d.sha256
+                WHERE d.release_id=%s AND d.source_path=%s
+                """,
+                (release_id, path),
+            )
+            row = cursor.fetchone()
+        return self._web_release_document(row)
 
     def current_insight_reports(self) -> list[dict[str, Any]]:
         release = self.current_web_release()

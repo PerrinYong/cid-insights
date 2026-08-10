@@ -9,7 +9,7 @@ import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import MetricCard from '@/components/data/MetricCard.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
-  loadAnalytics,
+  loadOverviewAnalytics,
   loadOverview,
   loadReports,
   toOverviewMetric,
@@ -25,6 +25,34 @@ const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()
 const reports = ref<ReportsPayload>()
 const loadError = ref('')
+const analyticsLoadError = ref('')
+const reportsLoadError = ref('')
+const analyticsLoading = ref(false)
+const reportsLoading = ref(false)
+
+async function loadAnalyticsSection(): Promise<void> {
+  analyticsLoading.value = true
+  analyticsLoadError.value = ''
+  try {
+    analytics.value = await loadOverviewAnalytics()
+  } catch (error) {
+    analyticsLoadError.value = error instanceof Error ? error.message : '聚合观察暂时不可用。'
+  } finally {
+    analyticsLoading.value = false
+  }
+}
+
+async function loadReportsSection(): Promise<void> {
+  reportsLoading.value = true
+  reportsLoadError.value = ''
+  try {
+    reports.value = await loadReports()
+  } catch (error) {
+    reportsLoadError.value = error instanceof Error ? error.message : '报告暂时不可用。'
+  } finally {
+    reportsLoading.value = false
+  }
+}
 
 async function loadPageData(): Promise<void> {
   loadError.value = ''
@@ -32,14 +60,13 @@ async function loadPageData(): Promise<void> {
   analytics.value = undefined
   reports.value = undefined
   try {
-    ;[overview.value, analytics.value, reports.value] = await Promise.all([
-      loadOverview(),
-      loadAnalytics(),
-      loadReports(),
-    ])
+    overview.value = await loadOverview()
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取发布数据。'
+    return
   }
+  void loadAnalyticsSection()
+  void loadReportsSection()
 }
 
 onMounted(loadPageData)
@@ -254,7 +281,22 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
       </div>
     </section>
 
-    <section v-if="publishedUserTaskCells.length || latestReport">
+    <DataLoadErrorNotice
+      v-if="analyticsLoadError"
+      :message="analyticsLoadError"
+      @retry="loadAnalyticsSection"
+    />
+    <DataLoadErrorNotice
+      v-if="reportsLoadError"
+      :message="reportsLoadError"
+      @retry="loadReportsSection"
+    />
+
+    <section v-if="analyticsLoading || reportsLoading" aria-label="聚合观察正在准备">
+      <DataLoadingNotice message="聚合观察与报告正在准备" />
+    </section>
+
+    <section v-else-if="publishedUserTaskCells.length || latestReport">
       <div class="section-heading">
         <div>
           <p class="eyebrow">Evidence-qualified insights</p>

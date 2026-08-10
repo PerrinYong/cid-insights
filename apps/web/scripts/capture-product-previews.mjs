@@ -69,23 +69,22 @@ async function describePreviewFile(fileName) {
 }
 
 const overview = await readPublishedJson('overview.json')
-const projects = await readPublishedJson('projects.json')
 const analysisHealth = await readPublishedJson('analysis-health.json')
-const mostRecentApprovedProjectId = analysisHealth.recent_runs?.find((run) =>
-  projects.projects.some(
-    (project) =>
-      project.project_id === run.project_id &&
-      project.analysis_status === 'approved',
-  ),
-)?.project_id
-const previewProject =
-  projects.projects.find(
-    (project) => project.project_id === mostRecentApprovedProjectId,
-  ) ??
-  overview.highlighted_analyses?.find(
-    (project) => project.analysis_status === 'approved',
-  ) ??
-  projects.projects.find((project) => project.analysis_status === 'approved')
+let previewProject = overview.highlighted_analyses?.find(
+  (project) => project.analysis_status === 'approved',
+)
+for (const run of analysisHealth.recent_runs ?? []) {
+  if (previewProject) break
+  const detail = await readPublishedJson(`projects/${run.project_id}.json`)
+  if (detail.project.analysis_status !== 'approved') continue
+  previewProject = {
+    project_id: detail.project.project_id,
+    project_name: detail.project.project_name,
+    analysis_status: detail.project.analysis_status,
+    analysis_agent: detail.project.analysis_run?.agent,
+    analysis_model: detail.project.analysis_run?.model,
+  }
+}
 
 if (!previewProject) {
   throw new Error(

@@ -376,6 +376,7 @@ export interface ProjectDetailPayload {
     last_collected_on?: string | null
     source_boards: string[]
     source_records: SourceRecord[]
+    analysis_status: ServingProject['analysis_status']
     latest_analysis?: ProjectAnalysis | null
     evidence?: {
       project_id: string
@@ -413,6 +414,7 @@ export interface ProjectDetailPayload {
 export interface SimilarProject {
   project_id: string
   similar_project_id: string
+  similar_project_name?: string
   score: number
   shared_signals: string[]
 }
@@ -423,7 +425,7 @@ export interface CrossTabCell {
   count: number
   share_of_x: number
   eligible_for_insight: boolean
-  project_ids: string[]
+  project_ids?: string[]
 }
 
 export interface CrossTabulation {
@@ -722,16 +724,60 @@ export interface ResearchAnalyticsPayload {
 }
 
 interface CurrentServingVersion {
+  release_id?: string
   data_version: string
-  manifest_path: string
+  manifest_path?: string
+}
+
+export interface ProjectCatalogPayload {
+  schema_version: '1.0'
+  meta: ServingMeta
+  total: number
+  page_size: number
+  page_count: number
+  search_shard_count: number
+  facets: Record<string, string[]>
+}
+
+export interface ProjectPagePayload {
+  schema_version: '1.0'
+  meta: ServingMeta
+  page: number
+  page_size: number
+  total: number
+  projects: ServingProject[]
+}
+
+export interface ProjectReferencePayload {
+  schema_version: '1.0'
+  projects: Array<{ project_id: string; project_name: string }>
+}
+
+export interface AnalyticsChartModule {
+  schema_version: '1.0'
+  drilldown_shard_size: number
+  spec: ResearchChartSpec
+  dataset: ResearchChartDataset
+}
+
+export interface AnalyticsDrilldownPayload {
+  schema_version: '1.0'
+  dataset_id: string
+  rows: Array<{ row_index: number; project_ids: string[] }>
 }
 
 const dataRoot = `${import.meta.env.BASE_URL}data`
 const apiBaseUrl = import.meta.env.VITE_CID_API_BASE_URL?.trim().replace(/\/+$/, '')
 let currentVersionPromise: Promise<CurrentServingVersion> | undefined
+let currentVersionRefreshPromise: Promise<CurrentServingVersion> | undefined
 let overviewPromise: Promise<OverviewPayload> | undefined
-let projectsPromise: Promise<ProjectIndexPayload> | undefined
-let analyticsPromise: Promise<AnalyticsPayload> | undefined
+let projectCatalogPromise: Promise<ProjectCatalogPayload> | undefined
+let projectSearchPromise: Promise<ProjectIndexPayload> | undefined
+let projectReferencesPromise: Promise<ProjectReferencePayload> | undefined
+const projectPagePromises = new Map<number, Promise<ProjectPagePayload>>()
+const analyticsPromises = new Map<string, Promise<AnalyticsPayload>>()
+const chartPromises = new Map<string, Promise<AnalyticsChartModule>>()
+const drilldownPromises = new Map<string, Promise<AnalyticsDrilldownPayload>>()
 let reportsPromise: Promise<ReportsPayload> | undefined
 let analysisHealthPromise: Promise<AnalysisHealthPayload> | undefined
 let dataHealthPromise: Promise<DataHealthPayload> | undefined
@@ -759,7 +805,39 @@ async function fetchJson<T>(url: string): Promise<T> {
 async function loadCurrentVersion(): Promise<CurrentServingVersion> {
   currentVersionPromise = cacheUntilRejected(
     currentVersionPromise,
-    () => fetchJson<CurrentServingVersion>(`${dataRoot}/current.json`),
+    async () => {
+      if (!apiBaseUrl) return fetchJson<CurrentServingVersion>(`${dataRoot}/current.json`)
+      const storageKey = 'cid-insights-current-release'
+      const cachedText = localStorage.getItem(storageKey)
+      let cached: CurrentServingVersion | undefined
+      if (cachedText) {
+        try {
+          cached = JSON.parse(cachedText) as CurrentServingVersion
+        } catch {
+          localStorage.removeItem(storageKey)
+        }
+      }
+      const refresh = async (): Promise<CurrentServingVersion> => {
+        const current = await fetchJson<CurrentServingVersion>(
+          `${apiBaseUrl}/api/v1/web-releases/current`,
+        )
+        localStorage.setItem(storageKey, JSON.stringify(current))
+        if (
+          cached?.release_id &&
+          current.release_id &&
+          cached.release_id !== current.release_id
+        ) {
+          window.location.reload()
+        }
+        return current
+      }
+      if (!cached?.release_id) return refresh()
+      currentVersionRefreshPromise ??= refresh().finally(() => {
+        currentVersionRefreshPromise = undefined
+      })
+      void currentVersionRefreshPromise.catch(() => undefined)
+      return cached
+    },
     () => {
       currentVersionPromise = undefined
     },
@@ -769,7 +847,10 @@ async function loadCurrentVersion(): Promise<CurrentServingVersion> {
 
 async function versionedDataUrl(relativePath: string): Promise<string> {
   if (apiBaseUrl) {
-    return `${apiBaseUrl}/api/v1/web-releases/current/documents/${relativePath}`
+    const currentVersion = await loadCurrentVersion()
+    const releaseId = currentVersion.release_id
+    if (!releaseId) throw new Error('当前 Web Release 缺少版本标识。')
+    return `${apiBaseUrl}/api/v1/web-releases/${encodeURIComponent(releaseId)}/documents/${relativePath}`
   }
   const currentVersion = await loadCurrentVersion()
   return `${dataRoot}/${currentVersion.data_version}/${relativePath}`
@@ -786,26 +867,129 @@ export async function loadOverview(): Promise<OverviewPayload> {
   return overviewPromise
 }
 
-export async function loadProjects(): Promise<ProjectIndexPayload> {
-  projectsPromise = cacheUntilRejected(
-    projectsPromise,
-    () => versionedDataUrl('projects.json').then((url) => fetchJson<ProjectIndexPayload>(url)),
+export async function loadProjectCatalog(): Promise<ProjectCatalogPayload> {
+  projectCatalogPromise = cacheUntilRejected(
+    projectCatalogPromise,
+    () =>
+      versionedDataUrl('projects/index.json').then((url) =>
+        fetchJson<ProjectCatalogPayload>(url),
+      ),
     () => {
-      projectsPromise = undefined
+      projectCatalogPromise = undefined
     },
   )
-  return projectsPromise
+  return projectCatalogPromise
 }
 
-export async function loadAnalytics(): Promise<AnalyticsPayload> {
-  analyticsPromise = cacheUntilRejected(
-    analyticsPromise,
-    () => versionedDataUrl('analytics.json').then((url) => fetchJson<AnalyticsPayload>(url)),
+export async function loadProjectPage(page: number): Promise<ProjectPagePayload> {
+  const cached = projectPagePromises.get(page)
+  if (cached) return cached
+  const request = versionedDataUrl(`projects/pages/${String(page).padStart(3, '0')}.json`)
+    .then((url) => fetchJson<ProjectPagePayload>(url))
+    .catch((error) => {
+      projectPagePromises.delete(page)
+      throw error
+    })
+  projectPagePromises.set(page, request)
+  return request
+}
+
+export async function loadProjects(): Promise<ProjectIndexPayload> {
+  projectSearchPromise = cacheUntilRejected(
+    projectSearchPromise,
+    async () => {
+      const catalog = await loadProjectCatalog()
+      const projects: ServingProject[] = []
+      for (let index = 0; index < catalog.search_shard_count; index += 1) {
+        const shard = await versionedDataUrl(
+          `projects/search/${String(index + 1).padStart(3, '0')}.json`,
+        ).then((url) => fetchJson<{ projects: ServingProject[] }>(url))
+        projects.push(...shard.projects)
+      }
+      return {
+        schema_version: '1.0',
+        meta: catalog.meta,
+        projects,
+      }
+    },
     () => {
-      analyticsPromise = undefined
+      projectSearchPromise = undefined
     },
   )
-  return analyticsPromise
+  return projectSearchPromise
+}
+
+export async function loadProjectReferences(): Promise<ProjectReferencePayload> {
+  projectReferencesPromise = cacheUntilRejected(
+    projectReferencesPromise,
+    () =>
+      versionedDataUrl('projects/references.json').then((url) =>
+        fetchJson<ProjectReferencePayload>(url),
+      ),
+    () => {
+      projectReferencesPromise = undefined
+    },
+  )
+  return projectReferencesPromise
+}
+
+async function loadAnalyticsProjection(name: string): Promise<AnalyticsPayload> {
+  const cached = analyticsPromises.get(name)
+  if (cached) return cached
+  const request = versionedDataUrl(`analytics/${name}.json`)
+    .then((url) => fetchJson<AnalyticsPayload>(url))
+    .catch((error) => {
+      analyticsPromises.delete(name)
+      throw error
+    })
+  analyticsPromises.set(name, request)
+  return request
+}
+
+export function loadOverviewAnalytics(): Promise<AnalyticsPayload> {
+  return loadAnalyticsProjection('overview')
+}
+
+export function loadTrendsAnalytics(): Promise<AnalyticsPayload> {
+  return loadAnalyticsProjection('trends')
+}
+
+export function loadLandscapeAnalytics(): Promise<AnalyticsPayload> {
+  return loadAnalyticsProjection('landscape')
+}
+
+export async function loadAnalyticsChart(chartId: string): Promise<AnalyticsChartModule> {
+  const cached = chartPromises.get(chartId)
+  if (cached) return cached
+  const request = versionedDataUrl(`analytics/charts/${encodeURIComponent(chartId)}.json`)
+    .then((url) => fetchJson<AnalyticsChartModule>(url))
+    .catch((error) => {
+      chartPromises.delete(chartId)
+      throw error
+    })
+  chartPromises.set(chartId, request)
+  return request
+}
+
+export async function loadAnalyticsDrilldown(
+  datasetId: string,
+  rowIndex: number,
+  shardSize: number,
+): Promise<AnalyticsDrilldownPayload> {
+  const shardNumber = Math.floor(rowIndex / shardSize) + 1
+  const cacheKey = `${datasetId}:${shardNumber}`
+  const cached = drilldownPromises.get(cacheKey)
+  if (cached) return cached
+  const request = versionedDataUrl(
+    `analytics/drilldowns/${encodeURIComponent(datasetId)}/${String(shardNumber).padStart(3, '0')}.json`,
+  )
+    .then((url) => fetchJson<AnalyticsDrilldownPayload>(url))
+    .catch((error) => {
+      drilldownPromises.delete(cacheKey)
+      throw error
+    })
+  drilldownPromises.set(cacheKey, request)
+  return request
 }
 
 export async function loadReports(): Promise<ReportsPayload> {

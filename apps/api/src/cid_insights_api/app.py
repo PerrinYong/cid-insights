@@ -5,6 +5,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -26,7 +27,7 @@ from cid_insights_api.dependencies import (
 )
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
 from cid_insights_api.settings import ApiSettings
-from cid_insights_api.store import ApiStore, MySqlApiStore
+from cid_insights_api.store import ApiStore, MySqlApiStore, WebReleaseDocument
 
 
 def _validated_web_document_path(path: str) -> str:
@@ -36,6 +37,34 @@ def _validated_web_document_path(path: str) -> str:
     if parsed.suffix != ".json":
         raise HTTPException(status_code=400, detail="Web Release documents must be JSON")
     return parsed.as_posix()
+
+
+def _weak_etag(value: str) -> str:
+    return f'W/"{value}"'
+
+
+def _etag_matches(request: Request, etag: str) -> bool:
+    return etag in {item.strip() for item in request.headers.get("if-none-match", "").split(",")}
+
+
+def _web_document_response(
+    request: Request,
+    document: WebReleaseDocument,
+    *,
+    immutable: bool,
+) -> Response:
+    etag = _weak_etag(document.sha256)
+    cache_control = (
+        "public, max-age=31536000, immutable" if immutable else "public, no-cache, must-revalidate"
+    )
+    headers = {"Cache-Control": cache_control, "ETag": etag}
+    if _etag_matches(request, etag):
+        return Response(status_code=304, headers=headers)
+    return Response(
+        content=document.content,
+        media_type="application/json",
+        headers=headers,
+    )
 
 
 def create_app(
@@ -131,23 +160,48 @@ def create_app(
 
     @application.get("/api/v1/web-releases/current")
     def current_web_release(
+        request: Request,
         configured_store: ApiStoreDependency,
-    ) -> dict[str, Any]:
+    ) -> Response:
         release = configured_store.current_web_release()
         if release is None:
             raise HTTPException(status_code=404, detail="no current Web Release")
-        return release
+        etag = _weak_etag(
+            str(
+                release.get("manifest_sha256")
+                or release.get("release_id")
+                or release["data_version"]
+            )
+        )
+        headers = {"Cache-Control": "no-cache, must-revalidate", "ETag": etag}
+        if _etag_matches(request, etag):
+            return Response(status_code=304, headers=headers)
+        return JSONResponse(content=jsonable_encoder(release), headers=headers)
 
     @application.get("/api/v1/web-releases/current/documents/{document_path:path}")
     def current_web_release_document(
         document_path: str,
+        request: Request,
         configured_store: ApiStoreDependency,
-    ) -> dict[str, Any]:
+    ) -> Response:
         safe_path = _validated_web_document_path(document_path)
         document = configured_store.current_web_release_document(safe_path)
         if document is None:
             raise HTTPException(status_code=404, detail="Web Release document not found")
-        return document
+        return _web_document_response(request, document, immutable=False)
+
+    @application.get("/api/v1/web-releases/{release_id}/documents/{document_path:path}")
+    def web_release_document(
+        release_id: str,
+        document_path: str,
+        request: Request,
+        configured_store: ApiStoreDependency,
+    ) -> Response:
+        safe_path = _validated_web_document_path(document_path)
+        document = configured_store.web_release_document(release_id, safe_path)
+        if document is None:
+            raise HTTPException(status_code=404, detail="Web Release document not found")
+        return _web_document_response(request, document, immutable=True)
 
     @application.get("/api/v1/reports")
     def current_insight_reports(

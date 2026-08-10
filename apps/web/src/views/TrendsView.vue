@@ -3,24 +3,24 @@ import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onMounted, ref } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
-import AnalyticsChart from '@/components/charts/AnalyticsChart.vue'
+import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import InsightCandidateGroups from '@/components/trends/InsightCandidateGroups.vue'
 import EvidenceGrade from '@/components/data/EvidenceGrade.vue'
 import {
-  loadAnalytics,
+  loadProjectReferences,
   loadOverview,
-  loadProjects,
+  loadTrendsAnalytics,
   type AnalyticsPayload,
   type OverviewPayload,
-  type ProjectIndexPayload,
+  type ProjectReferencePayload,
 } from '@/data/serving'
 
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()
-const projectIndex = ref<ProjectIndexPayload>()
+const projectIndex = ref<ProjectReferencePayload>()
 const loadError = ref('')
 const projectIndexError = ref('')
 const selectedMonths = ref<12 | 24 | 0>(12)
@@ -32,20 +32,22 @@ async function loadPageData(): Promise<void> {
   overview.value = undefined
   analytics.value = undefined
   projectIndex.value = undefined
-  try {
-    const projectIndexPromise = loadProjects().catch((error: unknown) => {
+  void loadOverview()
+    .then((payload) => { overview.value = payload })
+    .catch((error: unknown) => {
+      loadError.value = error instanceof Error ? error.message : '无法读取趋势摘要。'
+    })
+  void loadTrendsAnalytics()
+    .then((payload) => { analytics.value = payload })
+    .catch((error: unknown) => {
+      loadError.value = error instanceof Error ? error.message : '无法读取趋势数据。'
+    })
+  void loadProjectReferences()
+    .then((payload) => { projectIndex.value = payload })
+    .catch((error: unknown) => {
       projectIndexError.value =
         error instanceof Error ? error.message : '代表项目索引暂时不可用。'
-      return undefined
     })
-    ;[overview.value, analytics.value, projectIndex.value] = await Promise.all([
-      loadOverview(),
-      loadAnalytics(),
-      projectIndexPromise,
-    ])
-  } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '无法读取趋势数据。'
-  }
 }
 
 onMounted(loadPageData)
@@ -70,24 +72,12 @@ const statusRows = computed(() => {
   }))
 })
 const trendWindows = computed(() => analytics.value?.trend_windows ?? [])
-const researchChartPairs = computed(() => {
-  const research = analytics.value?.research
-  if (!research) return []
-  const preferred = [
-    'chart-validated-signals',
-    'chart-calendar_month-primary_domain',
-    'chart-calendar_month-technical_domain',
-    'chart-calendar_month-human_need',
-  ]
-  return preferred.flatMap((chartId) => {
-    const spec = research.chart_specs.find((item) => item.chart_id === chartId)
-    if (!spec) return []
-    const dataset = research.chart_datasets.find(
-      (item) => item.dataset_id === spec.dataset_id,
-    )
-    return dataset ? [{ spec, dataset }] : []
-  })
-})
+const researchChartIds = [
+  'chart-validated-signals',
+  'chart-calendar_month-primary_domain',
+  'chart-calendar_month-technical_domain',
+  'chart-calendar_month-human_need',
+]
 const researchCandidates = computed(
   () => analytics.value?.research.insight_candidates.slice(0, 8) ?? [],
 )
@@ -288,12 +278,11 @@ const statusOption = computed<EChartsCoreOption>(() => {
       </div>
     </section>
 
-    <section v-if="researchChartPairs.length" class="research-charts">
-      <AnalyticsChart
-        v-for="pair in researchChartPairs"
-        :key="pair.spec.chart_id"
-        :spec="pair.spec"
-        :dataset="pair.dataset"
+    <section v-if="dataReady" class="research-charts">
+      <DeferredAnalyticsChart
+        v-for="chartId in researchChartIds"
+        :key="chartId"
+        :chart-id="chartId"
       />
     </section>
 

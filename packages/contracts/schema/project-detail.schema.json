@@ -1232,6 +1232,46 @@
       "title": "ProjectAnalysis",
       "type": "object"
     },
+    "ProjectDetailSimilarity": {
+      "additionalProperties": false,
+      "properties": {
+        "project_id": {
+          "title": "Project Id",
+          "type": "string"
+        },
+        "similar_project_id": {
+          "title": "Similar Project Id",
+          "type": "string"
+        },
+        "score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        },
+        "shared_signals": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Shared Signals",
+          "type": "array"
+        },
+        "similar_project_name": {
+          "title": "Similar Project Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "project_id",
+        "similar_project_id",
+        "score",
+        "shared_signals",
+        "similar_project_name"
+      ],
+      "title": "ProjectDetailSimilarity",
+      "type": "object"
+    },
     "ProjectIdentity": {
       "additionalProperties": false,
       "properties": {
@@ -1371,41 +1411,6 @@
         "limitations"
       ],
       "title": "ServingMeta",
-      "type": "object"
-    },
-    "SimilarProject": {
-      "additionalProperties": false,
-      "properties": {
-        "project_id": {
-          "title": "Project Id",
-          "type": "string"
-        },
-        "similar_project_id": {
-          "title": "Similar Project Id",
-          "type": "string"
-        },
-        "score": {
-          "maximum": 1,
-          "minimum": 0,
-          "title": "Score",
-          "type": "number"
-        },
-        "shared_signals": {
-          "items": {
-            "type": "string"
-          },
-          "minItems": 1,
-          "title": "Shared Signals",
-          "type": "array"
-        }
-      },
-      "required": [
-        "project_id",
-        "similar_project_id",
-        "score",
-        "shared_signals"
-      ],
-      "title": "SimilarProject",
       "type": "object"
     },
     "SourceRecord": {
@@ -1837,7 +1842,7 @@
     },
     "similar_projects": {
       "items": {
-        "$ref": "#/$defs/SimilarProject"
+        "$ref": "#/$defs/ProjectDetailSimilarity"
       },
       "title": "Similar Projects",
       "type": "array"

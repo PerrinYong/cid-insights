@@ -29,14 +29,18 @@ CLI 会提供 `CID_INSIGHTS_*` 环境变量；Desktop Session 没有环境变量
    `project-analysis-2.2` 同时输出业务/产品、商业模式、技术实现视角及证据。业务视角
    必须覆盖现实问题、需求来源与人类需要；技术视角必须覆盖技术问题、技术范畴、技术层级
    以及技术栈事实与推断。
-5. `agent-run.json` 使用 Agent Run 1.2，记录实际 Agent、模型、推理强度、`service_tier`、
+5. 项目简介、摘要和全部分析字段必须通过 `prompts/project-insight.md` 的信息密度自检：保留
+   上游已知信息，明确具体任务/场景、具体能力/工作流和具体问题/结果；可套用于无关项目的
+   模板句即使 Schema 合法也必须重写。
+6. `agent-run.json` 使用 Agent Run 1.2，记录实际 Agent、模型、推理强度、`service_tier`、
    执行界面、Prompt 与真实 UTC 时间。时间必须取自本次 Job 和
    `begin-research-attempt` 返回的 Attempt：`started_at` 不早于 Job 的 `requested_at`，
    `completed_at` 不早于 `started_at`，分析与 Evidence 时间均位于该区间内；不得复用旧任务
    时间或凭记忆填写；
-   `orchestration_prompt` 写 `prompts/project-insight-run.md`。
-6. 每项执行带 Job 的 `validate-bundle`；该命令同时检查 Schema、Job、Evidence 与受控 Taxonomy。
+   `orchestration_prompt` 写 `prompts/project-insight-run.md`，`prompt_version` 写
+   `project-research-2.10`。
+7. 每项执行带 Job 的 `validate-bundle`；该命令同时检查 Schema、Job、Evidence 与受控 Taxonomy。
    失败时在同一 Attempt 内修正并重跑，通过后才以 success 完成 Research Attempt。
-7. 不执行合并、统计、宏观 Insight、发布、前端构建、Git commit 或 push。
+8. 不执行合并、统计、宏观 Insight、发布、前端构建、Git commit 或 push。
 
 结束时只报告成功、失败、待处理、待复核数量，以及实际 Agent、模型、推理强度和服务档位。

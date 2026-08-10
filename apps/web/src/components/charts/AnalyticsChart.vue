@@ -7,15 +7,21 @@ import VChart from 'vue-echarts'
 import { researchChartOption } from '@/charts/research-chart'
 import MethodologyDrawer from '@/components/data/MethodologyDrawer.vue'
 import { downloadCsv, type CsvRow, type CsvValue } from '@/data/csv'
-import type { ResearchChartDataset, ResearchChartSpec } from '@/data/serving'
+import {
+  loadAnalyticsDrilldown,
+  type ResearchChartDataset,
+  type ResearchChartSpec,
+} from '@/data/serving'
 
 const props = defineProps<{
   spec: ResearchChartSpec
   dataset: ResearchChartDataset
+  drilldownShardSize: number
 }>()
 
 const tableVisible = ref(false)
 const selectedProjectIds = ref<string[]>([])
+const drilldownError = ref('')
 const option = computed(() => researchChartOption(props.spec, props.dataset))
 const initOptions = computed(() => ({ renderer: props.spec.renderer }))
 
@@ -35,14 +41,20 @@ function downloadData(): void {
   )
 }
 
-function showProjectDrilldown(event: { data?: unknown }): void {
-  if (!props.spec.drilldown) return
-  const rawRow = Array.isArray(event.data) ? event.data.at(-1) : event.data
-  if (!rawRow || typeof rawRow !== 'object' || !("project_ids" in rawRow)) return
-  const projectIds = (rawRow as { project_ids?: unknown }).project_ids
-  selectedProjectIds.value = Array.isArray(projectIds)
-    ? projectIds.filter((value): value is string => typeof value === 'string').slice(0, 12)
-    : []
+async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void> {
+  if (!props.spec.drilldown || event.dataIndex == null) return
+  drilldownError.value = ''
+  try {
+    const payload = await loadAnalyticsDrilldown(
+      props.dataset.dataset_id,
+      event.dataIndex,
+      props.drilldownShardSize,
+    )
+    const row = payload.rows.find((item) => item.row_index === event.dataIndex)
+    selectedProjectIds.value = row?.project_ids.slice(0, 12) ?? []
+  } catch (error) {
+    drilldownError.value = error instanceof Error ? error.message : '项目下钻暂时不可用。'
+  }
 }
 </script>
 
@@ -70,6 +82,9 @@ function showProjectDrilldown(event: { data?: unknown }): void {
         项目 {{ index + 1 }}
       </RouterLink>
     </aside>
+    <p v-else-if="drilldownError" class="analytics-chart__drilldown-error" role="status">
+      {{ drilldownError }}
+    </p>
     <footer>
       <MethodologyDrawer
         :analytics-run-id="spec.analytics_run_id"
@@ -117,6 +132,7 @@ function showProjectDrilldown(event: { data?: unknown }): void {
   font-size: 11px;
 }
 .analytics-chart__drilldown a { color: var(--blue); font-weight: 700; }
+.analytics-chart__drilldown-error { margin: 0; padding: 10px 20px; color: var(--ink-soft); font-size: 11px; }
 .analytics-chart > footer {
   display: flex;
   gap: 18px;

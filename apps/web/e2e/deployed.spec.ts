@@ -14,20 +14,39 @@ test.describe('deployed CID Insights smoke tests', () => {
     const releaseResponse = await request.get('/api/v1/web-releases/current')
     expect(releaseResponse.ok()).toBe(true)
     const release = (await releaseResponse.json()) as {
+      release_id: string
       data_version: string
       document_count: number
     }
+    expect(releaseResponse.headers()['cache-control']).toContain('must-revalidate')
+    expect(releaseResponse.headers().etag).toBeTruthy()
 
     const overviewResponse = await request.get(
-      '/api/v1/web-releases/current/documents/overview.json',
+      `/api/v1/web-releases/${release.release_id}/documents/overview.json`,
+    )
+    const projectCatalogResponse = await request.get(
+      `/api/v1/web-releases/${release.release_id}/documents/projects/index.json`,
     )
     const projectsResponse = await request.get(
-      '/api/v1/web-releases/current/documents/projects.json',
+      `/api/v1/web-releases/${release.release_id}/documents/projects/pages/001.json`,
     )
     expect(overviewResponse.ok()).toBe(true)
+    expect(projectCatalogResponse.ok()).toBe(true)
     expect(projectsResponse.ok()).toBe(true)
+    expect(overviewResponse.headers()['cache-control']).toContain('immutable')
+    const overviewEtag = overviewResponse.headers().etag
+    expect(overviewEtag).toBeTruthy()
+    const conditionalOverview = await request.get(
+      `/api/v1/web-releases/${release.release_id}/documents/overview.json`,
+      { headers: { 'If-None-Match': overviewEtag! } },
+    )
+    expect(conditionalOverview.status()).toBe(304)
     const overview = (await overviewResponse.json()) as {
       meta: { data_version: string; sample_size: number; analyzed_sample_size: number }
+    }
+    const catalog = (await projectCatalogResponse.json()) as {
+      meta: { data_version: string; sample_size: number }
+      total: number
     }
     const projects = (await projectsResponse.json()) as {
       meta: { data_version: string; sample_size: number }
@@ -36,13 +55,15 @@ test.describe('deployed CID Insights smoke tests', () => {
 
     expect(release.document_count).toBeGreaterThan(0)
     expect(overview.meta.data_version).toBe(release.data_version)
+    expect(catalog.meta.data_version).toBe(release.data_version)
     expect(projects.meta.data_version).toBe(release.data_version)
     expect(overview.meta.sample_size).toBe(projects.meta.sample_size)
-    expect(projects.projects).toHaveLength(projects.meta.sample_size)
+    expect(catalog.total).toBe(projects.meta.sample_size)
+    expect(projects.projects.length).toBeLessThanOrEqual(50)
     expect(overview.meta.analyzed_sample_size).toBeGreaterThan(0)
 
     const projectResponse = await request.get(
-      `/api/v1/web-releases/current/documents/projects/${projects.projects[0].project_id}.json`,
+      `/api/v1/web-releases/${release.release_id}/documents/projects/${projects.projects[0].project_id}.json`,
     )
     expect(projectResponse.ok()).toBe(true)
   })
@@ -79,6 +100,74 @@ test.describe('deployed CID Insights smoke tests', () => {
       )
       expect(overflow).toBeLessThanOrEqual(1)
     }
+  })
+
+  test('cold overview stays within the production first-screen budget', async ({ page }) => {
+    await page.addInitScript(() => {
+      const target = window as Window & { __cidLcp?: number }
+      target.__cidLcp = 0
+      new PerformanceObserver((list) => {
+        const lastEntry = list.getEntries().at(-1)
+        if (lastEntry) target.__cidLcp = lastEntry.startTime
+      }).observe({ type: 'largest-contentful-paint', buffered: true })
+    })
+    const dataRequests: string[] = []
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/web-releases/')) dataRequests.push(request.url())
+    })
+    await page.goto('/', { waitUntil: 'networkidle' })
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const metrics = await page.evaluate(() => {
+      const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[]
+      const target = window as Window & { __cidLcp?: number }
+      return {
+        lcp: target.__cidLcp ?? 0,
+        documentBytes: resources
+          .filter((entry) => entry.name.includes('/documents/'))
+          .reduce((total, entry) => total + entry.encodedBodySize, 0),
+        largestDocument: Math.max(
+          0,
+          ...resources
+            .filter((entry) => entry.name.includes('/documents/'))
+            .map((entry) => entry.encodedBodySize),
+        ),
+      }
+    })
+    expect(dataRequests.some((url) => url.endsWith('/analytics.json'))).toBe(false)
+    expect(metrics.documentBytes).toBeLessThanOrEqual(150_000)
+    expect(metrics.largestDocument).toBeLessThanOrEqual(500_000)
+    expect(metrics.lcp).toBeGreaterThan(0)
+    expect(metrics.lcp).toBeLessThan(2_500)
+  })
+
+  test('warm refresh reuses immutable release documents', async ({ page }) => {
+    await page.goto('/', { waitUntil: 'networkidle' })
+    await page.reload({ waitUntil: 'networkidle' })
+    const releaseDocuments = await page.evaluate(() =>
+      (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+        .filter((entry) => entry.name.includes('/documents/'))
+        .map((entry) => ({ name: entry.name, transferSize: entry.transferSize })),
+    )
+    expect(releaseDocuments.length).toBeGreaterThan(0)
+    expect(releaseDocuments.every((entry) => entry.transferSize === 0)).toBe(true)
+  })
+
+  test('weak-network loading preserves a responsive progressive shell', async ({ page }) => {
+    const session = await page.context().newCDPSession(page)
+    await session.send('Network.enable')
+    await session.send('Network.emulateNetworkConditions', {
+      offline: false,
+      latency: 200,
+      downloadThroughput: 200 * 1024,
+      uploadThroughput: 50 * 1024,
+      connectionType: 'cellular3g',
+    })
+    const navigation = page.goto('/', { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('header').first()).toBeVisible({ timeout: 5_000 })
+    await expect(page.getByTestId('data-loading')).toBeVisible({ timeout: 5_000 })
+    await navigation
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('每月项目收录量', { exact: true })).toBeVisible({ timeout: 15_000 })
   })
 
   test('production write boundary rejects unauthenticated submissions', async ({

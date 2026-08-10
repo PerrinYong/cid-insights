@@ -663,7 +663,8 @@ def build_parser() -> argparse.ArgumentParser:
     readme_summary.add_argument(
         "--public-data-root",
         type=Path,
-        default=Path("apps/web/public/data"),
+        default=Path("data/serving"),
+        help="Verified full Serving root; Browser Projection intentionally omits README inputs",
     )
     readme_summary.add_argument(
         "--readme",
@@ -683,7 +684,8 @@ def build_parser() -> argparse.ArgumentParser:
     owner_status.add_argument(
         "--public-data-root",
         type=Path,
-        default=Path("apps/web/public/data"),
+        default=Path("data/serving"),
+        help="Verified full Serving root; Browser Projection intentionally omits status inputs",
     )
     owner_status.add_argument(
         "--document",

@@ -2109,15 +2109,27 @@ def phase_publish_online() -> None:
         )
         report_bindings.append((report_id, periodic_analytics_run_id))
 
+    browser_pointer_path = REPOSITORY_ROOT / "apps/web/public/data/current.json"
+    if not browser_pointer_path.is_file():
+        raise ControlPlaneError("Browser Projection is missing; execute Compile first.")
+    browser_pointer = json.loads(browser_pointer_path.read_text(encoding="utf-8"))
+    if browser_pointer.get("data_version") != data_version:
+        raise ControlPlaneError(
+            "Browser Projection does not match the current Serving data version; execute Compile."
+        )
+    browser_manifest_path = (
+        browser_pointer_path.parent / browser_pointer["manifest_path"]
+    ).resolve()
+    if not browser_manifest_path.is_file():
+        raise ControlPlaneError("Browser Projection manifest is missing; execute Compile first.")
+
     release_arguments = [
         "run",
         "cid-insights-upload",
         "web-release",
-        str(manifest_path),
+        str(browser_manifest_path),
         "--analytics-run-id",
         analytics_run_id,
-        "--idempotency-key",
-        f"web-release-{data_version}",
     ]
     for report_id, _ in report_bindings:
         release_arguments.extend(["--report-id", report_id])

@@ -130,6 +130,9 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
   在既有权限与质量门禁内决定并留痕，避免把可处理的不确定性升级为 Owner 阻塞；
 - 读取上游记录、官网、官方 GitHub、文档等公开证据；
 - 输出固定 Schema 的项目分析、业务与商业模式、技术实现、可读简报、证据和运行记录；
+- `editorial.one_sentence`、`short_summary`、Brief 和所有分析性字段必须保留项目特有信息：明确
+  具体用户任务或场景、具体能力或工作流、具体问题或结果。摘要不得比上游已知简介更空泛，
+  也不得用可套用于无关项目的通用句填充未知字段；
 - 业务视角显式保存现实问题、需求来源和人类需要分类；技术视角显式保存技术栈事实/推断、
   技术问题、技术范畴和技术层级分类，不能只依赖自由文本或技术名词列表；
 - 全局幂等键至少包括输入哈希、Prompt、Schema 和标签版本；
@@ -141,6 +144,9 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 - 对账项目、指标和发布文件；
 - 输出阻断、警告和人工复核队列；
 - 质量门槛控制发布。
+- 结构合法不等于语义有效。质量层必须把零信息模板句、丢失上游已知信息的摘要，以及没有具体
+  对象、任务、能力、问题或结论的文本视为语义质量失败；禁用规则同时覆盖同义改写，而不只是
+  固定关键词。
 
 ### Metrics
 
@@ -165,6 +171,8 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 - 只读取 `MacroPrepare` 从同一 Analytics Run 冻结的有界研究包；
 - 从业务、商业、社会与技术视角解释整体结构和变化；
 - 每项结论声明类型、视角、证据等级、替代解释与限制，并通过 Typed Reference 绑定统计字段；
+- 每项结论同时明确具体维度或群体、观察/变化内容、时间或比较窗口和解释含义；只有“发生变化”、
+  “值得关注”或“可能带来影响”的通用句不构成结论。没有被研究包支持的具体信息时不生成该 Claim；
 - 不重新计算或修改统计数字，不把相关性写成因果；
 - Agent 输出结构化宏观分析、引用映射和 Agent Run；最终数字与 Markdown 由程序解析和编译；
 - 程序校验引用、数字、时间窗口、证据等级与受限措辞后，公开报告再进入人工复核。
@@ -219,8 +227,10 @@ client.py ────────────→ submission_artifacts.py ──
 - 数据库 Store 是 MySQL 读写边界，不读取本地 Agent 工作目录；
 - 公共路径、请求 Schema 和状态码必须由契约测试锁定。
 
-`apps/api` 已实现 MySQL 分层增量提交协议。公开读取使用
-`/api/v1/web-releases/current/documents/{path}`，写入只接受 Raw、Normalized、Project
+`apps/api` 已实现 MySQL 分层增量提交协议。公开读取先用
+`/api/v1/web-releases/current` 通过 ETag 校验最新指针，再使用
+`/api/v1/web-releases/{release_id}/documents/{path}` 读取不可变版本文档；旧的 current document
+路径只保留兼容读取。写入只接受 Raw、Normalized、Project
 Insight、Analytics、Report 与 Web Release；Web Release 文档先分批暂存，再以 Manifest 原子
 提交，不存在整包 Publication 或数据库直写旁路。
 
@@ -230,8 +240,10 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 ### Web release
 
 - 引用当前 Source Revision、Project Dataset、Analytics Run 和已发布报告；
-- 历史只保存轻量 Manifest 和 current 指针，项目详情只保留一份当前投影；
+- 完整 Analytics 进入 RDS Analytics 层；Web Release 只包含页面可用的 Browser Projection；
+- Release 文档正文按 SHA-256 去重，历史只增加 Release—文档映射，版本 URL 永不改写；
 - 文档按有界批次幂等暂存，完整校验路径、字节数和 SHA-256 后原子切换当前 Release；
+- 禁止完整 `canonical.json`、`projects.json`、observations 和 association rules，单文档上限 500 KB；
 - Serving Bundle 只用于本地预览、静态部署和少量短期回滚。
 
 ### Presentation
@@ -240,6 +252,8 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 - 只消费发布契约；
 - 浏览器只接收当前页面所需 Chart Dataset / Spec 与引用闭包；完整统计表留在 Serving / RDS，
   避免把科研计算资产作为每位访问者的页面载荷；
+- Overview、Trends、Landscape、项目分页、搜索分片、项目详情和 Chart Dataset 独立加载；
+- current 指针使用条件请求，版本文档使用不可变缓存；缓存内容先呈现，后台检查并切换新 Release；
 - 统一处理加载、错误、部分可用、过期和空状态；
 - 重要结果显示来源和限制。
 

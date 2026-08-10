@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
-import AnalyticsChart from '@/components/charts/AnalyticsChart.vue'
+import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import {
-  loadAnalytics,
+  loadLandscapeAnalytics,
   loadOverview,
   type AnalyticsPayload,
   type CrossTabCell,
@@ -23,14 +23,16 @@ async function loadPageData(): Promise<void> {
   loadError.value = ''
   overview.value = undefined
   analytics.value = undefined
-  try {
-    ;[overview.value, analytics.value] = await Promise.all([
-      loadOverview(),
-      loadAnalytics(),
-    ])
-  } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '无法读取图谱数据。'
-  }
+  void loadOverview()
+    .then((payload) => { overview.value = payload })
+    .catch((error: unknown) => {
+      loadError.value = error instanceof Error ? error.message : '无法读取图谱摘要。'
+    })
+  void loadLandscapeAnalytics()
+    .then((payload) => { analytics.value = payload })
+    .catch((error: unknown) => {
+      loadError.value = error instanceof Error ? error.message : '无法读取图谱数据。'
+    })
 }
 
 onMounted(loadPageData)
@@ -48,22 +50,11 @@ const yValues = computed(() => [...new Set(eligibleCells.value.map((cell) => cel
 const maximumCount = computed(() =>
   Math.max(1, ...eligibleCells.value.map((cell) => cell.count)),
 )
-const researchMatrixCharts = computed(() => {
-  const research = analytics.value?.research
-  if (!research) return []
-  const ids = [
-    'chart-matrix-human_need__technical_domain',
-    'chart-matrix-technical_domain__technical_layer',
-    'chart-matrix-primary_domain__product_form',
-  ]
-  return ids.flatMap((chartId) => {
-    const spec = research.chart_specs.find((item) => item.chart_id === chartId)
-    const dataset = spec
-      ? research.chart_datasets.find((item) => item.dataset_id === spec.dataset_id)
-      : undefined
-    return spec && dataset ? [{ spec, dataset }] : []
-  })
-})
+const researchMatrixChartIds = [
+  'chart-matrix-human_need__technical_domain',
+  'chart-matrix-technical_domain__technical_layer',
+  'chart-matrix-primary_domain__product_form',
+]
 
 function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
   return eligibleCells.value.find(
@@ -106,7 +97,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
       </div>
     </section>
 
-    <section v-if="researchMatrixCharts.length" class="research-matrices">
+    <section v-if="dataReady" class="research-matrices">
       <div class="section-heading">
         <div>
           <p class="eyebrow">Business × Technology</p>
@@ -114,11 +105,10 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
         </div>
         <p>单元格包含 count、行列分母、support 与 lift；关联不解释为因果。</p>
       </div>
-      <AnalyticsChart
-        v-for="pair in researchMatrixCharts"
-        :key="pair.spec.chart_id"
-        :spec="pair.spec"
-        :dataset="pair.dataset"
+      <DeferredAnalyticsChart
+        v-for="chartId in researchMatrixChartIds"
+        :key="chartId"
+        :chart-id="chartId"
       />
     </section>
 

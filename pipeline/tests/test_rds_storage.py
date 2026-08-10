@@ -165,6 +165,21 @@ def test_web_release_staging_migration_supports_bounded_atomic_publication() -> 
     assert "TRUNCATE TABLE" not in migration.upper()
 
 
+def test_versioned_web_release_documents_are_content_deduplicated() -> None:
+    migration = DEFAULT_MIGRATIONS_ROOT.joinpath(
+        "0011_versioned_web_release_documents.sql"
+    ).read_text(encoding="utf-8")
+
+    assert "web_release_document_blobs" in migration
+    assert "web_release_documents" in migration
+    assert "PRIMARY KEY (release_id, source_path)" in migration
+    assert "PRIMARY KEY" in migration and "sha256 CHAR(64)" in migration
+    assert "INSERT IGNORE INTO web_release_document_blobs" in migration
+    assert "FROM web_current_documents" in migration
+    assert "DROP TABLE" not in migration.upper()
+    assert "TRUNCATE TABLE" not in migration.upper()
+
+
 def test_serving_paths_map_to_stable_database_document_identities() -> None:
     assert _document_identity("overview.json") == ("overview", "root")
     assert _document_identity("analysis-health.json") == ("analysis_health", "root")

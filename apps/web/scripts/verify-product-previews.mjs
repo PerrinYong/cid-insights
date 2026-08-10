@@ -32,9 +32,8 @@ function pngDimensions(content, fileName) {
 
 const pointer = await readJson(path.join(publicDataRoot, 'current.json'))
 const currentDataRoot = path.join(publicDataRoot, pointer.data_version)
-const [overview, projects, manifest] = await Promise.all([
+const [overview, manifest] = await Promise.all([
   readJson(path.join(currentDataRoot, 'overview.json')),
-  readJson(path.join(currentDataRoot, 'projects.json')),
   readJson(path.join(previewRoot, 'manifest.json')),
 ])
 
@@ -61,17 +60,24 @@ if (
   failures.push('Product previews must use the fixed 1440 × 900, 1x viewport.')
 }
 
-const previewProject = projects.projects.find(
-  (project) => project.project_id === manifest.preview_project?.project_id,
-)
+const previewDetail = manifest.preview_project?.project_id
+  ? await readJson(
+      path.join(
+        currentDataRoot,
+        'projects',
+        `${manifest.preview_project.project_id}.json`,
+      ),
+    ).catch(() => undefined)
+  : undefined
+const previewProject = previewDetail?.project
 if (!previewProject || previewProject.analysis_status !== 'approved') {
   failures.push('Preview project is absent or no longer has an approved analysis.')
 } else if (
   previewProject.project_name !== manifest.preview_project.project_name ||
-  previewProject.analysis_agent !== manifest.preview_project.analysis_agent ||
-  previewProject.analysis_model !== manifest.preview_project.analysis_model
+  previewProject.analysis_run?.agent !== manifest.preview_project.analysis_agent ||
+  previewProject.analysis_run?.model !== manifest.preview_project.analysis_model
 ) {
-  failures.push('Preview project provenance differs from the current project index.')
+  failures.push('Preview project provenance differs from the current project detail.')
 }
 
 const declaredFiles = new Map(

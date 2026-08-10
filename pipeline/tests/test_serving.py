@@ -826,20 +826,30 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         browser_manifest_path.read_text(encoding="utf-8")
     )
 
-    assert {file.path for file in browser_manifest.files} == {
+    browser_paths = {file.path for file in browser_manifest.files}
+    assert {
         "analysis-health.json",
         "data-health.json",
-        "analytics.json",
+        "analytics/overview.json",
+        "analytics/trends.json",
+        "analytics/landscape.json",
         "overview.json",
-        "projects.json",
+        "projection.json",
+        "projects/index.json",
+        "projects/references.json",
+        "projects/pages/001.json",
+        "projects/search/001.json",
         "reports.json",
         "version-history.json",
         "projects/project-deadbeef.json",
-    }
+        "projects/project-cafebabe.json",
+    }.issubset(browser_paths)
+    assert "analytics.json" not in browser_paths
+    assert "projects.json" not in browser_paths
     assert not (browser_manifest_path.parent / "canonical.json").exists()
-    assert not (browser_manifest_path.parent / "projects/project-cafebabe.json").exists()
+    assert (browser_manifest_path.parent / "projects/project-cafebabe.json").is_file()
     browser_analytics = json.loads(
-        (browser_manifest_path.parent / "analytics.json").read_text(encoding="utf-8")
+        (browser_manifest_path.parent / "analytics" / "trends.json").read_text(encoding="utf-8")
     )
     assert browser_analytics["research"]["observations"] == []
     assert browser_analytics["association_rules"] == []

@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import date
+from pathlib import PurePosixPath
 from typing import Any, Literal
 
 from cid_insights.contracts.analysis import (
@@ -26,6 +27,29 @@ from cid_insights.contracts.review import HumanReviewResolution
 from cid_insights.contracts.serving import ServingManifest
 from cid_insights.contracts.source import ParsedSourceSnapshot, UpstreamSnapshot
 from pydantic import Field, model_validator
+
+WEB_RELEASE_MAX_DOCUMENT_BYTES = 500_000
+WEB_RELEASE_FORBIDDEN_DOCUMENTS = frozenset({"analytics.json", "canonical.json", "projects.json"})
+WEB_RELEASE_REQUIRED_DOCUMENTS = frozenset(
+    {
+        "overview.json",
+        "projects/index.json",
+        "projects/pages/001.json",
+        "analytics/overview.json",
+        "analytics/trends.json",
+        "analytics/landscape.json",
+    }
+)
+
+
+def _is_forbidden_web_release_path(path: str) -> bool:
+    path_parts = PurePosixPath(path).parts
+    return (
+        path in WEB_RELEASE_FORBIDDEN_DOCUMENTS
+        or PurePosixPath(path).name in WEB_RELEASE_FORBIDDEN_DOCUMENTS
+        or "observations" in path_parts
+        or "association-rules" in path_parts
+    )
 
 
 def canonical_json_bytes(value: Any) -> bytes:
@@ -164,6 +188,30 @@ def _validate_json_object_document(document: ServingDocumentSubmission, *, subje
         raise ValueError(f"{subject} must contain a JSON object")
 
 
+def _validate_web_release_document(document: ServingDocumentSubmission) -> None:
+    if _is_forbidden_web_release_path(document.path):
+        raise ValueError(f"forbidden Web Release document: {document.path}")
+    byte_count = len(document.content.encode("utf-8"))
+    if byte_count > WEB_RELEASE_MAX_DOCUMENT_BYTES:
+        raise ValueError(
+            f"Web Release document exceeds {WEB_RELEASE_MAX_DOCUMENT_BYTES} bytes: {document.path}"
+        )
+    payload = json.loads(document.content)
+    if not isinstance(payload, dict):
+        raise ValueError(f"Web Release document {document.path} must contain a JSON object")
+    pending: list[Any] = [payload]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            if value.get("association_rules"):
+                raise ValueError("Web Release must not contain association_rules")
+            if value.get("observations"):
+                raise ValueError("Web Release must not contain research observations")
+            pending.extend(value.values())
+        elif isinstance(value, list):
+            pending.extend(value)
+
+
 class AnalyticsSubmission(ContractModel):
     """A frozen deterministic analytics run, without per-project Web documents."""
 
@@ -247,6 +295,7 @@ class WebReleaseDocumentBatchSubmission(ContractModel):
                 document,
                 subject=f"staged Web Release document {document.path}",
             )
+            _validate_web_release_document(document)
         return self
 
 
@@ -265,6 +314,26 @@ class WebReleaseSubmission(ContractModel):
     def validate_release_references(self) -> WebReleaseSubmission:
         if len(self.report_ids) != len(set(self.report_ids)):
             raise ValueError("Web Release report_ids must be unique")
+        manifest_files = {item.path: item for item in self.manifest.files}
+        if len(manifest_files) != len(self.manifest.files):
+            raise ValueError("Web Release manifest paths must be unique")
+        forbidden = {path for path in manifest_files if _is_forbidden_web_release_path(path)}
+        if forbidden:
+            raise ValueError(
+                f"Web Release manifest contains forbidden documents: {sorted(forbidden)}"
+            )
+        missing = WEB_RELEASE_REQUIRED_DOCUMENTS.difference(manifest_files)
+        if missing:
+            raise ValueError(
+                f"Web Release manifest is missing browser documents: {sorted(missing)}"
+            )
+        oversized = [
+            item.path
+            for item in self.manifest.files
+            if item.byte_count > WEB_RELEASE_MAX_DOCUMENT_BYTES
+        ]
+        if oversized:
+            raise ValueError(f"Web Release manifest contains oversized documents: {oversized}")
         return self
 
 
