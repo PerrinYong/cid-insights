@@ -635,7 +635,8 @@ rollback() {{
     systemctl restart cid-insights-api nginx || true
   fi
 }}
-compose {shlex.quote(release_root)} run --rm --no-deps migration cid-insights mysql-migrate
+compose {shlex.quote(release_root)} run --rm --no-deps --interactive=false -T \
+  migration cid-insights mysql-migrate
 systemctl stop nginx cid-insights-api >/dev/null 2>&1 || true
 if ! compose {shlex.quote(release_root)} up --detach --remove-orphans api web; then
   rollback
@@ -688,7 +689,8 @@ release=$(readlink -f {service_root}/current)
 test -f /etc/cid-insights/migration.env
 if [ -f "$release/compose.production.yml" ]; then
   docker compose --project-name {COMPOSE_PROJECT} --env-file "$release/release.env" \
-    --file "$release/compose.production.yml" run --rm --no-deps migration \
+    --file "$release/compose.production.yml" run --rm --no-deps \
+    --interactive=false -T migration \
     cid-insights {command}
 else
   set -a

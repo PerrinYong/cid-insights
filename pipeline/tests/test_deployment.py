@@ -133,7 +133,8 @@ def test_database_status_uses_one_shot_migration_container_with_legacy_fallback(
 
     assert len(scripts) == 1
     assert "compose.production.yml" in scripts[0]
-    assert "run --rm --no-deps migration" in scripts[0]
+    assert "run --rm --no-deps" in scripts[0]
+    assert "--interactive=false -T migration" in scripts[0]
     assert "cid-insights mysql-status" in scripts[0]
     assert ". /etc/cid-insights/migration.env" in scripts[0]
     assert '"$release/venv/bin/cid-insights" mysql-status' in scripts[0]
@@ -199,9 +200,9 @@ def test_deployment_migrates_and_health_checks_before_switching_release() -> Non
     deployment_script = (repository_root / "scripts/deployment.py").read_text(encoding="utf-8")
     deployment_block = deployment_script.split("previous_release=", 1)[1]
 
-    assert deployment_block.index("run --rm --no-deps migration") < deployment_block.rindex(
-        "up --detach --remove-orphans api web"
-    )
+    assert deployment_block.index(
+        "run --rm --no-deps --interactive=false"
+    ) < deployment_block.rindex("up --detach --remove-orphans api web")
     assert deployment_block.index("healthy=false") < deployment_block.index(
         "ln -sfnT {shlex.quote(release_root)}"
     )
