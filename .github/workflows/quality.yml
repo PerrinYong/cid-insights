@@ -27,9 +27,20 @@ jobs:
         run: uv run python -m cid_insights export-schemas
       - name: Check generated contracts
         run: git diff --exit-code -- packages/contracts/schema
+      - name: Detect private publication data
+        id: publication
+        shell: bash
+        run: |
+          if [[ -f apps/web/public/data/current.json ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Check README data summary
+        if: steps.publication.outputs.available == 'true'
         run: uv run python -m cid_insights render-readme-summary --check
       - name: Check Owner status summary
+        if: steps.publication.outputs.available == 'true'
         run: uv run python -m cid_insights render-owner-status --check
       - name: Lint pipeline
         run: uv run ruff check pipeline/src pipeline/tests apps/api/src apps/api/tests scripts/cid_insights.py scripts/deployment.py
@@ -54,19 +65,33 @@ jobs:
         run: npm ci
       - name: Test web
         run: npm test
+      - name: Detect private publication data
+        id: publication
+        shell: bash
+        run: |
+          if [[ -f public/data/current.json ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Check README product previews
+        if: steps.publication.outputs.available == 'true'
         run: npm run test:previews
       - name: Build web
         run: npm run build
       - name: Install browser
+        if: steps.publication.outputs.available == 'true'
         run: npx playwright install --with-deps chromium
       - name: Test browser paths and accessibility
+        if: steps.publication.outputs.available == 'true'
         run: npm run test:e2e
       - name: Build GitHub Pages artifact
+        if: steps.publication.outputs.available == 'true'
         env:
           VITE_BASE_PATH: /chinese-independent-developer-insights/
         run: npm run build:pages
       - name: Test GitHub Pages base path and deep links
+        if: steps.publication.outputs.available == 'true'
         env:
           VITE_BASE_PATH: /chinese-independent-developer-insights/
         run: npm run test:pages

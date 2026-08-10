@@ -246,3 +246,13 @@ def test_ecs_status_reports_http_and_https_listeners() -> None:
 
     assert "http_listener=" in status_script
     assert "https_listener=" in status_script
+
+
+def test_github_quality_keeps_private_data_checks_conditional() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    workflow = (repository_root / ".github/workflows/quality.yml").read_text(encoding="utf-8")
+
+    assert workflow.count("id: publication") == 2
+    assert workflow.count("if: steps.publication.outputs.available == 'true'") == 7
+    assert "Build production API image" in workflow
+    assert "Build production Web image" in workflow
