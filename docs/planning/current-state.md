@@ -124,19 +124,19 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
   能力、问题及上游已知信息，`one_sentence` 不机械复用固定句法，Macro/趋势结论必须包含具体
   观察和含义。自然语言语义与审美只能由 Prompt 和 Agent 自检约束；确定性质量代码只验证格式、
   引用和关系，不能把程序检查描述为内容质量判断；
-- 40 项首轮内容刷新 Pilot 暴露机械句法、自由文本 Taxonomy ID 和 prior 语义覆盖下降；第二轮因
-  误读首轮失败刷新作为 prior，无法恢复已丢失概念。第三轮已从稳定预刷新基线完成 40/40 晋级，
-  Main Session 逐项阅读确认 38 项通过，另发现 1 项整句英文 `one_sentence` 和 1 项自由文本 Taxonomy
-  ID。5 个字面短语回归失败经人工核对是等义改写，已从程序门禁降为语义审阅提示。当前 Prompt
-  已升至 `project-research-2.17`、内容策略为 `content-quality-refresh-1.2`；必须重新执行并通过
-  新一轮完整 40 项 Pilot 后才允许启动全量 Campaign；
+- 当前内容刷新契约使用 `project-research-2.17` 和 `content-quality-refresh-1.2`，从稳定的预刷新
+  Analysis 读取 prior，由 Job 提供唯一结果 ID，并要求中文主叙述、项目特定事实、自然句法、
+  Taxonomy 隔离和 prior 有效信息保留。当前 40 项 Pilot 已由程序完成 40/40，仍等待 Main Session
+  逐项和跨项目语义审计；审计通过前不得启动全量 Campaign；
 - 已建立全量内容质量刷新契约：`InsightRefresh` 在 Campaign 启动时一次冻结正式项目清单和稳定
   baseline 映射，随后启动 20 槽后台 Codex Worker 监督程序；每个项目使用独立临时上下文，完成后
   程序自动校验、Finalize 并立即补位，单项补位只检查本项目目录，不设置批次屏障。Main Session
   不参与逐项调度，只在 40 项 Pilot、每 200 项、异常和最终边界做语义抽读并更新专用固定长度进度
   文档。Pilot 结果还必须经过 `InsightRefreshAudit` 记录 Main Agent 语义通过，才会进入当前正式
-  Analysis 选择；格式 Finalize 不能替代这一语义决定。新的完整 Pilot、全量 Campaign、Compile 和
-  Macro/趋势刷新尚未执行；线上发布不在本任务授权范围内；
+  Analysis 选择；格式 Finalize 不能替代这一语义决定。全量 Campaign、Compile 和 Macro/趋势刷新
+  尚未执行；线上发布不在本任务授权范围内；
+- 当前方案只描述最新有效契约，不以试跑轮次命名方案、程序类型或字段。精确 Run ID 仅是
+  不可变审计定位符；Prompt、Schema、Taxonomy、模型和内容策略版本继续用于复现与追溯；
 - 新任务使用 Project Analysis 2.2，强制业务/产品、商业模式和技术实现三类视角，并显式记录
   现实问题、需求来源、人类需要、技术问题、技术范畴、技术层级与技术栈事实/推断；
   Project Analysis 2.0 / 2.1 与旧 Agent Run 1.0 保持只读兼容，但不计入当前正式覆盖；

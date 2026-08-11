@@ -31,7 +31,7 @@ Agent。宏观/趋势任务同样先由程序计算并冻结统计，再由 Agen
 
 ## 3. 生产契约
 
-- Analysis Job：1.6；由 Job 固定 `required_analysis_id`，避免同日多轮 Pilot 的不可变版本冲突；
+- Analysis Job：1.6；由 Job 固定 `required_analysis_id`，确保重复试跑时仍生成唯一、不可变的结果；
 - `reason` / `analysis_mode` / `trigger_mode`：`content_quality_refresh`；
 - Project Analysis：2.2；
 - Project Prompt：`project-research-2.17`；
@@ -50,7 +50,12 @@ Agent。宏观/趋势任务同样先由程序计算并冻结统计，再由 Agen
 领取。冻结后每次补位只检查当前项目目录，不再为每个项目重复扫描全部正式 Analysis。后台监督
 程序等待任意一个 Codex 进程完成，自动执行确定性 Finalize 并立即补位；Main Session 不参与逐项
 调度。Campaign 同时冻结代码、Schema、Taxonomy、质量配置和 Prompt 的执行契约 SHA-256；任一
-文件变化都会完成当前活动项目后停止补位，防止混用版本。
+文件变化都会完成当前活动项目后停止补位，防止同一 Campaign 混用不同契约。
+
+方案文档、程序类型和字段名称始终表达当前领域含义，不使用试跑轮次作为设计概念。Pilot 和
+Campaign 使用“用途 + 时间”命名；已经产生的精确 Run ID 仅作为恢复与审计定位符，
+不代表产品或架构版本。Project Prompt、JSON Schema、Taxonomy、模型和内容策略仍记录版本，因为
+它们直接决定结果能否复现、校验和追溯。
 
 ## 4. 执行阶段
 
@@ -63,53 +68,22 @@ Agent。宏观/趋势任务同样先由程序计算并冻结统计，再由 Agen
 
 以 20 Worker 处理 40 个项目。Main Session 逐份阅读全部新旧 Analysis、上游简介、Brief、Claims
 和自检文件，同时跨项目检查事实归属、信息保留、虚假内容、unknown 边界和句式趋同。任何系统性
-问题都通过升版 Prompt 和重跑 Pilot 解决，不对个别正式资产做无审计手改。
+问题都通过更新当前 Prompt、程序或流程后重跑完整 Pilot 解决，不对个别正式资产做无审计手改。
 
-首轮 40 项 Pilot 证明具体事实与项目身份基本能够保留，但语义审计未通过：多数一句话仍以“面向”
-为组织中心，且部分 `problem_model` 自由文本直接沿用了 `general_users`、`content_creators`、
-`edit_content` 等 Taxonomy ID；其中 5 个语义回归锚点还丢失了 prior 中已有且受证据支持的具体
-概念或 Claim 类型。该问题不能由 Schema 校验发现，也不能靠修补个别输出解决，因此
-策略升至 1.1 并重跑完整 Pilot。新 Pilot 必须确认“面向”没有被简单移位或同义改写，且全部自由
-文本使用自然、具体、可独立理解的项目语言；Taxonomy ID 只存在于 `taxonomy.*` 受控字段；prior
-中仍准确且受 Evidence 支持的具体概念、机制、边界和 Claim 类型不得被删除或泛化。
+当前 Pilot 契约固定使用稳定的预刷新 Analysis 作为 prior，由 Job 提供唯一
+`required_analysis_id`，并由 20 个程序 Worker 槽执行 `Codex → 校验 → Finalize → 立即补位`。
+Worker 不写程序权威的 `analysis-execution.json`；如果产生同名文件，程序只保留审计副本并从正式
+Bundle 排除。启动、恢复和补位均使用同一原子领取路径，Main Session 不参与逐项目调度。
 
-第二轮 Pilot 的语言约束明显改善，但仍有同样 5 个语义回归锚点未恢复。调查确认第二轮 Job 读取的
-prior 是首轮失败刷新结果，而不是刷新前基线；被首轮删除的概念已经不在输入中。实现因此改为稳定
-预刷新基线。
+自然语言必须保留当前项目已有且受 Evidence 支持的具体概念、机制、边界和 Claim，不能泄漏
+Taxonomy ID，不能使用“面向—通过—帮助”或“项目名 + 把/将能力 + 供/让用户”等批量骨架。
+程序提供编辑角度以促进表达差异，但角度不是句式模板；Main Session 仍须逐项阅读并进行跨项目
+结构分布审计，不能用字符串匹配或自检布尔值替代语义判断。
 
-第三轮 Pilot 已从稳定基线完成 40/40 晋级。Main Session 逐项阅读确认其中 38 项通过；5 个字面
-短语“回归失败”实为改写后的等义表达，说明程序不能以字符串包含关系裁决语义。它们已改为供
-Main Session 阅读的 `semantic_review_prompts`，不再冒充确定性质量门禁。第三轮仍发现 2 个真实
-缺陷：1 项 `one_sentence` 整句英文，1 项用户自由文本直接写入 Taxonomy ID。Prompt 因此升至
-2.14，并增加中文主叙述要求；确定性层只对精确 snake_case Taxonomy ID 泄漏执行格式阻断。第四轮
-必须重新执行完整 40 项 Pilot 并通过人工语义审计后，才能放行全量刷新。
-
-随后多轮 Pilot 用于验证后台自动执行器的恢复和补位行为：修复了运行级 Prompt 元数据遗漏、使用
-有界活动列表定位精确 Run、以及进程成功但 Attempt 未完成时未自动重试的问题。第七轮由 20 个程序
-Worker 槽自动完成 40/40，确认 `Codex → 校验 → Finalize → 立即补位` 不需要 Main Session 逐项
-介入。语义审计确认 40 项均包含真实、项目特定的信息，未发现低信息填充、Taxonomy 泄漏或跨项目
-污染；但多数 `one_sentence` 又收敛为“项目名 + 把/将能力 + 供/让用户”的新骨架，因此该 Pilot
-仍不放行全量。Prompt 升至 2.15，并按 `project_id` 末位稳定分配产品定义、场景问题、输入输出、
-用户工作流、结果差异或证据状态等编辑角度；这些角度不是模板，下一轮 Pilot 必须同时通过逐项
-语义审计和语料库级结构分布审计。
-
-第八轮启动阶段被外层命令时限中断，只准备出 14 个初始 Run；恢复后监督器没有填充其余 6 个空槽。
-恢复逻辑已改为启动时通过同一原子领取路径填满所有缺失槽。该轮还发现 Worker 以“项目 + 日期”
-生成 Analysis ID，同一项目在同日多轮 Pilot 会与已有不可变版本冲突；Analysis Job 因此升至 1.6，
-由程序写入 Run 唯一的 `required_analysis_id`，Prompt 升至 2.16 并要求全部输出逐字引用。低置信度
-样本同时表明 Worker 不应按 unknown 数量机械降低置信度；刷新 Prompt 已重申只评价实际输出 Claim
-和边界的证据强度。修复通过完整 Verify 后必须另起 Pilot，不混用旧执行契约。
-
-第十轮成功验证 20 槽启动和完成即补位，但 3 个 Worker 复制/生成了非权威
-`analysis-execution.json`，其中重复 `result_files` 被 Finalize 拒绝。运行执行记录本来就应由程序在
-验证后生成；实现现会把 Agent 同名文件保留为审计副本并从正式 Bundle 排除，Prompt 升至 2.17 并
-明确禁止 Worker 写该文件。该修复只处理确定性运行元数据，不判断或改写自然语言语义。
-
-同时发现一个更重要的发布隔离缺陷：Pilot 结果通过格式 Finalize 后会立刻参与“当前正式 Analysis”
-选择，使尚未完成 Main Session 语义审计的内容污染 Compile 和语义回归。当前目录选择现会隔离
-所有待审计或审计失败的 Pilot Bundle；40 项全部完成并经 Main Session 逐项与跨项目阅读后，必须
-通过 `InsightRefreshAudit` 记录 `passed`，才允许这些版本成为当前结果。程序只执行隔离和状态
-记录，不自行裁决语义质量；失败 Pilot 作为不可变历史保留但不会成为当前结果。
+Pilot 的格式 Finalize 不等于内容通过。所有待审计或审计失败的 Pilot Bundle 都与当前正式
+Analysis 隔离；40 项全部完成并经 Main Session 逐项与跨项目阅读后，必须通过
+`InsightRefreshAudit` 记录 `passed`，才允许这些结果进入当前选择。失败运行作为不可变审计历史
+保留，但不写入当前方案的迭代编年史，也不会成为后续刷新 prior。
 
 ### 4.3 全量滚动刷新
 

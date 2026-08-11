@@ -850,8 +850,17 @@ def phase_insight_refresh_progress(
         "note": progress_note,
     }
     events = load_progress_events(INSIGHT_REFRESH_PROGRESS_EVENTS_PATH)
+    if campaign:
+        events = [item for item in events if item.get("run_id") == campaign_id]
     if not events or events[-1] != event:
         events.append(event)
+    scheme_alignment_indexes = [
+        index
+        for index, item in enumerate(events)
+        if item.get("completed_step") == "SchemeAlignment"
+    ]
+    if scheme_alignment_indexes:
+        events = events[scheme_alignment_indexes[-1] :]
     events = events[-10:]
     write_progress_events(events, INSIGHT_REFRESH_PROGRESS_EVENTS_PATH)
 
@@ -863,7 +872,7 @@ def phase_insight_refresh_progress(
         "",
         f"- 快照时间：`{generated_at}`",
         f"- 当前 Prompt：`{PROJECT_INSIGHT_PROMPT_VERSION}`",
-        f"- 当前 Campaign：`{campaign_id}`",
+        f"- 当前 Campaign：内容质量刷新（运行定位符 `{campaign_id}`）",
         f"- Worker 配置：{campaign.get('worker_count', 0) if campaign else 0} / 20",
         f"- 执行面：`{execution_surface}`",
         f"- 自动监督进程：{supervisor_status}（PID {supervisor_pid}）",
@@ -880,6 +889,7 @@ def phase_insight_refresh_progress(
         "",
         "- 固定运行 20 个程序 Worker 槽；任一项目完成后立即 Finalize 并补位。",
         "- Campaign 启动时一次冻结项目和 pre-refresh baseline；单项补位只检查本项目正式目录。",
+        "- Campaign/Run ID 只用于恢复和审计；当前方案、程序类型和字段不编码试跑轮次。",
         (
             "- 每 200 个晋级结果执行 Status 与 Main Session 语义抽读；循环中不 Compile、"
             "不发布、不部署。"
@@ -932,7 +942,7 @@ def phase_insight_refresh_progress(
                 "证据边界和句式多样性。"
             ),
             "- 逐项与跨项目审计通过后必须执行 InsightRefreshAudit，才解除 Pilot 当前目录隔离。",
-            "- 任一系统性缺陷先升级 Prompt/流程并重跑 Pilot；不得带缺陷进入全量 Campaign。",
+            "- 任一系统性缺陷先更新 Prompt/流程并重跑 Pilot；不得带缺陷进入全量 Campaign。",
             "- 全量完成后只 Compile 一次，再刷新必要的 Macro/趋势报告。",
             "",
         ]

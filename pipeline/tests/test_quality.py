@@ -54,8 +54,8 @@ def _content_quality_review(policy_version: str, checks: dict[str, bool]) -> dic
     }
 
 
-def test_content_quality_review_versions_require_their_semantic_declarations() -> None:
-    legacy_checks = {
+def test_content_quality_review_policies_require_their_semantic_declarations() -> None:
+    base_checks = {
         "project_identity_consistent": True,
         "source_description_preserved": True,
         "specific_user_task_or_scenario": True,
@@ -68,42 +68,42 @@ def test_content_quality_review_versions_require_their_semantic_declarations() -
         "brief_consistent_with_analysis": True,
     }
 
-    legacy = ContentQualitySelfReview.model_validate(
-        _content_quality_review("content-quality-refresh-1.0", legacy_checks)
+    base_review = ContentQualitySelfReview.model_validate(
+        _content_quality_review("content-quality-refresh-1.0", base_checks)
     )
-    assert legacy.policy_version == "content-quality-refresh-1.0"
+    assert base_review.policy_version == "content-quality-refresh-1.0"
 
-    with pytest.raises(ValidationError, match="requires all 1.1 semantic declarations"):
+    with pytest.raises(ValidationError, match="requires semantic declarations"):
         ContentQualitySelfReview.model_validate(
-            _content_quality_review("content-quality-refresh-1.1", legacy_checks)
+            _content_quality_review("content-quality-refresh-1.1", base_checks)
         )
 
-    current_checks = {
-        **legacy_checks,
+    expanded_checks = {
+        **base_checks,
         "free_text_uses_natural_project_specific_language": True,
         "free_text_has_no_taxonomy_placeholders": True,
         "one_sentence_does_not_default_to_audience_template": True,
         "prior_supported_semantic_concepts_preserved": True,
     }
-    current = ContentQualitySelfReview.model_validate(
-        _content_quality_review("content-quality-refresh-1.1", current_checks)
+    expanded_review = ContentQualitySelfReview.model_validate(
+        _content_quality_review("content-quality-refresh-1.1", expanded_checks)
     )
-    assert current.policy_version == "content-quality-refresh-1.1"
+    assert expanded_review.policy_version == "content-quality-refresh-1.1"
 
-    with pytest.raises(ValidationError, match="requires all 1.2 semantic declarations"):
+    with pytest.raises(ValidationError, match="requires semantic declarations"):
         ContentQualitySelfReview.model_validate(
-            _content_quality_review("content-quality-refresh-1.2", current_checks)
+            _content_quality_review("content-quality-refresh-1.2", expanded_checks)
         )
 
-    v12_checks = {
-        **current_checks,
+    latest_checks = {
+        **expanded_checks,
         "one_sentence_uses_assigned_editorial_angle": True,
         "one_sentence_avoids_project_name_ba_jiang_default": True,
     }
-    v12 = ContentQualitySelfReview.model_validate(
-        _content_quality_review("content-quality-refresh-1.2", v12_checks)
+    latest_review = ContentQualitySelfReview.model_validate(
+        _content_quality_review("content-quality-refresh-1.2", latest_checks)
     )
-    assert v12.policy_version == "content-quality-refresh-1.2"
+    assert latest_review.policy_version == "content-quality-refresh-1.2"
 
 
 def _create_job(

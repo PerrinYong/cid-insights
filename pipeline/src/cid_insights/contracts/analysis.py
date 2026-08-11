@@ -287,7 +287,7 @@ class ContentQualityFact(ContractModel):
     evidence_ids: list[str] = Field(min_length=1)
 
 
-class ContentQualitySemanticChecksV10(ContractModel):
+class ContentQualitySemanticChecks(ContractModel):
     project_identity_consistent: bool
     source_description_preserved: bool
     specific_user_task_or_scenario: bool
@@ -298,18 +298,15 @@ class ContentQualitySemanticChecksV10(ContractModel):
     no_generic_filler: bool
     one_sentence_syntax_is_natural: bool
     brief_consistent_with_analysis: bool
-
-
-class ContentQualitySemanticChecks(ContentQualitySemanticChecksV10):
-    free_text_uses_natural_project_specific_language: bool
-    free_text_has_no_taxonomy_placeholders: bool
-    one_sentence_does_not_default_to_audience_template: bool
-    prior_supported_semantic_concepts_preserved: bool
-
-
-class ContentQualitySemanticChecksV12(ContentQualitySemanticChecks):
-    one_sentence_uses_assigned_editorial_angle: bool
-    one_sentence_avoids_project_name_ba_jiang_default: bool
+    # These declarations were added after the initial policy. They remain optional
+    # only so immutable historical self-reviews can still be read; the validator
+    # below requires the fields selected by the review's recorded policy.
+    free_text_uses_natural_project_specific_language: bool | None = None
+    free_text_has_no_taxonomy_placeholders: bool | None = None
+    one_sentence_does_not_default_to_audience_template: bool | None = None
+    prior_supported_semantic_concepts_preserved: bool | None = None
+    one_sentence_uses_assigned_editorial_angle: bool | None = None
+    one_sentence_avoids_project_name_ba_jiang_default: bool | None = None
 
 
 class ContentQualitySelfReview(ContractModel):
@@ -328,31 +325,52 @@ class ContentQualitySelfReview(ContractModel):
     rewritten_fields: list[str] = Field(default_factory=list)
     preserved_fields: list[str] = Field(default_factory=list)
     unknown_boundaries: list[str] = Field(default_factory=list)
-    checks: (
-        ContentQualitySemanticChecksV10
-        | ContentQualitySemanticChecks
-        | ContentQualitySemanticChecksV12
-    )
+    checks: ContentQualitySemanticChecks
     decision: Literal["pass", "needs_repair"]
     notes: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def decision_matches_agent_declarations(self) -> ContentQualitySelfReview:
-        if self.policy_version == "content-quality-refresh-1.2" and not isinstance(
-            self.checks, ContentQualitySemanticChecksV12
-        ):
-            raise ValueError("content quality policy 1.2 requires all 1.2 semantic declarations")
-        if self.policy_version == "content-quality-refresh-1.1" and (
-            not isinstance(self.checks, ContentQualitySemanticChecks)
-            or isinstance(self.checks, ContentQualitySemanticChecksV12)
-        ):
-            raise ValueError("content quality policy 1.1 requires all 1.1 semantic declarations")
-        if (
-            self.policy_version == "content-quality-refresh-1.0"
-            and type(self.checks) is not ContentQualitySemanticChecksV10
-        ):
-            raise ValueError("content quality policy 1.0 must use the 1.0 declaration set")
-        declared_checks = self.checks.model_dump().values()
+        required_fields = [
+            "project_identity_consistent",
+            "source_description_preserved",
+            "specific_user_task_or_scenario",
+            "specific_product_capability_or_workflow",
+            "specific_problem_or_outcome",
+            "no_cross_project_content",
+            "no_unsupported_fact",
+            "no_generic_filler",
+            "one_sentence_syntax_is_natural",
+            "brief_consistent_with_analysis",
+        ]
+        if self.policy_version in {
+            "content-quality-refresh-1.1",
+            "content-quality-refresh-1.2",
+        }:
+            required_fields.extend(
+                [
+                    "free_text_uses_natural_project_specific_language",
+                    "free_text_has_no_taxonomy_placeholders",
+                    "one_sentence_does_not_default_to_audience_template",
+                    "prior_supported_semantic_concepts_preserved",
+                ]
+            )
+        if self.policy_version == "content-quality-refresh-1.2":
+            required_fields.extend(
+                [
+                    "one_sentence_uses_assigned_editorial_angle",
+                    "one_sentence_avoids_project_name_ba_jiang_default",
+                ]
+            )
+        missing_fields = [
+            field_name for field_name in required_fields if getattr(self.checks, field_name) is None
+        ]
+        if missing_fields:
+            raise ValueError(
+                "content quality policy requires semantic declarations: "
+                + ", ".join(missing_fields)
+            )
+        declared_checks = [getattr(self.checks, field_name) for field_name in required_fields]
         if self.decision == "pass" and not all(declared_checks):
             raise ValueError("a passing content quality self-review requires all declarations")
         return self
