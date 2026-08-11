@@ -217,6 +217,7 @@ def _publish_validated_bundle(
     source_files = {
         relative_path: source_directory / relative_path
         for relative_path in analysis_bundle_relative_paths(source_directory)
+        if relative_path != Path(ANALYSIS_EXECUTION_RECORD_FILENAME)
     }
     research_attempt_ledger_path = source_directory.parent / RESEARCH_ATTEMPT_LEDGER_FILENAME
     if research_attempt_ledger_path.is_file():
@@ -289,6 +290,20 @@ def _publish_validated_bundle(
         shutil.rmtree(temporary_destination, ignore_errors=True)
         raise
     return destination
+
+
+def _quarantine_agent_execution_record(output_directory: Path) -> None:
+    """Preserve but exclude an Agent-authored record that the program owns."""
+    execution_path = output_directory / ANALYSIS_EXECUTION_RECORD_FILENAME
+    if not execution_path.is_file():
+        return
+    quarantine_path = output_directory / "analysis-execution.agent-output.json"
+    if quarantine_path.exists():
+        if quarantine_path.read_bytes() != execution_path.read_bytes():
+            raise ValueError("Agent produced conflicting non-authoritative execution records")
+        execution_path.unlink()
+        return
+    execution_path.replace(quarantine_path)
 
 
 def _update_run_state(
@@ -375,6 +390,7 @@ def process_analysis_outputs(
                 continue
             if not research_output_is_ready_for_processing(job_directory):
                 continue
+            _quarantine_agent_execution_record(output_directory)
             decision, bundle = validate_analysis_job_output(
                 job=job,
                 output_directory=output_directory,

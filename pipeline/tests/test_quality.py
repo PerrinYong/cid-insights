@@ -54,7 +54,7 @@ def _content_quality_review(policy_version: str, checks: dict[str, bool]) -> dic
     }
 
 
-def test_content_quality_review_reads_v10_but_v11_requires_new_declarations() -> None:
+def test_content_quality_review_versions_require_their_semantic_declarations() -> None:
     legacy_checks = {
         "project_identity_consistent": True,
         "source_description_preserved": True,
@@ -89,6 +89,21 @@ def test_content_quality_review_reads_v10_but_v11_requires_new_declarations() ->
         _content_quality_review("content-quality-refresh-1.1", current_checks)
     )
     assert current.policy_version == "content-quality-refresh-1.1"
+
+    with pytest.raises(ValidationError, match="requires all 1.2 semantic declarations"):
+        ContentQualitySelfReview.model_validate(
+            _content_quality_review("content-quality-refresh-1.2", current_checks)
+        )
+
+    v12_checks = {
+        **current_checks,
+        "one_sentence_uses_assigned_editorial_angle": True,
+        "one_sentence_avoids_project_name_ba_jiang_default": True,
+    }
+    v12 = ContentQualitySelfReview.model_validate(
+        _content_quality_review("content-quality-refresh-1.2", v12_checks)
+    )
+    assert v12.policy_version == "content-quality-refresh-1.2"
 
 
 def _create_job(
@@ -379,6 +394,36 @@ def test_processing_persists_successful_research_attempt_history(
     assert "analysis-execution.json" in bundle.execution.result_files
 
 
+def test_processing_quarantines_non_authoritative_agent_execution_record(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "agent-execution-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="agent-execution",
+    )
+    (output_directory / "analysis-execution.json").write_text(
+        json.dumps({"result_files": ["duplicate", "duplicate"]}),
+        encoding="utf-8",
+    )
+
+    process_analysis_outputs(
+        run_directory=run_directory,
+        quality_policy_path=QUALITY_POLICY,
+        taxonomy_path=TAXONOMY,
+    )
+
+    validated_directory = (
+        run_directory / "validated" / "project-demo" / "analysis-project-demo-20260729"
+    )
+    bundle = load_analysis_bundle(validated_directory)
+    assert bundle.execution is not None
+    assert len(bundle.execution.result_files) == len(set(bundle.execution.result_files))
+    completed_output = next((run_directory / "jobs/completed").glob("*/output"))
+    assert (completed_output / "analysis-execution.agent-output.json").is_file()
+    assert not (completed_output / "analysis-execution.json").is_file()
+
+
 def test_review_resolution_is_fingerprinted_and_persisted_with_validated_analysis(
     tmp_path: Path,
 ) -> None:
@@ -585,8 +630,7 @@ def test_one_sentence_word_choice_is_not_a_deterministic_quality_gate(tmp_path: 
     )
     old_sentence = "面向独立开发者，通过结构化项目研究工作流降低生态调研与产品比较的成本。"
     new_sentence = (
-        "输入项目资料后，结构化研究工作流会整理证据、产品定位与技术结论，"
-        "供独立开发者比较项目。"
+        "输入项目资料后，结构化研究工作流会整理证据、产品定位与技术结论，供独立开发者比较项目。"
     )
     analysis_path = output_directory / "project-analysis.json"
     analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
@@ -614,6 +658,52 @@ def test_one_sentence_word_choice_is_not_a_deterministic_quality_gate(tmp_path: 
     assert "one_sentence_expresses_audience_and_mechanism" not in {
         check.check_id for check in decision.checks
     }
+
+
+def test_project_prompt_217_rejects_taxonomy_ids_in_user_facing_text(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "free-text-taxonomy-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="free-text-taxonomy-check",
+    )
+    job_path = run_directory / "jobs/pending/free-text-taxonomy-check/analysis-job.json"
+    job_payload = json.loads(job_path.read_text(encoding="utf-8"))
+    job_payload["prompt_version"] = "project-research-2.17"
+    job_path.write_text(
+        json.dumps(job_payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    agent_run_path = output_directory / "agent-run.json"
+    agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
+    agent_run["prompt_version"] = "project-research-2.17"
+    agent_run_path.write_text(
+        json.dumps(agent_run, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    analysis_path = output_directory / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["problem_model"]["target_users"] = ["general_users", "content_creators"]
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(job_path),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    taxonomy_check = next(
+        check for check in decision.checks if check.check_id == "free_text_excludes_taxonomy_ids"
+    )
+    assert taxonomy_check.status.value == "failed"
+    assert "general_users" in taxonomy_check.message
+    assert "content_creators" in taxonomy_check.message
 
 
 def test_reported_evidence_coverage_is_independently_recalculated(

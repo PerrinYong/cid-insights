@@ -119,7 +119,7 @@
       "id": "desktopworkers",
       "category": "project_insight",
       "execution": "desktop_child_sessions",
-      "purpose": "启动固定 Worker 池的滚动项目 Campaign；空闲 Worker 可立即补位，不等待整批完成。",
+      "purpose": "兼容的交互式 Desktop Worker Campaign，用于小范围任务、既有 Session 恢复或明确要求 Desktop 执行面；大型任务默认使用程序化监督器。",
       "phase": "DesktopWorkers",
       "arguments": "--run-id <campaign-id> --worker-count <并发数> [--limit <总项目数>]",
       "prompt": "prompts/project-insight-desktop-workers.md",
@@ -128,12 +128,52 @@
     {
       "id": "insightrefresh",
       "category": "project_insight",
-      "execution": "desktop_child_sessions",
-      "purpose": "冻结当前正式项目清单，复用既有 Analysis/Evidence，以 20 个稳定 Worker 滚动刷新全部项目的自然语言内容质量。",
+      "execution": "automatic_codex_worker_pool",
+      "purpose": "冻结当前正式项目与稳定 baseline，启动 20 槽后台 Codex Worker；每项完成后自动校验、Finalize 并立即补位。",
       "phase": "InsightRefresh",
-      "arguments": "--run-id <campaign-id> --worker-count <1..20> [--limit <总项目数>]",
+      "arguments": "--run-id <campaign-id> --worker-count 20 [--limit <总项目数>]",
       "prompt": "prompts/project-insight-content-refresh-worker.md",
       "session_prompt": "prompts/project-insight-content-refresh-goal.md"
+    },
+    {
+      "id": "insightrefreshresume",
+      "category": "project_insight",
+      "execution": "automatic_codex_worker_pool",
+      "purpose": "在异常处理或进程中断后恢复既有自动内容刷新 Campaign，不重建项目清单。",
+      "phase": "InsightRefreshResume",
+      "arguments": "--run-id <campaign-id>"
+    },
+    {
+      "id": "insightrefreshstop",
+      "category": "project_insight",
+      "execution": "deterministic_program",
+      "purpose": "请求自动刷新监督进程在当前活动项目完成后停止补位，便于迭代 Prompt 或流程。",
+      "phase": "InsightRefreshStop",
+      "arguments": "--run-id <campaign-id>"
+    },
+    {
+      "id": "insightrefreshsupersede",
+      "category": "project_insight",
+      "execution": "deterministic_program",
+      "purpose": "在自动刷新监督进程终止后，以审计标记废弃旧执行契约并释放未完成项目预约；不删除 Run 或产物。",
+      "phase": "InsightRefreshSupersede",
+      "arguments": "--run-id <campaign-id>"
+    },
+    {
+      "id": "insightrefreshaudit",
+      "category": "project_insight",
+      "execution": "agent_semantic_decision_record",
+      "purpose": "记录 Main Agent 对完整 Pilot 的语义审计结论；通过前 Pilot 结果不进入当前正式目录选择，程序不自行判断语义。",
+      "phase": "InsightRefreshAudit",
+      "arguments": "--run-id <campaign-id> --outcome <success|failed> [--progress-note <审计结论>]"
+    },
+    {
+      "id": "insightrefreshprogress",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "以固定长度模板更新本次 Project Insight 全量内容刷新 Campaign 的专用进度文档。",
+      "phase": "InsightRefreshProgress",
+      "arguments": "[--run-id <campaign-id>] [--completed-step <step>] [--outcome <success|partial|blocked|failed>] [--progress-note <text>]"
     },
     {
       "id": "desktopworkeradvance",

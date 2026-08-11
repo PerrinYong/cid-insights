@@ -1,15 +1,20 @@
+import json
 import shutil
 from datetime import datetime
 from pathlib import Path
 
 from cid_insights.analysis_catalog import (
+    completed_analysis_directory_for_job,
     load_content_quality_refresh_baseline_directories,
     load_latest_eligible_analysis_bundles,
+    load_latest_eligible_analysis_directory_for_project,
 )
 from cid_insights.contracts.analysis import (
     AgentRun,
+    AnalysisJob,
     ContentQualitySelfReview,
     ProjectAnalysis,
+    SourceRecordInput,
 )
 from cid_insights.quality import load_quality_policy
 
@@ -150,3 +155,103 @@ def test_content_refresh_baseline_ignores_newer_refresh_bundles(tmp_path: Path) 
     )
 
     assert selected["project-deadbeef"][0].analysis.analysis_id == "analysis-baseline"
+
+
+def test_current_catalog_hides_pilot_refresh_until_semantic_audit_passes(
+    tmp_path: Path, monkeypatch
+) -> None:
+    analysis_root = tmp_path / "analysis-artifacts"
+    campaign_id = "content-quality-refresh-pilot-test"
+    _write_bundle(
+        analysis_root,
+        directory_name="analysis-baseline",
+        analysis_id="analysis-baseline",
+        analyzed_at="2026-07-29T01:00:00Z",
+        model="gpt-5.6",
+    )
+    _write_bundle(
+        analysis_root,
+        directory_name="analysis-pilot",
+        analysis_id="analysis-pilot",
+        analyzed_at="2026-07-29T02:00:00Z",
+        model="gpt-5.6",
+        content_refresh=True,
+    )
+    pilot_directory = analysis_root / "project-deadbeef" / "analysis-pilot"
+    run_path = pilot_directory / "agent-run.json"
+    run = AgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
+    run.job_id = "pilot-job"
+    run_path.write_text(run.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    job = AnalysisJob(
+        schema_version="1.2",
+        job_id="pilot-job",
+        run_id=f"analysis-{campaign_id}-worker-01-item-0001",
+        project_id="project-deadbeef",
+        source_fingerprint="a" * 64,
+        reason="content_quality_refresh",
+        source_record=SourceRecordInput(
+            name="Demo",
+            description="Demo",
+            developer="Developer",
+            source_board="general",
+        ),
+        research_targets=["upstream_record"],
+        taxonomy_version="2026.2",
+        output_directory="output",
+        trigger_mode="content_quality_refresh",
+        triggered_via="owner_control",
+        requested_at="2026-07-29T00:00:00Z",
+        analysis_mode="content_quality_refresh",
+    )
+    (pilot_directory / "analysis-job.json").write_text(
+        job.model_dump_json(indent=2) + "\n", encoding="utf-8"
+    )
+    campaign_root = tmp_path / "campaigns"
+    campaign_root.mkdir()
+    campaign_path = campaign_root / f"{campaign_id}.json"
+    campaign_path.write_text(json.dumps({"semantic_audit_required": True}), encoding="utf-8")
+    monkeypatch.setattr("cid_insights.analysis_catalog.PILOT_CAMPAIGNS_DIRECTORY", campaign_root)
+    policy = load_quality_policy(QUALITY_POLICY_PATH)
+
+    selected_before_audit = load_latest_eligible_analysis_bundles(analysis_root, policy)
+    assert selected_before_audit["project-deadbeef"].analysis.analysis_id == "analysis-baseline"
+    assert (
+        completed_analysis_directory_for_job(
+            job=job,
+            analysis_root=analysis_root,
+            quality_policy=policy,
+        )
+        == pilot_directory
+    )
+
+    campaign_path.write_text(
+        json.dumps({"semantic_audit_required": True, "semantic_audit_status": "passed"}),
+        encoding="utf-8",
+    )
+    selected_after_audit = load_latest_eligible_analysis_bundles(analysis_root, policy)
+    assert selected_after_audit["project-deadbeef"].analysis.analysis_id == "analysis-pilot"
+
+
+def test_single_project_catalog_lookup_does_not_read_other_projects(
+    tmp_path: Path,
+) -> None:
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_bundle(
+        analysis_root,
+        directory_name="analysis-current",
+        analysis_id="analysis-current",
+        analyzed_at="2026-07-29T02:00:00Z",
+        model="gpt-5.6",
+    )
+    unrelated = analysis_root / "project-unrelated" / "analysis-broken"
+    unrelated.mkdir(parents=True)
+    (unrelated / "project-analysis.json").write_text("not-json", encoding="utf-8")
+
+    selected = load_latest_eligible_analysis_directory_for_project(
+        analysis_root,
+        load_quality_policy(QUALITY_POLICY_PATH),
+        "project-deadbeef",
+    )
+
+    assert selected is not None
+    assert selected[0].analysis.analysis_id == "analysis-current"

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
 from cid_insights.analysis_provenance import (
@@ -10,6 +12,29 @@ from cid_insights.analysis_provenance import (
 from cid_insights.contracts.analysis import AnalysisBundle, AnalysisJob
 from cid_insights.contracts.files import load_analysis_bundle
 from cid_insights.contracts.review import QualityPolicy
+
+PILOT_CAMPAIGNS_DIRECTORY = Path("data/owner/desktop-worker-campaigns")
+PILOT_RUN_PATTERN = re.compile(r"^analysis-(?P<campaign>.+-pilot-.+)-worker-\d+-item-\d+$")
+
+
+def _semantic_audit_allows_bundle(
+    bundle: AnalysisBundle,
+    campaign_directory: Path | None = None,
+) -> bool:
+    """Keep unaudited Pilot outputs out of the current formal catalog."""
+    if bundle.job is None or bundle.job.analysis_mode != "content_quality_refresh":
+        return True
+    match = PILOT_RUN_PATTERN.fullmatch(bundle.job.run_id)
+    if match is None:
+        return True
+    campaign_root = campaign_directory or PILOT_CAMPAIGNS_DIRECTORY
+    campaign_path = campaign_root / f"{match.group('campaign')}.json"
+    try:
+        campaign = json.loads(campaign_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return False
+    audit_required = campaign.get("semantic_audit_required", True)
+    return not audit_required or campaign.get("semantic_audit_status") == "passed"
 
 
 def load_latest_reusable_analysis_directories(
@@ -69,6 +94,8 @@ def load_latest_eligible_analysis_directories(
             quality_policy.analysis_provenance,
         ):
             continue
+        if not _semantic_audit_allows_bundle(bundle):
+            continue
         analyses_by_project.setdefault(bundle.analysis.project_id, []).append(
             (bundle, analysis_path.parent)
         )
@@ -83,6 +110,40 @@ def load_latest_eligible_analysis_directories(
         )
         for project_id, project_analyses in analyses_by_project.items()
     }
+
+
+def load_latest_eligible_analysis_directory_for_project(
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+    project_id: str,
+) -> tuple[AnalysisBundle, Path] | None:
+    """Load one project's latest eligible bundle without scanning the full corpus."""
+    project_root = analysis_root / project_id
+    if not project_root.is_dir():
+        return None
+    candidates: list[tuple[AnalysisBundle, Path]] = []
+    for analysis_path in project_root.glob("analysis-*/project-analysis.json"):
+        bundle = load_analysis_bundle(analysis_path.parent)
+        if bundle.analysis.project_id != project_id:
+            continue
+        if not analysis_bundle_meets_publication_policy(
+            bundle.run,
+            bundle.analysis.schema_version,
+            quality_policy.analysis_provenance,
+        ):
+            continue
+        if not _semantic_audit_allows_bundle(bundle):
+            continue
+        candidates.append((bundle, analysis_path.parent))
+    if not candidates:
+        return None
+    return max(
+        candidates,
+        key=lambda item: (
+            item[0].analysis.analyzed_at,
+            item[0].analysis.analysis_id,
+        ),
+    )
 
 
 def load_content_quality_refresh_baseline_directories(
@@ -145,7 +206,12 @@ def completed_analysis_directory_for_job(
     analysis_root: Path,
     quality_policy: QualityPolicy,
 ) -> Path | None:
-    """Find a published eligible result for the exact job input."""
+    """Find a completed eligible result for the exact job input.
+
+    A Pilot semantic gate controls current-catalog consumption, not whether the
+    immutable job already completed. Keeping those states separate prevents an
+    unaudited Pilot from being executed again merely because it is not current.
+    """
     project_root = analysis_root / job.project_id
     matches: list[tuple[AnalysisBundle, Path]] = []
     if not project_root.is_dir():

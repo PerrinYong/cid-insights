@@ -23,7 +23,7 @@ from cid_insights.contracts.source import (
 from cid_insights.model_policy import PROJECT_INSIGHT_MODEL_POLICY
 from cid_insights.source_records import representative_source_records
 
-PROJECT_INSIGHT_PROMPT_VERSION = "project-research-2.13"
+PROJECT_INSIGHT_PROMPT_VERSION = "project-research-2.17"
 
 ANALYSIS_REASON_PRIORITY = {
     ChangeKind.PRIMARY_URL_CHANGED: 0,
@@ -72,6 +72,12 @@ def analysis_input_fingerprint(source_record: SourceRecordInput) -> str:
     return hashlib.sha256(serialized.encode()).hexdigest()
 
 
+def content_refresh_analysis_id(*, project_id: str, run_id: str) -> str:
+    """Return a Run-unique immutable Analysis ID for rapid same-day refresh Pilots."""
+    run_digest = hashlib.sha256(run_id.encode("utf-8")).hexdigest()[:12]
+    return f"analysis-{project_id}-{run_digest}"
+
+
 def create_analysis_job_for_record(
     *,
     run_id: str,
@@ -108,10 +114,15 @@ def create_analysis_job_for_record(
             bundle_sha256=bundle_sha256,
         )
     return AnalysisJob(
-        schema_version="1.5" if analysis_mode == "content_quality_refresh" else "1.4",
+        schema_version="1.6" if analysis_mode == "content_quality_refresh" else "1.4",
         job_id=job_id,
         run_id=run_id,
         project_id=record.project_id,
+        required_analysis_id=(
+            content_refresh_analysis_id(project_id=record.project_id, run_id=run_id)
+            if analysis_mode == "content_quality_refresh"
+            else None
+        ),
         source_fingerprint=analysis_input_fingerprint(job_source_record),
         reason=reason,
         source_record=job_source_record,

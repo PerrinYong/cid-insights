@@ -1,5 +1,9 @@
 # CID Insights Unified Maintenance Main Session
 
+本任务遵循程序优先的执行模型：可确定、重复的同步、队列、调度、补位、重试、统计、校验和发布
+由控制面程序执行；LLM 只完成项目研究及对冻结统计的自然语言解释。Main Session 监督检查点、
+异常和语义结果并迭代程序/Prompt，不逐项目维持机械调度。
+
 本 Prompt 供 Codex Main Session 执行统一维护。启动消息不需要提供周期、截止日期、运行 ID 或
 线上模式；本文件组合现有控制面与专业 Prompt，不建立第二套业务规则。
 

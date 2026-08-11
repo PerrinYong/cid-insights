@@ -1,7 +1,7 @@
 # 目标技术栈
 
 > 状态：已实现并验证<br>
-> 分析基线：Research Analytics 2.0 / Metric Registry 2026.2 / 统计方法 2.1 / Macro Report 2.1 / Macro Prompt 2.7
+> 分析基线：Research Analytics 2.0 / Metric Registry 2026.2 / 统计方法 2.1 / Macro Report 2.1 / Macro Prompt 2.8
 
 ## 1. 总体选择
 

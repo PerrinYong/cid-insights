@@ -467,6 +467,14 @@ def build_parser() -> argparse.ArgumentParser:
     content_refresh.add_argument("--taxonomy-version", default="2026.2")
     content_refresh.add_argument("--project-id", required=True)
     content_refresh.add_argument(
+        "--refresh-baseline-directory",
+        type=Path,
+        help=(
+            "Use a campaign-frozen pre-refresh bundle and inspect only this project's "
+            "formal directory instead of rescanning the full corpus"
+        ),
+    )
+    content_refresh.add_argument(
         "--triggered-via",
         choices=TRIGGERED_VIA_CHOICES,
         default="pipeline_cli",
@@ -975,6 +983,7 @@ def main() -> None:
                 analysis_root=args.analysis_root,
                 quality_policy_path=args.quality_policy,
                 triggered_via=args.triggered_via,
+                refresh_baseline_directory=args.refresh_baseline_directory,
             )
         except (
             ValidationError,

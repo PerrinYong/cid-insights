@@ -209,8 +209,8 @@ def test_refill_desktop_worker_rejects_a_worker_with_an_active_run(
     monkeypatch.setattr(control, "load_desktop_campaign", lambda _prefix: campaign)
     monkeypatch.setattr(
         control,
-        "inspect_runs",
-        lambda: {"runs": [{"run_id": campaign["assignments"][0]["run_id"]}]},
+        "inspect_active_run",
+        lambda run_id: {"run_id": run_id, "recommended_action": "research"},
     )
 
     with pytest.raises(control.ControlPlaneError, match="still owns active Run"):
@@ -246,7 +246,7 @@ def test_refill_desktop_worker_dispatches_immediately_after_its_run_is_terminal(
     }
     saved: list[dict] = []
     monkeypatch.setattr(control, "load_desktop_campaign", lambda _prefix: campaign)
-    monkeypatch.setattr(control, "inspect_runs", lambda: {"runs": []})
+    monkeypatch.setattr(control, "inspect_active_run", lambda _run_id: None)
     monkeypatch.setattr(control, "load_desktop_worker_pool", lambda: {})
     monkeypatch.setattr(
         control,
@@ -460,8 +460,7 @@ def test_finalize_only_processes_and_promotes_the_run(
     states = iter([{"recommended_action": "publish"}, {"recommended_action": "publish"}])
 
     monkeypatch.setattr(control, "REPOSITORY_ROOT", tmp_path)
-    monkeypatch.setattr(control, "inspect_runs", lambda: {})
-    monkeypatch.setattr(control, "find_run", lambda _inspection, _run_id: next(states))
+    monkeypatch.setattr(control, "inspect_active_run", lambda _run_id: next(states))
     monkeypatch.setattr(
         control, "run_pipeline", lambda *arguments: pipeline_calls.append(arguments)
     )

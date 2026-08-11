@@ -17,6 +17,25 @@ from cid_insights.contracts.source import ParsedSourceSnapshot
 from cid_insights.quality import load_quality_policy
 from cid_insights.source_records import representative_source_records
 
+CAMPAIGN_SUPERSESSION_FILENAME = "campaign-supersession.json"
+
+
+def _run_reservation_was_superseded(run_directory: Path) -> bool:
+    """Recognize the auditable marker written after a stopped Campaign is replaced."""
+    marker_path = run_directory / CAMPAIGN_SUPERSESSION_FILENAME
+    try:
+        marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    except (AttributeError, json.JSONDecodeError, OSError):
+        return False
+    return (
+        isinstance(marker, dict)
+        and marker.get("schema_version") == "1.0"
+        and marker.get("run_id") == run_directory.name
+        and marker.get("reason") == "execution_contract_superseded"
+        and isinstance(marker.get("campaign_id"), str)
+        and isinstance(marker.get("superseded_at"), str)
+    )
+
 
 class CoverageCapacityScenario(ContractModel):
     target_days: int = Field(gt=0)
@@ -186,6 +205,8 @@ def active_queued_project_ids(
 
     for run_directory in runs_root.iterdir():
         if not run_directory.is_dir() or run_directory.name == current_run_id:
+            continue
+        if _run_reservation_was_superseded(run_directory):
             continue
         state_path = run_directory / "run-state.json"
         try:

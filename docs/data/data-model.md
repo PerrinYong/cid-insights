@@ -185,8 +185,9 @@ Analysis Job 1.2 默认要求 Evidence 1.1 和来源快照，并记录触发模�
 时间。1.0 / 1.1 只用于读取历史资产的显式
 兼容路径，新任务不得降级生成缺少快照的 Evidence。
 
-Analysis Job 1.5 增加 `content_quality_refresh` 模式。该模式必须引用当前 Project Analysis 2.2
-prior bundle，使用当前 Project Prompt 输出完整新版本，并额外保存 Agent 编写的
+Analysis Job 1.5 增加 `content_quality_refresh` 模式；1.6 进一步由程序写入 Run 唯一的
+`required_analysis_id`，防止同一项目在同日多轮 Pilot 中产生不可变版本 ID 冲突。该模式必须引用
+当前 Project Analysis 2.2 prior bundle，使用当前 Project Prompt 输出完整新版本，并额外保存 Agent 编写的
 `content-quality-self-review.json`。程序只校验该自检文件的 Schema、ID 与 Evidence 引用关系，
 不从布尔声明推导自然语言已经通过语义质量判断。
 

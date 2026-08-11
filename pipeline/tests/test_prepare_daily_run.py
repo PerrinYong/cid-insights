@@ -4,6 +4,7 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
+import cid_insights.workflows.daily as daily_workflow
 import pytest
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.analysis import AgentRun, AnalysisJob
@@ -181,7 +182,7 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     assert first_job["triggered_via"] == "pipeline_cli"
     assert first_job["requested_at"]
     assert first_job["required_schema"] == "project-analysis-2.2"
-    assert first_job["prompt_version"] == "project-research-2.13"
+    assert first_job["prompt_version"] == "project-research-2.17"
     assert first_job["evidence_snapshot_requirement"] == "required"
 
     repeated = _prepare(
@@ -274,15 +275,83 @@ def test_content_quality_refresh_stages_current_analysis_as_read_only_input(
     prior_root = job_path.parent / "input" / "prior-analysis"
 
     assert summary.analysis_job_count == 1
-    assert job["schema_version"] == "1.5"
+    assert job["schema_version"] == "1.6"
     assert job["reason"] == "content_quality_refresh"
     assert job["trigger_mode"] == "content_quality_refresh"
     assert job["analysis_mode"] == "content_quality_refresh"
-    assert job["prompt_version"] == "project-research-2.13"
+    assert job["prompt_version"] == "project-research-2.17"
+    assert job["required_analysis_id"].startswith(f"analysis-{job['project_id']}-")
     assert job["prior_analysis"]["schema_version"] == "2.2"
     assert "content-quality-self-review.json" in required_analysis_bundle_filenames(job_contract)
     assert (prior_root / "project-analysis.json").is_file()
     assert (job_path.parent / "output" / "project-analysis.json").is_file()
+
+
+def test_content_quality_refresh_uses_campaign_frozen_baseline_without_corpus_scan(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    initial = _prepare(
+        runs_root=runs_root,
+        run_id="initial-fast-refresh-source",
+        repository=repository,
+        manifest_path=manifest_path,
+    )
+    baseline_path = Path(initial.parsed_snapshot_path)
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    record = SourceRecord.model_validate(baseline["records"][0])
+    initial_state_path = runs_root / "initial-fast-refresh-source" / "run-state.json"
+    initial_state = DailyRunState.model_validate_json(
+        initial_state_path.read_text(encoding="utf-8")
+    )
+    initial_state.phase = DailyPhase.COMPLETED
+    initial_state_path.write_text(
+        initial_state.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(analysis_root, record)
+    frozen_baseline = analysis_root / record.project_id / "analysis-existing"
+
+    def reject_full_scan(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("campaign fast path must not scan the full corpus")
+
+    monkeypatch.setattr(
+        daily_workflow,
+        "load_latest_eligible_analysis_directories",
+        reject_full_scan,
+    )
+    monkeypatch.setattr(
+        daily_workflow,
+        "load_content_quality_refresh_baseline_directories",
+        reject_full_scan,
+    )
+
+    summary_path = prepare_content_quality_refresh_run(
+        runs_root=runs_root,
+        run_id="content-refresh-fast",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.2",
+        project_id=record.project_id,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        triggered_via="owner_control",
+        refresh_baseline_directory=frozen_baseline,
+    )
+
+    summary = ManualReviewRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    assert summary.analysis_job_count == 1
+    job_path = next(
+        (runs_root / "content-refresh-fast" / "jobs" / "pending").glob("*/analysis-job.json")
+    )
+    job = AnalysisJob.model_validate_json(job_path.read_text(encoding="utf-8"))
+    assert job.prior_analysis is not None
+    baseline_analysis_id = json.loads(
+        (frozen_baseline / "project-analysis.json").read_text(encoding="utf-8")
+    )["analysis_id"]
+    assert job.prior_analysis.analysis_id == baseline_analysis_id
 
 
 def test_prepare_run_rejects_completed_run_id_before_writing(tmp_path: Path) -> None:

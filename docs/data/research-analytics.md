@@ -1,10 +1,15 @@
 # 研究统计与 Macro Insight
 
-> 当前契约：Research Analytics 2.0、Metric Registry 2026.2、统计方法 2.1、Macro Report 2.1、Macro Prompt 2.7
+> 当前契约：Research Analytics 2.0、Metric Registry 2026.2、统计方法 2.1、Macro Report 2.1、Macro Prompt 2.8
 
 本系统把“程序可复算的统计事实”和“LLM 的解释性判断”分开：Python 生成并冻结测量、比较、
 趋势、矩阵和图表数据；`gpt-5.6-sol` 只读取有界研究包，生成带类型与引用的宏观结论；程序再
 解析数字、校验证据并编译报告。
+
+这也是宏观与趋势任务的默认工程分工：确定性的第一阶段全部交给程序，LLM 只承担必须依赖自然
+语言理解和推理的解释阶段。Main Agent 负责编写/迭代统计程序和 Prompt、监督运行、审读 Pilot 或
+正式报告，而不手算指标或逐步驱动重复计算。程序可以验证数值、方向和引用，却不能自动判断文本
+是否真正形成了具体、有意义的结论。
 
 实现的单一事实源：
 

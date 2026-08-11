@@ -27,6 +27,19 @@
 Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈现。自由文本负责保留语境
 与解释，受控分类负责跨项目比较和确定性统计；公开事实、研究推断与未知信息必须显式分离。
 
+### 确定性与不确定性分工
+
+LLM Agent 位于自然语言资料、程序契约与确定性数据之间，负责无法可靠写成规则的研究、判断和
+表达。程序负责所有可枚举、可重复、可验证的工作，包括来源处理、任务生成、20 槽并发、完成即
+补位、Attempt、重试、去重、状态机、指标计算、引用解析、编译与持久化。宏观和趋势的第一阶段
+必须由 Python / DuckDB 计算并冻结，Agent 只能解释研究包，不重新计算数字。
+
+Main Agent 的默认角色是建设和监督生产系统：编写/迭代程序与 Prompt，启动程序化 Campaign，
+查看心跳、检查点和异常，在 Pilot 与抽样边界阅读真实自然语言结果，并把语义判断通过控制面留痕。
+Main Agent 不逐项目领取、唤醒 Worker 或触发下一项。程序也不判断文本是否真实、具体、有洞察或
+审美自然；这些语义结论只能来自 Agent 阅读。大型分析任务均应先问“哪些部分可以确定性程序化”，
+只有剩余的不可确定语义工作才交给 LLM。
+
 ## 2. 目标分层
 
 ```text
@@ -123,9 +136,9 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 ### Project insight research
 
 - 程序先生成 Analysis Job，Agent 不扫描全库；
-- Codex / ChatGPT 只处理新增、实质变化和待复核项目；常规批量入口由 Desktop 协调 Session
-  通过控制面创建 N 个互斥单项目 Run，再优先复用稳定 Worker Pool 中的内置独立子 Session
-  并行研究；仅在 Session 缺失或确认失效时补建，避免长期任务造成 Session 膨胀；
+- Codex / ChatGPT 只处理新增、实质变化和待复核项目；大型批量入口由后台程序创建互斥单项目
+  Run、维护 Worker 进程并在完成后立即补位。Desktop 稳定 Worker Pool 仅用于小范围交互任务、
+  既有 Session 恢复或明确指定 Desktop 执行面；
 - Worker 在单项目契约内保持判断自主性；无法决定时上交证据、选项和风险，由主协调 Agent
   在既有权限与质量门禁内决定并留痕，避免把可处理的不确定性升级为 Owner 阻塞；
 - 读取上游记录、官网、官方 GitHub、文档等公开证据；
@@ -139,7 +152,19 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 - 全量内容质量升级使用独立 `content_quality_refresh` Job：程序绑定最近一个合格、来源对齐的
   预刷新 Analysis 作为只读 prior input，不把刷新结果串联为
   下一轮语义基线。Worker 复用可靠证据和结构，只重写需要修复的自然语言字段，但仍输出完整的新
-  Project Analysis 版本和 Agent 语义自检记录；
+  Project Analysis 版本和 Agent 语义自检记录；Analysis Job 1.6 同时固定 Run 唯一的
+  `required_analysis_id`，Worker 不按日期自行生成版本 ID；
+- `analysis-execution.json` 由 Finalize 根据验证后的 Bundle 确定性生成，不是 Agent 输出。若 Worker
+  误写同名文件，程序保留为非权威审计副本并从正式 Bundle 排除，避免其覆盖运行事实或制造重复
+  `result_files`；
+- 内容刷新 Campaign 启动时一次冻结 Project ID 与稳定 baseline 目录映射，并启动 20 槽后台 Codex
+  Worker 监督程序。每个项目在独立临时上下文中执行同一版本 Prompt；完成后的原子补位只读取该
+  项目的正式目录，不重复扫描全部 Analysis。监督程序等待任意一个进程完成，串行 Finalize 后立即
+  向空闲槽提交下一项，没有批次屏障；Campaign 冻结执行代码、Schema、Taxonomy、质量配置和
+  Prompt 的组合 SHA-256，每次补位前复核，变化时优雅停止；Main Session 只监督心跳、异常和语义
+  检查点；
+- 执行契约变化后的旧 Campaign 不允许热恢复。监督进程终止后，控制面用可审计的 supersession
+  标记释放其未完成预约，同时保留全部 Run、Attempt、日志和输出，再以新契约创建新 Pilot；
 - 刷新前后语义覆盖由 Agent 逐项核对：prior 中仍准确且受 Evidence 支持的具体概念、机制、边界
   和 Claim 类型必须保留；程序只保存该声明，不能自行证明语义等价；
 - 业务视角显式保存现实问题、需求来源和人类需要分类；技术视角显式保存技术栈事实/推断、
@@ -155,7 +180,12 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 - 质量门槛控制发布。
 - 结构合法不等于语义有效。版本化 Prompt 和 Agent 语义自检负责阻止零信息模板句、机械句法、
   丢失上游已知信息的摘要，以及没有具体对象、任务、能力、问题或结论的文本。确定性质量层只
-  校验格式、证据引用、受控标签和可复算关系，不声称能够判断自然语言的具体性、自然度或审美。
+  校验格式、证据引用、受控标签和可复算关系；它可以阻断用户文本中出现精确 snake_case Taxonomy
+  ID 这类契约违规，但不能用关键词、字面相似度或短语包含关系判断语义具体性、等价性、自然度或
+  审美。
+- 单项目 Worker 使用稳定 `project_id` 分配的编辑角度打散 `one_sentence` 的语料库级结构收敛；
+  该映射属于 Prompt 约束，不属于程序语义评分。Main Session 在 Pilot 和每 200 项检查点阅读样本，
+  检查是否从旧模板收敛为另一套统一骨架，并据此升版 Prompt、重跑 Pilot 或暂停 Campaign。
 
 ### Metrics
 
@@ -209,8 +239,8 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 
 部署边界：Linux ECS 以 Docker Compose 隔离运行 FastAPI 与 Nginx/Vue Web，并通过一次性
 Migration 容器访问阿里云 RDS MySQL；Windows 工作站运行确定性编译与
-LLM Insight。ChatGPT/Codex Desktop 内置独立子 Session 是常规并行入口，Codex CLI 是可选
-的串行/自动化入口；两者共用工程 Prompt、Job、Schema 与校验器，产物
+LLM Insight。后台程序维护的隔离 Codex Worker 是大型 Campaign 的默认并行入口；ChatGPT/Codex
+Desktop 内置独立子 Session 是小范围交互与恢复入口。两者共用工程 Prompt、Job、Schema 与校验器，产物
 通过认证 API 上传。服务器不执行 LLM，Windows Agent 不持有数据库凭据。
 
 模型按任务角色固定：单项目 Insight 使用 `gpt-5.6-terra` / `medium` / Standard；周报、
@@ -334,9 +364,10 @@ RDS 是生产持久化系统，不取代文件契约、DuckDB 分析快照或 Se
 同理，进度文档按批次或检查点更新，而不在每个项目后重复生成；控制面的默认成本应与新增
 Insight 数量近似线性，不能被无变化的派生资产重建放大。
 
-Desktop 项目回填采用固定 Worker 池和滚动补位，不采用整批屏障。每个 Worker 同时只拥有一个
-单项目 Run；完成后由协调器通过 `DesktopWorkerAdvance` 一次完成串行 Finalize 与下一项目领取。
-`DesktopWorkerNext` 只用于 Run 已单独 Finalize 后的恢复。Campaign
+大型项目 Campaign 采用程序维护的固定 Worker 池和滚动补位，不采用整批屏障。每个 Worker 同时
+只拥有一个单项目 Run；任一进程完成后，程序串行完成校验、Finalize 与下一项目领取。交互式
+Desktop 兼容路径才使用 `DesktopWorkerAdvance`；`DesktopWorkerNext` 只用于 Run 已单独 Finalize
+后的恢复。Campaign
 状态使用原子文件替换，领取使用本地互斥锁，活动 Run 与正式资产继续承担全局去重门禁。单个
 慢任务或异常只降低一个槽位，不阻塞其他 Worker 的持续吞吐。
 
@@ -356,6 +387,11 @@ MySQL 仍按幂等键验证最终一致性。本机账本不是生产事实，�
 项目级 Agent 负责理解单个项目，Python 负责所有全局计算，聚合级 Agent 只解释冻结的
 统计事实。任何宏观报告中的数值都必须通过 Typed Reference 回到同一
 `analytics_run_id` 下的 Metric Observation、Comparison 或 Trend Result。
+
+批量 Agent 工作同样以程序为主链路：程序冻结清单和执行契约，维护并发槽，等待任一任务完成后
+校验、Finalize 并立即补位。Main Agent 只监督运行与语义检查点；不得以聊天循环代替可恢复的程序
+调度。Pilot 的格式晋级不等于语义通过，未记录 Main Agent 语义审计通过的 Pilot 不进入当前目录
+选择。
 
 ### 幂等
 

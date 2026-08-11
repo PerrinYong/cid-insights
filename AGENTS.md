@@ -29,6 +29,18 @@ CID Insights 是私有生产仓库。数据链路为：
 Windows 本机执行项目级、宏观 LLM Insight 及数据编译。Agent 不直连数据库，线上数据只通过
 认证 API 提交。
 
+### 默认执行模型
+
+LLM Agent 是不确定性与确定性、自然语言与程序之间的粘合剂。凡是可确定、重复、可恢复和可验证
+的步骤——包括项目选择、队列、并发、完成即补位、重试、去重、状态、统计计算、引用校验、编译、
+上传与部署——默认由程序执行。只有项目研究、证据边界判断、自然语言生成，以及对程序冻结的
+宏观/趋势结果进行解释等不可确定语义工作交给 LLM。
+
+Main Agent 默认负责写和迭代程序/Prompt、启动程序化 Campaign、监督心跳与检查点、处理异常并
+抽读语义结果，不逐项目调度 Worker。大型分析任务应使用程序维护 Worker 池并在任一项目完成后
+立即补位；聊天式 `DesktopWorkers` 仅用于小范围任务、恢复或执行面明确要求 Desktop Session 的
+情况。程序不得用关键词、相似度或格式门禁冒充自然语言内容质量判断。
+
 ## 2. 操作入口
 
 优先使用控制面，不直接拼接底层 Python 命令。先查询全部步骤或单步契约：
@@ -62,7 +74,8 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 | --- | --- |
 | 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review`、`ResumeReview` |
 | 增量来源 | `Prepare` → `Research` → `Finalize` → `Status` |
-| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`InsightRefresh`、`DesktopWorkerAdvance` |
+| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`DesktopWorkerAdvance` |
+| 全量内容刷新 | `InsightRefresh`、`InsightRefreshProgress`、`InsightRefreshStop`、`InsightRefreshResume`、`InsightRefreshSupersede`、`InsightRefreshAudit` |
 | 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` |
 | 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
 | ECS 部署 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；检查用 `EcsStatus`、`EcsSmoke` |
@@ -130,6 +143,8 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
 ## 3. LLM Insight 的硬约束
 
 1. 正式入口必须先由程序创建 Job；不得绕过队列直接写 `data/analysis-artifacts/`。
+   Job 提供 `required_analysis_id` 时，Worker 的完整 Bundle 必须逐字使用该 ID；不得按日期自行
+   生成或复用 prior ID，以免并行/同日重跑破坏不可变版本关系。
 2. 程序按项目、来源指纹、正式资产和活动 Job 判断当前待分析队列；执行前仍须调用 Attempt
    检查。已有合格正式结果且来源未实质变化的项目不得通过普通入口重复分析。Owner 明确授权的
    全量内容质量升级只通过 `InsightRefresh` 创建 `content_quality_refresh` Job，并按当前 Prompt
@@ -170,6 +185,9 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
     自然度与语言审美由版本化 Prompt 和 Agent 语义自检约束；程序只校验输出格式、引用和关系，
     不得声称已经判断自然语言内容质量。
 15. `one_sentence` 不把“面向”当作默认起句或用户框架；仅移动该词或替换连接词不算句式改进。
+    同样不得让语料库收敛为“项目名 + 把/将能力 + 供/让用户”等新的统一骨架。内容质量刷新 Prompt
+    按稳定项目标识分配不同编辑角度，以便独立 Worker 在看不到全体语料时仍能打散结构；角度只
+    约束信息切入点，不是可填槽模板，Main Session 必须在 Pilot 和检查点审阅实际语料库分布。
     所有用户可读自由文本和数组元素必须是自然、可独立理解的项目特定表达。Taxonomy ID、
     snake_case 枚举、字段名和内部状态只能出现在受控字段，不得作为用户、任务、能力、工作流、
     Claim 或 Brief 的文字内容；也不得只将其直译成同样空泛的上位类别。
@@ -177,6 +195,9 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
     类型。确需移除时必须记录证据冲突、来源变化或 prior 错误；改写不是降低语义覆盖的授权。
 17. 重复执行内容质量刷新时，Job 必须绑定最近一个合格、来源对齐且不含内容刷新自检文件的预刷新
     Analysis；失败或已被取代的刷新结果只用于审计，不得级联成为下一轮语义基线。
+18. 用户可见主叙述默认使用自然中文；项目名、品牌、API、框架、协议和必要来源原文可保留原语言，
+    但不得输出整句英文 `one_sentence`、英文摘要或英文分析结论。程序可以将自由文本中的精确
+    snake_case Taxonomy ID 作为格式违规阻断，但不得用关键词、相似度或字面包含关系冒充语义判断。
 
 ## 4. ChatGPT Desktop Session 入口
 
@@ -199,7 +220,8 @@ Main Session 的启动消息只说明本次任务和参数，完整协调规则�
 启动话术见 `docs/operations/日常操作.md`。生产 Prompt 只描述当前契约；历史迁移原因放在 ADR 或
 版本历史中，不进入日常启动 Prompt。
 
-日常并行回填优先使用 Desktop 内置独立子 Session：
+批量分析默认由程序维护 Worker、完成即补位。当前全量内容刷新使用下述 `InsightRefresh`；普通
+小范围任务、恢复既有 Desktop Run 或明确要求交互执行面时，才使用兼容入口：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase DesktopWorkers -RunId <campaign-id> `
@@ -210,11 +232,16 @@ Main Session 的启动消息只说明本次任务和参数，完整协调规则�
 `data/owner/desktop-workers-request.md`。当前协调 Session 完整执行请求文件，通过 Desktop
 内置任务接口优先复用 `data/owner/desktop-worker-pool.json` 已登记的稳定 Worker；仅在登记缺失
 或确认 Session 不可恢复时补建并用 `DesktopWorkerPool` 登记。不得每轮无条件新建 Session，
-也不得用 CLI 进程代替。Worker 只写自己的 Job output。任一 Worker 完成后，主 Session 立即
+在这一兼容入口内不得用 CLI 进程冒充 Desktop Session。Worker 只写自己的 Job output。任一
+Worker 完成后，主 Session 立即
 调用 `DesktopWorkerAdvance -RunId <campaign-id> -WorkerId <worker-id>` 完成 Finalize 与原子
 补位，并把新项目发回同一 Session；不等待其他 Worker。`DesktopWorkerNext` 只用于当前 Run 已
 单独 Finalize 后的恢复。单个异常只暂停对应 Worker，其余继续。并发
 上限为 20；尽力检索后仍无法确认的信息保持 unknown 或不写入，信息缺失本身不是复核理由。
+
+上述规则仅适用于显式选择 `DesktopWorkers` 的交互式回填，不是大型任务默认模式。新增大型分析
+类型应复用或扩展程序化监督器，让程序承担领取、进程管理、Finalize、补位与恢复，而不是把逐项
+协调重新交给 Main Session。
 
 全量自然语言质量升级使用：
 
@@ -225,7 +252,20 @@ Main Session 的启动消息只说明本次任务和参数，完整协调规则�
 
 Main Session 必须完整执行 `prompts/project-insight-content-refresh-goal.md`；逐项目 Worker 必须额外
 执行 `prompts/project-insight-content-refresh-worker.md`。该模式复用当前正式 Analysis 与 Evidence，
-但输出完整的新版本；程序只验证格式和关系，Pilot 与 Agent 第二遍审阅负责语义质量。
+但输出完整的新版本；Campaign 启动时一次冻结稳定 baseline 映射，补位只检查当前项目目录。专用
+后台监督程序维护 20 个 Codex Worker 槽，每个项目使用独立临时上下文和相同生产 Prompt；任一项目
+完成后程序自动 Finalize 并立即补位，不设置批次屏障。Main Session 不参与逐项调度，只监督心跳、
+异常、Pilot 和每 200 项语义检查点。程序只验证格式和关系，Pilot 与 Agent 第二遍审阅负责语义
+质量。Pilot、每 200 项、异常和完成边界使用 `InsightRefreshProgress` 更新
+`docs/operations/项目 Insight 内容刷新进度.md`。Campaign 冻结代码、Schema、Taxonomy、质量配置
+和 Prompt 的执行契约 SHA-256；每次补位前复核，变化时完成活动项目后停止，禁止热切换版本。
+若执行契约已经变化，监督进程终止后使用 `InsightRefreshSupersede` 以审计标记释放旧 Campaign
+未完成的项目预约，再创建新 Pilot；该步骤不删除旧 Run 或产物。执行契约未变化时才使用
+`InsightRefreshResume` 恢复原 Campaign。
+
+40 项 Pilot 即使已经 Finalize，也必须保持在当前目录选择之外，直到 Main Session 完成逐项与
+跨项目语义审读，并用 `InsightRefreshAudit -Outcome success` 记录通过。失败使用 `failed`；程序
+只执行隔离和留痕，不自行判断内容质量。
 
 单批指定项目或接下来 N 个：
 
@@ -256,8 +296,9 @@ Desktop 入口 Prompt：
 完成研究后执行 Finalize 和 Status，遇到复核、修复、失败或活动任务时停止并报告。
 ```
 
-`DesktopWorkers` 是多 Agent 并行的权威入口；手工逐个 `Analyze` 只用于恢复既有 Run 或指定
-项目。禁止多个 Agent 消费同一 Run。子 Agent 不执行 Finalize；入口话术见
+`DesktopWorkers` 是交互式 Desktop 多 Agent 的兼容入口；大型自动 Campaign 以程序化监督器为
+权威入口。手工逐个 `Analyze` 只用于恢复既有 Run 或指定项目。禁止多个 Agent 消费同一 Run。
+子 Agent 不执行 Finalize；入口话术见
 `docs/operations/日常操作.md`。
 
 首次建立或替换 Worker Session 后登记稳定映射：

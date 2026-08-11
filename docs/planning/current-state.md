@@ -21,6 +21,10 @@
   → 公开读 API → README 摘要与 Vue 产品网页
 ```
 
+当前进一步把这一边界确立为默认执行模型：程序负责一切确定、重复、可恢复的调度和计算；LLM
+只处理项目语义研究与冻结统计解释；Main Agent 负责建设、监督并迭代程序/Prompt。在大型分析
+Campaign 中，Main Agent 不逐项推进 Worker，后台程序维护并发槽并在任一项目完成后立即补位。
+
 **当前系统框架已经达到第一阶段可交付状态，初始历史项目也已完成当前标准的全量 Insight。**
 2,725 个规范项目均已通过 Project Analysis 2.2、Taxonomy 2026.2、模型、Evidence 和输入
 新鲜度门槛。后续只需增量处理新增、实质变化或明确要求重分析的项目。实际操作命令见
@@ -115,20 +119,24 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### Agent 生产
 
-- Analysis Job 1.2，记录触发模式、触发入口和请求时间；
+- Analysis Job 1.6，记录触发模式、触发入口、请求时间和程序指定的不可变 Analysis ID；
 - 新生产 Prompt 已增加信息密度和句式自然度硬约束：项目简介、摘要和分析字段必须保留具体任务、
   能力、问题及上游已知信息，`one_sentence` 不机械复用固定句法，Macro/趋势结论必须包含具体
   观察和含义。自然语言语义与审美只能由 Prompt 和 Agent 自检约束；确定性质量代码只验证格式、
   引用和关系，不能把程序检查描述为内容质量判断；
-- 40 项首轮内容刷新 Pilot 暴露三类系统性问题：多数 `one_sentence` 仍以“面向”为组织中心，
-  部分自由文本混入 Taxonomy ID，且 5 个语义回归锚点丢失了 prior 中受支持的具体概念或 Claim
-  类型。第二轮语言审计改善，但因读取了首轮失败刷新作为 prior，仍无法恢复这 5 个锚点。当前
-  Prompt 已升至 `project-research-2.13`、内容策略为 `content-quality-refresh-1.1`，刷新 Job 改为
-  始终绑定稳定的预刷新 Analysis；必须重新执行并通过 40 项 Pilot 后才允许启动全量 Campaign；
-- 已建立全量内容质量刷新契约：`InsightRefresh` 冻结当前正式项目清单，复用 prior Analysis、
-  Evidence 和来源快照，以最多 20 个稳定 Desktop Worker 滚动生成 Project Analysis 2.2 新版本；
-  先执行 40 项 Pilot，再每 200 项由 Main Session 做跨项目语义抽读。前两轮 Pilot 已晋级但语义
-  审计未通过，第三轮 Pilot、全量 Campaign、Compile、Macro/趋势刷新与线上发布尚未执行；
+- 40 项首轮内容刷新 Pilot 暴露机械句法、自由文本 Taxonomy ID 和 prior 语义覆盖下降；第二轮因
+  误读首轮失败刷新作为 prior，无法恢复已丢失概念。第三轮已从稳定预刷新基线完成 40/40 晋级，
+  Main Session 逐项阅读确认 38 项通过，另发现 1 项整句英文 `one_sentence` 和 1 项自由文本 Taxonomy
+  ID。5 个字面短语回归失败经人工核对是等义改写，已从程序门禁降为语义审阅提示。当前 Prompt
+  已升至 `project-research-2.17`、内容策略为 `content-quality-refresh-1.2`；必须重新执行并通过
+  新一轮完整 40 项 Pilot 后才允许启动全量 Campaign；
+- 已建立全量内容质量刷新契约：`InsightRefresh` 在 Campaign 启动时一次冻结正式项目清单和稳定
+  baseline 映射，随后启动 20 槽后台 Codex Worker 监督程序；每个项目使用独立临时上下文，完成后
+  程序自动校验、Finalize 并立即补位，单项补位只检查本项目目录，不设置批次屏障。Main Session
+  不参与逐项调度，只在 40 项 Pilot、每 200 项、异常和最终边界做语义抽读并更新专用固定长度进度
+  文档。Pilot 结果还必须经过 `InsightRefreshAudit` 记录 Main Agent 语义通过，才会进入当前正式
+  Analysis 选择；格式 Finalize 不能替代这一语义决定。新的完整 Pilot、全量 Campaign、Compile 和
+  Macro/趋势刷新尚未执行；线上发布不在本任务授权范围内；
 - 新任务使用 Project Analysis 2.2，强制业务/产品、商业模式和技术实现三类视角，并显式记录
   现实问题、需求来源、人类需要、技术问题、技术范畴、技术层级与技术栈事实/推断；
   Project Analysis 2.0 / 2.1 与旧 Agent Run 1.0 保持只读兼容，但不计入当前正式覆盖；
@@ -229,7 +237,8 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
   显式启动，执行契约见 `prompts/maintenance-cycle.md`；
 - 单项目研究使用 `gpt-5.6-terra` / `medium` / Standard；周、月、趋势与其他宏观研究
   使用 `gpt-5.6-sol` / `medium` / Standard；实际运行记录而不是配置声明是模型证明；
-- Desktop 项目研究使用稳定 Worker Pool 滚动补位，不等待整批、不重复新建 Session；
+- 大型项目研究由后台程序维护隔离 Worker、滚动补位、重试和 Finalize，不等待整批；Desktop
+  稳定 Worker Pool 只保留给小范围交互任务和既有 Session 恢复；
 - 未完成日常与维护运行由 `inspect-runs --active-only` 确定性选择和恢复，不在持久文档中
   复制易漂移的本地队列数量；巡检同时区分 active、超时、失败和重试耗尽的研究任务，
   分别返回 `wait`、`research` 或 `repair`；

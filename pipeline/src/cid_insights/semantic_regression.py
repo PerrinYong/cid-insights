@@ -76,39 +76,6 @@ def inspect_semantic_regressions(
                     f"{minimum_evidence_coverage:.2f}"
                 )
 
-            editorial_text = "\n".join(
-                (
-                    analysis.editorial.one_sentence,
-                    analysis.editorial.short_summary,
-                    analysis.editorial.why_it_matters,
-                    *analysis.editorial.key_takeaways,
-                )
-            ).casefold()
-            for concept in expected.get("required_editorial_concepts", []):
-                if str(concept).casefold() not in editorial_text:
-                    issues.append(f"required editorial concept is missing: {concept}")
-
-            business = analysis.business_and_technology.business_perspective
-            technical = analysis.business_and_technology.technical_implementation
-            business_text = "\n".join(
-                (
-                    (business.real_world_problem or "") if business is not None else "",
-                    *(business.demand_origins if business is not None else []),
-                )
-            ).casefold()
-            technical_text = "\n".join(
-                (
-                    (technical.technical_problem or "") if technical is not None else "",
-                    technical.architecture_summary if technical is not None else "",
-                )
-            ).casefold()
-            for concept in expected.get("required_business_concepts", []):
-                if str(concept).casefold() not in business_text:
-                    issues.append(f"required business concept is missing: {concept}")
-            for concept in expected.get("required_technical_concepts", []):
-                if str(concept).casefold() not in technical_text:
-                    issues.append(f"required technical concept is missing: {concept}")
-
             required_taxonomy_tags = {
                 "required_human_need_tags": set(analysis.taxonomy.human_need_tags),
                 "required_technical_domain_tags": set(analysis.taxonomy.technical_domain_tags),
@@ -128,6 +95,11 @@ def inspect_semantic_regressions(
                 "owner_approval": review_status.get("owner_approval", "pending"),
                 "status": "passed" if not issues else "failed",
                 "issues": issues,
+                "semantic_review_prompts": {
+                    "editorial": case.get("expected", {}).get("required_editorial_concepts", []),
+                    "business": case.get("expected", {}).get("required_business_concepts", []),
+                    "technical": case.get("expected", {}).get("required_technical_concepts", []),
+                },
             }
         )
 
@@ -140,6 +112,11 @@ def inspect_semantic_regressions(
         "failed_count": failed_count,
         "human_reviewed_count": human_reviewed_count,
         "agent_curated_count": len(results) - human_reviewed_count,
+        "semantic_review_prompt_count": sum(
+            len(concepts)
+            for result in results
+            for concepts in result["semantic_review_prompts"].values()
+        ),
         "ready": failed_count == 0,
         "results": results,
     }

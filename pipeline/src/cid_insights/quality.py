@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -69,6 +70,90 @@ def _controlled_values(
 
 def _normalize_source_text(value: str) -> str:
     return " ".join(value.split()).casefold()
+
+
+def _flatten_text(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _flatten_text(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in _flatten_text(item)]
+    return []
+
+
+def _user_facing_analysis_text(bundle: AnalysisBundle) -> list[str]:
+    """Return narrative fields without treating controlled schema fields as prose."""
+    analysis = bundle.analysis
+    business_and_technology = analysis.business_and_technology
+    narrative_values: list[object] = [
+        analysis.editorial.model_dump(mode="json"),
+        analysis.problem_model.model_dump(mode="json"),
+        {
+            "core_capabilities": analysis.product_model.core_capabilities,
+            "workflow": analysis.product_model.workflow,
+            "privacy_characteristics": analysis.product_model.privacy_characteristics,
+        },
+        analysis.differentiation.model_dump(mode="json"),
+        business_and_technology.pricing_model,
+        [fact.model_dump(mode="json") for fact in business_and_technology.technology_facts],
+        [
+            inference.model_dump(mode="json")
+            for inference in business_and_technology.technology_inferences
+        ],
+        (
+            business_and_technology.business_perspective.model_dump(mode="json")
+            if business_and_technology.business_perspective is not None
+            else {}
+        ),
+        (
+            {
+                key: value
+                for key, value in business_and_technology.commercial_model.model_dump(
+                    mode="json"
+                ).items()
+                if key != "monetization_status"
+            }
+            if business_and_technology.commercial_model is not None
+            else {}
+        ),
+        (
+            business_and_technology.technical_implementation.model_dump(mode="json")
+            if business_and_technology.technical_implementation is not None
+            else {}
+        ),
+        [claim.statement for claim in analysis.claims],
+        analysis.quality.unknown_fields,
+        analysis.quality.review_reasons,
+    ]
+    texts = [text for value in narrative_values for text in _flatten_text(value)]
+    if bundle.brief_path is not None:
+        texts.append(bundle.brief_path.read_text(encoding="utf-8"))
+    return texts
+
+
+def _free_text_taxonomy_ids(bundle: AnalysisBundle, taxonomy: Taxonomy) -> list[str]:
+    """Detect deterministic internal-ID leakage; this does not judge prose semantics."""
+    controlled_ids = {
+        value.casefold()
+        for values in taxonomy.dimensions.values()
+        for value in values
+        if "_" in value and value != "unknown"
+    }
+    combined_text = "\n".join(_user_facing_analysis_text(bundle)).casefold()
+    return sorted(
+        taxonomy_id
+        for taxonomy_id in controlled_ids
+        if re.search(
+            rf"(?<![a-z0-9_]){re.escape(taxonomy_id)}(?![a-z0-9_])",
+            combined_text,
+        )
+    )
+
+
+def _uses_prompt_contract(prompt_version: str, *, major: int, minor: int) -> bool:
+    match = re.fullmatch(r"project-research-(\d+)\.(\d+)", prompt_version)
+    return match is not None and (int(match.group(1)), int(match.group(2))) >= (major, minor)
 
 
 def _source_snapshot_content_checks(bundle: AnalysisBundle) -> list[QualityCheck]:
@@ -223,6 +308,22 @@ def review_analysis_bundle(
             (
                 "Content quality refresh requires a passing Agent-authored self-review; "
                 "the program validates only its format and relations, not semantic truth."
+            ),
+        )
+    )
+    leaked_taxonomy_ids = (
+        _free_text_taxonomy_ids(bundle, taxonomy)
+        if _uses_prompt_contract(job.prompt_version, major=2, minor=14)
+        else []
+    )
+    checks.append(
+        _check(
+            "free_text_excludes_taxonomy_ids",
+            not leaked_taxonomy_ids,
+            "User-facing free text does not contain snake_case Taxonomy IDs.",
+            (
+                "User-facing free text contains internal Taxonomy IDs: "
+                + ", ".join(leaked_taxonomy_ids)
             ),
         )
     )

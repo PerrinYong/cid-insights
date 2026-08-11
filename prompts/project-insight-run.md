@@ -9,6 +9,10 @@
 切换到该目录；工程内路径一律相对该目录解析。只处理运行 `{{RUN_ID}}` 的待研究项目，
 最多 `{{RESEARCH_LIMIT}}` 个 Job。执行界面：`{{EXECUTION_SURFACE}}`。
 
+本运行由控制面以以下不可变参数启动：模型 `{{MODEL}}`、推理强度 `{{REASONING_EFFORT}}`、
+服务档位 `{{SERVICE_TIER}}`。CLI 子 Shell 不需要重新发现宿主模型；它必须核对这些运行级参数与
+Job 的 `required_model`、`required_reasoning_effort`、`required_service_tier` 完全一致。
+
 CLI 会提供 `CID_INSIGHTS_*` 环境变量；Desktop Session 没有环境变量时，使用上述绝对
 根目录和工程内相对路径。
 
@@ -24,7 +28,8 @@ CLI 会提供 `CID_INSIGHTS_*` 环境变量；Desktop Session 没有环境变量
 
 约束：
 
-1. 实际使用 `gpt-5.6-terra`、`medium`、Standard（非 Fast）；宿主不符合时停止，不得伪造运行记录。
+1. 实际使用 `gpt-5.6-terra`、`medium`、Standard（非 Fast）；上述控制面参数或 Job 要求不符合时
+   停止，不得伪造运行记录。
 2. 只处理 `data/runs/{{RUN_ID}}/jobs/pending/`，不创建运行、不重算已分析项目。
 3. 每项开始前执行 `begin-research-attempt`；只有 `started_new_attempt=true` 才继续。
 4. 先读取 Job 的 `analysis_mode`。Job 提供 prior analysis 时，把它作为隔离的只读研究上下文，
@@ -41,7 +46,7 @@ CLI 会提供 `CID_INSIGHTS_*` 环境变量；Desktop Session 没有环境变量
    `completed_at` 不早于 `started_at`，分析与 Evidence 时间均位于该区间内；不得复用旧任务
    时间或凭记忆填写；
    `orchestration_prompt` 写 `prompts/project-insight-run.md`，`prompt_version` 写
-`project-research-2.13`。
+`project-research-2.17`。
 7. 每项执行带 Job 的 `validate-bundle`；该命令同时检查 Schema、Job、Evidence 与受控 Taxonomy。
    失败时在同一 Attempt 内修正并重跑，通过后才以 success 完成 Research Attempt。该程序命令
    不判断自然语言具体性、真实性、项目归属或句式质量；语义通过只能来自本 Prompt 要求的 Agent

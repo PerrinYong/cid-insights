@@ -57,10 +57,11 @@ class PriorAnalysisReference(ContractModel):
 
 
 class AnalysisJob(ContractModel):
-    schema_version: Literal["1.0", "1.1", "1.2", "1.3", "1.4", "1.5"] = "1.1"
+    schema_version: Literal["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6"] = "1.1"
     job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
+    required_analysis_id: str | None = Field(default=None, pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     source_fingerprint: str = Field(pattern=r"^[a-f0-9]{64}$")
     reason: Literal[
         "project_added",
@@ -119,7 +120,7 @@ class AnalysisJob(ContractModel):
             self.trigger_mode is None or self.triggered_via is None or self.requested_at is None
         ):
             raise ValueError("Analysis Job 1.2 requires complete trigger metadata")
-        if self.schema_version in {"1.3", "1.4", "1.5"} and (
+        if self.schema_version in {"1.3", "1.4", "1.5", "1.6"} and (
             self.trigger_mode is None
             or self.triggered_via is None
             or self.requested_at is None
@@ -128,7 +129,7 @@ class AnalysisJob(ContractModel):
             or self.required_service_tier is None
         ):
             raise ValueError("Analysis Job 1.3+ requires trigger metadata and model policy")
-        if self.schema_version in {"1.4", "1.5"}:
+        if self.schema_version in {"1.4", "1.5", "1.6"}:
             if self.analysis_mode is None:
                 raise ValueError("Analysis Job 1.4+ requires analysis_mode")
             if self.analysis_mode == "perspective_upgrade" and self.prior_analysis is None:
@@ -137,6 +138,8 @@ class AnalysisJob(ContractModel):
                 raise ValueError("content quality refresh requires a prior analysis reference")
             if self.analysis_mode == "full_research" and self.prior_analysis is not None:
                 raise ValueError("full research must not reference a prior analysis")
+        if self.schema_version == "1.6" and self.required_analysis_id is None:
+            raise ValueError("Analysis Job 1.6 requires required_analysis_id")
         return self
 
 
@@ -304,13 +307,20 @@ class ContentQualitySemanticChecks(ContentQualitySemanticChecksV10):
     prior_supported_semantic_concepts_preserved: bool
 
 
+class ContentQualitySemanticChecksV12(ContentQualitySemanticChecks):
+    one_sentence_uses_assigned_editorial_angle: bool
+    one_sentence_avoids_project_name_ba_jiang_default: bool
+
+
 class ContentQualitySelfReview(ContractModel):
     """Agent-authored semantic self-review; its truth is not inferred by the program."""
 
     schema_version: Literal["1.0"] = "1.0"
     policy_version: Literal[
-        "content-quality-refresh-1.0", "content-quality-refresh-1.1"
-    ] = "content-quality-refresh-1.1"
+        "content-quality-refresh-1.0",
+        "content-quality-refresh-1.1",
+        "content-quality-refresh-1.2",
+    ] = "content-quality-refresh-1.2"
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
     prior_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     new_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
@@ -318,19 +328,29 @@ class ContentQualitySelfReview(ContractModel):
     rewritten_fields: list[str] = Field(default_factory=list)
     preserved_fields: list[str] = Field(default_factory=list)
     unknown_boundaries: list[str] = Field(default_factory=list)
-    checks: ContentQualitySemanticChecksV10 | ContentQualitySemanticChecks
+    checks: (
+        ContentQualitySemanticChecksV10
+        | ContentQualitySemanticChecks
+        | ContentQualitySemanticChecksV12
+    )
     decision: Literal["pass", "needs_repair"]
     notes: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def decision_matches_agent_declarations(self) -> ContentQualitySelfReview:
-        if self.policy_version == "content-quality-refresh-1.1" and not isinstance(
-            self.checks, ContentQualitySemanticChecks
+        if self.policy_version == "content-quality-refresh-1.2" and not isinstance(
+            self.checks, ContentQualitySemanticChecksV12
+        ):
+            raise ValueError("content quality policy 1.2 requires all 1.2 semantic declarations")
+        if self.policy_version == "content-quality-refresh-1.1" and (
+            not isinstance(self.checks, ContentQualitySemanticChecks)
+            or isinstance(self.checks, ContentQualitySemanticChecksV12)
         ):
             raise ValueError("content quality policy 1.1 requires all 1.1 semantic declarations")
-        if self.policy_version == "content-quality-refresh-1.0" and type(
-            self.checks
-        ) is not ContentQualitySemanticChecksV10:
+        if (
+            self.policy_version == "content-quality-refresh-1.0"
+            and type(self.checks) is not ContentQualitySemanticChecksV10
+        ):
             raise ValueError("content quality policy 1.0 must use the 1.0 declaration set")
         declared_checks = self.checks.model_dump().values()
         if self.decision == "pass" and not all(declared_checks):
@@ -643,6 +663,12 @@ class AnalysisBundle(ContractModel):
             project_ids.add(self.execution.project_id)
         if len(project_ids) != 1:
             raise ValueError("project_id must match across the analysis bundle")
+        if (
+            self.job is not None
+            and self.job.required_analysis_id is not None
+            and self.analysis.analysis_id != self.job.required_analysis_id
+        ):
+            raise ValueError("analysis_id must match the Analysis Job required_analysis_id")
         if self.content_quality_self_review is not None:
             if self.content_quality_self_review.new_analysis_id != self.analysis.analysis_id:
                 raise ValueError("content quality self-review must reference the new analysis_id")

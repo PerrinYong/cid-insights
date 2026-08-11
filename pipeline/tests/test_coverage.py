@@ -1,3 +1,4 @@
+import json
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
@@ -299,3 +300,29 @@ def test_completed_run_jobs_do_not_reserve_projects(tmp_path: Path) -> None:
     )
 
     assert active_queued_project_ids(runs_root) == {"project-02"}
+
+
+def test_superseded_campaign_run_releases_project_reservation(tmp_path: Path) -> None:
+    runs_root = tmp_path / "runs"
+    _write_queued_job(
+        runs_root,
+        "superseded-refresh",
+        "project-01",
+        phase=DailyPhase.PARTIAL,
+    )
+    marker_path = runs_root / "superseded-refresh" / "campaign-supersession.json"
+    marker_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "campaign_id": "refresh-v4",
+                "run_id": "superseded-refresh",
+                "project_id": "project-01",
+                "reason": "execution_contract_superseded",
+                "superseded_at": "2026-08-11T00:00:00Z",
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    assert active_queued_project_ids(runs_root) == set()

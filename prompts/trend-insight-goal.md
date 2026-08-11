@@ -7,6 +7,10 @@
 基于程序计算的冻结趋势数据，解释业务与商业变化、社会需求信号、产品形态、技术实现、AI 角色
 和技术栈变化，并把每个结论落回精确指标与代表项目。
 
+趋势分析的计算阶段必须完全程序化：时间窗口、总体、比较、模型、敏感性、候选和图表数据由
+Python / DuckDB 生成并冻结；Trend Agent 只解释这些结果。Main Session 监督程序和语义结果、
+迭代方法与 Prompt，不手工重算，也不逐步驱动可以确定性完成的重复流程。
+
 ## 执行
 
 1. 读取 `AGENTS.md`，查询 `Compile`、`MacroPrepare`、`MacroResearch` 和 `MacroFinalize` 契约。

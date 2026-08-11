@@ -1,4 +1,4 @@
-# CID Insights 单项目内容质量刷新 Worker v1.1
+# CID Insights 单项目内容质量刷新 Worker v1.5
 
 本 Prompt 只适用于 `analysis-job.json.analysis_mode=content_quality_refresh` 的一个项目。你是该项目
 唯一的研究与编辑 Worker。只读取 Job、Job 指定的 `input/prior-analysis/`、当前项目来源快照、
@@ -17,8 +17,9 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 
 ## 输入隔离与身份锁定
 
-1. 先读取 `analysis-job.json`，记录唯一的 `project_id`、名称、开发者、URL、来源简介、来源指纹、
-   prior `analysis_id` 和输出目录。
+1. 先读取 `analysis-job.json`，记录唯一的 `project_id`、`required_analysis_id`、名称、开发者、URL、
+   来源简介、来源指纹、prior `analysis_id` 和输出目录。新 Bundle 必须逐字使用
+   `required_analysis_id`；不得按日期自行生成、复用 prior 或猜测新的 ID。
 2. 只读取该 Job 的 `input/prior-analysis/`。不得搜索、复制或参考其他项目的 Analysis、Brief、
    Evidence、标签或写法。
 3. 输出中的名称、用户、功能、平台、商业信息、技术信息、URL、Evidence 和 Claim 必须能够回到
@@ -57,6 +58,10 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 - 每个 `claim.statement`
 - `project-brief.md` 全部章节
 
+上述用户可见字段默认写成自然中文。项目名、品牌名、API、框架、协议和必要来源原文可以保留原
+语言；不得输出整句英文 `one_sentence`、英文摘要或英文分析结论。prior 中的英文只提供事实与
+语义，不是复制其语言的理由。
+
 ## 一句话说明
 
 `one_sentence` 必须用一句自然、紧凑的话传达：当前项目服务的具体用户任务或场景、至少一项具体
@@ -73,6 +78,23 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
   说明对象和机制的占位表达或同义改写；
 - 不得比上游简介更空泛；允许压缩，但必须保留原简介中最有识别度的定位和功能；
 - 公开信息不足时，保留能够确认的具体描述，并准确说明哪部分当前未知。
+
+### 语料库级句式去收敛
+
+独立 Worker 看不到其他项目，容易共同收敛为“项目名 + 把/将若干能力 + 供/让某类用户”。必须按
+`project_id` 最后一个十六进制字符选择本项目的编辑角度，同时保留上面的全部语义信息：
+
+- `0`–`2`：产品定义式；说明它是什么和最有辨识度的用途，首个主干动词不用“把/将”；
+- `3`–`5`：场景/问题先行；先写具体任务或阻碍，再引出项目；
+- `6`–`8`：输入—处理—输出先行；从输入、触发动作或产物展开，不以项目名开头；
+- `9`–`b`：用户动作/工作流先行；从用户实际动作展开，不以项目名开头；
+- `c`–`d`：结果/差异先行；先写被改变的操作关系或交付结果；
+- `e`–`f`：证据状态先行；历史、下架、不可访问项目先界定历史与当前边界，其他项目使用不落入
+  上述常见骨架的自然结构。
+
+这不是六套可填槽模板。角度只决定信息从哪里开始，词语、节奏和句法仍由当前项目事实决定。
+不得仅把“把”替换为“将”、交换能力顺序或移动“供/让”；确需偏离分配角度时，在自检 `notes`
+记录具体语法或证据原因。
 
 ## 自由文本不得使用内部标签
 
@@ -116,15 +138,18 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 - `evidence.json`：当前 Attempt 实际使用的 Evidence；
 - `source-snapshots.json` 与引用的 `source-snapshots/*`；
 - `agent-run.json`：记录实际 Agent、`gpt-5.6-terra`、`medium`、Standard、
-  `project-research-2.13`、时间和来源；
-- `content-quality-self-review.json`：Content Quality Self Review 1.1。
+  `project-research-2.17`、时间和来源；
+- `content-quality-self-review.json`：Content Quality Self Review 1.2。
+
+不要生成或复制 `analysis-execution.json`。它是 Finalize 在校验通过后生成的确定性运行记录，不属于
+Worker 输出；prior 中的该文件只能读取审计，不能复制到新 output。
 
 `content-quality-self-review.json` 必须严格包含：
 
 ```json
 {
   "schema_version": "1.0",
-  "policy_version": "content-quality-refresh-1.1",
+  "policy_version": "content-quality-refresh-1.2",
   "project_id": "project-...",
   "prior_analysis_id": "analysis-...",
   "new_analysis_id": "analysis-...",
@@ -147,6 +172,8 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
     "free_text_has_no_taxonomy_placeholders": true,
     "one_sentence_does_not_default_to_audience_template": true,
     "prior_supported_semantic_concepts_preserved": true,
+    "one_sentence_uses_assigned_editorial_angle": true,
+    "one_sentence_avoids_project_name_ba_jiang_default": true,
     "one_sentence_syntax_is_natural": true,
     "brief_consistent_with_analysis": true
   },
@@ -165,7 +192,8 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 1. 只看 `one_sentence`，能否说出这个项目的具体定位、任务和至少一项能力？
 2. 对照上游简介，是否丢失任何已经明确的定位、功能、对象、输入输出或场景？
 3. 删除项目名和 URL 后，是否仍是可套用于无关项目的空泛句子？
-4. 是否仍把“面向”当作默认组织中心，或只是将“面向—通过—帮助”换序、换词、移到句中？
+4. 是否仍把“面向”当作默认组织中心，或只是将“面向—通过—帮助”换序、换词、移到句中？是否
+   又收敛为“项目名 + 把/将能力 + 供/让用户”，并且是否遵循项目 ID 末位分配的编辑角度？
 5. 全部自由文本是否自然且可独立理解？是否混入 snake_case Taxonomy ID、枚举名、字段名、内部
    状态，或只把它们直译成“普通用户”“编辑内容”等宽泛标签？
 6. 每项内容是否只属于当前项目？是否出现其他项目的名称、事实、Evidence 或技术？
@@ -175,6 +203,12 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
    泛化或压缩丢失？若移除，`notes` 是否记录了证据冲突、来源变化或 prior 错误？
 10. 整句是否存在生硬对比、悬空指代或为了变化而扭曲的语法？
 11. 用户阅读摘要和结论后，是否获得了比原始简介和 prior 更清楚而非更空泛的理解？
+12. 逐字复读实际落盘的所有用户可见字段：主叙述是否为自然中文（专有名词除外），是否仍有
+    `general_users`、`content_creators` 等 snake_case Taxonomy ID？不要依据写作计划或自检布尔
+    值作答；发现一个就修复全部同类字段后重新扫描。
+13. `analysis_confidence` 只评价已经输出的事实、推断和边界是否受 Evidence 支持，不按未知字段数量
+    扣分。若保留的结论均有证据、推断和历史边界清楚且没有冲突，应达到发布阈值 `0.72`；只有
+    已输出结论本身仍存在证据缺口或冲突时才低于阈值，并同步设置真实的复核原因。
 
 修复所有问题后，再运行带 `--job` 的 `validate-bundle`。程序通过只表示格式和关系合法。完成
 Attempt 后报告 Project ID、prior/new Analysis ID、实际模型配置、重写字段、保留字段、Evidence、

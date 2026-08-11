@@ -12,6 +12,7 @@ from pydantic import Field
 from cid_insights.analysis_catalog import (
     load_content_quality_refresh_baseline_directories,
     load_latest_eligible_analysis_directories,
+    load_latest_eligible_analysis_directory_for_project,
     load_latest_reusable_analysis_directories,
 )
 from cid_insights.analysis_jobs import (
@@ -21,10 +22,11 @@ from cid_insights.analysis_jobs import (
     create_analysis_jobs,
     source_record_input,
 )
+from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
 from cid_insights.changes import detect_project_changes
 from cid_insights.contracts.analysis import AnalysisBundle
 from cid_insights.contracts.base import ContractModel
-from cid_insights.contracts.files import analysis_bundle_relative_paths
+from cid_insights.contracts.files import analysis_bundle_relative_paths, load_analysis_bundle
 from cid_insights.contracts.source import (
     IssueSeverity,
     ParsedSourceSnapshot,
@@ -649,6 +651,7 @@ def prepare_content_quality_refresh_run(
     analysis_root: Path = Path("data/analysis-artifacts"),
     quality_policy_path: Path = Path("config/quality/defaults.json"),
     triggered_via: str = "pipeline_cli",
+    refresh_baseline_directory: Path | None = None,
 ) -> Path:
     """Create one immutable refresh Job seeded by the stable pre-refresh Analysis."""
     run_directory = create_daily_run_workspace(runs_root, run_id)
@@ -677,18 +680,45 @@ def prepare_content_quality_refresh_run(
         raise ValueError(f"content refresh project is already queued: {project_id}")
 
     quality_policy = load_quality_policy(quality_policy_path)
-    current_analyses = load_latest_eligible_analysis_directories(analysis_root, quality_policy)
-    refresh_baselines = load_content_quality_refresh_baseline_directories(
-        analysis_root,
-        quality_policy,
-    )
-    current = current_analyses.get(project_id)
+    if refresh_baseline_directory is None:
+        current = load_latest_eligible_analysis_directories(analysis_root, quality_policy).get(
+            project_id
+        )
+        refresh_baseline = load_content_quality_refresh_baseline_directories(
+            analysis_root,
+            quality_policy,
+        ).get(project_id)
+    else:
+        analysis_root_resolved = analysis_root.resolve()
+        baseline_directory = refresh_baseline_directory.resolve()
+        try:
+            baseline_directory.relative_to(analysis_root_resolved)
+        except ValueError as error:
+            raise ValueError(
+                "content refresh baseline must be inside the formal analysis root"
+            ) from error
+        baseline_bundle = load_analysis_bundle(baseline_directory)
+        if baseline_bundle.analysis.project_id != project_id:
+            raise ValueError("content refresh baseline belongs to a different project")
+        if baseline_bundle.content_quality_self_review is not None:
+            raise ValueError("content refresh baseline must be a pre-refresh Analysis")
+        if not analysis_bundle_meets_publication_policy(
+            baseline_bundle.run,
+            baseline_bundle.analysis.schema_version,
+            quality_policy.analysis_provenance,
+        ):
+            raise ValueError("content refresh baseline is not publication eligible")
+        refresh_baseline = (baseline_bundle, baseline_directory)
+        current = load_latest_eligible_analysis_directory_for_project(
+            analysis_root,
+            quality_policy,
+            project_id,
+        )
     if current is None:
         raise ValueError(
             "content refresh requires an eligible prior Analysis; "
             f"run normal research first: {project_id}"
         )
-    refresh_baseline = refresh_baselines.get(project_id)
     if refresh_baseline is None:
         raise ValueError(
             "content refresh requires an eligible pre-refresh Analysis baseline; "
