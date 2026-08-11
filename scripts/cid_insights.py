@@ -87,6 +87,28 @@ INSIGHT_REFRESH_CHECKPOINT_SIZE = 300
 INSIGHT_REFRESH_SEMANTIC_SAMPLE_SIZE = 8
 INSIGHT_REFRESH_HEARTBEAT_SECONDS = 30
 INSIGHT_REFRESH_CODEX_TIMEOUT_SECONDS = 130 * 60
+INSIGHT_REFRESH_PROJECT_MAX_ATTEMPTS = 3
+PROGRAM_MANAGED_CODEX_DISABLED_FEATURES = (
+    "apps",
+    "browser_use",
+    "browser_use_external",
+    "browser_use_full_cdp_access",
+    "code_mode",
+    "code_mode_host",
+    "computer_use",
+    "goals",
+    "hooks",
+    "image_generation",
+    "in_app_browser",
+    "multi_agent",
+    "plugin_sharing",
+    "plugins",
+    "remote_plugin",
+    "skill_mcp_dependency_install",
+    "skill_search",
+    "tool_suggest",
+    "workspace_dependencies",
+)
 
 
 class ControlPlaneError(RuntimeError):
@@ -338,16 +360,58 @@ def read_command_text(command: str, *arguments: str) -> str:
     return completed.stdout.strip()
 
 
+def pipeline_python_environment() -> dict[str, str]:
+    """Return an environment that exposes the in-repository Pipeline package."""
+    environment = os.environ.copy()
+    pipeline_source = str(REPOSITORY_ROOT / "pipeline/src")
+    existing_python_path = environment.get("PYTHONPATH")
+    environment["PYTHONPATH"] = (
+        pipeline_source
+        if not existing_python_path
+        else f"{pipeline_source}{os.pathsep}{existing_python_path}"
+    )
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    return environment
+
+
+def pipeline_python_arguments(*arguments: str) -> list[str]:
+    """Reuse the current interpreter instead of nesting an ``uv run`` process."""
+    return [sys.executable, "-m", "cid_insights", *arguments]
+
+
 def run_pipeline(*arguments: str) -> None:
-    run_command("uv", "run", "python", "-m", "cid_insights", *arguments)
+    subprocess.run(
+        pipeline_python_arguments(*arguments),
+        cwd=REPOSITORY_ROOT,
+        env=pipeline_python_environment(),
+        check=True,
+    )
 
 
 def read_pipeline_json(*arguments: str) -> dict[str, Any]:
-    return read_command_json("uv", "run", "python", "-m", "cid_insights", *arguments)
+    completed = subprocess.run(
+        pipeline_python_arguments(*arguments),
+        cwd=REPOSITORY_ROOT,
+        env=pipeline_python_environment(),
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    return json.loads(completed.stdout)
 
 
 def read_pipeline_text(*arguments: str) -> str:
-    return read_command_text("uv", "run", "python", "-m", "cid_insights", *arguments)
+    completed = subprocess.run(
+        pipeline_python_arguments(*arguments),
+        cwd=REPOSITORY_ROOT,
+        env=pipeline_python_environment(),
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    return completed.stdout.strip()
 
 
 def inspect_runs() -> dict[str, Any]:
@@ -986,6 +1050,28 @@ def _refresh_assignment_status(assignment: dict[str, Any]) -> str:
     return entries[-1].get("outcome", "in_progress") if entries else "queued"
 
 
+def active_content_refresh_campaign_id() -> str | None:
+    """Return the newest live program-managed refresh Campaign, if one exists."""
+    candidates = sorted(
+        DESKTOP_CAMPAIGNS_DIRECTORY.glob("*.json"),
+        key=lambda path: path.stat().st_mtime,
+        reverse=True,
+    )
+    for path in candidates:
+        campaign = load_json_file(path) or {}
+        if campaign.get("campaign_type") != "content_quality_refresh":
+            continue
+        campaign_id = campaign.get("run_id_prefix")
+        if not isinstance(campaign_id, str):
+            continue
+        supervisor = load_json_file(insight_refresh_supervisor_state_path(campaign_id)) or {}
+        if supervisor.get("status") in {"launching", "running", "stopping"} and process_is_running(
+            supervisor.get("pid")
+        ):
+            return campaign_id
+    return None
+
+
 def phase_insight_refresh_progress(
     *,
     run_id: str | None,
@@ -997,15 +1083,19 @@ def phase_insight_refresh_progress(
     # Progress is a deterministic reconciliation point, not a projection of a
     # possibly stale session counter.  Always read the marker and verify it against
     # current Source/Analysis authority before rendering the document.
+    requested_campaign_id = run_id.removeprefix("backfill-") if run_id else None
+    projection_campaign_id = active_content_refresh_campaign_id() or requested_campaign_id
     targets = content_quality_refresh_campaign_targets()
     global_progress = sync_content_refresh_inventory_progress(
         targets,
         phase="progress_reconcile",
         status="running" if targets else "complete",
-        campaign_id=run_id.removeprefix("backfill-") if run_id else None,
+        campaign_id=projection_campaign_id,
     )
     global_checkpoint = global_progress.get("checkpoint", {})
-    campaign_path = desktop_campaign_path(run_id.removeprefix("backfill-")) if run_id else None
+    campaign_path = (
+        desktop_campaign_path(projection_campaign_id) if projection_campaign_id else None
+    )
     if campaign_path is None or not campaign_path.is_file():
         candidates = sorted(
             DESKTOP_CAMPAIGNS_DIRECTORY.glob("*.json"),
@@ -1406,6 +1496,7 @@ def research_launch_environment(
             "CID_INSIGHTS_AGENT_MODEL": PROJECT_INSIGHT_MODEL_POLICY.model,
             "CID_INSIGHTS_REASONING_EFFORT": PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort,
             "CID_INSIGHTS_SERVICE_TIER": PROJECT_INSIGHT_MODEL_POLICY.service_tier,
+            "CID_INSIGHTS_PYTHON": sys.executable,
         }
     )
     return environment
@@ -1643,6 +1734,7 @@ def run_codex_research(
     process_metadata_path: Path | None = None,
     campaign_id: str | None = None,
     working_directory: Path = REPOSITORY_ROOT,
+    program_managed_worker: bool = False,
 ) -> None:
     executable = shutil.which("codex")
     if executable is None:
@@ -1650,26 +1742,35 @@ def run_codex_research(
             "Codex CLI is unavailable. Install or expose 'codex', then retry; "
             f"the generated shared research Prompt remains at {handoff_path}."
         )
-    arguments = [
-        executable,
-        "exec",
-        "--cd",
-        str(working_directory),
-        "--model",
-        PROJECT_INSIGHT_MODEL_POLICY.model,
-        "--config",
-        f'model_reasoning_effort="{PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort}"',
-        "--config",
-        f'service_tier="{PROJECT_INSIGHT_MODEL_POLICY.service_tier}"',
-        "--config",
-        'approval_policy="never"',
-        "--config",
-        'web_search="live"',
-        "--sandbox",
-        "workspace-write",
-        "--output-last-message",
-        str(agent_summary_path),
-    ]
+    arguments = [executable, "exec"]
+    if program_managed_worker:
+        # Single-project Workers only need the built-in shell/file tools and live
+        # web search. Avoid loading the desktop user's plugins, MCP servers,
+        # collaboration surfaces, code-mode host, and multimedia runtimes once
+        # per slot; those helpers otherwise multiply process and memory use.
+        arguments.append("--ignore-user-config")
+        for feature in PROGRAM_MANAGED_CODEX_DISABLED_FEATURES:
+            arguments.extend(("--disable", feature))
+    arguments.extend(
+        [
+            "--cd",
+            str(working_directory),
+            "--model",
+            PROJECT_INSIGHT_MODEL_POLICY.model,
+            "--config",
+            f'model_reasoning_effort="{PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort}"',
+            "--config",
+            f'service_tier="{PROJECT_INSIGHT_MODEL_POLICY.service_tier}"',
+            "--config",
+            'approval_policy="never"',
+            "--config",
+            'web_search="live"',
+            "--sandbox",
+            "workspace-write",
+            "--output-last-message",
+            str(agent_summary_path),
+        ]
+    )
     if ephemeral:
         arguments.append("--ephemeral")
     if events_path is not None:
@@ -1715,6 +1816,12 @@ def run_codex_research(
                     "exec",
                     str(agent_summary_path),
                 ],
+                worker_surface=(
+                    "project_research_minimal" if program_managed_worker else "default"
+                ),
+                disabled_features=(
+                    list(PROGRAM_MANAGED_CODEX_DISABLED_FEATURES) if program_managed_worker else []
+                ),
                 started_at=_utc_timestamp(),
             )
             windows_job_handle = attach_process_to_parent_lifetime_job(process)
@@ -1834,7 +1941,8 @@ def run_automated_codex_assignment(assignment: dict[str, Any]) -> None:
         announce_manual_finalize=False,
         process_metadata_path=run_directory / "codex-process.json",
         campaign_id=assignment.get("_campaign_id"),
-        # workspace-write is rooted at this one Job. The Worker can read the
+        program_managed_worker=True,
+        # workspace-write is rooted at this one-project Run. The Worker can read the
         # repository and execute validators, but cannot format or patch shared
         # code, Prompt, Schema, Taxonomy, or another Worker's output.
         working_directory=run_directory,
@@ -2293,6 +2401,8 @@ def phase_desktop_workers(
         "reasoning_effort": PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort,
         "service_tier": PROJECT_INSIGHT_MODEL_POLICY.service_tier,
         "assignments": [],
+        "retry_queue": [],
+        "exhausted_project_failures": [],
     }
     create_desktop_campaign(campaign)
     worker_pool = (
@@ -2330,19 +2440,23 @@ def dispatch_desktop_worker_assignment(
     worker_pool: dict[str, dict[str, str]],
 ) -> dict[str, Any] | None:
     """Reserve one unique project for an idle Worker and append it to the campaign."""
-    if campaign["dispatched_count"] >= campaign["total_project_count"]:
+    retry_queue = campaign.setdefault("retry_queue", [])
+    is_retry = campaign["dispatched_count"] >= campaign["total_project_count"]
+    if is_retry and not retry_queue:
         return None
-    sequence = campaign["dispatched_count"] + 1
+    sequence = len(campaign["assignments"]) + 1
     item_run_id = f"{campaign['run_id_prefix']}-{worker_id}-item-{sequence:04d}"
     if campaign.get("campaign_type") == "content_quality_refresh":
         refresh_targets = campaign.get("refresh_targets", [])
-        refresh_target = (
-            refresh_targets[sequence - 1]
-            if len(refresh_targets) >= sequence
-            else {
-                "project_id": campaign["target_project_ids"][sequence - 1],
-            }
-        )
+        if is_retry:
+            refresh_target = retry_queue.pop(0)
+        else:
+            target_index = campaign["dispatched_count"]
+            refresh_target = (
+                refresh_targets[target_index]
+                if len(refresh_targets) > target_index
+                else {"project_id": campaign["target_project_ids"][target_index]}
+            )
         project_id = refresh_target["project_id"]
         baseline_path = refresh_target.get("refresh_baseline_directory")
         effective_run_id = phase_content_quality_refresh(
@@ -2371,7 +2485,7 @@ def dispatch_desktop_worker_assignment(
         )
     job = json.loads((job_directories[0] / "analysis-job.json").read_text(encoding="utf-8"))
     project_id = job["project_id"]
-    if any(item["project_id"] == project_id for item in campaign["assignments"]):
+    if not is_retry and any(item["project_id"] == project_id for item in campaign["assignments"]):
         raise ControlPlaneError(f"Duplicate Desktop Worker project allocation: {project_id}")
     worker_binding = worker_pool.get(worker_id)
     program_managed = campaign.get("execution_surface") == "codex_cli"
@@ -2398,9 +2512,20 @@ def dispatch_desktop_worker_assignment(
         ),
         "host_id": worker_binding["host_id"] if worker_binding else "local",
         "campaign_total": campaign["total_project_count"],
+        "attempt_number": (
+            int(refresh_target.get("retry_attempt", 1))
+            if campaign.get("campaign_type") == "content_quality_refresh"
+            else 1
+        ),
+        "retry_of_run_id": (
+            refresh_target.get("retry_of_run_id")
+            if campaign.get("campaign_type") == "content_quality_refresh"
+            else None
+        ),
     }
     campaign["assignments"].append(assignment)
-    campaign["dispatched_count"] = sequence
+    if not is_retry:
+        campaign["dispatched_count"] += 1
     return assignment
 
 
@@ -2510,8 +2635,96 @@ def write_content_refresh_contract_drift(
     return path
 
 
+def repair_promoted_source_snapshot_corruption() -> int:
+    """Recover hash-mismatched promoted snapshots from their immutable Run output."""
+    analysis_root = REPOSITORY_ROOT / "data/analysis-artifacts"
+    runs_root = REPOSITORY_ROOT / "data/runs"
+    repaired: list[dict[str, str]] = []
+    for manifest_path in sorted(analysis_root.glob("*/*/source-snapshots.json")):
+        manifest = load_json_file(manifest_path) or {}
+        snapshots = manifest.get("snapshots")
+        if not isinstance(snapshots, list):
+            continue
+        analysis_directory = manifest_path.parent
+        agent_run = load_json_file(analysis_directory / "agent-run.json") or {}
+        job_id = agent_run.get("job_id")
+        for snapshot in snapshots:
+            if not isinstance(snapshot, dict):
+                continue
+            relative_path = snapshot.get("content_path")
+            expected_hash = snapshot.get("content_sha256")
+            expected_size = snapshot.get("byte_count")
+            if not isinstance(relative_path, str) or not isinstance(expected_hash, str):
+                continue
+            destination = analysis_directory / relative_path
+            if destination.is_file():
+                content = destination.read_bytes()
+                if (
+                    len(content) == expected_size
+                    and hashlib.sha256(content).hexdigest() == expected_hash
+                ):
+                    continue
+            if not isinstance(job_id, str):
+                raise ControlPlaneError(
+                    f"Corrupt promoted snapshot has no recoverable Job identity: {destination}"
+                )
+            candidates = sorted(runs_root.glob(f"*/jobs/*/{job_id}/output/{relative_path}"))
+            source = next(
+                (
+                    candidate
+                    for candidate in candidates
+                    if candidate.is_file()
+                    and len(candidate.read_bytes()) == expected_size
+                    and hashlib.sha256(candidate.read_bytes()).hexdigest() == expected_hash
+                ),
+                None,
+            )
+            if source is None:
+                raise ControlPlaneError(
+                    "Promoted source snapshot failed its frozen hash and no immutable Run output "
+                    f"can restore it: {destination}"
+                )
+            content = source.read_bytes()
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            temporary_path = destination.with_suffix(destination.suffix + ".recovery.tmp")
+            temporary_path.write_bytes(content)
+            temporary_path.replace(destination)
+            repaired.append(
+                {
+                    "analysis_directory": analysis_directory.relative_to(
+                        REPOSITORY_ROOT
+                    ).as_posix(),
+                    "content_path": relative_path,
+                    "source_path": source.relative_to(REPOSITORY_ROOT).as_posix(),
+                    "content_sha256": expected_hash,
+                }
+            )
+        if any(
+            entry["analysis_directory"]
+            == analysis_directory.relative_to(REPOSITORY_ROOT).as_posix()
+            for entry in repaired
+        ):
+            load_analysis_bundle(analysis_directory)
+    if repaired:
+        recovery_path = REPOSITORY_ROOT / "data/owner/content-refresh-recovery.json"
+        recovery_path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "schema_version": "1.0",
+            "recovered_at": _utc_timestamp(),
+            "reason": "promoted_source_snapshot_hash_mismatch",
+            "files": repaired,
+        }
+        temporary_path = recovery_path.with_suffix(".tmp")
+        temporary_path.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        temporary_path.replace(recovery_path)
+    return len(repaired)
+
+
 def content_quality_refresh_campaign_targets() -> list[dict[str, str]]:
     """Freeze refresh targets and stable prior paths with two corpus scans per campaign."""
+    repair_promoted_source_snapshot_corruption()
     baseline_path = REPOSITORY_ROOT / "data/current/source-snapshot.json"
     if not baseline_path.is_file():
         raise ControlPlaneError("Content quality refresh requires the current source baseline.")
@@ -2628,7 +2841,7 @@ def sync_content_refresh_inventory_progress(
         "remaining_project_ids": sorted(remaining_ids),
         "pending_audit_project_count": len(pending_audit_ids),
         "pending_audit_project_ids": sorted(pending_audit_ids),
-        "current_campaign_id": campaign_id,
+        "current_campaign_id": campaign_id or previous_checkpoint.get("current_campaign_id"),
         "reconciled_at": _utc_timestamp(),
         "resumed_from_marker_updated_at": previous.get("updated_at"),
     }
@@ -2654,16 +2867,18 @@ def record_content_refresh_campaign_status(
 ) -> dict[str, Any]:
     campaign_id = campaign["run_id_prefix"]
     promoted_count = _campaign_promoted_count(campaign)
+    live_campaign_id = active_content_refresh_campaign_id()
 
     def mutate(checkpoint: dict[str, Any]) -> dict[str, Any]:
-        checkpoint["current_campaign_id"] = campaign_id
-        checkpoint["campaign_target_count"] = int(campaign.get("total_project_count", 0))
-        checkpoint["campaign_dispatched_count"] = int(campaign.get("dispatched_count", 0))
-        checkpoint["campaign_promoted_count"] = promoted_count
-        checkpoint["campaign_semantic_audit_status"] = campaign.get(
-            "semantic_audit_status", "not_required"
-        )
-        checkpoint["campaign_updated_at"] = _utc_timestamp()
+        if live_campaign_id in {None, campaign_id}:
+            checkpoint["current_campaign_id"] = campaign_id
+            checkpoint["campaign_target_count"] = int(campaign.get("total_project_count", 0))
+            checkpoint["campaign_dispatched_count"] = int(campaign.get("dispatched_count", 0))
+            checkpoint["campaign_promoted_count"] = promoted_count
+            checkpoint["campaign_semantic_audit_status"] = campaign.get(
+                "semantic_audit_status", "not_required"
+            )
+            checkpoint["campaign_updated_at"] = _utc_timestamp()
         return checkpoint
 
     return update_task_progress(
@@ -2822,6 +3037,65 @@ def record_content_refresh_project_promotion(
         )
         save_desktop_campaign(campaign)
     return progress
+
+
+def isolate_content_refresh_assignment(
+    campaign: dict[str, Any], assignment: dict[str, Any], *, reason: str
+) -> bool:
+    """Release one failed Run and enqueue a bounded retry without stalling its slot."""
+    run_directory = REPOSITORY_ROOT / "data/runs" / assignment["run_id"]
+    if _refresh_assignment_status(assignment) == "promoted":
+        return False
+    attempt_number = int(assignment.get("attempt_number", 1))
+    isolated_at = _utc_timestamp()
+    marker_path = run_directory / CAMPAIGN_SUPERSESSION_FILENAME
+    marker = {
+        "schema_version": "1.0",
+        "campaign_id": campaign["run_id_prefix"],
+        "run_id": assignment["run_id"],
+        "project_id": assignment["project_id"],
+        "reason": "isolated_worker_attempt",
+        "detail": reason,
+        "superseded_at": isolated_at,
+    }
+    marker_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = marker_path.with_suffix(".tmp")
+    temporary_path.write_text(
+        json.dumps(marker, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    temporary_path.replace(marker_path)
+    assignment["isolated_at"] = isolated_at
+    assignment["isolation_reason"] = reason
+
+    retry_scheduled = attempt_number < INSIGHT_REFRESH_PROJECT_MAX_ATTEMPTS
+    if retry_scheduled:
+        target = next(
+            item
+            for item in campaign.get("refresh_targets", [])
+            if item.get("project_id") == assignment["project_id"]
+        )
+        retry_queue = campaign.setdefault("retry_queue", [])
+        retry_queue.append(
+            {
+                **target,
+                "retry_attempt": attempt_number + 1,
+                "retry_of_run_id": assignment["run_id"],
+            }
+        )
+        assignment["isolated_status"] = "retry_queued"
+    else:
+        assignment["isolated_status"] = "retry_exhausted"
+        campaign.setdefault("exhausted_project_failures", []).append(
+            {
+                "project_id": assignment["project_id"],
+                "run_id": assignment["run_id"],
+                "attempt_count": attempt_number,
+                "reason": reason,
+                "recorded_at": isolated_at,
+            }
+        )
+    save_desktop_campaign(campaign)
+    return retry_scheduled
 
 
 def record_content_refresh_semantic_audit_checkpoint(
@@ -3723,6 +3997,25 @@ def run_automated_content_refresh_campaign(run_id: str) -> None:
         campaign = load_desktop_campaign(run_id_prefix)
         return _latest_worker_assignment(campaign, worker_id)
 
+    def isolate_and_refill_worker(
+        worker_id: str, assignment: dict[str, Any], reason: str
+    ) -> tuple[dict[str, Any] | None, bool]:
+        nonlocal campaign
+        with desktop_campaign_claim_lock(run_id_prefix):
+            campaign = load_desktop_campaign(run_id_prefix)
+            retry_scheduled = isolate_content_refresh_assignment(
+                campaign,
+                assignment,
+                reason=reason,
+            )
+            refill_desktop_worker(
+                run_id_prefix=run_id_prefix,
+                worker_id=worker_id,
+                selection_strategy=campaign["selection_strategy"],
+            )
+        campaign = load_desktop_campaign(run_id_prefix)
+        return _latest_worker_assignment(campaign, worker_id), retry_scheduled
+
     update_state("running", "Automatic Worker pool is starting.")
     with ThreadPoolExecutor(
         max_workers=campaign["worker_count"],
@@ -3773,11 +4066,20 @@ def run_automated_content_refresh_campaign(run_id: str) -> None:
                 else:
                     worker_states[worker_id] = _worker_state(None, status="complete")
             else:
-                worker_states[worker_id] = _worker_state(
-                    assignment,
-                    status="attention",
-                    message=f"Run requires {action!r} before automatic execution can continue.",
-                )
+                reason = f"Run requires {action!r} before automatic execution can continue."
+                try:
+                    next_assignment, _ = isolate_and_refill_worker(worker_id, assignment, reason)
+                except (ControlPlaneError, OSError, StopIteration) as error:
+                    worker_states[worker_id] = _worker_state(
+                        assignment,
+                        status="attention",
+                        message=f"Isolation/refill stopped: {error}",
+                    )
+                else:
+                    if next_assignment is not None:
+                        submit_assignment(executor, futures, next_assignment)
+                    else:
+                        worker_states[worker_id] = _worker_state(None, status="complete")
 
         while futures:
             completed, _ = wait(
@@ -3815,12 +4117,33 @@ def run_automated_content_refresh_campaign(run_id: str) -> None:
                         )
                         submit_assignment(executor, futures, assignment)
                     else:
-                        worker_states[worker_id] = _worker_state(
-                            assignment,
-                            status="attention",
-                            message=f"Codex process failed; run action is {action!r}: {error}",
-                            retry_count=retry_count,
-                        )
+                        reason = f"Codex process failed; run action is {action!r}: {error}"
+                        if not stop_path.exists():
+                            try:
+                                next_assignment, _ = isolate_and_refill_worker(
+                                    worker_id, assignment, reason
+                                )
+                            except (ControlPlaneError, OSError, StopIteration) as refill_error:
+                                worker_states[worker_id] = _worker_state(
+                                    assignment,
+                                    status="attention",
+                                    message=f"Isolation/refill stopped: {refill_error}",
+                                    retry_count=retry_count,
+                                )
+                            else:
+                                if next_assignment is not None:
+                                    submit_assignment(executor, futures, next_assignment)
+                                else:
+                                    worker_states[worker_id] = _worker_state(
+                                        None, status="complete"
+                                    )
+                        else:
+                            worker_states[worker_id] = _worker_state(
+                                assignment,
+                                status="attention",
+                                message=reason,
+                                retry_count=retry_count,
+                            )
                     continue
 
                 post_execution_run = inspect_active_run(assignment["run_id"])
@@ -3844,15 +4167,36 @@ def run_automated_content_refresh_campaign(run_id: str) -> None:
                         )
                         submit_assignment(executor, futures, assignment)
                     else:
-                        worker_states[worker_id] = _worker_state(
-                            assignment,
-                            status="attention",
-                            message=(
-                                "Codex exited without a validation-ready bundle; automatic "
-                                f"retry stopped after {retry_count} retry decision(s)."
-                            ),
-                            retry_count=retry_count,
+                        reason = (
+                            "Codex exited without a validation-ready bundle; automatic "
+                            f"same-Run retry stopped after {retry_count} retry decision(s)."
                         )
+                        if not stop_path.exists():
+                            try:
+                                next_assignment, _ = isolate_and_refill_worker(
+                                    worker_id, assignment, reason
+                                )
+                            except (ControlPlaneError, OSError, StopIteration) as error:
+                                worker_states[worker_id] = _worker_state(
+                                    assignment,
+                                    status="attention",
+                                    message=f"Isolation/refill stopped: {error}",
+                                    retry_count=retry_count,
+                                )
+                            else:
+                                if next_assignment is not None:
+                                    submit_assignment(executor, futures, next_assignment)
+                                else:
+                                    worker_states[worker_id] = _worker_state(
+                                        None, status="complete"
+                                    )
+                        else:
+                            worker_states[worker_id] = _worker_state(
+                                assignment,
+                                status="attention",
+                                message=reason,
+                                retry_count=retry_count,
+                            )
                     continue
 
                 try:
@@ -3872,11 +4216,29 @@ def run_automated_content_refresh_campaign(run_id: str) -> None:
                             selection_strategy=campaign["selection_strategy"],
                         )
                 except (ControlPlaneError, subprocess.CalledProcessError, ValueError) as error:
-                    worker_states[worker_id] = _worker_state(
-                        assignment,
-                        status="attention",
-                        message=f"Finalize/refill stopped: {error}",
-                    )
+                    reason = f"Finalize/refill failed: {error}"
+                    if not stop_path.exists():
+                        try:
+                            next_assignment, _ = isolate_and_refill_worker(
+                                worker_id, assignment, reason
+                            )
+                        except (ControlPlaneError, OSError, StopIteration) as refill_error:
+                            worker_states[worker_id] = _worker_state(
+                                assignment,
+                                status="attention",
+                                message=f"Isolation/refill stopped: {refill_error}",
+                            )
+                        else:
+                            if next_assignment is not None:
+                                submit_assignment(executor, futures, next_assignment)
+                            else:
+                                worker_states[worker_id] = _worker_state(None, status="complete")
+                    else:
+                        worker_states[worker_id] = _worker_state(
+                            assignment,
+                            status="attention",
+                            message=reason,
+                        )
                     continue
 
                 campaign = load_desktop_campaign(run_id_prefix)
@@ -3930,7 +4292,10 @@ def run_automated_content_refresh_campaign(run_id: str) -> None:
 
     campaign = load_desktop_campaign(run_id_prefix)
     promoted_count = _campaign_promoted_count(campaign)
-    attention_count = sum(state["status"] == "attention" for state in worker_states.values())
+    attention_count = max(
+        sum(state["status"] == "attention" for state in worker_states.values()),
+        len(campaign.get("exhausted_project_failures", [])),
+    )
     stop_reason = stop_path.read_text(encoding="utf-8") if stop_path.exists() else ""
     if "execution_contract_changed" in stop_reason:
         final_status = "attention"
@@ -3955,7 +4320,11 @@ def run_automated_content_refresh_campaign(run_id: str) -> None:
         )
         outcome = "partial"
     campaign = load_desktop_campaign(run_id_prefix)
-    if final_status == "complete" and campaign.get("semantic_review_mode") == "sampled_parallel":
+    if (
+        final_status in {"complete", "attention"}
+        and promoted_count > 0
+        and campaign.get("semantic_review_mode") == "sampled_parallel"
+    ):
         if campaign.get("total_project_count") == 40 and "pilot" in run_id_prefix.lower():
             sample_checkpoint = "pilot-40"
             sample_window_start = 1
@@ -4109,7 +4478,9 @@ def refill_desktop_worker(*, run_id_prefix: str, worker_id: str, selection_strat
     ]
     if worker_assignments:
         current_run_id = worker_assignments[-1]["run_id"]
-        if inspect_active_run(current_run_id) is not None:
+        current_run_directory = REPOSITORY_ROOT / "data/runs" / current_run_id
+        released_by_campaign = (current_run_directory / CAMPAIGN_SUPERSESSION_FILENAME).is_file()
+        if inspect_active_run(current_run_id) is not None and not released_by_campaign:
             raise ControlPlaneError(
                 f"Worker {worker_id} still owns active Run {current_run_id}. "
                 "Finalize or resolve it before requesting another project."
@@ -4175,10 +4546,94 @@ def publish_run(run: dict[str, Any], run_directory: str) -> None:
     run_pipeline(command, "--run-directory", run_directory)
 
 
+def _analysis_value_at_path(payload: Any, path: str) -> Any:
+    value = payload
+    for segment in path.split("."):
+        if "[" in segment:
+            key, _, index_text = segment.partition("[")
+            if key:
+                value = value[key]
+            value = value[int(index_text.removesuffix("]"))]
+        else:
+            value = value[segment]
+    return value
+
+
+def repair_exact_prior_anchor_resolutions(run_id: str) -> int:
+    """Fill only mechanically provable same-path prior-anchor omissions."""
+    run_directory = REPOSITORY_ROOT / "data/runs" / run_id
+    job_paths = sorted(run_directory.glob("jobs/*/*/analysis-job.json"))
+    if len(job_paths) != 1:
+        return 0
+    job_directory = job_paths[0].parent
+    job = load_json_file(job_paths[0]) or {}
+    anchors = job.get("prior_semantic_anchors")
+    if job.get("schema_version") != "1.7" or not isinstance(anchors, list):
+        return 0
+    prior_path = job_directory / "input/prior-analysis/project-analysis.json"
+    new_path = job_directory / "output/project-analysis.json"
+    review_path = job_directory / "output/content-quality-self-review.json"
+    if not all(path.is_file() for path in (prior_path, new_path, review_path)):
+        return 0
+    prior = load_json_file(prior_path)
+    new = load_json_file(new_path)
+    review = load_json_file(review_path)
+    if not isinstance(prior, dict) or not isinstance(new, dict) or not isinstance(review, dict):
+        return 0
+    resolutions = review.get("prior_anchor_resolutions")
+    if not isinstance(resolutions, list):
+        return 0
+    resolved_ids = {
+        resolution.get("anchor_id") for resolution in resolutions if isinstance(resolution, dict)
+    }
+    additions: list[dict[str, Any]] = []
+    for anchor in anchors:
+        if not isinstance(anchor, dict) or anchor.get("anchor_id") in resolved_ids:
+            continue
+        path = anchor.get("prior_path")
+        expected_hash = anchor.get("statement_sha256")
+        if not isinstance(path, str) or not isinstance(expected_hash, str):
+            continue
+        try:
+            prior_value = _analysis_value_at_path(prior, path)
+            new_value = _analysis_value_at_path(new, path)
+        except (KeyError, IndexError, TypeError, ValueError):
+            continue
+        canonical = json.dumps(
+            prior_value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        )
+        if hashlib.sha256(canonical.encode()).hexdigest() != expected_hash:
+            continue
+        if new_value != prior_value:
+            continue
+        additions.append(
+            {
+                "anchor_id": anchor["anchor_id"],
+                "disposition": "preserved",
+                "new_paths": [path],
+            }
+        )
+    if not additions:
+        return 0
+    review["prior_anchor_resolutions"] = [*resolutions, *additions]
+    temporary_path = review_path.with_suffix(".tmp")
+    temporary_path.write_text(
+        json.dumps(review, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
+    temporary_path.replace(review_path)
+    return len(additions)
+
+
 def phase_finalize(run_id: str) -> None:
     run_directory = f"data/runs/{run_id}"
     if not (REPOSITORY_ROOT / run_directory).is_dir():
         raise ControlPlaneError(f"Run directory does not exist: {run_directory}")
+    repaired_anchor_count = repair_exact_prior_anchor_resolutions(run_id)
+    if repaired_anchor_count:
+        print(
+            f"Deterministically restored {repaired_anchor_count} unchanged prior-anchor "
+            f"resolution(s) in {run_id}."
+        )
     initial_run = inspect_active_run(run_id)
     if initial_run is not None:
         action = initial_run["recommended_action"]

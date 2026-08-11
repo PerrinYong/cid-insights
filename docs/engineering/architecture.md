@@ -194,8 +194,14 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
   Worker 监督程序。每个项目在独立临时上下文中执行同一版本 Prompt；完成后的原子补位只读取该
   项目的正式目录，不重复扫描全部 Analysis。监督程序等待任意一个进程完成，串行 Finalize 后立即
   向空闲槽提交下一项，没有批次屏障；Campaign 冻结执行代码、Schema、Taxonomy、质量配置和
-  Prompt 的组合 SHA-256，每次补位前复核，变化时优雅停止；Main Session 只监督心跳、异常和语义
-  检查点；
+  Prompt 的组合 SHA-256，每次补位前复核，变化时优雅停止；单项失败 Run 被隔离并保留审计现场，
+  程序释放预约、加入有界项目重试队列并立即补位，只有重试耗尽才汇总为 attention；Main Session
+  只监督低频心跳、系统性异常和语义检查点；
+- 程序化单项目 Worker 忽略桌面用户配置，并禁用 Apps、插件/MCP、code-mode host、多 Agent、
+  Goals、Hooks、多媒体和工作区依赖等无关宿主，只保留内置文件/Shell 与 live Web Search。监督器的
+  确定性 Pipeline 子命令直接复用当前 Python，避免每项校验和晋级再派生 `uv run` 进程及共享缓存竞争；
+- 专用进度文档始终投影当前存活的内容刷新 Campaign。历史 Pilot 的补充审计只更新其样本记录，
+  不得覆盖全局游标中的当前 Campaign；
 - 执行契约变化后的旧 Campaign 不允许热恢复。监督进程终止后，控制面用可审计的 supersession
   标记释放其未完成预约，同时保留全部 Run、Attempt、日志和输出，再以新契约创建新 Pilot；
 - 刷新前后语义覆盖由 Agent 逐项核对：prior 中仍准确且受 Evidence 支持的具体概念、机制、边界
@@ -220,7 +226,8 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
   该映射属于 Prompt 约束，不属于程序语义评分。程序在 Pilot 结束及每 300 项按稳定哈希冻结 8 个
   跨 Worker 样本，Main Session 与后台刷新并行抽读，检查是否从旧模板收敛为另一套统一骨架。
   只有系统性缺陷才优雅停止 Campaign；孤立缺陷只隔离对应项目。
-- 程序化内容刷新把 Codex `workspace-write` 根限制到当前 Job；共享仓库只读。Campaign 同时冻结
+- 程序化内容刷新把 Codex `workspace-write` 根限制到当前单项目 Run；Worker 仍只写 Job `output/`，
+  共享仓库只读。Campaign 同时冻结
   执行契约逐文件哈希清单和聚合指纹，漂移时写出具体文件差异再优雅停止，避免 Worker 的共享文件
   写入或无法定位的聚合哈希变化污染同一 Campaign。
 
@@ -430,8 +437,8 @@ MySQL 仍按幂等键验证最终一致性。本机账本不是生产事实，�
 
 批量 Agent 工作同样以程序为主链路：程序冻结清单和执行契约，维护并发槽，等待任一任务完成后
 校验、Finalize 并立即补位。Main Agent 只监督运行与语义检查点；不得以聊天循环代替可恢复的程序
-调度。Pilot 的格式晋级不等于语义通过，未记录 Main Agent 语义审计通过的 Pilot 不进入当前目录
-选择。
+调度。格式晋级不等于语义质量已经得到程序判断；Pilot 与每 300 项的冻结样本由 Main Session
+并行抽读，抽读不阻塞正常晋级与补位，只有系统性缺陷才停止 Campaign。
 
 ### 幂等
 

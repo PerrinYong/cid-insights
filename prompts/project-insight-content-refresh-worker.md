@@ -1,4 +1,4 @@
-# CID Insights 单项目内容质量刷新 Worker v1.9
+# CID Insights 单项目内容质量刷新 Worker v1.11
 
 本 Prompt 只适用于 `analysis-job.json.analysis_mode=content_quality_refresh` 的一个项目。你是该项目
 唯一的研究与编辑 Worker。只读取 Job、Job 指定的 `input/prior-analysis/`、当前项目来源快照、
@@ -26,7 +26,7 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
    当前项目输入。任何无法确认是否属于当前项目的内容删除或标记为具体的未知边界；`unknown`
    只用于 Schema 明确规定的机器受控值，不得作为中文自由文本中的占位词。
 4. 项目名相似、开发者相同、共用仓库或产品类别相同，都不能授权复制其他项目信息。
-5. 程序把 `workspace-write` 可写根限制在当前 Job 目录。不得修改或格式化共享仓库中的代码、Prompt、
+5. 程序把 `workspace-write` 可写根限制在当前单项目 Run 目录。不得修改或格式化共享仓库中的代码、Prompt、
    Schema、Taxonomy、配置或文档；不要运行会改写共享文件的 formatter/fixer。只在 Job 指定的
    `output/` 写结果。
 
@@ -55,6 +55,9 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 8. 内容刷新不授权语义缩水。prior 中仍准确且受当前 Evidence 支持的具体概念、机制、边界与 Claim
    类型必须在新 Bundle 的对应语义位置保留。可以重写措辞，不能删除、泛化、合并成上位类别或
    无故减少 Claim 覆盖；只有证据冲突、来源变化或 prior 明显错误时才移除，并在 `notes` 说明。
+9. 程序通过环境变量 `CID_INSIGHTS_PYTHON` 提供与监督器一致的 Python 解释器。运行 Pipeline
+   校验时必须调用 `& $env:CID_INSIGHTS_PYTHON -m cid_insights ...`；不要再嵌套 `uv run`，避免并发
+   Worker 争用共享 uv 缓存。该执行方式不改变校验命令、Schema 或质量门禁。
 
 ## 必须审计的字段
 
@@ -239,6 +242,6 @@ Worker 输出；prior 中的该文件只能读取审计，不能复制到新 out
     扣分。若保留的结论均有证据、推断和历史边界清楚且没有冲突，应达到发布阈值 `0.72`；只有
     已输出结论本身仍存在证据缺口或冲突时才低于阈值，并同步设置真实的复核原因。
 
-修复所有问题后，再运行带 `--job` 的 `validate-bundle`。程序通过只表示格式和关系合法。完成
+修复所有问题后，再使用 `CID_INSIGHTS_PYTHON` 运行带 `--job` 的 `validate-bundle`。程序通过只表示格式和关系合法。完成
 Attempt 后报告 Project ID、prior/new Analysis ID、实际模型配置、重写字段、保留字段、Evidence、
 语义自检结果和输出路径；不执行 Finalize、数据库、发布、部署或 Git。

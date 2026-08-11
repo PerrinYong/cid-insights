@@ -40,6 +40,9 @@ Agent。宏观/趋势任务同样先由程序计算并冻结统计，再由 Agen
 - 内容策略：`content-quality-refresh-1.4`；
 - 模型：`gpt-5.6-terra`、`medium`、Standard；
 - 并发：10、15 或 20 个程序维护的 Codex Worker 槽；资源紧张时使用 10；
+- Worker 执行面：单项目 CLI 忽略桌面用户配置，禁用 Apps、插件/MCP、code-mode host、多 Agent、
+  Goals、Hooks、多媒体和工作区依赖，只保留文件/Shell 与 live Web Search；
+- 确定性子进程：监督器复用当前 Python 运行校验、Finalize 和状态读取，不嵌套 `uv run`；
 - 全局进度：`data/owner/task-progress.json` 保存 Source/契约指纹、已完成与剩余 Project ID 集合、
   当前 Campaign、待语义审计候选和异常状态；任何启动先读取并与 current 权威资产对账；
 - 执行面：`codex_cli`，每项目独立临时上下文；
@@ -94,8 +97,8 @@ Pilot 的格式 Finalize 不等于自然语言质量已经由程序判断。新 
 Pilot 自动流程完成后，`InsightRefresh` 冻结剩余清单与 baseline 映射，并启动 10、15 或 20 槽后台监督程序，完成即
 Finalize 和补位，不设置批次屏障，也不等待其他 Worker。每 300 个成功项目冻结 8 个跨 Worker
 样本并更新专用进度文档；Main Session 直接读取样本，审读期间程序继续推进。不在循环中 Compile、
-构建 Web、截图、上传或发布。单个异常
-只暂停对应 Worker 槽。
+构建 Web、截图、上传或发布。单项异常由程序隔离失败 Run、释放预约并加入有界项目重试队列；原
+Worker 槽立即领取下一项目，只有同一项目重试耗尽才汇总为 attention。
 即使 Main Session、Supervisor 或主机重启，重新执行同一 Run ID 也只恢复原 Campaign；使用新 Run ID
 时程序从持久全局游标和 current Analysis 继续，已完成 Project ID 不得重新进入剩余队列。
 

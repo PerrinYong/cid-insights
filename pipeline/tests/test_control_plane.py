@@ -1,3 +1,4 @@
+import hashlib
 import importlib.util
 import json
 import os
@@ -510,7 +511,25 @@ def test_codex_launch_environment_exposes_workspace_input_and_output_paths(
     assert environment["CID_INSIGHTS_AGENT_MODEL"] == "gpt-5.6-terra"
     assert environment["CID_INSIGHTS_REASONING_EFFORT"] == "medium"
     assert environment["CID_INSIGHTS_SERVICE_TIER"] == "standard"
+    assert environment["CID_INSIGHTS_PYTHON"] == cid_insights.sys.executable
     assert Path(environment["UV_CACHE_DIR"]).is_relative_to(cid_insights.REPOSITORY_ROOT)
+    assert environment["PYTHONPATH"].endswith("existing-python-path")
+
+
+def test_pipeline_subcommands_reuse_current_python(monkeypatch) -> None:
+    monkeypatch.setenv("PYTHONPATH", "existing-python-path")
+
+    arguments = cid_insights.pipeline_python_arguments("inspect-coverage")
+    environment = cid_insights.pipeline_python_environment()
+
+    assert arguments == [
+        cid_insights.sys.executable,
+        "-m",
+        "cid_insights",
+        "inspect-coverage",
+    ]
+    assert environment["PYTHONDONTWRITEBYTECODE"] == "1"
+    assert environment["PYTHONPATH"].startswith(str(cid_insights.REPOSITORY_ROOT / "pipeline/src"))
     assert environment["PYTHONPATH"].endswith("existing-python-path")
 
 
@@ -595,10 +614,20 @@ def test_automated_codex_project_research_is_ephemeral_and_machine_readable(
         update_latest_alias=False,
         announce_manual_finalize=False,
         working_directory=job_directory,
+        program_managed_worker=True,
     )
 
     assert "--ephemeral" in captured_arguments
     assert "--json" in captured_arguments
+    assert "--ignore-user-config" in captured_arguments
+    disabled_features = {
+        captured_arguments[index + 1]
+        for index, value in enumerate(captured_arguments[:-1])
+        if value == "--disable"
+    }
+    assert disabled_features == set(cid_insights.PROGRAM_MANAGED_CODEX_DISABLED_FEATURES)
+    assert "shell_tool" not in disabled_features
+    assert 'web_search="live"' in captured_arguments
     assert captured_options["stdout"].name == str(events_path)
     assert captured_options["cwd"] == job_directory
     assert captured_arguments[captured_arguments.index("--cd") + 1] == str(job_directory)
@@ -908,6 +937,36 @@ def test_content_refresh_reuses_active_campaign_without_duplicate_supervisor(
     assert launches == []
     assert status_updates[-1]["phase"] == "resume_check"
     assert status_updates[-1]["status"] == "running"
+
+
+def test_progress_projection_prefers_live_campaign_over_historical_audit(
+    tmp_path: Path, monkeypatch
+) -> None:
+    campaigns = tmp_path / "campaigns"
+    supervisors = tmp_path / "supervisors"
+    campaigns.mkdir()
+    supervisors.mkdir()
+    for campaign_id, status, pid in (
+        ("completed-pilot", "complete", 100),
+        ("running-full", "running", 200),
+    ):
+        (campaigns / f"{campaign_id}.json").write_text(
+            json.dumps(
+                {
+                    "run_id_prefix": campaign_id,
+                    "campaign_type": "content_quality_refresh",
+                }
+            ),
+            encoding="utf-8",
+        )
+        (supervisors / f"{campaign_id}.json").write_text(
+            json.dumps({"status": status, "pid": pid}), encoding="utf-8"
+        )
+    monkeypatch.setattr(cid_insights, "DESKTOP_CAMPAIGNS_DIRECTORY", campaigns)
+    monkeypatch.setattr(cid_insights, "INSIGHT_REFRESH_SUPERVISOR_DIRECTORY", supervisors)
+    monkeypatch.setattr(cid_insights, "process_is_running", lambda pid: pid == 200)
+
+    assert cid_insights.active_content_refresh_campaign_id() == "running-full"
 
 
 def test_semantic_audit_records_main_agent_decision_only_after_complete_pilot(
@@ -1319,6 +1378,211 @@ def test_automatic_supervisor_retries_successful_process_with_incomplete_run(
 
     assert execution_count == 2
     assert promoted is True
+
+
+def test_exact_unchanged_prior_anchors_are_repaired_without_semantic_inference(
+    monkeypatch, tmp_path
+) -> None:
+    run_id = "analysis-anchor-repair"
+    job_directory = tmp_path / "data/runs" / run_id / "jobs/pending/job-1"
+    (job_directory / "input/prior-analysis").mkdir(parents=True)
+    (job_directory / "output").mkdir()
+    unchanged = ["保留这项具体能力"]
+    changed_prior = "旧结论"
+    canonical = json.dumps(unchanged, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    changed_canonical = json.dumps(
+        changed_prior, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    job = {
+        "schema_version": "1.7",
+        "prior_semantic_anchors": [
+            {
+                "anchor_id": "anchor-1111111111111111",
+                "prior_path": "problem_model.user_needs",
+                "statement_sha256": hashlib.sha256(canonical.encode()).hexdigest(),
+            },
+            {
+                "anchor_id": "anchor-2222222222222222",
+                "prior_path": "editorial.one_sentence",
+                "statement_sha256": hashlib.sha256(changed_canonical.encode()).hexdigest(),
+            },
+        ],
+    }
+    prior = {
+        "problem_model": {"user_needs": unchanged},
+        "editorial": {"one_sentence": changed_prior},
+    }
+    new = {
+        "problem_model": {"user_needs": unchanged},
+        "editorial": {"one_sentence": "新结论"},
+    }
+    review = {"prior_anchor_resolutions": []}
+    (job_directory / "analysis-job.json").write_text(json.dumps(job), encoding="utf-8")
+    (job_directory / "input/prior-analysis/project-analysis.json").write_text(
+        json.dumps(prior, ensure_ascii=False), encoding="utf-8"
+    )
+    (job_directory / "output/project-analysis.json").write_text(
+        json.dumps(new, ensure_ascii=False), encoding="utf-8"
+    )
+    review_path = job_directory / "output/content-quality-self-review.json"
+    review_path.write_text(json.dumps(review), encoding="utf-8")
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+
+    repaired = cid_insights.repair_exact_prior_anchor_resolutions(run_id)
+
+    resolutions = json.loads(review_path.read_text(encoding="utf-8"))["prior_anchor_resolutions"]
+    assert repaired == 1
+    assert resolutions == [
+        {
+            "anchor_id": "anchor-1111111111111111",
+            "disposition": "preserved",
+            "new_paths": ["problem_model.user_needs"],
+        }
+    ]
+
+
+def test_failed_refresh_attempt_is_isolated_and_queued_for_bounded_retry(
+    monkeypatch, tmp_path
+) -> None:
+    assignment = {
+        "worker_id": "worker-01",
+        "project_id": "project-1",
+        "run_id": "analysis-project-1-attempt-1",
+        "attempt_number": 1,
+    }
+    campaign = {
+        "run_id_prefix": "retry-campaign",
+        "refresh_targets": [
+            {
+                "project_id": "project-1",
+                "refresh_baseline_directory": "data/analysis-artifacts/project-1/prior",
+            }
+        ],
+        "retry_queue": [],
+        "exhausted_project_failures": [],
+    }
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(cid_insights, "_refresh_assignment_status", lambda _item: "failed")
+    monkeypatch.setattr(cid_insights, "save_desktop_campaign", lambda _campaign: None)
+
+    scheduled = cid_insights.isolate_content_refresh_assignment(
+        campaign, assignment, reason="invalid bundle"
+    )
+
+    marker_path = (
+        tmp_path
+        / "data/runs/analysis-project-1-attempt-1"
+        / cid_insights.CAMPAIGN_SUPERSESSION_FILENAME
+    )
+    assert scheduled is True
+    assert marker_path.is_file()
+    assert assignment["isolated_status"] == "retry_queued"
+    assert campaign["retry_queue"] == [
+        {
+            "project_id": "project-1",
+            "refresh_baseline_directory": "data/analysis-artifacts/project-1/prior",
+            "retry_attempt": 2,
+            "retry_of_run_id": "analysis-project-1-attempt-1",
+        }
+    ]
+
+
+def test_promoted_snapshot_corruption_is_recovered_from_immutable_run_output(
+    monkeypatch, tmp_path
+) -> None:
+    project_id = "project-1"
+    analysis_id = "analysis-project-1-current"
+    job_id = "job-project-1"
+    relative_path = "source-snapshots/source-upstream-record.txt"
+    expected_content = b"frozen public evidence\n"
+    expected_hash = hashlib.sha256(expected_content).hexdigest()
+    analysis_directory = tmp_path / "data/analysis-artifacts" / project_id / analysis_id
+    (analysis_directory / "source-snapshots").mkdir(parents=True)
+    (analysis_directory / relative_path).write_bytes(b"\0" * len(expected_content))
+    (analysis_directory / "source-snapshots.json").write_text(
+        json.dumps(
+            {
+                "snapshots": [
+                    {
+                        "content_path": relative_path,
+                        "content_sha256": expected_hash,
+                        "byte_count": len(expected_content),
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    (analysis_directory / "agent-run.json").write_text(
+        json.dumps({"job_id": job_id}), encoding="utf-8"
+    )
+    source = tmp_path / "data/runs/run-1/jobs/completed" / job_id / "output" / relative_path
+    source.parent.mkdir(parents=True)
+    source.write_bytes(expected_content)
+    validated: list[Path] = []
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(cid_insights, "load_analysis_bundle", lambda path: validated.append(path))
+
+    repaired = cid_insights.repair_promoted_source_snapshot_corruption()
+
+    assert repaired == 1
+    assert (analysis_directory / relative_path).read_bytes() == expected_content
+    assert validated == [analysis_directory]
+    assert (tmp_path / "data/owner/content-refresh-recovery.json").is_file()
+
+
+def test_refresh_retry_dispatch_uses_a_new_run_after_unique_targets(monkeypatch, tmp_path) -> None:
+    campaign = {
+        "run_id_prefix": "retry-dispatch",
+        "worker_count": 1,
+        "total_project_count": 1,
+        "campaign_type": "content_quality_refresh",
+        "execution_surface": "codex_cli",
+        "target_project_ids": ["project-1"],
+        "refresh_targets": [{"project_id": "project-1"}],
+        "dispatched_count": 1,
+        "assignments": [
+            {
+                "sequence": 1,
+                "worker_id": "worker-01",
+                "project_id": "project-1",
+                "run_id": "analysis-retry-dispatch-worker-01-item-0001",
+            }
+        ],
+        "retry_queue": [
+            {
+                "project_id": "project-1",
+                "retry_attempt": 2,
+                "retry_of_run_id": "analysis-retry-dispatch-worker-01-item-0001",
+            }
+        ],
+    }
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+
+    def fake_prepare(**kwargs):
+        run_id = kwargs["run_id"]
+        job_directory = tmp_path / "data/runs" / run_id / "jobs/pending/job-1"
+        job_directory.mkdir(parents=True)
+        (job_directory / "analysis-job.json").write_text(
+            json.dumps({"job_id": "job-1", "project_id": kwargs["project_id"]}),
+            encoding="utf-8",
+        )
+        return run_id
+
+    monkeypatch.setattr(cid_insights, "phase_content_quality_refresh", fake_prepare)
+
+    assignment = cid_insights.dispatch_desktop_worker_assignment(
+        campaign=campaign,
+        worker_id="worker-01",
+        worker_pool={},
+    )
+
+    assert assignment is not None
+    assert assignment["sequence"] == 2
+    assert assignment["attempt_number"] == 2
+    assert assignment["retry_of_run_id"].endswith("item-0001")
+    assert campaign["dispatched_count"] == 1
+    assert campaign["retry_queue"] == []
 
 
 def test_agent_entry_and_summary_paths_are_isolated_by_run() -> None:

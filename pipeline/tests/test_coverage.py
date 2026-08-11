@@ -302,7 +302,8 @@ def test_completed_run_jobs_do_not_reserve_projects(tmp_path: Path) -> None:
     assert active_queued_project_ids(runs_root) == {"project-02"}
 
 
-def test_superseded_campaign_run_releases_project_reservation(tmp_path: Path) -> None:
+@pytest.mark.parametrize("reason", ["execution_contract_superseded", "isolated_worker_attempt"])
+def test_superseded_campaign_run_releases_project_reservation(tmp_path: Path, reason: str) -> None:
     runs_root = tmp_path / "runs"
     _write_queued_job(
         runs_root,
@@ -318,7 +319,7 @@ def test_superseded_campaign_run_releases_project_reservation(tmp_path: Path) ->
                 "campaign_id": "refresh-v4",
                 "run_id": "superseded-refresh",
                 "project_id": "project-01",
-                "reason": "execution_contract_superseded",
+                "reason": reason,
                 "superseded_at": "2026-08-11T00:00:00Z",
             }
         ),

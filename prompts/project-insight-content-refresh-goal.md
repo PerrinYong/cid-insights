@@ -14,6 +14,9 @@
 - Campaign 类型：`content_quality_refresh`；
 - Worker：10、15 或 20 个由程序持续维护的 Codex 非交互执行槽；资源紧张时优先使用 10；
 - 执行面：`codex_cli`，每个项目使用独立临时上下文，避免跨项目记忆污染；
+- Worker 功能面：忽略桌面用户配置并禁用 Apps、插件/MCP、code-mode host、多 Agent、Goals、
+  Hooks、多媒体和工作区依赖，只保留项目文件/Shell 与 live Web Search；
+- 确定性子进程：监督器复用当前 Python 执行 Pipeline 校验、Finalize 和状态读取，不嵌套 `uv run`；
 - 单项目模型：`gpt-5.6-terra`、`medium`、Standard（禁止 Fast）；
 - Project Prompt：`project-research-2.18`；
 - 内容策略：`content-quality-refresh-1.4`；
@@ -59,7 +62,8 @@
    变化，先通过普通 `Prepare → Research → Finalize` 完成增量项目，随后重新运行 `Status`。
 4. 确认本机 `codex exec` 可用且已认证。Main Session 不创建或逐项驱动 Desktop 子 Session；程序
    固定维护 `worker-01` 至 `worker-20` 执行槽，每个槽完成当前项目后立即启动下一项目的独立
-   Codex 上下文。
+   Codex 上下文。程序化 Worker 不加载与项目研究无关的桌面 Apps、插件/MCP、code-mode host、
+   多 Agent、Goals、Hooks、多媒体或工作区依赖；文件/Shell 与 live Web Search 必须保留。
 5. 记录刷新前项目总数、当前 Prompt 版本分布、活动队列和当前 Serving/Data Version。不要在此时
    Compile、上传或发布。
 6. 每个刷新 Job 的 prior 必须是该项目最近一个合格、来源对齐且不含
@@ -67,7 +71,7 @@
    审计历史，不能成为后续刷新语义基线；否则已经丢失的具体概念无法恢复。
 7. Campaign 启动时一次冻结全部目标及其稳定 baseline 目录。后台监督程序等待任意 Worker 完成，
    只检查该项目目录，串行执行确定性 Finalize，并立即向空闲槽提交下一 Run；不等待其他 Worker 或
-   批次边界。
+   批次边界。Pipeline 子命令直接复用监督器当前 Python，不为每项处理额外嵌套 `uv run`。
 8. 使用 `InsightRefreshProgress` 新建或更新 `docs/operations/项目 Insight 内容刷新进度.md`；只在
    Pilot、每 300 项、异常和完成边界记录，不在每个项目后产生文档写入。程序必须把冻结样本的
    Project、Worker 和 Run 路径写入文档，供 Main Session 直接读取。
@@ -149,7 +153,8 @@ Pilot 通过后启动剩余清单；省略 `-Limit` 表示处理冻结清单中�
 - 10、15 或 20 个程序 Worker 槽滚动补位，完成即由监督进程执行 Finalize 和 refill；
 - 不设置 20 项批次屏障；只要一个 Worker 完成，就立即向该 Worker 分配下一项；
 - Campaign 清单、活动 Job、正式 Analysis 和 Prompt 版本共同去重；
-- 一个 Worker 失败只暂停该 Worker，其余继续；
+- 单项失败由程序隔离并保留 Run、释放预约、加入最多三次项目尝试的队列；原 Worker 槽立即补位，
+  只有项目级重试耗尽才汇总为 attention；
 - 每 300 个成功项目由程序冻结 8 个跨 Worker 样本、执行一次 `Status` 并记录一次 Campaign
   检查点，不执行 Compile；
 - Main Session 不参与逐项调度，只读取 Pilot、每 300 项、异常和最终边界的冻结样本，重点观察

@@ -21,7 +21,7 @@ CAMPAIGN_SUPERSESSION_FILENAME = "campaign-supersession.json"
 
 
 def _run_reservation_was_superseded(run_directory: Path) -> bool:
-    """Recognize the auditable marker written after a stopped Campaign is replaced."""
+    """Recognize auditable markers that release a program-managed reservation."""
     marker_path = run_directory / CAMPAIGN_SUPERSESSION_FILENAME
     try:
         marker = json.loads(marker_path.read_text(encoding="utf-8"))
@@ -31,7 +31,7 @@ def _run_reservation_was_superseded(run_directory: Path) -> bool:
         isinstance(marker, dict)
         and marker.get("schema_version") == "1.0"
         and marker.get("run_id") == run_directory.name
-        and marker.get("reason") == "execution_contract_superseded"
+        and marker.get("reason") in {"execution_contract_superseded", "isolated_worker_attempt"}
         and isinstance(marker.get("campaign_id"), str)
         and isinstance(marker.get("superseded_at"), str)
     )

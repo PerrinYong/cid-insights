@@ -51,6 +51,9 @@ Schema、Prompt、Taxonomy、模型、策略和生成器版本只用于新鲜度
 程序管理的外部 Worker 必须登记 PID、所属任务、Run 和可核验命令行；Windows Worker 使用随监督
 进程句柄关闭而终止整棵子进程树的 Job Object。任何控制面启动都先清理“Owner PID 已消失且命令行
 仍匹配原 Run”的孤儿进程；PID 已被复用或身份无法核验时不得终止，只记录 attention。
+程序化单项目 Worker 仅启用项目研究必需的文件/Shell 与 live Web Search 能力；不得为每个槽重复
+加载桌面 Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体或工作区依赖宿主。
+监督器的确定性 Pipeline 子命令复用当前 Python 解释器，不为每次校验和 Finalize 再嵌套 `uv run`。
 
 Main Agent 默认负责写和迭代程序/Prompt、启动程序化 Campaign、监督心跳与检查点、处理异常并
 抽读语义结果，不逐项目调度 Worker。大型分析任务应使用程序维护 Worker 池并在任一项目完成后
@@ -271,9 +274,10 @@ Main Session 必须完整执行 `prompts/project-insight-content-refresh-goal.md
 执行 `prompts/project-insight-content-refresh-worker.md`。该模式复用当前正式 Analysis 与 Evidence，
 但输出完整的新版本；Campaign 启动时一次冻结稳定 baseline 映射，补位只检查当前项目目录。专用
 后台监督程序维护 10、15 或 20 个 Codex Worker 槽；Owner 可在工作站资源紧张时降低并发。每个项目
-使用独立临时上下文和相同生产 Prompt，并把 `workspace-write` 可写根限制在该项目 Job 目录；Worker
+使用独立临时上下文和相同生产 Prompt，并把 `workspace-write` 可写根限制在该项目 Run 目录；Worker
 可读共享仓库和运行校验，但不能修改共享代码、Prompt、Schema、Taxonomy 或其他项目输出。任一项目
-完成后程序自动 Finalize 并立即补位，不设置批次屏障。Main Session 不参与逐项调度，只监督心跳、
+完成后程序自动 Finalize 并立即补位，不设置批次屏障。孤立失败 Run 由程序保留并释放预约，在同一
+Campaign 中有界重试；原槽立即领取下一项，不因单项异常降低持续并发。Main Session 不参与逐项调度，只监督心跳、
 异常以及程序在 Pilot、每 300 项和最终边界冻结的跨 Worker 语义样本。Schema、ID、Evidence、
 Taxonomy、prior 叙述锚点和跨文件关系由程序逐项并行校验；自然语言质量由 Worker 第二遍审阅和
 Main Session 有界抽读负责。抽读与 Worker 补位并行，不得因为等待人工审读暂停正常 Campaign。

@@ -1,7 +1,7 @@
 # 新 Main Session 启动 Prompt
 
-请接手 CID Insights Project Insight 全量内容质量刷新。所有 Pilot、语义审读、Owner 人工确认和完整
-Verify 均已通过；请直接启动程序化全量 Campaign，并持续监督至权威 Goal Prompt 规定的安全停止边界。
+请接手 CID Insights Project Insight 全量内容质量刷新。先完成程序化 Worker 资源优化的新契约验证，
+再从持久进度继续全量任务；不要恢复旧 Campaign，也不要跳过 Verify 或新 Pilot。
 
 工作目录：`E:\1-Projects\chinese-independent-developer-insights`
 
@@ -17,34 +17,38 @@ Verify 均已通过；请直接启动程序化全量 Campaign，并持续监督�
 6. `prompts/project-insight-content-refresh-goal.md`
 7. `prompts/project-insight-content-refresh-worker.md`
 
-执行 `git status --short` 并保留已有工作树改动。完整执行 Goal Prompt；程序启动的每个单项目 Worker
-必须完整执行 Worker Prompt。不要用本启动消息代替 Prompt、Job、Schema、Evidence 或控制面契约。
+执行 `git status --short` 并保留全部已有任务改动。当前全局进度为 899/2788，剩余 1889；旧 Campaign
+`content-quality-refresh-all-20260812-014326` 已 stopped 并 superseded，0 活动、0 残留进程。不要
+Resume 它。
 
-读取完成后立即查询并启动全量刷新：
+上一 Session 已实现程序管理 Worker 的精简执行面：忽略桌面用户配置，禁用 Apps、插件/MCP、
+code-mode host、多 Agent、Goals、Hooks、多媒体和工作区依赖，只保留文件/Shell 与 live Web Search；
+Pipeline 校验和 Finalize 直接复用监督器当前 Python，不再嵌套 `uv run`。模型、Prompt、Evidence、
+Schema、Taxonomy 和内容质量要求不变。
+
+相关控制面单测 51/51 已通过，Ruff 已格式化；但第二次完整 Verify 因 Session 交接被中断，残留进程
+已清理，因此必须从头执行：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase Steps -Step Verify
+.\scripts\cid-insights.ps1 -Phase Verify
+```
+
+Verify 完整通过后，以新 ID 启动 15 槽、40 项 Pilot：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase Steps -Step InsightRefresh
-$campaign = 'content-quality-refresh-all-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-.\scripts\cid-insights.ps1 -Phase InsightRefresh -RunId $campaign -WorkerCount <10|15|20>
+$pilot = 'content-quality-refresh-pilot-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+.\scripts\cid-insights.ps1 -Phase InsightRefresh -RunId $pilot -WorkerCount 15 -Limit 40
 ```
 
-大型刷新必须由 `InsightRefresh` Supervisor 自动维护 10、15 或 20 个隔离 Codex Worker 槽，负责清单冻结、
-领取、Attempt、去重、重试、格式与关系校验、Finalize 和完成即补位。Main Session 只监督专用进度、
-Supervisor 心跳、异常以及每 300 项由程序冻结的 8 个跨 Worker 语义样本；抽读与 Worker 推进并行，
-不要逐项目创建 Agent、Desktop Session 或
-聊天调度循环，也不要在运行热循环中 Compile、构建 Web、截图、上传、发布或部署。
+Pilot 运行早期实际核验进程树和内存：登记 Worker 与 `codex.exe` 一一对应，不应再为每槽长期创建
+code-mode-host 或插件 Node，也不得存在未登记/旧 Campaign 进程。若本机仍明显卡顿，优雅停止并改用
+10 槽，不强杀正在写输出的 Worker。
 
-Project Insight 必须是有真实信息的一般项目简介与分析：读者能直接理解项目是什么、为谁解决什么
-具体任务或问题、提供哪些能力或工作流、如何从输入得到结果，以及公开资料允许确认到什么程度。
-同时覆盖业务与技术视角，保留上游和 prior 中仍有证据支持的具体内容，严格区分事实、推断、未知与
-编辑判断。自由文本使用自然中文，不泄漏内部枚举、Taxonomy ID、snake_case、字段名或英文内部状态。
+Pilot 完成后实际阅读程序冻结的 8 项语义样本，确认真实信息、业务/技术双视角、prior 语义保留、
+Evidence 边界、自然中文及 `one_sentence` 不收敛为模板骨架；通过后记录 `InsightRefreshAudit`，再以
+新全量 Campaign 从持久进度继续。Main Session 不逐项目调度，正常热循环中不 Compile、构建、上传、
+发布或部署。全量完成且异常清零后，才按 Goal Prompt Compile 一次并生成必要 Macro/Trend。
 
-不得生成可套用于无关项目的模板性、通用性、低信息量话术。不要让语料收敛为“面向—通过—帮助”、
-“项目名 + 把/将能力 + 供/让用户”或其同义变体；也不要以模板轮换或随机改写制造表面差异。每句话
-应由当前项目最具辨识度的场景、能力、操作、输入输出、产品形态或真实状态自然展开。程序格式校验、
-自检布尔值、关键词与相似度不能代替 Main Agent 的实际语义阅读。
-
-发现单项异常时保持其他 Worker 运行；发现系统性问题时按
-`InsightRefreshStop/Resume/Supersede` 契约处理，禁止在同一 Campaign 热切换代码、Prompt、Schema、
-Taxonomy 或质量配置。全量完成且无活动或异常后，只按 Goal Prompt 执行一次 Compile 和必要的当前
-Macro/Trend 刷新。未经 Owner 明确授权，不执行 Git、生产 RDS、上传、发布或部署。
+未经 Owner 明确授权，不执行 Git、生产 RDS、上传、发布或部署。
