@@ -41,7 +41,7 @@ CLI 会提供 `CID_INSIGHTS_*` 环境变量；Desktop Session 没有环境变量
    `completed_at` 不早于 `started_at`，分析与 Evidence 时间均位于该区间内；不得复用旧任务
    时间或凭记忆填写；
    `orchestration_prompt` 写 `prompts/project-insight-run.md`，`prompt_version` 写
-`project-research-2.12`。
+`project-research-2.13`。
 7. 每项执行带 Job 的 `validate-bundle`；该命令同时检查 Schema、Job、Evidence 与受控 Taxonomy。
    失败时在同一 Attempt 内修正并重跑，通过后才以 success 完成 Research Attempt。该程序命令
    不判断自然语言具体性、真实性、项目归属或句式质量；语义通过只能来自本 Prompt 要求的 Agent

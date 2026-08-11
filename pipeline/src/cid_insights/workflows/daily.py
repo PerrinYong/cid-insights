@@ -10,6 +10,7 @@ from pathlib import Path
 from pydantic import Field
 
 from cid_insights.analysis_catalog import (
+    load_content_quality_refresh_baseline_directories,
     load_latest_eligible_analysis_directories,
     load_latest_reusable_analysis_directories,
 )
@@ -649,7 +650,7 @@ def prepare_content_quality_refresh_run(
     quality_policy_path: Path = Path("config/quality/defaults.json"),
     triggered_via: str = "pipeline_cli",
 ) -> Path:
-    """Create one immutable refresh Job seeded by the current formal Analysis."""
+    """Create one immutable refresh Job seeded by the stable pre-refresh Analysis."""
     run_directory = create_daily_run_workspace(runs_root, run_id)
     summary_path = run_directory / "manual-review-summary.json"
     if summary_path.is_file():
@@ -675,9 +676,11 @@ def prepare_content_quality_refresh_run(
     if project_id in queued_project_ids:
         raise ValueError(f"content refresh project is already queued: {project_id}")
 
-    current_analyses = load_latest_eligible_analysis_directories(
+    quality_policy = load_quality_policy(quality_policy_path)
+    current_analyses = load_latest_eligible_analysis_directories(analysis_root, quality_policy)
+    refresh_baselines = load_content_quality_refresh_baseline_directories(
         analysis_root,
-        load_quality_policy(quality_policy_path),
+        quality_policy,
     )
     current = current_analyses.get(project_id)
     if current is None:
@@ -685,12 +688,24 @@ def prepare_content_quality_refresh_run(
             "content refresh requires an eligible prior Analysis; "
             f"run normal research first: {project_id}"
         )
+    refresh_baseline = refresh_baselines.get(project_id)
+    if refresh_baseline is None:
+        raise ValueError(
+            "content refresh requires an eligible pre-refresh Analysis baseline; "
+            f"run normal research first: {project_id}"
+        )
     current_bundle, _current_directory = current
+    baseline_bundle, baseline_directory = refresh_baseline
     record = representative_source_record(records_by_project[project_id])
     current_fingerprint = analysis_input_fingerprint(source_record_input(record))
     if current_bundle.run.source_fingerprint != current_fingerprint:
         raise ValueError(
             "content refresh prior Analysis is stale; "
+            f"process the source change first: {project_id}"
+        )
+    if baseline_bundle.run.source_fingerprint != current_fingerprint:
+        raise ValueError(
+            "content refresh pre-refresh Analysis baseline is stale; "
             f"process the source change first: {project_id}"
         )
 
@@ -706,7 +721,7 @@ def prepare_content_quality_refresh_run(
                 reason="content_quality_refresh",
                 trigger_mode="content_quality_refresh",
                 triggered_via=triggered_via,
-                prior_analysis=current,
+                prior_analysis=refresh_baseline,
                 analysis_mode="content_quality_refresh",
             )
         )
@@ -716,7 +731,7 @@ def prepare_content_quality_refresh_run(
     for job in jobs:
         job_directory = run_directory / "jobs" / "pending" / job.job_id
         _write_contract(job_directory / "analysis-job.json", job)
-        _stage_prior_analysis(job_directory, current[1])
+        _stage_prior_analysis(job_directory, baseline_directory)
         (job_directory / "output").mkdir(parents=True, exist_ok=True)
 
     summary = ManualReviewRunSummary(

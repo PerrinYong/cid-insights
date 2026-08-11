@@ -577,6 +577,45 @@ def test_project_brief_one_sentence_cannot_drift_from_json(tmp_path: Path) -> No
     )
 
 
+def test_one_sentence_word_choice_is_not_a_deterministic_quality_gate(tmp_path: Path) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "brief-language-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="brief-language-check",
+    )
+    old_sentence = "面向独立开发者，通过结构化项目研究工作流降低生态调研与产品比较的成本。"
+    new_sentence = (
+        "输入项目资料后，结构化研究工作流会整理证据、产品定位与技术结论，"
+        "供独立开发者比较项目。"
+    )
+    analysis_path = output_directory / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["editorial"]["one_sentence"] = new_sentence
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    brief_path = output_directory / "project-brief.md"
+    brief_path.write_text(
+        brief_path.read_text(encoding="utf-8").replace(old_sentence, new_sentence, 1),
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(
+            run_directory / "jobs/pending/brief-language-check/analysis-job.json"
+        ),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.APPROVED
+    assert "one_sentence_expresses_audience_and_mechanism" not in {
+        check.check_id for check in decision.checks
+    }
+
+
 def test_reported_evidence_coverage_is_independently_recalculated(
     tmp_path: Path,
 ) -> None:

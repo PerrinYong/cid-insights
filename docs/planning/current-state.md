@@ -122,12 +122,13 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
   引用和关系，不能把程序检查描述为内容质量判断；
 - 40 项首轮内容刷新 Pilot 暴露三类系统性问题：多数 `one_sentence` 仍以“面向”为组织中心，
   部分自由文本混入 Taxonomy ID，且 5 个语义回归锚点丢失了 prior 中受支持的具体概念或 Claim
-  类型。当前 Prompt 已升至 `project-research-2.12`、内容策略升至
-  `content-quality-refresh-1.1`；必须重新执行并通过 40 项 Pilot 后才允许启动全量 Campaign；
+  类型。第二轮语言审计改善，但因读取了首轮失败刷新作为 prior，仍无法恢复这 5 个锚点。当前
+  Prompt 已升至 `project-research-2.13`、内容策略为 `content-quality-refresh-1.1`，刷新 Job 改为
+  始终绑定稳定的预刷新 Analysis；必须重新执行并通过 40 项 Pilot 后才允许启动全量 Campaign；
 - 已建立全量内容质量刷新契约：`InsightRefresh` 冻结当前正式项目清单，复用 prior Analysis、
   Evidence 和来源快照，以最多 20 个稳定 Desktop Worker 滚动生成 Project Analysis 2.2 新版本；
-  先执行 40 项 Pilot，再每 200 项由 Main Session 做跨项目语义抽读。首轮 Pilot 已晋级但语义审计
-  未通过，重跑 Pilot、全量 Campaign、Compile、Macro/趋势刷新与线上发布尚未执行；
+  先执行 40 项 Pilot，再每 200 项由 Main Session 做跨项目语义抽读。前两轮 Pilot 已晋级但语义
+  审计未通过，第三轮 Pilot、全量 Campaign、Compile、Macro/趋势刷新与线上发布尚未执行；
 - 新任务使用 Project Analysis 2.2，强制业务/产品、商业模式和技术实现三类视角，并显式记录
   现实问题、需求来源、人类需要、技术问题、技术范畴、技术层级与技术栈事实/推断；
   Project Analysis 2.0 / 2.1 与旧 Agent Run 1.0 保持只读兼容，但不计入当前正式覆盖；

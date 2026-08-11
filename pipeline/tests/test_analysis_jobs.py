@@ -124,4 +124,4 @@ def test_analysis_job_fingerprint_uses_the_canonical_representative_record(
     assert jobs[0].required_model == "gpt-5.6-terra"
     assert jobs[0].required_reasoning_effort == "medium"
     assert jobs[0].required_service_tier == "standard"
-    assert jobs[0].prompt_version == "project-research-2.12"
+    assert jobs[0].prompt_version == "project-research-2.13"

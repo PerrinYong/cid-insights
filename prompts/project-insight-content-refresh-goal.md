@@ -10,7 +10,7 @@
 - Campaign 类型：`content_quality_refresh`；
 - Worker：20 个稳定 ChatGPT/Codex Desktop 原生子 Session；
 - 单项目模型：`gpt-5.6-terra`、`medium`、Standard（禁止 Fast）；
-- Project Prompt：`project-research-2.12`；
+- Project Prompt：`project-research-2.13`；
 - 内容策略：`content-quality-refresh-1.1`；
 - Pilot：40 个项目，即每个 Worker 先完成 2 个项目；
 - 正式范围：当前来源基线中具有来源对齐、合格正式 Analysis 的全部项目；
@@ -53,6 +53,9 @@
    等缺失槽位创建一次新 Session，并立即登记。不得每轮重建 Worker。
 5. 记录刷新前项目总数、当前 Prompt 版本分布、活动队列和当前 Serving/Data Version。不要在此时
    Compile、上传或发布。
+6. 每个刷新 Job 的 prior 必须是该项目最近一个合格、来源对齐且不含
+   `content-quality-self-review.json` 的预刷新 Analysis。此前失败或已被取代的内容刷新结果只用于
+   审计历史，不能成为后续刷新语义基线；否则已经丢失的具体概念无法恢复。
 
 ## 阶段二：40 项 Pilot
 
@@ -126,7 +129,7 @@ Prompt 做语义审计；确定性校验只证明 typed reference 和数字关�
 
 ## 完成条件
 
-- 冻结清单中每个项目都产生 `project-research-2.12` 的新正式 Analysis，或有明确异常记录；
+- 冻结清单中每个项目都产生 `project-research-2.13` 的新正式 Analysis，或有明确异常记录；
 - 无重复项目、无活动 Attempt、无未处理 Review/Repair/Failed；
 - 每个刷新 Bundle 包含完整标准文件和 `content-quality-self-review.json`；
 - Pilot 与后续检查点的 Main Session 语义审计通过；

@@ -85,6 +85,47 @@ def load_latest_eligible_analysis_directories(
     }
 
 
+def load_content_quality_refresh_baseline_directories(
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+) -> dict[str, tuple[AnalysisBundle, Path]]:
+    """Load the latest eligible pre-refresh bundle for each project.
+
+    A failed or superseded content refresh must never become the semantic source
+    for a later refresh, because it may already have dropped supported concepts.
+    Refresh bundles are identified by their required self-review artifact; older
+    formal bundles without an embedded Analysis Job remain valid baselines.
+    """
+    analyses_by_project: dict[str, list[tuple[AnalysisBundle, Path]]] = {}
+    if not analysis_root.exists():
+        return {}
+
+    for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
+        bundle = load_analysis_bundle(analysis_path.parent)
+        if bundle.content_quality_self_review is not None:
+            continue
+        if not analysis_bundle_meets_publication_policy(
+            bundle.run,
+            bundle.analysis.schema_version,
+            quality_policy.analysis_provenance,
+        ):
+            continue
+        analyses_by_project.setdefault(bundle.analysis.project_id, []).append(
+            (bundle, analysis_path.parent)
+        )
+
+    return {
+        project_id: max(
+            project_analyses,
+            key=lambda item: (
+                item[0].analysis.analyzed_at,
+                item[0].analysis.analysis_id,
+            ),
+        )
+        for project_id, project_analyses in analyses_by_project.items()
+    }
+
+
 def load_latest_eligible_analysis_bundles(
     analysis_root: Path,
     quality_policy: QualityPolicy,

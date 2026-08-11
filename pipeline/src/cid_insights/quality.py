@@ -24,7 +24,6 @@ from cid_insights.project_brief import (
     ProjectBrief,
     expected_project_brief_section_titles,
     first_paragraph,
-    follows_one_sentence_contract,
     normalize_brief_text,
     parse_project_brief,
 )
@@ -152,16 +151,6 @@ def check_analysis_content_consistency(bundle: AnalysisBundle) -> list[QualityCh
             == normalize_brief_text(bundle.analysis.editorial.one_sentence),
             "Project brief one-sentence summary matches the structured analysis.",
             "Project brief one-sentence summary differs from the structured analysis.",
-        )
-    )
-    checks.append(
-        _check(
-            "one_sentence_expresses_audience_and_mechanism",
-            follows_one_sentence_contract(bundle.analysis.editorial.one_sentence),
-            "One-sentence summary identifies an audience and solution mechanism.",
-            "One-sentence summary may be a generic feature restatement; review audience, "
-            "mechanism, and problem framing.",
-            failed_status=CheckStatus.REVIEW,
         )
     )
     resolved_evidence_ids = {item.evidence_id for item in bundle.evidence.evidence}

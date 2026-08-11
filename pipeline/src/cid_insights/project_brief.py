@@ -83,14 +83,3 @@ def expected_project_brief_section_titles(schema_version: str) -> tuple[str, ...
     if schema_version == "2.2":
         return PROJECT_BRIEF_SECTION_TITLES
     return LEGACY_PROJECT_BRIEF_SECTION_TITLES
-
-
-def follows_one_sentence_contract(value: str) -> bool:
-    normalized_value = normalize_brief_text(value)
-    if "面向" in normalized_value and "通过" in normalized_value:
-        return True
-
-    english_value = normalized_value.casefold()
-    has_audience = bool(re.search(r"\bfor\b", english_value))
-    has_mechanism = bool(re.search(r"\b(?:through|using|by)\b", english_value))
-    return has_audience and has_mechanism

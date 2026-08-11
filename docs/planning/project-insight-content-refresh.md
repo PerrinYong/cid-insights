@@ -29,16 +29,18 @@ Pilot 和检查点样本。
 - Analysis Job：1.5；
 - `reason` / `analysis_mode` / `trigger_mode`：`content_quality_refresh`；
 - Project Analysis：2.2；
-- Project Prompt：`project-research-2.12`；
+- Project Prompt：`project-research-2.13`；
 - 内容策略：`content-quality-refresh-1.1`；
 - 模型：`gpt-5.6-terra`、`medium`、Standard；
 - 并发：20 个稳定 Desktop Worker；
 - 输出：标准 Project Bundle，加 `content-quality-self-review.json`；
 - Macro/趋势 Prompt：`macro-insight-2.8`，模型为 `gpt-5.6-sol`、`medium`、Standard。
 
-刷新 Job 只有在当前项目具有来源对齐、合格正式 prior Analysis 时创建。缺失或 stale 项目先走普通
-增量研究。相同来源指纹与相同当前 Prompt 已经完成的项目不重复刷新；Campaign 启动时冻结目标
-Project ID 清单，活动 Job 与历史分配共同防止 20 个 Worker 重复领取。
+刷新 Job 只有在当前项目具有来源对齐、合格正式 prior Analysis 时创建。Job 始终绑定最近一个合格、
+来源对齐且不含 `content-quality-self-review.json` 的预刷新 Analysis 作为稳定语义基线；失败或已被
+取代的刷新结果保留为审计历史，但不能成为下一次刷新的 prior。缺失或 stale 项目先走普通增量研究。
+相同来源指纹与相同当前 Prompt 已经完成的项目不重复刷新；Campaign 启动时冻结目标 Project ID
+清单，活动 Job 与历史分配共同防止 20 个 Worker 重复领取。
 
 ## 4. 执行阶段
 
@@ -60,6 +62,10 @@ Pool 已登记 `worker-01` 至 `worker-20`；已有 Session 必须复用。
 策略升至 1.1 并重跑完整 Pilot。新 Pilot 必须确认“面向”没有被简单移位或同义改写，且全部自由
 文本使用自然、具体、可独立理解的项目语言；Taxonomy ID 只存在于 `taxonomy.*` 受控字段；prior
 中仍准确且受 Evidence 支持的具体概念、机制、边界和 Claim 类型不得被删除或泛化。
+
+第二轮 Pilot 的语言约束明显改善，但仍有同样 5 个语义回归锚点未恢复。调查确认第二轮 Job 读取的
+prior 是首轮失败刷新结果，而不是刷新前基线；被首轮删除的概念已经不在输入中。实现因此改为稳定
+预刷新基线，并将 Prompt 升至 2.13。第三轮 Pilot 必须从该基线重建，语义回归测试恢复后才可放行。
 
 ### 4.3 全量滚动刷新
 

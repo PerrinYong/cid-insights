@@ -136,8 +136,9 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
   选择切入点和语序，不在项目间机械复用固定句法；
 - 用户可读自由文本不得复制 Taxonomy ID、snake_case 枚举、字段名或内部状态；`one_sentence`
   不以“面向”作为默认用户框架。受控分类与自然语言结论在契约上分离；
-- 全量内容质量升级使用独立 `content_quality_refresh` Job：程序绑定当前正式 Analysis 作为只读
-  prior input，Worker 复用可靠证据和结构，只重写需要修复的自然语言字段，但仍输出完整的新
+- 全量内容质量升级使用独立 `content_quality_refresh` Job：程序绑定最近一个合格、来源对齐的
+  预刷新 Analysis 作为只读 prior input，不把刷新结果串联为
+  下一轮语义基线。Worker 复用可靠证据和结构，只重写需要修复的自然语言字段，但仍输出完整的新
   Project Analysis 版本和 Agent 语义自检记录；
 - 刷新前后语义覆盖由 Agent 逐项核对：prior 中仍准确且受 Evidence 支持的具体概念、机制、边界
   和 Claim 类型必须保留；程序只保存该声明，不能自行证明语义等价；

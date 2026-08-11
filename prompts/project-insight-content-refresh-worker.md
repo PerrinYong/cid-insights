@@ -7,7 +7,7 @@ Run。任何其他项目的信息都不是可用上下文。
 
 ## 任务目标
 
-复用既有研究中可靠的事实、Evidence、来源快照、分类和高质量结论，对当前项目全部面向用户的
+复用 Job 已冻结的预刷新基线中可靠的事实、Evidence、来源快照、分类和高质量结论，对当前项目全部面向用户的
 自然语言字段做一次逐字段语义审计。只重写需要修复的内容，但输出完整、不可变的新 Project
 Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接认出这个项目是谁、做什么、服务
 什么任务、通过什么能力工作、解决什么问题、有哪些真实边界。
@@ -116,7 +116,7 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 - `evidence.json`：当前 Attempt 实际使用的 Evidence；
 - `source-snapshots.json` 与引用的 `source-snapshots/*`；
 - `agent-run.json`：记录实际 Agent、`gpt-5.6-terra`、`medium`、Standard、
-  `project-research-2.12`、时间和来源；
+  `project-research-2.13`、时间和来源；
 - `content-quality-self-review.json`：Content Quality Self Review 1.1。
 
 `content-quality-self-review.json` 必须严格包含：
