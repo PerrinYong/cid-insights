@@ -4,6 +4,8 @@
 
 Campaign 为 `{{RUN_ID_PREFIX}}`，总预算 {{TOTAL_PROJECT_COUNT}} 个项目；程序已创建
 {{WORKER_COUNT}} 个互不重复的初始单项目 Run。
+Campaign 类型为 `{{CAMPAIGN_TYPE}}`。每个 Worker 还必须完整读取 `{{WORKER_PROMPT}}`；当类型为
+`content_quality_refresh` 时，该文件是逐项目语义质量契约，不能用普通回填规则替代。
 队列只包含程序判定当前需要正式 Insight 的项目。Worker 必须遵循 Job 的 `analysis_mode`；Job
 提供 prior analysis 时，将其作为只读研究上下文，只为证据缺口、冲突或关键状态补充研究，并
 输出符合当前完整契约的结果。
@@ -27,14 +29,16 @@ Campaign 为 `{{RUN_ID_PREFIX}}`，总预算 {{TOTAL_PROJECT_COUNT}} 个项目�
 3. 向每个 Worker 发送：
 
    ```text
-   请完整执行分配给你的 <请求文件>。先读取 AGENTS.md 和请求引用的 Prompt、Job、Schema；
+   请完整执行分配给你的 <请求文件>。先读取 AGENTS.md、`{{WORKER_PROMPT}}` 和请求引用的
+   Prompt、Job、Schema；
    只处理该 Run，只写 Job 指定的 output。Attempt 必须由程序开始和结束，尽力检索后仍未知的
    信息保留 unknown 或不写入，不因此自动请求复核。完成 validate-bundle 后报告实际模型配置、
    Project ID、Run ID、结果和输出路径。应在任务契约内自主作出研究判断；确实无法决定时，向
    主协调 Session 报告证据、可选方案和风险，不直接等待人类。不要执行任何共享状态、数据库、
    部署或 Git 操作。项目简介、摘要和分析结论必须保留具体任务、产品能力、问题及上游已知
-   信息；不得用可套用于无关项目的通用话术填充。完成程序校验前先执行专业 Prompt 规定的
-   信息密度替换测试。
+   信息；不得用可套用于无关项目的通用话术填充，也不得在不同项目间机械复用“面向—通过—
+   帮助”等固定句法。完成程序校验前先执行专业 Prompt 规定的信息密度、具体性和句式自然度
+   语义自检；程序校验本身只确认格式与关系。
    ```
 
 4. 记录 Desktop follow-up 确认的实际模型、推理强度和服务档位。持续监听 Worker 完成事件；

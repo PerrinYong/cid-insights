@@ -62,6 +62,31 @@ def test_desktop_workers_request_contains_isolated_run_assignments() -> None:
     assert "{{" not in request
 
 
+def test_content_refresh_workers_receive_the_specialized_prompt() -> None:
+    request = cid_insights.render_desktop_workers_request(
+        run_id_prefix="content-refresh-pilot",
+        campaign_type="content_quality_refresh",
+        assignments=[
+            {
+                "worker_id": "worker-01",
+                "project_id": "project-a",
+                "run_id": "analysis-content-refresh-pilot-worker-01-item-0001",
+                "job_id": "job-a",
+                "request_path": (
+                    "data/runs/analysis-content-refresh-pilot-worker-01-item-0001/agent-request.md"
+                ),
+                "session_action": "reuse",
+                "thread_id": "thread-a",
+                "host_id": "local",
+            }
+        ],
+    )
+
+    assert "Campaign 类型为 `content_quality_refresh`" in request
+    assert "prompts/project-insight-content-refresh-worker.md" in request
+    assert "{{" not in request
+
+
 def test_main_session_prompts_are_discoverable_and_current(capsys) -> None:
     catalog = cid_insights.load_control_steps()
     referenced_prompts: set[str] = set()
@@ -74,6 +99,7 @@ def test_main_session_prompts_are_discoverable_and_current(capsys) -> None:
         "prompts/maintenance-cycle.md",
         "prompts/macro-insight-goal.md",
         "prompts/online-publication.md",
+        "prompts/project-insight-content-refresh-goal.md",
         "prompts/project-insight-goal.md",
         "prompts/trend-insight-goal.md",
         "prompts/web-deployment.md",
@@ -90,11 +116,29 @@ def test_main_session_prompts_are_discoverable_and_current(capsys) -> None:
 
 def test_control_parser_accepts_desktop_worker_count() -> None:
     arguments = cid_insights.create_argument_parser().parse_args(
-        ["desktopworkers", "--run-id", "goal-wave-001", "--worker-count", "10"]
+        ["desktopworkers", "--run-id", "goal-wave-001", "--worker-count", "20"]
     )
 
     assert arguments.phase == "desktopworkers"
-    assert arguments.worker_count == 10
+    assert arguments.worker_count == 20
+
+
+def test_control_parser_accepts_full_content_refresh_campaign() -> None:
+    arguments = cid_insights.create_argument_parser().parse_args(
+        [
+            "insightrefresh",
+            "--run-id",
+            "content-refresh-all",
+            "--worker-count",
+            "20",
+            "--limit",
+            "2788",
+        ]
+    )
+
+    assert arguments.phase == "insightrefresh"
+    assert arguments.worker_count == 20
+    assert arguments.limit == 2788
 
 
 def test_desktop_worker_pool_persists_and_loads_stable_sessions(
@@ -124,14 +168,14 @@ def test_control_parser_accepts_desktop_worker_session_binding() -> None:
     assert arguments.worker_session == ["worker-01=thread-a"]
 
 
-def test_backfill_allows_ten_project_locked_parallel_runs(monkeypatch) -> None:
+def test_backfill_allows_twenty_project_locked_parallel_runs(monkeypatch) -> None:
     active_runs = [
         {
             "run_id": f"backfill-worker-{index}",
             "run_kind": "backfill",
             "recommended_action": "research",
         }
-        for index in range(1, 10)
+        for index in range(1, 20)
     ]
     pipeline_calls: list[tuple[str, ...]] = []
     monkeypatch.setattr(cid_insights, "require_baseline", lambda _message: None)
@@ -149,7 +193,7 @@ def test_backfill_allows_ten_project_locked_parallel_runs(monkeypatch) -> None:
         "inspect_coverage",
         lambda: {
             "coverage_complete": False,
-            "remaining_unqueued_project_count": 10,
+            "remaining_unqueued_project_count": 20,
         },
     )
     monkeypatch.setattr(
@@ -158,23 +202,23 @@ def test_backfill_allows_ten_project_locked_parallel_runs(monkeypatch) -> None:
         lambda *arguments: pipeline_calls.append(arguments),
     )
 
-    cid_insights.phase_backfill("backfill-worker-10", 1, "trend_balanced")
+    cid_insights.phase_backfill("backfill-worker-20", 1, "trend_balanced")
 
     assert pipeline_calls[0][:3] == (
         "prepare-backfill",
         "--run-id",
-        "backfill-worker-10",
+        "backfill-worker-20",
     )
 
 
-def test_backfill_rejects_an_eleventh_parallel_run(monkeypatch) -> None:
+def test_backfill_rejects_a_twenty_first_parallel_run(monkeypatch) -> None:
     active_runs = [
         {
             "run_id": f"backfill-worker-{index}",
             "run_kind": "backfill",
             "recommended_action": "research",
         }
-        for index in range(1, 11)
+        for index in range(1, 21)
     ]
     monkeypatch.setattr(cid_insights, "require_baseline", lambda _message: None)
     monkeypatch.setattr(
@@ -188,11 +232,11 @@ def test_backfill_rejects_an_eleventh_parallel_run(monkeypatch) -> None:
     )
 
     try:
-        cid_insights.phase_backfill("backfill-worker-11", 1, "trend_balanced")
+        cid_insights.phase_backfill("backfill-worker-21", 1, "trend_balanced")
     except cid_insights.ControlPlaneError as error:
-        assert "At most 10 active backfill runs" in str(error)
+        assert "At most 20 active backfill runs" in str(error)
     else:
-        raise AssertionError("an eleventh active backfill run must be rejected")
+        raise AssertionError("a twenty-first active backfill run must be rejected")
 
 
 def test_codex_launch_environment_exposes_workspace_input_and_output_paths(

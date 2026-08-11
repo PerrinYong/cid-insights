@@ -62,7 +62,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 | --- | --- |
 | 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review`、`ResumeReview` |
 | 增量来源 | `Prepare` → `Research` → `Finalize` → `Status` |
-| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`DesktopWorkerAdvance` |
+| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`InsightRefresh`、`DesktopWorkerAdvance` |
 | 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` |
 | 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
 | ECS 部署 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；检查用 `EcsStatus`、`EcsSmoke` |
@@ -131,8 +131,10 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
 
 1. 正式入口必须先由程序创建 Job；不得绕过队列直接写 `data/analysis-artifacts/`。
 2. 程序按项目、来源指纹、正式资产和活动 Job 判断当前待分析队列；执行前仍须调用 Attempt
-   检查。已有合格正式结果且来源未实质变化的项目不得重复分析。Job 如提供 prior analysis，
-   Agent 只把它作为只读研究上下文，并产出符合当前完整契约的新结果。
+   检查。已有合格正式结果且来源未实质变化的项目不得通过普通入口重复分析。Owner 明确授权的
+   全量内容质量升级只通过 `InsightRefresh` 创建 `content_quality_refresh` Job，并按当前 Prompt
+   版本去重。Job 如提供 prior analysis，Agent 只把它作为只读研究上下文，并产出符合当前完整
+   契约的新结果。
 3. Agent 只写 Job 指定的 `output/`；`Finalize` 负责校验和晋级。
    Worker 必须执行带 `--job` 的 `validate-bundle`；该前置门禁同时校验受控 Taxonomy，失败时在
    同一 Attempt 内修正，不能把确定性错误推迟给协调器。
@@ -162,6 +164,11 @@ ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和�
     变化”“值得关注”或“反映某种趋势”。若一句话在删除项目名、指标 ID 和数字后仍可原样用于多个
     无关对象，则视为低信息量失败。公开资料不足时保留精确的 `unknown` 边界，不得用通用话术填充；
     已知的上游简介信息不得在提炼中丢失。
+14. `editorial.one_sentence` 不得在项目间机械复用“面向—通过—帮助”等固定句法。句子应由当前
+    项目最具辨识度的能力、场景、任务、输入输出、痛点或产品形态自然展开；不能靠模板轮换、
+    同义词替换或随机改写制造表面多样性，也不能为了变化牺牲准确性和证据边界。信息密度、句式
+    自然度与语言审美由版本化 Prompt 和 Agent 语义自检约束；程序只校验输出格式、引用和关系，
+    不得声称已经判断自然语言内容质量。
 
 ## 4. ChatGPT Desktop Session 入口
 
@@ -175,6 +182,7 @@ Main Session 的启动消息只说明本次任务和参数，完整协调规则�
 | 聊天式维护评估 | `prompts/maintenance-assessment.md` |
 | 统一维护 | `prompts/maintenance-cycle.md` |
 | 长期项目 Insight Goal | `prompts/project-insight-goal.md` |
+| 全量项目内容质量刷新 | `prompts/project-insight-content-refresh-goal.md` |
 | 总体、周/月/季和专题宏观 Insight | `prompts/macro-insight-goal.md` |
 | 趋势 Insight | `prompts/trend-insight-goal.md` |
 | 数据提交与 Web 数据发布 | `prompts/online-publication.md` |
@@ -198,7 +206,18 @@ Main Session 的启动消息只说明本次任务和参数，完整协调规则�
 调用 `DesktopWorkerAdvance -RunId <campaign-id> -WorkerId <worker-id>` 完成 Finalize 与原子
 补位，并把新项目发回同一 Session；不等待其他 Worker。`DesktopWorkerNext` 只用于当前 Run 已
 单独 Finalize 后的恢复。单个异常只暂停对应 Worker，其余继续。并发
-上限为 10；尽力检索后仍无法确认的信息保持 unknown 或不写入，信息缺失本身不是复核理由。
+上限为 20；尽力检索后仍无法确认的信息保持 unknown 或不写入，信息缺失本身不是复核理由。
+
+全量自然语言质量升级使用：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase InsightRefresh -RunId <campaign-id> `
+  -WorkerCount 20 [-Limit <总项目数>]
+```
+
+Main Session 必须完整执行 `prompts/project-insight-content-refresh-goal.md`；逐项目 Worker 必须额外
+执行 `prompts/project-insight-content-refresh-worker.md`。该模式复用当前正式 Analysis 与 Evidence，
+但输出完整的新版本；程序只验证格式和关系，Pilot 与 Agent 第二遍审阅负责语义质量。
 
 单批指定项目或接下来 N 个：
 

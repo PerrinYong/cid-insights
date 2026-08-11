@@ -1,0 +1,92 @@
+# Project Insight 全量内容质量刷新方案
+
+## 1. 背景与结论
+
+当前线上低信息简介不是 Web 临时生成：已确认有 62 个正式 Analysis 来自同一次增量运行并携带
+模板性 `editorial.one_sentence`，Serving、RDS Web Release 和前端只是原样呈现。历史回填抽样
+多数质量较好，但 Owner 决定对当前全部项目执行一次统一 Prompt 标准刷新，以同时处理未命中已知
+模板句的潜在低信息字段，并建立后续 Project、Macro 和趋势内容质量基线。
+
+本次不从零重做全部研究。每个 Job 绑定当前正式 Analysis 作为不可变 prior input，复用可靠
+Evidence、来源快照、Taxonomy、事实和高质量文字；Worker 逐字段审计自然语言，只重写需要修复的
+内容，再输出完整的新 Analysis 版本。
+
+## 2. 语义与程序边界
+
+自然语言是否具体、真实、属于当前项目、有洞察或表达自然，只能由版本化 Prompt、逐项目 Worker
+第二遍审阅和 Main Session 跨项目审计约束。程序只负责：
+
+- 冻结项目清单、绑定 prior Analysis 和来源指纹；
+- Job、Attempt、Worker、去重、恢复和不可变晋级；
+- JSON Schema、必需文件、ID、Evidence 引用、Taxonomy 和跨文件关系；
+- 记录 Agent 自己提交的 `content-quality-self-review.json`，但不把自我声明当作程序已理解语义。
+
+禁止新增关键词黑名单、相似度阈值或句式评分器并将其称为语义校验。Main Session 必须实际阅读
+Pilot 和检查点样本。
+
+## 3. 生产契约
+
+- Analysis Job：1.5；
+- `reason` / `analysis_mode` / `trigger_mode`：`content_quality_refresh`；
+- Project Analysis：2.2；
+- Project Prompt：`project-research-2.11`；
+- 内容策略：`content-quality-refresh-1.0`；
+- 模型：`gpt-5.6-terra`、`medium`、Standard；
+- 并发：20 个稳定 Desktop Worker；
+- 输出：标准 Project Bundle，加 `content-quality-self-review.json`；
+- Macro/趋势 Prompt：`macro-insight-2.8`，模型为 `gpt-5.6-sol`、`medium`、Standard。
+
+刷新 Job 只有在当前项目具有来源对齐、合格正式 prior Analysis 时创建。缺失或 stale 项目先走普通
+增量研究。相同来源指纹与相同当前 Prompt 已经完成的项目不重复刷新；Campaign 启动时冻结目标
+Project ID 清单，活动 Job 与历史分配共同防止 20 个 Worker 重复领取。
+
+## 4. 执行阶段
+
+### 4.1 准备
+
+执行 `Preflight`、`Inspect`、`Status`，先处理活动 Attempt、Review/Repair 和来源增量。确认 Worker
+Pool 已登记 `worker-01` 至 `worker-20`；已有 Session 必须复用。
+
+### 4.2 Pilot
+
+以 20 Worker 处理 40 个项目。Main Session 逐份阅读全部新旧 Analysis、上游简介、Brief、Claims
+和自检文件，同时跨项目检查事实归属、信息保留、虚假内容、unknown 边界和句式趋同。任何系统性
+问题都通过升版 Prompt 和重跑 Pilot 解决，不对个别正式资产做无审计手改。
+
+### 4.3 全量滚动刷新
+
+Pilot 通过后，`InsightRefresh` 冻结剩余清单并由 20 Worker 完成即补位。每 200 个成功项目执行
+一次 `Status` 和 Main Session 抽读；不在循环中 Compile、构建 Web、截图、上传或发布。单个异常
+只暂停对应 Worker。
+
+### 4.4 编译与宏观内容
+
+全部 Project Insight 晋级后只 Compile 一次。为当前需要使用的最新完整周、完整月和趋势窗口创建
+新 Macro Report 版本，历史报告保持不可变。Macro Agent 使用冻结研究包和 typed references，
+Main Session 在 `MacroFinalize` 前后阅读自然语言内容；程序通过只证明数字和引用关系合法。
+
+## 5. 单项目提效方式
+
+1. 先从 prior bundle 和当前上游简介建立当前项目事实清单；
+2. 默认读取已经冻结的来源快照，不重复联网；只有证据缺口、冲突或当前状态依赖时才访问官方源；
+3. 可靠结构化字段、Evidence、Taxonomy 和高质量文字可以保留；
+4. 审计 `editorial`、问题/产品/差异、业务/商业/技术自由文本、Claims 和全部 Brief；
+5. 即使只改少数字段，也创建新 `analysis_id` 并输出完整 Bundle，不覆盖旧版本。
+
+`one_sentence` 必须保留具体用户任务/场景、能力/工作流和问题/结果，但这些是语义要素，不是固定
+句法。句子从项目最有辨识度的事实自然展开，禁止批量复用“面向—通过—帮助”或通过模板轮换制造
+表面多样性。
+
+## 6. 完成条件
+
+- 冻结清单全部使用当前 Project Prompt 生成新正式版本，或有明确异常记录；
+- 无重复、活动 Attempt、未处理 Review/Repair/Failed；
+- 每个刷新 Bundle 都有完整标准文件和 Agent 语义自检文件；
+- 40 项 Pilot 和每 200 项检查点完成 Main Session 语义审计；
+- 全量后只 Compile 一次，并生成需要的当前 Macro/趋势新版本；
+- 数据库提交、Web Release、部署和 Git 均保持独立授权边界。
+
+Main Session 的完整执行契约见
+[`prompts/project-insight-content-refresh-goal.md`](../../prompts/project-insight-content-refresh-goal.md)，
+逐项目契约见
+[`prompts/project-insight-content-refresh-worker.md`](../../prompts/project-insight-content-refresh-worker.md)。

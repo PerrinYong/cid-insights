@@ -36,6 +36,7 @@
         "incremental_change",
         "incremental_queue",
         "specified_projects",
+        "content_quality_refresh",
         "legacy_unknown"
       ],
       "title": "Trigger Mode",

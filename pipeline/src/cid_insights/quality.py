@@ -224,6 +224,21 @@ def review_analysis_bundle(
     checks = check_analysis_content_consistency(bundle)
     checks.append(
         _check(
+            "content_quality_self_review_recorded",
+            job.analysis_mode != "content_quality_refresh"
+            or (
+                bundle.content_quality_self_review is not None
+                and bundle.content_quality_self_review.decision == "pass"
+            ),
+            "The refresh bundle includes the Agent's passing semantic self-review declaration.",
+            (
+                "Content quality refresh requires a passing Agent-authored self-review; "
+                "the program validates only its format and relations, not semantic truth."
+            ),
+        )
+    )
+    checks.append(
+        _check(
             "project_identity_matches",
             bundle.analysis.project_id == job.project_id
             and bundle.run.project_id == job.project_id,

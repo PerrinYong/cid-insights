@@ -51,6 +51,7 @@ from cid_insights.workflows.daily import (
     bootstrap_source_baseline,
     create_daily_run_workspace,
     prepare_backfill_run,
+    prepare_content_quality_refresh_run,
     prepare_daily_run,
     prepare_manual_review_run,
 )
@@ -437,6 +438,35 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     backfill.add_argument(
+        "--triggered-via",
+        choices=TRIGGERED_VIA_CHOICES,
+        default="pipeline_cli",
+    )
+
+    content_refresh = subparsers.add_parser(
+        "prepare-content-quality-refresh",
+        help="Create one refresh Job seeded by the project's current formal Analysis",
+    )
+    content_refresh.add_argument("--run-id", required=True)
+    content_refresh.add_argument("--root", type=Path, default=Path("data/runs"))
+    content_refresh.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    content_refresh.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    content_refresh.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    content_refresh.add_argument("--taxonomy-version", default="2026.2")
+    content_refresh.add_argument("--project-id", required=True)
+    content_refresh.add_argument(
         "--triggered-via",
         choices=TRIGGERED_VIA_CHOICES,
         default="pipeline_cli",
@@ -921,6 +951,29 @@ def main() -> None:
                 collected_from=args.collected_from,
                 collected_through=args.collected_through,
                 selection_strategy=args.selection_strategy,
+                triggered_via=args.triggered_via,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "prepare-content-quality-refresh":
+        try:
+            summary_path = prepare_content_quality_refresh_run(
+                runs_root=args.root,
+                run_id=args.run_id,
+                baseline_path=args.baseline,
+                taxonomy_version=args.taxonomy_version,
+                project_id=args.project_id,
+                analysis_root=args.analysis_root,
+                quality_policy_path=args.quality_policy,
                 triggered_via=args.triggered_via,
             )
         except (

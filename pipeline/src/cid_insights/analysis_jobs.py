@@ -23,6 +23,8 @@ from cid_insights.contracts.source import (
 from cid_insights.model_policy import PROJECT_INSIGHT_MODEL_POLICY
 from cid_insights.source_records import representative_source_records
 
+PROJECT_INSIGHT_PROMPT_VERSION = "project-research-2.11"
+
 ANALYSIS_REASON_PRIORITY = {
     ChangeKind.PRIMARY_URL_CHANGED: 0,
     ChangeKind.STATUS_CHANGED: 1,
@@ -81,9 +83,17 @@ def create_analysis_job_for_record(
     triggered_via: str,
     requested_at: datetime | None = None,
     prior_analysis: tuple[AnalysisBundle, Path] | None = None,
+    analysis_mode: str | None = None,
 ) -> AnalysisJob:
-    if prior_analysis is not None:
+    if analysis_mode == "content_quality_refresh":
+        if prior_analysis is None:
+            raise ValueError("content quality refresh requires a prior analysis")
+        reason = "content_quality_refresh"
+    elif prior_analysis is not None:
         reason = "perspective_upgrade"
+        analysis_mode = "perspective_upgrade"
+    else:
+        analysis_mode = "full_research"
     job_id = f"{run_id}-{record.project_id}-{reason}"
     job_source_record = source_record_input(record)
     prior_reference = None
@@ -98,7 +108,7 @@ def create_analysis_job_for_record(
             bundle_sha256=bundle_sha256,
         )
     return AnalysisJob(
-        schema_version="1.4",
+        schema_version="1.5" if analysis_mode == "content_quality_refresh" else "1.4",
         job_id=job_id,
         run_id=run_id,
         project_id=record.project_id,
@@ -107,7 +117,7 @@ def create_analysis_job_for_record(
         source_record=job_source_record,
         research_targets=_research_targets(record),
         required_schema="project-analysis-2.2",
-        prompt_version="project-research-2.10",
+        prompt_version=PROJECT_INSIGHT_PROMPT_VERSION,
         evidence_snapshot_requirement="required",
         taxonomy_version=taxonomy_version,
         output_directory=(run_directory / "jobs" / "pending" / job_id / "output").as_posix(),
@@ -117,7 +127,7 @@ def create_analysis_job_for_record(
         required_model=PROJECT_INSIGHT_MODEL_POLICY.model,
         required_reasoning_effort=PROJECT_INSIGHT_MODEL_POLICY.reasoning_effort,
         required_service_tier=PROJECT_INSIGHT_MODEL_POLICY.service_tier,
-        analysis_mode="perspective_upgrade" if prior_analysis is not None else "full_research",
+        analysis_mode=analysis_mode,
         prior_analysis=prior_reference,
     )
 

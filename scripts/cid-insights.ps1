@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "ResumeReview", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "DesktopWorkerAdvance", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "Progress", "Review", "ResumeReview", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "InsightRefresh", "DesktopWorkerAdvance", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$Step,
@@ -12,13 +12,13 @@ param(
 
     [string]$JobId,
 
-    [ValidateRange(1, 100)]
+    [ValidateRange(1, 10000)]
     [int]$Limit,
 
     [ValidateRange(1, 100)]
     [int]$BatchCount,
 
-    [ValidateRange(1, 10)]
+    [ValidateRange(1, 20)]
     [int]$WorkerCount,
 
     [ValidatePattern("^worker-[0-9]{2}$")]

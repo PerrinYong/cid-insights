@@ -1,0 +1,176 @@
+{
+  "$defs": {
+    "ContentQualityFact": {
+      "additionalProperties": false,
+      "properties": {
+        "statement": {
+          "maxLength": 500,
+          "minLength": 4,
+          "title": "Statement",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "statement",
+        "evidence_ids"
+      ],
+      "title": "ContentQualityFact",
+      "type": "object"
+    },
+    "ContentQualitySemanticChecks": {
+      "additionalProperties": false,
+      "properties": {
+        "project_identity_consistent": {
+          "title": "Project Identity Consistent",
+          "type": "boolean"
+        },
+        "source_description_preserved": {
+          "title": "Source Description Preserved",
+          "type": "boolean"
+        },
+        "specific_user_task_or_scenario": {
+          "title": "Specific User Task Or Scenario",
+          "type": "boolean"
+        },
+        "specific_product_capability_or_workflow": {
+          "title": "Specific Product Capability Or Workflow",
+          "type": "boolean"
+        },
+        "specific_problem_or_outcome": {
+          "title": "Specific Problem Or Outcome",
+          "type": "boolean"
+        },
+        "no_cross_project_content": {
+          "title": "No Cross Project Content",
+          "type": "boolean"
+        },
+        "no_unsupported_fact": {
+          "title": "No Unsupported Fact",
+          "type": "boolean"
+        },
+        "no_generic_filler": {
+          "title": "No Generic Filler",
+          "type": "boolean"
+        },
+        "one_sentence_syntax_is_natural": {
+          "title": "One Sentence Syntax Is Natural",
+          "type": "boolean"
+        },
+        "brief_consistent_with_analysis": {
+          "title": "Brief Consistent With Analysis",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_identity_consistent",
+        "source_description_preserved",
+        "specific_user_task_or_scenario",
+        "specific_product_capability_or_workflow",
+        "specific_problem_or_outcome",
+        "no_cross_project_content",
+        "no_unsupported_fact",
+        "no_generic_filler",
+        "one_sentence_syntax_is_natural",
+        "brief_consistent_with_analysis"
+      ],
+      "title": "ContentQualitySemanticChecks",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Agent-authored semantic self-review; its truth is not inferred by the program.",
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "policy_version": {
+      "const": "content-quality-refresh-1.0",
+      "default": "content-quality-refresh-1.0",
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "project_id": {
+      "pattern": "^project-[a-zA-Z0-9._-]+$",
+      "title": "Project Id",
+      "type": "string"
+    },
+    "prior_analysis_id": {
+      "pattern": "^analysis-[a-zA-Z0-9._-]+$",
+      "title": "Prior Analysis Id",
+      "type": "string"
+    },
+    "new_analysis_id": {
+      "pattern": "^analysis-[a-zA-Z0-9._-]+$",
+      "title": "New Analysis Id",
+      "type": "string"
+    },
+    "fact_inventory": {
+      "items": {
+        "$ref": "#/$defs/ContentQualityFact"
+      },
+      "minItems": 1,
+      "title": "Fact Inventory",
+      "type": "array"
+    },
+    "rewritten_fields": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Rewritten Fields",
+      "type": "array"
+    },
+    "preserved_fields": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Preserved Fields",
+      "type": "array"
+    },
+    "unknown_boundaries": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Unknown Boundaries",
+      "type": "array"
+    },
+    "checks": {
+      "$ref": "#/$defs/ContentQualitySemanticChecks"
+    },
+    "decision": {
+      "enum": [
+        "pass",
+        "needs_repair"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "notes": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+    }
+  },
+  "required": [
+    "project_id",
+    "prior_analysis_id",
+    "new_analysis_id",
+    "fact_inventory",
+    "checks",
+    "decision"
+  ],
+  "title": "ContentQualitySelfReview",
+  "type": "object"
+}

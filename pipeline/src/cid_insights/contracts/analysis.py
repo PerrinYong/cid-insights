@@ -51,13 +51,13 @@ class SourceRecordInput(ContractModel):
 
 class PriorAnalysisReference(ContractModel):
     analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
-    schema_version: Literal["2.0", "2.1"]
+    schema_version: Literal["2.0", "2.1", "2.2"]
     bundle_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
     input_directory: Literal["input/prior-analysis"] = "input/prior-analysis"
 
 
 class AnalysisJob(ContractModel):
-    schema_version: Literal["1.0", "1.1", "1.2", "1.3", "1.4"] = "1.1"
+    schema_version: Literal["1.0", "1.1", "1.2", "1.3", "1.4", "1.5"] = "1.1"
     job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
@@ -71,6 +71,7 @@ class AnalysisJob(ContractModel):
         "manual_review",
         "historical_backfill",
         "perspective_upgrade",
+        "content_quality_refresh",
     ]
     source_record: SourceRecordInput
     research_targets: list[
@@ -94,14 +95,22 @@ class AnalysisJob(ContractModel):
     taxonomy_version: str
     output_directory: str
     trigger_mode: (
-        Literal["incremental_change", "incremental_queue", "specified_projects"] | None
+        Literal[
+            "incremental_change",
+            "incremental_queue",
+            "specified_projects",
+            "content_quality_refresh",
+        ]
+        | None
     ) = None
     triggered_via: Literal["pipeline_cli", "owner_control", "scheduled_task"] | None = None
     requested_at: AwareDatetime | None = None
     required_model: str | None = Field(default=None, min_length=1)
     required_reasoning_effort: Literal["medium"] | None = None
     required_service_tier: Literal["standard"] | None = None
-    analysis_mode: Literal["full_research", "perspective_upgrade"] | None = None
+    analysis_mode: (
+        Literal["full_research", "perspective_upgrade", "content_quality_refresh"] | None
+    ) = None
     prior_analysis: PriorAnalysisReference | None = None
 
     @model_validator(mode="after")
@@ -110,7 +119,7 @@ class AnalysisJob(ContractModel):
             self.trigger_mode is None or self.triggered_via is None or self.requested_at is None
         ):
             raise ValueError("Analysis Job 1.2 requires complete trigger metadata")
-        if self.schema_version in {"1.3", "1.4"} and (
+        if self.schema_version in {"1.3", "1.4", "1.5"} and (
             self.trigger_mode is None
             or self.triggered_via is None
             or self.requested_at is None
@@ -119,11 +128,13 @@ class AnalysisJob(ContractModel):
             or self.required_service_tier is None
         ):
             raise ValueError("Analysis Job 1.3+ requires trigger metadata and model policy")
-        if self.schema_version == "1.4":
+        if self.schema_version in {"1.4", "1.5"}:
             if self.analysis_mode is None:
-                raise ValueError("Analysis Job 1.4 requires analysis_mode")
+                raise ValueError("Analysis Job 1.4+ requires analysis_mode")
             if self.analysis_mode == "perspective_upgrade" and self.prior_analysis is None:
                 raise ValueError("perspective upgrade requires a prior analysis reference")
+            if self.analysis_mode == "content_quality_refresh" and self.prior_analysis is None:
+                raise ValueError("content quality refresh requires a prior analysis reference")
             if self.analysis_mode == "full_research" and self.prior_analysis is not None:
                 raise ValueError("full research must not reference a prior analysis")
         return self
@@ -266,6 +277,48 @@ class AnalysisQuality(ContractModel):
     unknown_fields: list[str] = Field(default_factory=list)
     review_required: bool
     review_reasons: list[str] = Field(default_factory=list)
+
+
+class ContentQualityFact(ContractModel):
+    statement: str = Field(min_length=4, max_length=500)
+    evidence_ids: list[str] = Field(min_length=1)
+
+
+class ContentQualitySemanticChecks(ContractModel):
+    project_identity_consistent: bool
+    source_description_preserved: bool
+    specific_user_task_or_scenario: bool
+    specific_product_capability_or_workflow: bool
+    specific_problem_or_outcome: bool
+    no_cross_project_content: bool
+    no_unsupported_fact: bool
+    no_generic_filler: bool
+    one_sentence_syntax_is_natural: bool
+    brief_consistent_with_analysis: bool
+
+
+class ContentQualitySelfReview(ContractModel):
+    """Agent-authored semantic self-review; its truth is not inferred by the program."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    policy_version: Literal["content-quality-refresh-1.0"] = "content-quality-refresh-1.0"
+    project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
+    prior_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
+    new_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
+    fact_inventory: list[ContentQualityFact] = Field(min_length=1)
+    rewritten_fields: list[str] = Field(default_factory=list)
+    preserved_fields: list[str] = Field(default_factory=list)
+    unknown_boundaries: list[str] = Field(default_factory=list)
+    checks: ContentQualitySemanticChecks
+    decision: Literal["pass", "needs_repair"]
+    notes: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def decision_matches_agent_declarations(self) -> ContentQualitySelfReview:
+        declared_checks = self.checks.model_dump().values()
+        if self.decision == "pass" and not all(declared_checks):
+            raise ValueError("a passing content quality self-review requires all declarations")
+        return self
 
 
 class ProjectAnalysis(ContractModel):
@@ -495,6 +548,7 @@ class AnalysisExecutionRecord(ContractModel):
         "incremental_change",
         "incremental_queue",
         "specified_projects",
+        "content_quality_refresh",
         "legacy_unknown",
     ]
     triggered_via: Literal[
@@ -547,6 +601,7 @@ class AnalysisBundle(ContractModel):
     execution: AnalysisExecutionRecord | None = None
     source_snapshots: ResearchSourceSnapshotCollection | None = None
     research_attempts: ResearchAttemptLedger | None = None
+    content_quality_self_review: ContentQualitySelfReview | None = None
     review_resolution: HumanReviewResolution | None = None
     brief_path: Path | None = None
 
@@ -563,12 +618,32 @@ class AnalysisBundle(ContractModel):
             project_ids.add(self.review_resolution.project_id)
         if self.research_attempts is not None:
             project_ids.add(self.research_attempts.project_id)
+        if self.content_quality_self_review is not None:
+            project_ids.add(self.content_quality_self_review.project_id)
         if self.job is not None:
             project_ids.add(self.job.project_id)
         if self.execution is not None:
             project_ids.add(self.execution.project_id)
         if len(project_ids) != 1:
             raise ValueError("project_id must match across the analysis bundle")
+        if self.content_quality_self_review is not None:
+            if self.content_quality_self_review.new_analysis_id != self.analysis.analysis_id:
+                raise ValueError("content quality self-review must reference the new analysis_id")
+            if (
+                self.job is not None
+                and self.job.prior_analysis is not None
+                and self.content_quality_self_review.prior_analysis_id
+                != self.job.prior_analysis.analysis_id
+            ):
+                raise ValueError("content quality self-review must reference the prior analysis_id")
+            evidence_ids = {item.evidence_id for item in self.evidence.evidence}
+            referenced_evidence_ids = {
+                evidence_id
+                for fact in self.content_quality_self_review.fact_inventory
+                for evidence_id in fact.evidence_ids
+            }
+            if not referenced_evidence_ids <= evidence_ids:
+                raise ValueError("content quality fact inventory references unknown evidence_ids")
         if self.job is not None and self.job.job_id != self.run.job_id:
             raise ValueError("Analysis Job job_id must match the Agent run")
         if (

@@ -470,6 +470,7 @@ def test_export_schemas_command_keeps_public_filenames(
         "macro-insight-report.schema.json",
         "analysis-job.schema.json",
         "analysis-execution.schema.json",
+        "content-quality-self-review.schema.json",
         "evidence.schema.json",
         "project-analysis.schema.json",
         "source-manifest.schema.json",

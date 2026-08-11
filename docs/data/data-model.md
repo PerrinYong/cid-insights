@@ -185,6 +185,11 @@ Analysis Job 1.2 默认要求 Evidence 1.1 和来源快照，并记录触发模�
 时间。1.0 / 1.1 只用于读取历史资产的显式
 兼容路径，新任务不得降级生成缺少快照的 Evidence。
 
+Analysis Job 1.5 增加 `content_quality_refresh` 模式。该模式必须引用当前 Project Analysis 2.2
+prior bundle，使用当前 Project Prompt 输出完整新版本，并额外保存 Agent 编写的
+`content-quality-self-review.json`。程序只校验该自检文件的 Schema、ID 与 Evidence 引用关系，
+不从布尔声明推导自然语言已经通过语义质量判断。
+
 ## 9. AnalysisArtifact
 
 从项目资料生成的结构化理解。
@@ -217,6 +222,10 @@ Analysis Job 1.2 默认要求 Evidence 1.1 和来源快照，并记录触发模�
 工作流、具体问题或结果；`short_summary` 必须保留上游简介中已知的项目定位、主要功能和必要
 边界。任何可在替换项目名后用于多个无关项目的通用句都不满足语义契约。公开信息不足时以精确
 `unknown` 和限制描述缺口，不得生成看似完整但没有对象特有信息的摘要。
+
+`one_sentence` 的信息要素是语义要求，不是固定语法模板。不同项目不得机械复用“面向—通过—
+帮助”等同一骨架；Agent 应按对象最突出的能力、场景、任务、输入输出、痛点或产品形态自然选择
+切入点和语序。程序只验证字段存在、长度及跨文件一致性，句式自然度和内容质量由 Prompt 约束。
 
 ### 9.1 AnalysisExecutionRecord
 

@@ -11,7 +11,8 @@
         "schema_version": {
           "enum": [
             "2.0",
-            "2.1"
+            "2.1",
+            "2.2"
           ],
           "title": "Schema Version",
           "type": "string"
@@ -120,7 +121,8 @@
         "1.1",
         "1.2",
         "1.3",
-        "1.4"
+        "1.4",
+        "1.5"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -154,7 +156,8 @@
         "link_unreachable",
         "manual_review",
         "historical_backfill",
-        "perspective_upgrade"
+        "perspective_upgrade",
+        "content_quality_refresh"
       ],
       "title": "Reason",
       "type": "string"
@@ -217,7 +220,8 @@
           "enum": [
             "incremental_change",
             "incremental_queue",
-            "specified_projects"
+            "specified_projects",
+            "content_quality_refresh"
           ],
           "type": "string"
         },
@@ -302,7 +306,8 @@
         {
           "enum": [
             "full_research",
-            "perspective_upgrade"
+            "perspective_upgrade",
+            "content_quality_refresh"
           ],
           "type": "string"
         },

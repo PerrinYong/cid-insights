@@ -126,12 +126,22 @@
       "session_prompt": "prompts/project-insight-goal.md"
     },
     {
+      "id": "insightrefresh",
+      "category": "project_insight",
+      "execution": "desktop_child_sessions",
+      "purpose": "冻结当前正式项目清单，复用既有 Analysis/Evidence，以 20 个稳定 Worker 滚动刷新全部项目的自然语言内容质量。",
+      "phase": "InsightRefresh",
+      "arguments": "--run-id <campaign-id> --worker-count <1..20> [--limit <总项目数>]",
+      "prompt": "prompts/project-insight-content-refresh-worker.md",
+      "session_prompt": "prompts/project-insight-content-refresh-goal.md"
+    },
+    {
       "id": "desktopworkeradvance",
       "category": "project_insight",
       "execution": "desktop_child_sessions",
       "purpose": "处理单个 Worker 的完成事件：Finalize 当前 Run，并立即原子领取下一个合格待分析项目。",
       "phase": "DesktopWorkerAdvance",
-      "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-10>"
+      "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-20>"
     },
     {
       "id": "desktopworkernext",
@@ -139,7 +149,7 @@
       "execution": "desktop_child_sessions",
       "purpose": "恢复入口：为已经单独 Finalize 的空闲 Worker 原子领取下一个合格待分析项目。",
       "phase": "DesktopWorkerNext",
-      "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-10>"
+      "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-20>"
     },
     {
       "id": "finalize",

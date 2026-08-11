@@ -28,7 +28,7 @@ MACRO_AGENT_OUTPUT_FILENAMES = (
 )
 MACRO_OUTPUT_FILENAMES = (*MACRO_AGENT_OUTPUT_FILENAMES, "macro-report.md")
 MACRO_JOB_FILENAME = "macro-insight-job.json"
-MACRO_PROMPT_VERSION = "macro-insight-2.7"
+MACRO_PROMPT_VERSION = "macro-insight-2.8"
 MACRO_REPORT_SCHEMA_VERSION = "2.1"
 _TYPED_REFERENCE = re.compile(
     r"\{\{(metric|matrix|insight_candidate|comparison|rolling_window|trend|chart):([^:}]+):([^}]+)\}\}"

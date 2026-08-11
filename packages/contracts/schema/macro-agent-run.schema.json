@@ -203,7 +203,8 @@
         "macro-insight-2.4",
         "macro-insight-2.5",
         "macro-insight-2.6",
-        "macro-insight-2.7"
+        "macro-insight-2.7",
+        "macro-insight-2.8"
       ],
       "title": "Prompt Version",
       "type": "string"

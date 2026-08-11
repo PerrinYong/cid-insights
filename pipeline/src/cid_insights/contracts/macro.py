@@ -56,6 +56,7 @@ class MacroInsightJob(ContractModel):
         "macro-insight-2.5",
         "macro-insight-2.6",
         "macro-insight-2.7",
+        "macro-insight-2.8",
     ] = "macro-insight-1.1"
     report_schema_version: Literal["1.0", "2.0", "2.1"] = "1.0"
     taxonomy_version: str = Field(min_length=1)
@@ -107,6 +108,7 @@ class MacroInsightJob(ContractModel):
                 "macro-insight-2.5",
                 "macro-insight-2.6",
                 "macro-insight-2.7",
+                "macro-insight-2.8",
             }:
                 raise ValueError("Macro Insight Job 2.0 requires a V2 Prompt and report schema")
             if self.analytics_run_id is None:
@@ -329,6 +331,7 @@ class MacroAgentRun(ContractModel):
         "macro-insight-2.5",
         "macro-insight-2.6",
         "macro-insight-2.7",
+        "macro-insight-2.8",
     ] = "macro-insight-1.1"
     report_schema_version: Literal["1.0", "2.0", "2.1"] = "1.0"
     started_at: AwareDatetime

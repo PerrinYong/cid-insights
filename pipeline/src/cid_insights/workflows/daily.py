@@ -9,8 +9,12 @@ from pathlib import Path
 
 from pydantic import Field
 
-from cid_insights.analysis_catalog import load_latest_reusable_analysis_directories
+from cid_insights.analysis_catalog import (
+    load_latest_eligible_analysis_directories,
+    load_latest_reusable_analysis_directories,
+)
 from cid_insights.analysis_jobs import (
+    PROJECT_INSIGHT_PROMPT_VERSION,
     analysis_input_fingerprint,
     create_analysis_job_for_record,
     create_analysis_jobs,
@@ -627,6 +631,113 @@ def prepare_manual_review_run(
         (
             f"Queued {len(jobs)} owner-selected analyses and skipped "
             f"{len(skipped_analyzed_project_ids)} current analyses."
+        ),
+    )
+    run_state.job_counts["pending"] = len(jobs)
+    _write_contract(state_path, run_state)
+    return summary_path
+
+
+def prepare_content_quality_refresh_run(
+    *,
+    runs_root: Path,
+    run_id: str,
+    baseline_path: Path,
+    taxonomy_version: str,
+    project_id: str,
+    analysis_root: Path = Path("data/analysis-artifacts"),
+    quality_policy_path: Path = Path("config/quality/defaults.json"),
+    triggered_via: str = "pipeline_cli",
+) -> Path:
+    """Create one immutable refresh Job seeded by the current formal Analysis."""
+    run_directory = create_daily_run_workspace(runs_root, run_id)
+    summary_path = run_directory / "manual-review-summary.json"
+    if summary_path.is_file():
+        existing_summary = ManualReviewRunSummary.model_validate_json(
+            summary_path.read_text(encoding="utf-8")
+        )
+        if existing_summary.requested_project_ids != [project_id]:
+            raise ValueError("content refresh run already exists for a different project")
+        return summary_path
+
+    baseline = _load_baseline(baseline_path)
+    if baseline is None:
+        raise ValueError("content quality refresh requires an initialized source baseline")
+    records_by_project: dict[str, list[SourceRecord]] = {}
+    for record in baseline.records:
+        records_by_project.setdefault(record.project_id, []).append(record)
+    if project_id not in records_by_project:
+        raise ValueError(
+            f"content refresh project is absent from the source baseline: {project_id}"
+        )
+
+    queued_project_ids = active_queued_project_ids(runs_root, current_run_id=run_id)
+    if project_id in queued_project_ids:
+        raise ValueError(f"content refresh project is already queued: {project_id}")
+
+    current_analyses = load_latest_eligible_analysis_directories(
+        analysis_root,
+        load_quality_policy(quality_policy_path),
+    )
+    current = current_analyses.get(project_id)
+    if current is None:
+        raise ValueError(
+            "content refresh requires an eligible prior Analysis; "
+            f"run normal research first: {project_id}"
+        )
+    current_bundle, _current_directory = current
+    record = representative_source_record(records_by_project[project_id])
+    current_fingerprint = analysis_input_fingerprint(source_record_input(record))
+    if current_bundle.run.source_fingerprint != current_fingerprint:
+        raise ValueError(
+            "content refresh prior Analysis is stale; "
+            f"process the source change first: {project_id}"
+        )
+
+    already_current = current_bundle.run.prompt_version == PROJECT_INSIGHT_PROMPT_VERSION
+    jobs = []
+    if not already_current:
+        jobs.append(
+            create_analysis_job_for_record(
+                run_id=run_id,
+                run_directory=run_directory,
+                taxonomy_version=taxonomy_version,
+                record=record,
+                reason="content_quality_refresh",
+                trigger_mode="content_quality_refresh",
+                triggered_via=triggered_via,
+                prior_analysis=current,
+                analysis_mode="content_quality_refresh",
+            )
+        )
+
+    parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
+    _write_contract(parsed_snapshot_path, baseline)
+    for job in jobs:
+        job_directory = run_directory / "jobs" / "pending" / job.job_id
+        _write_contract(job_directory / "analysis-job.json", job)
+        _stage_prior_analysis(job_directory, current[1])
+        (job_directory / "output").mkdir(parents=True, exist_ok=True)
+
+    summary = ManualReviewRunSummary(
+        run_id=run_id,
+        source_snapshot_id=baseline.source_snapshot_id,
+        source_revision=baseline.source_revision,
+        requested_project_ids=[project_id],
+        selected_project_count=len(jobs),
+        skipped_analyzed_project_ids=[project_id] if already_current else [],
+        analysis_job_count=len(jobs),
+        parsed_snapshot_path=parsed_snapshot_path.as_posix(),
+        triggered_via=triggered_via,
+    )
+    _write_contract(summary_path, summary)
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    run_state.transition(
+        DailyPhase.PREPARED,
+        (
+            f"Queued {len(jobs)} content quality refresh Analysis for {project_id}; "
+            f"prompt={PROJECT_INSIGHT_PROMPT_VERSION}."
         ),
     )
     run_state.job_counts["pending"] = len(jobs)

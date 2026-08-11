@@ -52,12 +52,12 @@ def load_latest_reusable_analysis_directories(
     }
 
 
-def load_latest_eligible_analysis_bundles(
+def load_latest_eligible_analysis_directories(
     analysis_root: Path,
     quality_policy: QualityPolicy,
-) -> dict[str, AnalysisBundle]:
+) -> dict[str, tuple[AnalysisBundle, Path]]:
     """Load the latest formally published bundle allowed by model provenance policy."""
-    analyses_by_project: dict[str, list[AnalysisBundle]] = {}
+    analyses_by_project: dict[str, list[tuple[AnalysisBundle, Path]]] = {}
     if not analysis_root.exists():
         return {}
 
@@ -69,17 +69,32 @@ def load_latest_eligible_analysis_bundles(
             quality_policy.analysis_provenance,
         ):
             continue
-        analyses_by_project.setdefault(bundle.analysis.project_id, []).append(bundle)
+        analyses_by_project.setdefault(bundle.analysis.project_id, []).append(
+            (bundle, analysis_path.parent)
+        )
 
     return {
         project_id: max(
             project_analyses,
-            key=lambda bundle: (
-                bundle.analysis.analyzed_at,
-                bundle.analysis.analysis_id,
+            key=lambda item: (
+                item[0].analysis.analyzed_at,
+                item[0].analysis.analysis_id,
             ),
         )
         for project_id, project_analyses in analyses_by_project.items()
+    }
+
+
+def load_latest_eligible_analysis_bundles(
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+) -> dict[str, AnalysisBundle]:
+    return {
+        project_id: bundle
+        for project_id, (bundle, _directory) in load_latest_eligible_analysis_directories(
+            analysis_root,
+            quality_policy,
+        ).items()
     }
 
 
@@ -96,8 +111,14 @@ def completed_analysis_directory_for_job(
         return None
     for analysis_path in project_root.glob("analysis-*/project-analysis.json"):
         bundle = load_analysis_bundle(analysis_path.parent)
+        same_refresh_contract = job.analysis_mode != "content_quality_refresh" or (
+            bundle.job is not None
+            and bundle.job.analysis_mode == "content_quality_refresh"
+            and bundle.run.prompt_version == job.prompt_version
+        )
         if (
             bundle.run.source_fingerprint == job.source_fingerprint
+            and same_refresh_contract
             and analysis_bundle_meets_publication_policy(
                 bundle.run,
                 bundle.analysis.schema_version,

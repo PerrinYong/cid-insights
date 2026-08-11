@@ -23,6 +23,7 @@ from cid_insights.analysis_catalog import (  # noqa: E402
     load_latest_eligible_analysis_bundles,
 )
 from cid_insights.analysis_jobs import (  # noqa: E402
+    PROJECT_INSIGHT_PROMPT_VERSION,
     analysis_input_fingerprint,
     source_record_input,
 )
@@ -45,6 +46,9 @@ RESEARCH_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-run.md"
 MACRO_RUN_PROMPT_PATH = REPOSITORY_ROOT / "prompts/macro-insight-run.md"
 DESKTOP_PROJECT_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-desktop-session.md"
 DESKTOP_WORKERS_PROMPT_PATH = REPOSITORY_ROOT / "prompts/project-insight-desktop-workers.md"
+CONTENT_REFRESH_WORKER_PROMPT_PATH = (
+    REPOSITORY_ROOT / "prompts/project-insight-content-refresh-worker.md"
+)
 RESEARCH_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/analysis-run-request.md"
 MACRO_HANDOFF_PATH = REPOSITORY_ROOT / "data/owner/macro-insight-request.md"
 DESKTOP_PROJECT_REQUEST_PATH = REPOSITORY_ROOT / "data/owner/project-insight-desktop-request.md"
@@ -57,7 +61,7 @@ MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-messag
 DEPLOYMENT_CONTROL_PATH = REPOSITORY_ROOT / "scripts/deployment.py"
 LOCAL_PRODUCTION_ENV_PATH = REPOSITORY_ROOT / ".local/production.env"
 QUALITY_POLICY_PATH = REPOSITORY_ROOT / "config/quality/defaults.json"
-MAX_PARALLEL_BACKFILL_RUNS = 10
+MAX_PARALLEL_BACKFILL_RUNS = 20
 
 
 class ControlPlaneError(RuntimeError):
@@ -957,6 +961,7 @@ def render_desktop_workers_request(
     *,
     run_id_prefix: str,
     assignments: list[dict[str, Any]],
+    campaign_type: str = "standard",
 ) -> str:
     request = DESKTOP_WORKERS_PROMPT_PATH.read_text(encoding="utf-8")
     assignment_rows = "\n".join(
@@ -974,6 +979,12 @@ def render_desktop_workers_request(
             max(assignment.get("campaign_total", len(assignments)) for assignment in assignments)
         ),
         "{{WORKER_ASSIGNMENTS}}": assignment_rows,
+        "{{CAMPAIGN_TYPE}}": campaign_type,
+        "{{WORKER_PROMPT}}": (
+            CONTENT_REFRESH_WORKER_PROMPT_PATH.relative_to(REPOSITORY_ROOT).as_posix()
+            if campaign_type == "content_quality_refresh"
+            else "prompts/project-insight.md"
+        ),
     }
     for placeholder, value in replacements.items():
         request = request.replace(placeholder, value)
@@ -1059,7 +1070,8 @@ def load_desktop_worker_pool(path: Path | None = None) -> dict[str, dict[str, st
         thread_id = worker.get("thread_id")
         host_id = worker.get("host_id", "local")
         if (
-            worker_id not in {f"worker-{index:02d}" for index in range(1, 11)}
+            worker_id
+            not in {f"worker-{index:02d}" for index in range(1, MAX_PARALLEL_BACKFILL_RUNS + 1)}
             or not isinstance(thread_id, str)
             or not thread_id.strip()
             or not isinstance(host_id, str)
@@ -1084,11 +1096,12 @@ def phase_desktop_worker_pool(worker_sessions: list[str]) -> None:
         thread_id = thread_id.strip()
         if (
             separator != "="
-            or worker_id not in {f"worker-{index:02d}" for index in range(1, 11)}
+            or worker_id
+            not in {f"worker-{index:02d}" for index in range(1, MAX_PARALLEL_BACKFILL_RUNS + 1)}
             or not thread_id
         ):
             raise ControlPlaneError(
-                "--worker-session must use worker-01=<desktop-thread-id> through worker-10."
+                "--worker-session must use worker-01=<desktop-thread-id> through worker-20."
             )
         bindings[worker_id] = {
             "worker_id": worker_id,
@@ -1558,14 +1571,29 @@ def phase_desktop_workers(
     *,
     run_id: str,
     worker_count: int,
-    total_project_count: int,
+    total_project_count: int | None,
     selection_strategy: str,
+    campaign_type: str = "standard",
 ) -> None:
     """Start a rolling campaign backed by stable Desktop Worker Sessions."""
     if worker_count > MAX_PARALLEL_BACKFILL_RUNS:
         raise ControlPlaneError(
             f"DesktopWorkers supports at most {MAX_PARALLEL_BACKFILL_RUNS} workers per wave."
         )
+    target_project_ids: list[str] = []
+    if campaign_type == "content_quality_refresh":
+        target_project_ids = content_quality_refresh_inventory()
+        requested_count = total_project_count or len(target_project_ids)
+        target_project_ids = target_project_ids[:requested_count]
+        total_project_count = len(target_project_ids)
+        if not target_project_ids:
+            print(
+                "Every current formal Project Insight already uses "
+                f"{PROJECT_INSIGHT_PROMPT_VERSION}."
+            )
+            return
+    elif total_project_count is None:
+        total_project_count = worker_count
     run_id_prefix = run_id.removeprefix("backfill-")
     campaign_path = desktop_campaign_path(run_id_prefix)
     campaign: dict[str, Any] = {
@@ -1573,6 +1601,8 @@ def phase_desktop_workers(
         "run_id_prefix": run_id_prefix,
         "worker_count": worker_count,
         "total_project_count": total_project_count,
+        "campaign_type": campaign_type,
+        "target_project_ids": target_project_ids,
         "dispatched_count": 0,
         "selection_strategy": selection_strategy,
         "execution_surface": "chatgpt_desktop_session",
@@ -1616,13 +1646,21 @@ def dispatch_desktop_worker_assignment(
     if campaign["dispatched_count"] >= campaign["total_project_count"]:
         return None
     sequence = campaign["dispatched_count"] + 1
-    effective_run_id = phase_analyze(
-        run_id=(f"{campaign['run_id_prefix']}-{worker_id}-item-{sequence:04d}"),
-        limit=1,
-        project_ids=[],
-        execute_agent=False,
-        selection_strategy=campaign["selection_strategy"],
-    )
+    item_run_id = f"{campaign['run_id_prefix']}-{worker_id}-item-{sequence:04d}"
+    if campaign.get("campaign_type") == "content_quality_refresh":
+        project_id = campaign["target_project_ids"][sequence - 1]
+        effective_run_id = phase_content_quality_refresh(
+            run_id=item_run_id,
+            project_id=project_id,
+        )
+    else:
+        effective_run_id = phase_analyze(
+            run_id=item_run_id,
+            limit=1,
+            project_ids=[],
+            execute_agent=False,
+            selection_strategy=campaign["selection_strategy"],
+        )
     if effective_run_id is None:
         return None
     pending_root = REPOSITORY_ROOT / "data/runs" / effective_run_id / "jobs/pending"
@@ -1675,9 +1713,68 @@ def write_desktop_campaign_handoff(campaign: dict[str, Any]) -> None:
         render_desktop_workers_request(
             run_id_prefix=campaign["run_id_prefix"],
             assignments=active_assignments or campaign["assignments"][-1:],
+            campaign_type=campaign.get("campaign_type", "standard"),
         ),
         encoding="utf-8",
     )
+
+
+def content_quality_refresh_inventory() -> list[str]:
+    """Freeze current, source-aligned formal projects that need the new Prompt."""
+    baseline_path = REPOSITORY_ROOT / "data/current/source-snapshot.json"
+    if not baseline_path.is_file():
+        raise ControlPlaneError("Content quality refresh requires the current source baseline.")
+    baseline = ParsedSourceSnapshot.model_validate_json(baseline_path.read_text(encoding="utf-8"))
+    records = representative_source_records(baseline)
+    analyses = load_latest_eligible_analysis_bundles(
+        REPOSITORY_ROOT / "data/analysis-artifacts",
+        load_quality_policy(QUALITY_POLICY_PATH),
+    )
+    missing: list[str] = []
+    stale: list[str] = []
+    targets: list[str] = []
+    for project_id, record in sorted(records.items()):
+        bundle = analyses.get(project_id)
+        if bundle is None:
+            missing.append(project_id)
+            continue
+        expected_fingerprint = analysis_input_fingerprint(source_record_input(record))
+        if bundle.run.source_fingerprint != expected_fingerprint:
+            stale.append(project_id)
+            continue
+        if bundle.run.prompt_version != PROJECT_INSIGHT_PROMPT_VERSION:
+            targets.append(project_id)
+    if missing or stale:
+        details = []
+        if missing:
+            details.append(f"missing={len(missing)}")
+        if stale:
+            details.append(f"stale={len(stale)}")
+        raise ControlPlaneError(
+            "Content refresh requires complete, source-aligned prior analyses; process normal "
+            "incremental research first (" + ", ".join(details) + ")."
+        )
+    return targets
+
+
+def phase_content_quality_refresh(*, run_id: str, project_id: str) -> str | None:
+    effective_run_id = run_id if run_id.startswith("analysis-") else f"analysis-{run_id}"
+    run_pipeline(
+        "prepare-content-quality-refresh",
+        "--run-id",
+        effective_run_id,
+        "--project-id",
+        project_id,
+        "--triggered-via",
+        "owner_control",
+    )
+    summary_path = REPOSITORY_ROOT / "data/runs" / effective_run_id / "manual-review-summary.json"
+    summary = json.loads(summary_path.read_text(encoding="utf-8"))
+    if summary["analysis_job_count"] == 0:
+        complete_empty_analysis_run(effective_run_id)
+        return None
+    phase_research(effective_run_id, 1, False)
+    return effective_run_id
 
 
 def phase_desktop_worker_next(*, run_id: str, worker_id: str, selection_strategy: str) -> None:
@@ -2209,7 +2306,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--json", action="store_true", dest="json_output")
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--job-id")
-    parser.add_argument("--limit", type=int, choices=range(1, 101))
+    parser.add_argument("--limit", type=int, choices=range(1, 10_001))
     parser.add_argument("--batch-count", type=int, choices=range(1, 101), default=1)
     parser.add_argument(
         "--worker-count",
@@ -2281,8 +2378,13 @@ def main() -> int:
         "desktopanalyze",
     }:
         raise ControlPlaneError("--batch-count is only valid with AnalyzeLoop or DesktopAnalyze.")
-    if arguments.worker_count != 1 and arguments.phase != "desktopworkers":
-        raise ControlPlaneError("--worker-count is only valid with DesktopWorkers.")
+    if arguments.worker_count != 1 and arguments.phase not in {
+        "desktopworkers",
+        "insightrefresh",
+    }:
+        raise ControlPlaneError(
+            "--worker-count is only valid with DesktopWorkers or InsightRefresh."
+        )
     desktop_worker_phases = {"desktopworkeradvance", "desktopworkernext"}
     if arguments.worker_id is not None and arguments.phase not in desktop_worker_phases:
         raise ControlPlaneError(
@@ -2359,6 +2461,13 @@ def main() -> int:
                 arguments.limit if arguments.limit is not None else arguments.worker_count
             ),
             selection_strategy=selection_strategy,
+        ),
+        "insightrefresh": lambda: phase_desktop_workers(
+            run_id=run_id,
+            worker_count=arguments.worker_count,
+            total_project_count=arguments.limit,
+            selection_strategy="stable_sample",
+            campaign_type="content_quality_refresh",
         ),
         "desktopworkernext": lambda: phase_desktop_worker_next(
             run_id=run_id,

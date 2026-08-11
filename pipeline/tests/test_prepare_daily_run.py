@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
-from cid_insights.contracts.analysis import AgentRun
+from cid_insights.contracts.analysis import AgentRun, AnalysisJob
+from cid_insights.contracts.files import required_analysis_bundle_filenames
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
 from cid_insights.contracts.source import PreparedRunSummary, SourceRecord
 from cid_insights.workflows.daily import (
@@ -16,6 +17,7 @@ from cid_insights.workflows.daily import (
     ManualReviewRunSummary,
     bootstrap_source_baseline,
     prepare_backfill_run,
+    prepare_content_quality_refresh_run,
     prepare_daily_run,
     prepare_manual_review_run,
 )
@@ -179,7 +181,7 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     assert first_job["triggered_via"] == "pipeline_cli"
     assert first_job["requested_at"]
     assert first_job["required_schema"] == "project-analysis-2.2"
-    assert first_job["prompt_version"] == "project-research-2.10"
+    assert first_job["prompt_version"] == "project-research-2.11"
     assert first_job["evidence_snapshot_requirement"] == "required"
 
     repeated = _prepare(
@@ -227,6 +229,60 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
 
     assert changed.analysis_job_count == 1
     assert {change["kind"] for change in change_set["changes"]} == {"material_description_changed"}
+
+
+def test_content_quality_refresh_stages_current_analysis_as_read_only_input(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    initial = _prepare(
+        runs_root=runs_root,
+        run_id="initial-refresh-source",
+        repository=repository,
+        manifest_path=manifest_path,
+    )
+    baseline_path = Path(initial.parsed_snapshot_path)
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    record = SourceRecord.model_validate(baseline["records"][0])
+    initial_state_path = runs_root / "initial-refresh-source" / "run-state.json"
+    initial_state = DailyRunState.model_validate_json(
+        initial_state_path.read_text(encoding="utf-8")
+    )
+    initial_state.phase = DailyPhase.COMPLETED
+    initial_state_path.write_text(initial_state.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(analysis_root, record)
+
+    summary_path = prepare_content_quality_refresh_run(
+        runs_root=runs_root,
+        run_id="content-refresh-one",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.2",
+        project_id=record.project_id,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        triggered_via="owner_control",
+    )
+
+    summary = ManualReviewRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    job_path = next(
+        (runs_root / "content-refresh-one" / "jobs" / "pending").glob("*/analysis-job.json")
+    )
+    job = json.loads(job_path.read_text(encoding="utf-8"))
+    job_contract = AnalysisJob.model_validate(job)
+    prior_root = job_path.parent / "input" / "prior-analysis"
+
+    assert summary.analysis_job_count == 1
+    assert job["schema_version"] == "1.5"
+    assert job["reason"] == "content_quality_refresh"
+    assert job["trigger_mode"] == "content_quality_refresh"
+    assert job["analysis_mode"] == "content_quality_refresh"
+    assert job["prompt_version"] == "project-research-2.11"
+    assert job["prior_analysis"]["schema_version"] == "2.2"
+    assert "content-quality-self-review.json" in required_analysis_bundle_filenames(job_contract)
+    assert (prior_root / "project-analysis.json").is_file()
+    assert (job_path.parent / "output" / "project-analysis.json").is_file()
 
 
 def test_prepare_run_rejects_completed_run_id_before_writing(tmp_path: Path) -> None:
