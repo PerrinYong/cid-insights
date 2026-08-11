@@ -161,13 +161,13 @@ Analytical Snapshot 1.0 在每次构建时从不同发布对象交叉验证：
   查询和独立 SQL 对账。
 - 这避免在同一迭代中重写已验证的矩阵、关联和相似度算法。后续只有在 SQL 版本具备
   等价回归证据后，才逐项迁移计算职责。
-- 快照按数据版本不可变。方法页已提供 Serving 层的生产资产版本比较；DuckDB 尚未
-  提供跨版本专题 SQL，维护者可以直接 `ATTACH` 多个 catalog 或读取多个 Parquet
-  版本。两者语义不同：前者观察分析与质量覆盖，后者用于明细级数据差异研究。
+- 快照在构建和校验期间不可原地改写。校验通过后原子替换 current，并删除旧 DuckDB / Parquet
+  目录；不提供跨构建版本比较。真实时间变化由当前 Source 中的时间字段和当前 Research Analytics
+  计算，不从旧编译快照反推。
 - `data/analytical` 是可重建运行产物，不进入 Git；正式 Analysis Artifact 和浏览器
   Serving 数据也不进入私有仓库版本历史，正式数据通过认证 API 增量持久化。
-- 阿里云 RDS MySQL 是目标生产持久化系统。Raw、Core 和 Project Insight 按真实变化保存，
-  Analytics 和 Report 按周、月或专题冻结，Web Release 只保存当前引用。它不取代 DuckDB /
+- 阿里云 RDS MySQL 是目标生产持久化系统。Raw、Core 和 Project Insight 保存 current，
+  Analytics 和 Report 按有效报告范围保存 current，Web Release 只保存当前引用。它不取代 DuckDB /
   Parquet 的可重建计算与独立对账职责。`publications.parquet` 是本地 Serving 报告投影的
   关系表名，不是线上 Publication 存储模型；RDS 中的 `WebRelease` 只保存引用，
   不永久复制每个完整 Bundle。详见 [RDS 数据存储](rds-storage.md)。

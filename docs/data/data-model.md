@@ -1,16 +1,39 @@
 # 数据模型
 
-> 状态：V1.2 项目级与聚合级 Agent 契约已实现
+> 状态：当前权威数据模型；旧格式只承担迁移输入，不承担历史留存
 
 ## 1. 建模原则
 
 - 原始资料不可被推断结果覆盖；
 - 稳定实体标识不依赖批次内行号；
-- 每个字段可以说明来源、方法和版本；
-- 当前状态与历史变化分开存储；
+- 每个字段可以说明来源、方法和生成契约；
+- 每个语义对象只保留一份当前权威状态，不为回滚、审计或展示复制完整旧结果；
 - 统计从规范化实体生成，不成为新的事实来源；
 - 发布模型与内部处理模型可以不同，但语义必须一致；
-- 契约变更需要 `schema_version` 和迁移说明。
+- Schema、Prompt、Taxonomy、模型和生成器版本是新鲜度元数据：用于判断当前结果是否需要重建，
+  不意味着需要保存旧版本结果；
+- 新结果必须在隔离工作区完整生成并校验，通过后原子替换当前对象，再回收旧结果与重复中间数据；
+- 不以“避免重复”为由删除唯一来源、唯一 Evidence、当前结论或复算当前结论所需的输入。
+
+### 1.1 当前对象、新鲜度与工作区
+
+数据生命周期只包含三类存储：
+
+1. **当前权威对象**：当前上游真实 Source、每项目当前 Insight、当前确定性 Analytics、每个当前
+   报告范围的 Macro/Trend Insight，以及当前 Serving / Web 投影；
+2. **活动工作区**：一次尚未通过校验、审计或原子晋级的输入与候选输出；失败、取消或晋级完成后
+   回收，Pilot 在语义审计完成前属于活动工作区；
+3. **轻量运行证明**：内容哈希、生成契约、时间、状态和错误摘要；只保留判断新鲜度、幂等和定位
+   当前结果所需的元数据，不复制 Source、Evidence、Insight 或分析表正文。
+
+`schema_version`、`prompt_version`、`taxonomy_version`、模型标识、质量策略和生成器版本共同组成
+生成契约。程序比较当前对象记录的输入指纹与生成契约：一致则复用，不一致则重建。`analysis_id`、
+`data_version`、`report_id`、Run ID 和 SHA-256 仍可作为完整性、关系、幂等与活动执行定位符，但不是
+本地保存多代结果的授权。原子替换所需的短暂新旧并存只存在于提交窗口，成功后立即收敛为一份。
+
+不同项目、不同报告类型、不同专题或不同有效观察窗口是不同语义对象，不是同一对象的历史版本；
+因此可以各自保留一份当前结果。要研究真实时间变化，应由当前真实来源中的时间字段和当前统计
+计算，不从旧 Serving、旧编译快照或旧 LLM 输出反推。
 
 ## 2. 核心实体
 
@@ -105,7 +128,7 @@ ProcessingBatch
 | 字段 | 说明 |
 | --- | --- |
 | `disposition` | `merge` 或 `keep_separate` |
-| `status` | `active` 或 `reverted`；撤销不会删除历史判断 |
+| `status` | 当前写入只使用 `active`；`reverted` 仅用于一次性读取旧配置 |
 | `project_ids` | 参与判断的 URL 规则原始身份 |
 | `canonical_project_id` | 合并时保留的稳定身份 |
 | `reason` | 可读的判断依据 |
@@ -113,7 +136,8 @@ ProcessingBatch
 | `decided_at` / `decided_by` | 复核时间与执行者 |
 
 程序先保留原始 `SourceRecord`，再把 active merge 映射到 canonical 身份。共享仓库只
-生成候选，不自动合并；`keep_separate` 用于关闭已经复核的误报。
+生成候选，不自动合并；`keep_separate` 用于关闭已经复核的误报。裁决变化时原子替换当前裁决，
+不在生产配置内累积已撤销正文；Git 自身可以承担工程配置的修改审查。
 
 ### 6.2 SourceIdentityDecision
 
@@ -128,7 +152,7 @@ URL 是项目身份的默认锚点，但不是不可推翻的事实。同一个�
 | `canonical_project_url` | 触发冲突的规范 URL |
 | `assignments` | 每条 `source_record_id` 应归属的正式 `project_id` |
 | `disposition` | 合并为一个身份，或明确保持多个身份 |
-| `status` | `active` 或 `reverted` |
+| `status` | 当前写入只使用 `active`；`reverted` 仅用于旧配置迁移 |
 | `reason` / `evidence_urls` | 可读依据与固定 revision 的公开证据 |
 | `decided_at` / `decided_by` | 复核时间与执行者 |
 
@@ -140,9 +164,9 @@ active 裁决控制；`keep_separate` 必须实际产生至少两个项目身份
 
 每次日常准备在 `quality/identity/review.json` 生成审计结果，包含原始与正式项目数、
 候选信号、复核处置、同 URL 来源冲突的完整记录、已裁决数量、待裁决数量和已不再完整
-匹配当前来源的裁决数量。该报告进入 Serving 数据版本
-指纹，确保身份质量指标变化会创建新的不可变公开版本。报告还保存由正式项目 ID
-与项目全部规范 URL 计算的 `resolved_identity_fingerprint`，供历史回填、链接健康
+匹配当前来源的裁决数量。该报告进入 Serving 内容指纹，确保身份质量变化会使 current 投影过期并
+重建。报告还保存由正式项目 ID
+与项目全部规范 URL 计算的 `resolved_identity_fingerprint`，供当前项目补齐、链接健康
 快照和 Serving 发布进行精确身份集合兼容性校验。
 
 冲突记录同时保留来源文件、起止行、收录日期、项目描述和 Source Record ID。Owner 可以
@@ -186,10 +210,11 @@ Analysis Job 1.2 默认要求 Evidence 1.1 和来源快照，并记录触发模�
 兼容路径，新任务不得降级生成缺少快照的 Evidence。
 
 Analysis Job 1.5 增加 `content_quality_refresh` 模式；1.6 进一步由程序写入 Run 唯一的
-`required_analysis_id`，确保同一项目重复执行时仍能生成唯一的不可变结果。该模式必须引用
-当前 Project Analysis 2.2 prior bundle，使用当前 Project Prompt 输出完整新版本，并额外保存 Agent 编写的
+`required_analysis_id`，确保一次活动执行内的输入输出关系唯一。该模式必须引用
+当前 Project Analysis 2.2 prior bundle，使用当前 Project Prompt 输出完整候选结果，并额外保存 Agent 编写的
 `content-quality-self-review.json`。程序只校验该自检文件的 Schema、ID 与 Evidence 引用关系，
-不从布尔声明推导自然语言已经通过语义质量判断。
+不从布尔声明推导自然语言已经通过语义质量判断。候选通过格式和语义门禁后原子替换该项目的
+当前 Bundle；旧 Bundle 不继续保留。Pilot 审计未完成时，候选只属于活动工作区。
 
 ## 9. AnalysisArtifact
 
@@ -239,8 +264,9 @@ Analysis Job 1.5 增加 `content_quality_refresh` 模式；1.6 进一步由程�
 - 开始、完成时间；
 - 正式结果目录和结果文件清单。
 
-Owner 的 JSON / CSV 分析历史由这些不可变记录确定性重建。旧资产缺少执行记录时可以读取，
-但未知触发信息必须标为 `legacy_unknown`，不得猜测。
+该记录随当前 Bundle 保存，用于证明当前结论由什么输入和契约生成。运行级历史不复制正式 Bundle；
+旧资产缺少执行记录时可以作为一次性迁移输入读取，但未知触发信息必须标为 `legacy_unknown`，不得
+猜测。迁移成功后不为兼容继续保留旧正文。
 
 实现契约见 `pipeline/src/cid_insights/contracts/analysis.py`。
 
@@ -290,7 +316,7 @@ Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapsh
 
 ## 13. ProcessingBatch
 
-一次可复现的数据处理过程。
+一次活动处理或其轻量终态证明，不保存已经进入 current 的 Source、Insight 或派生正文副本。
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -299,7 +325,7 @@ Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapsh
 | `completed_at` | datetime/null | 完成时间 |
 | `status` | enum | `running` / `completed` / `partial` / `failed` |
 | `source_snapshot_id` | string | 输入快照 |
-| `previous_batch_id` | string/null | 对比基线 |
+| `current_input_fingerprint` | string/null | 启动时 current 对比基线的内容指纹 |
 | `pipeline_version` | string | 流水线版本 |
 | `schema_version` | string | 数据契约版本 |
 | `taxonomy_version` | string | 标签版本 |
@@ -367,11 +393,12 @@ Agent 实际研究文本的有界、不可变副本。它与上游 `SourceSnapsh
 
 多标签统计中，标签数量之和可能大于项目数量，必须显式说明。
 
-当前实现将 Canonical、Enriched 和 Metrics 对象按 `data_version` 写入 24 张
+当前实现将 Canonical、Enriched 和 Metrics 对象写入 24 张
 Parquet 关系表和同结构 DuckDB catalog。关系、行数、文件校验和与跨层对账由
 Analytical Snapshot 1.0 manifest 约束；详见
 [DuckDB / Parquet 分析快照](analytical-snapshot.md)。该快照可重建，不替代原始
-Source Record 与正式 Analysis Artifact。
+Source Record 与正式 Analysis Artifact。`data_version` 是当前输入与生成契约的内容指纹；新快照
+校验并切换成功后删除旧 DuckDB、Parquet 与旧指针目录，只保留当前快照。
 
 ## 17. MacroInsightJob 与 MacroInsightReport
 
@@ -415,9 +442,10 @@ Service Tier、Prompt、Claim、Typed Reference、Evidence Map 和验证状态�
 Markdown 由程序解析冻结输入生成。
 
 Agent 报告固定写为 `pending_validation`。程序通过 `MacroFinalize` 校验 Typed Reference、时间、
-方向、Evidence Grade 和受限措辞，并将通过门禁的不可变正式报告写为 `validated`；只有
+方向、Evidence Grade 和受限措辞，并将通过门禁的候选报告写为 `validated`；只有
 `validated` 报告可以进入 MySQL Report 和 Web Release。周/月/趋势周期化存储、上传和读取接口
-已经实现，并完成真实 RDS 基础联调；Migration 0007 将旧 `review_status` / `owner_review`
+按“报告类型 + 专题/有效窗口”识别语义对象，每个对象只保存当前报告。已经完成真实 RDS 基础联调；
+Migration 0007 将旧 `review_status` / `owner_review`
 存储迁移为 `validation_status`：历史 `approved` 映射为 `validated`，其余旧状态标记为
 `legacy_unvalidated`。备份恢复、告警和长期运行继续按生产运维要求验收。
 
@@ -442,7 +470,8 @@ Agent 报告固定写为 `pending_validation`。程序通过 `MacroFinalize` 校
 由程序计算，Narrative 由 LLM 基于这些冻结输入生成。统计事实和自然语言解释在协议中分开，
 但作为同一报告供前端呈现。
 
-`WebRelease` 不是全部 Web JSON 的永久副本，只是当前上线引用：
+`WebRelease` 不是全部 Web JSON 的永久副本，只是当前上线引用。生产只保留 current Release；
+`candidate` 只存在于原子提交事务内，成功后替换 current，不保留 `superseded` 正文：
 
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
@@ -455,7 +484,7 @@ Agent 报告固定写为 `pending_validation`。程序通过 `MacroFinalize` 校
 | `latest_monthly_report_id` | string/null | 最新月报 |
 | `active_trend_report_ids` | array | 当前趋势报告 |
 | `schema_version` | string | Web 读取契约版本 |
-| `status` | enum | `candidate` / `current` / `superseded` |
+| `status` | enum | `candidate` / `current`；`superseded` 仅用于迁移旧行 |
 
 ## 19. 发布数据契约
 
@@ -475,8 +504,9 @@ methodology
 ```
 
 FastAPI 根据当前 `WebRelease` 引用读取领域实体和预计算结果，并在单一事务内切换 current
-Release，避免前端读取到一半新、一半旧的数据。Serving Bundle 仍可用于本地预览、静态部署
-和短期回滚，但不按每个版本永久复制到 RDS。
+Release，避免前端读取到一半新、一半旧的数据。Serving Bundle 用于本地预览和静态部署；新 Bundle
+通过完整校验并切换 current 后，立即删除旧 Bundle。回滚通过当前真实 Source 与指定生成契约重新
+生成，不依赖长期保存旧 Serving 副本。
 
 ## 20. RDS 生产映射
 

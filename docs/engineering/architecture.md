@@ -7,12 +7,12 @@
 
 系统需要同时满足：
 
-- 可追溯：结果能回到原始项目和源版本；
-- 可复现：给定版本和配置可以重建结果；
+- 可追溯：当前结果能回到当前真实来源、Evidence 与生成契约；
+- 可重建：当前对象过期时可以从当前真实来源和最新契约重新生成；
 - 可增量：只处理新增、修改和需要重算的项目；
 - 可审核：质量问题、推断和人工修订有记录；
-- 可持久：原始、规范、Insight 和编译结果进入受管数据库并可独立恢复；
-- 可发布：前端读取稳定、版本化的数据契约；
+- 可持久：当前原始、规范、Insight 和必要投影进入受管存储并可独立恢复；
+- 可发布：前端读取稳定、有 Schema 标识的当前数据契约；
 - 可演进：标签、模型和统计规则可以独立版本化；
 - 可降级：LLM 或可选来源不可用时，确定性流程仍可运行。
 
@@ -41,8 +41,23 @@ Main Agent 不逐项目领取、唤醒 Worker 或触发下一项。程序也不�
 只有剩余的不可确定语义工作才交给 LLM。
 
 架构、方案、程序类型和字段名称使用稳定的领域语义，始终对齐当前有效实现，不用试跑轮次或内部
-迭代序号充当设计版本。Campaign 与 Run 的精确 ID 只负责定位一次不可变执行；只有影响跨时间读取、
-结果复现和审计的 Prompt、Schema、Taxonomy、模型、策略与数据契约保留显式版本。
+迭代序号充当设计版本。Campaign 与 Run 的精确 ID 只负责定位一次执行；Prompt、Schema、Taxonomy、
+模型、策略与生成器保留显式版本，用于判断当前结果是否由最新契约生成，而不是要求保存旧结果。
+
+### 当前权威数据与最小存储
+
+系统不把“版本化”解释为“永久累积每一版正文”。每个语义对象只有一份当前权威数据：当前上游
+Source、每项目当前 Insight、当前确定性 Analytics、每个报告范围的当前 Macro/Trend Insight，以及
+当前 Serving / Web 投影。不同项目、不同报告类型、专题或有效观察窗口是不同对象，不是历史版本。
+
+生成新结果时允许在隔离工作区短暂保存候选及其冻结输入；候选必须先完成确定性校验和必要的 Agent
+语义审计，再原子替换 current。切换成功后，程序回收旧正文、重复快照、派生副本和已完成工作区，
+只留下当前对象及轻量运行证明。Pilot 在人工语义审计完成前仍是活动候选，不能替换或删除现行结果。
+
+运行证明只记录内容哈希、输入指纹、Schema / Prompt / Taxonomy / 模型 / 质量策略 / 生成器版本、
+时间、状态和错误摘要。稳定 ID、Run ID、`analysis_id`、`data_version`、`report_id` 与 SHA-256 用于
+关系、完整性、幂等和执行定位，不构成本地保留多代完整资产的理由。任何清理都必须先证明被删除
+内容已有唯一的当前权威副本，且当前结果仍保留来源、Evidence、结论和复算所需信息。
 
 ## 2. 目标分层
 
@@ -108,7 +123,7 @@ Main Agent 不逐项目领取、唤醒 Worker 或触发下一项。程序也不�
 
 - 获取必需源文件；
 - 记录仓库 revision、文件 SHA、抓取时间和状态；
-- 保存不可变原始快照；
+- 在候选目录保存完整原始 Source，校验成功后原子替换 current；
 - 不在获取阶段修改内容。
 
 ### Parsing
@@ -133,7 +148,8 @@ Main Agent 不逐项目领取、唤醒 Worker 或触发下一项。程序也不�
 
 ### Change detection
 
-- 对比当前和前一有效批次；
+- 在一次更新事务内对比 current 与新候选，生成处理队列后由候选替换 current；不为后续比较永久
+  保存前一批完整正文；
 - 识别新增、修改、移除、移动、状态和链接变化；
 - “来源中移除”和“项目关闭”是不同事件。
 
@@ -153,10 +169,10 @@ Main Agent 不逐项目领取、唤醒 Worker 或触发下一项。程序也不�
   选择切入点和语序，不在项目间机械复用固定句法；
 - 用户可读自由文本不得复制 Taxonomy ID、snake_case 枚举、字段名或内部状态；`one_sentence`
   不以“面向”作为默认用户框架。受控分类与自然语言结论在契约上分离；
-- 全量内容质量升级使用独立 `content_quality_refresh` Job：程序绑定最近一个合格、来源对齐的
-  预刷新 Analysis 作为只读 prior input，不把刷新结果串联为
-  下一轮语义基线。Worker 复用可靠证据和结构，只重写需要修复的自然语言字段，但仍输出完整的新
-  Project Analysis 版本和 Agent 语义自检记录；Analysis Job 1.6 同时固定 Run 唯一的
+- 全量内容质量升级使用独立 `content_quality_refresh` Job：程序绑定当前合格、来源对齐的 Analysis
+  作为只读 prior input。失败、被取代或未通过 Pilot 语义审计的候选不能成为 prior；已通过门禁并
+  成为 current 的刷新结果可作为下一次基线。Worker 复用可靠证据和结构，只重写需要修复的自然
+  语言字段，但仍输出完整候选 Project Analysis 和 Agent 语义自检记录；Analysis Job 1.6 同时固定 Run 唯一的
   `required_analysis_id`，Worker 不按日期自行生成版本 ID；
 - `analysis-execution.json` 由 Finalize 根据验证后的 Bundle 确定性生成，不是 Agent 输出。若 Worker
   误写同名文件，程序保留为非权威审计副本并从正式 Bundle 排除，避免其覆盖运行事实或制造重复
@@ -265,15 +281,15 @@ client.py ────────────→ submission_artifacts.py ──
 
 - `app.py` 只装配路由、异常和中间件；
 - `dependencies.py` 只解析 API Store 与写入认证；
-- `submission_artifacts.py` 只从本地不可变文件构造提交契约，不发起网络请求；
+- `submission_artifacts.py` 只从本地已校验 current 文件构造提交契约，不发起网络请求；
 - `client.py` 只编排抓取、提交和 CLI 输出，不解释业务内容；
 - 数据库 Store 是 MySQL 读写边界，不读取本地 Agent 工作目录；
 - 公共路径、请求 Schema 和状态码必须由契约测试锁定。
 
 `apps/api` 已实现 MySQL 分层增量提交协议。公开读取先用
 `/api/v1/web-releases/current` 通过 ETag 校验最新指针，再使用
-`/api/v1/web-releases/{release_id}/documents/{path}` 读取不可变版本文档；旧的 current document
-路径只保留兼容读取。写入只接受 Raw、Normalized、Project
+`/api/v1/web-releases/{release_id}/documents/{path}` 在一次候选提交内读取内容寻址文档；旧的
+current document 路径只保留迁移期兼容读取。写入只接受 Raw、Normalized、Project
 Insight、Analytics、Report 与 Web Release；Web Release 文档先分批暂存，再以 Manifest 原子
 提交，不存在整包 Publication 或数据库直写旁路。
 
@@ -284,10 +300,11 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 
 - 引用当前 Source Revision、Project Dataset、Analytics Run 和已发布报告；
 - 完整 Analytics 进入 RDS Analytics 层；Web Release 只包含页面可用的 Browser Projection；
-- Release 文档正文按 SHA-256 去重，历史只增加 Release—文档映射，版本 URL 永不改写；
+- Release 文档正文按 SHA-256 校验和去重；新 Release 成为 current 后回收旧 Release—文档映射及
+  不再被 current 引用的正文；
 - 文档按有界批次幂等暂存，完整校验路径、字节数和 SHA-256 后原子切换当前 Release；
 - 禁止完整 `canonical.json`、`projects.json`、observations 和 association rules，单文档上限 500 KB；
-- Serving Bundle 只用于本地预览、静态部署和少量短期回滚。
+- Serving Bundle 只用于本地预览与静态部署；新 Bundle 原子切换后删除旧 Bundle。
 
 ### Presentation
 
@@ -296,7 +313,7 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 - 浏览器只接收当前页面所需 Chart Dataset / Spec 与引用闭包；完整统计表留在 Serving / RDS，
   避免把科研计算资产作为每位访问者的页面载荷；
 - Overview、Trends、Landscape、项目分页、搜索分片、项目详情和 Chart Dataset 独立加载；
-- current 指针使用条件请求，版本文档使用不可变缓存；缓存内容先呈现，后台检查并切换新 Release；
+- current 指针使用条件请求，当前内容可按哈希缓存；缓存内容先呈现，后台检查并切换新 Release；
 - 统一处理加载、错误、部分可用、过期和空状态；
 - 重要结果显示来源和限制。
 
@@ -320,47 +337,49 @@ created
 任一步骤可进入 partial / failed
 ```
 
-状态变化必须记录开始、结束、输入、输出和错误摘要。只有通过发布门槛的批次可以成为公开“当前版本”。
+状态变化必须记录开始、结束、输入、输出和错误摘要。只有通过发布门槛的候选可以替换公开 current。
 
 ## 5. 数据存储边界
 
 ### 原始层
 
-不可变源文件和来源元数据。本地保存压缩源快照和 manifest，生产以 `raw_*` 表保存
-Revision 引用和按 SHA-256 去重的内容 Blob。上游没有变化时不新增记录。
+本地与生产各自只保存当前上游 revision 的源文件、manifest 与规范化 Source Record。生产可按
+SHA-256 对当前文件去重，但不累积已经被新 revision 替换的旧 Blob。单项目 Job 引用目标 Source
+Record 和必要 Evidence，不再为每个项目复制整份上游目录。上游没有变化时直接复用当前对象。
 
 ### 规范与分析层
 
-开发者、项目、观察、变化、Agent 分析、断言和证据。以 JSON 作为 Agent 边界，每个
-数据版本生成 Canonical / Enriched Parquet 和可查询 DuckDB catalog。
+开发者、项目、观察、Agent 分析、断言和证据以 JSON 作为 Agent 边界。每个项目只保存一个通过
+门禁的当前完整 Bundle；Bundle 自包含该结论所需的 Source Record、Evidence、来源证明和执行契约。
 
 通过质量审查后，规范实体进入 `core_*`，LLM 分析、模型版本、证据和来源快照进入
 `insight_*`。当前项目分析使用 Project Analysis 2.2，显式分离业务/产品、商业模式和
 技术实现视角，并要求现实问题、需求来源、人类需要、技术问题、技术范畴和技术层级可被
 独立读取与聚合。程序依据正式资产、来源指纹、质量策略和活动 Job 决定当前待分析队列；Job
-可以隔离提供 prior analysis 作为只读研究上下文，Agent 始终按当前完整契约生成新的不可变版本，
-并只在证据不足、冲突或关键状态需要核验时补充外部研究。本地不可变文件用于 Agent 交接、审核
-和重建，正式
-数据通过认证 API 持久化到 RDS；运行数据和完整分析资产不进入 Git。
+可以隔离提供 prior analysis 作为只读研究上下文，Agent 始终按当前完整契约生成新的候选 Bundle，
+并只在证据不足、冲突或关键状态需要核验时补充外部研究。本地候选文件用于 Agent 交接、审核
+和晋级；候选通过后原子替换当前 Bundle 并删除旧正文。正式数据通过认证 API 持久化到 RDS；运行
+数据和完整分析资产不进入 Git。
 
 ### 派生层
 
-指标、趋势、候选洞察、宏观分析输入和质量结果。当前由版本化 Python 领域逻辑生成 Metrics
+指标、趋势、候选洞察、宏观分析输入和质量结果由带版本的 Python 领域逻辑生成 Metrics
 Parquet，并由 DuckDB SQL 独立对账关键数量；具备等价回归证据后再逐项迁移计算，
-不同时维护两套未经验证的口径。通过校验的 Analytics Run、Metric、Trend 和 Chart Dataset
-同步到 `analytics_*`；周报、月报、趋势和专题报告进入 `report_*`。每份报告同时保留程序
+不同时维护两套未经验证的口径。通过校验后，当前 DuckDB / Parquet 快照原子替换旧快照；Metric、
+Trend 和 Chart Dataset 同步为 `analytics_*` 当前对象。周报、月报、趋势和专题报告按各自语义范围
+在 `report_*` 只保留当前结果。每份报告同时保留程序
 统计输入和 LLM Narrative，并引用冻结的 `analytics_run_id`。
 
 ### 发布层
 
-Vue/Vite 构建使用的稳定、紧凑、版本化 JSON、项目分片、报告和搜索索引。
+Vue/Vite 构建使用稳定、紧凑、带 Schema 与内容指纹的当前 JSON、项目分片、报告和搜索索引。
 
 发布层是唯一允许进入公开 Web 的数据投影。禁止前端或公开摘要仓库绕过发布层读取内部
 CSV、Analysis Artifact、Evidence 或运行记录。
 
-RDS 是生产持久化系统，不取代文件契约、DuckDB 分析快照或 Serving 发布协议。文件负责
-可审计生产与恢复，DuckDB / Parquet 负责确定性分析和对账，RDS 负责受管持久化与未来
-服务端读取，Serving 负责浏览器消费。
+RDS 是生产持久化系统，不取代文件契约、DuckDB 分析快照或 Serving 发布协议。文件负责当前 Agent
+边界，DuckDB / Parquet 负责当前确定性分析和对账，RDS 负责当前受管数据与服务端读取，Serving
+负责当前浏览器投影；四者职责不同，但同一层不得累积内容相同或已被替换的多份正文。
 
 项目 Insight 晋级与展示投影解耦：`Finalize` 原子晋级正式分析，`Status` 直接读取来源、正式
 资产和运行账本；二者不要求 Serving 新鲜。`Compile` 在周/月统计、宏观分析或发布边界重建
@@ -401,9 +420,12 @@ MySQL 仍按幂等键验证最终一致性。本机账本不是生产事实，�
 
 相同源版本、规则和配置重复运行应得到语义相同的结果。
 
-### 不可变历史
+### 原子替换，不保留正文历史
 
-已完成批次和源快照不原地修改；修复通过新批次和版本完成。
+当前对象不在原地半写。新候选在隔离目录生成并校验，随后以原子重命名或事务切换替换 current；
+成功后删除旧正文与已完成工作区。只有尚未完成的 Run、待处理 Review、待审计 Pilot 或失败现场在
+处置完成前保留。需要审计时使用随当前对象保存的生成契约、内容哈希和轻量状态记录，不复制历史
+Source、Insight、Analytics、Report 或 Serving Bundle。
 
 ### 增量优先
 
@@ -451,13 +473,13 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 
 目标主路径：
 
-1. 本地流水线生成并校验不可变数据包；
+1. 本地流水线在隔离目录生成并校验候选数据包；
 2. 上传客户端通过 HTTPS 将数据包提交到后端；
 3. FastAPI 事务式写入 RDS，并切换轻量 Web Release 的 current 指针；
 4. Vue/Vite 独立构建，通过公开 API 读取当前数据；
 5. API 与 Web 构建为固定 `linux/amd64` 镜像，打包为带 SHA-256 的不可变 Release，通过 SSH
    上传到 ECS 后由 Docker Compose 切换；生产启动不依赖外部镜像仓库；
-6. 数据回滚切换 RDS 当前版本，不要求重新构建前端。
+6. 应用回滚不改写 current 数据；数据需要修复时从当前真实 Source 与指定有效契约重建并重新提交。
 
 当前产品前端与 API 部署到同一 ECS 的隔离容器，Nginx 只公开 80/443，API 只暴露到 Compose
 内部网络并通过 VPC 私网访问 RDS。未来前端仍可独立迁移到静态主机/CDN。公开成果仓库通过

@@ -32,8 +32,8 @@ API、增量写入与公开读取已经在真实 RDS 上完成基础验收；仓
 | Web Release | 当前 Web 引用的数据与报告版本 | 正式上线时 |
 | Ops | Migration、API Submission 和失败审计 | 每次数据库操作 |
 
-线上 Web 只通过 FastAPI 查询 RDS。本地 `data/` 继续承担 Agent 文件交接、不可变审计、
-DuckDB / Parquet 计算和故障恢复，不被 RDS 取代。
+线上 Web 只通过 FastAPI 查询 RDS。本地 `data/` 承担活动 Agent 文件交接、current 契约证明、
+DuckDB / Parquet 计算和故障恢复，不被 RDS 取代；已完成工作区不作为历史正文仓库。
 
 ## 3. 原始和规范数据
 
@@ -135,8 +135,8 @@ LLM 只能读取 `MacroPrepare` 从已冻结 `analytics_run_id` 裁剪的 `resea
 Agent、精确 Model、Reasoning、Service Tier、Prompt、Claim、Reference、Evidence Map 和验证状态。
 
 Agent 生成的 `macro-insight.json` 固定为 `validation_status=pending_validation`。
-`MacroFinalize` 复算引用、方向、证据等级和受限措辞，只有全部门禁通过才把不可变正式报告写为
-`validation_status=validated`。数据库保存 `validation_status`，不保存日常 Owner 审批记录；
+`MacroFinalize` 复算引用、方向、证据等级和受限措辞，只有全部门禁通过才把候选报告写为
+`validation_status=validated` 并替换同一报告范围的 current。数据库保存 `validation_status`，不保存日常 Owner 审批记录；
 未验证报告不能进入 Report 上传与 Web Release。Migration 0007 将历史 `approved` 映射为
 `validated`，其余旧审批状态标记为 `legacy_unvalidated`，不会伪装成当前待验证报告。
 
@@ -151,10 +151,9 @@ Web 前端通过 `GET /api/v1/reports` 读取当前 Web Release 的报告引用�
 ## 7. Web Release，不保存每日完整 Publication
 
 现有 Serving Bundle 是供网页直接消费的一组完整 JSON，包含项目列表、全部项目详情、统计、
-趋势、报告和方法数据。它可以继续用于本地预览、静态部署和短期回滚，但不应按每个
-`data_version` 永久复制进 RDS。
+趋势、报告和方法数据。它用于本地预览和静态部署；本地与 RDS 都只保留 current 正文。
 
-`web_releases` 只保存轻量历史：
+`web_releases` 保存 current 引用和候选提交所需元数据：
 
 ```text
 release_id
@@ -168,9 +167,9 @@ status
 ```
 
 `web_current_documents` 保存可替换的当前 Browser Projection，并由 `web_current_release`
-原子切换指针。为了支持真正不可变的版本 URL，`web_release_documents` 只保存 Release、路径和
-内容哈希映射，`web_release_document_blobs` 按 SHA-256 去重正文；历史 Release 不重复保存相同
-内容。完整 Analytics 仍由 `analytics_*` 表持久化，不进入浏览器文档。
+原子切换指针。候选阶段的 `web_release_documents` 保存 Release、路径和内容哈希映射，
+`web_release_document_blobs` 按 SHA-256 校验正文；切换成功后删除旧映射和不再被 current 引用的
+Blob。完整 Analytics 仍由 `analytics_*` 表持久化，不进入浏览器文档。
 
 上传时不把整份 Serving Bundle 放进一个请求。客户端按约 8 MB 将普通文档分批写入
 `web_release_staged_documents`，超过批次目标的单个冻结文档独立提交；每批都有稳定幂等键。
@@ -279,9 +278,9 @@ Migration 即可；在真正迁移前，不维护 PostgreSQL 类别名、配置�
 已实现：
 
 1. MySQL 8 Migration 与单一 PyMySQL Store；
-2. Raw Blob 去重、Core current + version、不可变 Project Insight；
+2. 现有实现为 Raw Blob 去重、Core current + version、不可变 Project Insight；需要迁移为各层只保留 current；
 3. 周/月/趋势 Analytics Run 与 LLM Report 的独立提交；
-4. 轻量 `web_releases` 历史和单份 `web_current_documents`；
+4. 现有实现为轻量 `web_releases` 历史和单份 `web_current_documents`；需要清理旧 Release 元数据与正文；
 5. Bearer Token、Schema、依赖顺序、内容哈希和幂等回执；
 6. `sh`、PowerShell、Batch 与 Python CLI 控制入口；
 7. `DatabaseMigrate`、`SubmitCurrent`、`PublishOnline` 分工明确，无直连同步旁路。

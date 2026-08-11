@@ -2,18 +2,18 @@
 
 > 本文由 `InsightRefreshProgress` 确定性更新；采用固定模板并仅保留最近 10 条分配和事件。
 
-- 快照时间：`2026-08-11T08:54:27.539653+00:00`
+- 快照时间：`2026-08-11T09:06:39.725284+00:00`
 - 当前 Prompt：`project-research-2.18`
 - 当前 Campaign：内容质量刷新（运行定位符 `content-quality-refresh-language-boundary-pilot-20260811-165341`）
 - Worker 配置：20 / 20
 - 执行面：`codex_cli`
-- 自动监督进程：launching（PID 45420）
+- 自动监督进程：complete（PID 51876）
 - Pilot 语义审计：`pending`
 - Campaign 目标：40
-- 已分配：20
-- 已晋级：0
-- 活动中：20
-- 待分配：20
+- 已分配：40
+- 已晋级：40
+- 活动中：0
+- 待分配：0
 - Review：0
 - Failed：0
 
@@ -30,22 +30,23 @@
 
 | 序号 | Worker | Project | Run | 状态 |
 | ---: | --- | --- | --- | --- |
-| 11 | worker-11 | project-0102628b003366374831 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-11-item-0011` | queued |
-| 12 | worker-12 | project-010b2bd3b14ffc3e6149 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-12-item-0012` | queued |
-| 13 | worker-13 | project-011b17f0b4ebf4407e51 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-13-item-0013` | queued |
-| 14 | worker-14 | project-011c6b5dc56b9233b681 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-14-item-0014` | queued |
-| 15 | worker-15 | project-011dd4e0a6b7faf16530 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-15-item-0015` | queued |
-| 16 | worker-16 | project-01338611b82c1253c98e | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-16-item-0016` | queued |
-| 17 | worker-17 | project-0134d6816ee765d53d3b | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-17-item-0017` | queued |
-| 18 | worker-18 | project-014913a39ed5c3819a68 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-18-item-0018` | queued |
-| 19 | worker-19 | project-0182790332b82488d0ca | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-19-item-0019` | queued |
-| 20 | worker-20 | project-01d6e97c65d268fbe690 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-20-item-0020` | queued |
+| 31 | worker-04 | project-0266271774faa0e1e875 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-04-item-0031` | promoted |
+| 32 | worker-12 | project-0287d57d03161c5b768e | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-12-item-0032` | promoted |
+| 33 | worker-09 | project-029999680ce6a54f573f | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-09-item-0033` | promoted |
+| 34 | worker-13 | project-02a12323a1f816cb6994 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-13-item-0034` | promoted |
+| 35 | worker-08 | project-02b1bed75d0c9c8a91e3 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-08-item-0035` | promoted |
+| 36 | worker-14 | project-02b9690f48f75d9c71e4 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-14-item-0036` | promoted |
+| 37 | worker-07 | project-02d31207b2c35b33373b | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-07-item-0037` | promoted |
+| 38 | worker-01 | project-02ee0814ee0639d337d0 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-01-item-0038` | promoted |
+| 39 | worker-15 | project-03222cd275bff9cf1c60 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-15-item-0039` | promoted |
+| 40 | worker-06 | project-03378eba7431fc4863f6 | `analysis-content-quality-refresh-language-boundary-pilot-20260811-165341-worker-06-item-0040` | promoted |
 
 ## 最近检查点
 
 | 时间 | 步骤 | Campaign | 结果 | 说明 |
 | --- | --- | --- | --- | --- |
 | 2026-08-11T08:54:27.539653+00:00 | AutomatedWorkerStart | content-quality-refresh-language-boundary-pilot-20260811-165341 | success | 已启动 20 槽程序 Worker；单项目独立 Codex 上下文，完成后自动 Finalize 并立即补位。 |
+| 2026-08-11T09:06:39.725284+00:00 | AutomatedWorkerRun | content-quality-refresh-language-boundary-pilot-20260811-165341 | success | Automatic campaign completed 40/40. |
 
 ## 当前门禁
 

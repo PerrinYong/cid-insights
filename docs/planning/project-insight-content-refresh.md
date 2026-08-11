@@ -7,9 +7,9 @@
 多数质量较好，但 Owner 决定对当前全部项目执行一次统一 Prompt 标准刷新，以同时处理未命中已知
 模板句的潜在低信息字段，并建立后续 Project、Macro 和趋势内容质量基线。
 
-本次不从零重做全部研究。每个 Job 绑定当前正式 Analysis 作为不可变 prior input，复用可靠
+本次不从零重做全部研究。每个 Job 绑定当前正式 Analysis 作为只读 prior input，复用可靠
 Evidence、来源快照、Taxonomy、事实和高质量文字；Worker 逐字段审计自然语言，只重写需要修复的
-内容，再输出完整的新 Analysis 版本。
+内容，再输出完整的候选 Analysis；通过全部门禁后原子替换该项目 current，不保留旧正文。
 
 ## 2. 语义与程序边界
 
@@ -17,7 +17,7 @@ Evidence、来源快照、Taxonomy、事实和高质量文字；Worker 逐字段
 第二遍审阅和 Main Session 跨项目审计约束。程序只负责：
 
 - 冻结项目清单、绑定 prior Analysis 和来源指纹；
-- Job、Attempt、Worker、去重、恢复和不可变晋级；
+- Job、Attempt、Worker、去重、恢复和原子晋级；
 - JSON Schema、必需文件、ID、Evidence 引用、Taxonomy 和跨文件关系；
 - 记录 Agent 自己提交的 `content-quality-self-review.json`，但不把自我声明当作程序已理解语义。
 
@@ -31,7 +31,7 @@ Agent。宏观/趋势任务同样先由程序计算并冻结统计，再由 Agen
 
 ## 3. 生产契约
 
-- Analysis Job：1.6；由 Job 固定 `required_analysis_id`，确保重复试跑时仍生成唯一、不可变的结果；
+- Analysis Job：1.6；由 Job 固定 `required_analysis_id`，确保一次活动执行内输入输出关系唯一；
 - `reason` / `analysis_mode` / `trigger_mode`：`content_quality_refresh`；
 - Project Analysis：2.2；
 - Project Prompt：`project-research-2.18`；
@@ -42,9 +42,9 @@ Agent。宏观/趋势任务同样先由程序计算并冻结统计，再由 Agen
 - 输出：标准 Project Bundle，加 `content-quality-self-review.json`；
 - Macro/趋势 Prompt：`macro-insight-2.8`，模型为 `gpt-5.6-sol`、`medium`、Standard。
 
-刷新 Job 只有在当前项目具有来源对齐、合格正式 prior Analysis 时创建。Job 始终绑定最近一个合格、
-来源对齐且不含 `content-quality-self-review.json` 的预刷新 Analysis 作为稳定语义基线；失败或已被
-取代的刷新结果保留为审计历史，但不能成为下一次刷新的 prior。缺失或 stale 项目先走普通增量研究。
+刷新 Job 只有在当前项目具有来源对齐、合格正式 prior Analysis 时创建。Job 始终绑定当前合格、
+来源对齐的 Analysis；失败、被取代或尚未通过 Pilot 语义审计的候选不能成为下一次 prior，已通过
+门禁并成为 current 的刷新结果可以成为下一次基线。缺失或 stale 项目先走普通增量研究。
 相同来源指纹与相同当前 Prompt 已经完成的项目不重复刷新；Campaign 启动时冻结目标 Project ID
 清单和每个项目的稳定 pre-refresh baseline 路径，活动 Job 与历史分配共同防止 20 个 Worker 重复
 领取。冻结后每次补位只检查当前项目目录，不再为每个项目重复扫描全部正式 Analysis。后台监督
@@ -70,7 +70,7 @@ Campaign 使用“用途 + 时间”命名；已经产生的精确 Run ID 仅作
 和自检文件，同时跨项目检查事实归属、信息保留、虚假内容、unknown 边界和句式趋同。任何系统性
 问题都通过更新当前 Prompt、程序或流程后重跑完整 Pilot 解决，不对个别正式资产做无审计手改。
 
-当前 Pilot 契约固定使用稳定的预刷新 Analysis 作为 prior，由 Job 提供唯一
+当前 Pilot 契约固定使用启动时冻结的 current Analysis 作为 prior，由 Job 提供唯一
 `required_analysis_id`，并由 20 个程序 Worker 槽执行 `Codex → 校验 → Finalize → 立即补位`。
 Worker 不写程序权威的 `analysis-execution.json`；如果产生同名文件，程序只保留审计副本并从正式
 Bundle 排除。启动、恢复和补位均使用同一原子领取路径，Main Session 不参与逐项目调度。
@@ -82,8 +82,8 @@ Taxonomy ID，不能使用“面向—通过—帮助”或“项目名 + 把/�
 
 Pilot 的格式 Finalize 不等于内容通过。所有待审计或审计失败的 Pilot Bundle 都与当前正式
 Analysis 隔离；40 项全部完成并经 Main Session 逐项与跨项目阅读后，必须通过
-`InsightRefreshAudit` 记录 `passed`，才允许这些结果进入当前选择。失败运行作为不可变审计历史
-保留，但不写入当前方案的迭代编年史，也不会成为后续刷新 prior。
+`InsightRefreshAudit` 记录 `passed`，才允许这些结果原子替换 current。失败运行在缺陷定位完成前
+作为活动现场保留，处置完成后只留轻量状态和错误摘要；不会成为后续刷新 prior。
 
 ### 4.3 全量滚动刷新
 
@@ -95,7 +95,7 @@ Main Session 执行 `Status` 与抽读；不在循环中 Compile、构建 Web、
 ### 4.4 编译与宏观内容
 
 全部 Project Insight 晋级后只 Compile 一次。为当前需要使用的最新完整周、完整月和趋势窗口创建
-新 Macro Report 版本，历史报告保持不可变。Macro Agent 使用冻结研究包和 typed references，
+候选 Macro Report，通过后替换同一报告范围的 current，不保留旧报告正文。Macro Agent 使用冻结研究包和 typed references，
 Main Session 在 `MacroFinalize` 前后阅读自然语言内容；程序通过只证明数字和引用关系合法。
 
 ## 5. 单项目提效方式
@@ -104,7 +104,8 @@ Main Session 在 `MacroFinalize` 前后阅读自然语言内容；程序通过�
 2. 默认读取已经冻结的来源快照，不重复联网；只有证据缺口、冲突或当前状态依赖时才访问官方源；
 3. 可靠结构化字段、Evidence、Taxonomy 和高质量文字可以保留；
 4. 审计 `editorial`、问题/产品/差异、业务/商业/技术自由文本、Claims 和全部 Brief；
-5. 即使只改少数字段，也创建新 `analysis_id` 并输出完整 Bundle，不覆盖旧版本。
+5. 即使只改少数字段，也创建候选 `analysis_id` 并输出完整 Bundle；校验前不覆盖 current，晋级成功
+   后删除旧 Bundle。
 
 `one_sentence` 必须保留具体用户任务/场景、能力/工作流和问题/结果，但这些是语义要素，不是固定
 句法。句子从项目最有辨识度的事实自然展开，禁止批量复用“面向—通过—帮助”或通过模板轮换制造
@@ -115,13 +116,13 @@ Taxonomy ID、snake_case 枚举、字段名或内部状态，也不能只把它�
 
 ## 6. 完成条件
 
-- 冻结清单全部使用当前 Project Prompt 生成新正式版本，或有明确异常记录；
+- 冻结清单全部使用当前 Project Prompt 生成并晋级为 current，或有明确异常记录；
 - 无重复、活动 Attempt、未处理 Review/Repair/Failed；
 - 每个刷新 Bundle 都有完整标准文件和 Agent 语义自检文件；
 - 40 项 Pilot 和每 200 项检查点完成 Main Session 语义审计；
 - Pilot 必须由 `InsightRefreshAudit` 记录通过后才进入当前正式目录选择；
 - `docs/operations/项目 Insight 内容刷新进度.md` 在 Pilot、每 200 项和异常边界由控制面更新；
-- 全量后只 Compile 一次，并生成需要的当前 Macro/趋势新版本；
+- 全量后只 Compile 一次，并生成需要的当前 Macro/趋势结果；
 - 数据库提交、Web Release、部署和 Git 均保持独立授权边界。
 
 Main Session 的完整执行契约见

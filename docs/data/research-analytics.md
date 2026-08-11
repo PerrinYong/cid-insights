@@ -108,8 +108,9 @@ Compile
 LLM 不写最终数字、不重新计算指标。程序从冻结输入解析 Metric、Rolling Window、Comparison、
 Trend、Matrix 和 Chart Typed Reference，拒绝缺失引用、数字漂移、无外部证据的因果措辞和
 证据等级不匹配的强结论，再确定性生成 Markdown。Agent 输出固定为
-`validation_status=pending_validation`；`MacroFinalize` 通过全部门禁后写入不可变
-`validation_status=validated` 报告。报告绑定精确 `analytics_run_id`、模型、推理强度、服务档位
+`validation_status=pending_validation`；`MacroFinalize` 通过全部门禁后写入
+`validation_status=validated` 候选并原子替换同一报告范围的 current。报告绑定精确
+`analytics_run_id`、模型、推理强度、服务档位
 和 Prompt 版本。系统性问题通过统计方法、Prompt、Schema 或 validator 修复，不以人工签字绕过。
 
 ## 5. Web 图表
