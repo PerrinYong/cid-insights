@@ -939,11 +939,10 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         (changed_manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
     )
     assert [snapshot.data_version for snapshot in changed_version_history.versions] == [
-        manifest.data_version,
         changed_manifest_path.parent.name,
     ]
+    assert not manifest_path.parent.exists()
     assert [snapshot.analyzed_project_count for snapshot in changed_version_history.versions] == [
-        1,
         0,
     ]
 
@@ -968,11 +967,11 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         manifest_path.parent,
         changed_manifest_path.parent,
     }
-    assert len([path for path in serving_root.iterdir() if path.is_dir()]) == 3
+    assert len([path for path in serving_root.iterdir() if path.is_dir()]) == 1
     next_version_history = VersionHistoryPayload.model_validate_json(
         (next_generator_manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
     )
-    assert len(next_version_history.versions) == 3
+    assert len(next_version_history.versions) == 1
     assert next_version_history.current_data_version == next_generator_manifest_path.parent.name
 
 

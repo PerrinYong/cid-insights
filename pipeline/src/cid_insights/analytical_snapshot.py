@@ -1248,6 +1248,14 @@ def _validate_snapshot(
         raise ValueError("analytical manifest contains a failed reconciliation")
 
 
+def validate_analytical_snapshot(manifest_path: Path) -> AnalyticalSnapshotManifest:
+    manifest = AnalyticalSnapshotManifest.model_validate_json(
+        manifest_path.read_text(encoding="utf-8")
+    )
+    _validate_snapshot(manifest_path.parent, manifest)
+    return manifest
+
+
 def _write_current_snapshot(
     *,
     output_root: Path,
@@ -1261,6 +1269,17 @@ def _write_current_snapshot(
         output_root / "current.json",
         current.model_dump(mode="json"),
     )
+
+
+def _prune_obsolete_snapshots(*, output_root: Path, current_data_version: str) -> None:
+    for candidate in output_root.iterdir():
+        if candidate.name == current_data_version:
+            continue
+        if candidate.is_dir() and (
+            candidate.name.startswith("data-")
+            or (candidate.name.startswith(".data-") and candidate.name.endswith(".tmp"))
+        ):
+            shutil.rmtree(candidate)
 
 
 def build_analytical_snapshot(
@@ -1305,6 +1324,10 @@ def build_analytical_snapshot(
         _write_current_snapshot(
             output_root=output_root,
             data_version=serving_manifest.data_version,
+        )
+        _prune_obsolete_snapshots(
+            output_root=output_root,
+            current_data_version=serving_manifest.data_version,
         )
         return manifest_path
     if version_directory.exists():
@@ -1379,5 +1402,9 @@ def build_analytical_snapshot(
     _write_current_snapshot(
         output_root=output_root,
         data_version=serving_manifest.data_version,
+    )
+    _prune_obsolete_snapshots(
+        output_root=output_root,
+        current_data_version=serving_manifest.data_version,
     )
     return manifest_path

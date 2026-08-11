@@ -1240,45 +1240,8 @@ def _version_snapshot(
     )
 
 
-def _load_version_snapshot(version_directory: Path) -> ServingVersionSnapshot:
-    validate_serving_bundle(version_directory / "manifest.json")
-    return _version_snapshot(
-        overview=OverviewPayload.model_validate_json(
-            (version_directory / "overview.json").read_text(encoding="utf-8")
-        ),
-        analysis_health=AnalysisHealthPayload.model_validate_json(
-            (version_directory / "analysis-health.json").read_text(encoding="utf-8")
-        ),
-        data_health=DataHealthPayload.model_validate_json(
-            (version_directory / "data-health.json").read_text(encoding="utf-8")
-        ),
-    )
-
-
-def _carried_version_snapshots(
-    serving_root: Path,
-) -> list[ServingVersionSnapshot] | None:
-    current_pointer_path = serving_root / "current.json"
-    if not current_pointer_path.is_file():
-        return None
-    current_pointer = CurrentServingVersion.model_validate_json(
-        current_pointer_path.read_text(encoding="utf-8")
-    )
-    current_directory = serving_root / current_pointer.data_version
-    history_path = current_directory / "version-history.json"
-    if not history_path.is_file():
-        return None
-
-    validate_serving_bundle(current_directory / "manifest.json")
-    history = VersionHistoryPayload.model_validate_json(history_path.read_text(encoding="utf-8"))
-    if history.current_data_version != current_pointer.data_version:
-        raise ValueError("retained version history does not match the current pointer")
-    return history.versions
-
-
 def _version_history(
     *,
-    serving_root: Path,
     overview: OverviewPayload,
     analysis_health: AnalysisHealthPayload,
     data_health: DataHealthPayload,
@@ -1288,37 +1251,15 @@ def _version_history(
         analysis_health=analysis_health,
         data_health=data_health,
     )
-    carried_snapshots = _carried_version_snapshots(serving_root)
-    if carried_snapshots is None:
-        # Bootstrap older repositories once. Subsequent builds carry the already
-        # validated compact history instead of rereading every retained bundle.
-        carried_snapshots = [
-            _load_version_snapshot(version_directory)
-            for version_directory in sorted(serving_root.glob("data-*"))
-            if version_directory.is_dir()
-            and version_directory.name != current_snapshot.data_version
-            and (version_directory / "manifest.json").is_file()
-        ]
-    snapshots_by_version = {snapshot.data_version: snapshot for snapshot in carried_snapshots}
-    snapshots_by_version[current_snapshot.data_version] = current_snapshot
-    versions = sorted(
-        snapshots_by_version.values(),
-        key=lambda snapshot: (snapshot.generated_at, snapshot.data_version),
-    )
     return VersionHistoryPayload(
         current_data_version=current_snapshot.data_version,
-        versions=versions,
+        versions=[current_snapshot],
         limitations=[
-            "版本历史描述数据生产与审核资产的成熟过程，不是独立开发者生态趋势。",
+            "这里只描述当前已校验数据状态，不保留历史结果版本。",
             (
-                "分析覆盖、声明、证据或链接检查的变化可能来自历史回填、质量规则、"
-                "来源更新或生成器升级；必须结合版本元数据解释。"
+                "分析覆盖、声明、证据或链接检查可能受来源、质量规则或生成器影响，"
+                "不能据此推断独立开发者生态趋势。"
             ),
-            (
-                "来源快照表示上游数据被解析的时间，结果生成表示该版本完成构建的时间；"
-                "契约上线前的历史版本可能未记录来源快照。"
-            ),
-            ("只有来源 revision、Taxonomy 和质量策略一致的版本才适合进行同口径差异比较。"),
         ],
     )
 
@@ -1797,6 +1738,10 @@ def build_serving_bundle(
             serving_root=serving_root,
             data_version=dataset.data_version,
         )
+        _prune_obsolete_frontend_versions(
+            public_data_root=serving_root,
+            current_data_version=dataset.data_version,
+        )
         return manifest_path
 
     temporary_directory = serving_root / f".{dataset.data_version}.tmp"
@@ -1825,7 +1770,6 @@ def build_serving_bundle(
             limitations=meta.limitations,
         )
         version_history = _version_history(
-            serving_root=serving_root,
             overview=overview,
             analysis_health=analysis_health,
             data_health=data_health,
@@ -1903,5 +1847,9 @@ def build_serving_bundle(
     _write_current_version(
         serving_root=serving_root,
         data_version=dataset.data_version,
+    )
+    _prune_obsolete_frontend_versions(
+        public_data_root=serving_root,
+        current_data_version=dataset.data_version,
     )
     return manifest_path

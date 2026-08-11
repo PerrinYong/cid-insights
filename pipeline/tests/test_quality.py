@@ -930,7 +930,7 @@ def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
         for artifact_directory in candidate_directories
         if artifact_directory not in artifact_directories
     ]
-    assert len(legacy_directories) >= 8
+    assert legacy_directories == []
     assert all(
         load_analysis_bundle(artifact_directory).analysis.schema_version == "2.2"
         for artifact_directory in artifact_directories

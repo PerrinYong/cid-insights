@@ -80,7 +80,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 
 | 工作 | 步骤 |
 | --- | --- |
-| 检查与复核 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review`、`ResumeReview` |
+| 检查、复核与存储收敛 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review`、`ResumeReview`、`DataCompact` |
 | 增量来源 | `Prepare` → `Research` → `Finalize` → `Status` |
 | 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`DesktopWorkerAdvance` |
 | 全量内容刷新 | `InsightRefresh`、`InsightRefreshProgress`、`InsightRefreshStop`、`InsightRefreshResume`、`InsightRefreshSupersede`、`InsightRefreshAudit` |

@@ -583,7 +583,10 @@ def test_semantic_audit_records_main_agent_decision_only_after_complete_pilot(
         "semantic_audit_required": True,
         "semantic_audit_status": "pending",
         "total_project_count": 2,
-        "assignments": [{"run_id": "run-1"}, {"run_id": "run-2"}],
+        "assignments": [
+            {"run_id": "run-1", "project_id": "project-1"},
+            {"run_id": "run-2", "project_id": "project-2"},
+        ],
     }
     saved: list[dict[str, object]] = []
     progress_calls: list[dict[str, object]] = []
@@ -603,6 +606,11 @@ def test_semantic_audit_records_main_agent_decision_only_after_complete_pilot(
         cid_insights,
         "phase_insight_refresh_progress",
         lambda **kwargs: progress_calls.append(kwargs),
+    )
+    monkeypatch.setattr(
+        cid_insights,
+        "prune_project_analysis_directories",
+        lambda **_kwargs: [],
     )
 
     cid_insights.record_insight_refresh_semantic_audit(

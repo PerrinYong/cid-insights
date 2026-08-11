@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shutil
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -795,8 +796,21 @@ def promote_macro_insight_bundle(
                     "macro report already exists with different content: "
                     f"{validated_report.report_id}"
                 )
-        return destination
-    destination.mkdir(parents=True)
-    for filename, content in source_content.items():
-        destination.joinpath(filename).write_bytes(content)
+    else:
+        destination.mkdir(parents=True)
+        for filename, content in source_content.items():
+            destination.joinpath(filename).write_bytes(content)
+
+    for candidate in sorted(destination_root.iterdir()):
+        if candidate == destination or not candidate.is_dir():
+            continue
+        report_path = candidate / "macro-insight.json"
+        if not report_path.is_file():
+            continue
+        existing = MacroInsightReport.model_validate_json(report_path.read_text(encoding="utf-8"))
+        if (
+            existing.report_type == validated_report.report_type
+            and existing.topic == validated_report.topic
+        ):
+            shutil.rmtree(candidate)
     return destination

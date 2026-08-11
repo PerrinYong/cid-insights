@@ -31,6 +31,14 @@
       "arguments": ""
     },
     {
+      "id": "datacompact",
+      "category": "data_lifecycle",
+      "execution": "deterministic_program",
+      "purpose": "校验 current 数据闭包并列出或删除已被替换的本地正文、重复快照和完成工作区。",
+      "phase": "DataCompact",
+      "arguments": "[--apply]"
+    },
+    {
       "id": "progress",
       "category": "inspection",
       "execution": "deterministic_program",

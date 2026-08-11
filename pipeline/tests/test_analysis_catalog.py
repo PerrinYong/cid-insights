@@ -131,7 +131,7 @@ def test_latest_analysis_selection_ignores_newer_ineligible_models(
     assert selected["project-deadbeef"].analysis.analysis_id == "analysis-current"
 
 
-def test_content_refresh_baseline_ignores_newer_refresh_bundles(tmp_path: Path) -> None:
+def test_content_refresh_baseline_uses_current_eligible_refresh_bundle(tmp_path: Path) -> None:
     analysis_root = tmp_path / "analysis-artifacts"
     _write_bundle(
         analysis_root,
@@ -154,7 +154,7 @@ def test_content_refresh_baseline_ignores_newer_refresh_bundles(tmp_path: Path) 
         load_quality_policy(QUALITY_POLICY_PATH),
     )
 
-    assert selected["project-deadbeef"][0].analysis.analysis_id == "analysis-baseline"
+    assert selected["project-deadbeef"][0].analysis.analysis_id == "analysis-refresh"
 
 
 def test_current_catalog_hides_pilot_refresh_until_semantic_audit_passes(

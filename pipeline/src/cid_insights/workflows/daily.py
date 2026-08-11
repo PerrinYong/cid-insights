@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 from datetime import date, datetime, timezone
@@ -49,6 +50,7 @@ from cid_insights.link_health import (
 from cid_insights.quality import load_quality_policy
 from cid_insights.source_markdown import parse_upstream_snapshot
 from cid_insights.source_records import representative_source_record
+from cid_insights.source_storage import promote_current_source_directory
 from cid_insights.upstream import capture_upstream_snapshot, load_source_manifest
 from cid_insights.workflows.backfill_selection import (
     BackfillCandidate,
@@ -206,6 +208,17 @@ def _write_contract(path: Path, contract: ContractModel) -> None:
     )
 
 
+def _stage_current_parsed_snapshot(*, source_path: Path, destination_path: Path) -> None:
+    """Freeze the current catalog without serializing another full copy when possible."""
+    destination_path.parent.mkdir(parents=True, exist_ok=True)
+    if destination_path.exists():
+        destination_path.unlink()
+    try:
+        os.link(source_path, destination_path)
+    except OSError:
+        shutil.copy2(source_path, destination_path)
+
+
 def _load_baseline(
     path: Path | None,
     *,
@@ -271,6 +284,11 @@ def bootstrap_source_baseline(
         parsed_snapshot = apply_project_identity_policy(
             raw_snapshot,
             load_project_identity_policy(identity_policy_path),
+        )
+        promote_current_source_directory(
+            source_directory=snapshots_root / source_snapshot.snapshot_id,
+            current_directory=baseline_path.parent / "source",
+            expected_snapshot_id=source_snapshot.snapshot_id,
         )
 
     baseline_path.parent.mkdir(parents=True, exist_ok=True)
@@ -470,7 +488,10 @@ def prepare_backfill_run(
         for record in selected_records
     ]
     parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
-    _write_contract(parsed_snapshot_path, baseline)
+    _stage_current_parsed_snapshot(
+        source_path=baseline_path,
+        destination_path=parsed_snapshot_path,
+    )
     for job in jobs:
         job_directory = run_directory / "jobs" / "pending" / job.job_id
         _write_contract(job_directory / "analysis-job.json", job)
@@ -604,7 +625,10 @@ def prepare_manual_review_run(
         for record in selected_records
     ]
     parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
-    _write_contract(parsed_snapshot_path, baseline)
+    _stage_current_parsed_snapshot(
+        source_path=baseline_path,
+        destination_path=parsed_snapshot_path,
+    )
     for job in jobs:
         job_directory = run_directory / "jobs" / "pending" / job.job_id
         _write_contract(job_directory / "analysis-job.json", job)
@@ -700,8 +724,6 @@ def prepare_content_quality_refresh_run(
         baseline_bundle = load_analysis_bundle(baseline_directory)
         if baseline_bundle.analysis.project_id != project_id:
             raise ValueError("content refresh baseline belongs to a different project")
-        if baseline_bundle.content_quality_self_review is not None:
-            raise ValueError("content refresh baseline must be a pre-refresh Analysis")
         if not analysis_bundle_meets_publication_policy(
             baseline_bundle.run,
             baseline_bundle.analysis.schema_version,
@@ -721,7 +743,7 @@ def prepare_content_quality_refresh_run(
         )
     if refresh_baseline is None:
         raise ValueError(
-            "content refresh requires an eligible pre-refresh Analysis baseline; "
+            "content refresh requires an eligible current Analysis baseline; "
             f"run normal research first: {project_id}"
         )
     current_bundle, _current_directory = current
@@ -735,7 +757,7 @@ def prepare_content_quality_refresh_run(
         )
     if baseline_bundle.run.source_fingerprint != current_fingerprint:
         raise ValueError(
-            "content refresh pre-refresh Analysis baseline is stale; "
+            "content refresh current Analysis baseline is stale; "
             f"process the source change first: {project_id}"
         )
 
@@ -757,7 +779,10 @@ def prepare_content_quality_refresh_run(
         )
 
     parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
-    _write_contract(parsed_snapshot_path, baseline)
+    _stage_current_parsed_snapshot(
+        source_path=baseline_path,
+        destination_path=parsed_snapshot_path,
+    )
     for job in jobs:
         job_directory = run_directory / "jobs" / "pending" / job.job_id
         _write_contract(job_directory / "analysis-job.json", job)

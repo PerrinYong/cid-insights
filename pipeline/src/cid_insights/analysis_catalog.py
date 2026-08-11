@@ -17,7 +17,7 @@ PILOT_CAMPAIGNS_DIRECTORY = Path("data/owner/desktop-worker-campaigns")
 PILOT_RUN_PATTERN = re.compile(r"^analysis-(?P<campaign>.+-pilot-.+)-worker-\d+-item-\d+$")
 
 
-def _semantic_audit_allows_bundle(
+def semantic_audit_allows_bundle(
     bundle: AnalysisBundle,
     campaign_directory: Path | None = None,
 ) -> bool:
@@ -94,7 +94,7 @@ def load_latest_eligible_analysis_directories(
             quality_policy.analysis_provenance,
         ):
             continue
-        if not _semantic_audit_allows_bundle(bundle):
+        if not semantic_audit_allows_bundle(bundle):
             continue
         analyses_by_project.setdefault(bundle.analysis.project_id, []).append(
             (bundle, analysis_path.parent)
@@ -132,7 +132,7 @@ def load_latest_eligible_analysis_directory_for_project(
             quality_policy.analysis_provenance,
         ):
             continue
-        if not _semantic_audit_allows_bundle(bundle):
+        if not semantic_audit_allows_bundle(bundle):
             continue
         candidates.append((bundle, analysis_path.parent))
     if not candidates:
@@ -150,41 +150,45 @@ def load_content_quality_refresh_baseline_directories(
     analysis_root: Path,
     quality_policy: QualityPolicy,
 ) -> dict[str, tuple[AnalysisBundle, Path]]:
-    """Load the latest eligible pre-refresh bundle for each project.
+    """Load each project's current eligible bundle as the next refresh baseline.
 
-    A failed or superseded content refresh must never become the semantic source
-    for a later refresh, because it may already have dropped supported concepts.
-    Refresh bundles are identified by their required self-review artifact; older
-    formal bundles without an embedded Analysis Job remain valid baselines.
+    Failed, superseded, and unaudited Pilot candidates are excluded by the same
+    publication and semantic-audit gates used by the current formal catalog.
     """
-    analyses_by_project: dict[str, list[tuple[AnalysisBundle, Path]]] = {}
-    if not analysis_root.exists():
-        return {}
+    return load_latest_eligible_analysis_directories(analysis_root, quality_policy)
 
-    for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
-        bundle = load_analysis_bundle(analysis_path.parent)
-        if bundle.content_quality_self_review is not None:
-            continue
-        if not analysis_bundle_meets_publication_policy(
-            bundle.run,
-            bundle.analysis.schema_version,
-            quality_policy.analysis_provenance,
-        ):
-            continue
-        analyses_by_project.setdefault(bundle.analysis.project_id, []).append(
-            (bundle, analysis_path.parent)
-        )
 
-    return {
-        project_id: max(
-            project_analyses,
-            key=lambda item: (
-                item[0].analysis.analyzed_at,
-                item[0].analysis.analysis_id,
-            ),
+def prune_project_analysis_directories(
+    *,
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+    project_ids: set[str] | None = None,
+    protected_directories: set[Path] | None = None,
+) -> list[Path]:
+    """Remove non-current bundles after validating a complete current selection."""
+    import shutil
+
+    current = load_latest_eligible_analysis_directories(analysis_root, quality_policy)
+    target_project_ids = project_ids or set(current)
+    missing = sorted(target_project_ids - set(current))
+    if missing:
+        raise ValueError(
+            f"cannot prune projects without a current eligible Analysis: {missing[:5]}"
         )
-        for project_id, project_analyses in analyses_by_project.items()
-    }
+    protected = {path.resolve() for path in (protected_directories or set())}
+    deleted: list[Path] = []
+    for project_id in sorted(target_project_ids):
+        keep = current[project_id][1].resolve()
+        project_root = analysis_root / project_id
+        for candidate in sorted(project_root.glob("analysis-*")):
+            if not candidate.is_dir():
+                continue
+            resolved = candidate.resolve()
+            if resolved == keep or resolved in protected:
+                continue
+            shutil.rmtree(candidate)
+            deleted.append(candidate)
+    return deleted
 
 
 def load_latest_eligible_analysis_bundles(

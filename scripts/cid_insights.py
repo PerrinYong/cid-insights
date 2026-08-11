@@ -23,6 +23,7 @@ sys.path.insert(0, str(REPOSITORY_ROOT / "pipeline/src"))
 from cid_insights.analysis_catalog import (  # noqa: E402
     load_content_quality_refresh_baseline_directories,
     load_latest_eligible_analysis_bundles,
+    prune_project_analysis_directories,
 )
 from cid_insights.analysis_jobs import (  # noqa: E402
     PROJECT_INSIGHT_PROMPT_VERSION,
@@ -1051,6 +1052,19 @@ def phase_review() -> None:
         "Open data/owner/review-workspace.html in a browser. "
         "The file is local-only and ignored by Git."
     )
+
+
+def phase_data_compact(*, apply: bool) -> None:
+    arguments = [
+        "compact-data",
+        "--repository-root",
+        ".",
+        "--quality-policy",
+        "config/quality/defaults.json",
+    ]
+    if apply:
+        arguments.append("--apply")
+    run_pipeline(*arguments)
 
 
 def require_baseline(message: str) -> None:
@@ -2488,6 +2502,17 @@ def record_insight_refresh_semantic_audit(*, run_id: str, outcome: str, note: st
         outcome=outcome,
         progress_note=note,
     )
+    if outcome == "success":
+        quality_policy = load_quality_policy(QUALITY_POLICY_PATH)
+        project_ids = {assignment["project_id"] for assignment in campaign["assignments"]}
+        prune_project_analysis_directories(
+            analysis_root=REPOSITORY_ROOT / "data/analysis-artifacts",
+            quality_policy=quality_policy,
+            project_ids=project_ids,
+        )
+        for assignment in campaign["assignments"]:
+            run_directory = REPOSITORY_ROOT / "data/runs" / assignment["run_id"]
+            shutil.rmtree(run_directory, ignore_errors=True)
     print(
         f"Recorded semantic audit for {run_id_prefix}: {audit_status}. "
         "The program records the Main Agent decision; it does not infer semantic quality."
@@ -3092,25 +3117,13 @@ def current_raw_snapshot_manifest() -> Path:
         raise ControlPlaneError("Compile input is missing: data/current/source-snapshot.json")
     normalized = json.loads(normalized_path.read_text(encoding="utf-8"))
     snapshot_id = normalized["source_snapshot_id"]
-    candidates = sorted(
-        (REPOSITORY_ROOT / "data/runs").glob(
-            f"*/input/source-snapshots/{snapshot_id}/snapshot.json"
-        )
-    )
-    if not candidates:
+    manifest_path = REPOSITORY_ROOT / "data/current/source/snapshot.json"
+    if not manifest_path.is_file():
         raise ControlPlaneError(f"Raw snapshot manifest is missing for {snapshot_id}.")
-    fingerprints: set[str] = set()
-    for path in candidates:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-        payload.pop("fetched_at", None)
-        fingerprints.add(
-            hashlib.sha256(
-                json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-            ).hexdigest()
-        )
-    if len(fingerprints) != 1:
-        raise ControlPlaneError(f"Conflicting raw snapshot manifests found for {snapshot_id}.")
-    return candidates[-1]
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if payload.get("snapshot_id") != snapshot_id:
+        raise ControlPlaneError("Raw and normalized current source snapshots do not match.")
+    return manifest_path
 
 
 def phase_submit_current() -> None:
@@ -3390,6 +3403,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
         default="success",
     )
     parser.add_argument("--progress-note")
+    parser.add_argument("--apply", action="store_true")
     return parser
 
 
@@ -3465,6 +3479,8 @@ def main() -> int:
         raise ControlPlaneError("DesktopWorkerAdvance and DesktopWorkerNext require --worker-id.")
     if arguments.worker_session and arguments.phase != "desktopworkerpool":
         raise ControlPlaneError("--worker-session is only valid with DesktopWorkerPool.")
+    if arguments.apply and arguments.phase != "datacompact":
+        raise ControlPlaneError("--apply is only valid with DataCompact.")
     progress_arguments_used = (
         arguments.completed_step != "manual_check"
         or arguments.outcome != "success"
@@ -3499,6 +3515,7 @@ def main() -> int:
         "preflight": lambda: run_pipeline("inspect-production-readiness"),
         "inspect": lambda: run_pipeline("inspect-runs", "--active-only"),
         "status": phase_status,
+        "datacompact": lambda: phase_data_compact(apply=arguments.apply),
         "progress": lambda: phase_progress(
             completed_step=arguments.completed_step,
             run_id=arguments.run_id,

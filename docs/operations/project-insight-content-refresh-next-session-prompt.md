@@ -1,85 +1,69 @@
 # 新 Main Session 启动 Prompt
 
-请接手 CID Insights 数据生命周期瘦身和 Project Insight 全量内容质量刷新长期任务。
+请接手 CID Insights Project Insight 全量内容质量刷新。这个 Session 只负责 Insight 进度推进，不负责
+数据清理、存储重构、旧文件盘点或工程瘦身；这些工作已由上一 Session 完成。
 
 工作目录：`E:\1-Projects\chinese-independent-developer-insights`
 
 分支：`codex/docs-positioning-architecture`
-已推送 HEAD：`4e6dfc6e95f3c63e3a8a98ab57aa76b85cd63148`
+已推送 HEAD：`e11bcdaa498f708e1a7ccda9b2e90c620e9f7d37`
 
 先完整读取：
 
 - `AGENTS.md`
 - `docs/operations/project-insight-content-refresh-session-handoff.md`
-- `docs/data/data-model.md`
-- `docs/engineering/architecture.md`
-- `docs/operations/日常操作.md`
 - `docs/operations/项目 Insight 内容刷新进度.md`
 - `docs/planning/project-insight-content-refresh.md`
 - `prompts/project-insight-content-refresh-goal.md`
 - `prompts/project-insight-content-refresh-worker.md`
 
-然后执行 `git status --short`、`git diff --stat` 和 `git diff`。保留当前进度、交接资料和 current-only
-设计改动，不得丢弃或覆盖。未经 Owner 新的明确授权，不 commit/push，不部署 ECS，不写生产 RDS，
-不上传或发布。
+然后执行 `git status --short`，保留现有未提交的 current-only 生命周期实现和交接文档；不得 reset、
+checkout、覆盖或另行清理。未经 Owner 新的明确授权，不 commit/push，不上传、发布、部署或写生产
+RDS。
 
-当前第一优先级不是立即审计 Pilot，而是完整实现数据生命周期收敛。遵循第一性原理：不丢失唯一
-Source、Evidence、当前 Insight、当前分析结论或复算当前结论所需的信息；同时避免同一语义正文被
-多个 Run、版本目录、Serving、Analytical 或报告目录重复保存。
-
-目标不变量是“一对象一份 current”：
-
-1. 当前线上上游真实 Source 和规范化 Source Record；
-2. 每项目一份当前完整 Insight Bundle；
-3. 一份当前确定性 Analytics；
-4. 每个报告类型 + 专题/有效窗口一份当前 Macro/Trend 结果；
-5. 一份当前 Serving / Web 投影与 current Release；
-6. 活动 Run、Review 和待语义审计 Pilot 只在终态前临时保留。
-
-Schema、Prompt、Taxonomy、模型、质量策略和生成器版本继续记录，但只用于新鲜度判断。输入指纹或
-生成契约落后时，用当前真实来源和最新方案重建；候选先在隔离工作区完整生成与校验，再原子替换
-current，成功后回收旧正文与完成工作区。ID、哈希和 Run ID 只承担关系、幂等、完整性和活动执行
-定位，不承担历史正文存储。
-
-按交接文档第 5 节依次完成 Source、Project Job/Bundle、Run、Analytics、Macro/Trend、Serving/Web/
-RDS 与控制面重构。特别注意：
-
-- 把当前原始 manifest 和真实源文件迁入稳定 current 位置，`SubmitCurrent` 不再从历史 Run 搜索；
-- 单项目 Job 不再复制整份 parsed catalog；
-- 当前 Bundle 必须自包含 Source Record、Evidence、来源证明和生成契约；
-- 正常候选通过门禁后只保留该项目一份 current；待审计 Pilot 在审计终态前不得替换或删除 prior；
-- 当前刷新结果以后可以作为新的 prior，失败或被取代候选不可以；
-- Analytical、Serving 和 Web 新候选完成校验并切换 current 后删除旧完整目录；
-- Macro/Trend 按语义范围替换，不按 Run/report ID 无限累积；
-- `SubmitCurrent` 只提交 current 对象，不扫描上传全部旧版；
-- 新增带 dry-run、闭包校验、保留/删除原因和空间统计的确定性清理步骤，禁止用临时 shell 删除规则
-  冒充生命周期实现。
-
-补齐相关测试、Schema、API/RDS 和运维文档，运行相关测试及完整 `Verify`。只有新程序验证通过后，
-才对现有数据执行迁移和清理。迁移必须先保存当前指纹、文件数和字节数，保护当前 Source、每项目
-current、质量基线、待审计 Pilot 和 `.local/`，再删除交接文档第 6 节列出的旧 Serving/Analytical、
-旧 Analysis、完成 Run 重复正文、旧 Macro/Trend、旧 public data/Release、弃用临时目录与未引用方案
-文件。清理后再次校验 current 闭包并运行完整 `Verify`。
-
-当前 Pilot 为：
+当前唯一第一任务是完成 40 项 Pilot 的 Main Agent 语义审计：
 
 `content-quality-refresh-language-boundary-pilot-20260811-165341`
 
-它已完成 40/40 promoted，Supervisor `complete`，语义审计 `pending`。不要重启、重跑、删除或让其
-进入 current。存储重构与数据迁移验证完成后，Main Agent 再亲自逐项审读 40 项的上游简介、prior、
-新 Analysis、Evidence、Claims、全部自由文本、Brief 和自检，并跨项目审计 `one_sentence` 句法骨架。
-程序格式通过或关键词扫描不能替代真实性、信息密度、证据边界和语言审美判断。
+Campaign 已 40/40 promoted，Supervisor `complete`，语义审计 `pending`，候选仍与 current 隔离。
+不要重启、重跑、删除、手工修补或提前放行这 40 项。
 
-审计失败则执行 `InsightRefreshAudit -Outcome failed` 并停止；审计通过则先查询步骤契约，再执行：
+从 Campaign JSON 的 assignments 取得每项 `project_id`、`run_id` 和 Job 目录。Main Agent 亲自阅读
+上游 `source_record.description`、稳定 prior、新 Analysis、Evidence、Claims、unknown 边界、全部
+自由文本、`project-brief.md` 和 `content-quality-self-review.json`。逐项确认身份、真实功能、具体
+任务/能力/输入输出/机制/结果、Evidence 边界、prior 信息保留、Brief 一致性和中文自然度；禁止跨
+项目污染、虚假事实、不当确定性、整句英文结论、内部 `unknown`、Taxonomy ID、snake_case、字段名
+或内部状态泄漏。
+
+跨 40 项审计 `editorial.one_sentence` 的句法骨架与编辑角度，识别“面向—通过—帮助”“项目名 +
+把/将能力 + 供/让用户”及同义变体是否形成新模板。程序扫描只能辅助定位，不能替代真实性、信息
+密度、证据边界和语言审美判断。
+
+审计失败：先查询 `InsightRefreshAudit` 契约，记录 `Outcome failed` 和具体系统性缺陷，然后停止；
+不得启动全量，不得用个别资产修补掩盖系统性问题。
+
+审计通过：先查询契约，再执行：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase Steps -Step InsightRefreshAudit
 .\scripts\cid-insights.ps1 -Phase InsightRefreshAudit `
   -RunId content-quality-refresh-language-boundary-pilot-20260811-165341 `
   -Outcome success -ProgressNote <逐项与跨项目语义审计结论>
+.\scripts\cid-insights.ps1 -Phase Verify
 ```
 
-随后运行语义回归和完整 `Verify`。全部通过后才查询 `InsightRefresh` 契约并启动
-`content-quality-refresh-all-<yyyyMMdd-HHmmss>`、20 Worker 的全量 Campaign。后台程序负责领取、
-Attempt、校验、Finalize 和立即补位；Main Agent 只监督心跳、异常及每 200 项语义样本。全量完成后
-只 Compile 一次，再刷新必要 Macro/Trend。保持当前权限和部署边界。
+只有 Audit、语义回归与完整 Verify 全部通过，才查询 `InsightRefresh` 契约并启动：
+
+```powershell
+.\scripts\cid-insights.ps1 -Phase Steps -Step InsightRefresh
+$campaign = 'content-quality-refresh-all-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+.\scripts\cid-insights.ps1 -Phase InsightRefresh -RunId $campaign -WorkerCount 20
+```
+
+程序维护 20 个 Worker 槽、Finalize 和完成即补位。Main Agent 只监督心跳、异常、专用进度和每 200
+项语义样本；不逐项目调度，不在热循环中 Compile、构建 Web、上传、发布或部署。系统性问题按
+`InsightRefreshStop/Resume/Supersede` 契约处理。全量完成后只 Compile 一次，再刷新必要 Macro/Trend。
+
+数据清理已完成：当前 Source、2,788 个 current Analysis、40 个待审计候选、单一当前 Serving /
+Analytical / Web 投影和 3 个当前 Macro/Trend 报告都已验证；DataCompact dry-run 为 0。不要把这项
+已完成工作重新加入计划。

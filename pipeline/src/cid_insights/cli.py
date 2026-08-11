@@ -17,6 +17,7 @@ from cid_insights.contracts.files import (
     export_contract_schemas,
     load_analysis_bundle,
 )
+from cid_insights.data_retention import compact_repository_data
 from cid_insights.macro_insights import (
     prepare_macro_insight_job,
     promote_macro_insight_bundle,
@@ -764,6 +765,11 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("data/analysis-artifacts"),
     )
+    partial_promotion.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
 
     mysql_migrate = subparsers.add_parser(
         "mysql-migrate",
@@ -779,6 +785,17 @@ def build_parser() -> argparse.ArgumentParser:
         "mysql-status",
         help="Inspect MySQL schema versions, current Web Release, and layer row counts",
     )
+    compact = subparsers.add_parser(
+        "compact-data",
+        help="Validate the current data closure and remove superseded local assets",
+    )
+    compact.add_argument("--repository-root", type=Path, default=Path("."))
+    compact.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    compact.add_argument("--apply", action="store_true")
     return parser
 
 
@@ -1380,6 +1397,7 @@ def main() -> None:
             summary_path = promote_daily_run(
                 run_directory=args.run_directory,
                 analysis_root=args.analysis_root,
+                quality_policy_path=args.quality_policy,
                 baseline_path=args.baseline,
                 link_health_baseline_path=args.link_health_baseline,
                 identity_review_baseline_path=args.identity_review_baseline,
@@ -1395,6 +1413,7 @@ def main() -> None:
             summary_path = promote_approved_maintenance_analyses(
                 run_directory=args.run_directory,
                 analysis_root=args.analysis_root,
+                quality_policy_path=args.quality_policy,
             )
         except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
             print(_format_validation_error(error), file=sys.stderr)
@@ -1433,6 +1452,19 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
+        return
+
+    if args.command == "compact-data":
+        try:
+            report = compact_repository_data(
+                repository_root=args.repository_root,
+                quality_policy_path=args.quality_policy,
+                apply=args.apply,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(json.dumps(report, ensure_ascii=False, indent=2))
         return
 
     parser.error("unknown command")
