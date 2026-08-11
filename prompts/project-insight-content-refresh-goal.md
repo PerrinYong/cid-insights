@@ -15,8 +15,8 @@
 - Worker：20 个由程序持续维护的 Codex 非交互执行槽；
 - 执行面：`codex_cli`，每个项目使用独立临时上下文，避免跨项目记忆污染；
 - 单项目模型：`gpt-5.6-terra`、`medium`、Standard（禁止 Fast）；
-- Project Prompt：`project-research-2.17`；
-- 内容策略：`content-quality-refresh-1.2`；
+- Project Prompt：`project-research-2.18`；
+- 内容策略：`content-quality-refresh-1.3`；
 - Pilot：40 个项目，即每个 Worker 先完成 2 个项目；
 - 正式范围：当前来源基线中具有来源对齐、合格正式 Analysis 的全部项目；
 - 默认交付边界：只生成并晋级本地不可变资产，不上传、发布、部署或执行 Git。
@@ -177,7 +177,7 @@ Prompt 做语义审计；确定性校验只证明 typed reference 和数字关�
 
 ## 完成条件
 
-- 冻结清单中每个项目都产生 `project-research-2.17` 的新正式 Analysis，或有明确异常记录；
+- 冻结清单中每个项目都产生 `project-research-2.18` 的新正式 Analysis，或有明确异常记录；
 - 无重复项目、无活动 Attempt、无未处理 Review/Repair/Failed；
 - 每个刷新 Bundle 包含完整标准文件和 `content-quality-self-review.json`；
 - Pilot 与后续检查点的 Main Session 语义审计通过；

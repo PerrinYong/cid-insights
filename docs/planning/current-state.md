@@ -124,7 +124,7 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
   能力、问题及上游已知信息，`one_sentence` 不机械复用固定句法，Macro/趋势结论必须包含具体
   观察和含义。自然语言语义与审美只能由 Prompt 和 Agent 自检约束；确定性质量代码只验证格式、
   引用和关系，不能把程序检查描述为内容质量判断；
-- 当前内容刷新契约使用 `project-research-2.17` 和 `content-quality-refresh-1.2`，从稳定的预刷新
+- 当前内容刷新契约使用 `project-research-2.18` 和 `content-quality-refresh-1.3`，从稳定的预刷新
   Analysis 读取 prior，由 Job 提供唯一结果 ID，并要求中文主叙述、项目特定事实、自然句法、
   Taxonomy 隔离和 prior 有效信息保留。当前 40 项 Pilot 已由程序完成 40/40，仍等待 Main Session
   逐项和跨项目语义审计；审计通过前不得启动全量 Campaign；

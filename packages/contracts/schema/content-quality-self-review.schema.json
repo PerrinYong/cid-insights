@@ -92,6 +92,30 @@
           "default": null,
           "title": "Free Text Has No Taxonomy Placeholders"
         },
+        "user_visible_conclusions_use_natural_chinese": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "User Visible Conclusions Use Natural Chinese"
+        },
+        "free_text_has_no_internal_status_literals": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Free Text Has No Internal Status Literals"
+        },
         "one_sentence_does_not_default_to_audience_template": {
           "anyOf": [
             {
@@ -167,11 +191,12 @@
       "type": "string"
     },
     "policy_version": {
-      "default": "content-quality-refresh-1.2",
+      "default": "content-quality-refresh-1.3",
       "enum": [
         "content-quality-refresh-1.0",
         "content-quality-refresh-1.1",
-        "content-quality-refresh-1.2"
+        "content-quality-refresh-1.2",
+        "content-quality-refresh-1.3"
       ],
       "title": "Policy Version",
       "type": "string"

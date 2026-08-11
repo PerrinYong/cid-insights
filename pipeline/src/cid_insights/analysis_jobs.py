@@ -23,7 +23,7 @@ from cid_insights.contracts.source import (
 from cid_insights.model_policy import PROJECT_INSIGHT_MODEL_POLICY
 from cid_insights.source_records import representative_source_records
 
-PROJECT_INSIGHT_PROMPT_VERSION = "project-research-2.17"
+PROJECT_INSIGHT_PROMPT_VERSION = "project-research-2.18"
 
 ANALYSIS_REASON_PRIORITY = {
     ChangeKind.PRIMARY_URL_CHANGED: 0,

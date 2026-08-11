@@ -28,7 +28,7 @@ def test_research_handoff_uses_one_absolute_root_and_relative_project_paths() ->
     assert "gpt-5.6-terra" in handoff
     assert "medium" in handoff
     assert "standard" in handoff
-    assert "project-research-2.17" in handoff
+    assert "project-research-2.18" in handoff
     assert "{{" not in handoff
 
 

@@ -34,8 +34,8 @@ Agent。宏观/趋势任务同样先由程序计算并冻结统计，再由 Agen
 - Analysis Job：1.6；由 Job 固定 `required_analysis_id`，确保重复试跑时仍生成唯一、不可变的结果；
 - `reason` / `analysis_mode` / `trigger_mode`：`content_quality_refresh`；
 - Project Analysis：2.2；
-- Project Prompt：`project-research-2.17`；
-- 内容策略：`content-quality-refresh-1.2`；
+- Project Prompt：`project-research-2.18`；
+- 内容策略：`content-quality-refresh-1.3`；
 - 模型：`gpt-5.6-terra`、`medium`、Standard；
 - 并发：20 个程序维护的 Codex Worker 槽；
 - 执行面：`codex_cli`，每项目独立临时上下文；

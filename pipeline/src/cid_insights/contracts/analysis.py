@@ -303,6 +303,8 @@ class ContentQualitySemanticChecks(ContractModel):
     # below requires the fields selected by the review's recorded policy.
     free_text_uses_natural_project_specific_language: bool | None = None
     free_text_has_no_taxonomy_placeholders: bool | None = None
+    user_visible_conclusions_use_natural_chinese: bool | None = None
+    free_text_has_no_internal_status_literals: bool | None = None
     one_sentence_does_not_default_to_audience_template: bool | None = None
     prior_supported_semantic_concepts_preserved: bool | None = None
     one_sentence_uses_assigned_editorial_angle: bool | None = None
@@ -317,7 +319,8 @@ class ContentQualitySelfReview(ContractModel):
         "content-quality-refresh-1.0",
         "content-quality-refresh-1.1",
         "content-quality-refresh-1.2",
-    ] = "content-quality-refresh-1.2"
+        "content-quality-refresh-1.3",
+    ] = "content-quality-refresh-1.3"
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
     prior_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     new_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
@@ -346,6 +349,7 @@ class ContentQualitySelfReview(ContractModel):
         if self.policy_version in {
             "content-quality-refresh-1.1",
             "content-quality-refresh-1.2",
+            "content-quality-refresh-1.3",
         }:
             required_fields.extend(
                 [
@@ -355,11 +359,21 @@ class ContentQualitySelfReview(ContractModel):
                     "prior_supported_semantic_concepts_preserved",
                 ]
             )
-        if self.policy_version == "content-quality-refresh-1.2":
+        if self.policy_version in {
+            "content-quality-refresh-1.2",
+            "content-quality-refresh-1.3",
+        }:
             required_fields.extend(
                 [
                     "one_sentence_uses_assigned_editorial_angle",
                     "one_sentence_avoids_project_name_ba_jiang_default",
+                ]
+            )
+        if self.policy_version == "content-quality-refresh-1.3":
+            required_fields.extend(
+                [
+                    "user_visible_conclusions_use_natural_chinese",
+                    "free_text_has_no_internal_status_literals",
                 ]
             )
         missing_fields = [

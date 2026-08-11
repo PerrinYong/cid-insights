@@ -105,6 +105,21 @@ def test_content_quality_review_policies_require_their_semantic_declarations() -
     )
     assert latest_review.policy_version == "content-quality-refresh-1.2"
 
+    with pytest.raises(ValidationError, match="requires semantic declarations"):
+        ContentQualitySelfReview.model_validate(
+            _content_quality_review("content-quality-refresh-1.3", latest_checks)
+        )
+
+    current_checks = {
+        **latest_checks,
+        "user_visible_conclusions_use_natural_chinese": True,
+        "free_text_has_no_internal_status_literals": True,
+    }
+    current_review = ContentQualitySelfReview.model_validate(
+        _content_quality_review("content-quality-refresh-1.3", current_checks)
+    )
+    assert current_review.policy_version == "content-quality-refresh-1.3"
+
 
 def _create_job(
     *,
@@ -660,7 +675,7 @@ def test_one_sentence_word_choice_is_not_a_deterministic_quality_gate(tmp_path: 
     }
 
 
-def test_project_prompt_217_rejects_taxonomy_ids_in_user_facing_text(
+def test_project_prompt_218_rejects_taxonomy_ids_in_user_facing_text(
     tmp_path: Path,
 ) -> None:
     run_directory = create_daily_run_workspace(tmp_path, "free-text-taxonomy-run")
@@ -670,14 +685,14 @@ def test_project_prompt_217_rejects_taxonomy_ids_in_user_facing_text(
     )
     job_path = run_directory / "jobs/pending/free-text-taxonomy-check/analysis-job.json"
     job_payload = json.loads(job_path.read_text(encoding="utf-8"))
-    job_payload["prompt_version"] = "project-research-2.17"
+    job_payload["prompt_version"] = "project-research-2.18"
     job_path.write_text(
         json.dumps(job_payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     agent_run_path = output_directory / "agent-run.json"
     agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
-    agent_run["prompt_version"] = "project-research-2.17"
+    agent_run["prompt_version"] = "project-research-2.18"
     agent_run_path.write_text(
         json.dumps(agent_run, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
