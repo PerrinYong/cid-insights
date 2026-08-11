@@ -29,8 +29,8 @@ Pilot 和检查点样本。
 - Analysis Job：1.5；
 - `reason` / `analysis_mode` / `trigger_mode`：`content_quality_refresh`；
 - Project Analysis：2.2；
-- Project Prompt：`project-research-2.11`；
-- 内容策略：`content-quality-refresh-1.0`；
+- Project Prompt：`project-research-2.12`；
+- 内容策略：`content-quality-refresh-1.1`；
 - 模型：`gpt-5.6-terra`、`medium`、Standard；
 - 并发：20 个稳定 Desktop Worker；
 - 输出：标准 Project Bundle，加 `content-quality-self-review.json`；
@@ -52,6 +52,14 @@ Pool 已登记 `worker-01` 至 `worker-20`；已有 Session 必须复用。
 以 20 Worker 处理 40 个项目。Main Session 逐份阅读全部新旧 Analysis、上游简介、Brief、Claims
 和自检文件，同时跨项目检查事实归属、信息保留、虚假内容、unknown 边界和句式趋同。任何系统性
 问题都通过升版 Prompt 和重跑 Pilot 解决，不对个别正式资产做无审计手改。
+
+首轮 40 项 Pilot 证明具体事实与项目身份基本能够保留，但语义审计未通过：多数一句话仍以“面向”
+为组织中心，且部分 `problem_model` 自由文本直接沿用了 `general_users`、`content_creators`、
+`edit_content` 等 Taxonomy ID；其中 5 个语义回归锚点还丢失了 prior 中已有且受证据支持的具体
+概念或 Claim 类型。该问题不能由 Schema 校验发现，也不能靠修补个别输出解决，因此
+策略升至 1.1 并重跑完整 Pilot。新 Pilot 必须确认“面向”没有被简单移位或同义改写，且全部自由
+文本使用自然、具体、可独立理解的项目语言；Taxonomy ID 只存在于 `taxonomy.*` 受控字段；prior
+中仍准确且受 Evidence 支持的具体概念、机制、边界和 Claim 类型不得被删除或泛化。
 
 ### 4.3 全量滚动刷新
 
@@ -75,7 +83,8 @@ Main Session 在 `MacroFinalize` 前后阅读自然语言内容；程序通过�
 
 `one_sentence` 必须保留具体用户任务/场景、能力/工作流和问题/结果，但这些是语义要素，不是固定
 句法。句子从项目最有辨识度的事实自然展开，禁止批量复用“面向—通过—帮助”或通过模板轮换制造
-表面多样性。
+表面多样性；“面向”不得成为默认起句或用户框架。所有自由文本数组都必须是自然语言，不能复制
+Taxonomy ID、snake_case 枚举、字段名或内部状态，也不能只把它们直译成宽泛上位类别。
 
 ## 6. 完成条件
 

@@ -67,6 +67,85 @@
         "brief_consistent_with_analysis": {
           "title": "Brief Consistent With Analysis",
           "type": "boolean"
+        },
+        "free_text_uses_natural_project_specific_language": {
+          "title": "Free Text Uses Natural Project Specific Language",
+          "type": "boolean"
+        },
+        "free_text_has_no_taxonomy_placeholders": {
+          "title": "Free Text Has No Taxonomy Placeholders",
+          "type": "boolean"
+        },
+        "one_sentence_does_not_default_to_audience_template": {
+          "title": "One Sentence Does Not Default To Audience Template",
+          "type": "boolean"
+        },
+        "prior_supported_semantic_concepts_preserved": {
+          "title": "Prior Supported Semantic Concepts Preserved",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "project_identity_consistent",
+        "source_description_preserved",
+        "specific_user_task_or_scenario",
+        "specific_product_capability_or_workflow",
+        "specific_problem_or_outcome",
+        "no_cross_project_content",
+        "no_unsupported_fact",
+        "no_generic_filler",
+        "one_sentence_syntax_is_natural",
+        "brief_consistent_with_analysis",
+        "free_text_uses_natural_project_specific_language",
+        "free_text_has_no_taxonomy_placeholders",
+        "one_sentence_does_not_default_to_audience_template",
+        "prior_supported_semantic_concepts_preserved"
+      ],
+      "title": "ContentQualitySemanticChecks",
+      "type": "object"
+    },
+    "ContentQualitySemanticChecksV10": {
+      "additionalProperties": false,
+      "properties": {
+        "project_identity_consistent": {
+          "title": "Project Identity Consistent",
+          "type": "boolean"
+        },
+        "source_description_preserved": {
+          "title": "Source Description Preserved",
+          "type": "boolean"
+        },
+        "specific_user_task_or_scenario": {
+          "title": "Specific User Task Or Scenario",
+          "type": "boolean"
+        },
+        "specific_product_capability_or_workflow": {
+          "title": "Specific Product Capability Or Workflow",
+          "type": "boolean"
+        },
+        "specific_problem_or_outcome": {
+          "title": "Specific Problem Or Outcome",
+          "type": "boolean"
+        },
+        "no_cross_project_content": {
+          "title": "No Cross Project Content",
+          "type": "boolean"
+        },
+        "no_unsupported_fact": {
+          "title": "No Unsupported Fact",
+          "type": "boolean"
+        },
+        "no_generic_filler": {
+          "title": "No Generic Filler",
+          "type": "boolean"
+        },
+        "one_sentence_syntax_is_natural": {
+          "title": "One Sentence Syntax Is Natural",
+          "type": "boolean"
+        },
+        "brief_consistent_with_analysis": {
+          "title": "Brief Consistent With Analysis",
+          "type": "boolean"
         }
       },
       "required": [
@@ -81,7 +160,7 @@
         "one_sentence_syntax_is_natural",
         "brief_consistent_with_analysis"
       ],
-      "title": "ContentQualitySemanticChecks",
+      "title": "ContentQualitySemanticChecksV10",
       "type": "object"
     }
   },
@@ -95,8 +174,11 @@
       "type": "string"
     },
     "policy_version": {
-      "const": "content-quality-refresh-1.0",
-      "default": "content-quality-refresh-1.0",
+      "default": "content-quality-refresh-1.1",
+      "enum": [
+        "content-quality-refresh-1.0",
+        "content-quality-refresh-1.1"
+      ],
       "title": "Policy Version",
       "type": "string"
     },
@@ -145,7 +227,15 @@
       "type": "array"
     },
     "checks": {
-      "$ref": "#/$defs/ContentQualitySemanticChecks"
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ContentQualitySemanticChecksV10"
+        },
+        {
+          "$ref": "#/$defs/ContentQualitySemanticChecks"
+        }
+      ],
+      "title": "Checks"
     },
     "decision": {
       "enum": [

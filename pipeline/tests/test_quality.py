@@ -7,6 +7,7 @@ import pytest
 from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
 from cid_insights.contracts.analysis import (
     AnalysisJob,
+    ContentQualitySelfReview,
     PriorAnalysisReference,
     SourceRecordInput,
 )
@@ -22,6 +23,7 @@ from cid_insights.quality import (
 from cid_insights.research_attempts import begin_research_attempt, finish_research_attempt
 from cid_insights.workflows.daily import DailyPhase, DailyRunState, create_daily_run_workspace
 from cid_insights.workflows.review import process_analysis_outputs, resume_review_job
+from pydantic import ValidationError
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = Path("config/quality/defaults.json")
@@ -33,6 +35,60 @@ LEGACY_ANALYSIS_ARTIFACT = Path(
     "project-31c289066f0b7a4c2552/analysis-opentypeless-20260729-b0062ac"
 )
 FORMAL_ANALYSIS_ARTIFACTS = Path("data/analysis-artifacts")
+
+
+def _content_quality_review(policy_version: str, checks: dict[str, bool]) -> dict:
+    return {
+        "schema_version": "1.0",
+        "policy_version": policy_version,
+        "project_id": "project-deadbeef",
+        "prior_analysis_id": "analysis-prior",
+        "new_analysis_id": "analysis-new",
+        "fact_inventory": [{"statement": "当前项目提供具体能力", "evidence_ids": ["ev-1"]}],
+        "rewritten_fields": ["editorial.one_sentence"],
+        "preserved_fields": [],
+        "unknown_boundaries": [],
+        "checks": checks,
+        "decision": "pass",
+        "notes": [],
+    }
+
+
+def test_content_quality_review_reads_v10_but_v11_requires_new_declarations() -> None:
+    legacy_checks = {
+        "project_identity_consistent": True,
+        "source_description_preserved": True,
+        "specific_user_task_or_scenario": True,
+        "specific_product_capability_or_workflow": True,
+        "specific_problem_or_outcome": True,
+        "no_cross_project_content": True,
+        "no_unsupported_fact": True,
+        "no_generic_filler": True,
+        "one_sentence_syntax_is_natural": True,
+        "brief_consistent_with_analysis": True,
+    }
+
+    legacy = ContentQualitySelfReview.model_validate(
+        _content_quality_review("content-quality-refresh-1.0", legacy_checks)
+    )
+    assert legacy.policy_version == "content-quality-refresh-1.0"
+
+    with pytest.raises(ValidationError, match="requires all 1.1 semantic declarations"):
+        ContentQualitySelfReview.model_validate(
+            _content_quality_review("content-quality-refresh-1.1", legacy_checks)
+        )
+
+    current_checks = {
+        **legacy_checks,
+        "free_text_uses_natural_project_specific_language": True,
+        "free_text_has_no_taxonomy_placeholders": True,
+        "one_sentence_does_not_default_to_audience_template": True,
+        "prior_supported_semantic_concepts_preserved": True,
+    }
+    current = ContentQualitySelfReview.model_validate(
+        _content_quality_review("content-quality-refresh-1.1", current_checks)
+    )
+    assert current.policy_version == "content-quality-refresh-1.1"
 
 
 def _create_job(

@@ -181,7 +181,7 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     assert first_job["triggered_via"] == "pipeline_cli"
     assert first_job["requested_at"]
     assert first_job["required_schema"] == "project-analysis-2.2"
-    assert first_job["prompt_version"] == "project-research-2.11"
+    assert first_job["prompt_version"] == "project-research-2.12"
     assert first_job["evidence_snapshot_requirement"] == "required"
 
     repeated = _prepare(
@@ -278,7 +278,7 @@ def test_content_quality_refresh_stages_current_analysis_as_read_only_input(
     assert job["reason"] == "content_quality_refresh"
     assert job["trigger_mode"] == "content_quality_refresh"
     assert job["analysis_mode"] == "content_quality_refresh"
-    assert job["prompt_version"] == "project-research-2.11"
+    assert job["prompt_version"] == "project-research-2.12"
     assert job["prior_analysis"]["schema_version"] == "2.2"
     assert "content-quality-self-review.json" in required_analysis_bundle_filenames(job_contract)
     assert (prior_root / "project-analysis.json").is_file()

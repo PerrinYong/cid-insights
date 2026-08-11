@@ -284,7 +284,7 @@ class ContentQualityFact(ContractModel):
     evidence_ids: list[str] = Field(min_length=1)
 
 
-class ContentQualitySemanticChecks(ContractModel):
+class ContentQualitySemanticChecksV10(ContractModel):
     project_identity_consistent: bool
     source_description_preserved: bool
     specific_user_task_or_scenario: bool
@@ -297,11 +297,20 @@ class ContentQualitySemanticChecks(ContractModel):
     brief_consistent_with_analysis: bool
 
 
+class ContentQualitySemanticChecks(ContentQualitySemanticChecksV10):
+    free_text_uses_natural_project_specific_language: bool
+    free_text_has_no_taxonomy_placeholders: bool
+    one_sentence_does_not_default_to_audience_template: bool
+    prior_supported_semantic_concepts_preserved: bool
+
+
 class ContentQualitySelfReview(ContractModel):
     """Agent-authored semantic self-review; its truth is not inferred by the program."""
 
     schema_version: Literal["1.0"] = "1.0"
-    policy_version: Literal["content-quality-refresh-1.0"] = "content-quality-refresh-1.0"
+    policy_version: Literal[
+        "content-quality-refresh-1.0", "content-quality-refresh-1.1"
+    ] = "content-quality-refresh-1.1"
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
     prior_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     new_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
@@ -309,12 +318,20 @@ class ContentQualitySelfReview(ContractModel):
     rewritten_fields: list[str] = Field(default_factory=list)
     preserved_fields: list[str] = Field(default_factory=list)
     unknown_boundaries: list[str] = Field(default_factory=list)
-    checks: ContentQualitySemanticChecks
+    checks: ContentQualitySemanticChecksV10 | ContentQualitySemanticChecks
     decision: Literal["pass", "needs_repair"]
     notes: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def decision_matches_agent_declarations(self) -> ContentQualitySelfReview:
+        if self.policy_version == "content-quality-refresh-1.1" and not isinstance(
+            self.checks, ContentQualitySemanticChecks
+        ):
+            raise ValueError("content quality policy 1.1 requires all 1.1 semantic declarations")
+        if self.policy_version == "content-quality-refresh-1.0" and type(
+            self.checks
+        ) is not ContentQualitySemanticChecksV10:
+            raise ValueError("content quality policy 1.0 must use the 1.0 declaration set")
         declared_checks = self.checks.model_dump().values()
         if self.decision == "pass" and not all(declared_checks):
             raise ValueError("a passing content quality self-review requires all declarations")

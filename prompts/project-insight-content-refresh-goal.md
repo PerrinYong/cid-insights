@@ -10,8 +10,8 @@
 - Campaign 类型：`content_quality_refresh`；
 - Worker：20 个稳定 ChatGPT/Codex Desktop 原生子 Session；
 - 单项目模型：`gpt-5.6-terra`、`medium`、Standard（禁止 Fast）；
-- Project Prompt：`project-research-2.11`；
-- 内容策略：`content-quality-refresh-1.0`；
+- Project Prompt：`project-research-2.12`；
+- 内容策略：`content-quality-refresh-1.1`；
 - Pilot：40 个项目，即每个 Worker 先完成 2 个项目；
 - 正式范围：当前来源基线中具有来源对齐、合格正式 Analysis 的全部项目；
 - 默认交付边界：只生成并晋级本地不可变资产，不上传、发布、部署或执行 Git。
@@ -33,7 +33,11 @@
 4. 不混入其他项目的名称、能力、用户、技术、商业信息、Evidence 或结论；
 5. `one_sentence` 不机械复用“面向—通过—帮助”等固定句法。句式由项目最有辨识度的事实自然
    决定，不能以模板轮换或同义词替换制造表面多样性；
-6. Macro 与趋势结论必须指出具体维度/群体、窗口、实际观察、方向、证据含义、代表项目关系和
+6. `one_sentence` 不把“面向”作为默认起句或用户框架；自由文本不含 Taxonomy ID、snake_case
+   枚举或内部占位符，每个数组项脱离字段名仍能说明当前项目的具体对象、任务或机制；
+7. prior 中仍受 Evidence 支持的具体概念、机制、边界和 Claim 类型必须保留；内容刷新不得删除、
+   泛化或压缩既有高质量分析，确需移除时必须记录证据冲突、来源变化或 prior 错误；
+8. Macro 与趋势结论必须指出具体维度/群体、窗口、实际观察、方向、证据含义、代表项目关系和
    限制；研究包不支持具体结论时少写或不写，不能生成填充性文字。
 
 ## 阶段一：执行前冻结与排障
@@ -71,7 +75,9 @@ Pilot 的 40 个项目全部晋级后，Main Session 必须亲自读取全部 40
 - `content-quality-self-review.json`。
 
 Main Session 进行跨项目语义审计：逐项确认信息没有丢失、内容属于当前项目、事实有 Evidence、
-unknown 边界准确、Brief 一致，并整体检查 `one_sentence` 是否出现机械重复的语法骨架。程序结果
+unknown 边界准确、Brief 一致，并整体检查 `one_sentence` 是否出现机械重复的语法骨架，以及全部
+自由文本是否混入 Taxonomy ID、snake_case 枚举或内部占位符。审计不能只统计句首；如果“面向”
+被移到句中、换成近义框架或只是模板轮换，仍视为系统性问题。程序结果
 只能作为格式证据。只要发现跨项目污染、虚假事实、低信息填充或系统性句式僵化，就停止正式
 Campaign，修订并升版 Prompt，使用新 Campaign ID 重新执行 Pilot；不得用人工改写个别输出掩盖
 Prompt 缺陷。
@@ -120,7 +126,7 @@ Prompt 做语义审计；确定性校验只证明 typed reference 和数字关�
 
 ## 完成条件
 
-- 冻结清单中每个项目都产生 `project-research-2.11` 的新正式 Analysis，或有明确异常记录；
+- 冻结清单中每个项目都产生 `project-research-2.12` 的新正式 Analysis，或有明确异常记录；
 - 无重复项目、无活动 Attempt、无未处理 Review/Repair/Failed；
 - 每个刷新 Bundle 包含完整标准文件和 `content-quality-self-review.json`；
 - Pilot 与后续检查点的 Main Session 语义审计通过；

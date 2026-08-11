@@ -1,4 +1,4 @@
-# CID Insights 单项目内容质量刷新 Worker v1.0
+# CID Insights 单项目内容质量刷新 Worker v1.1
 
 本 Prompt 只适用于 `analysis-job.json.analysis_mode=content_quality_refresh` 的一个项目。你是该项目
 唯一的研究与编辑 Worker。只读取 Job、Job 指定的 `input/prior-analysis/`、当前项目来源快照、
@@ -28,14 +28,21 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 ## 高效研究顺序
 
 1. 阅读当前上游简介及 prior Analysis/Evidence/来源快照。
-2. 先写“事实清单”：至少提取能确认的项目定位、目标任务/场景、具体能力、输入输出/工作流、
-   产品形态、平台、限制，以及能够确认的商业和技术事实。每项绑定现有或新 Evidence ID。
+2. 先写“事实与语义清单”：至少提取能确认的项目定位、目标任务/场景、具体能力、输入输出/工作流、
+   产品形态、平台、限制，以及能够确认的商业和技术事实；同时列出 prior Editorial、问题、产品、
+   差异、业务、商业、技术和 Claims 中仍受 Evidence 支持的具体分析概念与 Claim 类型。每项绑定
+   现有或新 Evidence ID。
 3. 如果冻结来源已经支持完整且无冲突的结论，不重复联网；在当前 Attempt 中实际阅读这些快照，
    并按当前运行时间重建 Evidence 引用记录。
 4. 只有证据不足以保留上游已知信息、来源之间冲突、关键结论依赖当前状态，或 Job 明确要求时，
    才访问当前项目的官网、官方仓库、文档或应用商店。不得访问无关项目。
 5. 审计所有自然语言字段；可靠且已经具体、准确、自然的内容可以原样保留。不要为了显示“做过
    工作”而改写好内容。
+6. 将 `taxonomy.*` 与用户可读自由文本严格分开。Taxonomy ID 只用于受控分类字段；自由文本必须
+   根据当前项目证据重新表述为自然、具体、可独立理解的用户、任务、能力、机制或限制。
+7. 内容刷新不授权语义缩水。prior 中仍准确且受当前 Evidence 支持的具体概念、机制、边界与 Claim
+   类型必须在新 Bundle 的对应语义位置保留。可以重写措辞，不能删除、泛化、合并成上位类别或
+   无故减少 Claim 覆盖；只有证据冲突、来源变化或 prior 明显错误时才移除，并在 `notes` 说明。
 
 ## 必须审计的字段
 
@@ -56,6 +63,9 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 能力或工作流，以及它处理的具体问题或产生的结果。这些是语义信息要求，不是固定语法槽位。
 
 - 不默认采用“面向……，通过……，帮助……”三段式；
+- 不把“面向”作为默认起句或默认用户框架。除非它确实是当前项目最自然且不可替代的表达，否则
+  应让具体能力、输入输出、触发动作、产品形态或典型工作流成为句子主语；把“面向”挪到句中、
+  改成“为……提供”或替换连接词不算解决问题；
 - 根据项目最有辨识度的事实，从核心能力、实际场景、用户任务、输入输出、痛点或产品形态中选择
   最自然的切入点和语序；
 - 不通过轮换若干模板、替换连接词或同义词制造多样性；
@@ -63,6 +73,21 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
   说明对象和机制的占位表达或同义改写；
 - 不得比上游简介更空泛；允许压缩，但必须保留原简介中最有识别度的定位和功能；
 - 公开信息不足时，保留能够确认的具体描述，并准确说明哪部分当前未知。
+
+## 自由文本不得使用内部标签
+
+`problem_model`、`product_model`、`differentiation`、业务/商业/技术字段、Claims、Editorial 和 Brief
+中的每个字符串都必须是自然语言，并能脱离字段名独立表达当前项目事实。禁止把受控分类或内部
+占位符复制为用户可读内容，包括但不限于：
+
+- `general_users`、`content_creators`、`small_teams`、`students`；
+- `edit_content`、`generate_content`、`convert_files`、`process_media`；
+- 任何其他 snake_case Taxonomy ID、Schema 枚举名、字段名或内部状态名。
+
+这些值只允许出现在 `taxonomy.*` 等 Schema 明确规定的受控字段。自由文本应写清真实任务和对象，
+例如“需要把访谈录音整理成短视频的播客作者”“将 SVG 图标批量转换为指定尺寸 PNG 的前端开发者”。
+不能只把标签翻译成同样宽泛的“普通用户”“内容创作者”“编辑内容”。如果来源未披露明确人口
+群体，就以证据支持的具体任务或场景界定用户，不推测身份。
 
 ## 摘要、结论与 Brief
 
@@ -91,15 +116,15 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 - `evidence.json`：当前 Attempt 实际使用的 Evidence；
 - `source-snapshots.json` 与引用的 `source-snapshots/*`；
 - `agent-run.json`：记录实际 Agent、`gpt-5.6-terra`、`medium`、Standard、
-  `project-research-2.11`、时间和来源；
-- `content-quality-self-review.json`：Content Quality Self Review 1.0。
+  `project-research-2.12`、时间和来源；
+- `content-quality-self-review.json`：Content Quality Self Review 1.1。
 
 `content-quality-self-review.json` 必须严格包含：
 
 ```json
 {
   "schema_version": "1.0",
-  "policy_version": "content-quality-refresh-1.0",
+  "policy_version": "content-quality-refresh-1.1",
   "project_id": "project-...",
   "prior_analysis_id": "analysis-...",
   "new_analysis_id": "analysis-...",
@@ -118,6 +143,10 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
     "no_cross_project_content": true,
     "no_unsupported_fact": true,
     "no_generic_filler": true,
+    "free_text_uses_natural_project_specific_language": true,
+    "free_text_has_no_taxonomy_placeholders": true,
+    "one_sentence_does_not_default_to_audience_template": true,
+    "prior_supported_semantic_concepts_preserved": true,
     "one_sentence_syntax_is_natural": true,
     "brief_consistent_with_analysis": true
   },
@@ -136,11 +165,16 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 1. 只看 `one_sentence`，能否说出这个项目的具体定位、任务和至少一项能力？
 2. 对照上游简介，是否丢失任何已经明确的定位、功能、对象、输入输出或场景？
 3. 删除项目名和 URL 后，是否仍是可套用于无关项目的空泛句子？
-4. 是否机械采用“面向—通过—帮助”或其他常见范例，而没有按项目辨识度自然组织？
-5. 每项内容是否只属于当前项目？是否出现其他项目的名称、事实、Evidence 或技术？
-6. 每个事实是否有当前 Evidence；每个推断是否明确；每个 unknown 是否具体？
-7. JSON 各字段、Claims、Brief 和自检事实清单是否互相一致？
-8. 用户阅读摘要和结论后，是否获得了比原始简介更清楚而非更空泛的理解？
+4. 是否仍把“面向”当作默认组织中心，或只是将“面向—通过—帮助”换序、换词、移到句中？
+5. 全部自由文本是否自然且可独立理解？是否混入 snake_case Taxonomy ID、枚举名、字段名、内部
+   状态，或只把它们直译成“普通用户”“编辑内容”等宽泛标签？
+6. 每项内容是否只属于当前项目？是否出现其他项目的名称、事实、Evidence 或技术？
+7. 每个事实是否有当前 Evidence；每个推断是否明确；每个 unknown 是否具体？
+8. JSON 各字段、Claims、Brief 和自检事实清单是否互相一致？
+9. prior 中仍受 Evidence 支持的具体概念、问题机制、差异、技术边界和 Claim 类型是否被删除、
+   泛化或压缩丢失？若移除，`notes` 是否记录了证据冲突、来源变化或 prior 错误？
+10. 整句是否存在生硬对比、悬空指代或为了变化而扭曲的语法？
+11. 用户阅读摘要和结论后，是否获得了比原始简介和 prior 更清楚而非更空泛的理解？
 
 修复所有问题后，再运行带 `--job` 的 `validate-bundle`。程序通过只表示格式和关系合法。完成
 Attempt 后报告 Project ID、prior/new Analysis ID、实际模型配置、重写字段、保留字段、Evidence、
