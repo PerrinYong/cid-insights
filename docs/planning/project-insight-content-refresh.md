@@ -31,13 +31,17 @@ Agent。宏观/趋势任务同样先由程序计算并冻结统计，再由 Agen
 
 ## 3. 生产契约
 
-- Analysis Job：1.6；由 Job 固定 `required_analysis_id`，确保一次活动执行内输入输出关系唯一；
+- Analysis Job：1.7；由 Job 固定 `required_analysis_id` 和 prior 叙述锚点，确保输入输出关系唯一且
+  每项 prior 语义都有明确保留位置或有证据的移除原因；程序同时生成完整 resolution 模板，Worker
+  只调整语义去向，不手抄锚点 ID；
 - `reason` / `analysis_mode` / `trigger_mode`：`content_quality_refresh`；
 - Project Analysis：2.2；
 - Project Prompt：`project-research-2.18`；
-- 内容策略：`content-quality-refresh-1.3`；
+- 内容策略：`content-quality-refresh-1.4`；
 - 模型：`gpt-5.6-terra`、`medium`、Standard；
-- 并发：20 个程序维护的 Codex Worker 槽；
+- 并发：10、15 或 20 个程序维护的 Codex Worker 槽；资源紧张时使用 10；
+- 全局进度：`data/owner/task-progress.json` 保存 Source/契约指纹、已完成与剩余 Project ID 集合、
+  当前 Campaign、待语义审计候选和异常状态；任何启动先读取并与 current 权威资产对账；
 - 执行面：`codex_cli`，每项目独立临时上下文；
 - 输出：标准 Project Bundle，加 `content-quality-self-review.json`；
 - Macro/趋势 Prompt：`macro-insight-2.8`，模型为 `gpt-5.6-sol`、`medium`、Standard。
@@ -46,7 +50,7 @@ Agent。宏观/趋势任务同样先由程序计算并冻结统计，再由 Agen
 来源对齐的 Analysis；失败、被取代或尚未通过 Pilot 语义审计的候选不能成为下一次 prior，已通过
 门禁并成为 current 的刷新结果可以成为下一次基线。缺失或 stale 项目先走普通增量研究。
 相同来源指纹与相同当前 Prompt 已经完成的项目不重复刷新；Campaign 启动时冻结目标 Project ID
-清单和每个项目的稳定 pre-refresh baseline 路径，活动 Job 与历史分配共同防止 20 个 Worker 重复
+清单和每个项目的稳定 pre-refresh baseline 路径，活动 Job 与历史分配共同防止并发 Worker 重复
 领取。冻结后每次补位只检查当前项目目录，不再为每个项目重复扫描全部正式 Analysis。后台监督
 程序等待任意一个 Codex 进程完成，自动执行确定性 Finalize 并立即补位；Main Session 不参与逐项
 调度。Campaign 同时冻结代码、Schema、Taxonomy、质量配置和 Prompt 的执行契约 SHA-256；任一
@@ -71,26 +75,29 @@ Campaign 使用“用途 + 时间”命名；已经产生的精确 Run ID 仅作
 问题都通过更新当前 Prompt、程序或流程后重跑完整 Pilot 解决，不对个别正式资产做无审计手改。
 
 当前 Pilot 契约固定使用启动时冻结的 current Analysis 作为 prior，由 Job 提供唯一
-`required_analysis_id`，并由 20 个程序 Worker 槽执行 `Codex → 校验 → Finalize → 立即补位`。
+`required_analysis_id`，并由 10、15 或 20 个程序 Worker 槽执行 `Codex → 校验 → Finalize → 立即补位`。
 Worker 不写程序权威的 `analysis-execution.json`；如果产生同名文件，程序只保留审计副本并从正式
 Bundle 排除。启动、恢复和补位均使用同一原子领取路径，Main Session 不参与逐项目调度。
 
 自然语言必须保留当前项目已有且受 Evidence 支持的具体概念、机制、边界和 Claim，不能泄漏
 Taxonomy ID，不能使用“面向—通过—帮助”或“项目名 + 把/将能力 + 供/让用户”等批量骨架。
-程序提供编辑角度以促进表达差异，但角度不是句式模板；Main Session 仍须逐项阅读并进行跨项目
-结构分布审计，不能用字符串匹配或自检布尔值替代语义判断。
+程序提供编辑角度以促进表达差异，但角度不是句式模板；Main Session 只读取程序冻结的有界样本并
+进行跨项目结构分布审计，不能用字符串匹配或自检布尔值替代语义判断。
 
-Pilot 的格式 Finalize 不等于内容通过。所有待审计或审计失败的 Pilot Bundle 都与当前正式
-Analysis 隔离；40 项全部完成并经 Main Session 逐项与跨项目阅读后，必须通过
-`InsightRefreshAudit` 记录 `passed`，才允许这些结果原子替换 current。失败运行在缺陷定位完成前
-作为活动现场保留，处置完成后只留轻量状态和错误摘要；不会成为后续刷新 prior。
+Pilot 的格式 Finalize 不等于自然语言质量已经由程序判断。新 Campaign 在 40 项完成后按稳定哈希
+冻结 8 个跨 Worker 样本；项目通过逐项确定性校验后正常晋级，Main Session 抽读与后续 Worker
+推进并行。`InsightRefreshAudit` 记录样本结论但不构成全量阻塞门禁。系统性缺陷才停止 Campaign；
+孤立缺陷只隔离并重做对应项目。
 
 ### 4.3 全量滚动刷新
 
-Pilot 通过后，`InsightRefresh` 冻结剩余清单与 baseline 映射，并启动 20 槽后台监督程序，完成即
-Finalize 和补位，不设置批次屏障，也不等待其他 Worker。每 200 个成功项目更新专用进度文档并由
-Main Session 执行 `Status` 与抽读；不在循环中 Compile、构建 Web、截图、上传或发布。单个异常
+Pilot 自动流程完成后，`InsightRefresh` 冻结剩余清单与 baseline 映射，并启动 10、15 或 20 槽后台监督程序，完成即
+Finalize 和补位，不设置批次屏障，也不等待其他 Worker。每 300 个成功项目冻结 8 个跨 Worker
+样本并更新专用进度文档；Main Session 直接读取样本，审读期间程序继续推进。不在循环中 Compile、
+构建 Web、截图、上传或发布。单个异常
 只暂停对应 Worker 槽。
+即使 Main Session、Supervisor 或主机重启，重新执行同一 Run ID 也只恢复原 Campaign；使用新 Run ID
+时程序从持久全局游标和 current Analysis 继续，已完成 Project ID 不得重新进入剩余队列。
 
 ### 4.4 编译与宏观内容
 
@@ -119,9 +126,9 @@ Taxonomy ID、snake_case 枚举、字段名或内部状态，也不能只把它�
 - 冻结清单全部使用当前 Project Prompt 生成并晋级为 current，或有明确异常记录；
 - 无重复、活动 Attempt、未处理 Review/Repair/Failed；
 - 每个刷新 Bundle 都有完整标准文件和 Agent 语义自检文件；
-- 40 项 Pilot 和每 200 项检查点完成 Main Session 语义审计；
-- Pilot 必须由 `InsightRefreshAudit` 记录通过后才进入当前正式目录选择；
-- `docs/operations/项目 Insight 内容刷新进度.md` 在 Pilot、每 200 项和异常边界由控制面更新；
+- Pilot、每 300 项和最终边界的程序冻结样本完成 Main Session 有界语义抽读；
+- 抽读不阻塞正常晋级与补位；系统性缺陷停止 Campaign，孤立缺陷只重做对应项目；
+- `docs/operations/项目 Insight 内容刷新进度.md` 在 Pilot、每 300 项和异常边界由控制面更新；
 - 全量后只 Compile 一次，并生成需要的当前 Macro/趋势结果；
 - 数据库提交、Web Release、部署和 Git 均保持独立授权边界。
 

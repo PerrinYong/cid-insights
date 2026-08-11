@@ -49,12 +49,12 @@ Main Session 开始后完整读取并执行：
 当前生产契约：
 
 - Project Prompt：`project-research-2.18`
-- 内容策略：`content-quality-refresh-1.3`
-- Worker Prompt：1.6
-- Project Analysis：2.2；Analysis Job：1.6
+- 内容策略：`content-quality-refresh-1.4`
+- Worker Prompt：1.9
+- Project Analysis：2.2；Analysis Job：1.7
 - 模型：`gpt-5.6-terra`、`medium`、Standard，禁止 Fast
 - 执行面：`codex_cli`
-- 并发：程序维护 20 个隔离 Worker 槽
+- 并发：程序维护 10、15 或 20 个隔离 Worker 槽；资源紧张时使用 10
 
 Main Agent 完整执行 Goal Prompt；程序启动的每个单项目 Worker 完整执行 Worker Prompt。若代码、
 Prompt、Schema、Taxonomy、质量配置或其他冻结契约在 Campaign 启动后变化，不得在原 Campaign 中
@@ -67,16 +67,16 @@ Prompt、Schema、Taxonomy、质量配置或其他冻结契约在 Campaign 启�
 ```powershell
 .\scripts\cid-insights.ps1 -Phase Steps -Step InsightRefresh
 $campaign = 'content-quality-refresh-all-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-.\scripts\cid-insights.ps1 -Phase InsightRefresh -RunId $campaign -WorkerCount 20
+.\scripts\cid-insights.ps1 -Phase InsightRefresh -RunId $campaign -WorkerCount <10|15|20>
 ```
 
-`InsightRefresh` 程序负责冻结清单、current prior、来源与执行契约，维护 20 个独立 Codex Worker，
+`InsightRefresh` 程序负责冻结清单、current prior、来源与执行契约，维护 10、15 或 20 个独立 Codex Worker，
 执行 Attempt、领取、去重、重试、格式与关系校验、Finalize 和完成即补位。Main Session 不逐项目创建
 Agent、不逐项唤醒 Worker，也不使用聊天循环承担机械调度。
 
 ## 5. 长任务中的质量与监督
 
-Main Agent 监督 `docs/operations/项目 Insight 内容刷新进度.md`、Supervisor 心跳、异常和每 200 项
+Main Agent 监督 `docs/operations/项目 Insight 内容刷新进度.md`、Supervisor 心跳、异常和每 300 项
 检查点。每个 Project Insight 必须：
 
 - 直接说明具体用户任务或场景、产品能力或工作流、输入输出、问题和结果；
@@ -86,7 +86,8 @@ Main Agent 监督 `docs/operations/项目 Insight 内容刷新进度.md`、Super
 - 由项目最有辨识度的信息自然展开，不用模板轮换、同义词替换或通用话术制造表面多样性。
 
 程序只判断 Schema、ID、文件、Evidence、Taxonomy 和关系；格式通过、自检布尔值、关键词或相似度
-不能替代语义质量判断。每 200 项应跨 Worker 抽读代表样本，并审阅 prior 信息保留、证据边界、简介
+不能替代语义质量判断。每 300 项由程序冻结 8 个跨 Worker 代表样本，Main Agent 可与 Worker 推进
+并行抽读，并审阅 prior 信息保留、证据边界、简介
 信息密度、中文自然度及 `one_sentence` 语料骨架是否重新收敛。
 
 正常运行时不在热循环中 Compile、构建 Web、截图、上传、发布或部署。单项异常只影响对应槽；系统性
@@ -98,6 +99,6 @@ Pilot，不在旧 Campaign 中混用契约。
 
 - 冻结清单全部生成符合当前契约的 current Analysis，或留下明确异常记录；
 - Supervisor 无活动 Worker，且无未处理的 attention、review 或 failed；
-- 每 200 项及最终语义抽读均未发现系统性内容问题；
+- 每 300 项及最终语义抽读均未发现未处置的系统性内容问题；
 - 全量结束后只执行一次 Compile，再按 Goal Prompt 生成当前所需 Macro/Trend；
 - 默认不上传、不发布、不部署、不写生产 RDS，也不执行 Git 操作。

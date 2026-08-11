@@ -171,7 +171,7 @@ def begin_research_attempt(
         analysis_root=analysis_root,
         quality_policy=load_quality_policy(quality_policy_path),
     )
-    if completed_directory is not None:
+    if completed_directory is not None and job.analysis_mode != "content_quality_refresh":
         raise ValueError(
             "analysis already completed for the current project input: "
             f"{completed_directory.as_posix()}"

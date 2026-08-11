@@ -135,20 +135,28 @@ def _user_facing_analysis_text(bundle: AnalysisBundle) -> list[str]:
 def _free_text_taxonomy_ids(bundle: AnalysisBundle, taxonomy: Taxonomy) -> list[str]:
     """Detect deterministic internal-ID leakage; this does not judge prose semantics."""
     controlled_ids = {
-        value.casefold()
-        for values in taxonomy.dimensions.values()
-        for value in values
-        if "_" in value and value != "unknown"
+        value.casefold() for values in taxonomy.dimensions.values() for value in values
     }
-    combined_text = "\n".join(_user_facing_analysis_text(bundle)).casefold()
-    return sorted(
+    snake_case_ids = {
         taxonomy_id
         for taxonomy_id in controlled_ids
+        if "_" in taxonomy_id and taxonomy_id != "unknown"
+    }
+    combined_text = "\n".join(_user_facing_analysis_text(bundle)).casefold()
+    leaked_ids = {
+        taxonomy_id
+        for taxonomy_id in snake_case_ids
         if re.search(
             rf"(?<![a-z0-9_]){re.escape(taxonomy_id)}(?![a-z0-9_])",
             combined_text,
         )
+    }
+    leaked_ids.update(
+        job.strip().casefold()
+        for job in bundle.analysis.problem_model.jobs_to_be_done
+        if job.strip().casefold() in controlled_ids
     )
+    return sorted(leaked_ids)
 
 
 def _uses_prompt_contract(prompt_version: str, *, major: int, minor: int) -> bool:

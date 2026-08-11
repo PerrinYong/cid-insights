@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from cid_insights.analysis_catalog import semantic_audit_allows_bundle
 from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
 from cid_insights.contracts.analysis import (
     AnalysisJob,
@@ -119,6 +120,43 @@ def test_content_quality_review_policies_require_their_semantic_declarations() -
         _content_quality_review("content-quality-refresh-1.3", current_checks)
     )
     assert current_review.policy_version == "content-quality-refresh-1.3"
+
+
+def test_content_quality_policy_14_requires_anchor_coverage_schema() -> None:
+    checks = {
+        "project_identity_consistent": True,
+        "source_description_preserved": True,
+        "specific_user_task_or_scenario": True,
+        "specific_product_capability_or_workflow": True,
+        "specific_problem_or_outcome": True,
+        "no_cross_project_content": True,
+        "no_unsupported_fact": True,
+        "no_generic_filler": True,
+        "one_sentence_syntax_is_natural": True,
+        "brief_consistent_with_analysis": True,
+        "free_text_uses_natural_project_specific_language": True,
+        "free_text_has_no_taxonomy_placeholders": True,
+        "one_sentence_does_not_default_to_audience_template": True,
+        "prior_supported_semantic_concepts_preserved": True,
+        "one_sentence_uses_assigned_editorial_angle": True,
+        "one_sentence_avoids_project_name_ba_jiang_default": True,
+        "user_visible_conclusions_use_natural_chinese": True,
+        "free_text_has_no_internal_status_literals": True,
+    }
+    payload = _content_quality_review("content-quality-refresh-1.4", checks)
+    with pytest.raises(ValidationError, match="requires self-review schema 1.1"):
+        ContentQualitySelfReview.model_validate(payload)
+
+    payload["schema_version"] = "1.1"
+    payload["prior_anchor_resolutions"] = [
+        {
+            "anchor_id": "anchor-0123456789abcdef",
+            "disposition": "preserved",
+            "new_paths": ["product_model.core_capabilities[0]"],
+        }
+    ]
+    review = ContentQualitySelfReview.model_validate(payload)
+    assert review.prior_anchor_resolutions[0].disposition == "preserved"
 
 
 def _create_job(
@@ -721,6 +759,52 @@ def test_project_prompt_218_rejects_taxonomy_ids_in_user_facing_text(
     assert "content_creators" in taxonomy_check.message
 
 
+def test_project_prompt_218_rejects_taxonomy_ids_in_jobs_to_be_done(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "jobs-taxonomy-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="jobs-taxonomy-check",
+    )
+    job_path = run_directory / "jobs/pending/jobs-taxonomy-check/analysis-job.json"
+    job_payload = json.loads(job_path.read_text(encoding="utf-8"))
+    job_payload["prompt_version"] = "project-research-2.18"
+    job_path.write_text(
+        json.dumps(job_payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    agent_run_path = output_directory / "agent-run.json"
+    agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
+    agent_run["prompt_version"] = "project-research-2.18"
+    agent_run_path.write_text(
+        json.dumps(agent_run, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    analysis_path = output_directory / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["problem_model"]["jobs_to_be_done"] = ["build_software", "entertain"]
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(job_path),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    taxonomy_check = next(
+        check for check in decision.checks if check.check_id == "free_text_excludes_taxonomy_ids"
+    )
+    assert taxonomy_check.status.value == "failed"
+    assert "build_software" in taxonomy_check.message
+    assert "entertain" in taxonomy_check.message
+
+
 def test_reported_evidence_coverage_is_independently_recalculated(
     tmp_path: Path,
 ) -> None:
@@ -914,7 +998,7 @@ def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
     candidate_directories = sorted(
         path.parent for path in FORMAL_ANALYSIS_ARTIFACTS.glob("*/*/project-analysis.json")
     )
-    artifact_directories = [
+    publication_directories = [
         artifact_directory
         for artifact_directory in candidate_directories
         if (bundle := load_analysis_bundle(artifact_directory))
@@ -924,11 +1008,16 @@ def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
             policy.analysis_provenance,
         )
     ]
+    artifact_directories = [
+        artifact_directory
+        for artifact_directory in publication_directories
+        if semantic_audit_allows_bundle(load_analysis_bundle(artifact_directory))
+    ]
 
     legacy_directories = [
         artifact_directory
         for artifact_directory in candidate_directories
-        if artifact_directory not in artifact_directories
+        if artifact_directory not in publication_directories
     ]
     assert legacy_directories == []
     assert all(

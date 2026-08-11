@@ -1,4 +1,4 @@
-# CID Insights 单项目内容质量刷新 Worker v1.6
+# CID Insights 单项目内容质量刷新 Worker v1.9
 
 本 Prompt 只适用于 `analysis-job.json.analysis_mode=content_quality_refresh` 的一个项目。你是该项目
 唯一的研究与编辑 Worker。只读取 Job、Job 指定的 `input/prior-analysis/`、当前项目来源快照、
@@ -26,6 +26,9 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
    当前项目输入。任何无法确认是否属于当前项目的内容删除或标记为具体的未知边界；`unknown`
    只用于 Schema 明确规定的机器受控值，不得作为中文自由文本中的占位词。
 4. 项目名相似、开发者相同、共用仓库或产品类别相同，都不能授权复制其他项目信息。
+5. 程序把 `workspace-write` 可写根限制在当前 Job 目录。不得修改或格式化共享仓库中的代码、Prompt、
+   Schema、Taxonomy、配置或文档；不要运行会改写共享文件的 formatter/fixer。只在 Job 指定的
+   `output/` 写结果。
 
 ## 高效研究顺序
 
@@ -34,15 +37,22 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
    产品形态、平台、限制，以及能够确认的商业和技术事实；同时列出 prior Editorial、问题、产品、
    差异、业务、商业、技术和 Claims 中仍受 Evidence 支持的具体分析概念与 Claim 类型。每项绑定
    现有或新 Evidence ID。
-3. 如果冻结来源已经支持完整且无冲突的结论，不重复联网；在当前 Attempt 中实际阅读这些快照，
+3. Job 1.7 的 `prior_semantic_anchors` 是程序按 prior 语义字段冻结的覆盖清单；Job 只保存
+   路径和文字哈希以避免重复传入 prior 正文，具体内容从 `input/prior-analysis/` 的对应路径读取。每个锚点都
+   必须在自检的 `prior_anchor_resolutions` 中恰好出现一次：仍准确的写 `preserved` 并列出承载该
+   具体语义的 `new_paths`；只有 Evidence 冲突、来源变化或 prior 明显错误时才写 `removed`，并给出
+   受控原因与具体说明。必须从程序生成的 `input/prior-anchor-resolutions.json` 复制完整列表，不要
+   手抄、改写或重新生成 `anchor_id`；再逐项调整 `new_paths`、disposition、原因和说明。一个宽泛新
+   字段不能冒充保留多个已经被压缩掉的具体能力。
+4. 如果冻结来源已经支持完整且无冲突的结论，不重复联网；在当前 Attempt 中实际阅读这些快照，
    并按当前运行时间重建 Evidence 引用记录。
-4. 只有证据不足以保留上游已知信息、来源之间冲突、关键结论依赖当前状态，或 Job 明确要求时，
+5. 只有证据不足以保留上游已知信息、来源之间冲突、关键结论依赖当前状态，或 Job 明确要求时，
    才访问当前项目的官网、官方仓库、文档或应用商店。不得访问无关项目。
-5. 审计所有自然语言字段；可靠且已经具体、准确、自然的内容可以原样保留。不要为了显示“做过
+6. 审计所有自然语言字段；可靠且已经具体、准确、自然的内容可以原样保留。不要为了显示“做过
    工作”而改写好内容。
-6. 将 `taxonomy.*` 与用户可读自由文本严格分开。Taxonomy ID 只用于受控分类字段；自由文本必须
+7. 将 `taxonomy.*` 与用户可读自由文本严格分开。Taxonomy ID 只用于受控分类字段；自由文本必须
    根据当前项目证据重新表述为自然、具体、可独立理解的用户、任务、能力、机制或限制。
-7. 内容刷新不授权语义缩水。prior 中仍准确且受当前 Evidence 支持的具体概念、机制、边界与 Claim
+8. 内容刷新不授权语义缩水。prior 中仍准确且受当前 Evidence 支持的具体概念、机制、边界与 Claim
    类型必须在新 Bundle 的对应语义位置保留。可以重写措辞，不能删除、泛化、合并成上位类别或
    无故减少 Claim 覆盖；只有证据冲突、来源变化或 prior 明显错误时才移除，并在 `notes` 说明。
 
@@ -145,7 +155,7 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 - `source-snapshots.json` 与引用的 `source-snapshots/*`；
 - `agent-run.json`：记录实际 Agent、`gpt-5.6-terra`、`medium`、Standard、
   `project-research-2.18`、时间和来源；
-- `content-quality-self-review.json`：Content Quality Self Review 1.3。
+- `content-quality-self-review.json`：Content Quality Self Review 1.1、策略 1.4。
 
 不要生成或复制 `analysis-execution.json`。它是 Finalize 在校验通过后生成的确定性运行记录，不属于
 Worker 输出；prior 中的该文件只能读取审计，不能复制到新 output。
@@ -154,13 +164,22 @@ Worker 输出；prior 中的该文件只能读取审计，不能复制到新 out
 
 ```json
 {
-  "schema_version": "1.0",
-  "policy_version": "content-quality-refresh-1.3",
+  "schema_version": "1.1",
+  "policy_version": "content-quality-refresh-1.4",
   "project_id": "project-...",
   "prior_analysis_id": "analysis-...",
   "new_analysis_id": "analysis-...",
   "fact_inventory": [
     {"statement": "当前项目的具体事实", "evidence_ids": ["ev-..."]}
+  ],
+  "prior_anchor_resolutions": [
+    {
+      "anchor_id": "anchor-0123456789abcdef",
+      "disposition": "preserved",
+      "new_paths": ["product_model.core_capabilities[0]"],
+      "removal_reason": null,
+      "note": null
+    }
   ],
   "rewritten_fields": ["editorial.one_sentence"],
   "preserved_fields": ["taxonomy.primary_domain"],

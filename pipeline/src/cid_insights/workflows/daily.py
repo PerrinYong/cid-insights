@@ -28,6 +28,7 @@ from cid_insights.changes import detect_project_changes
 from cid_insights.contracts.analysis import AnalysisBundle
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.files import analysis_bundle_relative_paths, load_analysis_bundle
+from cid_insights.contracts.review import ReviewDisposition
 from cid_insights.contracts.source import (
     IssueSeverity,
     ParsedSourceSnapshot,
@@ -47,7 +48,7 @@ from cid_insights.link_health import (
     load_link_health_snapshot,
     probe_project_url,
 )
-from cid_insights.quality import load_quality_policy
+from cid_insights.quality import load_quality_policy, load_taxonomy, review_analysis_bundle
 from cid_insights.source_markdown import parse_upstream_snapshot
 from cid_insights.source_records import representative_source_record
 from cid_insights.source_storage import promote_current_source_directory
@@ -761,7 +762,20 @@ def prepare_content_quality_refresh_run(
             f"process the source change first: {project_id}"
         )
 
-    already_current = current_bundle.run.prompt_version == PROJECT_INSIGHT_PROMPT_VERSION
+    taxonomy = load_taxonomy(
+        quality_policy_path.parent.parent / "taxonomy" / f"{taxonomy_version}.json"
+    )
+    already_current = (
+        current_bundle.run.prompt_version == PROJECT_INSIGHT_PROMPT_VERSION
+        and current_bundle.job is not None
+        and review_analysis_bundle(
+            job=current_bundle.job,
+            bundle=current_bundle,
+            policy=quality_policy,
+            taxonomy=taxonomy,
+        ).disposition
+        is ReviewDisposition.APPROVED
+    )
     jobs = []
     if not already_current:
         jobs.append(
@@ -787,6 +801,29 @@ def prepare_content_quality_refresh_run(
         job_directory = run_directory / "jobs" / "pending" / job.job_id
         _write_contract(job_directory / "analysis-job.json", job)
         _stage_prior_analysis(job_directory, baseline_directory)
+        anchor_template = {
+            "schema_version": "1.0",
+            "job_id": job.job_id,
+            "instructions": (
+                "Copy every resolution into content-quality-self-review.json; keep each "
+                "anchor_id exact and adjust disposition/new_paths only after reading prior."
+            ),
+            "prior_anchor_resolutions": [
+                {
+                    "anchor_id": anchor.anchor_id,
+                    "prior_path": anchor.prior_path,
+                    "disposition": "preserved",
+                    "new_paths": [anchor.prior_path],
+                    "removal_reason": None,
+                    "note": None,
+                }
+                for anchor in job.prior_semantic_anchors
+            ],
+        }
+        (job_directory / "input" / "prior-anchor-resolutions.json").write_text(
+            json.dumps(anchor_template, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
         (job_directory / "output").mkdir(parents=True, exist_ok=True)
 
     summary = ManualReviewRunSummary(

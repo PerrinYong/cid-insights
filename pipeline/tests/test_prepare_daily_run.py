@@ -273,9 +273,24 @@ def test_content_quality_refresh_stages_current_analysis_as_read_only_input(
     job = json.loads(job_path.read_text(encoding="utf-8"))
     job_contract = AnalysisJob.model_validate(job)
     prior_root = job_path.parent / "input" / "prior-analysis"
+    anchor_template = json.loads(
+        (job_path.parent / "input" / "prior-anchor-resolutions.json").read_text(encoding="utf-8")
+    )
 
     assert summary.analysis_job_count == 1
-    assert job["schema_version"] == "1.6"
+    assert job["schema_version"] == "1.7"
+    assert job["prior_semantic_anchors"]
+    assert any(
+        anchor["prior_path"].startswith("product_model.core_capabilities")
+        for anchor in job["prior_semantic_anchors"]
+    )
+    assert [item["anchor_id"] for item in anchor_template["prior_anchor_resolutions"]] == [
+        item["anchor_id"] for item in job["prior_semantic_anchors"]
+    ]
+    assert all(
+        item["new_paths"] == [item["prior_path"]]
+        for item in anchor_template["prior_anchor_resolutions"]
+    )
     assert job["reason"] == "content_quality_refresh"
     assert job["trigger_mode"] == "content_quality_refresh"
     assert job["analysis_mode"] == "content_quality_refresh"
@@ -352,6 +367,54 @@ def test_content_quality_refresh_uses_campaign_frozen_baseline_without_corpus_sc
         (frozen_baseline / "project-analysis.json").read_text(encoding="utf-8")
     )["analysis_id"]
     assert job.prior_analysis.analysis_id == baseline_analysis_id
+
+
+def test_content_quality_refresh_requeues_current_prompt_bundle_that_fails_current_checks(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    initial = _prepare(
+        runs_root=runs_root,
+        run_id="initial-invalid-current-source",
+        repository=repository,
+        manifest_path=manifest_path,
+    )
+    baseline_path = Path(initial.parsed_snapshot_path)
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    record = SourceRecord.model_validate(baseline["records"][0])
+    initial_state_path = runs_root / "initial-invalid-current-source" / "run-state.json"
+    initial_state = DailyRunState.model_validate_json(
+        initial_state_path.read_text(encoding="utf-8")
+    )
+    initial_state.phase = DailyPhase.COMPLETED
+    initial_state_path.write_text(
+        initial_state.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(analysis_root, record)
+    frozen_baseline = analysis_root / record.project_id / "analysis-existing"
+    run_path = frozen_baseline / "agent-run.json"
+    run = AgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
+    run.prompt_version = "project-research-2.18"
+    run_path.write_text(run.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    summary_path = prepare_content_quality_refresh_run(
+        runs_root=runs_root,
+        run_id="content-refresh-invalid-current",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.2",
+        project_id=record.project_id,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        triggered_via="owner_control",
+        refresh_baseline_directory=frozen_baseline,
+    )
+
+    summary = ManualReviewRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    assert summary.analysis_job_count == 1
+    assert summary.skipped_analyzed_project_ids == []
 
 
 def test_prepare_run_rejects_completed_run_id_before_writing(tmp_path: Path) -> None:

@@ -119,21 +119,21 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### Agent 生产
 
-- Analysis Job 1.6，记录触发模式、触发入口、请求时间和程序指定的不可变 Analysis ID；
+- Analysis Job 1.7，记录触发模式、触发入口、请求时间、程序指定的不可变 Analysis ID 和 prior 叙述锚点；
 - 新生产 Prompt 已增加信息密度和句式自然度硬约束：项目简介、摘要和分析字段必须保留具体任务、
   能力、问题及上游已知信息，`one_sentence` 不机械复用固定句法，Macro/趋势结论必须包含具体
   观察和含义。自然语言语义与审美只能由 Prompt 和 Agent 自检约束；确定性质量代码只验证格式、
   引用和关系，不能把程序检查描述为内容质量判断；
-- 当前内容刷新契约使用 `project-research-2.18` 和 `content-quality-refresh-1.3`，从稳定的预刷新
+- 当前内容刷新契约使用 `project-research-2.18` 和 `content-quality-refresh-1.4`，从稳定的预刷新
   Analysis 读取 prior，由 Job 提供唯一结果 ID，并要求中文主叙述、项目特定事实、自然句法、
-  Taxonomy 隔离和 prior 有效信息保留。当前 40 项 Pilot 已由程序完成 40/40，仍等待 Main Session
-  逐项和跨项目语义审计；审计通过前不得启动全量 Campaign；
+  Taxonomy 隔离和 prior 有效信息保留。新 Campaign 采用非阻塞抽样审读：Pilot 结束及每 300 项由
+  程序冻结 8 个跨 Worker 样本，Main Session 抽读与后台推进并行；
 - 已建立全量内容质量刷新契约：`InsightRefresh` 在 Campaign 启动时一次冻结正式项目清单和稳定
-  baseline 映射，随后启动 20 槽后台 Codex Worker 监督程序；每个项目使用独立临时上下文，完成后
+baseline 映射，随后启动 10、15 或 20 槽后台 Codex Worker 监督程序；每个项目使用独立临时上下文，完成后
   程序自动校验、Finalize 并立即补位，单项补位只检查本项目目录，不设置批次屏障。Main Session
-  不参与逐项调度，只在 40 项 Pilot、每 200 项、异常和最终边界做语义抽读并更新专用固定长度进度
-  文档。Pilot 结果还必须经过 `InsightRefreshAudit` 记录 Main Agent 语义通过，才会进入当前正式
-  Analysis 选择；格式 Finalize 不能替代这一语义决定。全量 Campaign、Compile 和 Macro/趋势刷新
+  不参与逐项调度，只在 Pilot、每 300 项、异常和最终边界读取程序冻结样本并更新专用固定长度进度
+  文档。`InsightRefreshAudit` 记录抽样结论但不阻塞正常晋级和补位；格式 Finalize 不能被描述为
+  自然语言质量判断。系统性缺陷才优雅停止，孤立缺陷只重做对应项目。全量 Campaign、Compile 和 Macro/趋势刷新
   尚未执行；线上发布不在本任务授权范围内；
 - 当前方案只描述最新有效契约，不以试跑轮次命名方案、程序类型或字段。精确 Run ID 仅是
   不可变审计定位符；Prompt、Schema、Taxonomy、模型和内容策略版本继续用于复现与追溯；

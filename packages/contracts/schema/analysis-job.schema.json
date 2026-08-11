@@ -37,6 +37,34 @@
       "title": "PriorAnalysisReference",
       "type": "object"
     },
+    "PriorSemanticAnchor": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_id": {
+          "pattern": "^anchor-[a-f0-9]{16}$",
+          "title": "Anchor Id",
+          "type": "string"
+        },
+        "prior_path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Prior Path",
+          "type": "string"
+        },
+        "statement_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Statement Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "anchor_id",
+        "prior_path",
+        "statement_sha256"
+      ],
+      "title": "PriorSemanticAnchor",
+      "type": "object"
+    },
     "SourceRecordInput": {
       "additionalProperties": false,
       "properties": {
@@ -123,7 +151,8 @@
         "1.3",
         "1.4",
         "1.5",
-        "1.6"
+        "1.6",
+        "1.7"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -342,6 +371,13 @@
         }
       ],
       "default": null
+    },
+    "prior_semantic_anchors": {
+      "items": {
+        "$ref": "#/$defs/PriorSemanticAnchor"
+      },
+      "title": "Prior Semantic Anchors",
+      "type": "array"
     }
   },
   "required": [

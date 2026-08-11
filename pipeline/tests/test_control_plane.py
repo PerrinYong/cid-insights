@@ -1,8 +1,12 @@
 import importlib.util
 import json
+import os
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 CONTROL_PLANE_PATH = Path(__file__).resolve().parents[2] / "scripts/cid_insights.py"
 CONTROL_PLANE_SPEC = importlib.util.spec_from_file_location(
@@ -12,6 +16,12 @@ CONTROL_PLANE_SPEC = importlib.util.spec_from_file_location(
 assert CONTROL_PLANE_SPEC is not None and CONTROL_PLANE_SPEC.loader is not None
 cid_insights = importlib.util.module_from_spec(CONTROL_PLANE_SPEC)
 CONTROL_PLANE_SPEC.loader.exec_module(cid_insights)
+
+
+@pytest.fixture(autouse=True)
+def isolate_task_progress_registry(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(cid_insights, "TASK_PROGRESS_PATH", tmp_path / "task-progress.json")
+    monkeypatch.setattr(cid_insights, "TASK_PROGRESS_LOCK_PATH", tmp_path / "task-progress.lock")
 
 
 def test_research_handoff_uses_one_absolute_root_and_relative_project_paths() -> None:
@@ -208,14 +218,20 @@ def test_unstarted_campaign_can_refreeze_after_launcher_fix(tmp_path: Path, monk
     monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
     monkeypatch.setattr(
         cid_insights,
+        "content_refresh_execution_contract_manifest",
+        lambda: {"scripts/cid_insights.py": "c" * 64},
+    )
+    monkeypatch.setattr(
+        cid_insights,
         "content_refresh_execution_contract_fingerprint",
-        lambda: "b" * 64,
+        lambda _manifest=None: "b" * 64,
     )
     monkeypatch.setattr(cid_insights, "save_desktop_campaign", lambda value: saved.append(value))
 
     cid_insights.refreeze_unstarted_content_refresh_contract(campaign)
 
     assert campaign["execution_contract_sha256"] == "b" * 64
+    assert campaign["execution_contract_manifest"] == {"scripts/cid_insights.py": "c" * 64}
     assert saved == [campaign]
 
 
@@ -223,6 +239,7 @@ def test_supersede_stopped_refresh_releases_only_unfinished_runs(
     tmp_path: Path, monkeypatch
 ) -> None:
     campaign = {
+        "run_id_prefix": "pilot",
         "campaign_type": "content_quality_refresh",
         "assignments": [
             {
@@ -268,10 +285,54 @@ def test_supersede_stopped_refresh_releases_only_unfinished_runs(
     assert saved == [campaign]
 
 
+def test_supersede_recovers_stale_stopping_state_when_supervisor_pid_is_dead(
+    tmp_path: Path, monkeypatch
+) -> None:
+    campaign = {
+        "run_id_prefix": "pilot",
+        "campaign_type": "content_quality_refresh",
+        "assignments": [
+            {
+                "run_id": "analysis-pilot-worker-01",
+                "project_id": "project-01",
+            }
+        ],
+    }
+    run_directory = tmp_path / "data/runs/analysis-pilot-worker-01"
+    run_directory.mkdir(parents=True)
+    (run_directory / "run-state.json").write_text(
+        json.dumps({"phase": "partial"}), encoding="utf-8"
+    )
+    supervisor_state = tmp_path / "supervisor.json"
+    supervisor_state.write_text(json.dumps({"status": "stopping", "pid": 999999}), encoding="utf-8")
+    supervisor_updates: list[dict[str, object]] = []
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(cid_insights, "load_desktop_campaign", lambda _: campaign)
+    monkeypatch.setattr(
+        cid_insights,
+        "insight_refresh_supervisor_state_path",
+        lambda _: supervisor_state,
+    )
+    monkeypatch.setattr(cid_insights, "process_is_running", lambda _: False)
+    monkeypatch.setattr(
+        cid_insights,
+        "save_insight_refresh_supervisor_state",
+        lambda run_id, **values: supervisor_updates.append({"run_id": run_id, **values}),
+    )
+    monkeypatch.setattr(cid_insights, "save_desktop_campaign", lambda _: None)
+
+    cid_insights.supersede_stopped_insight_refresh_campaign("pilot")
+
+    assert supervisor_updates[0]["status"] == "attention"
+    assert supervisor_updates[0]["pid"] == 999999
+    assert (run_directory / "campaign-supersession.json").is_file()
+
+
 def test_supersede_unstarted_refresh_releases_orphan_run_from_interrupted_dispatch(
     tmp_path: Path, monkeypatch
 ) -> None:
     campaign = {
+        "run_id_prefix": "pilot",
         "campaign_type": "content_quality_refresh",
         "assignments": [],
     }
@@ -304,6 +365,7 @@ def test_supersede_unstarted_refresh_releases_orphan_run_from_interrupted_dispat
 
 def test_supersede_ignores_unassigned_empty_run_shell(tmp_path: Path, monkeypatch) -> None:
     campaign = {
+        "run_id_prefix": "pilot",
         "campaign_type": "content_quality_refresh",
         "assignments": [],
     }
@@ -459,12 +521,24 @@ def test_codex_project_research_uses_terra_medium_standard(monkeypatch, tmp_path
     summary_path = tmp_path / "agent-last-message.md"
     latest_summary_path = tmp_path / "latest-agent-last-message.md"
 
-    def fake_run(arguments, **kwargs):
+    class FakeProcess:
+        pid = 123
+        returncode = 0
+
+        def communicate(self, *, input, timeout):
+            assert input == "Execute the bounded research task."
+            assert timeout is None
+            summary_path.write_text("complete", encoding="utf-8")
+
+        def poll(self):
+            return self.returncode
+
+    def fake_popen(arguments, **kwargs):
         captured_arguments.extend(arguments)
-        summary_path.write_text("complete", encoding="utf-8")
+        return FakeProcess()
 
     monkeypatch.setattr(cid_insights.shutil, "which", lambda command: command)
-    monkeypatch.setattr(cid_insights.subprocess, "run", fake_run)
+    monkeypatch.setattr(cid_insights.subprocess, "Popen", fake_popen)
     monkeypatch.setattr(cid_insights, "AGENT_SUMMARY_PATH", latest_summary_path)
 
     cid_insights.run_codex_research(
@@ -483,19 +557,33 @@ def test_automated_codex_project_research_is_ephemeral_and_machine_readable(
 ) -> None:
     captured_arguments: list[str] = []
     captured_options: dict[str, object] = {}
+    captured_communicate: dict[str, object] = {}
     handoff_path = tmp_path / "agent-request.md"
     handoff_path.write_text("Execute one isolated project.", encoding="utf-8")
     summary_path = tmp_path / "agent-last-message.md"
     events_path = tmp_path / "codex-events.jsonl"
     error_path = tmp_path / "codex-stderr.log"
+    job_directory = tmp_path / "job"
+    job_directory.mkdir()
 
-    def fake_run(arguments, **kwargs):
+    class FakeProcess:
+        pid = 123
+        returncode = 0
+
+        def communicate(self, *, input, timeout):
+            captured_communicate.update({"input": input, "timeout": timeout})
+            summary_path.write_text("complete", encoding="utf-8")
+
+        def poll(self):
+            return self.returncode
+
+    def fake_popen(arguments, **kwargs):
         captured_arguments.extend(arguments)
         captured_options.update(kwargs)
-        summary_path.write_text("complete", encoding="utf-8")
+        return FakeProcess()
 
     monkeypatch.setattr(cid_insights.shutil, "which", lambda command: command)
-    monkeypatch.setattr(cid_insights.subprocess, "run", fake_run)
+    monkeypatch.setattr(cid_insights.subprocess, "Popen", fake_popen)
 
     cid_insights.run_codex_research(
         handoff_path,
@@ -506,19 +594,23 @@ def test_automated_codex_project_research_is_ephemeral_and_machine_readable(
         ephemeral=True,
         update_latest_alias=False,
         announce_manual_finalize=False,
+        working_directory=job_directory,
     )
 
     assert "--ephemeral" in captured_arguments
     assert "--json" in captured_arguments
-    assert captured_options["timeout"] == cid_insights.INSIGHT_REFRESH_CODEX_TIMEOUT_SECONDS
+    assert captured_options["stdout"].name == str(events_path)
+    assert captured_options["cwd"] == job_directory
+    assert captured_arguments[captured_arguments.index("--cd") + 1] == str(job_directory)
+    assert captured_communicate["timeout"] == cid_insights.INSIGHT_REFRESH_CODEX_TIMEOUT_SECONDS
 
 
-def test_content_refresh_starts_exactly_twenty_automatic_worker_slots(monkeypatch) -> None:
+def test_content_refresh_starts_supported_automatic_worker_count(monkeypatch) -> None:
     campaign_calls: list[dict[str, object]] = []
     launched: list[str] = []
     campaign = {
         "run_id_prefix": "content-refresh-pilot",
-        "worker_count": 20,
+        "worker_count": 10,
         "total_project_count": 40,
         "assignments": [],
     }
@@ -556,14 +648,14 @@ def test_content_refresh_starts_exactly_twenty_automatic_worker_slots(monkeypatc
 
     cid_insights.phase_insight_refresh(
         run_id="content-refresh-pilot",
-        worker_count=20,
+        worker_count=10,
         total_project_count=40,
     )
 
     assert campaign_calls == [
         {
             "run_id": "content-refresh-pilot",
-            "worker_count": 20,
+            "worker_count": 10,
             "total_project_count": 40,
             "selection_strategy": "stable_sample",
             "campaign_type": "content_quality_refresh",
@@ -571,8 +663,251 @@ def test_content_refresh_starts_exactly_twenty_automatic_worker_slots(monkeypatc
         }
     ]
     assert launched == ["content-refresh-pilot"]
-    assert saved_campaigns[-1]["semantic_audit_required"] is True
-    assert saved_campaigns[-1]["semantic_audit_status"] == "pending"
+    assert saved_campaigns[-1]["semantic_review_mode"] == "sampled_parallel"
+    assert saved_campaigns[-1]["semantic_audit_required"] is False
+    assert saved_campaigns[-1]["semantic_audit_status"] == "sampling_active"
+    assert saved_campaigns[-1]["semantic_review_samples"] == []
+
+
+def test_content_refresh_rejects_unvetted_worker_count() -> None:
+    with pytest.raises(
+        cid_insights.ControlPlaneError,
+        match="worker count must be one of: 10, 15, 20",
+    ):
+        cid_insights.phase_insight_refresh(
+            run_id="content-refresh-pilot",
+            worker_count=9,
+            total_project_count=40,
+        )
+
+
+def test_task_progress_registry_resumes_same_scope_and_preserves_checkpoint() -> None:
+    first = cid_insights.update_task_progress(
+        task_type="control.project_insight",
+        scope_id="analysis-wave",
+        phase="analyze",
+        status="running",
+        checkpoint={"completed_project_ids": ["project-1"]},
+    )
+    resumed = cid_insights.update_task_progress(
+        task_type="control.project_insight",
+        scope_id="analysis-wave",
+        phase="analyze",
+        status="running",
+    )
+
+    assert first["resume_count"] == 0
+    assert resumed["resume_count"] == 1
+    assert resumed["checkpoint"] == {"completed_project_ids": ["project-1"]}
+    registry = cid_insights.load_task_progress()
+    assert registry["current_by_type"]["control.project_insight"] == (
+        "control.project_insight:analysis-wave"
+    )
+
+
+def test_task_progress_registry_serializes_concurrent_task_updates() -> None:
+    def write(index: int) -> None:
+        cid_insights.update_task_progress(
+            task_type="control.parallel",
+            scope_id=f"scope-{index}",
+            phase="test",
+            status="complete",
+            checkpoint={"index": index},
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        list(executor.map(write, range(24)))
+
+    registry = cid_insights.load_task_progress()
+    entries = [
+        entry for entry in registry["tasks"].values() if entry["task_type"] == "control.parallel"
+    ]
+    assert len(entries) == 24
+    assert {entry["checkpoint"]["index"] for entry in entries} == set(range(24))
+
+
+def test_control_phase_without_run_id_recovers_interrupted_same_phase_scope() -> None:
+    cid_insights.update_task_progress(
+        task_type="control.project_insight",
+        scope_id="analysis-before-restart",
+        phase="analyze",
+        status="attention",
+        parameters={"phase": "analyze", "run_id": "analysis-before-restart"},
+        checkpoint={"completed_project_ids": ["project-1"]},
+    )
+
+    recovered = cid_insights.resumable_control_run_id(SimpleNamespace(phase="analyze", run_id=None))
+    unrelated = cid_insights.resumable_control_run_id(SimpleNamespace(phase="review", run_id=None))
+
+    assert recovered == "analysis-before-restart"
+    assert unrelated is None
+
+
+def test_generic_control_checkpoint_records_completed_phases() -> None:
+    checkpoint = {"completed_phases": ["prepare"]}
+
+    updated = cid_insights.control_phase_checkpoint_mutator("research", outcome="success")(
+        checkpoint
+    )
+
+    assert updated["completed_phases"] == ["prepare", "research"]
+    assert updated["last_phase"] == "research"
+    assert updated["last_outcome"] == "success"
+
+
+def test_process_is_running_handles_real_and_missing_windows_pids() -> None:
+    if os.name != "nt":
+        pytest.skip("Windows-specific native PID check")
+
+    assert cid_insights.process_is_running(os.getpid()) is True
+    assert cid_insights.process_is_running(2_147_483_647) is False
+
+
+def test_program_startup_reaps_verified_worker_with_dead_owner(tmp_path: Path, monkeypatch) -> None:
+    metadata_path = tmp_path / "data/runs/analysis-worker/codex-process.json"
+    metadata_path.parent.mkdir(parents=True)
+    metadata_path.write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "status": "running",
+                "pid": 202,
+                "owner_pid": 101,
+                "campaign_id": "pilot",
+                "expected_command_fragments": ["codex", "analysis-worker"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    terminated: list[int] = []
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(
+        cid_insights,
+        "INSIGHT_REFRESH_SUPERVISOR_DIRECTORY",
+        tmp_path / "data/owner/supervisors",
+    )
+    monkeypatch.setattr(cid_insights, "process_is_running", lambda pid: pid == 202)
+    monkeypatch.setattr(cid_insights, "managed_process_identity_matches", lambda _: True)
+    monkeypatch.setattr(cid_insights, "terminate_process_tree", terminated.append)
+
+    reaped = cid_insights.reap_orphaned_managed_processes()
+
+    assert reaped == [202]
+    assert terminated == [202]
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    assert metadata["status"] == "reaped"
+    assert metadata["cleanup_reason"] == "owning supervisor ended before Worker cleanup"
+
+
+def test_refresh_assignment_reports_superseded_run_as_inactive(tmp_path: Path, monkeypatch) -> None:
+    run_directory = tmp_path / "data/runs/analysis-superseded"
+    run_directory.mkdir(parents=True)
+    (run_directory / cid_insights.CAMPAIGN_SUPERSESSION_FILENAME).write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+
+    assert (
+        cid_insights._refresh_assignment_status({"run_id": "analysis-superseded"}) == "superseded"
+    )
+
+
+def test_pilot_promotion_waits_for_semantic_audit_before_advancing_global_cursor(
+    monkeypatch,
+) -> None:
+    cid_insights.update_task_progress(
+        task_type="content_quality_refresh",
+        scope_id="global",
+        phase="inventory_reconcile",
+        status="running",
+        checkpoint={
+            "total_project_count": 3,
+            "completed_project_count": 1,
+            "completed_project_ids": ["project-1"],
+            "remaining_project_count": 2,
+            "remaining_project_ids": ["project-2", "project-3"],
+            "pending_audit_project_ids": [],
+        },
+    )
+    campaign = {
+        "run_id_prefix": "pilot",
+        "semantic_audit_required": True,
+        "semantic_audit_status": "pending",
+        "assignments": [
+            {
+                "project_id": "project-2",
+                "run_id": "run-2",
+                "worker_id": "worker-01",
+                "job_id": "job-2",
+            }
+        ],
+    }
+    monkeypatch.setattr(cid_insights, "_campaign_promoted_count", lambda _campaign: 1)
+    monkeypatch.setattr(cid_insights, "save_desktop_campaign", lambda _campaign: None)
+
+    promoted = cid_insights.record_content_refresh_project_promotion(campaign, "project-2")
+
+    assert promoted["checkpoint"]["remaining_project_ids"] == [
+        "project-2",
+        "project-3",
+    ]
+    assert promoted["checkpoint"]["pending_audit_project_ids"] == ["project-2"]
+
+    audited = cid_insights.record_content_refresh_semantic_audit_checkpoint(campaign, passed=True)
+
+    assert audited["checkpoint"]["completed_project_count"] == 2
+    assert audited["checkpoint"]["remaining_project_ids"] == ["project-3"]
+    assert audited["checkpoint"]["pending_audit_project_ids"] == []
+
+
+def test_content_refresh_reuses_active_campaign_without_duplicate_supervisor(
+    tmp_path: Path, monkeypatch
+) -> None:
+    campaign_path = tmp_path / "campaign.json"
+    campaign_path.write_text("{}", encoding="utf-8")
+    campaign = {
+        "run_id_prefix": "content-refresh-pilot",
+        "campaign_type": "content_quality_refresh",
+        "worker_count": 15,
+        "total_project_count": 40,
+        "target_project_ids": [f"project-{index}" for index in range(40)],
+        "assignments": [],
+    }
+    launches: list[str] = []
+    status_updates: list[dict[str, object]] = []
+    monkeypatch.setattr(cid_insights, "desktop_campaign_path", lambda _run_id: campaign_path)
+    monkeypatch.setattr(cid_insights, "load_desktop_campaign", lambda _run_id: campaign)
+    monkeypatch.setattr(
+        cid_insights,
+        "insight_refresh_supervisor_state_path",
+        lambda _run_id: tmp_path / "supervisor.json",
+    )
+    monkeypatch.setattr(
+        cid_insights,
+        "load_json_file",
+        lambda _path: {"status": "running", "pid": 123},
+    )
+    monkeypatch.setattr(cid_insights, "process_is_running", lambda _pid: True)
+    monkeypatch.setattr(cid_insights, "_campaign_promoted_count", lambda _campaign: 0)
+    monkeypatch.setattr(cid_insights, "launch_insight_refresh_supervisor", launches.append)
+    monkeypatch.setattr(
+        cid_insights,
+        "phase_desktop_workers",
+        lambda **_kwargs: pytest.fail("must not create a duplicate Campaign"),
+    )
+    monkeypatch.setattr(
+        cid_insights,
+        "record_content_refresh_campaign_status",
+        lambda campaign, **values: status_updates.append(values),
+    )
+
+    cid_insights.phase_insight_refresh(
+        run_id="content-refresh-pilot",
+        worker_count=15,
+        total_project_count=40,
+    )
+
+    assert launches == []
+    assert status_updates[-1]["phase"] == "resume_check"
+    assert status_updates[-1]["status"] == "running"
 
 
 def test_semantic_audit_records_main_agent_decision_only_after_complete_pilot(
@@ -652,6 +987,89 @@ def test_semantic_audit_cannot_pass_an_incomplete_pilot(monkeypatch) -> None:
         raise AssertionError("An incomplete Pilot must not pass semantic audit")
 
 
+def test_semantic_sample_is_stable_bounded_and_cross_worker(monkeypatch) -> None:
+    campaign = {
+        "run_id_prefix": "sample-campaign",
+        "promotion_order": [
+            {
+                "position": index,
+                "project_id": f"project-{index}",
+                "worker_id": f"worker-{((index - 1) % 10) + 1:02d}",
+                "run_id": f"run-{index}",
+                "job_id": f"job-{index}",
+            }
+            for index in range(1, 301)
+        ],
+        "semantic_review_samples": [],
+    }
+    saved: list[dict[str, object]] = []
+    monkeypatch.setattr(
+        cid_insights,
+        "save_desktop_campaign",
+        lambda value: saved.append(dict(value)),
+    )
+
+    first = cid_insights.freeze_content_refresh_semantic_sample(
+        campaign,
+        checkpoint="300",
+        window_start=1,
+        window_end=300,
+    )
+    second = cid_insights.freeze_content_refresh_semantic_sample(
+        campaign,
+        checkpoint="300",
+        window_start=1,
+        window_end=300,
+    )
+
+    assert first == second
+    assert first is not None
+    assert first["sample_size"] == 8
+    assert len({item["worker_id"] for item in first["items"]}) == 8
+    assert all(item["run_directory"].startswith("data/runs/") for item in first["items"])
+    assert len(saved) == 1
+
+
+def test_sampled_semantic_audit_records_without_waiting_for_campaign_completion(
+    monkeypatch,
+) -> None:
+    campaign = {
+        "run_id_prefix": "content-quality-refresh-all-test",
+        "semantic_review_mode": "sampled_parallel",
+        "semantic_audit_status": "sample_pending",
+        "semantic_review_samples": [
+            {
+                "checkpoint": "300",
+                "status": "pending",
+                "items": [{"project_id": "project-1"}],
+            }
+        ],
+    }
+    saved: list[dict[str, object]] = []
+    progress_calls: list[dict[str, object]] = []
+    monkeypatch.setattr(cid_insights, "load_desktop_campaign", lambda _run_id: campaign)
+    monkeypatch.setattr(
+        cid_insights,
+        "save_desktop_campaign",
+        lambda value: saved.append(dict(value)),
+    )
+    monkeypatch.setattr(
+        cid_insights,
+        "phase_insight_refresh_progress",
+        lambda **kwargs: progress_calls.append(kwargs),
+    )
+
+    cid_insights.record_insight_refresh_semantic_audit(
+        run_id="content-quality-refresh-all-test",
+        outcome="success",
+        note="8 个冻结样本未见系统性问题。",
+    )
+
+    assert saved[-1]["semantic_audit_status"] == "samples_passed"
+    assert campaign["semantic_review_samples"][0]["status"] == "passed"
+    assert progress_calls[-1]["completed_step"] == "SampleSemanticAudit300"
+
+
 def test_automatic_supervisor_refills_without_a_batch_barrier(monkeypatch, tmp_path) -> None:
     campaign = {
         "run_id_prefix": "automatic-pilot",
@@ -680,7 +1098,7 @@ def test_automatic_supervisor_refills_without_a_batch_barrier(monkeypatch, tmp_p
     monkeypatch.setattr(
         cid_insights,
         "content_refresh_execution_contract_fingerprint",
-        lambda: "a" * 64,
+        lambda _manifest=None: "a" * 64,
     )
     monkeypatch.setattr(cid_insights, "load_desktop_campaign", lambda _run_id: campaign)
     monkeypatch.setattr(
@@ -767,7 +1185,7 @@ def test_automatic_supervisor_fills_missing_slots_after_interrupted_startup(
     monkeypatch.setattr(
         cid_insights,
         "content_refresh_execution_contract_fingerprint",
-        lambda: "a" * 64,
+        lambda _manifest=None: "a" * 64,
     )
     monkeypatch.setattr(cid_insights, "load_desktop_campaign", lambda _run_id: campaign)
     monkeypatch.setattr(cid_insights, "desktop_campaign_claim_lock", lambda _run_id: nullcontext())
@@ -858,7 +1276,7 @@ def test_automatic_supervisor_retries_successful_process_with_incomplete_run(
     monkeypatch.setattr(
         cid_insights,
         "content_refresh_execution_contract_fingerprint",
-        lambda: "a" * 64,
+        lambda _manifest=None: "a" * 64,
     )
     monkeypatch.setattr(cid_insights, "load_desktop_campaign", lambda _run_id: campaign)
 

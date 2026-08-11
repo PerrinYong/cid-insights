@@ -30,7 +30,7 @@ Evidence、Bundle 校验、质量策略、DuckDB 聚合、API 契约和 Web 呈�
 ### 确定性与不确定性分工
 
 LLM Agent 位于自然语言资料、程序契约与确定性数据之间，负责无法可靠写成规则的研究、判断和
-表达。程序负责所有可枚举、可重复、可验证的工作，包括来源处理、任务生成、20 槽并发、完成即
+表达。程序负责所有可枚举、可重复、可验证的工作，包括来源处理、任务生成、10/15/20 槽并发、完成即
 补位、Attempt、重试、去重、状态机、指标计算、引用解析、编译与持久化。宏观和趋势的第一阶段
 必须由 Python / DuckDB 计算并冻结，Agent 只能解释研究包，不重新计算数字。
 
@@ -39,6 +39,18 @@ Main Agent 的默认角色是建设和监督生产系统：编写/迭代程序�
 Main Agent 不逐项目领取、唤醒 Worker 或触发下一项。程序也不判断文本是否真实、具体、有洞察或
 审美自然；这些语义结论只能来自 Agent 阅读。大型分析任务均应先问“哪些部分可以确定性程序化”，
 只有剩余的不可确定语义工作才交给 LLM。
+
+控制面用 `data/owner/task-progress.json` 维护跨任务类型的持久进度注册表。每个标记由任务类型、范围、
+参数、状态、恢复次数和类型化 checkpoint 组成，采用临时文件替换与跨进程锁原子更新。所有 Phase
+启动前读取对应标记；精确 Run 重启复用已有 Run/Campaign，新的内容刷新 Campaign 则从 Source、
+current Analysis 与全局剩余 Project ID 集合重算并校验游标。计数只用于展示，真正的恢复依据是范围
+指纹、已完成/剩余对象集合和权威资产，避免 Session 重启或 Run ID 改变后从零开始。
+
+程序管理的 Codex 子进程在各自 Run 目录写入 `codex-process.json`，记录 PID、Owner PID、Campaign、
+Run 与命令行身份片段。Windows 上每棵 Worker 进程树同时加入带 `KILL_ON_JOB_CLOSE` 的 Job Object，
+Supervisor 异常退出时由操作系统终止子树；任何控制面后续启动还会扫描登记文件，仅在 Owner 已消失
+且当前 PID 命令行仍匹配原 Run 时补充清理。这样既避免弃用 Worker 持续占用资源，也不因 PID 复用
+误杀无关进程。
 
 架构、方案、程序类型和字段名称使用稳定的领域语义，始终对齐当前有效实现，不用试跑轮次或内部
 迭代序号充当设计版本。Campaign 与 Run 的精确 ID 只负责定位一次执行；Prompt、Schema、Taxonomy、
@@ -172,12 +184,13 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
 - 全量内容质量升级使用独立 `content_quality_refresh` Job：程序绑定当前合格、来源对齐的 Analysis
   作为只读 prior input。失败、被取代或未通过 Pilot 语义审计的候选不能成为 prior；已通过门禁并
   成为 current 的刷新结果可作为下一次基线。Worker 复用可靠证据和结构，只重写需要修复的自然
-  语言字段，但仍输出完整候选 Project Analysis 和 Agent 语义自检记录；Analysis Job 1.6 同时固定 Run 唯一的
-  `required_analysis_id`，Worker 不按日期自行生成版本 ID；
+  语言字段，但仍输出完整候选 Project Analysis 和 Agent 语义自检记录；Analysis Job 1.7 同时固定 Run 唯一的
+  `required_analysis_id` 和 prior 语义字段锚点。Worker 不按日期自行生成版本 ID，并须逐项记录锚点的
+  新字段位置或有证据的移除原因；
 - `analysis-execution.json` 由 Finalize 根据验证后的 Bundle 确定性生成，不是 Agent 输出。若 Worker
   误写同名文件，程序保留为非权威审计副本并从正式 Bundle 排除，避免其覆盖运行事实或制造重复
   `result_files`；
-- 内容刷新 Campaign 启动时一次冻结 Project ID 与稳定 baseline 目录映射，并启动 20 槽后台 Codex
+- 内容刷新 Campaign 启动时一次冻结 Project ID 与稳定 baseline 目录映射，并启动 10、15 或 20 槽后台 Codex
   Worker 监督程序。每个项目在独立临时上下文中执行同一版本 Prompt；完成后的原子补位只读取该
   项目的正式目录，不重复扫描全部 Analysis。监督程序等待任意一个进程完成，串行 Finalize 后立即
   向空闲槽提交下一项，没有批次屏障；Campaign 冻结执行代码、Schema、Taxonomy、质量配置和
@@ -204,8 +217,12 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
   ID 这类契约违规，但不能用关键词、字面相似度或短语包含关系判断语义具体性、等价性、自然度或
   审美。
 - 单项目 Worker 使用稳定 `project_id` 分配的编辑角度打散 `one_sentence` 的语料库级结构收敛；
-  该映射属于 Prompt 约束，不属于程序语义评分。Main Session 在 Pilot 和每 200 项检查点阅读样本，
-  检查是否从旧模板收敛为另一套统一骨架，并据此升版 Prompt、重跑 Pilot 或暂停 Campaign。
+  该映射属于 Prompt 约束，不属于程序语义评分。程序在 Pilot 结束及每 300 项按稳定哈希冻结 8 个
+  跨 Worker 样本，Main Session 与后台刷新并行抽读，检查是否从旧模板收敛为另一套统一骨架。
+  只有系统性缺陷才优雅停止 Campaign；孤立缺陷只隔离对应项目。
+- 程序化内容刷新把 Codex `workspace-write` 根限制到当前 Job；共享仓库只读。Campaign 同时冻结
+  执行契约逐文件哈希清单和聚合指纹，漂移时写出具体文件差异再优雅停止，避免 Worker 的共享文件
+  写入或无法定位的聚合哈希变化污染同一 Campaign。
 
 ### Metrics
 

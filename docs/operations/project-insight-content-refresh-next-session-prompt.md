@@ -25,12 +25,13 @@ Verify 均已通过；请直接启动程序化全量 Campaign，并持续监督�
 ```powershell
 .\scripts\cid-insights.ps1 -Phase Steps -Step InsightRefresh
 $campaign = 'content-quality-refresh-all-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
-.\scripts\cid-insights.ps1 -Phase InsightRefresh -RunId $campaign -WorkerCount 20
+.\scripts\cid-insights.ps1 -Phase InsightRefresh -RunId $campaign -WorkerCount <10|15|20>
 ```
 
-大型刷新必须由 `InsightRefresh` Supervisor 自动维护 20 个隔离 Codex Worker 槽，负责清单冻结、
+大型刷新必须由 `InsightRefresh` Supervisor 自动维护 10、15 或 20 个隔离 Codex Worker 槽，负责清单冻结、
 领取、Attempt、去重、重试、格式与关系校验、Finalize 和完成即补位。Main Session 只监督专用进度、
-Supervisor 心跳、异常以及每 200 项跨 Worker 语义样本；不要逐项目创建 Agent、Desktop Session 或
+Supervisor 心跳、异常以及每 300 项由程序冻结的 8 个跨 Worker 语义样本；抽读与 Worker 推进并行，
+不要逐项目创建 Agent、Desktop Session 或
 聊天调度循环，也不要在运行热循环中 Compile、构建 Web、截图、上传、发布或部署。
 
 Project Insight 必须是有真实信息的一般项目简介与分析：读者能直接理解项目是什么、为谁解决什么

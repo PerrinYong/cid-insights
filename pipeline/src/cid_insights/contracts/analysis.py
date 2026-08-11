@@ -56,8 +56,14 @@ class PriorAnalysisReference(ContractModel):
     input_directory: Literal["input/prior-analysis"] = "input/prior-analysis"
 
 
+class PriorSemanticAnchor(ContractModel):
+    anchor_id: str = Field(pattern=r"^anchor-[a-f0-9]{16}$")
+    prior_path: str = Field(min_length=1, max_length=300)
+    statement_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 class AnalysisJob(ContractModel):
-    schema_version: Literal["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6"] = "1.1"
+    schema_version: Literal["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"] = "1.1"
     job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
@@ -113,6 +119,7 @@ class AnalysisJob(ContractModel):
         Literal["full_research", "perspective_upgrade", "content_quality_refresh"] | None
     ) = None
     prior_analysis: PriorAnalysisReference | None = None
+    prior_semantic_anchors: list[PriorSemanticAnchor] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def versioned_trigger_metadata(self) -> AnalysisJob:
@@ -120,7 +127,7 @@ class AnalysisJob(ContractModel):
             self.trigger_mode is None or self.triggered_via is None or self.requested_at is None
         ):
             raise ValueError("Analysis Job 1.2 requires complete trigger metadata")
-        if self.schema_version in {"1.3", "1.4", "1.5", "1.6"} and (
+        if self.schema_version in {"1.3", "1.4", "1.5", "1.6", "1.7"} and (
             self.trigger_mode is None
             or self.triggered_via is None
             or self.requested_at is None
@@ -129,7 +136,7 @@ class AnalysisJob(ContractModel):
             or self.required_service_tier is None
         ):
             raise ValueError("Analysis Job 1.3+ requires trigger metadata and model policy")
-        if self.schema_version in {"1.4", "1.5", "1.6"}:
+        if self.schema_version in {"1.4", "1.5", "1.6", "1.7"}:
             if self.analysis_mode is None:
                 raise ValueError("Analysis Job 1.4+ requires analysis_mode")
             if self.analysis_mode == "perspective_upgrade" and self.prior_analysis is None:
@@ -138,8 +145,14 @@ class AnalysisJob(ContractModel):
                 raise ValueError("content quality refresh requires a prior analysis reference")
             if self.analysis_mode == "full_research" and self.prior_analysis is not None:
                 raise ValueError("full research must not reference a prior analysis")
-        if self.schema_version == "1.6" and self.required_analysis_id is None:
-            raise ValueError("Analysis Job 1.6 requires required_analysis_id")
+        if self.schema_version in {"1.6", "1.7"} and self.required_analysis_id is None:
+            raise ValueError("Analysis Job 1.6+ requires required_analysis_id")
+        if self.schema_version == "1.7" and self.analysis_mode == "content_quality_refresh":
+            if not self.prior_semantic_anchors:
+                raise ValueError("Analysis Job 1.7 content refresh requires prior semantic anchors")
+            anchor_ids = [anchor.anchor_id for anchor in self.prior_semantic_anchors]
+            if len(anchor_ids) != len(set(anchor_ids)):
+                raise ValueError("prior semantic anchor IDs must be unique")
         return self
 
 
@@ -287,6 +300,24 @@ class ContentQualityFact(ContractModel):
     evidence_ids: list[str] = Field(min_length=1)
 
 
+class PriorSemanticAnchorResolution(ContractModel):
+    anchor_id: str = Field(pattern=r"^anchor-[a-f0-9]{16}$")
+    disposition: Literal["preserved", "removed"]
+    new_paths: list[str] = Field(default_factory=list)
+    removal_reason: Literal["evidence_conflict", "source_changed", "prior_error"] | None = None
+    note: str | None = Field(default=None, min_length=4, max_length=500)
+
+    @model_validator(mode="after")
+    def disposition_has_required_details(self) -> PriorSemanticAnchorResolution:
+        if self.disposition == "preserved" and not self.new_paths:
+            raise ValueError("preserved prior semantic anchors require new_paths")
+        if self.disposition == "removed" and (
+            self.removal_reason is None or self.note is None or self.new_paths
+        ):
+            raise ValueError("removed prior semantic anchors require a reason and note only")
+        return self
+
+
 class ContentQualitySemanticChecks(ContractModel):
     project_identity_consistent: bool
     source_description_preserved: bool
@@ -314,17 +345,19 @@ class ContentQualitySemanticChecks(ContractModel):
 class ContentQualitySelfReview(ContractModel):
     """Agent-authored semantic self-review; its truth is not inferred by the program."""
 
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.0"
     policy_version: Literal[
         "content-quality-refresh-1.0",
         "content-quality-refresh-1.1",
         "content-quality-refresh-1.2",
         "content-quality-refresh-1.3",
+        "content-quality-refresh-1.4",
     ] = "content-quality-refresh-1.3"
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
     prior_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     new_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     fact_inventory: list[ContentQualityFact] = Field(min_length=1)
+    prior_anchor_resolutions: list[PriorSemanticAnchorResolution] = Field(default_factory=list)
     rewritten_fields: list[str] = Field(default_factory=list)
     preserved_fields: list[str] = Field(default_factory=list)
     unknown_boundaries: list[str] = Field(default_factory=list)
@@ -334,6 +367,8 @@ class ContentQualitySelfReview(ContractModel):
 
     @model_validator(mode="after")
     def decision_matches_agent_declarations(self) -> ContentQualitySelfReview:
+        if self.policy_version == "content-quality-refresh-1.4" and self.schema_version != "1.1":
+            raise ValueError("content quality policy 1.4 requires self-review schema 1.1")
         required_fields = [
             "project_identity_consistent",
             "source_description_preserved",
@@ -350,6 +385,7 @@ class ContentQualitySelfReview(ContractModel):
             "content-quality-refresh-1.1",
             "content-quality-refresh-1.2",
             "content-quality-refresh-1.3",
+            "content-quality-refresh-1.4",
         }:
             required_fields.extend(
                 [
@@ -362,6 +398,7 @@ class ContentQualitySelfReview(ContractModel):
         if self.policy_version in {
             "content-quality-refresh-1.2",
             "content-quality-refresh-1.3",
+            "content-quality-refresh-1.4",
         }:
             required_fields.extend(
                 [
@@ -369,7 +406,7 @@ class ContentQualitySelfReview(ContractModel):
                     "one_sentence_avoids_project_name_ba_jiang_default",
                 ]
             )
-        if self.policy_version == "content-quality-refresh-1.3":
+        if self.policy_version in {"content-quality-refresh-1.3", "content-quality-refresh-1.4"}:
             required_fields.extend(
                 [
                     "user_visible_conclusions_use_natural_chinese",
@@ -719,6 +756,21 @@ class AnalysisBundle(ContractModel):
             }
             if not referenced_evidence_ids <= evidence_ids:
                 raise ValueError("content quality fact inventory references unknown evidence_ids")
+            if self.job is not None and self.job.schema_version == "1.7":
+                expected_anchor_ids = {
+                    anchor.anchor_id for anchor in self.job.prior_semantic_anchors
+                }
+                resolutions = self.content_quality_self_review.prior_anchor_resolutions
+                resolved_anchor_ids = [resolution.anchor_id for resolution in resolutions]
+                if len(resolved_anchor_ids) != len(set(resolved_anchor_ids)):
+                    raise ValueError("prior semantic anchor resolutions must be unique")
+                if set(resolved_anchor_ids) != expected_anchor_ids:
+                    missing = sorted(expected_anchor_ids - set(resolved_anchor_ids))
+                    extra = sorted(set(resolved_anchor_ids) - expected_anchor_ids)
+                    raise ValueError(
+                        "prior semantic anchor resolutions must exactly cover the Job anchors; "
+                        f"missing={missing}, extra={extra}"
+                    )
         if self.job is not None and self.job.job_id != self.run.job_id:
             raise ValueError("Analysis Job job_id must match the Agent run")
         if (

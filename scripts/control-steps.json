@@ -137,9 +137,9 @@
       "id": "insightrefresh",
       "category": "project_insight",
       "execution": "automatic_codex_worker_pool",
-      "purpose": "冻结当前正式项目与稳定 baseline，启动 20 槽后台 Codex Worker；每项完成后自动校验、Finalize 并立即补位。",
+      "purpose": "冻结当前正式项目与稳定 baseline，启动 10、15 或 20 槽后台 Codex Worker；每项完成后自动校验、Finalize 并立即补位。",
       "phase": "InsightRefresh",
-      "arguments": "--run-id <campaign-id> --worker-count 20 [--limit <总项目数>]",
+      "arguments": "--run-id <campaign-id> --worker-count <10|15|20> [--limit <总项目数>]",
       "prompt": "prompts/project-insight-content-refresh-worker.md",
       "session_prompt": "prompts/project-insight-content-refresh-goal.md"
     },
@@ -171,7 +171,7 @@
       "id": "insightrefreshaudit",
       "category": "project_insight",
       "execution": "agent_semantic_decision_record",
-      "purpose": "记录 Main Agent 对完整 Pilot 的语义审计结论；通过前 Pilot 结果不进入当前正式目录选择，程序不自行判断语义。",
+      "purpose": "记录 Main Agent 对程序冻结样本的语义抽读结论；抽读与 Worker 推进并行，程序不自行判断语义。",
       "phase": "InsightRefreshAudit",
       "arguments": "--run-id <campaign-id> --outcome <success|failed> [--progress-note <审计结论>]"
     },
