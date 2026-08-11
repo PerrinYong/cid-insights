@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "version": "2026-08-02.2",
+  "version": "2026-08-11.1",
   "purpose": "Project Analysis 2.2 semantic anchors covering product, business, technical, evidence, and taxonomy behavior.",
   "cases": [
     {
@@ -17,9 +17,9 @@
     {
       "project_id": "project-01d6e97c65d268fbe690",
       "label": "Unavailable image tool boundary",
-      "review_status": {"curated_by": "codex:current-session", "curated_at": "2026-08-02", "owner_approval": "pending"},
+      "review_status": {"curated_by": "codex:current-session", "curated_at": "2026-08-11", "owner_approval": "pending"},
       "expected": {
-        "project_name": "GPT Image 2", "primary_domain": "ai_tools", "primary_jtbd": "generate_content", "ai_role": "unknown",
+        "project_name": "GPT Image 2", "primary_domain": "ai_tools", "primary_jtbd": "generate_content", "ai_role": "core",
         "required_claim_kinds": ["source_fact", "reasoned_inference"], "minimum_claim_count": 4, "minimum_evidence_coverage": 1.0,
         "required_editorial_concepts": ["历史描述", "当前官网状态未知"], "required_business_concepts": ["图像"], "required_technical_concepts": ["unknown"],
         "required_human_need_tags": ["creativity_and_expression"], "required_technical_domain_tags": ["unknown"], "required_technical_layer_tags": ["unknown"]

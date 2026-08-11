@@ -3,101 +3,66 @@
 > 更新时间：2026-08-11（Asia/Shanghai）
 > 工作区：`E:\1-Projects\chinese-independent-developer-insights`
 > 分支：`codex/docs-positioning-architecture`
-> 已推送 HEAD：`e11bcdaa498f708e1a7ccda9b2e90c620e9f7d37`
-> 安全停止边界：数据生命周期重构与本地瘦身已经完成；当前 40 项 Pilot 已完成、语义审计仍为
-> `pending`；全量 Campaign 未启动。
+> HEAD：`42a610a88a5f6cf7d1dae19eb9eb43803854e449`
+> 当前边界：Pilot、Main Agent 语义审读、Owner 人工确认与完整 Verify 均已通过；全量 Campaign 尚未启动。
 
-## 1. 新 Session 的唯一目标
+## 1. 下一 Session 的唯一主任务
 
-新 Main Session 只推进 Project Insight 内容质量刷新：
+立即启动并持续监督 Project Insight 全量内容质量刷新，直至全量项目完成、异常清零并达到 Goal
+Prompt 规定的安全停止边界。所有启动前置工作已在上一 Session 完成；不要重跑 Pilot，也不需要再次
+执行 Pilot 审计。
 
-1. Main Agent 亲自完成当前 40 项 Pilot 的逐项和跨项目语义审计；
-2. 审计通过后运行完整 `Verify`；
-3. 只有审计与 Verify 都通过，才启动并监督全量 Campaign；
-4. 全量完成后按既有 Prompt 处理最终检查、一次 Compile 和必要 Macro/Trend 刷新。
+CID Insights 不是简单复述项目目录。Project Insight 应把公开资料转化为能解释具体需求、产品机制、
+技术选择和现实边界的项目简介与分析。Owner 已确认本次 Pilot 的输出符合一般项目简介的定位：读者
+能够直接看出项目是什么、做什么、如何工作及适用于什么场景，而不是模板性、通用性、低信息量话术。
 
-数据清理、存储架构改造、旧文件盘点和历史迁移均已由上一 Session 完成，不属于新 Session 的任务。
-除非现行 Insight 流程出现直接阻塞，不要重新盘点磁盘、扩展清理范围或另起生命周期重构。
+## 2. 已完成的质量门禁
 
-## 2. 当前 Pilot
-
-精确运行定位符：
+Pilot Campaign：
 
 `content-quality-refresh-language-boundary-pilot-20260811-165341`
 
-- Campaign：`data/owner/desktop-worker-campaigns/content-quality-refresh-language-boundary-pilot-20260811-165341.json`
-- Supervisor：`data/owner/insight-refresh-supervisors/content-quality-refresh-language-boundary-pilot-20260811-165341.json`
-- 专用进度：`docs/operations/项目 Insight 内容刷新进度.md`
-- 结果：40/40 assigned，40/40 promoted，0 active，0 attention/review/failed；Supervisor `complete`
-- 语义审计：`pending`
-- 执行契约：Project Prompt `project-research-2.18`，内容策略 `content-quality-refresh-1.3`，Worker
-  Prompt 1.6，`gpt-5.6-terra` / `medium` / Standard
+- 40/40 assigned，40/40 promoted，0 active，0 review，0 failed；Supervisor `complete`。
+- Main Agent 已逐项阅读上游简介、prior、新 Analysis、Evidence、Claims、全部业务/产品/商业/技术
+  自由文本、`project-brief.md` 与内容自检。
+- 跨 40 项审阅确认 `one_sentence` 以真实输入输出、操作、场景、产品形态和历史状态等不同角度展开，
+  未收敛为“面向—通过—帮助”或“项目名 + 把/将能力 + 供/让用户”的批量骨架。
+- `InsightRefreshAudit` 已记录 `passed`，结果已进入 current Analysis 选择。
+- Owner 已人工复核 40 项简介，并确认这些结果具备真实项目信息和一般项目简介应有的信息密度。
+- 语义回归锚点已对齐明确历史证据：GPT Image 2 的历史产品机制以 AI 为核心，但当前官网、实现和
+  可用性仍保持未核验边界；回归配置版本为 `2026-08-11.1`。
+- 完整 `Verify` 已通过：语义回归 8/8；Python/API 371 passed；Web 17 passed；Playwright 50 passed /
+  14 skipped；类型检查、Vite 构建与契约一致性通过。只有既有 `StarletteDeprecationWarning`。
 
-这 40 个候选仍与 current Analysis 隔离，不会进入 Compile、Serving 或 Web。不要重跑、删除、手工
-修补或提前放行这些结果。
+## 3. 当前执行契约
 
-## 3. Pilot 的来源
+Main Session 开始后完整读取并执行：
 
-首个 Pilot `content-quality-refresh-pilot-v11-20260811-155642` 已在 Main Agent 语义审计中失败并留痕：
+1. `AGENTS.md`
+2. `docs/product/positioning.md`
+3. `docs/engineering/architecture.md`
+4. `docs/planning/project-insight-content-refresh.md`
+5. `docs/operations/项目 Insight 内容刷新进度.md`
+6. `prompts/project-insight-content-refresh-goal.md`
+7. `prompts/project-insight-content-refresh-worker.md`
 
-- `one_sentence` 的项目特异性和句法分布总体合格；
-- 一个新 Bundle 含完整英文 Claim；
-- 多个自由文本泄漏内部 `unknown`；
-- 多个技术分类使用 snake_case 内部枚举；
-- 根因是 Worker 未逐字段清理从 prior 保留的用户可读内容。
+当前生产契约：
 
-随后 Prompt 与内容策略加强了中文边界、具体 unknown 表达和内部枚举禁令，并生成当前第二个 Pilot。
-新 Session 要验证的是这些修复在真实 40 项语料中是否成立，不能把格式 Finalize 当作内容通过。
+- Project Prompt：`project-research-2.18`
+- 内容策略：`content-quality-refresh-1.3`
+- Worker Prompt：1.6
+- Project Analysis：2.2；Analysis Job：1.6
+- 模型：`gpt-5.6-terra`、`medium`、Standard，禁止 Fast
+- 执行面：`codex_cli`
+- 并发：程序维护 20 个隔离 Worker 槽
 
-## 4. 40 项语义审计要求
+Main Agent 完整执行 Goal Prompt；程序启动的每个单项目 Worker 完整执行 Worker Prompt。若代码、
+Prompt、Schema、Taxonomy、质量配置或其他冻结契约在 Campaign 启动后变化，不得在原 Campaign 中
+热切换。
 
-从 Campaign JSON 的 40 个 `assignments` 取得 `project_id`、`run_id` 和 Job 目录。Main Agent 必须亲自
-阅读每项的：
+## 4. 直接启动全量 Campaign
 
-- Job 中的 `source_record.description`；
-- 稳定 prior Analysis 与候选新 Analysis；
-- Evidence、Claims 和 unknown 边界；
-- 全部业务、产品、商业和技术自由文本；
-- `project-brief.md`；
-- `content-quality-self-review.json`。
-
-逐项确认：项目身份正确；至少保留上游已知定位与功能；用户任务、能力、输入输出、机制和结果具体；
-不存在跨项目污染、虚假事实或不当确定性；prior 中仍受 Evidence 支持的信息未被删除或泛化；自由文本
-没有 Taxonomy ID、snake_case、字段名、内部 `unknown` 或整句英文结论；Brief 与 Analysis 一致；中文
-自然且能独立理解。
-
-跨 40 项审计 `editorial.one_sentence` 的主要句法骨架和编辑角度。不能只看句首；必须识别
-“面向—通过—帮助”“项目名 + 把/将能力 + 供/让用户”及同义变体是否形成批量模板。每句都应直接
-呈现项目定位、真实能力或工作流，不能套用于无关项目。程序扫描只能辅助定位，不能代替语义判断。
-
-## 5. 审计决策和后续步骤
-
-审计失败时：
-
-```powershell
-.\scripts\cid-insights.ps1 -Phase Steps -Step InsightRefreshAudit
-.\scripts\cid-insights.ps1 -Phase InsightRefreshAudit `
-  -RunId content-quality-refresh-language-boundary-pilot-20260811-165341 `
-  -Outcome failed -ProgressNote <具体系统性缺陷>
-```
-
-随后停止，不启动全量。更新当前 Prompt、程序或流程，完整 Verify 后以“用途 + 时间”新 ID 重做 40 项
-Pilot；不要修补个别正式资产掩盖系统性缺陷。
-
-审计通过时：
-
-```powershell
-.\scripts\cid-insights.ps1 -Phase Steps -Step InsightRefreshAudit
-.\scripts\cid-insights.ps1 -Phase InsightRefreshAudit `
-  -RunId content-quality-refresh-language-boundary-pilot-20260811-165341 `
-  -Outcome success -ProgressNote <逐项与跨项目语义审计结论>
-.\scripts\cid-insights.ps1 -Phase Verify
-```
-
-`InsightRefreshAudit -Outcome success` 会原子放行候选，并按 current-only 生命周期回收该 Pilot 已完成
-Run 与被替换的 prior Bundle。若 Audit、语义回归或 Verify 失败，不得启动全量。
-
-全部通过后先查询步骤契约，再启动：
+先查询控制面契约，再生成不含方案轮次的新运行定位符并启动：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase Steps -Step InsightRefresh
@@ -105,42 +70,34 @@ $campaign = 'content-quality-refresh-all-' + (Get-Date -Format 'yyyyMMdd-HHmmss'
 .\scripts\cid-insights.ps1 -Phase InsightRefresh -RunId $campaign -WorkerCount 20
 ```
 
-Supervisor 在后台维护 20 槽并完成即补位。Main Agent 只监督专用进度、心跳、异常和每 200 项语义
-样本，不逐项目调度，不在热循环中 Compile、构建 Web、上传、发布或部署。发现系统性问题时使用
-`InsightRefreshStop`；冻结契约未变化才 `InsightRefreshResume`，契约变化则等待进程终止后
-`InsightRefreshSupersede`，再用新 ID 建 Pilot。
+`InsightRefresh` 程序负责冻结清单、current prior、来源与执行契约，维护 20 个独立 Codex Worker，
+执行 Attempt、领取、去重、重试、格式与关系校验、Finalize 和完成即补位。Main Session 不逐项目创建
+Agent、不逐项唤醒 Worker，也不使用聊天循环承担机械调度。
 
-## 6. 已完成的数据清理，不要重做
+## 5. 长任务中的质量与监督
 
-上一 Session 已实现并实际执行确定性 `DataCompact`：先验证 current 闭包和待审计 Pilot 保护集，
-再迁移当前原始 Source 并删除旧副本。最终结果：
+Main Agent 监督 `docs/operations/项目 Insight 内容刷新进度.md`、Supervisor 心跳、异常和每 200 项
+检查点。每个 Project Insight 必须：
 
-- 删除 4,533 个旧或重复对象，约 27.43 GB；
-- 当前原始 Source 固定在 `data/current/source/`，含 manifest 与 4 个真实上游文件；
-- 当前规范化 Source、2,788 个 current Analysis 与 40 个待审计候选均完整保留；
-- `data/runs/` 只保留当前 Pilot 的 40 个已完成 Run，活动/异常为 0；
-- Serving、Analytical 和浏览器投影各只保留 `data-b9873a1d2b0f31409f05`；
-- Macro/Trend 只保留 3 个当前 validated 报告，`data/macro-runs/` 已清空；
-- 压缩后 dry-run 为 0 个待删除对象；`Status` 为 2,788/2,788，`Inspect` 为 40 completed、0 active。
+- 直接说明具体用户任务或场景、产品能力或工作流、输入输出、问题和结果；
+- 保留上游简介和 prior 中仍受 Evidence 支持的定位、功能、机制、边界与 Claim；
+- 覆盖业务与技术双视角，严格区分事实、推断、未知和编辑判断；
+- 使用自然、独立可懂的中文，不泄漏 Taxonomy ID、snake_case、字段名或内部状态；
+- 由项目最有辨识度的信息自然展开，不用模板轮换、同义词替换或通用话术制造表面多样性。
 
-实现同时保证以后 Job 不再序列化整份 parsed catalog，Compile/报告晋级后回收旧派生目录，成功语义
-审计后每项目只保留 current Bundle。控制面用法：
+程序只判断 Schema、ID、文件、Evidence、Taxonomy 和关系；格式通过、自检布尔值、关键词或相似度
+不能替代语义质量判断。每 200 项应跨 Worker 抽读代表样本，并审阅 prior 信息保留、证据边界、简介
+信息密度、中文自然度及 `one_sentence` 语料骨架是否重新收敛。
 
-```powershell
-.\scripts\cid-insights.ps1 -Phase Steps -Step DataCompact
-.\scripts\cid-insights.ps1 -Phase DataCompact          # 只读预览
-.\scripts\cid-insights.ps1 -Phase DataCompact -Apply   # 验证闭包后执行
-```
+正常运行时不在热循环中 Compile、构建 Web、截图、上传、发布或部署。单项异常只影响对应槽；系统性
+问题先执行 `InsightRefreshStop`，让活动项目完成后停止补位。冻结契约未变化时使用
+`InsightRefreshResume`；契约变化时待监督进程终止后使用 `InsightRefreshSupersede`，再以新 ID 建立
+Pilot，不在旧 Campaign 中混用契约。
 
-新 Session 无需调用它；这里只记录已完成边界，防止重复设计。
+## 6. 完成边界
 
-## 7. 工作树、权限与验证
-
-本次清理实现和交接文档仍是未提交工作树改动；必须保留，不得 reset、checkout 或覆盖。上一 Session 已
-完成 86 项定向测试、真实 DataCompact dry-run/apply/归零复核、`Status` 和 `Inspect`。完整 `Verify`
-最终通过：371 项 Python/API、17 项 Web 单测、50 项 Playwright 通过/14 项按线上条件跳过，Schema、
-8/8 语义回归、格式、类型检查、产品预览与 Vite 构建均通过；只有既有 StarletteDeprecationWarning。
-Verify 生成的缓存、构建和测试输出以及本次 current 重建安全备份已在验证后清除。
-
-未经 Owner 新的明确授权，不 commit/push，不上传、发布、部署或写生产 RDS。新 Session 第一项动作
-应直接开始第 4 节语义审计，而不是继续工程清理。
+- 冻结清单全部生成符合当前契约的 current Analysis，或留下明确异常记录；
+- Supervisor 无活动 Worker，且无未处理的 attention、review 或 failed；
+- 每 200 项及最终语义抽读均未发现系统性内容问题；
+- 全量结束后只执行一次 Compile，再按 Goal Prompt 生成当前所需 Macro/Trend；
+- 默认不上传、不发布、不部署、不写生产 RDS，也不执行 Git 操作。
