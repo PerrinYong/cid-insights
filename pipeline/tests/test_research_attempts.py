@@ -164,6 +164,54 @@ def test_begin_allows_content_quality_refresh_when_prior_analysis_is_published(
     assert result.attempt_number == 1
 
 
+def test_begin_content_quality_refresh_does_not_scan_completed_analysis_catalog(
+    tmp_path: Path,
+) -> None:
+    job_directory = _job_directory(tmp_path)
+    job_path = job_directory / "analysis-job.json"
+    payload = json.loads(job_path.read_text(encoding="utf-8"))
+    payload.update(
+        {
+            "schema_version": "1.6",
+            "required_analysis_id": "analysis-project-demo-refresh",
+            "reason": "content_quality_refresh",
+            "trigger_mode": "content_quality_refresh",
+            "triggered_via": "owner_control",
+            "requested_at": "2026-07-29T00:00:00Z",
+            "required_model": "gpt-5.6-terra",
+            "required_reasoning_effort": "medium",
+            "required_service_tier": "standard",
+            "analysis_mode": "content_quality_refresh",
+            "prior_analysis": {
+                "analysis_id": "analysis-existing",
+                "schema_version": "2.2",
+                "bundle_sha256": "b" * 64,
+                "input_directory": "input/prior-analysis",
+            },
+        }
+    )
+    job_path.write_text(json.dumps(payload), encoding="utf-8")
+    invalid_candidate = (
+        tmp_path
+        / "analysis-artifacts"
+        / "project-demo"
+        / "analysis-invalid"
+        / "project-analysis.json"
+    )
+    invalid_candidate.parent.mkdir(parents=True)
+    invalid_candidate.write_text('{"invalid": true}\n', encoding="utf-8")
+
+    result = begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=_schedule(tmp_path),
+        analysis_root=tmp_path / "analysis-artifacts",
+        quality_policy_path=QUALITY_POLICY_PATH,
+    )
+
+    assert result.started_new_attempt
+    assert result.attempt_number == 1
+
+
 def test_failed_attempt_output_is_archived_before_retry(tmp_path: Path) -> None:
     job_directory = _job_directory(tmp_path)
     schedule_path = _schedule(tmp_path)

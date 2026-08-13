@@ -17,14 +17,11 @@ PILOT_CAMPAIGNS_DIRECTORY = Path("data/owner/desktop-worker-campaigns")
 PILOT_RUN_PATTERN = re.compile(r"^analysis-(?P<campaign>.+-pilot-.+)-worker-\d+-item-\d+$")
 
 
-def semantic_audit_allows_bundle(
-    bundle: AnalysisBundle,
+def _semantic_audit_allows_run_id(
+    run_id: str,
     campaign_directory: Path | None = None,
 ) -> bool:
-    """Keep unaudited Pilot outputs out of the current formal catalog."""
-    if bundle.job is None or bundle.job.analysis_mode != "content_quality_refresh":
-        return True
-    match = PILOT_RUN_PATTERN.fullmatch(bundle.job.run_id)
+    match = PILOT_RUN_PATTERN.fullmatch(run_id)
     if match is None:
         return True
     campaign_root = campaign_directory or PILOT_CAMPAIGNS_DIRECTORY
@@ -35,6 +32,37 @@ def semantic_audit_allows_bundle(
         return False
     audit_required = campaign.get("semantic_audit_required", True)
     return not audit_required or campaign.get("semantic_audit_status") == "passed"
+
+
+def semantic_audit_allows_bundle(
+    bundle: AnalysisBundle,
+    campaign_directory: Path | None = None,
+) -> bool:
+    """Keep unaudited Pilot outputs out of the current formal catalog."""
+    if bundle.job is None or bundle.job.analysis_mode != "content_quality_refresh":
+        return True
+    return _semantic_audit_allows_run_id(bundle.job.run_id, campaign_directory)
+
+
+def semantic_audit_allows_directory(
+    bundle_directory: Path,
+    campaign_directory: Path | None = None,
+) -> bool:
+    """Reject gated Pilot candidates before parsing a potentially invalid Bundle."""
+    job_path = bundle_directory / "analysis-job.json"
+    if not job_path.is_file():
+        return True
+    try:
+        job = json.loads(job_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return False
+    if job.get("analysis_mode") != "content_quality_refresh":
+        return True
+    run_id = job.get("run_id")
+    return isinstance(run_id, str) and _semantic_audit_allows_run_id(
+        run_id,
+        campaign_directory,
+    )
 
 
 def load_latest_reusable_analysis_directories(
@@ -53,6 +81,8 @@ def load_latest_reusable_analysis_directories(
     provenance_policy = quality_policy.analysis_provenance
     for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
         bundle_directory = analysis_path.parent
+        if not semantic_audit_allows_directory(bundle_directory):
+            continue
         bundle = load_analysis_bundle(bundle_directory)
         if not analysis_run_meets_provenance_policy(bundle.run, provenance_policy):
             continue
@@ -87,6 +117,8 @@ def load_latest_eligible_analysis_directories(
         return {}
 
     for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
+        if not semantic_audit_allows_directory(analysis_path.parent):
+            continue
         bundle = load_analysis_bundle(analysis_path.parent)
         if not analysis_bundle_meets_publication_policy(
             bundle.run,
@@ -123,6 +155,8 @@ def load_latest_eligible_analysis_directory_for_project(
         return None
     candidates: list[tuple[AnalysisBundle, Path]] = []
     for analysis_path in project_root.glob("analysis-*/project-analysis.json"):
+        if not semantic_audit_allows_directory(analysis_path.parent):
+            continue
         bundle = load_analysis_bundle(analysis_path.parent)
         if bundle.analysis.project_id != project_id:
             continue

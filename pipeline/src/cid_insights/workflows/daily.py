@@ -773,6 +773,7 @@ def prepare_content_quality_refresh_run(
             bundle=current_bundle,
             policy=quality_policy,
             taxonomy=taxonomy,
+            enforce_current_refresh_contract=True,
         ).disposition
         is ReviewDisposition.APPROVED
     )
@@ -805,17 +806,18 @@ def prepare_content_quality_refresh_run(
             "schema_version": "1.0",
             "job_id": job.job_id,
             "instructions": (
-                "Copy every resolution into content-quality-self-review.json; keep each "
-                "anchor_id exact and adjust disposition/new_paths only after reading prior."
+                "Copy every anchor_id into content-quality-self-review.json. Every resolution "
+                "is intentionally unresolved: read the exact prior value and its Evidence, then "
+                "choose preserved with truthful new_paths or removed with a supported reason."
             ),
             "prior_anchor_resolutions": [
                 {
                     "anchor_id": anchor.anchor_id,
                     "prior_path": anchor.prior_path,
-                    "disposition": "preserved",
-                    "new_paths": [anchor.prior_path],
+                    "disposition": None,
+                    "new_paths": [],
                     "removal_reason": None,
-                    "note": None,
+                    "note": "UNRESOLVED: inspect the exact prior value and Evidence before use.",
                 }
                 for anchor in job.prior_semantic_anchors
             ],

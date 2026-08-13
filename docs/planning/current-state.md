@@ -119,12 +119,12 @@ Insight。正式目录只保留符合当前最低模型门槛且输入仍然新�
 
 ### Agent 生产
 
-- Analysis Job 1.7，记录触发模式、触发入口、请求时间、程序指定的不可变 Analysis ID 和 prior 叙述锚点；
+- Analysis Job 1.8，记录触发模式、触发入口、请求时间、程序指定的不可变 Analysis ID、prior 叙述锚点和内容质量策略；
 - 新生产 Prompt 已增加信息密度和句式自然度硬约束：项目简介、摘要和分析字段必须保留具体任务、
   能力、问题及上游已知信息，`one_sentence` 不机械复用固定句法，Macro/趋势结论必须包含具体
   观察和含义。自然语言语义与审美只能由 Prompt 和 Agent 自检约束；确定性质量代码只验证格式、
   引用和关系，不能把程序检查描述为内容质量判断；
-- 当前内容刷新契约使用 `project-research-2.18` 和 `content-quality-refresh-1.4`，从稳定的预刷新
+- 当前内容刷新契约使用 `project-research-2.18` 和 `content-quality-refresh-1.7`，从稳定的预刷新
   Analysis 读取 prior，由 Job 提供唯一结果 ID，并要求中文主叙述、项目特定事实、自然句法、
   Taxonomy 隔离和 prior 有效信息保留。新 Campaign 采用非阻塞抽样审读：Pilot 结束及每 300 项由
   程序冻结 8 个跨 Worker 样本，Main Session 抽读与后台推进并行；

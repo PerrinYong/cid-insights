@@ -274,3 +274,14 @@ def load_analysis_bundle(directory: Path) -> AnalysisBundle:
         review_resolution=review_resolution,
         brief_path=brief_path,
     )
+
+
+def bind_analysis_job(bundle: AnalysisBundle, job: AnalysisJob) -> AnalysisBundle:
+    """Revalidate a loaded Agent bundle with its authoritative Job context."""
+    if bundle.job is not None and bundle.job != job:
+        raise ValueError(
+            "analysis bundle contains an Analysis Job that differs from the expected Job"
+        )
+    payload = bundle.model_dump(mode="json")
+    payload["job"] = job.model_dump(mode="json")
+    return AnalysisBundle.model_validate(payload)

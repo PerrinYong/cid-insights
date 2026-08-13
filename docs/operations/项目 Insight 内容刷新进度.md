@@ -2,29 +2,29 @@
 
 > 本文由 `InsightRefreshProgress` 确定性更新；采用固定模板并仅保留最近 10 条分配和事件。
 
-- 快照时间：`2026-08-11T19:17:37.533141+00:00`
+- 快照时间：`2026-08-13T19:14:13.637522+00:00`
 - 当前 Prompt：`project-research-2.18`
-- 当前 Campaign：内容质量刷新（运行定位符 `content-quality-refresh-all-20260812-014326`）
-- Worker 配置：20 / 上限 20
+- 当前 Campaign：内容质量刷新（运行定位符 `content-quality-refresh-all-20260814-005549`）
+- Worker 配置：10 / 上限 20
 - 执行面：`codex_cli`
-- 自动监督进程：stopped（PID 18576）
+- 自动监督进程：running（PID 26772）
 - 语义抽查模式：`sampled_parallel`
 - 语义抽查状态：`sampling_active`
 - 待审抽样检查点：0
 - 全局刷新范围：2,788
-- 全局已完成：899
-- 全局剩余：1,889
+- 全局已完成：2,741
+- 全局剩余：47
 - 待语义审计候选：0
 - 持久进度标记：`data/owner/task-progress.json`
-- 进度标记更新时间：`2026-08-11T19:17:37.519587Z`
-- Campaign 目标：2,167
-- 已分配：289
-- 已晋级：278
-- 活动中：0
-- 待分配：1,878
+- 进度标记更新时间：`2026-08-13T19:14:13.619509Z`
+- Campaign 目标：234
+- 已分配：207
+- 已晋级：187
+- 活动中：9
+- 待分配：27
 - Review：0
 - Failed：1
-- 已释放/取代：9
+- 已释放/取代：10
 
 ## 执行原则
 
@@ -40,16 +40,16 @@
 
 | 序号 | Worker | Project | Run | 状态 |
 | ---: | --- | --- | --- | --- |
-| 280 | worker-01 | project-516aba31989d552ef2c0 | `analysis-content-quality-refresh-all-20260812-014326-worker-01-item-0280` | promoted |
-| 281 | worker-19 | project-519c2b9dad6a2f9a3dfb | `analysis-content-quality-refresh-all-20260812-014326-worker-19-item-0281` | unknown |
-| 282 | worker-12 | project-51ac380cafb23c2daa5d | `analysis-content-quality-refresh-all-20260812-014326-worker-12-item-0282` | promoted |
-| 283 | worker-16 | project-51c5a4233349acba46e8 | `analysis-content-quality-refresh-all-20260812-014326-worker-16-item-0283` | promoted |
-| 284 | worker-20 | project-51cb5c2b313af31e75ee | `analysis-content-quality-refresh-all-20260812-014326-worker-20-item-0284` | promoted |
-| 285 | worker-15 | project-51e0a9bc044ee02e4595 | `analysis-content-quality-refresh-all-20260812-014326-worker-15-item-0285` | promoted |
-| 286 | worker-07 | project-51e64b63864cfe0d5139 | `analysis-content-quality-refresh-all-20260812-014326-worker-07-item-0286` | promoted |
-| 287 | worker-11 | project-52027d012546a995c738 | `analysis-content-quality-refresh-all-20260812-014326-worker-11-item-0287` | promoted |
-| 288 | worker-18 | project-52100bd13c4b3e273f30 | `analysis-content-quality-refresh-all-20260812-014326-worker-18-item-0288` | promoted |
-| 289 | worker-06 | project-523f58f7e90156a605ae | `analysis-content-quality-refresh-all-20260812-014326-worker-06-item-0289` | promoted |
+| 198 | worker-03 | project-d271a61dcc3ebf9c6d99 | `analysis-content-quality-refresh-all-20260814-005549-worker-03-item-0198` | promoted |
+| 199 | worker-07 | project-d28a388916e0518596f7 | `analysis-content-quality-refresh-all-20260814-005549-worker-07-item-0199` | in_progress |
+| 200 | worker-06 | project-d2aa50337c6ff70d88b9 | `analysis-content-quality-refresh-all-20260814-005549-worker-06-item-0200` | in_progress |
+| 201 | worker-04 | project-d2c3c714a64473ff6321 | `analysis-content-quality-refresh-all-20260814-005549-worker-04-item-0201` | in_progress |
+| 202 | worker-09 | project-d2d62d62c2e0579e344a | `analysis-content-quality-refresh-all-20260814-005549-worker-09-item-0202` | in_progress |
+| 203 | worker-01 | project-d2dc238c1253c8dfc1b5 | `analysis-content-quality-refresh-all-20260814-005549-worker-01-item-0203` | in_progress |
+| 204 | worker-08 | project-d2e52dc42bf54009e317 | `analysis-content-quality-refresh-all-20260814-005549-worker-08-item-0204` | in_progress |
+| 205 | worker-05 | project-d2e5d137a41401c5975c | `analysis-content-quality-refresh-all-20260814-005549-worker-05-item-0205` | in_progress |
+| 206 | worker-03 | project-d2e5fbcf8c94cb1e4802 | `analysis-content-quality-refresh-all-20260814-005549-worker-03-item-0206` | in_progress |
+| 207 | worker-02 | project-d2fa5dffc79ea7e5c173 | `analysis-content-quality-refresh-all-20260814-005549-worker-02-item-0207` | queued |
 
 ## 待审语义样本
 
@@ -61,8 +61,16 @@
 
 | 时间 | 步骤 | Campaign | 结果 | 说明 |
 | --- | --- | --- | --- | --- |
-| 2026-08-11T17:44:17.676417+00:00 | AutomatedWorkerStart | content-quality-refresh-all-20260812-014326 | success | 已启动 20 槽程序 Worker；单项目独立 Codex 上下文，完成后自动 Finalize 并立即补位。 |
-| 2026-08-11T19:17:37.533141+00:00 | AutomatedWorkerRun | content-quality-refresh-all-20260812-014326 | partial | Gracefully stopped after 278 promoted projects. |
+| 2026-08-13T16:57:27.723710+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T17:14:14.452936+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T17:34:18.736906+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T17:54:11.866663+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T18:14:14.465454+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T18:34:24.854259+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T18:35:28.368055+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T18:37:41.059905+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T18:54:16.453480+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T19:14:13.637522+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
 
 ## 当前门禁
 

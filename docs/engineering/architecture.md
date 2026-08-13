@@ -41,7 +41,9 @@ Main Agent 不逐项目领取、唤醒 Worker 或触发下一项。程序也不�
 只有剩余的不可确定语义工作才交给 LLM。
 
 控制面用 `data/owner/task-progress.json` 维护跨任务类型的持久进度注册表。每个标记由任务类型、范围、
-参数、状态、恢复次数和类型化 checkpoint 组成，采用临时文件替换与跨进程锁原子更新。所有 Phase
+参数、状态、恢复次数和类型化 checkpoint 组成，采用同目录唯一临时文件替换与跨进程锁原子更新；
+Windows 目标文件被读取器或安全软件短暂占用时，控制面对 WinError 5/32 有界退避重试，既不丢失
+原子性，也不让一次瞬时占用终止长期监督任务。所有 Phase
 启动前读取对应标记；精确 Run 重启复用已有 Run/Campaign，新的内容刷新 Campaign 则从 Source、
 current Analysis 与全局剩余 Project ID 集合重算并校验游标。计数只用于展示，真正的恢复依据是范围
 指纹、已完成/剩余对象集合和权威资产，避免 Session 重启或 Run ID 改变后从零开始。
@@ -184,7 +186,7 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
 - 全量内容质量升级使用独立 `content_quality_refresh` Job：程序绑定当前合格、来源对齐的 Analysis
   作为只读 prior input。失败、被取代或未通过 Pilot 语义审计的候选不能成为 prior；已通过门禁并
   成为 current 的刷新结果可作为下一次基线。Worker 复用可靠证据和结构，只重写需要修复的自然
-  语言字段，但仍输出完整候选 Project Analysis 和 Agent 语义自检记录；Analysis Job 1.7 同时固定 Run 唯一的
+  语言字段，但仍输出完整候选 Project Analysis 和 Agent 语义自检记录；Analysis Job 1.8 同时固定 Run 唯一的
   `required_analysis_id` 和 prior 语义字段锚点。Worker 不按日期自行生成版本 ID，并须逐项记录锚点的
   新字段位置或有证据的移除原因；
 - `analysis-execution.json` 由 Finalize 根据验证后的 Bundle 确定性生成，不是 Agent 输出。若 Worker
@@ -197,8 +199,10 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
   Prompt 的组合 SHA-256，每次补位前复核，变化时优雅停止；单项失败 Run 被隔离并保留审计现场，
   程序释放预约、加入有界项目重试队列并立即补位，只有重试耗尽才汇总为 attention；Main Session
   只监督低频心跳、系统性异常和语义检查点；
-- 程序化单项目 Worker 忽略桌面用户配置，并禁用 Apps、插件/MCP、code-mode host、多 Agent、
-  Goals、Hooks、多媒体和工作区依赖等无关宿主，只保留内置文件/Shell 与 live Web Search。监督器的
+- 程序化单项目 Worker 忽略桌面用户配置与用户/项目 execpolicy rules，并禁用 Apps、插件/MCP、
+  code-mode host、多 Agent、Goals、Hooks、多媒体和工作区依赖等无关宿主，只保留内置文件/Shell
+  与 live Web Search。Windows Worker 显式使用 `unelevated` workspace-write 沙箱，避免忽略用户
+  配置后退化为只读；共享仓库可读，写权限仍限于当前单项目 Run。监督器的
   确定性 Pipeline 子命令直接复用当前 Python，避免每项校验和晋级再派生 `uv run` 进程及共享缓存竞争；
 - 专用进度文档始终投影当前存活的内容刷新 Campaign。历史 Pilot 的补充审计只更新其样本记录，
   不得覆盖全局游标中的当前 Campaign；

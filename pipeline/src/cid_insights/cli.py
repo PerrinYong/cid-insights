@@ -14,6 +14,7 @@ from cid_insights.analytical_snapshot import build_analytical_snapshot
 from cid_insights.automation_contract import default_local_automation_path
 from cid_insights.contracts.files import (
     analysis_bundle_sha256,
+    bind_analysis_job,
     export_contract_schemas,
     load_analysis_bundle,
 )
@@ -1089,6 +1090,7 @@ def main() -> None:
                 raise ValueError("\n".join(content_issues))
             if args.job is not None:
                 job = load_analysis_job(args.job)
+                bundle = bind_analysis_job(bundle, job)
                 job_issues = []
                 if bundle.analysis.project_id != job.project_id:
                     job_issues.append("bundle project_id differs from the Analysis Job")

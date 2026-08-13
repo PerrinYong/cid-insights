@@ -4,15 +4,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
-from cid_insights.analysis_catalog import semantic_audit_allows_bundle
+from cid_insights.analysis_catalog import (
+    semantic_audit_allows_bundle,
+    semantic_audit_allows_directory,
+)
 from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
 from cid_insights.contracts.analysis import (
     AnalysisJob,
     ContentQualitySelfReview,
     PriorAnalysisReference,
+    PriorSemanticAnchor,
     SourceRecordInput,
 )
-from cid_insights.contracts.files import load_analysis_bundle
+from cid_insights.contracts.files import bind_analysis_job, load_analysis_bundle
 from cid_insights.contracts.review import AnalysisProcessingSummary, ReviewDisposition
 from cid_insights.quality import (
     load_analysis_job,
@@ -157,6 +161,346 @@ def test_content_quality_policy_14_requires_anchor_coverage_schema() -> None:
     ]
     review = ContentQualitySelfReview.model_validate(payload)
     assert review.prior_anchor_resolutions[0].disposition == "preserved"
+
+    payload["policy_version"] = "content-quality-refresh-1.5"
+    review = ContentQualitySelfReview.model_validate(payload)
+    assert review.policy_version == "content-quality-refresh-1.5"
+
+
+def test_content_quality_policy_16_requires_complete_structured_evidence_audit() -> None:
+    bundle = load_analysis_bundle(ANALYSIS_BUNDLE_FIXTURE)
+    checks = {
+        "project_identity_consistent": True,
+        "source_description_preserved": True,
+        "specific_user_task_or_scenario": True,
+        "specific_product_capability_or_workflow": True,
+        "specific_problem_or_outcome": True,
+        "no_cross_project_content": True,
+        "no_unsupported_fact": True,
+        "no_generic_filler": True,
+        "one_sentence_syntax_is_natural": True,
+        "brief_consistent_with_analysis": True,
+        "free_text_uses_natural_project_specific_language": True,
+        "free_text_has_no_taxonomy_placeholders": True,
+        "one_sentence_does_not_default_to_audience_template": True,
+        "prior_supported_semantic_concepts_preserved": True,
+        "one_sentence_uses_assigned_editorial_angle": True,
+        "one_sentence_avoids_project_name_ba_jiang_default": True,
+        "user_visible_conclusions_use_natural_chinese": True,
+        "free_text_has_no_internal_status_literals": True,
+    }
+    review_payload = _content_quality_review("content-quality-refresh-1.6", checks)
+    review_payload.update(
+        {
+            "schema_version": "1.2",
+            "project_id": bundle.analysis.project_id,
+            "new_analysis_id": bundle.analysis.analysis_id,
+            "fact_inventory": [
+                {
+                    "statement": "当前项目提供具体能力",
+                    "evidence_ids": [bundle.evidence.evidence[0].evidence_id],
+                }
+            ],
+        }
+    )
+    with pytest.raises(ValidationError, match="requires structured claim"):
+        ContentQualitySelfReview.model_validate(review_payload)
+
+    first_claim = bundle.analysis.claims[0]
+    review_payload["claim_evidence_resolutions"] = [
+        {
+            "claim_id": first_claim.claim_id,
+            "atomic_facts": [
+                {
+                    "statement": first_claim.statement,
+                    "evidence_ids": first_claim.evidence_ids,
+                }
+            ],
+        }
+    ]
+    review_payload["user_visible_fact_coverage"] = [
+        {
+            "path": "editorial.short_summary",
+            "statement": "摘要复述了当前项目的证据化事实。",
+            "claim_ids": [first_claim.claim_id],
+        }
+    ]
+    review = ContentQualitySelfReview.model_validate(review_payload)
+    payload = bundle.model_dump(mode="json")
+    payload["content_quality_self_review"] = review.model_dump(mode="json")
+    with pytest.raises(ValidationError, match="must exactly cover analysis claims"):
+        type(bundle).model_validate(payload)
+
+    review_payload["claim_evidence_resolutions"] = [
+        {
+            "claim_id": claim.claim_id,
+            "atomic_facts": [
+                {
+                    "statement": claim.statement,
+                    "evidence_ids": claim.evidence_ids,
+                }
+            ],
+        }
+        for claim in bundle.analysis.claims
+    ]
+    payload["content_quality_self_review"] = ContentQualitySelfReview.model_validate(
+        review_payload
+    ).model_dump(mode="json")
+    assert type(bundle).model_validate(payload).content_quality_self_review is not None
+
+
+def test_content_quality_policy_17_requires_atomic_quote_in_evidence_excerpt() -> None:
+    bundle = load_analysis_bundle(ANALYSIS_BUNDLE_FIXTURE)
+    checks = {
+        "project_identity_consistent": True,
+        "source_description_preserved": True,
+        "specific_user_task_or_scenario": True,
+        "specific_product_capability_or_workflow": True,
+        "specific_problem_or_outcome": True,
+        "no_cross_project_content": True,
+        "no_unsupported_fact": True,
+        "no_generic_filler": True,
+        "one_sentence_syntax_is_natural": True,
+        "brief_consistent_with_analysis": True,
+        "free_text_uses_natural_project_specific_language": True,
+        "free_text_has_no_taxonomy_placeholders": True,
+        "one_sentence_does_not_default_to_audience_template": True,
+        "prior_supported_semantic_concepts_preserved": True,
+        "one_sentence_uses_assigned_editorial_angle": True,
+        "one_sentence_avoids_project_name_ba_jiang_default": True,
+        "user_visible_conclusions_use_natural_chinese": True,
+        "free_text_has_no_internal_status_literals": True,
+    }
+    review_payload = _content_quality_review("content-quality-refresh-1.7", checks)
+    review_payload.update(
+        {
+            "schema_version": "1.3",
+            "project_id": bundle.analysis.project_id,
+            "new_analysis_id": bundle.analysis.analysis_id,
+            "fact_inventory": [
+                {
+                    "statement": "当前项目提供具体能力",
+                    "evidence_ids": [bundle.evidence.evidence[0].evidence_id],
+                }
+            ],
+            "claim_evidence_resolutions": [
+                {
+                    "claim_id": claim.claim_id,
+                    "atomic_facts": [
+                        {
+                            "statement": claim.statement,
+                            "supports": [
+                                {
+                                    "evidence_id": claim.evidence_ids[0],
+                                    "excerpt_quote": "不存在于摘录中的文字",
+                                }
+                            ],
+                        }
+                    ],
+                }
+                for claim in bundle.analysis.claims
+            ],
+            "user_visible_fact_coverage": [
+                {
+                    "path": "editorial.short_summary",
+                    "statement": "摘要复述了当前项目的证据化事实。",
+                    "claim_ids": [bundle.analysis.claims[0].claim_id],
+                }
+            ],
+        }
+    )
+    payload = bundle.model_dump(mode="json")
+    payload["content_quality_self_review"] = ContentQualitySelfReview.model_validate(
+        review_payload
+    ).model_dump(mode="json")
+    with pytest.raises(ValidationError, match="quote must occur verbatim"):
+        type(bundle).model_validate(payload)
+
+    for resolution, claim in zip(
+        review_payload["claim_evidence_resolutions"],
+        bundle.analysis.claims,
+        strict=True,
+    ):
+        evidence = next(
+            item for item in bundle.evidence.evidence if item.evidence_id == claim.evidence_ids[0]
+        )
+        resolution["atomic_facts"][0]["supports"][0]["excerpt_quote"] = evidence.excerpt[:20]
+    payload["content_quality_self_review"] = ContentQualitySelfReview.model_validate(
+        review_payload
+    ).model_dump(mode="json")
+    assert type(bundle).model_validate(payload).content_quality_self_review is not None
+
+
+def test_content_quality_refresh_rejects_older_self_review_policy(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "stale-content-policy-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="stale-content-policy-check",
+    )
+    bundle = load_analysis_bundle(output_directory)
+    review_payload = _content_quality_review(
+        "content-quality-refresh-1.5",
+        {
+            "project_identity_consistent": True,
+            "source_description_preserved": True,
+            "specific_user_task_or_scenario": True,
+            "specific_product_capability_or_workflow": True,
+            "specific_problem_or_outcome": True,
+            "no_cross_project_content": True,
+            "no_unsupported_fact": True,
+            "no_generic_filler": True,
+            "one_sentence_syntax_is_natural": True,
+            "brief_consistent_with_analysis": True,
+            "free_text_uses_natural_project_specific_language": True,
+            "free_text_has_no_taxonomy_placeholders": True,
+            "one_sentence_does_not_default_to_audience_template": True,
+            "prior_supported_semantic_concepts_preserved": True,
+            "one_sentence_uses_assigned_editorial_angle": True,
+            "one_sentence_avoids_project_name_ba_jiang_default": True,
+            "user_visible_conclusions_use_natural_chinese": True,
+            "free_text_has_no_internal_status_literals": True,
+        },
+    )
+    review_payload.update(
+        {
+            "schema_version": "1.1",
+            "project_id": bundle.analysis.project_id,
+            "new_analysis_id": bundle.analysis.analysis_id,
+            "fact_inventory": [
+                {
+                    "statement": "当前项目提供具体能力",
+                    "evidence_ids": [bundle.evidence.evidence[0].evidence_id],
+                }
+            ],
+            "prior_anchor_resolutions": [
+                {
+                    "anchor_id": "anchor-0123456789abcdef",
+                    "disposition": "preserved",
+                    "new_paths": ["editorial.one_sentence"],
+                }
+            ],
+        }
+    )
+    checked_bundle = bundle.model_copy(
+        update={
+            "content_quality_self_review": ContentQualitySelfReview.model_validate(review_payload)
+        }
+    )
+    job = load_analysis_job(
+        run_directory / "jobs/pending/stale-content-policy-check/analysis-job.json"
+    )
+    job = job.model_copy(update={"required_content_quality_policy": "content-quality-refresh-1.7"})
+    decision = review_analysis_bundle(
+        job=job,
+        bundle=checked_bundle,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+    check = next(
+        check for check in decision.checks if check.check_id == "content_quality_policy_current"
+    )
+    assert check.status.value == "failed"
+
+
+@pytest.mark.parametrize("job_schema_version", ["1.7", "1.8"])
+def test_job_binding_rejects_missing_prior_anchor_resolutions(
+    job_schema_version: str,
+) -> None:
+    bundle = load_analysis_bundle(ANALYSIS_BUNDLE_FIXTURE)
+    review_payload = _content_quality_review(
+        "content-quality-refresh-1.5",
+        {
+            "project_identity_consistent": True,
+            "source_description_preserved": True,
+            "specific_user_task_or_scenario": True,
+            "specific_product_capability_or_workflow": True,
+            "specific_problem_or_outcome": True,
+            "no_cross_project_content": True,
+            "no_unsupported_fact": True,
+            "no_generic_filler": True,
+            "one_sentence_syntax_is_natural": True,
+            "brief_consistent_with_analysis": True,
+            "free_text_uses_natural_project_specific_language": True,
+            "free_text_has_no_taxonomy_placeholders": True,
+            "one_sentence_does_not_default_to_audience_template": True,
+            "prior_supported_semantic_concepts_preserved": True,
+            "one_sentence_uses_assigned_editorial_angle": True,
+            "one_sentence_avoids_project_name_ba_jiang_default": True,
+            "user_visible_conclusions_use_natural_chinese": True,
+            "free_text_has_no_internal_status_literals": True,
+        },
+    )
+    review_payload.update(
+        {
+            "schema_version": "1.1",
+            "project_id": bundle.analysis.project_id,
+            "prior_analysis_id": "analysis-prior",
+            "new_analysis_id": bundle.analysis.analysis_id,
+            "fact_inventory": [
+                {
+                    "statement": "当前项目提供具体能力",
+                    "evidence_ids": [bundle.evidence.evidence[0].evidence_id],
+                }
+            ],
+            "prior_anchor_resolutions": [],
+        }
+    )
+    unchecked_bundle = bundle.model_copy(
+        update={
+            "content_quality_self_review": ContentQualitySelfReview.model_validate(review_payload)
+        }
+    )
+    job = AnalysisJob(
+        schema_version=job_schema_version,
+        job_id=bundle.run.job_id,
+        run_id="content-quality-refresh-test",
+        project_id=bundle.analysis.project_id,
+        required_analysis_id=bundle.analysis.analysis_id,
+        source_fingerprint=bundle.run.source_fingerprint,
+        reason="content_quality_refresh",
+        source_record=SourceRecordInput(
+            name=bundle.analysis.identity.project_name,
+            description="用于验证 prior 语义锚点门禁。",
+            developer=bundle.analysis.identity.developer_name,
+            project_url=bundle.analysis.identity.primary_url,
+            github_url=bundle.analysis.identity.repository_url,
+            source_board="general",
+            collected_on="2026-08-12",
+        ),
+        research_targets=["upstream_record"],
+        required_schema=f"project-analysis-{bundle.analysis.schema_version}",
+        prompt_version=bundle.run.prompt_version,
+        evidence_snapshot_requirement="required",
+        taxonomy_version=bundle.run.taxonomy_version,
+        output_directory="output",
+        trigger_mode="content_quality_refresh",
+        triggered_via="owner_control",
+        requested_at=datetime(2026, 8, 12, tzinfo=timezone.utc),
+        required_model=bundle.run.model,
+        required_reasoning_effort="medium",
+        required_service_tier="standard",
+        analysis_mode="content_quality_refresh",
+        prior_analysis=PriorAnalysisReference(
+            analysis_id="analysis-prior",
+            schema_version="2.2",
+            bundle_sha256="a" * 64,
+        ),
+        prior_semantic_anchors=[
+            PriorSemanticAnchor(
+                anchor_id="anchor-0123456789abcdef",
+                prior_path="editorial.one_sentence",
+                statement_sha256="b" * 64,
+            )
+        ],
+        required_content_quality_policy=(
+            "content-quality-refresh-1.7" if job_schema_version == "1.8" else None
+        ),
+    )
+
+    with pytest.raises(ValueError, match="exactly cover the Job anchors"):
+        bind_analysis_job(unchecked_bundle, job)
 
 
 def _create_job(
@@ -805,6 +1149,139 @@ def test_project_prompt_218_rejects_taxonomy_ids_in_jobs_to_be_done(
     assert "entertain" in taxonomy_check.message
 
 
+def test_project_prompt_218_rejects_plain_taxonomy_ids_in_core_capabilities(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "capability-taxonomy-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="capability-taxonomy-check",
+    )
+    job_path = run_directory / "jobs/pending/capability-taxonomy-check/analysis-job.json"
+    job_payload = json.loads(job_path.read_text(encoding="utf-8"))
+    job_payload["prompt_version"] = "project-research-2.18"
+    job_path.write_text(
+        json.dumps(job_payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    agent_run_path = output_directory / "agent-run.json"
+    agent_run = json.loads(agent_run_path.read_text(encoding="utf-8"))
+    agent_run["prompt_version"] = "project-research-2.18"
+    agent_run_path.write_text(
+        json.dumps(agent_run, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    analysis_path = output_directory / "project-analysis.json"
+    analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis["product_model"]["core_capabilities"] = ["generation", "collaboration"]
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(job_path),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    assert decision.disposition is ReviewDisposition.REJECTED
+    taxonomy_check = next(
+        check for check in decision.checks if check.check_id == "free_text_excludes_taxonomy_ids"
+    )
+    assert taxonomy_check.status.value == "failed"
+    assert "generation" in taxonomy_check.message
+    assert "collaboration" in taxonomy_check.message
+
+    analysis["product_model"]["core_capabilities"] = ["生成项目内容并支持协作"]
+    analysis["quality"]["unknown_fields"] = ["deployment"]
+    analysis_path.write_text(
+        json.dumps(analysis, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    decision, _ = validate_analysis_job_output(
+        job=load_analysis_job(job_path),
+        output_directory=output_directory,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+    taxonomy_check = next(
+        check for check in decision.checks if check.check_id == "free_text_excludes_taxonomy_ids"
+    )
+    assert "deployment" not in taxonomy_check.message
+
+
+def test_content_quality_policy_15_rejects_internal_status_literals(
+    tmp_path: Path,
+) -> None:
+    run_directory = create_daily_run_workspace(tmp_path, "internal-unknown-label-run")
+    output_directory = _create_job(
+        run_directory=run_directory,
+        job_id="internal-unknown-label-check",
+    )
+    bundle = load_analysis_bundle(output_directory)
+    review_payload = _content_quality_review(
+        "content-quality-refresh-1.5",
+        {
+            "project_identity_consistent": True,
+            "source_description_preserved": True,
+            "specific_user_task_or_scenario": True,
+            "specific_product_capability_or_workflow": True,
+            "specific_problem_or_outcome": True,
+            "no_cross_project_content": True,
+            "no_unsupported_fact": True,
+            "no_generic_filler": True,
+            "one_sentence_syntax_is_natural": True,
+            "brief_consistent_with_analysis": True,
+            "free_text_uses_natural_project_specific_language": True,
+            "free_text_has_no_taxonomy_placeholders": True,
+            "one_sentence_does_not_default_to_audience_template": True,
+            "prior_supported_semantic_concepts_preserved": True,
+            "one_sentence_uses_assigned_editorial_angle": True,
+            "one_sentence_avoids_project_name_ba_jiang_default": True,
+            "user_visible_conclusions_use_natural_chinese": True,
+            "free_text_has_no_internal_status_literals": True,
+        },
+    )
+    review_payload["schema_version"] = "1.1"
+    review_payload["project_id"] = bundle.analysis.project_id
+    review_payload["new_analysis_id"] = bundle.analysis.analysis_id
+    review_payload["prior_anchor_resolutions"] = [
+        {
+            "anchor_id": "anchor-0123456789abcdef",
+            "disposition": "preserved",
+            "new_paths": ["editorial.one_sentence"],
+        }
+    ]
+    analysis = bundle.analysis.model_copy(deep=True)
+    analysis.quality.unknown_fields = ["current_availability"]
+    analysis.product_model.privacy_characteristics = ["unknown"]
+    checked_bundle = bundle.model_copy(
+        update={
+            "analysis": analysis,
+            "content_quality_self_review": ContentQualitySelfReview.model_validate(review_payload),
+        }
+    )
+    decision = review_analysis_bundle(
+        job=load_analysis_job(
+            run_directory / "jobs/pending/internal-unknown-label-check/analysis-job.json"
+        ),
+        bundle=checked_bundle,
+        policy=load_quality_policy(QUALITY_POLICY),
+        taxonomy=load_taxonomy(TAXONOMY),
+    )
+
+    check = next(
+        check
+        for check in decision.checks
+        if check.check_id == "quality_boundaries_use_natural_language"
+    )
+    assert check.status.value == "failed"
+    assert "current_availability" in check.message
+    assert "unknown" in check.message
+
+
 def test_reported_evidence_coverage_is_independently_recalculated(
     tmp_path: Path,
 ) -> None:
@@ -998,9 +1475,14 @@ def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
     candidate_directories = sorted(
         path.parent for path in FORMAL_ANALYSIS_ARTIFACTS.glob("*/*/project-analysis.json")
     )
-    publication_directories = [
+    auditable_directories = [
         artifact_directory
         for artifact_directory in candidate_directories
+        if semantic_audit_allows_directory(artifact_directory)
+    ]
+    publication_directories = [
+        artifact_directory
+        for artifact_directory in auditable_directories
         if (bundle := load_analysis_bundle(artifact_directory))
         and analysis_bundle_meets_publication_policy(
             bundle.run,
@@ -1016,7 +1498,7 @@ def test_formal_analysis_corpus_passes_content_consistency_regression() -> None:
 
     legacy_directories = [
         artifact_directory
-        for artifact_directory in candidate_directories
+        for artifact_directory in auditable_directories
         if artifact_directory not in publication_directories
     ]
     assert legacy_directories == []

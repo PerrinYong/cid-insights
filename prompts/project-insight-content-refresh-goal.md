@@ -14,13 +14,14 @@
 - Campaign 类型：`content_quality_refresh`；
 - Worker：10、15 或 20 个由程序持续维护的 Codex 非交互执行槽；资源紧张时优先使用 10；
 - 执行面：`codex_cli`，每个项目使用独立临时上下文，避免跨项目记忆污染；
-- Worker 功能面：忽略桌面用户配置并禁用 Apps、插件/MCP、code-mode host、多 Agent、Goals、
-  Hooks、多媒体和工作区依赖，只保留项目文件/Shell 与 live Web Search；
+- Worker 功能面：忽略桌面用户配置与用户/项目 execpolicy rules，并禁用 Apps、插件/MCP、code-mode
+  host、多 Agent、Goals、Hooks、多媒体和工作区依赖，只保留项目文件/Shell 与 live Web Search；
+  Windows 显式使用 `unelevated` workspace-write 沙箱，确保共享仓库可读、单 Run 可写且 Shell 可执行；
 - 确定性子进程：监督器复用当前 Python 执行 Pipeline 校验、Finalize 和状态读取，不嵌套 `uv run`；
 - 单项目模型：`gpt-5.6-terra`、`medium`、Standard（禁止 Fast）；
 - Project Prompt：`project-research-2.18`；
-- 内容策略：`content-quality-refresh-1.4`；
-- Pilot：40 个项目；
+- 内容策略：`content-quality-refresh-1.7`；
+- Pilot：10 个唯一项目；Pilot 只验证执行契约与内容分布，不替代全量任务；
 - 人工语义抽样：Pilot 结束及每 300 项由程序冻结 8 个跨 Worker 样本；
 - 正式范围：当前来源基线中具有来源对齐、合格正式 Analysis 的全部项目；
 - 默认交付边界：只生成并晋级本地不可变资产，不上传、发布、部署或执行 Git。
@@ -39,15 +40,18 @@
 2. 不使用“相关任务”“公开描述的能力”“对应场景”“提升效率”“值得关注”等可套用于无关项目
    的占位表达或同义改写；
 3. 不引入虚假信息，不把推断写成事实，不把“未找到”写成“不存在”；
-4. 不混入其他项目的名称、能力、用户、技术、商业信息、Evidence 或结论；
-5. `one_sentence` 不机械复用“面向—通过—帮助”等固定句法。句式由项目最有辨识度的事实自然
+4. 改写后的每个 Claim 与技术事实必须重新核对 Evidence 摘录；摘录要直接覆盖结论中的具体数字、
+   状态、许可证、组件或权限用途，不能只因来自同一页面而复用。上游、prior 与当前官方来源冲突
+   时必须明确来源和时间边界，纠正 prior 时在语义锚点自检中记录原因；
+5. 不混入其他项目的名称、能力、用户、技术、商业信息、Evidence 或结论；
+6. `one_sentence` 不机械复用“面向—通过—帮助”等固定句法。句式由项目最有辨识度的事实自然
    决定，不能以模板轮换或同义词替换制造表面多样性，也不得集体收敛为“项目名 + 把/将能力 +
    供/让用户”等新的统一骨架；
-6. `one_sentence` 不把“面向”作为默认起句或用户框架；自由文本不含 Taxonomy ID、snake_case
+7. `one_sentence` 不把“面向”作为默认起句或用户框架；自由文本不含 Taxonomy ID、snake_case
    枚举或内部占位符，每个数组项脱离字段名仍能说明当前项目的具体对象、任务或机制；
-7. prior 中仍受 Evidence 支持的具体概念、机制、边界和 Claim 类型必须保留；内容刷新不得删除、
+8. prior 中仍受 Evidence 支持的具体概念、机制、边界和 Claim 类型必须保留；内容刷新不得删除、
    泛化或压缩既有高质量分析，确需移除时必须记录证据冲突、来源变化或 prior 错误；
-8. Macro 与趋势结论必须指出具体维度/群体、窗口、实际观察、方向、证据含义、代表项目关系和
+9. Macro 与趋势结论必须指出具体维度/群体、窗口、实际观察、方向、证据含义、代表项目关系和
    限制；研究包不支持具体结论时少写或不写，不能生成填充性文字。
 
 ## 阶段一：执行前冻结与排障
@@ -80,14 +84,14 @@
    日常生产仍要求干净工作树；仅当 Owner 明确禁止 Git、当前改动全部属于本任务且完整 `Verify`
    已通过时，内容刷新 Pilot 才可依赖该冻结指纹启动。
 
-## 阶段二：40 项 Pilot
+## 阶段二：10 项 Pilot
 
 使用唯一 Campaign ID 启动：
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase InsightRefresh `
   -RunId content-quality-refresh-pilot-<YYYYMMDD-HHmm> `
-  -WorkerCount <10|15|20> -Limit 40
+  -WorkerCount <10|15|20> -Limit 10
 ```
 
 该命令创建 Campaign 后立即启动后台监督进程。每个 Worker 槽同时只执行一个 Run；程序自动完成
@@ -107,7 +111,7 @@ Prompt 或程序版本混入同一冻结 Campaign：
 `Resume` 仅用于执行契约未变化的进程中断；`Supersede` 仅在监督进程已经终止且契约变化时使用，
 它保留旧 Run 和输出，只解除未完成项目的活动预约。
 
-Pilot 的 40 个项目全部晋级后，程序按稳定哈希冻结 8 个跨 Worker 样本。Main Session 只读取这些
+Pilot 的 10 个项目全部晋级后，程序按稳定哈希冻结 8 个跨 Worker 样本。Main Session 只读取这些
 冻结样本的：
 
 - 上游 `source_record.description`；
@@ -115,7 +119,10 @@ Pilot 的 40 个项目全部晋级后，程序按稳定哈希冻结 8 个跨 Wor
 - `project-brief.md`；
 - `content-quality-self-review.json`。
 
-Main Session 进行有界跨项目语义抽读：确认信息没有丢失、内容属于当前项目、事实有 Evidence、
+Main Session 进行有界跨项目语义抽读：确认信息没有丢失、内容属于当前项目、用户可见事实均进入
+Claim–Evidence 闭环，且 Evidence 摘录直接覆盖 Claim 的每个原子事实，而不是只来自同一页面；
+同时检查 Self Review 1.3 的逐 Claim 原子事实表、逐字 Evidence 短引和用户可见事实覆盖表是否与
+实际正文一致；
 unknown 边界准确、Brief 一致，并整体检查 `one_sentence` 是否出现机械重复的语法骨架，以及全部
 自由文本是否混入 Taxonomy ID、snake_case 枚举或内部占位符。审计不能只统计句首；如果“面向”
 被移到句中、换成近义框架、共同收敛为“项目名 + 把/将能力 + 供/让用户”，或只是模板轮换，仍

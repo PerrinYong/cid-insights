@@ -166,16 +166,17 @@ def begin_research_attempt(
 ) -> ResearchAttemptStartResult:
     current_time = now or datetime.now(timezone.utc)
     job = _load_job(job_directory)
-    completed_directory = completed_analysis_directory_for_job(
-        job=job,
-        analysis_root=analysis_root,
-        quality_policy=load_quality_policy(quality_policy_path),
-    )
-    if completed_directory is not None and job.analysis_mode != "content_quality_refresh":
-        raise ValueError(
-            "analysis already completed for the current project input: "
-            f"{completed_directory.as_posix()}"
+    if job.analysis_mode != "content_quality_refresh":
+        completed_directory = completed_analysis_directory_for_job(
+            job=job,
+            analysis_root=analysis_root,
+            quality_policy=load_quality_policy(quality_policy_path),
         )
+        if completed_directory is not None:
+            raise ValueError(
+                "analysis already completed for the current project input: "
+                f"{completed_directory.as_posix()}"
+            )
     policy = load_research_retry_policy(schedule_path)
     ledger = load_research_attempt_ledger(job_directory)
     if ledger is None:

@@ -52,7 +52,9 @@ Schema、Prompt、Taxonomy、模型、策略和生成器版本只用于新鲜度
 进程句柄关闭而终止整棵子进程树的 Job Object。任何控制面启动都先清理“Owner PID 已消失且命令行
 仍匹配原 Run”的孤儿进程；PID 已被复用或身份无法核验时不得终止，只记录 attention。
 程序化单项目 Worker 仅启用项目研究必需的文件/Shell 与 live Web Search 能力；不得为每个槽重复
-加载桌面 Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体或工作区依赖宿主。
+加载桌面 Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体或工作区依赖宿主。受控
+Worker 忽略用户/项目 execpolicy rules，并在 Windows 显式启用 `unelevated` workspace-write 沙箱，
+确保共享仓库可读、单 Run 可写和 Shell 可执行，同时不扩大到其他 Run 或共享工程写入。
 监督器的确定性 Pipeline 子命令复用当前 Python 解释器，不为每次校验和 Finalize 再嵌套 `uv run`。
 
 Main Agent 默认负责写和迭代程序/Prompt、启动程序化 Campaign、监督心跳与检查点、处理异常并

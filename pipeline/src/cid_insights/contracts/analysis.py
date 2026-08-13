@@ -63,7 +63,7 @@ class PriorSemanticAnchor(ContractModel):
 
 
 class AnalysisJob(ContractModel):
-    schema_version: Literal["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7"] = "1.1"
+    schema_version: Literal["1.0", "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8"] = "1.1"
     job_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     run_id: str = Field(pattern=r"^[a-zA-Z0-9._-]+$")
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
@@ -120,6 +120,7 @@ class AnalysisJob(ContractModel):
     ) = None
     prior_analysis: PriorAnalysisReference | None = None
     prior_semantic_anchors: list[PriorSemanticAnchor] = Field(default_factory=list)
+    required_content_quality_policy: Literal["content-quality-refresh-1.7"] | None = None
 
     @model_validator(mode="after")
     def versioned_trigger_metadata(self) -> AnalysisJob:
@@ -127,7 +128,7 @@ class AnalysisJob(ContractModel):
             self.trigger_mode is None or self.triggered_via is None or self.requested_at is None
         ):
             raise ValueError("Analysis Job 1.2 requires complete trigger metadata")
-        if self.schema_version in {"1.3", "1.4", "1.5", "1.6", "1.7"} and (
+        if self.schema_version in {"1.3", "1.4", "1.5", "1.6", "1.7", "1.8"} and (
             self.trigger_mode is None
             or self.triggered_via is None
             or self.requested_at is None
@@ -136,7 +137,7 @@ class AnalysisJob(ContractModel):
             or self.required_service_tier is None
         ):
             raise ValueError("Analysis Job 1.3+ requires trigger metadata and model policy")
-        if self.schema_version in {"1.4", "1.5", "1.6", "1.7"}:
+        if self.schema_version in {"1.4", "1.5", "1.6", "1.7", "1.8"}:
             if self.analysis_mode is None:
                 raise ValueError("Analysis Job 1.4+ requires analysis_mode")
             if self.analysis_mode == "perspective_upgrade" and self.prior_analysis is None:
@@ -145,14 +146,23 @@ class AnalysisJob(ContractModel):
                 raise ValueError("content quality refresh requires a prior analysis reference")
             if self.analysis_mode == "full_research" and self.prior_analysis is not None:
                 raise ValueError("full research must not reference a prior analysis")
-        if self.schema_version in {"1.6", "1.7"} and self.required_analysis_id is None:
+        if self.schema_version in {"1.6", "1.7", "1.8"} and self.required_analysis_id is None:
             raise ValueError("Analysis Job 1.6+ requires required_analysis_id")
-        if self.schema_version == "1.7" and self.analysis_mode == "content_quality_refresh":
+        if (
+            self.schema_version in {"1.7", "1.8"}
+            and self.analysis_mode == "content_quality_refresh"
+        ):
             if not self.prior_semantic_anchors:
                 raise ValueError("Analysis Job 1.7 content refresh requires prior semantic anchors")
             anchor_ids = [anchor.anchor_id for anchor in self.prior_semantic_anchors]
             if len(anchor_ids) != len(set(anchor_ids)):
                 raise ValueError("prior semantic anchor IDs must be unique")
+        if (
+            self.schema_version == "1.8"
+            and self.analysis_mode == "content_quality_refresh"
+            and self.required_content_quality_policy is None
+        ):
+            raise ValueError("Analysis Job 1.8 content refresh requires a content quality policy")
         return self
 
 
@@ -300,6 +310,27 @@ class ContentQualityFact(ContractModel):
     evidence_ids: list[str] = Field(min_length=1)
 
 
+class AtomicEvidenceSupport(ContractModel):
+    evidence_id: str
+    excerpt_quote: str = Field(min_length=2, max_length=300)
+
+
+class ClaimAtomicFact(ContractModel):
+    statement: str = Field(min_length=4, max_length=500)
+    supports: list[AtomicEvidenceSupport] = Field(min_length=1)
+
+
+class ClaimEvidenceResolution(ContractModel):
+    claim_id: str = Field(pattern=r"^claim-[a-zA-Z0-9._-]+$")
+    atomic_facts: list[ContentQualityFact | ClaimAtomicFact] = Field(min_length=1)
+
+
+class UserVisibleFactCoverage(ContractModel):
+    path: str = Field(min_length=4, max_length=300)
+    statement: str = Field(min_length=4, max_length=500)
+    claim_ids: list[str] = Field(min_length=1)
+
+
 class PriorSemanticAnchorResolution(ContractModel):
     anchor_id: str = Field(pattern=r"^anchor-[a-f0-9]{16}$")
     disposition: Literal["preserved", "removed"]
@@ -345,18 +376,23 @@ class ContentQualitySemanticChecks(ContractModel):
 class ContentQualitySelfReview(ContractModel):
     """Agent-authored semantic self-review; its truth is not inferred by the program."""
 
-    schema_version: Literal["1.0", "1.1"] = "1.0"
+    schema_version: Literal["1.0", "1.1", "1.2", "1.3"] = "1.0"
     policy_version: Literal[
         "content-quality-refresh-1.0",
         "content-quality-refresh-1.1",
         "content-quality-refresh-1.2",
         "content-quality-refresh-1.3",
         "content-quality-refresh-1.4",
+        "content-quality-refresh-1.5",
+        "content-quality-refresh-1.6",
+        "content-quality-refresh-1.7",
     ] = "content-quality-refresh-1.3"
     project_id: str = Field(pattern=r"^project-[a-zA-Z0-9._-]+$")
     prior_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     new_analysis_id: str = Field(pattern=r"^analysis-[a-zA-Z0-9._-]+$")
     fact_inventory: list[ContentQualityFact] = Field(min_length=1)
+    claim_evidence_resolutions: list[ClaimEvidenceResolution] = Field(default_factory=list)
+    user_visible_fact_coverage: list[UserVisibleFactCoverage] = Field(default_factory=list)
     prior_anchor_resolutions: list[PriorSemanticAnchorResolution] = Field(default_factory=list)
     rewritten_fields: list[str] = Field(default_factory=list)
     preserved_fields: list[str] = Field(default_factory=list)
@@ -367,8 +403,23 @@ class ContentQualitySelfReview(ContractModel):
 
     @model_validator(mode="after")
     def decision_matches_agent_declarations(self) -> ContentQualitySelfReview:
-        if self.policy_version == "content-quality-refresh-1.4" and self.schema_version != "1.1":
-            raise ValueError("content quality policy 1.4 requires self-review schema 1.1")
+        if self.policy_version in {
+            "content-quality-refresh-1.4",
+            "content-quality-refresh-1.5",
+        } and self.schema_version not in {"1.1", "1.2"}:
+            raise ValueError("content quality policy 1.4+ requires self-review schema 1.1")
+        if self.policy_version == "content-quality-refresh-1.6" and self.schema_version != "1.2":
+            raise ValueError("content quality policy 1.6 requires self-review schema 1.2")
+        if self.policy_version == "content-quality-refresh-1.7" and self.schema_version != "1.3":
+            raise ValueError("content quality policy 1.7 requires self-review schema 1.3")
+        if self.policy_version in {
+            "content-quality-refresh-1.6",
+            "content-quality-refresh-1.7",
+        } and (not self.claim_evidence_resolutions or not self.user_visible_fact_coverage):
+            raise ValueError(
+                "content quality policy 1.6 requires structured claim and "
+                "user-visible fact coverage"
+            )
         required_fields = [
             "project_identity_consistent",
             "source_description_preserved",
@@ -386,6 +437,9 @@ class ContentQualitySelfReview(ContractModel):
             "content-quality-refresh-1.2",
             "content-quality-refresh-1.3",
             "content-quality-refresh-1.4",
+            "content-quality-refresh-1.5",
+            "content-quality-refresh-1.6",
+            "content-quality-refresh-1.7",
         }:
             required_fields.extend(
                 [
@@ -399,6 +453,9 @@ class ContentQualitySelfReview(ContractModel):
             "content-quality-refresh-1.2",
             "content-quality-refresh-1.3",
             "content-quality-refresh-1.4",
+            "content-quality-refresh-1.5",
+            "content-quality-refresh-1.6",
+            "content-quality-refresh-1.7",
         }:
             required_fields.extend(
                 [
@@ -406,7 +463,13 @@ class ContentQualitySelfReview(ContractModel):
                     "one_sentence_avoids_project_name_ba_jiang_default",
                 ]
             )
-        if self.policy_version in {"content-quality-refresh-1.3", "content-quality-refresh-1.4"}:
+        if self.policy_version in {
+            "content-quality-refresh-1.3",
+            "content-quality-refresh-1.4",
+            "content-quality-refresh-1.5",
+            "content-quality-refresh-1.6",
+            "content-quality-refresh-1.7",
+        }:
             required_fields.extend(
                 [
                     "user_visible_conclusions_use_natural_chinese",
@@ -756,7 +819,62 @@ class AnalysisBundle(ContractModel):
             }
             if not referenced_evidence_ids <= evidence_ids:
                 raise ValueError("content quality fact inventory references unknown evidence_ids")
-            if self.job is not None and self.job.schema_version == "1.7":
+            if self.content_quality_self_review.policy_version in {
+                "content-quality-refresh-1.6",
+                "content-quality-refresh-1.7",
+            }:
+                claims_by_id = {claim.claim_id: claim for claim in self.analysis.claims}
+                resolutions = self.content_quality_self_review.claim_evidence_resolutions
+                resolved_claim_ids = [resolution.claim_id for resolution in resolutions]
+                if len(resolved_claim_ids) != len(set(resolved_claim_ids)):
+                    raise ValueError("claim evidence resolutions must be unique")
+                if set(resolved_claim_ids) != set(claims_by_id):
+                    missing = sorted(set(claims_by_id) - set(resolved_claim_ids))
+                    extra = sorted(set(resolved_claim_ids) - set(claims_by_id))
+                    raise ValueError(
+                        "claim evidence resolutions must exactly cover analysis claims; "
+                        f"missing={missing}, extra={extra}"
+                    )
+                for resolution in resolutions:
+                    claim_evidence_ids = set(claims_by_id[resolution.claim_id].evidence_ids)
+                    atom_evidence_ids = {
+                        evidence_id
+                        for fact in resolution.atomic_facts
+                        for evidence_id in (
+                            fact.evidence_ids
+                            if isinstance(fact, ContentQualityFact)
+                            else [support.evidence_id for support in fact.supports]
+                        )
+                    }
+                    if not atom_evidence_ids <= claim_evidence_ids:
+                        raise ValueError(
+                            "claim evidence atoms must use evidence_ids bound to their claim"
+                        )
+                if self.content_quality_self_review.policy_version == "content-quality-refresh-1.7":
+                    evidence_by_id = {item.evidence_id: item for item in self.evidence.evidence}
+                    for resolution in resolutions:
+                        for fact in resolution.atomic_facts:
+                            if not isinstance(fact, ClaimAtomicFact):
+                                raise ValueError(
+                                    "content quality policy 1.7 requires quoted atomic evidence "
+                                    "supports"
+                                )
+                            for support in fact.supports:
+                                evidence = evidence_by_id[support.evidence_id]
+                                if support.excerpt_quote not in evidence.excerpt:
+                                    raise ValueError(
+                                        "claim atomic evidence quote must occur verbatim in "
+                                        f"evidence excerpt: claim={resolution.claim_id}, "
+                                        f"evidence={support.evidence_id}"
+                                    )
+                covered_claim_ids = {
+                    claim_id
+                    for coverage in self.content_quality_self_review.user_visible_fact_coverage
+                    for claim_id in coverage.claim_ids
+                }
+                if not covered_claim_ids <= set(claims_by_id):
+                    raise ValueError("user-visible fact coverage references unknown claim_ids")
+            if self.job is not None and self.job.schema_version in {"1.7", "1.8"}:
                 expected_anchor_ids = {
                     anchor.anchor_id for anchor in self.job.prior_semantic_anchors
                 }

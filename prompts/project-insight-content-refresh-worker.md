@@ -1,4 +1,4 @@
-# CID Insights 单项目内容质量刷新 Worker v1.11
+# CID Insights 单项目内容质量刷新 Worker v1.19
 
 本 Prompt 只适用于 `analysis-job.json.analysis_mode=content_quality_refresh` 的一个项目。你是该项目
 唯一的研究与编辑 Worker。只读取 Job、Job 指定的 `input/prior-analysis/`、当前项目来源快照、
@@ -20,6 +20,8 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 1. 先读取 `analysis-job.json`，记录唯一的 `project_id`、`required_analysis_id`、名称、开发者、URL、
    来源简介、来源指纹、prior `analysis_id` 和输出目录。新 Bundle 必须逐字使用
    `required_analysis_id`；不得按日期自行生成、复用 prior 或猜测新的 ID。
+   若 Job 的 `input/retry-context.json` 存在，必须在读取 prior 前先读它，逐项修复上一隔离 Run 的
+   `deterministic_failure_reasons`；不得再次提交相同错误，也不得读取或复制被取代 Run 的输出。
 2. 只读取该 Job 的 `input/prior-analysis/`。不得搜索、复制或参考其他项目的 Analysis、Brief、
    Evidence、标签或写法。
 3. 输出中的名称、用户、功能、平台、商业信息、技术信息、URL、Evidence 和 Claim 必须能够回到
@@ -37,13 +39,15 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
    产品形态、平台、限制，以及能够确认的商业和技术事实；同时列出 prior Editorial、问题、产品、
    差异、业务、商业、技术和 Claims 中仍受 Evidence 支持的具体分析概念与 Claim 类型。每项绑定
    现有或新 Evidence ID。
-3. Job 1.7 的 `prior_semantic_anchors` 是程序按 prior 语义字段冻结的覆盖清单；Job 只保存
+3. Job 1.8 的 `prior_semantic_anchors` 是程序按 prior 语义字段冻结的覆盖清单；Job 只保存
    路径和文字哈希以避免重复传入 prior 正文，具体内容从 `input/prior-analysis/` 的对应路径读取。每个锚点都
    必须在自检的 `prior_anchor_resolutions` 中恰好出现一次：仍准确的写 `preserved` 并列出承载该
    具体语义的 `new_paths`；只有 Evidence 冲突、来源变化或 prior 明显错误时才写 `removed`，并给出
    受控原因与具体说明。必须从程序生成的 `input/prior-anchor-resolutions.json` 复制完整列表，不要
-   手抄、改写或重新生成 `anchor_id`；再逐项调整 `new_paths`、disposition、原因和说明。一个宽泛新
-   字段不能冒充保留多个已经被压缩掉的具体能力。
+   手抄、改写或重新生成 `anchor_id`；模板中的 disposition 与路径故意保持未决，必须逐项阅读 prior
+   正文和 prior Evidence 后填写。一个宽泛新字段不能冒充保留多个已经被压缩掉的具体能力；把
+   “艾宾浩斯曲线、复习提醒、标签检索、图片录入”收敛成“持续复习需求”，却仍把原路径标成
+   `preserved`，就是失败。
 4. 如果冻结来源已经支持完整且无冲突的结论，不重复联网；在当前 Attempt 中实际阅读这些快照，
    并按当前运行时间重建 Evidence 引用记录。
 5. 只有证据不足以保留上游已知信息、来源之间冲突、关键结论依赖当前状态，或 Job 明确要求时，
@@ -55,7 +59,31 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 8. 内容刷新不授权语义缩水。prior 中仍准确且受当前 Evidence 支持的具体概念、机制、边界与 Claim
    类型必须在新 Bundle 的对应语义位置保留。可以重写措辞，不能删除、泛化、合并成上位类别或
    无故减少 Claim 覆盖；只有证据冲突、来源变化或 prior 明显错误时才移除，并在 `notes` 说明。
-9. 程序通过环境变量 `CID_INSIGHTS_PYTHON` 提供与监督器一致的 Python 解释器。运行 Pipeline
+   当前官网、应用商店入口或镜像暂时不可访问、返回空页或不再展示详情，不会自动推翻 prior 已冻结
+   Evidence 中的历史事实，也不构成 `source_changed`。此时必须保留并明确标注其历史来源与采集时间；
+   只有当前证据明确否定旧事实、证明功能已经移除，或证明 prior 归错项目时才允许删除。
+9. 改写 Claim、技术事实或事实清单后，逐条重新绑定 Evidence。先把每条 Claim 拆成不可再分的
+   原子事实（主体、动作或能力、对象、数字、状态、许可证、技术组件、权限用途、开发者、URL 与
+   时间），再逐项对照实际落盘的 `evidence[].excerpt`。摘录必须直接出现或无歧义地表达 Claim 的
+   每个原子事实；`source_record` 里存在、来自同一页面/README、URL 字段指向该页面，均不等于该
+   摘录已经支持。一个摘录只支持结论的一部分时，必须删除未覆盖细节、拆分 Claim，或从已读取的
+   当前来源重建包含对应内容的 Evidence；不得依赖读者自行打开 URL 补全证据。
+10. 对 `editorial`、问题/产品/差异、业务/商业/技术字段、质量边界和 Brief 做反向事实盘点。凡是
+    用户可见文字新增或保留了可外部核验的具体事实，都必须能映射到 `claims[]` 中同一事实及其直接
+    Evidence；不能只在摘要、要点或 Brief 写“已关闭”“免费”“开发者为某人”等信息，却没有对应
+    Claim，或让 Claim 的摘录遗漏该信息。推断必须标为推断，并引用足以推出它的事实 Evidence。
+    将核对结果写入 Self Review 1.3：`claim_evidence_resolutions` 必须逐条且不重不漏覆盖全部 Claim，
+    每条 `atomic_facts` 只登记该 Claim 实际表达的原子事实；每个 `supports` 项同时写 Evidence ID 和
+    从对应 `evidence[].excerpt` 原样复制的最短充分 `excerpt_quote`。程序会验证短引逐字存在，不能
+    用来源标题、URL、同页上下文、转述或未包含关键细节的邻近句冒充支持；
+    `user_visible_fact_coverage` 登记 Claims 以外用户可见字段中的全部可核验具体事实、所在 JSON/Brief
+    路径及承载同一事实的 Claim ID。该结构是强制审阅记录，不得用整条 Claim 复制一次来敷衍拆分。
+11. 上游、prior、官网、仓库元数据或其他官方来源出现数字、名称、许可证、功能、状态或时间冲突
+    时，不得静默选择其中一个版本。正文和 Claim 必须明确各自来源与适用时间；无法判断谁正确时
+    保留冲突边界。若当前证据证明 prior 错误或已经变化，对应锚点写 `removed`，使用
+    `prior_error`、`source_changed` 或 `evidence_conflict`，并在 `note` 和自检 `notes` 说明具体纠正；
+    不得把实际纠正伪报为 `preserved`。
+12. 程序通过环境变量 `CID_INSIGHTS_PYTHON` 提供与监督器一致的 Python 解释器。运行 Pipeline
    校验时必须调用 `& $env:CID_INSIGHTS_PYTHON -m cid_insights ...`；不要再嵌套 `uv run`，避免并发
    Worker 争用共享 uv 缓存。该执行方式不改变校验命令、Schema 或质量门禁。
 
@@ -122,7 +150,20 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 - `edit_content`、`generate_content`、`convert_files`、`process_media`；
 - 任何其他 snake_case Taxonomy ID、Schema 枚举名、字段名或内部状态名。
 
-这些值只允许出现在 `taxonomy.*` 等 Schema 明确规定的受控字段。英文 `unknown` 也属于内部状态
+Taxonomy ID 不一定包含下划线。`search`、`editing`、`filtering`、`generation`、`conversion`、
+`translation`、`extraction`、`collaboration` 等普通英文单词同样可能是受控 capability ID，不能作为
+独立字符串出现在 `product_model.core_capabilities[]`、工作流、任务、Claim、Editorial 或 Brief。
+`core_capabilities[]` 必须写成由当前证据支持、可独立理解的具体中文能力短语，例如“按关键词检索并
+筛选词条”“将输入文本翻译为目标语言”，不能直接复制 `taxonomy.capability_tags[]`。校验前逐项把
+全部用户可读字符串与当前 Taxonomy 的 `target_user`、`job_to_be_done`、`capability` 值比对；精确
+相同的裸标签必须自然化，受控 `taxonomy.*` 字段本身除外。
+
+这些值只允许出现在 `taxonomy.*` 等 Schema 明确规定的受控字段。`quality.unknown_fields[]`
+和 `quality.review_reasons[]` 是用户可读的证据边界，不是内部字段名清单；必须逐项改写为自然中文，
+即使 prior 中已经存在 `current_availability`、`technology_stack`、`data_storage` 等值也不得原样保留。
+同样逐项检查 `product_model.workflow[]`、`product_model.privacy_characteristics[]` 和其他用户
+可读数组；资料未公开时应写成具体的中文边界或留空，不得填入英文 `unknown`。
+英文 `unknown` 也属于内部状态
 词：机器字段需要它时保留精确枚举，用户可读字符串应写成“未知”“未公开”“无法核验”或更具体
 的证据边界。`technology_facts[].category` 和 `technology_inferences[].category` 不是 Taxonomy
 受控字段，必须写成自然中文分类。自由文本应写清真实任务和对象，
@@ -158,7 +199,7 @@ Analysis 2.2 Bundle。目标不是换一种说法，而是确保用户能直接�
 - `source-snapshots.json` 与引用的 `source-snapshots/*`；
 - `agent-run.json`：记录实际 Agent、`gpt-5.6-terra`、`medium`、Standard、
   `project-research-2.18`、时间和来源；
-- `content-quality-self-review.json`：Content Quality Self Review 1.1、策略 1.4。
+- `content-quality-self-review.json`：Content Quality Self Review 1.3、策略 1.7。
 
 不要生成或复制 `analysis-execution.json`。它是 Finalize 在校验通过后生成的确定性运行记录，不属于
 Worker 输出；prior 中的该文件只能读取审计，不能复制到新 output。
@@ -167,13 +208,39 @@ Worker 输出；prior 中的该文件只能读取审计，不能复制到新 out
 
 ```json
 {
-  "schema_version": "1.1",
-  "policy_version": "content-quality-refresh-1.4",
+  "schema_version": "1.3",
+  "policy_version": "content-quality-refresh-1.7",
   "project_id": "project-...",
   "prior_analysis_id": "analysis-...",
   "new_analysis_id": "analysis-...",
   "fact_inventory": [
     {"statement": "当前项目的具体事实", "evidence_ids": ["ev-..."]}
+  ],
+  "claim_evidence_resolutions": [
+    {
+      "claim_id": "claim-project-capability",
+      "atomic_facts": [
+        {
+          "statement": "项目提供某项具体能力",
+          "supports": [
+            {"evidence_id": "ev-capability", "excerpt_quote": "来源摘录中直接支撑该能力的原文"}
+          ]
+        },
+        {
+          "statement": "该能力支持某个明确格式",
+          "supports": [
+            {"evidence_id": "ev-format", "excerpt_quote": "来源摘录中的明确格式原文"}
+          ]
+        }
+      ]
+    }
+  ],
+  "user_visible_fact_coverage": [
+    {
+      "path": "editorial.short_summary",
+      "statement": "摘要中出现的同一项可核验事实",
+      "claim_ids": ["claim-project-capability"]
+    }
   ],
   "prior_anchor_resolutions": [
     {
@@ -227,8 +294,15 @@ Worker 输出；prior 中的该文件只能读取审计，不能复制到新 out
 5. 全部自由文本是否自然且可独立理解？是否混入 snake_case Taxonomy ID、枚举名、字段名、英文
    `unknown` 等内部状态，或只把它们直译成“普通用户”“编辑内容”等宽泛标签？
 6. 每项内容是否只属于当前项目？是否出现其他项目的名称、事实、Evidence 或技术？
-7. 每个事实是否有当前 Evidence；每个推断是否明确；每个 unknown 是否具体？
-8. JSON 各字段、Claims、Brief 和自检事实清单是否互相一致？
+7. 每个事实是否有当前 Evidence；每个推断是否明确；每个 unknown 是否具体？把每条 Claim 写成
+   “主体｜动作/能力｜对象｜数字｜状态｜许可证｜组件/权限｜开发者/URL｜时间”的临时核对行（没有
+   的项留空），逐项打开其 Evidence，确认实际 `excerpt` 覆盖每个非空项，而不只是来自同一网页。
+   不满足时是否删除未覆盖细节、拆分 Claim 或重建 Evidence？完成核对后不必输出临时核对行。
+   逐项检查 `quality.unknown_fields[]` 和 `quality.review_reasons[]`，把 prior 遗留的 snake_case 名称
+   改写为自然中文边界，不得因“属于 prior”而豁免。
+8. JSON 各字段、Claims、Brief 和自检事实清单是否互相一致？反向扫描 Editorial、全部分析字段、
+   `quality` 和 Brief 中的开发者、URL、数字、价格、免费/付费、开源/许可证、关闭/在线状态、平台、
+   功能与技术组件；每项可核验事实是否都在 Claim 中出现并有直接覆盖它的 Evidence 摘录？
 9. prior 中仍受 Evidence 支持的具体概念、问题机制、差异、技术边界和 Claim 类型是否被删除、
    泛化或压缩丢失？若移除，`notes` 是否记录了证据冲突、来源变化或 prior 错误？
 10. 整句是否存在生硬对比、悬空指代或为了变化而扭曲的语法？
@@ -241,6 +315,9 @@ Worker 输出；prior 中的该文件只能读取审计，不能复制到新 out
 13. `analysis_confidence` 只评价已经输出的事实、推断和边界是否受 Evidence 支持，不按未知字段数量
     扣分。若保留的结论均有证据、推断和历史边界清楚且没有冲突，应达到发布阈值 `0.72`；只有
     已输出结论本身仍存在证据缺口或冲突时才低于阈值，并同步设置真实的复核原因。
+14. 上游、prior 与当前官方来源是否存在数字、名称、许可证、功能或状态冲突？正文是否明确说明
+    冲突和时间边界？被当前证据纠正的 prior 锚点是否使用 `removed` 及准确原因，而不是统一标成
+    `preserved`？
 
 修复所有问题后，再使用 `CID_INSIGHTS_PYTHON` 运行带 `--job` 的 `validate-bundle`。程序通过只表示格式和关系合法。完成
 Attempt 后报告 Project ID、prior/new Analysis ID、实际模型配置、重写字段、保留字段、Evidence、

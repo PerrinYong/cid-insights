@@ -152,7 +152,8 @@
         "1.4",
         "1.5",
         "1.6",
-        "1.7"
+        "1.7",
+        "1.8"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -378,6 +379,19 @@
       },
       "title": "Prior Semantic Anchors",
       "type": "array"
+    },
+    "required_content_quality_policy": {
+      "anyOf": [
+        {
+          "const": "content-quality-refresh-1.7",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Content Quality Policy"
     }
   },
   "required": [

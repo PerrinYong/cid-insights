@@ -31,17 +31,18 @@ Agent。宏观/趋势任务同样先由程序计算并冻结统计，再由 Agen
 
 ## 3. 生产契约
 
-- Analysis Job：1.7；由 Job 固定 `required_analysis_id` 和 prior 叙述锚点，确保输入输出关系唯一且
+- Analysis Job：1.8；由 Job 固定 `required_analysis_id`、内容质量策略和 prior 叙述锚点，确保输入输出关系唯一且
   每项 prior 语义都有明确保留位置或有证据的移除原因；程序同时生成完整 resolution 模板，Worker
   只调整语义去向，不手抄锚点 ID；
 - `reason` / `analysis_mode` / `trigger_mode`：`content_quality_refresh`；
 - Project Analysis：2.2；
 - Project Prompt：`project-research-2.18`；
-- 内容策略：`content-quality-refresh-1.4`；
+- 内容策略：`content-quality-refresh-1.7`；
 - 模型：`gpt-5.6-terra`、`medium`、Standard；
 - 并发：10、15 或 20 个程序维护的 Codex Worker 槽；资源紧张时使用 10；
-- Worker 执行面：单项目 CLI 忽略桌面用户配置，禁用 Apps、插件/MCP、code-mode host、多 Agent、
-  Goals、Hooks、多媒体和工作区依赖，只保留文件/Shell 与 live Web Search；
+- Worker 执行面：单项目 CLI 忽略桌面用户配置与用户/项目 execpolicy rules，禁用 Apps、插件/MCP、
+  code-mode host、多 Agent、Goals、Hooks、多媒体和工作区依赖，只保留文件/Shell 与 live Web Search；
+  Windows 显式使用 `unelevated` workspace-write 沙箱，确保共享仓库可读、单 Run 可写且 Shell 可执行；
 - 确定性子进程：监督器复用当前 Python 运行校验、Finalize 和状态读取，不嵌套 `uv run`；
 - 全局进度：`data/owner/task-progress.json` 保存 Source/契约指纹、已完成与剩余 Project ID 集合、
   当前 Campaign、待语义审计候选和异常状态；任何启动先读取并与 current 权威资产对账；
@@ -73,7 +74,7 @@ Campaign 使用“用途 + 时间”命名；已经产生的精确 Run ID 仅作
 
 ### 4.2 Pilot
 
-以 20 Worker 处理 40 个项目。Main Session 逐份阅读全部新旧 Analysis、上游简介、Brief、Claims
+以 10 Worker 处理 10 个唯一项目。Main Session 逐份阅读程序冻结的 8 项新旧 Analysis、上游简介、Brief、Claims
 和自检文件，同时跨项目检查事实归属、信息保留、虚假内容、unknown 边界和句式趋同。任何系统性
 问题都通过更新当前 Prompt、程序或流程后重跑完整 Pilot 解决，不对个别正式资产做无审计手改。
 
@@ -87,9 +88,10 @@ Taxonomy ID，不能使用“面向—通过—帮助”或“项目名 + 把/�
 程序提供编辑角度以促进表达差异，但角度不是句式模板；Main Session 只读取程序冻结的有界样本并
 进行跨项目结构分布审计，不能用字符串匹配或自检布尔值替代语义判断。
 
-Pilot 的格式 Finalize 不等于自然语言质量已经由程序判断。新 Campaign 在 40 项完成后按稳定哈希
+Pilot 的格式 Finalize 不等于自然语言质量已经由程序判断。新 Campaign 在 10 项完成后按稳定哈希
 冻结 8 个跨 Worker 样本；项目通过逐项确定性校验后正常晋级，Main Session 抽读与后续 Worker
-推进并行。`InsightRefreshAudit` 记录样本结论但不构成全量阻塞门禁。系统性缺陷才停止 Campaign；
+推进并行。Pilot 样本通过后立即启动不带项目上限的真实全量 Campaign；此后抽读不阻断正常补位。
+`InsightRefreshAudit` 记录样本结论。只有抽样确认的系统性缺陷才停止 Campaign；
 孤立缺陷只隔离并重做对应项目。
 
 ### 4.3 全量滚动刷新
@@ -114,7 +116,14 @@ Main Session 在 `MacroFinalize` 前后阅读自然语言内容；程序通过�
 2. 默认读取已经冻结的来源快照，不重复联网；只有证据缺口、冲突或当前状态依赖时才访问官方源；
 3. 可靠结构化字段、Evidence、Taxonomy 和高质量文字可以保留；
 4. 审计 `editorial`、问题/产品/差异、业务/商业/技术自由文本、Claims 和全部 Brief；
-5. 即使只改少数字段，也创建候选 `analysis_id` 并输出完整 Bundle；校验前不覆盖 current，晋级成功
+5. 每次改写 Claim 或技术事实都拆分并核对其主体、动作、对象、数字、状态、许可证、组件、权限、
+   开发者、URL 与时间，确保 Evidence 摘录直接覆盖全部非空原子事实；Editorial、分析字段、质量
+   边界与 Brief 中的可核验事实也必须进入 Claim–Evidence 闭环。上游、prior 与当前官方来源冲突时
+   明确时间边界，并在锚点自检中记录 prior 的纠正或移除原因；
+   Self Review 1.3 必须以结构化清单逐条覆盖全部 Claim，为每个原子事实登记来自对应 Evidence
+   摘录的逐字短引，并登记 Claims 之外用户可见字段中的具体可核验事实及其 Claim 映射；程序校验
+   清单完整性、引用关系和短引确实存在，语义真值仍由 Worker 与抽样审读判断；
+6. 即使只改少数字段，也创建候选 `analysis_id` 并输出完整 Bundle；校验前不覆盖 current，晋级成功
    后删除旧 Bundle。
 
 `one_sentence` 必须保留具体用户任务/场景、能力/工作流和问题/结果，但这些是语义要素，不是固定

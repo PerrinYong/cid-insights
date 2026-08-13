@@ -278,7 +278,7 @@ def test_content_quality_refresh_stages_current_analysis_as_read_only_input(
     )
 
     assert summary.analysis_job_count == 1
-    assert job["schema_version"] == "1.7"
+    assert job["schema_version"] == "1.8"
     assert job["prior_semantic_anchors"]
     assert any(
         anchor["prior_path"].startswith("product_model.core_capabilities")
@@ -287,13 +287,17 @@ def test_content_quality_refresh_stages_current_analysis_as_read_only_input(
     assert [item["anchor_id"] for item in anchor_template["prior_anchor_resolutions"]] == [
         item["anchor_id"] for item in job["prior_semantic_anchors"]
     ]
+    assert all(item["disposition"] is None for item in anchor_template["prior_anchor_resolutions"])
+    assert all(item["new_paths"] == [] for item in anchor_template["prior_anchor_resolutions"])
     assert all(
-        item["new_paths"] == [item["prior_path"]]
+        item["note"].startswith("UNRESOLVED:")
         for item in anchor_template["prior_anchor_resolutions"]
     )
     assert job["reason"] == "content_quality_refresh"
     assert job["trigger_mode"] == "content_quality_refresh"
     assert job["analysis_mode"] == "content_quality_refresh"
+    assert job["schema_version"] == "1.8"
+    assert job["required_content_quality_policy"] == "content-quality-refresh-1.7"
     assert job["prompt_version"] == "project-research-2.18"
     assert job["required_analysis_id"].startswith(f"analysis-{job['project_id']}-")
     assert job["prior_analysis"]["schema_version"] == "2.2"
@@ -371,6 +375,7 @@ def test_content_quality_refresh_uses_campaign_frozen_baseline_without_corpus_sc
 
 def test_content_quality_refresh_requeues_current_prompt_bundle_that_fails_current_checks(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     repository, manifest_path = _create_source_repository(tmp_path)
     runs_root = tmp_path / "runs"
@@ -399,6 +404,14 @@ def test_content_quality_refresh_requeues_current_prompt_bundle_that_fails_curre
     run = AgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
     run.prompt_version = "project-research-2.18"
     run_path.write_text(run.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    original_review = daily_workflow.review_analysis_bundle
+
+    def assert_current_contract(**kwargs):
+        assert kwargs["enforce_current_refresh_contract"] is True
+        return original_review(**kwargs)
+
+    monkeypatch.setattr(daily_workflow, "review_analysis_bundle", assert_current_contract)
 
     summary_path = prepare_content_quality_refresh_run(
         runs_root=runs_root,

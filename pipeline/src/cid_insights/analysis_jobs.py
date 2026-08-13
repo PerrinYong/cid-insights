@@ -168,7 +168,7 @@ def create_analysis_job_for_record(
             bundle_sha256=bundle_sha256,
         )
     return AnalysisJob(
-        schema_version="1.7" if analysis_mode == "content_quality_refresh" else "1.4",
+        schema_version="1.8" if analysis_mode == "content_quality_refresh" else "1.4",
         job_id=job_id,
         run_id=run_id,
         project_id=record.project_id,
@@ -198,6 +198,9 @@ def create_analysis_job_for_record(
             prior_semantic_anchors(prior_analysis[0])
             if analysis_mode == "content_quality_refresh" and prior_analysis is not None
             else []
+        ),
+        required_content_quality_policy=(
+            "content-quality-refresh-1.7" if analysis_mode == "content_quality_refresh" else None
         ),
     )
 

@@ -224,6 +224,19 @@ def test_current_catalog_hides_pilot_refresh_until_semantic_audit_passes(
         == pilot_directory
     )
 
+    review_path = pilot_directory / "content-quality-self-review.json"
+    valid_review = review_path.read_text(encoding="utf-8")
+    review_path.write_text("not-json", encoding="utf-8")
+    selected_with_invalid_unaudited_candidate = load_latest_eligible_analysis_bundles(
+        analysis_root,
+        policy,
+    )
+    assert (
+        selected_with_invalid_unaudited_candidate["project-deadbeef"].analysis.analysis_id
+        == "analysis-baseline"
+    )
+    review_path.write_text(valid_review, encoding="utf-8")
+
     campaign_path.write_text(
         json.dumps({"semantic_audit_required": True, "semantic_audit_status": "passed"}),
         encoding="utf-8",
