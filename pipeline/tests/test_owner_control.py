@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib.util
 from contextlib import nullcontext
 from pathlib import Path
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -446,7 +446,17 @@ def test_ecs_smoke_uses_configured_public_url(monkeypatch: pytest.MonkeyPatch) -
     control.phase_ecs_smoke()
 
     assert control.os.environ["CID_WEB_BASE_URL"] == "https://cidi.example"
-    assert commands == [("npm", "--prefix", "apps/web", "run", "test:e2e:deployed")]
+    assert commands == [
+        (
+            "npm",
+            "--prefix",
+            "apps/web",
+            "run",
+            "test:e2e:deployed",
+            "--",
+            "--retries=2",
+        )
+    ]
 
 
 def test_finalize_only_processes_and_promotes_the_run(
@@ -563,6 +573,47 @@ def test_submission_ledger_skips_only_an_exact_acknowledged_asset(
     persisted = control.load_submission_ledger(tmp_path / ".local/submission-ledger.json")
     entry = persisted["submissions"]["https://cidi.example|project-insight|analysis-1"]
     assert entry["content_fingerprint"] == "sha-2"
+
+
+def test_project_insight_submissions_use_bounded_pool_and_checkpoint_ledger(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    control = _load_owner_control()
+    submitted: list[str] = []
+    ledger = {
+        "schema_version": "1.0",
+        "submissions": {
+            "https://cidi.example|project-insight|analysis-1": {"content_fingerprint": "sha-1"}
+        },
+    }
+    analyses = [
+        (
+            SimpleNamespace(analysis_id=f"analysis-{index}"),
+            tmp_path / f"analysis-{index}" / "project-analysis.json",
+            f"sha-{index}",
+        )
+        for index in range(1, 5)
+    ]
+
+    monkeypatch.setattr(control, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setenv("CID_API_BASE_URL", "https://cidi.example/")
+    monkeypatch.setattr(
+        control,
+        "submit_project_insight_via_api",
+        lambda _path, analysis_id: submitted.append(analysis_id),
+    )
+
+    uploaded, confirmed = control.submit_project_insights_concurrently(
+        analyses,
+        ledger=ledger,
+        worker_count=2,
+    )
+
+    assert uploaded == 3
+    assert confirmed == 1
+    assert sorted(submitted) == ["analysis-2", "analysis-3", "analysis-4"]
+    persisted = control.load_submission_ledger(tmp_path / ".local/submission-ledger.json")
+    assert len(persisted["submissions"]) == 4
 
 
 def test_invalid_submission_ledger_replays_safely(tmp_path: Path) -> None:

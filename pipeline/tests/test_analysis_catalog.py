@@ -4,6 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 from cid_insights.analysis_catalog import (
+    _semantic_audit_allows_run_id,
     completed_analysis_directory_for_job,
     load_content_quality_refresh_baseline_directories,
     load_latest_eligible_analysis_bundles,
@@ -20,6 +21,17 @@ from cid_insights.quality import load_quality_policy
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY_PATH = Path(__file__).resolve().parents[2] / "config/quality/defaults.json"
+
+
+def test_compacted_formal_pilot_bundle_does_not_require_campaign_ledger(
+    tmp_path: Path,
+) -> None:
+    run_id = "analysis-content-quality-refresh-pilot-old-worker-01-item-0001"
+
+    assert _semantic_audit_allows_run_id(run_id, tmp_path)
+
+    (tmp_path / "content-quality-refresh-pilot-old.json").write_text("not-json", encoding="utf-8")
+    assert not _semantic_audit_allows_run_id(run_id, tmp_path)
 
 
 def _write_bundle(

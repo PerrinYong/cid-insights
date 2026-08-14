@@ -2,29 +2,29 @@
 
 > 本文由 `InsightRefreshProgress` 确定性更新；采用固定模板并仅保留最近 10 条分配和事件。
 
-- 快照时间：`2026-08-13T19:14:13.637522+00:00`
+- 快照时间：`2026-08-13T20:06:35.317151+00:00`
 - 当前 Prompt：`project-research-2.18`
 - 当前 Campaign：内容质量刷新（运行定位符 `content-quality-refresh-all-20260814-005549`）
 - Worker 配置：10 / 上限 20
 - 执行面：`codex_cli`
-- 自动监督进程：running（PID 26772）
+- 自动监督进程：complete（PID 17804）
 - 语义抽查模式：`sampled_parallel`
-- 语义抽查状态：`sampling_active`
+- 语义抽查状态：`samples_passed`
 - 待审抽样检查点：0
 - 全局刷新范围：2,788
-- 全局已完成：2,741
-- 全局剩余：47
+- 全局已完成：2,788
+- 全局剩余：0
 - 待语义审计候选：0
 - 持久进度标记：`data/owner/task-progress.json`
-- 进度标记更新时间：`2026-08-13T19:14:13.619509Z`
+- 进度标记更新时间：`2026-08-13T20:06:35.301590Z`
 - Campaign 目标：234
-- 已分配：207
-- 已晋级：187
-- 活动中：9
-- 待分配：27
+- 已分配：234
+- 已晋级：234
+- 活动中：0
+- 待分配：0
 - Review：0
-- Failed：1
-- 已释放/取代：10
+- Failed：0
+- 已释放/取代：13
 
 ## 执行原则
 
@@ -40,16 +40,16 @@
 
 | 序号 | Worker | Project | Run | 状态 |
 | ---: | --- | --- | --- | --- |
-| 198 | worker-03 | project-d271a61dcc3ebf9c6d99 | `analysis-content-quality-refresh-all-20260814-005549-worker-03-item-0198` | promoted |
-| 199 | worker-07 | project-d28a388916e0518596f7 | `analysis-content-quality-refresh-all-20260814-005549-worker-07-item-0199` | in_progress |
-| 200 | worker-06 | project-d2aa50337c6ff70d88b9 | `analysis-content-quality-refresh-all-20260814-005549-worker-06-item-0200` | in_progress |
-| 201 | worker-04 | project-d2c3c714a64473ff6321 | `analysis-content-quality-refresh-all-20260814-005549-worker-04-item-0201` | in_progress |
-| 202 | worker-09 | project-d2d62d62c2e0579e344a | `analysis-content-quality-refresh-all-20260814-005549-worker-09-item-0202` | in_progress |
-| 203 | worker-01 | project-d2dc238c1253c8dfc1b5 | `analysis-content-quality-refresh-all-20260814-005549-worker-01-item-0203` | in_progress |
-| 204 | worker-08 | project-d2e52dc42bf54009e317 | `analysis-content-quality-refresh-all-20260814-005549-worker-08-item-0204` | in_progress |
-| 205 | worker-05 | project-d2e5d137a41401c5975c | `analysis-content-quality-refresh-all-20260814-005549-worker-05-item-0205` | in_progress |
-| 206 | worker-03 | project-d2e5fbcf8c94cb1e4802 | `analysis-content-quality-refresh-all-20260814-005549-worker-03-item-0206` | in_progress |
-| 207 | worker-02 | project-d2fa5dffc79ea7e5c173 | `analysis-content-quality-refresh-all-20260814-005549-worker-02-item-0207` | queued |
+| 238 | worker-08 | project-cc12633b724a37dc60d1 | `analysis-content-quality-refresh-all-20260814-005549-worker-08-item-0238` | promoted |
+| 239 | worker-06 | project-cc5a49ecb26e68bbeda9 | `analysis-content-quality-refresh-all-20260814-005549-worker-06-item-0239` | promoted |
+| 240 | worker-02 | project-ccdade589a1a6975e803 | `analysis-content-quality-refresh-all-20260814-005549-worker-02-item-0240` | promoted |
+| 241 | worker-05 | project-ccc4563d23879a027942 | `analysis-content-quality-refresh-all-20260814-005549-worker-05-item-0241` | promoted |
+| 242 | worker-10 | project-cc5aaf95ee887bb9d3cd | `analysis-content-quality-refresh-all-20260814-005549-worker-10-item-0242` | promoted |
+| 243 | worker-07 | project-cc69371354bbdd55a93c | `analysis-content-quality-refresh-all-20260814-005549-worker-07-item-0243` | promoted |
+| 244 | worker-01 | project-d12aec409a974d58a8e5 | `analysis-content-quality-refresh-all-20260814-005549-worker-01-item-0244` | promoted |
+| 245 | worker-03 | project-d2fa5dffc79ea7e5c173 | `analysis-content-quality-refresh-all-20260814-005549-worker-03-item-0245` | promoted |
+| 246 | worker-09 | project-d42e0d9af336c5e131db | `analysis-content-quality-refresh-all-20260814-005549-worker-09-item-0246` | promoted |
+| 247 | worker-04 | project-c4aae21feaefa8d06eb8 | `analysis-content-quality-refresh-all-20260814-005549-worker-04-item-0247` | promoted |
 
 ## 待审语义样本
 
@@ -61,16 +61,16 @@
 
 | 时间 | 步骤 | Campaign | 结果 | 说明 |
 | --- | --- | --- | --- | --- |
-| 2026-08-13T16:57:27.723710+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
-| 2026-08-13T17:14:14.452936+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
-| 2026-08-13T17:34:18.736906+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
-| 2026-08-13T17:54:11.866663+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
-| 2026-08-13T18:14:14.465454+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
-| 2026-08-13T18:34:24.854259+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
-| 2026-08-13T18:35:28.368055+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
 | 2026-08-13T18:37:41.059905+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
 | 2026-08-13T18:54:16.453480+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
 | 2026-08-13T19:14:13.637522+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T19:34:12.347406+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T19:50:59.615622+00:00 | AutomatedWorkerRun | content-quality-refresh-all-20260814-005549 | partial | Automatic campaign paused with 233 promoted projects and 1 Worker slots requiring attention. |
+| 2026-08-13T19:54:10.318286+00:00 | manual_check | content-quality-refresh-all-20260814-005549 | success |  |
+| 2026-08-13T20:03:02.900952+00:00 | AutomatedWorkerRun | content-quality-refresh-all-20260814-005549 | success | Automatic campaign completed 234/234. |
+| 2026-08-13T20:05:38.725624+00:00 | SampleSemanticAuditfinal-233 | content-quality-refresh-all-20260814-005549 | success | 最终冻结样本语义抽读通过：逐项核对项目特定 one_sentence、摘要、业务价值、技术实现、Claims/Evidence、unknown 边界与 prior 语义保留；自然中文具体，句式未收敛为统一骨架，历史/不可核验信息均明确限定，无系统性质量缺陷。 |
+| 2026-08-13T20:06:06.740407+00:00 | SampleSemanticAuditfinal-234 | content-quality-refresh-all-20260814-005549 | success | 最终 234 项边界冻结样本语义抽读通过：8 项覆盖不同 Worker，真实项目能力与场景明确，业务/技术双视角完整；Claims 与 Evidence 边界清楚，资料不可核验时保留精确 unknown，prior 具体语义未被泛化，中文自然且 one_sentence 结构分散，无系统性质量缺陷。 |
+| 2026-08-13T20:06:35.317151+00:00 | InsightRefreshAudit | content-quality-refresh-all-20260814-005549 | success | 全量 234/234 晋级；全局 2788/2788。最终两组冻结样本均已语义抽读通过，retry/exhausted 为 0，准备进入一次性提交、Compile、Macro/Trend 与在线发布链路。 |
 
 ## 当前门禁
 

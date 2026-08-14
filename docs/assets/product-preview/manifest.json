@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-b9873a1d2b0f31409f05",
+  "data_version": "data-e5957a6afa4c4025decb",
   "source_revision": "b1c17111c43b78084f14dedd00d1ed6b77df1ceb",
-  "data_generated_at": "2026-08-11T10:39:52.370879Z",
+  "data_generated_at": "2026-08-13T20:14:33.019092Z",
   "viewport": {
     "width": 1440,
     "height": 900,
@@ -11,24 +11,24 @@
   "preview_project": {
     "project_id": "project-b130eb1ecf5d1b28bd89",
     "project_name": "豆包超级助手",
-    "analysis_agent": "chatgpt",
+    "analysis_agent": "codex",
     "analysis_model": "gpt-5.6-terra"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 143285,
-      "sha256": "707bb668e640375bca995eceef91fa819ec55fae54b8dad0e9b233c9a5857085"
+      "byte_count": 143144,
+      "sha256": "681271b898a3b69102b86994f182f8009215ab234b5c3d42bb234bcdf61403c0"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 140278,
-      "sha256": "b08a7e3711f7a0f67bc4a0146ffe8130cfcaff37003d40add97139a3a850e1d3"
+      "byte_count": 154096,
+      "sha256": "3ff7368d3a06cd1a826ed5bf712aa0b7021feecd474e93ae8312ebb8f4c4b770"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 110356,
-      "sha256": "36e2364a856dfafae9d57295257a08e3df75cd12d64a61f451d4a54cfb7ca4be"
+      "byte_count": 130047,
+      "sha256": "0ef85250811d0b7141c9da65417293434480e1832e06447c68ad339e88117a8b"
     }
   ]
 }

@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+import OverviewView from '@/views/OverviewView.vue'
+
 const defaultTitle = 'CID Insights · 中国独立开发者洞察'
 const defaultDescription =
   '把中国独立开发者项目转化为可追踪、可比较、可用于行动的产品与技术洞察。'
@@ -10,7 +12,7 @@ const router = createRouter({
     {
       path: '/',
       name: 'overview',
-      component: () => import('@/views/OverviewView.vue'),
+      component: OverviewView,
       meta: {
         title: defaultTitle,
         description: defaultDescription,

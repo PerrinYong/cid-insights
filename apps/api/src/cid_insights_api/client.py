@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from datetime import date
@@ -38,6 +39,9 @@ analytics_submission = load_analytics_submission
 insight_report_submission = load_insight_report_submission
 web_release_submission = load_web_release_submission
 
+SUBMISSION_ATTEMPT_LIMIT = 5
+SUBMISSION_RETRY_BASE_DELAY_SECONDS = 0.25
+
 
 def _request_timeout_seconds() -> int:
     raw_value = os.environ.get("CID_API_REQUEST_TIMEOUT_SECONDS", "600")
@@ -69,12 +73,21 @@ def submit(
             "User-Agent": "cid-insights-upload/1.0",
         },
     )
-    try:
-        with urllib.request.urlopen(request, timeout=_request_timeout_seconds()) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8", errors="replace")
-        raise RuntimeError(f"CID API rejected the submission ({error.code}): {detail}") from error
+    for attempt in range(SUBMISSION_ATTEMPT_LIMIT):
+        try:
+            with urllib.request.urlopen(request, timeout=_request_timeout_seconds()) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode("utf-8", errors="replace")
+            if error.code < 500 or attempt + 1 == SUBMISSION_ATTEMPT_LIMIT:
+                raise RuntimeError(
+                    f"CID API rejected the submission ({error.code}): {detail}"
+                ) from error
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt + 1 == SUBMISSION_ATTEMPT_LIMIT:
+                raise
+        time.sleep(SUBMISSION_RETRY_BASE_DELAY_SECONDS * (2**attempt))
+    raise AssertionError("submission retry loop exhausted without returning or raising")
 
 
 def _required_environment(name: str) -> str:

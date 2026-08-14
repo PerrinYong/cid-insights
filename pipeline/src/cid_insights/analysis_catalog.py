@@ -28,6 +28,13 @@ def _semantic_audit_allows_run_id(
     campaign_path = campaign_root / f"{match.group('campaign')}.json"
     try:
         campaign = json.loads(campaign_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        # DataCompact removes terminal Campaign ledgers only after it has selected
+        # and retained the current formal Analysis closure.  Those immutable
+        # formal bundles must remain readable without keeping execution state
+        # forever; unaudited Pilot candidates remain in Run workspaces and are
+        # never selected into that retained closure.
+        return True
     except (json.JSONDecodeError, OSError):
         return False
     audit_required = campaign.get("semantic_audit_required", True)

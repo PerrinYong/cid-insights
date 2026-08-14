@@ -54,9 +54,23 @@ def _pending_campaign_closure(repository_root: Path) -> tuple[set[Path], set[Pat
     if not campaigns_root.is_dir():
         return protected_runs, protected_analyses, protected_campaign_ids
 
+    progress_path = repository_root / "data/owner/task-progress.json"
+    progress = _load_json(progress_path) if progress_path.is_file() else {}
+    tasks = progress.get("tasks", {})
+    superseded_campaign_ids = {
+        campaign_id
+        for task_key, task in tasks.items()
+        if task_key.startswith("control.content_quality_refresh:")
+        and isinstance(task, dict)
+        and task.get("status") == "superseded"
+        for campaign_id in [task_key.split(":", 1)[1]]
+    }
+
     for campaign_path in sorted(campaigns_root.glob("*.json")):
         campaign = _load_json(campaign_path)
         campaign_id = campaign_path.stem
+        if campaign_id in superseded_campaign_ids:
+            continue
         supervisor_path = supervisors_root / campaign_path.name
         supervisor = _load_json(supervisor_path) if supervisor_path.is_file() else {}
         active_supervisor = supervisor.get("status") in {

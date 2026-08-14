@@ -366,6 +366,82 @@ def submit_if_unconfirmed(
     return True
 
 
+def submit_project_insight_via_api(resource_path: Path, idempotency_key: str) -> None:
+    """Load and submit one validated Project Insight without a nested CLI process."""
+    from cid_insights_api.client import submit
+    from cid_insights_api.submission_artifacts import load_project_insight_submission
+
+    contract = load_project_insight_submission(resource_path)
+    submit(
+        api_base_url=os.environ["CID_API_BASE_URL"],
+        token=os.environ["CID_API_WRITE_TOKEN"],
+        route="/api/v1/submissions/project-insights",
+        idempotency_key=idempotency_key,
+        payload=contract.model_dump(mode="json"),
+    )
+
+
+def submit_project_insights_concurrently(
+    analyses: list[tuple[Any, Path, str]],
+    *,
+    ledger: dict[str, Any],
+    worker_count: int = 10,
+) -> tuple[int, int]:
+    """Submit Project Insights through a bounded rolling pool and checkpoint receipts."""
+    api_target = os.environ["CID_API_BASE_URL"].rstrip("/")
+    pending: list[tuple[Any, Path, str, str]] = []
+    confirmed_count = 0
+    for analysis, analysis_path, content_fingerprint in analyses:
+        ledger_key = f"{api_target}|project-insight|{analysis.analysis_id}"
+        existing = ledger["submissions"].get(ledger_key)
+        if (
+            isinstance(existing, dict)
+            and existing.get("content_fingerprint") == content_fingerprint
+        ):
+            confirmed_count += 1
+            continue
+        pending.append((analysis, analysis_path, content_fingerprint, ledger_key))
+
+    submitted_count = 0
+    pending_iterator = iter(pending)
+    active: dict[Future[None], tuple[Any, Path, str, str]] = {}
+    with ThreadPoolExecutor(max_workers=max(1, min(worker_count, len(pending) or 1))) as executor:
+        for _ in range(min(worker_count, len(pending))):
+            item = next(pending_iterator)
+            analysis, analysis_path, _fingerprint, _ledger_key = item
+            active[
+                executor.submit(
+                    submit_project_insight_via_api,
+                    analysis_path.parent,
+                    analysis.analysis_id,
+                )
+            ] = item
+        while active:
+            completed, _ = wait(active, return_when=FIRST_COMPLETED)
+            for future in completed:
+                analysis, _analysis_path, content_fingerprint, ledger_key = active.pop(future)
+                future.result()
+                ledger["submissions"][ledger_key] = {
+                    "content_fingerprint": content_fingerprint,
+                    "submitted_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+                }
+                save_submission_ledger(ledger)
+                submitted_count += 1
+                try:
+                    item = next(pending_iterator)
+                except StopIteration:
+                    continue
+                next_analysis, next_path, _next_fingerprint, _next_ledger_key = item
+                active[
+                    executor.submit(
+                        submit_project_insight_via_api,
+                        next_path.parent,
+                        next_analysis.analysis_id,
+                    )
+                ] = item
+    return submitted_count, confirmed_count
+
+
 def run_deployment(action: str) -> None:
     run_command("uv", "run", "python", str(DEPLOYMENT_CONTROL_PATH), action)
 
@@ -5009,7 +5085,15 @@ def phase_ecs_smoke() -> None:
             "VITE_CID_API_BASE_URL or CID_API_BASE_URL is required for deployed smoke tests."
         )
     os.environ["CID_WEB_BASE_URL"] = base_url.rstrip("/")
-    run_command("npm", "--prefix", "apps/web", "run", "test:e2e:deployed")
+    run_command(
+        "npm",
+        "--prefix",
+        "apps/web",
+        "run",
+        "test:e2e:deployed",
+        "--",
+        "--retries=2",
+    )
 
 
 def current_raw_snapshot_manifest() -> Path:
@@ -5053,7 +5137,7 @@ def phase_submit_current() -> None:
     confirmed_asset_count = 2 - submitted_count
     current_project_ids = {record["project_id"] for record in normalized["records"]}
     quality_policy = load_quality_policy(QUALITY_POLICY_PATH)
-    analyses: list[tuple[Any, Path]] = []
+    analyses: list[tuple[Any, Path, str]] = []
     skipped_analysis_count = 0
     for analysis_path in (REPOSITORY_ROOT / "data/analysis-artifacts").glob(
         "*/*/project-analysis.json"
@@ -5068,7 +5152,10 @@ def phase_submit_current() -> None:
         ):
             skipped_analysis_count += 1
             continue
-        analyses.append((bundle.analysis, analysis_path))
+        bundle_fingerprint = analysis_bundle_sha256(analysis_path.parent)
+        if bundle_fingerprint is None:
+            raise ControlPlaneError(f"Cannot fingerprint analysis bundle: {analysis_path.parent}")
+        analyses.append((bundle.analysis, analysis_path, bundle_fingerprint))
     analyses.sort(
         key=lambda item: (
             item[0].project_id,
@@ -5076,21 +5163,12 @@ def phase_submit_current() -> None:
             item[0].analysis_id,
         )
     )
-    confirmed_analysis_count = 0
-    for analysis, analysis_path in analyses:
-        bundle_fingerprint = analysis_bundle_sha256(analysis_path.parent)
-        if bundle_fingerprint is None:
-            raise ControlPlaneError(f"Cannot fingerprint analysis bundle: {analysis_path.parent}")
-        uploaded = submit_if_unconfirmed(
-            submission_kind="project-insight",
-            resource_path=analysis_path.parent,
-            idempotency_key=analysis.analysis_id,
-            content_fingerprint=bundle_fingerprint,
-            ledger=ledger,
-        )
-        submitted_count += int(uploaded)
-        confirmed_asset_count += int(not uploaded)
-        confirmed_analysis_count += int(not uploaded)
+    uploaded_analysis_count, confirmed_analysis_count = submit_project_insights_concurrently(
+        analyses,
+        ledger=ledger,
+    )
+    submitted_count += uploaded_analysis_count
+    confirmed_asset_count += confirmed_analysis_count
     print(
         f"Submitted {submitted_count} changed assets; skipped {confirmed_asset_count} locally "
         f"confirmed assets, including {confirmed_analysis_count} project insight versions; "

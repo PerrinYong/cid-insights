@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -29,6 +30,10 @@ from cid_insights_api.contracts import (
     canonical_json_bytes,
 )
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
+
+RETRYABLE_TRANSACTION_ERROR_CODES = {1205, 1213}
+TRANSACTION_ATTEMPT_LIMIT = 4
+TRANSACTION_RETRY_BASE_DELAY_SECONDS = 0.05
 
 
 @dataclass(frozen=True)
@@ -195,30 +200,39 @@ class MySqlApiStore:
         metadata: dict[str, Any],
     ) -> SubmissionReceipt:
         payload_sha256 = _payload_sha256(submission)
-        with mysql_connection(self._settings) as connection:
-            try:
-                replay = self._existing_receipt(
-                    connection,
-                    kind=kind,
-                    idempotency_key=idempotency_key,
-                    payload_sha256=payload_sha256,
-                )
-                if replay is not None:
-                    return replay
-                write(connection)
-                receipt = self._record_receipt(
-                    connection,
-                    kind=kind,
-                    idempotency_key=idempotency_key,
-                    payload_sha256=payload_sha256,
-                    resource_id=resource_id,
-                    metadata=metadata,
-                )
-                connection.commit()
-                return receipt
-            except Exception:
-                connection.rollback()
-                raise
+        for attempt in range(TRANSACTION_ATTEMPT_LIMIT):
+            with mysql_connection(self._settings) as connection:
+                try:
+                    replay = self._existing_receipt(
+                        connection,
+                        kind=kind,
+                        idempotency_key=idempotency_key,
+                        payload_sha256=payload_sha256,
+                    )
+                    if replay is not None:
+                        return replay
+                    write(connection)
+                    receipt = self._record_receipt(
+                        connection,
+                        kind=kind,
+                        idempotency_key=idempotency_key,
+                        payload_sha256=payload_sha256,
+                        resource_id=resource_id,
+                        metadata=metadata,
+                    )
+                    connection.commit()
+                    return receipt
+                except Exception as error:
+                    connection.rollback()
+                    retryable = (
+                        isinstance(error, pymysql.err.OperationalError)
+                        and error.args
+                        and error.args[0] in RETRYABLE_TRANSACTION_ERROR_CODES
+                    )
+                    if not retryable or attempt + 1 == TRANSACTION_ATTEMPT_LIMIT:
+                        raise
+            time.sleep(TRANSACTION_RETRY_BASE_DELAY_SECONDS * (2**attempt))
+        raise AssertionError("transaction retry loop exhausted without returning or raising")
 
     def submit_raw_snapshot(
         self, submission: RawSnapshotSubmission, *, idempotency_key: str

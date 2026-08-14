@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { EChartsCoreOption } from 'echarts/core'
-import { computed, onMounted, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
 
-import ChartPanel from '@/components/charts/ChartPanel.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
@@ -20,6 +19,8 @@ import {
   type ReportsPayload,
 } from '@/data/serving'
 import { labelDimensionValue } from '@/taxonomy/labels'
+
+const ChartPanel = defineAsyncComponent(() => import('@/components/charts/ChartPanel.vue'))
 
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()
