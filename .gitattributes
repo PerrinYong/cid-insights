@@ -3,3 +3,6 @@ scripts/*.bat text eol=crlf
 scripts/*.ps1 text eol=crlf
 tests/fixtures/** text eol=lf
 pipeline/src/cid_insights/storage/migrations/*.sql text eol=lf
+deploy/*.sh text eol=lf
+deploy/*.conf text eol=lf
+deploy/*.yml text eol=lf

@@ -113,8 +113,9 @@ scripts\cid-insights.bat <phase>
 
 - `docker/api.Dockerfile`：固定 Python 运行时、非 root API 与一次性 Migration 镜像；
 - `docker/web.Dockerfile`：Node Builder 与只含静态产物的 Nginx Runtime；
-- `compose.production.yml`：内部 API 网络、公开 80/443、健康检查、资源限制、安全能力和有界日志；
-- `nginx.conf`：HTTPS、SPA、缓存、压缩与 `/api/` 反向代理；
+- `compose.production.yml`：内部 API 网络、Web 回环端口、健康检查、资源限制、安全能力和有界日志；
+- `nginx.conf`：Web 容器内的 SPA、缓存、压缩与 `/api/` 反向代理；
+- `edge-nginx.conf`：共享系统 Nginx 中只属于 `cidi.pystone.net` 的 HTTPS / Host 路由；
 - `bootstrap-ecs.sh` / `status-ecs.sh`：幂等宿主准备与只读状态检查。
 
 生产凭据不属于 `deploy/`，由 Owner 控制面从 `.local/production.env` 写入 ECS

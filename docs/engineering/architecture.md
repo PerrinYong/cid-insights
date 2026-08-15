@@ -518,8 +518,10 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
    上传到 ECS 后由 Docker Compose 切换；生产启动不依赖外部镜像仓库；
 6. 应用回滚不改写 current 数据；数据需要修复时从当前真实 Source 与指定有效契约重建并重新提交。
 
-当前产品前端与 API 部署到同一 ECS 的隔离容器，Nginx 只公开 80/443，API 只暴露到 Compose
-内部网络并通过 VPC 私网访问 RDS。未来前端仍可独立迁移到静态主机/CDN。公开成果仓库通过
+当前产品前端与 API 部署到同一 ECS 的隔离容器；共享系统 Nginx 公开 80/443，并只把精确的
+`cidi.pystone.net` 转发到绑定 `127.0.0.1:18080` 的 Web 容器。API 只暴露到 Compose 内部网络
+并通过 VPC 私网访问 RDS。其他域名由各自独立的系统 Nginx vhost 管理，CID 部署不得停止共享
+入口或改写非 CID 配置。未来前端仍可独立迁移到静态主机/CDN。公开成果仓库通过
 `public/chinese-independent-developer-insights` 子模块接入，只保存定位、摘要、产品截图和
 网站入口，不是生产数据库、后端或 Web 构建源。
 
@@ -542,8 +544,8 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 
 已完成生产验证：
 
-- ECS、Nginx、FastAPI、Vue Web 与 HTTPS 域名已经上线；Docker Compose 运行时由当前发布流程
-  管理，历史宿主机 systemd/Nginx 只保留为首次迁移失败时的回滚点；
+- ECS、共享系统 Nginx、FastAPI、Vue Web 与 HTTPS 域名已经上线；Docker Compose 管理 CID 的
+  API / Web 运行时，系统 Nginx 按域名隔离 CID 与同机其他站点；
 - RDS Migration、私网连接、认证上传、增量项目数据和公开读取 API 已完成真实联调；
 - 当前 2,788 个规范项目已完成 Project Analysis 2.2 / Taxonomy 2026.2 双视角 Insight 并持久化。
 

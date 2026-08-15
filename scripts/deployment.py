@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -21,11 +22,13 @@ LOCAL_ENV_PATH = REPOSITORY_ROOT / ".local/production.env"
 BOOTSTRAP_SCRIPT_PATH = REPOSITORY_ROOT / "deploy/bootstrap-ecs.sh"
 STATUS_SCRIPT_PATH = REPOSITORY_ROOT / "deploy/status-ecs.sh"
 NGINX_CONFIGURATION_PATH = REPOSITORY_ROOT / "deploy/nginx.conf"
+EDGE_NGINX_CONFIGURATION_PATH = REPOSITORY_ROOT / "deploy/edge-nginx.conf"
 COMPOSE_CONFIGURATION_PATH = REPOSITORY_ROOT / "deploy/compose.production.yml"
 API_DOCKERFILE_PATH = REPOSITORY_ROOT / "deploy/docker/api.Dockerfile"
 WEB_DOCKERFILE_PATH = REPOSITORY_ROOT / "deploy/docker/web.Dockerfile"
 TLS_DIRECTORY = PurePosixPath("/etc/cid-insights/tls")
 COMPOSE_PROJECT = "cid-insights"
+NON_CID_HOSTS = ("pystone.net", "www.pystone.net")
 
 ARCHIVE_EXCLUDED_PREFIXES = (
     ".git/",
@@ -132,8 +135,14 @@ class TlsConfiguration:
     @classmethod
     def from_environment(cls, environment: dict[str, str]) -> TlsConfiguration:
         public_domain = required_value(environment, "CID_DEPLOY_PUBLIC_DOMAIN")
-        if any(character in public_domain for character in "/:@") or "." not in public_domain:
+        hostname_pattern = re.compile(
+            r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+            r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+"
+        )
+        if hostname_pattern.fullmatch(public_domain) is None:
             raise DeploymentError("CID_DEPLOY_PUBLIC_DOMAIN must be a DNS hostname")
+        if public_domain in NON_CID_HOSTS:
+            raise DeploymentError("CID_DEPLOY_PUBLIC_DOMAIN must not use a non-CID hostname")
 
         local_certificate = resolve_local_file(environment, "CID_DEPLOY_TLS_CERTIFICATE_FILE")
         local_private_key = resolve_local_file(environment, "CID_DEPLOY_TLS_PRIVATE_KEY_FILE")
@@ -219,7 +228,8 @@ def run_ssh_script(connection: EcsConnection, script: str) -> None:
 def ecs_preflight(connection: EcsConnection) -> None:
     command = (
         'set -eu; test "$(id -u)" -eq 0; command -v dnf >/dev/null; '
-        "command -v docker >/dev/null; docker compose version >/dev/null; "
+        "command -v docker >/dev/null; command -v nginx >/dev/null; "
+        "docker compose version >/dev/null; "
         "systemctl is-active --quiet docker; "
         "test \"$(df -Pk / | awk 'NR == 2 {print $4}')\" -ge 4194304; "
         "if ss -lntH | awk '{print $4}' | grep -q ':80$' "
@@ -232,6 +242,10 @@ def ecs_preflight(connection: EcsConnection) -> None:
         "&& ! docker ps --filter label=com.docker.compose.project=cid-insights "
         "--format '{{.Ports}}' | grep -q ':443->'; then "
         "echo 'TCP port 443 is occupied outside the CID deployment' >&2; exit 1; fi; "
+        "if ss -lntH | awk '{print $4}' | grep -q ':18080$' "
+        "&& ! docker ps --filter label=com.docker.compose.project=cid-insights "
+        "--format '{{.Ports}}' | grep -q '127.0.0.1:18080->'; then "
+        "echo 'TCP port 18080 is occupied outside the CID deployment' >&2; exit 1; fi; "
         "printf 'ECS deployment preflight passed.\\n'"
     )
     subprocess.run([*ssh_arguments(connection), command], check=True)
@@ -360,7 +374,7 @@ def validate_tls_material(configuration: TlsConfiguration) -> None:
 
 
 def render_nginx_configuration(configuration: TlsConfiguration) -> str:
-    rendered = NGINX_CONFIGURATION_PATH.read_text(encoding="utf-8")
+    rendered = EDGE_NGINX_CONFIGURATION_PATH.read_text(encoding="utf-8")
     replacements = {
         "__CID_PUBLIC_DOMAIN__": configuration.public_domain,
         "__CID_TLS_CERTIFICATE_PATH__": str(configuration.remote_certificate),
@@ -415,8 +429,6 @@ def build_release_archive(
     api_url: str,
     nginx_configuration: str,
     rds_ca_path: PurePosixPath,
-    tls_certificate_path: PurePosixPath,
-    tls_private_key_path: PurePosixPath,
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="cid-insights-release-") as directory:
         bundle_root = Path(directory) / "bundle"
@@ -458,13 +470,14 @@ def build_release_archive(
         (bundle_root / "compose.production.yml").write_bytes(
             COMPOSE_CONFIGURATION_PATH.read_bytes()
         )
-        (bundle_root / "nginx.conf").write_text(nginx_configuration, encoding="utf-8", newline="\n")
+        (bundle_root / "nginx.conf").write_bytes(NGINX_CONFIGURATION_PATH.read_bytes())
+        (bundle_root / "edge-nginx.conf").write_text(
+            nginx_configuration, encoding="utf-8", newline="\n"
+        )
         release_environment = render_environment_entries(
             [
                 ("CID_RELEASE_ID", release_id),
                 ("CID_RDS_CA_PATH", str(rds_ca_path)),
-                ("CID_TLS_CERTIFICATE_PATH", str(tls_certificate_path)),
-                ("CID_TLS_PRIVATE_KEY_PATH", str(tls_private_key_path)),
             ]
         )
         (bundle_root / "release.env").write_text(
@@ -485,6 +498,11 @@ def build_release_archive(
                     "source_revision": source_revision,
                     "platform": "linux/amd64",
                     "images": {"api": api_image, "web": web_image},
+                    "ingress": {
+                        "mode": "shared_system_nginx",
+                        "hostname": urlparse(api_url).hostname,
+                        "upstream": "127.0.0.1:18080",
+                    },
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -496,6 +514,7 @@ def build_release_archive(
             bundle_root / "compose.production.yml",
             image_archive,
             bundle_root / "nginx.conf",
+            bundle_root / "edge-nginx.conf",
             bundle_root / "release-manifest.json",
             bundle_root / "release.env",
         ]
@@ -540,8 +559,6 @@ def stage_release(connection: EcsConnection, environment: dict[str, str]) -> tup
             api_url=api_url,
             nginx_configuration=render_nginx_configuration(tls_configuration),
             rds_ca_path=remote_ca_path,
-            tls_certificate_path=tls_configuration.remote_certificate,
-            tls_private_key_path=tls_configuration.remote_private_key,
         )
         copy_to_ecs(connection, archive_path, remote_archive)
 
@@ -618,18 +635,69 @@ install -m 0600 -o root -g root {shlex.quote(remote_api_environment)} /etc/cid-i
 install -m 0600 -o root -g root {shlex.quote(remote_migration_environment)} \
   /etc/cid-insights/migration.env
 previous_release=$(readlink -f {shlex.quote(service_root)}/current 2>/dev/null || true)
+edge_configuration=/etc/nginx/conf.d/cid-insights.conf
+edge_backup={shlex.quote(remote_upload_directory)}/previous-cid-insights.conf
+main_configuration=/etc/nginx/nginx.conf
+main_backup={shlex.quote(remote_upload_directory)}/previous-nginx.conf
+edge_existed=false
+main_migrated=false
 legacy_active=false
 if systemctl is-active --quiet nginx || systemctl is-active --quiet cid-insights-api; then
   legacy_active=true
+fi
+if [ -f "$edge_configuration" ]; then
+  cp -a "$edge_configuration" "$edge_backup"
+  edge_existed=true
+fi
+restore_edge_configuration() {{
+  if [ "$edge_existed" = true ]; then
+    cp -a "$edge_backup" "$edge_configuration"
+  else
+    rm -f "$edge_configuration"
+  fi
+  if [ "$main_migrated" = true ]; then
+    cp -a "$main_backup" "$main_configuration"
+  fi
+}}
+if grep -q 'root /srv/cid-insights/current/web;' "$main_configuration" \
+  && grep -q 'server_name {tls_configuration.public_domain};' "$main_configuration"; then
+  if [ ! -f /etc/nginx/nginx.conf.pre-cid-insights ]; then
+    echo 'CID-owned legacy Nginx main configuration has no recoverable shared base' >&2
+    exit 1
+  fi
+  cp -a "$main_configuration" "$main_backup"
+  install -m 0644 -o root -g root /etc/nginx/nginx.conf.pre-cid-insights \
+    "$main_configuration"
+  main_migrated=true
+fi
+install -d -m 0755 -o root -g root /etc/nginx/conf.d
+install -m 0644 -o root -g root {shlex.quote(release_root)}/edge-nginx.conf \
+  "$edge_configuration"
+if ! nginx -t; then
+  restore_edge_configuration
+  exit 1
 fi
 compose() {{
   docker compose --project-name {COMPOSE_PROJECT} --env-file "$1/release.env" \
     --file "$1/compose.production.yml" "${{@:2}}"
 }}
+previous_uses_shared_edge=false
+if [ -n "$previous_release" ] && [ -f "$previous_release/compose.production.yml" ] \
+  && grep -q '127.0.0.1:18080:80' "$previous_release/compose.production.yml"; then
+  previous_uses_shared_edge=true
+fi
 rollback() {{
   compose {shlex.quote(release_root)} down --remove-orphans >/dev/null 2>&1 || true
+  restore_edge_configuration
   if [ -n "$previous_release" ] && [ -f "$previous_release/compose.production.yml" ]; then
-    compose "$previous_release" up --detach --remove-orphans api web || true
+    if [ "$previous_uses_shared_edge" = true ]; then
+      compose "$previous_release" up --detach --remove-orphans api web || true
+      systemctl enable --now nginx >/dev/null 2>&1 || true
+      nginx -t >/dev/null 2>&1 && systemctl reload nginx >/dev/null 2>&1 || true
+    else
+      systemctl stop nginx >/dev/null 2>&1 || true
+      compose "$previous_release" up --detach --remove-orphans api web || true
+    fi
   elif [ "$legacy_active" = true ]; then
     systemctl enable nginx cid-insights-api >/dev/null 2>&1 || true
     systemctl restart cid-insights-api nginx || true
@@ -637,8 +705,15 @@ rollback() {{
 }}
 compose {shlex.quote(release_root)} run --rm --no-deps --interactive=false -T \
   migration cid-insights mysql-migrate
-systemctl stop nginx cid-insights-api >/dev/null 2>&1 || true
 if ! compose {shlex.quote(release_root)} up --detach --remove-orphans api web; then
+  rollback
+  exit 1
+fi
+if ! systemctl enable --now nginx; then
+  rollback
+  exit 1
+fi
+if ! nginx -t || ! systemctl reload nginx; then
   rollback
   exit 1
 fi
@@ -649,7 +724,8 @@ for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
   web_health=$(docker inspect --format {shlex.quote(container_health_template)} \
     {COMPOSE_PROJECT}-web-1 2>/dev/null || true)
   if [ "$api_health" = healthy ] && [ "$web_health" = healthy ] \
-    && curl -fsS --max-time 5 http://127.0.0.1/healthz >/dev/null \
+    && systemctl is-active --quiet nginx \
+    && curl -fsS --max-time 5 http://127.0.0.1:18080/healthz >/dev/null \
     && curl -fsS --max-time 5 --resolve {public_domain}:443:127.0.0.1 \
       https://{public_domain}/healthz >/dev/null; then
     healthy=true
@@ -663,8 +739,20 @@ if [ "$healthy" != true ]; then
   rollback
   exit 1
 fi
+for non_cid_host in {" ".join(shlex.quote(host) for host in NON_CID_HOSTS)}; do
+  response_headers=$(curl -ksS -D - -o /dev/null --max-time 5 \
+    --resolve "$non_cid_host:443:127.0.0.1" "https://$non_cid_host/" || true)
+  if printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
+    echo "non-CID hostname routed to CID: $non_cid_host" >&2
+    rollback
+    exit 1
+  fi
+done
 ln -sfnT {shlex.quote(release_root)} {shlex.quote(service_root)}/current
-systemctl disable nginx cid-insights-api >/dev/null 2>&1 || true
+printf '%s\n' {public_domain} > /etc/cid-insights/public-domain
+chmod 0644 /etc/cid-insights/public-domain
+systemctl enable nginx >/dev/null 2>&1 || true
+systemctl disable --now cid-insights-api >/dev/null 2>&1 || true
 rm -f {shlex.quote(service_root)}/staged
 printf 'release={release_id} deployed\n'
 """

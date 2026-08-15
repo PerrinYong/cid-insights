@@ -4,7 +4,7 @@ set -eu
 SERVICE_USER=${CID_SERVICE_USER:-cid-insights}
 SERVICE_ROOT=${CID_SERVICE_ROOT:-/srv/cid-insights}
 
-dnf install -y curl tar gzip openssl >/dev/null
+dnf install -y curl tar gzip openssl nginx >/dev/null
 
 if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
   dnf install -y docker docker-compose-plugin >/dev/null

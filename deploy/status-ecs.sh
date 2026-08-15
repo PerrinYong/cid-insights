@@ -8,6 +8,7 @@ printf 'docker=%s\n' "$(docker --version 2>&1 || true)"
 printf 'compose=%s\n' "$(docker compose version --short 2>&1 || true)"
 printf 'http_listener=%s\n' "$(ss -lntH | awk '{print $4}' | grep -q ':80$' && echo active || echo free)"
 printf 'https_listener=%s\n' "$(ss -lntH | awk '{print $4}' | grep -q ':443$' && echo active || echo free)"
+printf 'edge_nginx=%s\n' "$(systemctl is-active nginx 2>/dev/null || true)"
 
 if [ -L /srv/cid-insights/current ]; then
   printf 'release=%s\n' "$(readlink -f /srv/cid-insights/current)"
@@ -36,8 +37,36 @@ else
     printf 'api_health=unavailable\n'
   fi
 fi
-if curl -fsS --max-time 5 http://127.0.0.1/healthz >/dev/null 2>&1; then
+if curl -fsS --max-time 5 http://127.0.0.1:18080/healthz >/dev/null 2>&1; then
+  printf 'web_upstream_health=healthy\n'
+elif curl -fsS --max-time 5 http://127.0.0.1/healthz >/dev/null 2>&1; then
+  printf 'web_upstream_health=legacy_direct\n'
+else
+  printf 'web_upstream_health=unavailable\n'
+fi
+
+if [ -f /etc/cid-insights/public-domain ]; then
+  public_domain=$(cat /etc/cid-insights/public-domain)
+else
+  public_domain=cidi.pystone.net
+fi
+printf 'public_domain=%s\n' "$public_domain"
+if systemctl is-active --quiet nginx \
+  && curl -fsS --max-time 5 --resolve "$public_domain:443:127.0.0.1" \
+    "https://$public_domain/healthz" >/dev/null 2>&1; then
   printf 'web_health=healthy\n'
+elif curl -fsS --max-time 5 http://127.0.0.1/healthz >/dev/null 2>&1; then
+  printf 'web_health=legacy_direct\n'
 else
   printf 'web_health=unavailable\n'
 fi
+
+host_isolation=healthy
+for non_cid_host in pystone.net www.pystone.net; do
+  response_headers=$(curl -ksS -D - -o /dev/null --max-time 5 \
+    --resolve "$non_cid_host:443:127.0.0.1" "https://$non_cid_host/" || true)
+  if printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
+    host_isolation=failed
+  fi
+done
+printf 'non_cid_host_isolation=%s\n' "$host_isolation"

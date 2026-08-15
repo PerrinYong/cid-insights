@@ -94,6 +94,7 @@ def test_archive_excludes_private_and_runtime_directories() -> None:
     assert "deploy/docker/api.Dockerfile" in paths
     assert "deploy/docker/web.Dockerfile" in paths
     assert "deploy/nginx.conf" in paths
+    assert "deploy/edge-nginx.conf" in paths
     assert "scripts/deployment.py" in paths
     assert not any(path.startswith(".local/") for path in paths)
     assert not any(path.startswith("data/") for path in paths)
@@ -192,6 +193,13 @@ def test_nginx_configuration_redirects_http_and_serves_https(tmp_path: Path) -> 
     assert "listen 443 ssl http2;" in rendered
     assert "ssl_certificate /etc/cid-insights/tls/cidi.pem;" in rendered
     assert "ssl_certificate_key /etc/cid-insights/tls/cidi.key;" in rendered
+    assert "listen 80 default_server;" in rendered
+    assert "listen 443 ssl http2 default_server;" in rendered
+    assert "ssl_reject_handshake on;" in rendered
+    assert "proxy_pass http://127.0.0.1:18080;" in rendered
+    assert "add_header X-CID-Insights cidi.pystone.net always;" in rendered
+    assert "server_name pystone.net" not in rendered
+    assert "server_name www.pystone.net" not in rendered
     assert "__CID_" not in rendered
 
 
@@ -215,7 +223,9 @@ def test_production_compose_isolates_api_web_and_migration() -> None:
 
     assert "cid-insights/api:${CID_RELEASE_ID}" in compose
     assert "cid-insights/web:${CID_RELEASE_ID}" in compose
-    assert 'ports:\n      - "80:80"\n      - "443:443"' in compose
+    assert 'ports:\n      - "127.0.0.1:18080:80"' in compose
+    assert '"80:80"' not in compose
+    assert '"443:443"' not in compose
     assert "mem_limit: 1024m" in compose
     assert 'expose:\n      - "8080"' in compose
     assert "condition: service_healthy" in compose
@@ -252,12 +262,41 @@ def test_container_nginx_proxies_to_compose_api_without_recomputing_web_data() -
     assert "find dist -type f -name '*.map' -delete" in web_dockerfile
 
 
+def test_deployment_preserves_shared_nginx_and_installs_only_cid_vhost() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    deployment_script = (repository_root / "scripts/deployment.py").read_text(encoding="utf-8")
+
+    assert "/etc/nginx/conf.d/cid-insights.conf" in deployment_script
+    assert "/etc/nginx/nginx.conf.pre-cid-insights" in deployment_script
+    assert "systemctl enable --now nginx" in deployment_script
+    assert "systemctl disable nginx" not in deployment_script
+    assert "systemctl stop nginx cid-insights-api" not in deployment_script
+    assert "rm -f /etc/nginx/conf.d/*.conf" not in deployment_script
+
+
+def test_edge_nginx_owns_only_the_configured_cid_hostname() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    edge = (repository_root / "deploy/edge-nginx.conf").read_text(encoding="utf-8")
+
+    assert edge.count("server_name __CID_PUBLIC_DOMAIN__;") == 2
+    assert "listen 80 default_server;" in edge
+    assert "listen 443 ssl http2 default_server;" in edge
+    assert "ssl_reject_handshake on;" in edge
+    assert "server_name pystone.net" not in edge
+    assert "server_name www.pystone.net" not in edge
+    assert "proxy_pass http://127.0.0.1:18080" in edge
+    assert "add_header X-CID-Insights __CID_PUBLIC_DOMAIN__ always;" in edge
+
+
 def test_ecs_status_reports_http_and_https_listeners() -> None:
     repository_root = Path(__file__).resolve().parents[2]
     status_script = (repository_root / "deploy/status-ecs.sh").read_text(encoding="utf-8")
 
     assert "http_listener=" in status_script
     assert "https_listener=" in status_script
+    assert "edge_nginx=" in status_script
+    assert "web_upstream_health=" in status_script
+    assert "non_cid_host_isolation=" in status_script
 
 
 def test_github_quality_keeps_private_data_checks_conditional() -> None:
