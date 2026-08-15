@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "data_version": {
+      "title": "Data Version",
+      "type": "string"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "complete": {
+      "title": "Complete",
+      "type": "boolean"
+    },
+    "result_type_count": {
+      "minimum": 0,
+      "title": "Result Type Count",
+      "type": "integer"
+    },
+    "total": {
+      "minimum": 0,
+      "title": "Total",
+      "type": "integer"
+    },
+    "surfaced": {
+      "minimum": 0,
+      "title": "Surfaced",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "data_version",
+    "generated_at",
+    "complete",
+    "result_type_count",
+    "total",
+    "surfaced"
+  ],
+  "title": "PresentationCoverageSummary",
+  "type": "object"
+}

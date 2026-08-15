@@ -1,652 +1,210 @@
 <script setup lang="ts">
-import type { EChartsCoreOption } from 'echarts/core'
-import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
-import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
-import MetricCard from '@/components/data/MetricCard.vue'
-import ProjectCard from '@/components/projects/ProjectCard.vue'
+import MeaningBoundary from '@/components/data/MeaningBoundary.vue'
+import TimeScope from '@/components/data/TimeScope.vue'
 import ModuleMap from '@/components/presentation/ModuleMap.vue'
-import ReadingGuide from '@/components/presentation/ReadingGuide.vue'
+import ProjectTagGroups from '@/components/projects/ProjectTagGroups.vue'
+import ReportCard from '@/components/reports/ReportCard.vue'
 import {
-  loadOverviewAnalytics,
+  loadMacroReportIndex,
   loadOverview,
-  loadPresentation,
-  loadReports,
-  toOverviewMetric,
-  toProjectSummary,
-  type AnalyticsPayload,
-  type CrossTabCell,
+  loadSignalIndex,
+  type Distribution,
+  type MacroReportIndexPayload,
   type OverviewPayload,
-  type PresentationPayload,
-  type ReportsPayload,
+  type PresentationModule,
+  type SignalIndexPayload,
 } from '@/data/serving'
 import { labelDimensionValue } from '@/taxonomy/labels'
 
-const ChartPanel = defineAsyncComponent(() => import('@/components/charts/ChartPanel.vue'))
-
 const overview = ref<OverviewPayload>()
-const analytics = ref<AnalyticsPayload>()
-const reports = ref<ReportsPayload>()
-const presentation = ref<PresentationPayload>()
+const signals = ref<SignalIndexPayload>()
+const reports = ref<MacroReportIndexPayload>()
 const loadError = ref('')
-const analyticsLoadError = ref('')
-const reportsLoadError = ref('')
-const analyticsLoading = ref(false)
-const reportsLoading = ref(false)
 
-async function loadAnalyticsSection(): Promise<void> {
-  analyticsLoading.value = true
-  analyticsLoadError.value = ''
-  try {
-    analytics.value = await loadOverviewAnalytics()
-  } catch (error) {
-    analyticsLoadError.value = error instanceof Error ? error.message : '聚合观察暂时不可用。'
-  } finally {
-    analyticsLoading.value = false
-  }
-}
-
-async function loadReportsSection(): Promise<void> {
-  reportsLoading.value = true
-  reportsLoadError.value = ''
-  try {
-    reports.value = await loadReports()
-  } catch (error) {
-    reportsLoadError.value = error instanceof Error ? error.message : '报告暂时不可用。'
-  } finally {
-    reportsLoading.value = false
-  }
-}
+const modules: PresentationModule[] = [
+  { module_id: 'overview', label: '总览', route: '/', summary: '认识产品定位，先看当前全貌、近期变化和最新收录。', tasks: ['认识产品', '把握全貌', '发现更新'] },
+  { module_id: 'projects', label: '项目库', route: '/projects', summary: '搜索、筛选和比较真实项目，阅读完整产品与技术档案。', tasks: ['找项目', '看标签', '读完整分析'] },
+  { module_id: 'analytics', label: '数据与趋势', route: '/analytics', summary: '查看截至当前的样本构成、月度新增和跨月趋势。', tasks: ['看总体', '看月度', '看关系'] },
+  { module_id: 'reports', label: '分析报告', route: '/reports', summary: '阅读经过验证的数据意味着什么，以及结论的适用边界。', tasks: ['读结论', '核对证据', '回到项目'] },
+]
 
 async function loadPageData(): Promise<void> {
   loadError.value = ''
-  overview.value = undefined
-  analytics.value = undefined
-  reports.value = undefined
-  presentation.value = undefined
   try {
-    ;[overview.value, presentation.value] = await Promise.all([
-      loadOverview(),
-      loadPresentation(),
-    ])
+    overview.value = await loadOverview()
+    const recordError = (error: unknown): void => {
+      if (!loadError.value) loadError.value = error instanceof Error ? error.message : '部分数据暂时不可用。'
+    }
+    void loadSignalIndex().then((payload) => { signals.value = payload }).catch(recordError)
+    void loadMacroReportIndex().then((payload) => { reports.value = payload }).catch(recordError)
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '无法读取发布数据。'
-    return
+    loadError.value = error instanceof Error ? error.message : '无法读取总览数据。'
   }
-  void loadAnalyticsSection()
-  void loadReportsSection()
 }
-
 onMounted(loadPageData)
 
-const metrics = computed(() => overview.value?.metrics.map(toOverviewMetric) ?? [])
-const highlightedProjects = computed(
-  () => overview.value?.highlighted_analyses.map(toProjectSummary) ?? [],
-)
-const latestReport = computed(() => reports.value?.reports[0])
-const publishedUserTaskCells = computed<CrossTabCell[]>(
-  () =>
-    analytics.value?.matrices
-      .find((matrix) => matrix.matrix_id === 'target_user__primary_jtbd')
-      ?.cells.filter((cell) => cell.eligible_for_insight) ?? [],
-)
-const recentCollectionRows = computed(() =>
-  (overview.value?.monthly_collection.slice(-24) ?? []).map((point) => ({
-    month: point.month,
-    count: point.count,
-  })),
-)
-const sourceBoardDistribution = computed(() =>
-  overview.value?.distributions.find((item) => item.dimension === 'source_board'),
-)
-const sourceBoardRows = computed(() => {
-  return (sourceBoardDistribution.value?.items ?? []).map((item) => ({
-    board: item.label,
-    count: item.count,
-  }))
+const metric = (id: string) => overview.value?.metrics.find((item) => item.metric_id === id)
+const snapshotDate = computed(() => overview.value?.meta.source_snapshot_generated_at ?? overview.value?.meta.generated_at)
+const latestCompleteMonth = computed(() => {
+  if (!overview.value || !snapshotDate.value) return undefined
+  const snapshotMonth = snapshotDate.value.slice(0, 7)
+  return [...overview.value.monthly_collection].reverse().find((item) => item.month < snapshotMonth)
 })
-
-const collectionColumns = [
-  { key: 'month', label: '收录月份' },
-  { key: 'count', label: '项目数' },
-]
-const sourceBoardColumns = [
-  { key: 'board', label: '来源板面' },
-  { key: 'count', label: '项目数' },
-]
-
-const axisStyle = {
-  axisLine: { lineStyle: { color: '#bbb9b0' } },
-  axisTick: { show: false },
-  axisLabel: { color: '#79837f', fontSize: 11 },
-}
-
-const trendOption = computed<EChartsCoreOption>(() => {
-  const points = overview.value?.monthly_collection.slice(-24) ?? []
-  return {
-    aria: {
-      show: true,
-      description: '按上游收录月份展示最近二十四个月的项目数量。',
-    },
-    tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => `${value} 个项目` },
-    grid: { top: 34, right: 30, bottom: 42, left: 48 },
-    xAxis: {
-      type: 'category',
-      data: points.map((point) => point.month),
-      boundaryGap: false,
-      ...axisStyle,
-    },
-    yAxis: {
-      type: 'value',
-      min: 0,
-      splitLine: { lineStyle: { color: '#e7e4dc' } },
-      ...axisStyle,
-    },
-    series: [
-      {
-        name: '项目收录',
-        type: 'line',
-        data: points.map((point) => point.count),
-        showSymbol: false,
-        lineStyle: { color: '#2359c4', width: 2.5 },
-        itemStyle: { color: '#2359c4' },
-        areaStyle: { color: 'rgba(35,89,196,.08)' },
-      },
-    ],
-  }
+const distribution = (name: string): Distribution | undefined => overview.value?.distributions.find((item) => item.dimension === name)
+const topDomain = computed(() => distribution('primary_domain')?.items[0])
+const active = computed(() => distribution('status')?.items.find((item) => item.value === 'active'))
+const aiApplied = computed(() => {
+  const items = distribution('ai_role')?.items ?? []
+  const selected = items.filter((item) => ['assistive', 'core', 'agentic'].includes(item.value))
+  return { count: selected.reduce((sum, item) => sum + item.count, 0), share: selected.reduce((sum, item) => sum + item.share, 0) }
 })
-
-const sourceBoardOption = computed<EChartsCoreOption>(() => {
-  const distribution = overview.value?.distributions.find(
-    (item) => item.dimension === 'source_board',
-  )
-  const items = distribution?.items ?? []
-  return {
-    aria: { show: true, description: '按来源板面展示去重项目数量。' },
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    grid: { top: 24, right: 48, bottom: 34, left: 92 },
-    xAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { color: '#e7e4dc' } },
-      ...axisStyle,
-    },
-    yAxis: {
-      type: 'category',
-      inverse: true,
-      data: items.map((item) => item.label),
-      ...axisStyle,
-    },
-    series: [
-      {
-        type: 'bar',
-        data: items.map((item) => item.count),
-        barWidth: 14,
-        itemStyle: { color: '#2359c4', borderRadius: [0, 3, 3, 0] },
-        label: {
-          show: true,
-          position: 'right',
-          color: '#17201f',
-          fontFamily: 'monospace',
-          fontSize: 11,
-        },
-      },
-    ],
-  }
+const keyDistributions = computed(() => [distribution('primary_domain'), distribution('ai_role'), distribution('status')].filter((item): item is Distribution => Boolean(item)))
+const leadingSignals = computed(() => (signals.value?.signals ?? []).filter((item) => item.evidence_grade !== 'insufficient').slice(0, 4))
+const publicReports = computed(() => {
+  const items = (reports.value?.reports ?? []).filter((item) => item.report_type !== 'weekly')
+  const latestMonthly = items.find((item) => item.report_type === 'monthly')
+  const latestTrend = items.find((item) => item.report_type === 'trend')
+  return [latestMonthly, latestTrend].filter((item): item is MacroReportIndexPayload['reports'][number] => Boolean(item))
 })
+const latestProjects = computed(() => overview.value?.latest_projects.slice(0, 8) ?? [])
+const percent = (value: number) => new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 }).format(value)
+const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} 个百分点`
 </script>
 
 <template>
-  <div class="page overview">
-    <DataLoadErrorNotice
-      v-if="loadError"
-      :message="loadError"
-      @retry="loadPageData"
-    />
-    <DataLoadingNotice v-else-if="!overview" message="正在读取发布数据…" />
-    <DataScopeNotice v-else :meta="overview.meta" />
+  <div class="page overview-page">
+    <DataLoadErrorNotice v-if="loadError && !overview" :message="loadError" @retry="loadPageData" />
+    <DataLoadingNotice v-if="!overview" message="正在读取当前项目样本…" />
 
-    <section class="hero">
-      <div class="hero__copy">
-        <p class="eyebrow">Chinese Independent Developer Insights</p>
-        <h1>
-          <span>看见项目，也看见</span>
-          <span class="hero__continuation">
-            项目背后的需求与<span class="hero__nowrap">趋势。</span>
-          </span>
-        </h1>
-        <p>把公开项目资料转化为可追踪、可比较、可用于行动的产品与技术洞察。</p>
-        <div class="hero__actions">
-          <RouterLink class="button button--primary" to="/projects">浏览项目库</RouterLink>
-          <RouterLink class="button" to="/data">了解数据方法</RouterLink>
+    <template v-if="overview">
+      <section class="hero panel">
+        <div class="hero__copy">
+          <p class="eyebrow">Chinese Independent Developer Insights</p>
+          <h1>看见项目，也看见项目背后的需求与趋势。</h1>
+          <p>CID Insights 持续整理中国独立开发者项目，从产品、用户、商业和技术角度形成结构化分析；再以可复算统计观察样本构成与时间变化，提供经过验证的分析报告。</p>
+          <div class="hero__actions"><RouterLink class="button button--primary" to="/projects">浏览项目</RouterLink><RouterLink class="button" to="/analytics">查看数据与趋势</RouterLink></div>
         </div>
-      </div>
-      <aside class="signal">
-        <span class="signal__index">01 / 当前可信边界</span>
-        <p class="signal__label">先建立证据资产，再发布聚合结论</p>
-        <h2>首批聚合观察已经发布，生态趋势仍需更多项目分析。</h2>
-        <p class="signal__evidence">
-          当前 <strong>{{ overview?.meta.analyzed_sample_size ?? 0 }}</strong> 个项目完成
-          Agent 研究与自动质量审查；领域与 AI 分布不会被包装成全量结论。
-        </p>
-        <div class="signal__footer">
-          <span>Schema 2.0 · Taxonomy {{ overview?.meta.taxonomy_version ?? '—' }}</span>
-          <RouterLink to="/data">查看限制 →</RouterLink>
+        <dl class="hero__facts">
+          <div><dt>当前收录</dt><dd>{{ metric('projects_total')?.value.toLocaleString('zh-CN') }}</dd><dd class="hero__note">个独立开发项目</dd></div>
+          <div><dt>开发者</dt><dd>{{ metric('developers_total')?.value.toLocaleString('zh-CN') }}</dd><dd class="hero__note">位公开记录中的开发者</dd></div>
+          <div><dt>数据快照</dt><dd class="hero__date">{{ snapshotDate?.slice(0, 10) }}</dd><dd class="hero__note">截至该日的当前样本</dd></div>
+          <div><dt>最新完整月份</dt><dd class="hero__date">{{ latestCompleteMonth?.month ?? '尚无' }}</dd><dd class="hero__note">{{ latestCompleteMonth?.count ?? 0 }} 个当月新增收录</dd></div>
+        </dl>
+      </section>
+
+      <TimeScope scope="snapshot" :as-of="snapshotDate" :sample-count="overview.meta.sample_size" :data-updated-at="overview.meta.generated_at" />
+
+      <section>
+        <header class="section-heading"><div><p class="eyebrow">Website map</p><h2>四个模块，一条清楚的阅读路径</h2><p>先建立全局认识，再按项目、数据或综合报告继续下钻。</p></div></header>
+        <ModuleMap :modules="modules" compact />
+      </section>
+
+      <section>
+        <header class="section-heading"><div><p class="eyebrow">Current snapshot</p><h2>当前生态快照</h2><p>以下结果描述当前收录样本，不代表完整市场总体。</p></div><RouterLink class="text-link" to="/analytics/overview">查看完整总体统计 →</RouterLink></header>
+        <div class="snapshot-grid">
+          <article class="snapshot-card panel"><span>分析覆盖</span><strong>{{ percent(metric('analysis_coverage')?.value ?? 0) }}</strong><p>{{ overview.meta.analyzed_sample_size.toLocaleString('zh-CN') }} / {{ overview.meta.sample_size.toLocaleString('zh-CN') }} 个项目已形成当前分析。</p></article>
+          <article class="snapshot-card panel"><span>最主要领域</span><strong>{{ topDomain ? labelDimensionValue('primary_domain', topDomain.value) : '暂无' }}</strong><p>{{ topDomain?.count.toLocaleString('zh-CN') ?? 0 }} 个项目，占已分析样本 {{ percent(topDomain?.share ?? 0) }}。</p></article>
+          <article class="snapshot-card panel"><span>活跃项目</span><strong>{{ active?.count.toLocaleString('zh-CN') ?? 0 }}</strong><p>占当前项目样本 {{ percent(active?.share ?? 0) }}；状态来自公开记录。</p></article>
+          <article class="snapshot-card panel"><span>明确使用 AI</span><strong>{{ aiApplied.count.toLocaleString('zh-CN') }}</strong><p>辅助、核心与 Agent 工作流合计占已分析样本 {{ percent(aiApplied.share) }}。</p></article>
         </div>
-      </aside>
-    </section>
+      </section>
 
-    <section v-if="presentation" class="overview-map">
-      <div class="section-heading"><div><p class="eyebrow">Start here</p><h2>这个网站包含什么</h2><p>从上到下先建立全局认识，也可以直接进入与你的问题最相关的模块。</p></div></div>
-      <ModuleMap :modules="presentation.modules" compact />
-      <ReadingGuide :levels="presentation.reading_levels" />
-    </section>
-
-    <section v-if="metrics.length" aria-label="数据概览" class="metrics-strip">
-      <MetricCard v-for="metric in metrics" :key="metric.label" :metric="metric" />
-    </section>
-
-    <section>
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Agent research</p>
-          <h2>已经完成证据审查的项目</h2>
-          <p>每个项目保留事实、推断、来源、固定仓库版本和未知信息。</p>
+      <section>
+        <header class="section-heading"><div><p class="eyebrow">Key findings</p><h2>关键数据结论</h2><p>从完整分布中精选的当前构成；每一项都可进入完整统计与数据表。</p></div></header>
+        <div class="distribution-grid">
+          <article v-for="item in keyDistributions" :key="item.dimension" class="distribution-card panel">
+            <h3>{{ item.dimension === 'primary_domain' ? '项目领域构成' : item.dimension === 'ai_role' ? 'AI 在产品中的角色' : '项目公开状态' }}</h3>
+            <p>截至当前，基于 {{ item.sample_size.toLocaleString('zh-CN') }} 个项目样本。</p>
+            <ol><li v-for="entry in item.items.slice(0, 5)" :key="entry.value"><span>{{ labelDimensionValue(item.dimension, entry.value) }}</span><span class="distribution-card__bar"><i :style="{ width: `${Math.max(2, entry.share * 100)}%` }"></i></span><strong>{{ percent(entry.share) }}</strong></li></ol>
+            <RouterLink class="text-link" to="/analytics/overview">查看完整统计与图表 →</RouterLink>
+          </article>
         </div>
-        <RouterLink class="text-link" :to="{ path: '/projects', query: { analysis: 'approved' } }">查看全部已分析项目 →</RouterLink>
-      </div>
-      <div v-if="highlightedProjects.length" class="project-grid">
-        <ProjectCard
-          v-for="project in highlightedProjects"
-          :key="project.id"
-          :project="project"
-        />
-      </div>
-      <div v-else class="empty-panel panel">尚无通过质量审查的项目分析。</div>
-    </section>
+      </section>
 
-    <section>
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Collection structure</p>
-          <h2>上游收录样本的时间与来源结构</h2>
-          <p>这些图只描述收录记录，不等同于项目发布日期或完整市场规模。</p>
+      <section>
+        <header class="section-heading"><div><p class="eyebrow">Recent trends</p><h2>近期趋势</h2><p>比较完整窗口中的占比变化，并同时显示证据等级和代表项目。</p></div><RouterLink class="text-link" to="/analytics/trends">查看全部趋势 →</RouterLink></header>
+        <DataLoadingNotice v-if="!signals" message="趋势信号正在单独加载…" />
+        <div v-else-if="leadingSignals.length" class="signal-grid">
+          <RouterLink v-for="signal in leadingSignals" :key="signal.insight_id" class="signal-card panel" :to="`/analytics/trends/${signal.insight_id}`">
+            <div><span>{{ signal.evidence_grade === 'strong' ? '强证据' : signal.evidence_grade === 'moderate' ? '中等证据' : '观察信号' }}</span><strong>{{ signal.direction === 'increasing' ? '↑' : signal.direction === 'decreasing' ? '↓' : '→' }} {{ points(signal.share_change_pp) }}</strong></div>
+            <h3>{{ signal.metric_name }}</h3><p>{{ signal.question }}</p>
+            <dl><div><dt>当前窗口</dt><dd>{{ percent(signal.recent_share) }}</dd></div><div><dt>对照窗口</dt><dd>{{ percent(signal.baseline_share) }}</dd></div></dl>
+            <small>代表项目：{{ signal.representative_projects.slice(0, 3).map((item) => item.project_name).join('、') || '暂无公开项目' }}</small>
+            <b>查看完整趋势 <span aria-hidden="true">→</span></b>
+          </RouterLink>
         </div>
-      </div>
-      <div class="chart-grid">
-        <ChartPanel
-          class="span-7"
-          title="每月项目收录量"
-          :subtitle="`最近 24 个月 · 全量去重项目 n=${overview?.meta.sample_size ?? 0}`"
-          :option="trendOption"
-          :data-columns="collectionColumns"
-          :data-rows="recentCollectionRows"
-          :download-name="`cid-insights-monthly-collection-${overview?.meta.data_version ?? 'current'}.csv`"
-        />
-        <ChartPanel
-          class="span-5"
-          title="来源板面构成"
-          :subtitle="`项目—板面归属 n=${sourceBoardDistribution?.sample_size ?? 0} · 项目可跨板面`"
-          :option="sourceBoardOption"
-          :data-columns="sourceBoardColumns"
-          :data-rows="sourceBoardRows"
-          :download-name="`cid-insights-source-boards-${overview?.meta.data_version ?? 'current'}.csv`"
-          note="多值构成 · 同一项目可能出现在多个来源板面"
-        />
-      </div>
-    </section>
+        <div v-else class="panel empty-block">当前没有通过公开门槛的趋势信号。</div>
+      </section>
 
-    <DataLoadErrorNotice
-      v-if="analyticsLoadError"
-      :message="analyticsLoadError"
-      @retry="loadAnalyticsSection"
-    />
-    <DataLoadErrorNotice
-      v-if="reportsLoadError"
-      :message="reportsLoadError"
-      @retry="loadReportsSection"
-    />
+      <MeaningBoundary />
 
-    <section v-if="analyticsLoading || reportsLoading" aria-label="聚合观察正在准备">
-      <DataLoadingNotice message="聚合观察与报告正在准备" />
-    </section>
+      <section>
+        <header class="section-heading"><div><p class="eyebrow">Latest reports</p><h2>最新分析报告</h2><p>报告综合解释经过验证的数据；周度报告已退出公共默认产品。</p></div><RouterLink class="text-link" to="/reports">查看全部报告 →</RouterLink></header>
+        <DataLoadingNotice v-if="!reports" message="正式报告正在单独加载…" />
+        <div v-else-if="publicReports.length" class="report-grid"><ReportCard v-for="report in publicReports" :key="report.report_id" :report="report" /></div>
+        <div v-else class="panel empty-block">当前没有可公开的月度、趋势或专题报告。</div>
+      </section>
 
-    <section v-else-if="publishedUserTaskCells.length || latestReport">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Evidence-qualified insights</p>
-          <h2>已达到门槛的聚合观察</h2>
-          <p>所有数字由正式分析资产确定性计算，并保留项目下钻和样本限制。</p>
+      <section>
+        <header class="section-heading"><div><p class="eyebrow">Recently collected</p><h2>最新收录项目</h2><p>“最新收录”表示最近进入当前项目样本，不等于项目最近发布。</p></div><RouterLink class="text-link" to="/projects">浏览完整项目库 →</RouterLink></header>
+        <div class="latest-projects">
+          <article v-for="project in latestProjects" :key="project.project_id" class="latest-project panel">
+            <div class="latest-project__meta"><span>收录于 {{ project.collected_on ?? '时间未知' }}</span><span>{{ project.developer_name }}</span></div>
+            <h3><RouterLink :to="`/projects/${project.project_id}`">{{ project.project_name }}</RouterLink></h3>
+            <p>{{ project.one_sentence }}</p>
+            <ProjectTagGroups :project="project" compact />
+            <RouterLink class="text-link" :to="`/projects/${project.project_id}`">查看完整项目分析 →</RouterLink>
+          </article>
         </div>
-          <RouterLink class="text-link" to="/data">查看统计门槛 →</RouterLink>
-      </div>
-      <div class="insight-grid">
-        <article v-if="publishedUserTaskCells.length" class="insight-card panel">
-          <div>
-            <p class="eyebrow">User × Job To Be Done</p>
-            <h3>首批用户任务聚集已经可解释</h3>
-            <p>
-              仅展示达到 n≥{{ analytics?.guardrails.minimum_projects_per_cell }}
-              的组合；其他低样本单元格继续抑制。
-            </p>
-          </div>
-          <ul>
-            <li v-for="cell in publishedUserTaskCells" :key="`${cell.x_value}-${cell.y_value}`">
-              <RouterLink
-                :to="{
-                  path: '/projects',
-                  query: {
-                    user: cell.x_value,
-                    jtbd: cell.y_value,
-                    analysis: 'approved',
-                  },
-                }"
-              >
-                <span>
-                  {{ labelDimensionValue('target_user', cell.x_value) }} ×
-                  {{ labelDimensionValue('primary_jtbd', cell.y_value) }}
-                </span>
-                <strong>{{ cell.count }} 个项目</strong>
-              </RouterLink>
-            </li>
-          </ul>
-          <RouterLink class="text-link" to="/insights/landscape">查看完整图谱 →</RouterLink>
-        </article>
-        <article v-if="latestReport" class="insight-card insight-card--report panel">
-          <div>
-            <p class="eyebrow">Verified project observation</p>
-            <h3>{{ latestReport.title }}</h3>
-            <p>{{ latestReport.summary }}</p>
-          </div>
-          <dl>
-            <div>
-              <dt>审核项目</dt>
-              <dd>{{ latestReport.project_count }}</dd>
-            </div>
-            <div>
-              <dt>证据声明</dt>
-              <dd>{{ latestReport.supported_claim_count }}</dd>
-            </div>
-            <div>
-              <dt>证据覆盖</dt>
-              <dd>
-                {{
-                  new Intl.NumberFormat('zh-CN', {
-                    style: 'percent',
-                    maximumFractionDigits: 0,
-                  }).format(latestReport.evidence_coverage)
-                }}
-              </dd>
-            </div>
-          </dl>
-          <RouterLink class="text-link" to="/insights/reports">阅读研究报告 →</RouterLink>
-        </article>
-      </div>
-    </section>
-
-    <section v-else>
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow">Insights & reports</p>
-          <h2>聚合洞察尚未达到发布门槛</h2>
-          <p>扩大已审核项目样本后，系统会自动生成用户任务图谱与项目观察。</p>
-        </div>
-        <RouterLink class="text-link" to="/data">查看发布门槛 →</RouterLink>
-      </div>
-    </section>
+      </section>
+    </template>
   </div>
 </template>
 
 <style scoped>
-.overview {
-  padding-top: 18px;
-}
-
-.hero {
-  display: grid;
-  min-height: 480px;
-  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 0.85fr);
-  gap: clamp(28px, 6vw, 90px);
-  align-items: center;
-  padding: clamp(42px, 7vw, 92px) clamp(0px, 3vw, 42px);
-}
-
-.hero__copy h1 {
-  max-width: 800px;
-  margin-bottom: 22px;
-  font-size: clamp(44px, 6vw, 82px);
-  font-weight: 570;
-  letter-spacing: -0.065em;
-  line-height: 1.04;
-}
-
-.hero__continuation {
-  display: block;
-}
-
-.hero__nowrap {
-  white-space: nowrap;
-}
-
-.hero__copy > p:not(.eyebrow) {
-  max-width: 620px;
-  color: var(--ink-soft);
-  font-size: 19px;
-}
-
-.hero__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 30px;
-}
-
-.signal {
-  padding: 28px;
-  border-top: 3px solid var(--blue);
-  border-bottom: 1px solid var(--line-strong);
-  background: var(--surface);
-  box-shadow: var(--shadow-float);
-}
-
-.signal__index {
-  display: block;
-  margin-bottom: 54px;
-  color: var(--blue);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.signal__label {
-  margin-bottom: 10px;
-  color: var(--ink-faint);
-  font-size: 12px;
-}
-
-.signal h2 {
-  margin-bottom: 22px;
-  font-size: clamp(25px, 3vw, 38px);
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.signal__evidence {
-  color: var(--ink-soft);
-}
-
-.signal__evidence strong {
-  color: var(--ink);
-  font-family: var(--font-mono);
-}
-
-.signal__footer {
-  display: flex;
-  gap: 16px;
-  justify-content: space-between;
-  margin-top: 30px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-  color: var(--ink-faint);
-  font-size: 11px;
-}
-
-.signal__footer a {
-  color: var(--blue);
-  font-weight: 700;
-}
-
-.metrics-strip {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.overview-map { display: grid; gap: 16px; }
-
-.metrics-strip > * + * {
-  border-left: 1px solid var(--line);
-}
-
-.project-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.empty-panel {
-  padding: 28px;
-  color: var(--ink-soft);
-}
-
-.insight-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.insight-card {
-  display: grid;
-  min-height: 360px;
-  gap: 28px;
-  align-content: space-between;
-  padding: clamp(24px, 4vw, 42px);
-  border-top: 3px solid var(--blue);
-}
-
-.insight-card--report {
-  border-top-color: var(--gold);
-}
-
-.insight-card h3 {
-  max-width: 620px;
-  margin-bottom: 12px;
-  font-size: clamp(28px, 3vw, 42px);
-  line-height: 1.12;
-}
-
-.insight-card p:not(.eyebrow) {
-  color: var(--ink-soft);
-}
-
-.insight-card ul,
-.insight-card dl {
-  margin: 0;
-}
-
-.insight-card ul {
-  display: grid;
-  gap: 8px;
-  padding: 0;
-  list-style: none;
-}
-
-.insight-card li a {
-  display: flex;
-  gap: 18px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.insight-card li strong {
-  flex: 0 0 auto;
-  color: var(--blue);
-  font-family: var(--font-mono);
-  font-size: 12px;
-}
-
-.insight-card dl {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  border-block: 1px solid var(--line);
-}
-
-.insight-card dl > div {
-  padding: 18px 0;
-}
-
-.insight-card dl > div + div {
-  padding-left: 18px;
-  border-left: 1px solid var(--line);
-}
-
-.insight-card dt {
-  color: var(--ink-faint);
-  font-size: 11px;
-}
-
-.insight-card dd {
-  margin: 5px 0 0;
-  font-family: var(--font-mono);
-  font-size: 28px;
-}
-
-@media (max-width: 1080px) {
-  .hero {
-    grid-template-columns: 1fr;
-  }
-
-  .metrics-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .project-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .insight-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 680px) {
-  .hero {
-    min-height: 0;
-    padding-block: 34px;
-  }
-
-  .hero__copy h1 {
-    font-size: 40px;
-  }
-
-  .signal__index {
-    margin-bottom: 32px;
-  }
-
-  .metrics-strip {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .metrics-strip > * + * {
-    border-left: 0;
-  }
-
-  .insight-card {
-    min-height: 0;
-  }
-}
+.overview-page { gap: 42px; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, .65fr); gap: clamp(32px, 6vw, 88px); margin-top: 28px; padding: clamp(30px, 5.5vw, 74px); border-top: 3px solid var(--blue); }
+.hero h1 { max-width: 900px; margin: 0 0 22px; font-size: clamp(44px, 6vw, 80px); line-height: 1.04; }
+.hero__copy > p:not(.eyebrow) { max-width: 790px; color: var(--ink-soft); font-size: 18px; }
+.hero__actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
+.hero__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.hero__facts > div { display: grid; align-content: center; min-height: 142px; padding: 18px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.hero__facts dt, .snapshot-card span { color: var(--ink-faint); font-size: 11px; }
+.hero__facts dd { margin: 4px 0 0; font-family: var(--font-mono); font-size: 32px; font-weight: 800; }
+.hero__facts .hero__note { margin: 0; color: var(--ink-faint); font-family: inherit; font-size: 11px; font-weight: 400; }
+.hero__facts .hero__date { font-size: 18px; }
+.snapshot-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
+.snapshot-card { padding: 20px; }
+.snapshot-card strong { display: block; margin: 8px 0; font-size: 29px; }
+.snapshot-card p { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.distribution-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+.distribution-card { padding: 22px; }
+.distribution-card > p { color: var(--ink-faint); font-size: 12px; }
+.distribution-card ol { display: grid; gap: 10px; padding: 0; list-style: none; }
+.distribution-card li { display: grid; grid-template-columns: minmax(86px,.8fr) minmax(80px,1fr) 48px; gap: 8px; align-items: center; font-size: 12px; }
+.distribution-card__bar { height: 7px; overflow: hidden; border-radius: 99px; background: var(--surface-muted); }
+.distribution-card__bar i { display: block; height: 100%; background: var(--blue); }
+.signal-grid, .report-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.signal-card { display: grid; gap: 12px; padding: 22px; transition: border-color 160ms ease, transform 160ms ease; }
+.signal-card:hover { border-color: var(--blue); transform: translateY(-2px); }
+.signal-card > div:first-child, .latest-project__meta { display: flex; gap: 12px; justify-content: space-between; color: var(--ink-faint); font-size: 11px; }
+.signal-card > div:first-child span { color: var(--blue); font-weight: 700; }
+.signal-card h3 { margin: 0; font-size: 22px; }
+.signal-card p { margin: 0; color: var(--ink-soft); }
+.signal-card dl { display: flex; gap: 28px; margin: 0; }
+.signal-card dl div { display: grid; }
+.signal-card dt, .signal-card small { color: var(--ink-faint); font-size: 10px; }
+.signal-card dd { margin: 0; font-family: var(--font-mono); font-size: 18px; font-weight: 700; }
+.signal-card b { color: var(--blue); font-size: 12px; }
+.latest-projects { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.latest-project { display: grid; gap: 13px; align-content: start; padding: 22px; }
+.latest-project h3 { margin: 0; font-size: 23px; }
+.latest-project > p { margin: 0; color: var(--ink-soft); }
+.empty-block { padding: 24px; color: var(--ink-soft); }
+@media (max-width: 1000px) { .hero, .distribution-grid { grid-template-columns: 1fr; } .snapshot-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 680px) { .overview-page { gap: 30px; } .hero { grid-template-columns: 1fr; } .hero h1 { font-size: 43px; } .hero__facts, .snapshot-grid, .signal-grid, .report-grid, .latest-projects { grid-template-columns: 1fr; } }
 </style>

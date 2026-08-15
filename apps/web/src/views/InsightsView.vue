@@ -3,157 +3,156 @@ import { computed, onMounted, ref } from 'vue'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
-import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
-import ReadingGuide from '@/components/presentation/ReadingGuide.vue'
+import MeaningBoundary from '@/components/data/MeaningBoundary.vue'
+import TimeScope from '@/components/data/TimeScope.vue'
+import SectionNav from '@/components/layout/SectionNav.vue'
+import ReportCard from '@/components/reports/ReportCard.vue'
 import {
   loadMacroReportIndex,
   loadMatrixIndex,
   loadOverview,
-  loadPresentation,
-  loadPresentationCoverage,
+  loadPresentationCoverageSummary,
   loadSignalIndex,
   type MacroReportIndexPayload,
   type MatrixIndexPayload,
   type OverviewPayload,
-  type PresentationCoveragePayload,
-  type PresentationPayload,
+  type PresentationCoverageSummaryPayload,
   type SignalIndexPayload,
 } from '@/data/serving'
-import { labelDimension } from '@/taxonomy/labels'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 const overview = ref<OverviewPayload>()
-const presentation = ref<PresentationPayload>()
-const coverage = ref<PresentationCoveragePayload>()
 const signals = ref<SignalIndexPayload>()
 const matrices = ref<MatrixIndexPayload>()
 const reports = ref<MacroReportIndexPayload>()
+const coverage = ref<PresentationCoverageSummaryPayload>()
 const loadError = ref('')
-
-const ready = computed(() =>
-  Boolean(
-    overview.value &&
-      presentation.value &&
-      coverage.value &&
-      signals.value &&
-      matrices.value &&
-      reports.value,
-  ),
-)
 
 async function loadPageData(): Promise<void> {
   loadError.value = ''
   try {
-    const values = await Promise.all([
-      loadOverview(),
-      loadPresentation(),
-      loadPresentationCoverage(),
-      loadSignalIndex(),
-      loadMatrixIndex(),
-      loadMacroReportIndex(),
+    ;[overview.value, signals.value, matrices.value, reports.value, coverage.value] = await Promise.all([
+      loadOverview(), loadSignalIndex(), loadMatrixIndex(), loadMacroReportIndex(), loadPresentationCoverageSummary(),
     ])
-    ;[overview.value, presentation.value, coverage.value, signals.value, matrices.value, reports.value] =
-      values
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '无法读取生态洞察目录。'
+    loadError.value = error instanceof Error ? error.message : '无法读取数据与趋势。'
   }
 }
-
 onMounted(loadPageData)
 
-const leadingDimensions = computed(() =>
-  Object.entries(signals.value?.dimension_counts ?? {})
-    .sort((left, right) => right[1] - left[1])
-    .slice(0, 4),
-)
+const snapshotDate = computed(() => overview.value?.meta.source_snapshot_generated_at ?? overview.value?.meta.generated_at)
+const latestCompleteMonth = computed(() => {
+  if (!overview.value || !snapshotDate.value) return undefined
+  const currentMonth = snapshotDate.value.slice(0, 7)
+  return [...overview.value.monthly_collection].reverse().find((item) => item.month < currentMonth)
+})
+const publicReports = computed(() => (reports.value?.reports ?? []).filter((item) => item.report_type !== 'weekly'))
+const latestReport = computed<MacroReportIndexPayload['reports'][number] | undefined>(() => publicReports.value[0])
+const leadingSignals = computed(() => signals.value?.signals.slice(0, 5) ?? [])
+const metric = (id: string) => overview.value?.metrics.find((item) => item.metric_id === id)
+const percent = (value: number) => new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 }).format(value)
+const routes = [
+  { name: '总体统计', summary: '截至当前，项目样本主要集中在哪些方向？', action: '查看完整统计', to: '/analytics/overview', tone: 'blue' },
+  { name: '月度观察', summary: '最新完整月份收录了什么，构成有什么不同？', action: '查看月度观察', to: '/analytics/monthly', tone: 'gold' },
+  { name: '趋势分析', summary: '哪些方向持续增长、减弱或发生结构变化？', action: '查看趋势信号', to: '/analytics/trends', tone: 'ink' },
+  { name: '关系图谱', summary: '哪些用户、任务、产品和技术经常共同出现？', action: '探索关系图谱', to: '/analytics/relationships', tone: 'olive' },
+]
 </script>
 
 <template>
-  <div class="page insights-home">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">Ecosystem insights</p>
-        <h1 class="page-title">先知道有哪些成果，再选择要深入的问题。</h1>
-        <p class="page-lede">
-          趋势回答“什么在变化”，关系图谱回答“什么共同出现”，报告把经过验证的数字组织成可阅读结论。
-        </p>
-      </div>
-    </header>
-
+  <div class="page analytics-home">
+    <SectionNav section="analytics" />
+    <header class="page-header"><div><p class="eyebrow">Data & trends</p><h1 class="page-title">数据与趋势</h1><p class="page-lede">从当前样本全貌开始，继续查看完整月份的新增、跨月变化，以及用户、产品和技术之间的共同出现关系。</p></div></header>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
-    <DataLoadingNotice v-else-if="!ready" message="正在核对洞察模块与成果覆盖…" />
+    <DataLoadingNotice v-else-if="!overview || !signals || !matrices || !reports" message="正在组织当前统计、趋势和报告…" />
 
-    <template v-else>
-      <DataScopeNotice v-if="overview" :meta="overview.meta" />
-      <ReadingGuide :levels="presentation?.reading_levels ?? []" />
+    <template v-if="overview && signals && matrices && reports">
+      <TimeScope scope="snapshot" :as-of="snapshotDate" :sample-count="overview.meta.sample_size" :data-updated-at="overview.meta.generated_at" />
 
-      <section class="insight-route-grid" aria-label="生态洞察模块">
-        <RouterLink class="insight-route panel insight-route--blue" to="/insights/trends">
-          <span class="insight-route__number">{{ signals?.total }}</span>
-          <div>
-            <p class="eyebrow">趋势</p>
-            <h2>哪些构成正在变化？</h2>
-            <p>完整保留全部研究信号，先看证据等级和两期变化，再进入指标口径与代表项目。</p>
-            <small>
-              {{ leadingDimensions.map(([dimension, count]) => `${labelDimension(dimension)} ${count}`).join(' · ') }}
-            </small>
-          </div>
-        </RouterLink>
-
-        <RouterLink class="insight-route panel insight-route--gold" to="/insights/landscape">
-          <span class="insight-route__number">{{ matrices?.total }}</span>
-          <div>
-            <p class="eyebrow">关系图谱</p>
-            <h2>哪些用户、任务与技术共同出现？</h2>
-            <p>从问题导向的矩阵进入全部单元格、关联结构汇总和真实项目，不把共现误写成因果。</p>
-            <small>{{ coverage?.entries.find((item) => item.result_type === 'association_rules')?.total }} 条关联规则</small>
-          </div>
-        </RouterLink>
-
-        <RouterLink class="insight-route panel insight-route--ink" to="/insights/reports">
-          <span class="insight-route__number">{{ reports?.total }}</span>
-          <div>
-            <p class="eyebrow">研究报告</p>
-            <h2>经过验证的数字意味着什么？</h2>
-            <p>阅读周报、月报与趋势报告；每条结论保留证据等级、替代解释、限制和类型化引用。</p>
-            <small>确定性校验通过后才进入报告中心</small>
-          </div>
-        </RouterLink>
+      <section class="analytics-lead panel">
+        <div><p class="eyebrow">Current data</p><h2>先看当前样本，再看变化</h2><p>当前共有 {{ overview.meta.sample_size.toLocaleString('zh-CN') }} 个项目样本；{{ overview.meta.analyzed_sample_size.toLocaleString('zh-CN') }} 个已完成当前标准的产品与技术分析。最新完整月份为 {{ latestCompleteMonth?.month ?? '尚无' }}，当月新增收录 {{ latestCompleteMonth?.count ?? 0 }} 个项目。</p></div>
+        <dl>
+          <div><dt>项目样本</dt><dd>{{ metric('projects_total')?.value.toLocaleString('zh-CN') }}</dd></div>
+          <div><dt>开发者</dt><dd>{{ metric('developers_total')?.value.toLocaleString('zh-CN') }}</dd></div>
+          <div><dt>公开趋势信号</dt><dd>{{ signals.total.toLocaleString('zh-CN') }}</dd></div>
+          <div><dt>关系矩阵</dt><dd>{{ matrices.total.toLocaleString('zh-CN') }}</dd></div>
+        </dl>
       </section>
 
-      <section class="coverage-note panel">
-        <div>
-          <p class="eyebrow">Result coverage</p>
-          <h2>{{ coverage?.complete ? '当前正式成果均有可到达入口。' : '部分成果尚未形成可到达入口。' }}</h2>
-          <p>页面默认只展示最重要的信息；完整对象通过详情、分页和研究目录保留。</p>
+      <section>
+        <header class="section-heading"><div><p class="eyebrow">Main composition</p><h2>主要构成</h2><p>截至当前的三个直观分布，完整图表和表格在总体统计页。</p></div><RouterLink class="text-link" to="/analytics/overview">查看完整总体统计 →</RouterLink></header>
+        <div class="composition-grid">
+          <article v-for="distribution in overview.distributions.filter((item) => ['primary_domain','ai_role','status'].includes(item.dimension))" :key="distribution.dimension" class="composition panel">
+            <h3>{{ distribution.dimension === 'primary_domain' ? '项目领域' : distribution.dimension === 'ai_role' ? 'AI 角色' : '项目状态' }}</h3>
+            <ol><li v-for="item in distribution.items.slice(0, 5)" :key="item.value"><span>{{ labelDimensionValue(distribution.dimension, item.value) }}</span><i><b :style="{ width: `${Math.max(2, item.share * 100)}%` }"></b></i><strong>{{ percent(item.share) }}</strong></li></ol>
+          </article>
         </div>
-        <RouterLink class="button" to="/data">查看成果覆盖清单</RouterLink>
       </section>
+
+      <section>
+        <header class="section-heading"><div><p class="eyebrow">Published signals</p><h2>重要趋势</h2><p>所有变化都以收录月份为时间轴，并标明当前值、对照值和百分点变化。</p></div><RouterLink class="text-link" to="/analytics/trends">查看全部 {{ signals.total }} 条趋势 →</RouterLink></header>
+        <div class="signal-list">
+          <RouterLink v-for="signal in leadingSignals" :key="signal.insight_id" class="signal-row panel" :to="`/analytics/trends/${signal.insight_id}`">
+            <div><span>{{ signal.evidence_grade === 'strong' ? '强证据' : signal.evidence_grade === 'moderate' ? '中等证据' : '观察信号' }}</span><h3>{{ signal.metric_name }}</h3><p>{{ signal.question }}</p></div>
+            <dl><div><dt>当前</dt><dd>{{ percent(signal.recent_share) }}</dd></div><div><dt>对照</dt><dd>{{ percent(signal.baseline_share) }}</dd></div><div><dt>变化</dt><dd>{{ signal.share_change_pp > 0 ? '+' : '' }}{{ signal.share_change_pp.toFixed(1) }} 个百分点</dd></div></dl>
+            <strong>查看完整趋势 <span aria-hidden="true">→</span></strong>
+          </RouterLink>
+        </div>
+      </section>
+
+      <section v-if="latestReport">
+        <header class="section-heading"><div><p class="eyebrow">Latest report</p><h2>最新综合分析</h2><p>数据与趋势回答“观察到了什么”，报告进一步解释这些观察可能意味着什么。</p></div><RouterLink class="text-link" to="/reports">进入分析报告 →</RouterLink></header>
+        <ReportCard :report="latestReport" />
+      </section>
+
+      <MeaningBoundary />
+
+      <section>
+        <header class="section-heading"><div><p class="eyebrow">Explore</p><h2>选择分析内容</h2><p>每个入口都是可访问的真实链接，并说明进入后会看到什么。</p></div></header>
+        <nav class="analytics-routes" aria-label="数据与趋势模块入口">
+          <RouterLink v-for="item in routes" :key="item.to" :class="`analytics-route analytics-route--${item.tone} panel`" :to="item.to">
+            <span aria-hidden="true"></span><div><h3>{{ item.name }}</h3><p>{{ item.summary }}</p><strong>{{ item.action }} <span aria-hidden="true">→</span></strong></div>
+          </RouterLink>
+        </nav>
+      </section>
+
+      <aside class="coverage panel"><div><p class="eyebrow">Results coverage</p><h2>{{ coverage?.complete ? '当前正式成果均有明确处置。' : '部分成果需要管理员复核。' }}</h2><p>项目、趋势、矩阵、图表、数据集和公开报告都可以从主页面进入详情或完整数据；管理员与私有资产不发送到公众阅读入口。</p></div><RouterLink class="button" to="/analytics/research/charts">浏览完整研究图表</RouterLink></aside>
     </template>
   </div>
 </template>
 
 <style scoped>
-.insight-route-grid { display: grid; gap: 16px; }
-.insight-route {
-  display: grid;
-  min-height: 260px;
-  grid-template-columns: minmax(120px, 0.25fr) minmax(0, 1fr);
-  gap: clamp(24px, 5vw, 72px);
-  align-items: center;
-  padding: clamp(26px, 5vw, 58px);
-  border-top: 3px solid var(--blue);
-}
-.insight-route--gold { border-top-color: var(--gold); }
-.insight-route--ink { border-top-color: var(--ink); }
-.insight-route__number { font-family: var(--font-mono); font-size: clamp(54px, 8vw, 106px); letter-spacing: -0.08em; }
-.insight-route h2 { margin-bottom: 12px; font-size: clamp(28px, 4vw, 46px); }
-.insight-route p:not(.eyebrow) { max-width: 760px; color: var(--ink-soft); }
-.insight-route small { color: var(--ink-faint); }
-.coverage-note { display: flex; gap: 24px; align-items: center; justify-content: space-between; padding: 28px; }
-.coverage-note h2 { margin-bottom: 6px; }
-.coverage-note p:last-child { margin: 0; color: var(--ink-soft); }
-@media (max-width: 680px) {
-  .insight-route { min-height: 0; grid-template-columns: 1fr; gap: 12px; }
-  .coverage-note { align-items: flex-start; flex-direction: column; }
-}
+.analytics-home { gap: 34px; }
+.analytics-lead { display: grid; grid-template-columns: 1.1fr .9fr; gap: 36px; padding: clamp(24px,4vw,44px); border-top: 3px solid var(--blue); }
+.analytics-lead h2 { font-size: 34px; }
+.analytics-lead > div > p:last-child { color: var(--ink-soft); font-size: 16px; }
+.analytics-lead dl { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
+.analytics-lead dl div { padding: 16px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.analytics-lead dt { color: var(--ink-faint); font-size: 10px; }
+.analytics-lead dd { margin: 3px 0 0; font-family: var(--font-mono); font-size: 26px; font-weight: 800; }
+.composition-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.composition { padding: 20px; }
+.composition ol { display: grid; gap: 10px; padding: 0; list-style: none; }
+.composition li { display: grid; grid-template-columns: minmax(80px,.9fr) 1fr 48px; gap: 8px; align-items: center; font-size: 11px; }
+.composition i { height: 7px; overflow: hidden; border-radius: 99px; background: var(--surface-muted); }
+.composition b { display: block; height: 100%; background: var(--blue); }
+.signal-list { display: grid; gap: 10px; }
+.signal-row { display: grid; grid-template-columns: minmax(240px,1fr) minmax(300px,.8fr) auto; gap: 24px; align-items: center; padding: 18px 20px; transition: border-color 160ms ease; }
+.signal-row:hover { border-color: var(--blue); }
+.signal-row h3 { margin: 4px 0; }
+.signal-row p { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.signal-row > div > span { color: var(--blue); font-size: 10px; font-weight: 700; }
+.signal-row dl { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin: 0; }
+.signal-row dt { color: var(--ink-faint); font-size: 9px; }
+.signal-row dd { margin: 0; font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+.signal-row > strong { color: var(--blue); font-size: 11px; }
+.analytics-routes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.analytics-route { display: grid; grid-template-columns: 10px 1fr; gap: 16px; min-height: 180px; padding: 23px; transition: transform 160ms ease, border-color 160ms ease; }
+.analytics-route:hover { border-color: var(--blue); transform: translateY(-2px); }
+.analytics-route > span { width: 8px; height: 42px; border-radius: 99px; background: var(--blue); }
+.analytics-route--gold > span { background: var(--gold); }.analytics-route--ink > span { background: var(--ink); }.analytics-route--olive > span { background: var(--olive); }
+.analytics-route h3 { margin: 0; font-size: 23px; }.analytics-route p { color: var(--ink-soft); }.analytics-route strong { color: var(--blue); font-size: 12px; }
+.coverage { display: flex; gap: 24px; align-items: center; justify-content: space-between; padding: 24px; }.coverage h2 { margin-bottom: 5px; }.coverage p:last-child { margin: 0; color: var(--ink-soft); }
+@media (max-width: 900px) { .analytics-lead, .signal-row { grid-template-columns: 1fr; }.composition-grid { grid-template-columns: 1fr; }.signal-row dl { max-width: 520px; } }
+@media (max-width: 620px) { .analytics-routes { grid-template-columns: 1fr; }.coverage { align-items: flex-start; flex-direction: column; } }
 </style>

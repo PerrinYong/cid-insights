@@ -209,6 +209,14 @@ const dimensionLabels: Record<string, Record<string, string>> = {
   technical_domain: technicalDomainLabels,
   technical_layer: technicalLayerLabels,
   technology: technologyLabels,
+  pricing_model: {
+    free: '免费', freemium: '免费增值', one_time: '一次性付费', subscription: '订阅',
+    usage_based: '按用量付费', open_source: '开源', donation: '捐赠', advertising: '广告', unknown: '待判断',
+  },
+  monetization_status: {
+    monetized: '已商业化', planned: '计划商业化', not_monetized: '暂未商业化', unknown: '待判断',
+  },
+  open_source: { yes: '开源', no: '闭源', partial: '部分开源', unknown: '待判断' },
 }
 
 const dimensionNameLabels: Record<string, string> = {
@@ -226,6 +234,8 @@ const dimensionNameLabels: Record<string, string> = {
   technical_layer: '技术层级',
   technology: '明确技术',
   pricing_model: '定价模式',
+  monetization_status: '商业化状态',
+  open_source: '开源状态',
 }
 
 const claimKindLabels: Record<string, string> = {

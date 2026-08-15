@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
+import SectionNav from '@/components/layout/SectionNav.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import {
   loadChartDatasetPage,
@@ -64,6 +66,8 @@ function projectIds(row: Record<string, unknown>): string[] { return Array.isArr
 
 <template>
   <div class="page chart-dataset">
+    <SectionNav section="analytics" />
+    <Breadcrumbs current="完整图表数据" />
     <header class="page-header"><div><p class="eyebrow">Complete chart dataset</p><h1 class="page-title">完整图表数据</h1><p class="page-lede">图表为可读性可以只绘制部分行；这里按页保留数据集的全部当前行和项目下钻。</p></div></header>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!resultPage" message="正在读取完整图表数据页…" />

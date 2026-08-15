@@ -5,6 +5,9 @@ import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.v
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
+import MeaningBoundary from '@/components/data/MeaningBoundary.vue'
+import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
+import SectionNav from '@/components/layout/SectionNav.vue'
 import {
   loadLandscapeAnalytics,
   loadAssociationIndex,
@@ -85,10 +88,12 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
 
 <template>
   <div class="page">
+    <SectionNav section="analytics" />
+    <Breadcrumbs current="关系图谱" />
     <header class="page-header">
       <div>
         <p class="eyebrow">Landscape</p>
-        <h1 class="page-title">从项目清单，走向需求与产品机制图谱。</h1>
+        <h1 class="page-title">关系图谱</h1>
         <p class="page-lede">
           图谱只使用通过质量审查的用户、任务、能力和产品形态标签，不从项目名称猜测关系。
         </p>
@@ -102,6 +107,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
     />
     <DataLoadingNotice v-else-if="!dataReady" message="正在读取图谱与样本门槛…" />
     <DataScopeNotice v-else-if="overview" :meta="overview.meta" />
+    <MeaningBoundary v-if="overview" />
 
     <section v-if="dataReady && !eligibleCells.length" class="landscape-empty panel">
       <span class="landscape-empty__index">MATRIX / PENDING</span>
@@ -136,7 +142,8 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
       <header>
         <div>
           <p class="eyebrow">User × Job To Be Done</p>
-          <h2>哪些用户任务正在形成项目聚集？</h2>
+          <h2>用户任务聚集</h2>
+          <p>哪些目标用户与任务经常在同一批项目中共同出现？</p>
         </div>
         <p>
           仅展示 n≥{{ analytics?.guardrails.minimum_projects_per_cell }} 的单元格；
@@ -191,7 +198,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
           <h2>全部 {{ matrixIndex?.total }} 个关系矩阵</h2>
           <p>摘要用于快速选择问题；每个矩阵的全部单元格通过分页详情保留。</p>
         </div>
-        <RouterLink class="button" to="/insights/landscape/associations">
+        <RouterLink class="button" to="/analytics/relationships/associations">
           查看 {{ associationIndex?.total }} 条规则的结构汇总
         </RouterLink>
       </div>
@@ -200,7 +207,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
           v-for="matrix in matrixIndex?.matrices"
           :key="matrix.matrix_id"
           class="matrix-card panel"
-          :to="`/insights/landscape/${matrix.matrix_id}`"
+          :to="`/analytics/relationships/${matrix.matrix_id}`"
         >
           <span>{{ matrix.cell_count }} 个单元格</span>
           <h3>{{ labelDimension(matrix.x_dimension) }} × {{ labelDimension(matrix.y_dimension) }}</h3>

@@ -15,7 +15,8 @@ import TopNav from '@/components/layout/TopNav.vue'
         <span>看见项目，也看见项目背后的需求与趋势。</span>
       </div>
       <div class="footer__links">
-        <RouterLink to="/data">数据与方法</RouterLink>
+        <RouterLink to="/analytics">数据与趋势</RouterLink>
+        <RouterLink to="/reports">分析报告</RouterLink>
         <a href="https://github.com/1c7/chinese-independent-developer" target="_blank" rel="noreferrer">
           上游项目 ↗
         </a>

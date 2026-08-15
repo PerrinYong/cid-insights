@@ -7,8 +7,12 @@ import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.v
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
+import MeaningBoundary from '@/components/data/MeaningBoundary.vue'
+import TimeScope from '@/components/data/TimeScope.vue'
 import InsightCandidateGroups from '@/components/trends/InsightCandidateGroups.vue'
 import EvidenceGrade from '@/components/data/EvidenceGrade.vue'
+import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
+import SectionNav from '@/components/layout/SectionNav.vue'
 import {
   loadProjectReferences,
   loadOverview,
@@ -85,6 +89,8 @@ const statusRows = computed(() => {
   }))
 })
 const trendWindows = computed(() => analytics.value?.trend_windows ?? [])
+const trendPeriodStart = computed(() => trendWindows.value.find((item) => item.window === 'comparison')?.start)
+const trendPeriodEnd = computed(() => trendWindows.value.find((item) => item.window === 'recent')?.end)
 const researchChartIds = [
   'chart-validated-signals',
   'chart-calendar_month-primary_domain',
@@ -204,13 +210,14 @@ const statusOption = computed<EChartsCoreOption>(() => {
 
 <template>
   <div class="page">
+    <SectionNav section="analytics" />
+    <Breadcrumbs current="趋势分析" />
     <header class="page-header">
       <div>
         <p class="eyebrow">Trends</p>
-        <h1 class="page-title">先准确描述收录变化，再解释产品趋势。</h1>
+        <h1 class="page-title">趋势分析</h1>
         <p class="page-lede">
-          当前展示全量收录时间序列，并把达到门槛的语义变化作为待验证信号；
-          每条信号同时保留两期样本、代表项目与解释边界。
+          哪些需求、产品、商业和技术方向持续增长、减弱或发生结构变化？每条信号都保留两期样本、代表项目与解释边界。
         </p>
       </div>
       <div class="period-switch">
@@ -245,6 +252,15 @@ const statusOption = computed<EChartsCoreOption>(() => {
     />
     <DataLoadingNotice v-else-if="!dataReady" message="正在读取趋势与比较窗口…" />
     <DataScopeNotice v-else-if="overview" :meta="overview.meta" />
+    <TimeScope
+      v-if="overview && trendPeriodStart && trendPeriodEnd"
+      scope="trend"
+      :period-start="trendPeriodStart"
+      :period-end="trendPeriodEnd"
+      :sample-count="overview.meta.analyzed_sample_size"
+      :data-updated-at="overview.meta.generated_at"
+    />
+    <MeaningBoundary v-if="overview" />
 
     <section
       v-if="dataReady && !analytics?.insight_candidates.length"
@@ -290,10 +306,11 @@ const statusOption = computed<EChartsCoreOption>(() => {
           v-for="signal in leadingSignals"
           :key="signal.insight_id"
           class="panel"
-          :to="`/insights/trends/${signal.insight_id}`"
+          :to="`/analytics/trends/${signal.insight_id}`"
         >
           <EvidenceGrade :grade="signal.evidence_grade" />
-          <h3>{{ signal.question }}</h3>
+          <h3>{{ signal.metric_name }}</h3>
+          <p>{{ signal.question }}</p>
           <p>
             近期 {{ percentage.format(signal.recent_share) }}；基线
             {{ percentage.format(signal.baseline_share) }}；变化
@@ -341,7 +358,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
           <thead><tr><th>信号</th><th>维度</th><th>近期 / 基线</th><th>变化</th><th>证据</th></tr></thead>
           <tbody>
             <tr v-for="signal in visibleSignals" :key="signal.insight_id">
-              <th scope="row"><RouterLink :to="`/insights/trends/${signal.insight_id}`">{{ signal.metric_name }}</RouterLink></th>
+              <th scope="row"><RouterLink :to="`/analytics/trends/${signal.insight_id}`">{{ signal.metric_name }}</RouterLink></th>
               <td>{{ labelDimension(signal.dimension ?? 'not_applicable') }}<small v-if="signal.dimension_value">{{ labelDimensionValue(signal.dimension ?? '', signal.dimension_value) }}</small></td>
               <td>{{ percentage.format(signal.recent_share) }} / {{ percentage.format(signal.baseline_share) }}</td>
               <td :class="signal.share_change_pp >= 0 ? 'positive' : 'negative'">{{ signal.share_change_pp >= 0 ? '+' : '' }}{{ signal.share_change_pp.toFixed(1) }} pp</td>

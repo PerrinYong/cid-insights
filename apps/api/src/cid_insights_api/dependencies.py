@@ -40,8 +40,31 @@ def require_write_authorization(
         )
 
 
+def require_admin_authorization(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    expected_token = request.app.state.admin_token
+    if expected_token is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="administrator API is not configured",
+        )
+    scheme, _, supplied_token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not secrets.compare_digest(
+        supplied_token,
+        expected_token,
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="invalid administrator bearer token",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
 ApiStoreDependency = Annotated[ApiStore, Depends(require_api_store)]
 WriteAuthorizationDependency = Annotated[None, Depends(require_write_authorization)]
+AdminAuthorizationDependency = Annotated[None, Depends(require_admin_authorization)]
 IdempotencyKey = Annotated[
     str,
     Header(alias="Idempotency-Key", min_length=8, max_length=160),

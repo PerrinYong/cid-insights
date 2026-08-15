@@ -6,6 +6,7 @@ import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
+import ProjectTagGroups from '@/components/projects/ProjectTagGroups.vue'
 import { downloadCsv } from '@/data/csv'
 import {
   loadProjectCatalog,
@@ -59,6 +60,11 @@ const capabilityFilter = ref(
 const technologyFilter = ref(
   typeof route.query.technology === 'string' ? route.query.technology : '',
 )
+const humanNeedFilter = ref(typeof route.query.need === 'string' ? route.query.need : '')
+const technicalDomainFilter = ref(typeof route.query.technicalDomain === 'string' ? route.query.technicalDomain : '')
+const pricingModelFilter = ref(typeof route.query.pricing === 'string' ? route.query.pricing : '')
+const monetizationFilter = ref(typeof route.query.monetization === 'string' ? route.query.monetization : '')
+const openSourceFilter = ref(typeof route.query.openSource === 'string' ? route.query.openSource : '')
 const sort = ref<ProjectSort>(
   route.query.sort === 'collected_asc' ||
   route.query.sort === 'name_asc' ||
@@ -82,6 +88,15 @@ const projectExportColumns = [
   { key: 'usage_contexts', label: '使用场景' },
   { key: 'product_forms', label: '产品形态' },
   { key: 'ai_role', label: 'AI 角色' },
+  { key: 'human_needs', label: '人类需要' },
+  { key: 'capabilities', label: '核心能力' },
+  { key: 'delivery_modes', label: '交付方式' },
+  { key: 'monetization_status', label: '商业化状态' },
+  { key: 'pricing_models', label: '定价模式' },
+  { key: 'technical_domains', label: '技术范畴' },
+  { key: 'technical_layers', label: '技术层级' },
+  { key: 'technologies', label: '明确技术' },
+  { key: 'open_source', label: '开源状态' },
   { key: 'one_sentence', label: '一句话说明' },
 ]
 
@@ -114,6 +129,11 @@ watch(
     deliveryModeFilter,
     capabilityFilter,
     technologyFilter,
+    humanNeedFilter,
+    technicalDomainFilter,
+    pricingModelFilter,
+    monetizationFilter,
+    openSourceFilter,
     sort,
   ],
   () => {
@@ -132,6 +152,11 @@ watch(
         ...(deliveryModeFilter.value ? { delivery: deliveryModeFilter.value } : {}),
         ...(capabilityFilter.value ? { capability: capabilityFilter.value } : {}),
         ...(technologyFilter.value ? { technology: technologyFilter.value } : {}),
+        ...(humanNeedFilter.value ? { need: humanNeedFilter.value } : {}),
+        ...(technicalDomainFilter.value ? { technicalDomain: technicalDomainFilter.value } : {}),
+        ...(pricingModelFilter.value ? { pricing: pricingModelFilter.value } : {}),
+        ...(monetizationFilter.value ? { monetization: monetizationFilter.value } : {}),
+        ...(openSourceFilter.value ? { openSource: openSourceFilter.value } : {}),
         ...(sort.value !== 'collected_desc' ? { sort: sort.value } : {}),
       },
     })
@@ -158,6 +183,11 @@ const hasActiveQuery = computed(
       deliveryModeFilter.value ||
       capabilityFilter.value ||
       technologyFilter.value ||
+      humanNeedFilter.value ||
+      technicalDomainFilter.value ||
+      pricingModelFilter.value ||
+      monetizationFilter.value ||
+      openSourceFilter.value ||
       sort.value !== 'collected_desc',
     ),
 )
@@ -206,6 +236,11 @@ const filteredProjects = computed(() => {
     deliveryMode: deliveryModeFilter.value,
     capability: capabilityFilter.value,
     technology: technologyFilter.value,
+    humanNeed: humanNeedFilter.value,
+    technicalDomain: technicalDomainFilter.value,
+    pricingModel: pricingModelFilter.value,
+    monetizationStatus: monetizationFilter.value,
+    openSource: openSourceFilter.value,
   }
   return hasActiveQuery.value
     ? filterProjects(projectIndex.value?.projects ?? [], filters)
@@ -224,6 +259,11 @@ const sourceBoardOptions = computed(() => facet('source_board'))
 const deliveryModeOptions = computed(() => facet('delivery_mode'))
 const capabilityOptions = computed(() => facet('capability'))
 const technologyOptions = computed(() => facet('technology'))
+const humanNeedOptions = computed(() => facet('human_need'))
+const technicalDomainOptions = computed(() => facet('technical_domain'))
+const pricingModelOptions = computed(() => facet('pricing_model'))
+const monetizationOptions = computed(() => facet('monetization_status'))
+const openSourceOptions = computed(() => facet('open_source'))
 const activeAdvancedFilterCount = computed(
   () =>
     [
@@ -232,6 +272,11 @@ const activeAdvancedFilterCount = computed(
       deliveryModeFilter.value,
       capabilityFilter.value,
       technologyFilter.value,
+      humanNeedFilter.value,
+      technicalDomainFilter.value,
+      pricingModelFilter.value,
+      monetizationFilter.value,
+      openSourceFilter.value,
     ].filter(Boolean).length,
 )
 
@@ -248,6 +293,11 @@ function clearFilters(): void {
   deliveryModeFilter.value = ''
   capabilityFilter.value = ''
   technologyFilter.value = ''
+  humanNeedFilter.value = ''
+  technicalDomainFilter.value = ''
+  pricingModelFilter.value = ''
+  monetizationFilter.value = ''
+  openSourceFilter.value = ''
   sort.value = 'collected_desc'
 }
 
@@ -287,6 +337,11 @@ async function exportFilteredProjects(): Promise<void> {
       deliveryMode: deliveryModeFilter.value,
       capability: capabilityFilter.value,
       technology: technologyFilter.value,
+      humanNeed: humanNeedFilter.value,
+      technicalDomain: technicalDomainFilter.value,
+      pricingModel: pricingModelFilter.value,
+      monetizationStatus: monetizationFilter.value,
+      openSource: openSourceFilter.value,
     }),
     sort.value,
   )
@@ -308,6 +363,15 @@ async function exportFilteredProjects(): Promise<void> {
       usage_contexts: project.usage_contexts.join(' | '),
       product_forms: project.product_forms.join(' | '),
       ai_role: project.ai_role,
+      human_needs: (project.human_need_tags ?? []).join(' | '),
+      capabilities: project.capability_tags.join(' | '),
+      delivery_modes: project.delivery_modes.join(' | '),
+      monetization_status: project.monetization_status,
+      pricing_models: (project.pricing_models ?? []).join(' | '),
+      technical_domains: (project.technical_domain_tags ?? []).join(' | '),
+      technical_layers: (project.technical_layer_tags ?? []).join(' | '),
+      technologies: project.technology_tags.join(' | '),
+      open_source: project.open_source,
       one_sentence: project.one_sentence,
     })),
   )
@@ -481,6 +545,26 @@ async function exportFilteredProjects(): Promise<void> {
               </option>
             </select>
           </label>
+          <label>
+            <span>人类需要</span>
+            <select v-model="humanNeedFilter"><option value="">全部</option><option v-for="value in humanNeedOptions" :key="value" :value="value">{{ labelDimensionValue('human_need', value) }}</option></select>
+          </label>
+          <label>
+            <span>技术范畴</span>
+            <select v-model="technicalDomainFilter"><option value="">全部</option><option v-for="value in technicalDomainOptions" :key="value" :value="value">{{ labelDimensionValue('technical_domain', value) }}</option></select>
+          </label>
+          <label>
+            <span>商业化状态</span>
+            <select v-model="monetizationFilter"><option value="">全部</option><option v-for="value in monetizationOptions" :key="value" :value="value">{{ labelDimensionValue('monetization_status', value) }}</option></select>
+          </label>
+          <label>
+            <span>定价模式</span>
+            <select v-model="pricingModelFilter"><option value="">全部</option><option v-for="value in pricingModelOptions" :key="value" :value="value">{{ labelDimensionValue('pricing_model', value) }}</option></select>
+          </label>
+          <label>
+            <span>开源状态</span>
+            <select v-model="openSourceFilter"><option value="">全部</option><option v-for="value in openSourceOptions" :key="value" :value="value">{{ labelDimensionValue('open_source', value) }}</option></select>
+          </label>
         </div>
       </details>
 
@@ -536,6 +620,7 @@ async function exportFilteredProjects(): Promise<void> {
                     场景：{{ matchedUsageContexts.join(' · ') }}
                   </small>
                 </RouterLink>
+                <ProjectTagGroups :project="project" compact />
               </td>
               <td>{{ summary.domain }}</td>
               <td><span class="chip">{{ summary.form }}</span></td>

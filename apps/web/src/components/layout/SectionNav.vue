@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+const props = defineProps<{ section: 'analytics' | 'reports'; showTopic?: boolean }>()
+const route = useRoute()
+
+const items = computed(() =>
+  props.section === 'analytics'
+    ? [
+        { label: '数据总览', to: '/analytics' },
+        { label: '总体统计', to: '/analytics/overview' },
+        { label: '月度观察', to: '/analytics/monthly' },
+        { label: '趋势分析', to: '/analytics/trends' },
+        { label: '关系图谱', to: '/analytics/relationships' },
+      ]
+    : [
+        { label: '全部报告', to: '/reports' },
+        { label: '月度报告', to: '/reports?type=monthly' },
+        { label: '长期趋势', to: '/reports?type=trend' },
+        ...(props.showTopic ? [{ label: '专题研究', to: '/reports?type=topic' }] : []),
+      ],
+)
+
+function isCurrent(to: string): boolean {
+  const [path, query] = to.split('?')
+  if (props.section === 'analytics' && path !== '/analytics') {
+    if (route.path !== path && !route.path.startsWith(`${path}/`)) return false
+  } else if (props.section === 'reports' && !query) {
+    if (route.path !== path && !route.path.startsWith(`${path}/`)) return false
+  } else if (route.path !== path) return false
+  if (!query) return props.section === 'analytics' || !route.query.type
+  return new URLSearchParams(query).get('type') === route.query.type
+}
+</script>
+
+<template>
+  <nav class="section-nav" :aria-label="section === 'analytics' ? '数据与趋势导航' : '分析报告导航'">
+    <RouterLink
+      v-for="item in items"
+      :key="item.to"
+      :to="item.to"
+      :aria-current="isCurrent(item.to) ? 'page' : undefined"
+      :class="{ 'section-nav__active': isCurrent(item.to) }"
+    >
+      {{ item.label }}
+    </RouterLink>
+  </nav>
+</template>
+
+<style scoped>
+.section-nav { position: sticky; z-index: 10; top: 64px; display: flex; overflow-x: auto; gap: 6px; padding: 9px; border: 1px solid var(--line); border-radius: 999px; background: rgb(251 250 247 / 0.94); box-shadow: var(--shadow-soft); scrollbar-width: none; }
+.section-nav a { flex: 0 0 auto; padding: 7px 13px; border-radius: 999px; color: var(--ink-soft); font-size: 13px; font-weight: 650; }
+.section-nav a:hover, .section-nav__active { color: #fff !important; background: var(--ink); }
+@media (max-width: 640px) { .section-nav { top: 64px; margin-inline: -6px; border-radius: var(--radius-sm); } }
+</style>

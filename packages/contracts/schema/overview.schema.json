@@ -273,12 +273,64 @@
           "title": "Delivery Modes",
           "type": "array"
         },
+        "human_need_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Human Need Tags",
+          "type": "array"
+        },
+        "technical_domain_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Technical Domain Tags",
+          "type": "array"
+        },
+        "technical_layer_tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Technical Layer Tags",
+          "type": "array"
+        },
         "technology_tags": {
           "items": {
             "type": "string"
           },
           "title": "Technology Tags",
           "type": "array"
+        },
+        "pricing_models": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Pricing Models",
+          "type": "array"
+        },
+        "monetization_status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Monetization Status"
+        },
+        "open_source": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Open Source"
         },
         "evidence_coverage": {
           "anyOf": [

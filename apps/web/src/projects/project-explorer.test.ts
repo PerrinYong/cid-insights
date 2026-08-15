@@ -49,8 +49,13 @@ const defaultFilters: ProjectFilters = {
   status: '',
   sourceBoard: '',
   deliveryMode: '',
-  capability: '',
-  technology: '',
+      capability: '',
+      technology: '',
+      humanNeed: '',
+      technicalDomain: '',
+      pricingModel: '',
+      monetizationStatus: '',
+      openSource: '',
 }
 
 describe('project explorer', () => {

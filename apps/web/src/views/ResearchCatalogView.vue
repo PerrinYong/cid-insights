@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
+import SectionNav from '@/components/layout/SectionNav.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import {
   loadProjectReferences,
@@ -106,12 +108,14 @@ function formatted(value: unknown): string {
 
 <template>
   <div class="page research-catalog">
+    <SectionNav section="analytics" />
+    <Breadcrumbs :current="meta?.label ?? '研究数据'" />
     <header class="page-header">
       <div><p class="eyebrow">Research details</p><h1 class="page-title">{{ meta?.label ?? '研究目录' }}</h1><p class="page-lede">{{ meta?.summary }} 当前共 {{ catalogItem?.total ?? '—' }} 个正式对象。<template v-if="browserPagesAvailable">按浏览器载荷预算分页，不抽样、不截断。</template><template v-else>完整底表保留在研究存储，Web 公开其口径、汇总结果和解释边界。</template></p></div>
     </header>
     <nav v-if="catalog" class="catalog-nav" aria-label="研究目录分类">
       <RouterLink v-for="item in catalog.collections" :key="item.collection" :to="item.route">{{ collectionMeta[item.collection]?.label ?? item.collection }}<span>{{ item.total }}</span></RouterLink>
-      <RouterLink to="/data/research/charts">研究图表<span>→</span></RouterLink>
+        <RouterLink to="/analytics/research/charts">研究图表<span>→</span></RouterLink>
     </nav>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!catalog || (browserPagesAvailable && !resultPage)" message="正在读取完整研究对象页…" />
@@ -123,9 +127,9 @@ function formatted(value: unknown): string {
         Web 通过指标定义、周期总体、比较、趋势、图表和报告呈现这些计算的公开结果，不复制逐行研究底表。
       </p>
       <div class="boundary-links">
-        <RouterLink to="/data/research/metric-definitions">查看指标口径</RouterLink>
-        <RouterLink to="/data/research/comparisons">查看周期比较</RouterLink>
-        <RouterLink to="/data/research/charts">查看研究图表</RouterLink>
+        <RouterLink to="/analytics/research/metric-definitions">查看指标口径</RouterLink>
+        <RouterLink to="/analytics/research/comparisons">查看周期比较</RouterLink>
+        <RouterLink to="/analytics/research/charts">查看研究图表</RouterLink>
       </div>
     </section>
     <section v-else-if="resultPage" class="record-list">

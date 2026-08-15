@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import SectionNav from '@/components/layout/SectionNav.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import {
   loadMatrixIndex,
@@ -65,13 +66,14 @@ function formatPercent(value: number): string {
 
 <template>
   <div class="page matrix-detail">
+    <SectionNav section="analytics" />
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadMatrix" />
     <DataLoadingNotice v-else-if="!matrix || !resultPage" message="正在读取完整矩阵页…" />
 
     <template v-else>
       <nav class="breadcrumbs" aria-label="面包屑">
-        <RouterLink to="/insights">生态洞察</RouterLink><span>/</span>
-        <RouterLink to="/insights/landscape">关系图谱</RouterLink><span>/</span><span>矩阵详情</span>
+        <RouterLink to="/analytics">数据与趋势</RouterLink><span>/</span>
+        <RouterLink to="/analytics/relationships">关系图谱</RouterLink><span>/</span><span>矩阵详情</span>
       </nav>
       <header class="page-header">
         <div>

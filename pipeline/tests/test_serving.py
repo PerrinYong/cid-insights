@@ -844,6 +844,7 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         "macro-reports/index.json",
         "overview.json",
         "presentation-coverage.json",
+        "presentation-coverage-summary.json",
         "presentation.json",
         "projection.json",
         "projects/index.json",
@@ -869,8 +870,8 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert [module.module_id for module in presentation.modules] == [
         "overview",
         "projects",
-        "insights",
-        "data",
+        "analytics",
+        "reports",
     ]
     coverage = PresentationCoverageManifest.model_validate_json(
         (browser_manifest_path.parent / "presentation-coverage.json").read_text(encoding="utf-8")
@@ -881,6 +882,14 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         file.byte_count <= serving_module.BROWSER_MAX_DOCUMENT_BYTES
         for file in browser_manifest.files
     )
+    coverage_summary = json.loads(
+        (browser_manifest_path.parent / "presentation-coverage-summary.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert coverage_summary["complete"]
+    assert coverage_summary["result_type_count"] == len(coverage.entries)
+    assert coverage_summary["surfaced"] == coverage_summary["total"]
     browser_analytics = json.loads(
         (browser_manifest_path.parent / "analytics" / "trends.json").read_text(encoding="utf-8")
     )

@@ -20,6 +20,11 @@ export interface ProjectFilters {
   deliveryMode: string
   capability: string
   technology: string
+  humanNeed: string
+  technicalDomain: string
+  pricingModel: string
+  monetizationStatus: string
+  openSource: string
 }
 
 function searchableProjectText(project: ServingProject): string {
@@ -35,6 +40,12 @@ function searchableProjectText(project: ServingProject): string {
     ...project.capability_tags,
     ...project.delivery_modes,
     ...project.technology_tags,
+    ...(project.human_need_tags ?? []),
+    ...(project.technical_domain_tags ?? []),
+    ...(project.technical_layer_tags ?? []),
+    ...(project.pricing_models ?? []),
+    project.monetization_status,
+    project.open_source,
   ]
     .filter(Boolean)
     .join(' ')
@@ -59,7 +70,12 @@ export function filterProjects(
       (!filters.sourceBoard || project.source_boards.includes(filters.sourceBoard)) &&
       (!filters.deliveryMode || project.delivery_modes.includes(filters.deliveryMode)) &&
       (!filters.capability || project.capability_tags.includes(filters.capability)) &&
-      (!filters.technology || project.technology_tags.includes(filters.technology))
+      (!filters.technology || project.technology_tags.includes(filters.technology)) &&
+      (!filters.humanNeed || (project.human_need_tags ?? []).includes(filters.humanNeed)) &&
+      (!filters.technicalDomain || (project.technical_domain_tags ?? []).includes(filters.technicalDomain)) &&
+      (!filters.pricingModel || (project.pricing_models ?? []).includes(filters.pricingModel)) &&
+      (!filters.monetizationStatus || project.monetization_status === filters.monetizationStatus) &&
+      (!filters.openSource || project.open_source === filters.openSource)
     )
   })
 }

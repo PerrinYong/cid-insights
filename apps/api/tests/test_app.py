@@ -24,7 +24,7 @@ class FakeStore:
         }
 
     def current_web_release_document(self, path: str) -> WebReleaseDocument | None:
-        if path == "overview.json":
+        if path in {"overview.json", "analysis-health.json", "presentation-coverage.json"}:
             return WebReleaseDocument(
                 release_id="web-release-data-test-browser",
                 path=path,
@@ -40,11 +40,21 @@ class FakeStore:
         return self.current_web_release_document(path)
 
     def current_insight_reports(self) -> list[dict[str, Any]]:
-        return [{"report_id": "macro-report-test", "validation_status": "validated"}]
+        return [
+            {
+                "report_id": "macro-report-test",
+                "report_type": "monthly",
+                "validation_status": "validated",
+            }
+        ]
 
     def insight_report(self, report_id: str) -> dict[str, Any] | None:
         if report_id == "macro-report-test":
-            return {"report_id": report_id, "validation_status": "validated"}
+            return {
+                "report_id": report_id,
+                "report_type": "monthly",
+                "validation_status": "validated",
+            }
         return None
 
     def submit_web_release_documents(
@@ -97,6 +107,7 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/api/v1/web-releases/current",
         "/api/v1/web-releases/current/documents/{document_path}",
         "/api/v1/web-releases/{release_id}/documents/{document_path}",
+        "/api/v1/admin/web-releases/current/documents/{document_path}",
         "/api/v1/reports",
         "/api/v1/reports/{report_id}",
         "/api/v1/submissions/raw-snapshots",
@@ -148,6 +159,7 @@ def test_write_api_requires_the_configured_bearer_token() -> None:
     settings = ApiSettings(
         mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
         write_token="a" * 32,
+        admin_token="b" * 32,
         cors_origins=(),
     )
     client = TestClient(create_app(store=FakeStore(), settings=settings))
@@ -171,10 +183,48 @@ def test_write_api_requires_the_configured_bearer_token() -> None:
     assert "input" not in authenticated.text
 
 
+def test_admin_documents_require_the_dedicated_bearer_token() -> None:
+    settings = ApiSettings(
+        mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
+        write_token="a" * 32,
+        admin_token="b" * 32,
+        cors_origins=(),
+    )
+    client = TestClient(create_app(store=FakeStore(), settings=settings))
+
+    public = client.get("/api/v1/web-releases/current/documents/analysis-health.json")
+    unauthorized = client.get("/api/v1/admin/web-releases/current/documents/analysis-health.json")
+    wrong_scope = client.get(
+        "/api/v1/admin/web-releases/current/documents/analysis-health.json",
+        headers={"Authorization": f"Bearer {'a' * 32}"},
+    )
+    authenticated = client.get(
+        "/api/v1/admin/web-releases/current/documents/analysis-health.json",
+        headers={"Authorization": f"Bearer {'b' * 32}"},
+    )
+
+    assert public.status_code == 404
+    assert unauthorized.status_code == 401
+    assert wrong_scope.status_code == 401
+    assert authenticated.status_code == 200
+    assert authenticated.headers["cache-control"] == "private, no-store"
+
+    public_coverage = client.get(
+        "/api/v1/web-releases/current/documents/presentation-coverage.json"
+    )
+    administrator_coverage = client.get(
+        "/api/v1/admin/web-releases/current/documents/presentation-coverage.json",
+        headers={"Authorization": f"Bearer {'b' * 32}"},
+    )
+    assert public_coverage.status_code == 404
+    assert administrator_coverage.status_code == 200
+
+
 def test_write_api_rejects_payloads_above_the_configured_limit() -> None:
     settings = ApiSettings(
         mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
         write_token="a" * 32,
+        admin_token="b" * 32,
         cors_origins=(),
         max_upload_bytes=10,
     )
@@ -197,6 +247,7 @@ def test_authenticated_web_release_document_batch_is_staged() -> None:
     settings = ApiSettings(
         mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
         write_token="a" * 32,
+        admin_token="b" * 32,
         cors_origins=(),
     )
     client = TestClient(create_app(store=store, settings=settings))

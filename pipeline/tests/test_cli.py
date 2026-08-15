@@ -486,6 +486,7 @@ def test_export_schemas_command_keeps_public_filenames(
         "overview.schema.json",
         "presentation.schema.json",
         "presentation-coverage.schema.json",
+        "presentation-coverage-summary.schema.json",
         "analytics.schema.json",
         "research-analytics.schema.json",
         "analysis-health.schema.json",

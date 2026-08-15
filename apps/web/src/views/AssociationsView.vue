@@ -3,6 +3,8 @@ import { onMounted, ref } from 'vue'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
+import SectionNav from '@/components/layout/SectionNav.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import { loadAssociationIndex, type AssociationIndexPayload } from '@/data/serving'
 import { labelDimension } from '@/taxonomy/labels'
@@ -24,10 +26,13 @@ onMounted(loadPageData)
 
 <template>
   <div class="page associations">
+    <SectionNav section="analytics" />
+    <Breadcrumbs current="关联组合" />
     <header class="page-header">
       <div>
         <p class="eyebrow">Association landscape</p>
-        <h1 class="page-title">哪些分析维度经常形成共同出现的组合？</h1>
+        <h1 class="page-title">关联组合</h1>
+        <p class="page-lede">哪些分析维度经常形成共同出现的组合？共现只表示同一项目中同时出现，不代表因果关系。</p>
         <p class="page-lede">
           当前 {{ index?.total ?? '—' }} 条正式关联规则全部参与下面的维度组合汇总；Web 不复制完整规则底表，
           以免把研究存储变成浏览器下载包。

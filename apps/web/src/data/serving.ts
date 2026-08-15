@@ -1,5 +1,6 @@
 import type { OverviewMetric, ProjectSummary } from '@/types/presentation'
 import { labelDimensionValue } from '@/taxonomy/labels'
+import { getAdminToken } from '@/data/admin-auth'
 
 export interface ServingMeta {
   generated_at: string
@@ -71,7 +72,13 @@ export interface ServingProject {
   product_forms: string[]
   ai_role?: string | null
   delivery_modes: string[]
+  human_need_tags?: string[]
+  technical_domain_tags?: string[]
+  technical_layer_tags?: string[]
   technology_tags: string[]
+  pricing_models?: string[]
+  monetization_status?: string | null
+  open_source?: string | null
   evidence_coverage?: number | null
   capability_tags: string[]
   key_takeaways: string[]
@@ -754,7 +761,7 @@ export interface ProjectReferencePayload {
 }
 
 export interface PresentationModule {
-  module_id: 'overview' | 'projects' | 'insights' | 'data'
+  module_id: 'overview' | 'projects' | 'analytics' | 'reports' | 'insights' | 'data'
   label: string
   summary: string
   route: string
@@ -860,6 +867,16 @@ export interface AssociationPairSummary {
   consequent_dimension: string
   rule_count: number
   project_count: number
+}
+
+export interface PresentationCoverageSummaryPayload {
+  schema_version: '1.0'
+  data_version: string
+  generated_at: string
+  complete: boolean
+  result_type_count: number
+  total: number
+  surfaced: number
 }
 
 export interface AssociationIndexPayload {
@@ -1020,6 +1037,7 @@ const chartPromises = new Map<string, Promise<AnalyticsChartModule>>()
 const drilldownPromises = new Map<string, Promise<AnalyticsDrilldownPayload>>()
 let presentationPromise: Promise<PresentationPayload> | undefined
 let presentationCoveragePromise: Promise<PresentationCoveragePayload> | undefined
+let presentationCoverageSummaryPromise: Promise<PresentationCoverageSummaryPayload> | undefined
 let signalIndexPromise: Promise<SignalIndexPayload> | undefined
 let matrixIndexPromise: Promise<MatrixIndexPayload> | undefined
 let associationIndexPromise: Promise<AssociationIndexPayload> | undefined
@@ -1042,12 +1060,27 @@ function cacheUntilRejected<T>(
   return request
 }
 
-async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url)
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, init)
   if (!response.ok) {
     throw new Error(`数据请求失败（${response.status}）：${url}`)
   }
   return (await response.json()) as T
+}
+
+async function fetchAdminJson<T>(relativePath: string, token = getAdminToken()): Promise<T> {
+  if (!apiBaseUrl) {
+    throw new Error('管理员页面只在连接受认证 API 时可用。')
+  }
+  if (token.length < 32) throw new Error('需要管理员令牌。')
+  return fetchJson<T>(
+    `${apiBaseUrl}/api/v1/admin/web-releases/current/documents/${relativePath}`,
+    { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' },
+  )
+}
+
+export async function verifyAdminToken(token: string): Promise<void> {
+  await fetchAdminJson<AnalysisHealthPayload>('analysis-health.json', token)
 }
 
 async function loadCurrentVersion(): Promise<CurrentServingVersion> {
@@ -1424,6 +1457,42 @@ export async function loadAnalysisHealth(): Promise<AnalysisHealthPayload> {
   return analysisHealthPromise
 }
 
+export async function loadPresentationCoverageSummary(): Promise<PresentationCoverageSummaryPayload> {
+  presentationCoverageSummaryPromise = cacheUntilRejected(
+    presentationCoverageSummaryPromise,
+    async () => {
+      try {
+        const url = await versionedDataUrl('presentation-coverage-summary.json')
+        return await fetchJson<PresentationCoverageSummaryPayload>(url)
+      } catch (error) {
+        if (apiBaseUrl) throw error
+        const legacy = await loadPresentationCoverage()
+        return {
+          schema_version: '1.0',
+          data_version: legacy.data_version,
+          generated_at: legacy.generated_at,
+          complete: legacy.complete,
+          result_type_count: legacy.entries.length,
+          total: legacy.entries.reduce((sum, entry) => sum + entry.total, 0),
+          surfaced: legacy.entries.reduce((sum, entry) => sum + entry.surfaced, 0),
+        }
+      }
+    },
+    () => {
+      presentationCoverageSummaryPromise = undefined
+    },
+  )
+  return presentationCoverageSummaryPromise
+}
+
+export async function loadAdminPresentationCoverage(): Promise<PresentationCoveragePayload> {
+  return fetchAdminJson<PresentationCoveragePayload>('presentation-coverage.json')
+}
+
+export function loadAdminAnalysisHealth(): Promise<AnalysisHealthPayload> {
+  return fetchAdminJson<AnalysisHealthPayload>('analysis-health.json')
+}
+
 export async function loadDataHealth(): Promise<DataHealthPayload> {
   dataHealthPromise = cacheUntilRejected(
     dataHealthPromise,
@@ -1434,6 +1503,10 @@ export async function loadDataHealth(): Promise<DataHealthPayload> {
     },
   )
   return dataHealthPromise
+}
+
+export function loadAdminDataHealth(): Promise<DataHealthPayload> {
+  return fetchAdminJson<DataHealthPayload>('data-health.json')
 }
 
 export async function loadVersionHistory(): Promise<VersionHistoryPayload> {
@@ -1448,6 +1521,10 @@ export async function loadVersionHistory(): Promise<VersionHistoryPayload> {
     },
   )
   return versionHistoryPromise
+}
+
+export function loadAdminVersionHistory(): Promise<VersionHistoryPayload> {
+  return fetchAdminJson<VersionHistoryPayload>('version-history.json')
 }
 
 export async function loadProject(projectId: string): Promise<ProjectDetailPayload> {

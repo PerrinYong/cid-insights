@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
 const primaryNavigationItems = [
-  { label: '总览', to: '/' },
-  { label: '项目库', to: '/projects' },
-  { label: '生态洞察', to: '/insights' },
-  { label: '数据与方法', to: '/data' },
+  { id: 'overview', label: '总览', to: '/' },
+  { id: 'projects', label: '项目库', to: '/projects' },
+  { id: 'analytics', label: '数据与趋势', to: '/analytics' },
+  { id: 'reports', label: '分析报告', to: '/reports' },
 ]
+const currentSection = computed(() => route.meta.navSection)
 </script>
 
 <template>
@@ -20,13 +25,17 @@ const primaryNavigationItems = [
           v-for="navigationItem in primaryNavigationItems"
           :key="navigationItem.to"
           :to="navigationItem.to"
+          :class="{ 'nav-link--active': currentSection === navigationItem.id }"
+          :aria-current="currentSection === navigationItem.id ? 'page' : undefined"
         >
           {{ navigationItem.label }}
         </RouterLink>
       </nav>
 
       <div class="nav-actions">
-        <RouterLink class="icon-button" to="/projects" aria-label="搜索项目">⌕</RouterLink>
+        <RouterLink class="icon-button" to="/projects" aria-label="搜索项目">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+        </RouterLink>
       </div>
     </div>
   </header>
@@ -109,11 +118,11 @@ const primaryNavigationItems = [
 }
 
 .nav-links a:hover,
-.nav-links a.router-link-active {
+.nav-links a.nav-link--active {
   color: var(--ink);
 }
 
-.nav-links a.router-link-active::after {
+.nav-links a.nav-link--active::after {
   background: var(--blue);
 }
 
@@ -134,7 +143,15 @@ const primaryNavigationItems = [
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
-  font-size: 22px;
+}
+
+.icon-button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-width: 1.8;
 }
 
 @media (max-width: 860px) {

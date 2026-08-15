@@ -9,6 +9,8 @@ defineProps<{
 const moduleMarks: Record<PresentationModule['module_id'], string> = {
   overview: '01',
   projects: '02',
+  analytics: '03',
+  reports: '04',
   insights: '03',
   data: '04',
 }

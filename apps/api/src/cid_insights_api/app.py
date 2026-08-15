@@ -21,6 +21,7 @@ from cid_insights_api.contracts import (
     WebReleaseSubmission,
 )
 from cid_insights_api.dependencies import (
+    AdminAuthorizationDependency,
     ApiStoreDependency,
     IdempotencyKey,
     WriteAuthorizationDependency,
@@ -41,6 +42,23 @@ def _validated_web_document_path(path: str) -> str:
 
 def _weak_etag(value: str) -> str:
     return f'W/"{value}"'
+
+
+ADMIN_ONLY_WEB_DOCUMENTS = frozenset(
+    {
+        "analysis-health.json",
+        "data-health.json",
+        "presentation-coverage.json",
+        "version-history.json",
+    }
+)
+
+
+def _public_report(report: dict[str, Any]) -> bool:
+    report_type = report.get("report_type")
+    if report_type is None and isinstance(report.get("report"), dict):
+        report_type = report["report"].get("report_type")
+    return report_type != "weekly"
 
 
 def _etag_matches(request: Request, etag: str) -> bool:
@@ -88,6 +106,7 @@ def create_app(
     )
     application.state.store = store
     application.state.write_token = settings.write_token if settings is not None else None
+    application.state.admin_token = settings.admin_token if settings is not None else None
     application.state.configuration_error = configuration_error
     application.state.max_upload_bytes = (
         settings.max_upload_bytes if settings is not None else 67_108_864
@@ -99,7 +118,7 @@ def create_app(
             allow_origins=list(settings.cors_origins),
             allow_credentials=False,
             allow_methods=["GET"],
-            allow_headers=["Accept", "Content-Type"],
+            allow_headers=["Accept", "Authorization", "Content-Type"],
         )
 
     @application.middleware("http")
@@ -185,6 +204,8 @@ def create_app(
         configured_store: ApiStoreDependency,
     ) -> Response:
         safe_path = _validated_web_document_path(document_path)
+        if safe_path in ADMIN_ONLY_WEB_DOCUMENTS:
+            raise HTTPException(status_code=404, detail="Web Release document not found")
         document = configured_store.current_web_release_document(safe_path)
         if document is None:
             raise HTTPException(status_code=404, detail="Web Release document not found")
@@ -198,16 +219,41 @@ def create_app(
         configured_store: ApiStoreDependency,
     ) -> Response:
         safe_path = _validated_web_document_path(document_path)
+        if safe_path in ADMIN_ONLY_WEB_DOCUMENTS:
+            raise HTTPException(status_code=404, detail="Web Release document not found")
         document = configured_store.web_release_document(release_id, safe_path)
         if document is None:
             raise HTTPException(status_code=404, detail="Web Release document not found")
         return _web_document_response(request, document, immutable=True)
 
+    @application.get("/api/v1/admin/web-releases/current/documents/{document_path:path}")
+    def administrator_web_release_document(
+        document_path: str,
+        request: Request,
+        _administrator: AdminAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> Response:
+        safe_path = _validated_web_document_path(document_path)
+        if safe_path not in ADMIN_ONLY_WEB_DOCUMENTS:
+            raise HTTPException(status_code=404, detail="Administrator document not found")
+        document = configured_store.current_web_release_document(safe_path)
+        if document is None:
+            raise HTTPException(status_code=404, detail="Administrator document not found")
+        response = _web_document_response(request, document, immutable=False)
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
+
     @application.get("/api/v1/reports")
     def current_insight_reports(
         configured_store: ApiStoreDependency,
     ) -> dict[str, list[dict[str, Any]]]:
-        return {"reports": configured_store.current_insight_reports()}
+        return {
+            "reports": [
+                report
+                for report in configured_store.current_insight_reports()
+                if _public_report(report)
+            ]
+        }
 
     @application.get("/api/v1/reports/{report_id}")
     def insight_report(
@@ -215,7 +261,7 @@ def create_app(
         configured_store: ApiStoreDependency,
     ) -> dict[str, Any]:
         report = configured_store.insight_report(report_id)
-        if report is None:
+        if report is None or not _public_report(report):
             raise HTTPException(status_code=404, detail="Insight report not found")
         return report
 

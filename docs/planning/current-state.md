@@ -23,7 +23,7 @@ CID Insights 已经完成从公开项目资料到线上洞察产品的纵向闭�
 ```
 
 当前 2,788 个规范项目全部具有来源对齐、符合当前模型和质量策略的正式 Project Insight；全量
-内容质量刷新、最终语义抽样、一次性 Compile、周报、月报、趋势报告、认证 API 提交、Web Release
+内容质量刷新、最终语义抽样、一次性 Compile、历史周报、月报、趋势报告、认证 API 提交、Web Release
 切换和 ECS 验收均已完成。系统已从“初始全量回填”进入“增量维护、周期内容和产品运营”阶段。
 
 默认执行模型已经稳定：程序负责项目选择、队列、滚动并发、完成即补位、重试、Finalize、统计、
@@ -56,7 +56,8 @@ CID Insights 已经完成从公开项目资料到线上洞察产品的纵向闭�
 | 最新完整月 | 2026-07-01 至 2026-07-31 | `macro-report-d4078c140d1cb470f689` | validated |
 | 完整月度趋势 | 2018-03-01 至 2026-07-31 | `macro-report-0fb792ff6c1646dde34c` | validated |
 
-三份报告均由 `gpt-5.6-sol`、`medium`、Standard 生成并通过 `MacroFinalize`。当前 Web Release 为
+三份报告均由 `gpt-5.6-sol`、`medium`、Standard 生成并通过 `MacroFinalize`。周度报告作为历史正式
+资产继续保留，但已经退出公共 Web 和公开报告 API；当前公开产品以月度与长期趋势报告为主。当前 Web Release 为
 `web-release-data-e5957a6afa4c4025decb-8a7ccb0b9589`；ECS Release `20260814T052038Z` 的 API、Web
 与最终线上冒烟 7/7 已通过。线上发布使用认证 API，不由本地 Agent 直连 MySQL。
 
@@ -127,10 +128,13 @@ Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体与工
 ## 6. Web 当前实现
 
 - Vue 3、TypeScript、Vite、Apache ECharts 6.1；FastAPI 提供公开读取 API；
-- Overview、Discover、Projects、Project、Trends、Landscape、Reports、Methodology 已接入真实数据；
-- Reports 同时消费 Serving 的 `recent_analysis_digest` 与 3 份 validated 周/月/趋势 Macro Report，
-  并保留类型化统计引用与解释边界；
-- 四域导航、普通语言、模块地图、渐进披露、统一中文标签和成果覆盖清单已经实现；完整研究底表按
+- 公开一级导航为“总览、项目库、数据与趋势、分析报告”；总体统计、月度观察、趋势分析、关系图谱、
+  报告索引与详情均接入真实数据，并通过路由元数据、二级导航和面包屑保持归属；
+- Reports 同时消费 Serving 的 `recent_analysis_digest` 与 validated 月度、趋势及专题 Macro Report；
+  周度历史报告不进入公共投影，但不删除权威资产；
+- 首页采用“定位—全貌—变化—报告—最新项目”叙事；项目库和详情以产品、用户、商业、技术、状态
+  分组完整展示公开分析标签；
+- 普通语言、渐进披露、统一中文标签和成果覆盖清单已经实现；完整研究底表按
   [Web 数据成果呈现实施方案](web-presentation-implementation.md)与 Browser Projection 边界保留在
   Analytics、DuckDB / Parquet 和 RDS，Web 显示公开汇总、口径与存储边界；
 - 图表只消费预计算数据，不在浏览器重新定义统计口径；
@@ -138,6 +142,8 @@ Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体与工
   单文档限制为 500 KB；搜索索引按约 250 项切为 12 个分片；
 - 项目、搜索、图表和报告按页面与交互需要加载；区块独立显示骨架、错误和重试，不以全局阻塞等待
   代替渐进呈现；
+- “数据与方法”迁移到 `/admin/data-methodology`，从公开导航、页脚和推荐入口移除；质量、版本和完整
+  Coverage Manifest 由独立管理员 Bearer Token 在服务端保护，令牌与写入令牌必须不同；
 - 首页主路由直接进入首屏，图表与 ECharts 异步加载；当前主入口 gzip 约 50 KB，ECharts 约
   237 KB 且不阻塞首屏；
 - 桌面、移动、键盘、reduced motion、axe、功能与真实线上性能门禁均已纳入验证。
@@ -173,8 +179,9 @@ Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体与工
    可比性的影响；
 4. 对已经实现的四域导航、普通语言标签、渐进阅读、研究详情和成果覆盖门禁执行发布验收，再以
    真实访问、下钻和理解任务验证“有效洞察行为”；
-5. 对已经接入 Web 的 validated 周报、月报、趋势报告及其类型化引用执行线上数据一致性验收；
-6. 建立公开摘要、周报、公众号和其他内容渠道的受控生产与复用流程；
+5. 对公开 Web 的 validated 月报、趋势报告及其类型化引用执行线上数据一致性验收，并确认历史周报
+   只在权威存储和管理员对账中保留；
+6. 建立公开摘要、月度/趋势报告、公众号和其他内容渠道的受控生产与复用流程；
 7. 在真实用户价值证明后，再决定收藏、订阅、个性化和商业化能力。
 
 不能通过降低模型、Evidence、样本、统计或语义质量门槛来制造表面覆盖率，也不能把当前上游样本

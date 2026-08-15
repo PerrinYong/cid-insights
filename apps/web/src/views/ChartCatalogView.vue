@@ -4,6 +4,8 @@ import { computed, onMounted, ref } from 'vue'
 import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
+import SectionNav from '@/components/layout/SectionNav.vue'
 import { loadChartIndex, type ChartIndexPayload } from '@/data/serving'
 
 const index = ref<ChartIndexPayload>()
@@ -25,6 +27,8 @@ function changeFamily(): void { page.value = 1 }
 
 <template>
   <div class="page chart-catalog">
+    <SectionNav section="analytics" />
+    <Breadcrumbs current="完整研究图表" />
     <header class="page-header"><div><p class="eyebrow">Research charts</p><h1 class="page-title">完整研究图表目录</h1><p class="page-lede">共 {{ index?.total ?? '—' }} 张正式图表。每张图都保留问题、口径、限制、数据表和 CSV 下载，不依赖悬停才能理解。</p></div></header>
     <div v-if="index" class="chart-filter panel"><label>图表类型<select v-model="family" @change="changeFamily"><option value="all">全部类型</option><option v-for="item in families" :key="item" :value="item">{{ item }}</option></select></label><span>{{ filtered.length }} 张图</span></div>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />

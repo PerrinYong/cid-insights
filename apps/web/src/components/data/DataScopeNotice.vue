@@ -49,10 +49,7 @@ const analysisCoverage = computed(() => {
           {{ limitation }}
         </li>
       </ul>
-      <p class="data-scope__version">
-        数据版本 {{ meta.data_version }} · 上游 revision {{ meta.source_revision.slice(0, 8) }}
-      </p>
-      <RouterLink to="/data">查看完整方法与数据健康 →</RouterLink>
+      <p class="data-scope__version">统计对象为当前上游名录中的项目收录样本。</p>
     </details>
   </aside>
 </template>

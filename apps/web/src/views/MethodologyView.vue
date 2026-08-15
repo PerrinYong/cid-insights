@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
 import VersionHistory from '@/components/methodology/VersionHistory.vue'
+import { clearAdminToken } from '@/data/admin-auth'
 import {
   formatGeneratedAt,
-  loadAnalysisHealth,
-  loadDataHealth,
+  loadAdminAnalysisHealth,
+  loadAdminDataHealth,
+  loadAdminVersionHistory,
+  loadAdminPresentationCoverage,
   loadOverview,
-  loadPresentationCoverage,
   loadResearchCatalog,
-  loadVersionHistory,
   type AnalysisHealthMetric,
   type AnalysisHealthPayload,
   type DataHealthPayload,
@@ -24,6 +26,7 @@ import {
 } from '@/data/serving'
 
 const overview = ref<OverviewPayload>()
+const router = useRouter()
 const analysisHealth = ref<AnalysisHealthPayload>()
 const dataHealth = ref<DataHealthPayload>()
 const versionHistory = ref<VersionHistoryPayload>()
@@ -43,14 +46,19 @@ async function loadPageData(): Promise<void> {
     loadError.value = error instanceof Error ? error.message : '无法读取数据版本。'
   }
   void loadOverview().then((payload) => { overview.value = payload }).catch(recordError)
-  void loadAnalysisHealth().then((payload) => { analysisHealth.value = payload }).catch(recordError)
-  void loadDataHealth().then((payload) => { dataHealth.value = payload }).catch(recordError)
-  void loadVersionHistory().then((payload) => { versionHistory.value = payload }).catch(recordError)
-  void loadPresentationCoverage().then((payload) => { presentationCoverage.value = payload }).catch(recordError)
+  void loadAdminAnalysisHealth().then((payload) => { analysisHealth.value = payload }).catch(recordError)
+  void loadAdminDataHealth().then((payload) => { dataHealth.value = payload }).catch(recordError)
+  void loadAdminVersionHistory().then((payload) => { versionHistory.value = payload }).catch(recordError)
+  void loadAdminPresentationCoverage().then((payload) => { presentationCoverage.value = payload }).catch(recordError)
   void loadResearchCatalog().then((payload) => { researchCatalog.value = payload }).catch(recordError)
 }
 
 onMounted(loadPageData)
+
+async function logout(): Promise<void> {
+  clearAdminToken()
+  await router.replace('/')
+}
 
 function formatMetric(metric: AnalysisHealthMetric): string {
   if (metric.unit === 'ratio') {
@@ -195,6 +203,7 @@ function sourceEntryReason(
           每条分析都保留来源、证据、生成上下文与审核状态；每个指标都保留时间、样本、分母和版本。
         </p>
       </div>
+      <button class="button" type="button" @click="logout">退出管理员区域</button>
     </header>
 
     <DataLoadErrorNotice
@@ -225,7 +234,7 @@ function sourceEntryReason(
     </section>
 
     <section v-if="researchCatalog" class="research-directory">
-      <div class="section-heading"><div><p class="eyebrow">Complete research directory</p><h2>完整研究对象</h2><p>大规模结果按页加载，每份浏览器文档保持在载荷预算内。</p></div><RouterLink class="button" to="/data/research/charts">查看全部研究图表</RouterLink></div>
+<div class="section-heading"><div><p class="eyebrow">Complete research directory</p><h2>完整研究对象</h2><p>大规模结果按页加载，每份浏览器文档保持在载荷预算内。</p></div><RouterLink class="button" to="/analytics/research/charts">查看全部研究图表</RouterLink></div>
       <div class="research-directory__grid">
         <RouterLink v-for="collection in researchCatalog.collections" :key="collection.collection" class="panel" :to="collection.route"><strong>{{ collection.total.toLocaleString('zh-CN') }}</strong><span>{{ ({ 'metric-definitions': '指标定义', 'period-populations': '周期总体', observations: '指标观测', series: '时间序列', 'rolling-windows': '滚动窗口', comparisons: '周期比较', trends: '趋势模型' } as Record<string, string>)[collection.collection] ?? collection.collection }}</span><small>{{ collection.publication === 'browser_pages' ? `${collection.page_count} 个页面 →` : '研究存储完整保留；Web 展示公开结果 →' }}</small></RouterLink>
       </div>

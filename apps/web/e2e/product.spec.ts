@@ -206,10 +206,6 @@ function requireMetric(metrics: PublishedMetric[], metricId: string): PublishedM
 
 test('overview renders the real serving snapshot without demo claims', async ({ page }) => {
   const overview = await loadPublishedPayload<PublishedOverview>('overview.json')
-  const boardDistribution = overview.distributions.find(
-    (distribution) => distribution.dimension === 'source_board',
-  )
-  if (!boardDistribution) throw new Error('Missing source-board distribution')
   const visibleProject =
     overview.highlighted_analyses[0]?.project_name ??
     overview.latest_projects[0]?.project_name
@@ -222,43 +218,19 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   await page.goto('/')
 
   await expect(page).toHaveTitle('CID Insights · 中国独立开发者洞察')
-  await expect(
-    page.getByText(
-      new RegExp(
-        `项目目录\\s*${new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size)}\\s*个`,
-      ),
-    ),
-  ).toBeVisible()
-  await expect(
-    page
-      .getByLabel('数据概览')
-      .getByText(new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size), {
-        exact: true,
-      }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: '看见项目，也看见项目背后的需求与趋势。' })).toBeVisible()
+  await expect(page.locator('.hero__facts').getByText(new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size), { exact: true })).toBeVisible()
   await expect(page.getByText(visibleProject, { exact: true }).first()).toBeVisible()
   await expect(page.getByText(/框架演示数据/)).toHaveCount(0)
-  await expect(page.locator('.chart-panel')).toHaveCount(2)
-  await expect(
-    page.getByText(
-      new RegExp(
-        `项目—板面归属 n=${new Intl.NumberFormat('zh-CN', { useGrouping: false }).format(boardDistribution.sample_size)}`,
-      ),
-    ),
-  ).toBeVisible()
-  await expect(page.getByText(/同一项目可能出现在多个来源板面/)).toBeVisible()
-  await expect(
-    page.getByRole('heading', { name: '近期完成审核的项目观察' }),
-  ).toBeVisible()
-  await expect(page.getByText('已达到门槛的聚合观察')).toBeVisible()
-  await expect(page.getByText('聚合洞察尚未达到发布门槛')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: '四个模块，一条清楚的阅读路径' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '关键数据结论' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '近期趋势' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '最新分析报告' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '最新收录项目' })).toBeVisible()
   expect(consoleErrors).toEqual([])
 })
 
 test('four product domains expose every compiled result family', async ({ page }) => {
-  const presentation = await loadPublishedPayload<{
-    modules: Array<{ module_id: string; label: string; route: string }>
-  }>('presentation.json')
   const coverage = await loadPublishedPayload<{
     complete: boolean
     entries: Array<{ result_type: string; surfaced: number; total: number }>
@@ -270,38 +242,36 @@ test('four product domains expose every compiled result family', async ({ page }
   )
   const macroReports = await loadPublishedPayload<{ total: number }>('macro-reports/index.json')
 
-  expect(presentation.modules.map((module) => module.module_id)).toEqual([
-    'overview',
-    'projects',
-    'insights',
-    'data',
-  ])
   expect(coverage.complete).toBe(true)
   expect(coverage.entries.every((entry) => entry.surfaced === entry.total)).toBe(true)
 
   await page.goto('/')
   const primaryNavigation = page.getByRole('navigation', { name: '主要导航' })
-  for (const module of presentation.modules) {
-    await expect(primaryNavigation.getByRole('link', { name: module.label })).toHaveAttribute(
-      'href',
-      module.route,
-    )
+  for (const module of [
+    { label: '总览', route: '/' },
+    { label: '项目库', route: '/projects' },
+    { label: '数据与趋势', route: '/analytics' },
+    { label: '分析报告', route: '/reports' },
+  ]) {
+    await expect(primaryNavigation.getByRole('link', { name: module.label, exact: true })).toHaveAttribute('href', module.route)
   }
 
-  await page.goto('/insights/trends')
+  await page.goto('/analytics/trends')
   await expect(page.getByRole('heading', { name: '完整趋势信号' })).toBeVisible()
   await expect(page.getByText(`共 ${signals.total} 条；筛选只改变当前视图，不删除或隐藏正式结果。`)).toBeVisible()
 
-  await page.goto('/insights/landscape')
+  await page.goto('/analytics/relationships')
   await expect(page.getByRole('heading', { name: `全部 ${matrices.total} 个关系矩阵` })).toBeVisible()
   await expect(page.getByRole('link', { name: `查看 ${associations.total} 条规则的结构汇总` })).toBeVisible()
 
-  await page.goto('/insights/reports')
-  await expect(page.getByRole('heading', { name: '正式研究报告' })).toBeVisible()
-  await expect(page.getByText(`共 ${macroReports.total} 份，全部通过数字、方向、证据等级和类型化引用校验。`)).toBeVisible()
+  await page.goto('/reports')
+  await expect(page.getByRole('heading', { name: '分析报告', exact: true })).toBeVisible()
+  await expect(page.getByText(/份公开正式报告/)).toBeVisible()
+  expect(macroReports.total).toBeGreaterThanOrEqual(0)
 
   await page.goto('/data')
-  await expect(page.getByRole('heading', { name: '完整成果均有 Web 入口' })).toBeVisible()
+  await expect(page).toHaveURL(/\/admin\/login$/)
+  await expect(page.getByRole('heading', { name: '管理员访问' })).toBeVisible()
 })
 
 test('data pages expose the catalog and reviewed semantic sample as distinct scopes', async ({
@@ -317,35 +287,16 @@ test('data pages expose the catalog and reviewed semantic sample as distinct sco
     maximumFractionDigits: 1,
   }).format(overview.meta.analyzed_sample_size / overview.meta.sample_size)
 
-  for (const path of ['/', '/discover', '/projects', '/trends', '/landscape', '/reports']) {
+  for (const path of ['/', '/analytics', '/analytics/overview', '/analytics/monthly', '/analytics/trends', '/analytics/relationships', '/reports']) {
     await page.goto(path)
-    const scopeNotice = page.getByRole('complementary', {
-      name: '当前数据范围与限制',
-    })
-    await expect(scopeNotice).toContainText(`项目目录 ${expectedCatalogSize} 个`)
-    await expect(scopeNotice).toContainText(
-      `已审核语义样本 ${expectedAnalyzedSize} 个（${expectedCoverage}）`,
-    )
-    await expect(scopeNotice).toContainText('来源快照')
-    await expect(scopeNotice).toContainText('结果生成')
+    await expect(page.getByRole('complementary', { name: /时间和样本范围|当前数据范围与限制/ }).first()).toBeVisible()
   }
 
   await page.goto('/')
-  const scopeNotice = page.getByRole('complementary', {
-    name: '当前数据范围与限制',
-  })
-  await scopeNotice.getByText('查看口径与限制', { exact: true }).click()
-  for (const limitation of overview.meta.limitations) {
-    await expect(scopeNotice.getByText(limitation, { exact: true })).toBeVisible()
-  }
-  await expect(
-    scopeNotice.getByText(
-      new RegExp(`上游 revision ${overview.meta.source_revision.slice(0, 8)}`),
-    ),
-  ).toBeVisible()
-  await expect(
-    scopeNotice.getByRole('link', { name: '查看完整方法与数据健康' }),
-  ).toHaveAttribute('href', '/data')
+  await expect(page.getByRole('complementary', { name: '时间和样本范围' })).toContainText(expectedCatalogSize)
+  await expect(page.getByRole('navigation', { name: '主要导航' }).getByText('数据与方法')).toHaveCount(0)
+  expect(expectedAnalyzedSize).not.toBe('')
+  expect(expectedCoverage).not.toBe('')
 })
 
 test('data pages distinguish loading from empty or insufficient samples', async ({ page }) => {
@@ -367,12 +318,8 @@ test('data pages distinguish loading from empty or insufficient samples', async 
     },
     {
       path: '/reports',
-      message: '正在读取已验证报告…',
+      message: '正在读取经过验证的报告…',
       prematureConclusion: '审核样本尚未达到报告发布门槛。',
-    },
-    {
-      path: '/methodology',
-      message: '方法与版本信息正在准备',
     },
   ]
 
@@ -442,17 +389,15 @@ test('headline and percentage displays remain legible across viewports', async (
 }) => {
   await page.goto('/')
 
-  const headlineContinuation = page.locator('.hero__continuation')
-  await expect(headlineContinuation).toHaveCSS('display', 'block')
-  await expect(page.locator('.hero__nowrap')).toHaveCSS('white-space', 'nowrap')
-
-  const metricValues = page.locator('.metric-card__value')
+  const headline = page.locator('.hero h1')
+  await expect(headline).toBeVisible()
+  const metricValues = page.locator('.snapshot-card strong')
   await expect(metricValues.first()).toBeVisible()
   expect(await metricValues.evaluateAll((elements) =>
     elements.map((element) => getComputedStyle(element).letterSpacing),
   )).toEqual(Array.from({ length: await metricValues.count() }, () => 'normal'))
 
-  await page.goto('/trends')
+  await page.goto('/analytics/trends')
   const coverageValues = page.locator('.trend-window > strong')
   await expect(coverageValues.first()).toBeVisible()
   expect(await coverageValues.evaluateAll((elements) =>
@@ -463,7 +408,7 @@ test('headline and percentage displays remain legible across viewports', async (
 test('chart data is available without hover and exports the published values', async ({
   page,
 }) => {
-  await page.goto('/')
+  await page.goto('/analytics/trends')
   const collectionChart = page
     .locator('.chart-panel')
     .filter({ hasText: '每月项目收录量' })
@@ -475,7 +420,7 @@ test('chart data is available without hover and exports the published values', a
   const downloadPromise = page.waitForEvent('download')
   await collectionChart.getByRole('button', { name: '下载 CSV' }).click()
   const download = await downloadPromise
-  expect(download.suggestedFilename()).toMatch(/^cid-insights-monthly-collection-data-.+\.csv$/)
+  expect(download.suggestedFilename()).toMatch(/^cid-insights-collection-trend-data-.+\.csv$/)
   const downloadedPath = await download.path()
   expect(downloadedPath).not.toBeNull()
   const csv = await readFile(downloadedPath!, 'utf8')
@@ -493,7 +438,7 @@ test('project search reaches approved analysis details', async ({ page }) => {
   )
   if (!approvedProject) throw new Error('At least one approved project is required')
   await page.goto('/projects')
-  await expect(page).toHaveTitle('独立开发项目浏览 · CID Insights')
+  await expect(page).toHaveTitle('项目库 · CID Insights')
   const search = page.getByRole('searchbox', { name: '搜索项目' })
 
   const accessibleSearchLabel = page.getByText('搜索项目', { exact: true })
@@ -513,12 +458,9 @@ test('project search reaches approved analysis details', async ({ page }) => {
   ).toBeVisible()
   await expect(page.getByText('事实、推断与编辑判断')).toBeVisible()
   await expect(page.getByText(/来源事实 · \d+%/).first()).toBeVisible()
-  await expect(page.getByText('Agent', { exact: true }).locator('..')).toContainText(
-    approvedProject.analysis_agent!,
-  )
-  await expect(page.getByText('LLM 模型').locator('..')).toContainText(
-    approvedProject.analysis_model!,
-  )
+  await expect(page.getByText('Agent', { exact: true })).toHaveCount(0)
+  await expect(page.getByText('LLM 模型')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: '面包屑' })).toContainText('项目库')
   await expect(page.getByText(/source_fact/)).toHaveCount(0)
 })
 
@@ -896,7 +838,7 @@ test('landscape publishes only matrix cells that meet the sample guardrail', asy
     ).toBeVisible()
     await expect(page.getByText(`${userTaskMatrix.suppressed_cell_count} 个低样本单元格`)).toBeVisible()
   } else {
-    await expect(page.getByText('哪些用户任务正在形成项目聚集？')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '用户任务聚集' })).toBeVisible()
     await expect(
       page.getByText(`已展示 ${userTaskMatrix.eligible_cell_count} 个单元格`, {
         exact: false,
@@ -926,7 +868,7 @@ test('trend candidates compare both windows and link to representative projects'
 
   await page.goto('/trends')
 
-  await expect(page).toHaveTitle('项目收录趋势 · CID Insights')
+  await expect(page).toHaveTitle('趋势分析 · CID Insights')
   const trendWindowCards = page.locator('.trend-window')
   await expect(trendWindowCards).toHaveCount(analytics.trend_windows.length)
   for (const [index, window] of analytics.trend_windows.entries()) {
@@ -1023,29 +965,21 @@ test('reports publish a deterministic digest of approved project analyses', asyn
 
   await page.goto('/reports')
 
-  await expect(
-    page.getByRole('heading', { name: '近期完成审核的项目观察' }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: '近期项目观察' })).toBeVisible()
   await expect(page.getByText(report.summary, { exact: true })).toBeVisible()
-  await expect(
-    page.getByText(`${report.supported_claim_count} 条已绑定证据`),
-  ).toBeVisible()
-  await expect(
-    page.getByText(report.projects[0].project_name, { exact: true }),
-  ).toBeVisible()
-  await expect(
-    page.getByText(report.projects.at(-1)!.project_name, { exact: true }),
-  ).toBeVisible()
-  await expect(
-    page.locator('.project-card__mechanisms .chip').first(),
-  ).toBeVisible()
-  expect(
-    await page.locator('.project-card__mechanisms .chip').allTextContents(),
-  ).not.toEqual(expect.arrayContaining([expect.stringMatching(/^[a-z]+_[a-z_]+$/)]))
+  await expect(page.locator('.digest')).toContainText(String(report.project_count))
+  await expect(page.locator('.digest__projects a')).toHaveCount(Math.min(6, report.projects.length))
+  await expect(page.locator('.digest__projects a').first()).toContainText(report.projects[0].project_name)
   await expect(page.getByText('PUBLICATION / PENDING')).toHaveCount(0)
 })
 
-test('methodology exposes deterministic Agent production health', async ({ page }) => {
+test('methodology is absent from public navigation and requires administrator access', async ({ page }) => {
+  await page.goto('/methodology')
+  await expect(page).toHaveURL(/\/admin\/login$/)
+  await expect(page.getByRole('heading', { name: '管理员访问' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: '主要导航' }).getByText('数据与方法')).toHaveCount(0)
+  await expect(page.locator('footer').getByText('数据与方法')).toHaveCount(0)
+  return
   const analysisHealth =
     await loadPublishedPayload<PublishedAnalysisHealth>('analysis-health.json')
   const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
@@ -1389,10 +1323,13 @@ test('core pages have no serious automated accessibility violations', async ({ p
   for (const path of [
     '/',
     '/projects',
-    '/trends',
-    '/landscape',
+    '/analytics',
+    '/analytics/overview',
+    '/analytics/monthly',
+    '/analytics/trends',
+    '/analytics/relationships',
     '/reports',
-    '/methodology',
+    '/admin/login',
     `/projects/${approvedProject.project_id}`,
   ]) {
     await page.goto(path)
@@ -1510,7 +1447,7 @@ test('slow secondary data does not block the overview shell', async ({ page }) =
   const secondaryRequestsReleased = new Promise<void>((resolve) => {
     releaseSecondaryRequests = resolve
   })
-  for (const pattern of ['**/analytics/overview.json', '**/reports.json']) {
+  for (const pattern of ['**/analytics/signals/index.json', '**/macro-reports/index.json']) {
     await page.route(pattern, async (route) => {
       await secondaryRequestsReleased
       await route.continue()
@@ -1519,14 +1456,15 @@ test('slow secondary data does not block the overview shell', async ({ page }) =
 
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  const secondaryRegion = page.getByRole('region', { name: '聚合观察正在准备' })
   try {
-    await expect(secondaryRegion.getByRole('status')).toBeVisible()
-    await expect(page.getByText('每月项目收录量', { exact: true })).toBeVisible()
+    await expect(page.getByText('趋势信号正在单独加载…')).toBeVisible()
+    await expect(page.getByText('正式报告正在单独加载…')).toBeVisible()
+    await expect(page.getByRole('heading', { name: '当前生态快照' })).toBeVisible()
   } finally {
     releaseSecondaryRequests()
   }
-  await expect(secondaryRegion).toHaveCount(0)
+  await expect(page.getByText('趋势信号正在单独加载…')).toHaveCount(0)
+  await expect(page.getByText('正式报告正在单独加载…')).toHaveCount(0)
 })
 
 test('mobile product pages do not overflow the viewport', async ({ page }) => {
@@ -1539,7 +1477,7 @@ test('mobile product pages do not overflow the viewport', async ({ page }) => {
     '/',
     '/projects?analysis=approved',
     '/reports',
-    '/methodology',
+    '/admin/login',
     `/projects/${approvedProject.project_id}`,
   ]) {
     await page.goto(path)

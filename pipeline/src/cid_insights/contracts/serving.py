@@ -130,7 +130,13 @@ class ProjectListItem(ContractModel):
     product_forms: list[str] = Field(default_factory=list)
     ai_role: str | None = None
     delivery_modes: list[str] = Field(default_factory=list)
+    human_need_tags: list[str] = Field(default_factory=list)
+    technical_domain_tags: list[str] = Field(default_factory=list)
+    technical_layer_tags: list[str] = Field(default_factory=list)
     technology_tags: list[str] = Field(default_factory=list)
+    pricing_models: list[str] = Field(default_factory=list)
+    monetization_status: str | None = None
+    open_source: str | None = None
     evidence_coverage: float | None = Field(default=None, ge=0, le=1)
     capability_tags: list[str] = Field(default_factory=list)
     key_takeaways: list[str] = Field(default_factory=list)
@@ -353,7 +359,7 @@ class VersionHistoryPayload(ContractModel):
 
 
 class PresentationModule(ContractModel):
-    module_id: Literal["overview", "projects", "insights", "data"]
+    module_id: Literal["overview", "projects", "analytics", "reports"]
     label: str = Field(min_length=1, max_length=40)
     summary: str = Field(min_length=1, max_length=240)
     route: str = Field(pattern=r"^/")
@@ -405,6 +411,24 @@ class PresentationCoverageManifest(ContractModel):
         expected = all(entry.surfaced == entry.total for entry in self.entries)
         if self.complete != expected:
             raise ValueError("presentation coverage completeness does not match entries")
+        return self
+
+
+class PresentationCoverageSummary(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    data_version: str
+    generated_at: datetime
+    complete: bool
+    result_type_count: int = Field(ge=0)
+    total: int = Field(ge=0)
+    surfaced: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def completeness_matches_totals(self) -> PresentationCoverageSummary:
+        if self.surfaced > self.total:
+            raise ValueError("presentation coverage surfaced count cannot exceed total")
+        if self.complete != (self.surfaced == self.total):
+            raise ValueError("presentation coverage summary completeness does not match totals")
         return self
 
 

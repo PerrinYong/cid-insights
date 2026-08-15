@@ -23,6 +23,7 @@ def test_remote_api_environment_contains_only_runtime_keys() -> None:
         name: f"value-{index}" for index, name in enumerate(deployment.REMOTE_API_ENV_KEYS)
     }
     environment["CID_API_WRITE_TOKEN"] = "a" * 32
+    environment["CID_API_ADMIN_TOKEN"] = "b" * 32
     environment["CID_DEPLOY_HOST"] = "example.invalid"
 
     rendered = deployment.render_remote_api_environment(environment)
@@ -40,6 +41,7 @@ def test_remote_api_environment_shell_quotes_values() -> None:
         for index, name in enumerate(deployment.REMOTE_API_ENV_KEYS)
     }
     environment["CID_API_WRITE_TOKEN"] = "token with spaces " + "a" * 32
+    environment["CID_API_ADMIN_TOKEN"] = "admin token with spaces " + "b" * 32
 
     rendered = deployment.render_remote_api_environment(environment)
 

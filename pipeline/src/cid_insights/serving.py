@@ -36,6 +36,7 @@ from cid_insights.contracts.serving import (
     OverviewPayload,
     PresentationCoverageEntry,
     PresentationCoverageManifest,
+    PresentationCoverageSummary,
     PresentationPayload,
     PrimaryLinkHealth,
     ProjectDetailPayload,
@@ -65,7 +66,7 @@ from cid_insights.source_records import representative_source_record
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
 SERVING_GENERATOR_VERSION = "4.9"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
-BROWSER_PROJECTION_VERSION = "3.2"
+BROWSER_PROJECTION_VERSION = "3.3"
 BROWSER_PROJECT_PAGE_SIZE = 50
 BROWSER_PROJECT_SEARCH_SHARD_SIZE = 250
 BROWSER_DRILLDOWN_SHARD_SIZE = 50
@@ -316,7 +317,26 @@ def _project_list_item(project: CanonicalProject) -> ProjectListItem:
         product_forms=(analysis.product_model.product_forms if analysis is not None else []),
         ai_role=analysis.product_model.ai_role.value if analysis is not None else None,
         delivery_modes=analysis.product_model.delivery_mode if analysis is not None else [],
+        human_need_tags=analysis.taxonomy.human_need_tags if analysis is not None else [],
+        technical_domain_tags=(
+            analysis.taxonomy.technical_domain_tags if analysis is not None else []
+        ),
+        technical_layer_tags=(
+            analysis.taxonomy.technical_layer_tags if analysis is not None else []
+        ),
         technology_tags=analysis.taxonomy.technology_tags if analysis is not None else [],
+        pricing_models=(
+            analysis.business_and_technology.pricing_model if analysis is not None else []
+        ),
+        monetization_status=(
+            analysis.business_and_technology.commercial_model.monetization_status
+            if analysis is not None
+            and analysis.business_and_technology.commercial_model is not None
+            else None
+        ),
+        open_source=(
+            analysis.business_and_technology.open_source if analysis is not None else None
+        ),
         evidence_coverage=(analysis.quality.evidence_coverage if analysis is not None else None),
         capability_tags=analysis.taxonomy.capability_tags if analysis is not None else [],
         key_takeaways=analysis.editorial.key_takeaways if analysis is not None else [],
@@ -1534,8 +1554,14 @@ def publish_frontend_bundle(
             "status": lambda item: [item.status],
             "source_board": lambda item: item.source_boards,
             "delivery_mode": lambda item: item.delivery_modes,
+            "human_need": lambda item: item.human_need_tags,
+            "technical_domain": lambda item: item.technical_domain_tags,
+            "technical_layer": lambda item: item.technical_layer_tags,
             "capability": lambda item: item.capability_tags,
             "technology": lambda item: item.technology_tags,
+            "pricing_model": lambda item: item.pricing_models,
+            "monetization_status": lambda item: [item.monetization_status],
+            "open_source": lambda item: [item.open_source],
         }
         facets = {
             name: sorted({str(value) for project in projects for value in select(project) if value})
@@ -1826,7 +1852,7 @@ def publish_frontend_bundle(
                     "collection": collection,
                     "total": len(items),
                     "page_count": page_count_for_collection,
-                    "route": f"/data/research/{collection}",
+                    "route": f"/analytics/research/{collection}",
                     "publication": "browser_pages" if browser_pages else "analytics_only",
                 }
             )
@@ -1918,8 +1944,12 @@ def publish_frontend_bundle(
             macro_insight_root=macro_insight_root,
             data_version=manifest.data_version,
         )
+        public_macro_presentations = [
+            bundle for bundle in macro_presentations if bundle["report"]["report_type"] != "weekly"
+        ]
+        archived_weekly_report_count = len(macro_presentations) - len(public_macro_presentations)
         macro_report_summaries = []
-        for bundle in macro_presentations:
+        for bundle in public_macro_presentations:
             report = bundle["report"]
             claims = [
                 *report["business_findings"],
@@ -2130,7 +2160,7 @@ def publish_frontend_bundle(
                 label="指标定义",
                 total=len(research.get("metric_definitions", [])),
                 surfaced=len(research.get("metric_definitions", [])),
-                surface_route="/data/research/metric-definitions",
+                surface_route="/analytics/research/metric-definitions",
                 presentation="research",
                 note="完整分页研究目录。",
             ),
@@ -2139,7 +2169,7 @@ def publish_frontend_bundle(
                 label="周期总体",
                 total=len(research.get("period_populations", [])),
                 surfaced=len(research.get("period_populations", [])),
-                surface_route="/data/research/period-populations",
+                surface_route="/analytics/research/period-populations",
                 presentation="research",
                 note="完整分页研究目录。",
             ),
@@ -2148,7 +2178,7 @@ def publish_frontend_bundle(
                 label="指标观测",
                 total=len(research.get("observations", [])),
                 surfaced=len(research.get("observations", [])),
-                surface_route="/data/research/observations",
+                surface_route="/analytics/research/observations",
                 presentation="research",
                 note=(
                     "Web 公开指标口径、比较与图表；完整观测底表保存在 "
@@ -2160,7 +2190,7 @@ def publish_frontend_bundle(
                 label="时间序列",
                 total=len(research.get("series", [])),
                 surfaced=len(research.get("series", [])),
-                surface_route="/data/research/series",
+                surface_route="/analytics/research/series",
                 presentation="research",
                 note="完整分页研究目录。",
             ),
@@ -2169,7 +2199,7 @@ def publish_frontend_bundle(
                 label="滚动窗口",
                 total=len(research.get("rolling_windows", [])),
                 surfaced=len(research.get("rolling_windows", [])),
-                surface_route="/data/research/rolling-windows",
+                surface_route="/analytics/research/rolling-windows",
                 presentation="research",
                 note="完整分页研究目录。",
             ),
@@ -2178,7 +2208,7 @@ def publish_frontend_bundle(
                 label="周期比较",
                 total=len(research.get("comparisons", [])),
                 surfaced=len(research.get("comparisons", [])),
-                surface_route="/data/research/comparisons",
+                surface_route="/analytics/research/comparisons",
                 presentation="research",
                 note="信号详情提供通俗比较，研究目录保留完整对象。",
             ),
@@ -2187,7 +2217,7 @@ def publish_frontend_bundle(
                 label="趋势模型",
                 total=len(research.get("trends", [])),
                 surfaced=len(research.get("trends", [])),
-                surface_route="/data/research/trends",
+                surface_route="/analytics/research/trends",
                 presentation="research",
                 note="信号详情与完整研究目录双入口。",
             ),
@@ -2196,7 +2226,7 @@ def publish_frontend_bundle(
                 label="关系矩阵",
                 total=len(matrix_index),
                 surfaced=len(matrix_index),
-                surface_route="/insights/landscape",
+                surface_route="/analytics/relationships",
                 presentation="deep",
                 note="所有矩阵及全部单元格均按页可达。",
             ),
@@ -2205,7 +2235,7 @@ def publish_frontend_bundle(
                 label="关联规则",
                 total=len(association_rules),
                 surfaced=len(association_rules),
-                surface_route="/insights/landscape/associations",
+                surface_route="/analytics/relationships/associations",
                 presentation="research",
                 note=(
                     "Web 汇总全部规则的维度组合与覆盖规模；完整规则保存在 "
@@ -2226,7 +2256,7 @@ def publish_frontend_bundle(
                 label="研究信号",
                 total=len(research_candidates),
                 surfaced=len(research_candidates),
-                surface_route="/insights/trends",
+                surface_route="/analytics/trends",
                 presentation="main",
                 note="全部候选均可进入独立信号详情。",
             ),
@@ -2235,7 +2265,7 @@ def publish_frontend_bundle(
                 label="研究图表",
                 total=len(chart_index),
                 surfaced=len(chart_index),
-                surface_route="/data/research/charts",
+                surface_route="/analytics/research/charts",
                 presentation="deep",
                 note="每张图均保留表格替代路径和项目下钻。",
             ),
@@ -2244,7 +2274,7 @@ def publish_frontend_bundle(
                 label="图表数据集",
                 total=len(chart_dataset_index),
                 surfaced=len(chart_dataset_index),
-                surface_route="/data/research/charts",
+                surface_route="/analytics/research/charts",
                 presentation="research",
                 note="大数据集按页保留，图表默认只渲染浏览器可读子集。",
             ),
@@ -2253,9 +2283,18 @@ def publish_frontend_bundle(
                 label="正式报告与项目观察",
                 total=len(macro_report_summaries) + len(digest_reports),
                 surfaced=len(macro_report_summaries) + len(digest_reports),
-                surface_route="/insights/reports",
+                surface_route="/reports",
                 presentation="main",
                 note="已验证宏观报告与确定性项目观察统一进入报告中心。",
+            ),
+            PresentationCoverageEntry(
+                result_type="archived_weekly_reports",
+                label="已归档周度报告",
+                total=archived_weekly_report_count,
+                surfaced=archived_weekly_report_count,
+                surface_route="/admin/data-methodology",
+                presentation="research",
+                note="周度报告退出公共默认产品，但保留在权威存储与管理员研究目录。",
             ),
         ]
         coverage = PresentationCoverageManifest(
@@ -2267,6 +2306,18 @@ def publish_frontend_bundle(
         _write_compact_json(
             temporary_directory / "presentation-coverage.json",
             coverage.model_dump(mode="json"),
+        )
+        coverage_summary = PresentationCoverageSummary(
+            data_version=coverage.data_version,
+            generated_at=coverage.generated_at,
+            complete=coverage.complete,
+            result_type_count=len(coverage.entries),
+            total=sum(entry.total for entry in coverage.entries),
+            surfaced=sum(entry.surfaced for entry in coverage.entries),
+        )
+        _write_compact_json(
+            temporary_directory / "presentation-coverage-summary.json",
+            coverage_summary.model_dump(mode="json"),
         )
         published_manifest = _build_manifest(
             temporary_directory,
@@ -2280,7 +2331,7 @@ def publish_frontend_bundle(
             "analytics/trends.json",
             "analytics/landscape.json",
             "presentation.json",
-            "presentation-coverage.json",
+            "presentation-coverage-summary.json",
             "analytics/signals/index.json",
             "analytics/matrices/index.json",
             "analytics/associations/index.json",

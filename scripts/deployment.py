@@ -48,6 +48,7 @@ REMOTE_API_ENV_KEYS = (
     "CID_MYSQL_SSLROOTCERT",
     "CID_MYSQL_CONNECT_TIMEOUT_SECONDS",
     "CID_API_WRITE_TOKEN",
+    "CID_API_ADMIN_TOKEN",
     "CID_API_CORS_ORIGINS",
     "CID_API_MAX_UPLOAD_BYTES",
 )
@@ -306,6 +307,10 @@ def render_remote_api_environment(environment: dict[str, str]) -> str:
         raise DeploymentError("production API environment is incomplete: " + ", ".join(missing))
     if len(environment["CID_API_WRITE_TOKEN"]) < 32:
         raise DeploymentError("CID_API_WRITE_TOKEN must contain at least 32 characters")
+    if len(environment["CID_API_ADMIN_TOKEN"]) < 32:
+        raise DeploymentError("CID_API_ADMIN_TOKEN must contain at least 32 characters")
+    if environment["CID_API_ADMIN_TOKEN"] == environment["CID_API_WRITE_TOKEN"]:
+        raise DeploymentError("CID_API_ADMIN_TOKEN must differ from CID_API_WRITE_TOKEN")
     return render_environment_entries([(name, environment[name]) for name in REMOTE_API_ENV_KEYS])
 
 

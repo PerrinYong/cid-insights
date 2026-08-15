@@ -6,6 +6,9 @@ import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.v
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import EvidenceGrade from '@/components/data/EvidenceGrade.vue'
+import TimeScope from '@/components/data/TimeScope.vue'
+import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
+import SectionNav from '@/components/layout/SectionNav.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import { loadSignal, type SignalDetailPayload } from '@/data/serving'
 import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
@@ -37,14 +40,19 @@ const plainConclusion = computed(() => {
 
 <template>
   <div class="page signal-detail">
+    <SectionNav section="analytics" />
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!detail" message="正在核对信号、比较和指标口径…" />
 
     <template v-else>
-      <nav class="breadcrumbs" aria-label="面包屑">
-        <RouterLink to="/insights">生态洞察</RouterLink><span>/</span>
-        <RouterLink to="/insights/trends">趋势</RouterLink><span>/</span><span>信号详情</span>
-      </nav>
+      <Breadcrumbs :current="detail.metric.public_name" />
+      <TimeScope
+        scope="trend"
+        :period-start="detail.comparison.baseline_period_ids[0]"
+        :period-end="detail.comparison.recent_period_ids.at(-1)"
+        :sample-count="detail.comparison.recent_denominator"
+        :denominator="detail.comparison.recent_denominator"
+      />
 
       <header class="signal-hero panel">
         <div>
@@ -57,7 +65,7 @@ const plainConclusion = computed(() => {
         <dl>
           <div><dt>近期</dt><dd>{{ percentage.format(detail.comparison.recent_share) }}</dd></div>
           <div><dt>基线</dt><dd>{{ percentage.format(detail.comparison.baseline_share) }}</dd></div>
-          <div><dt>变化</dt><dd>{{ detail.comparison.share_change_pp >= 0 ? '+' : '' }}{{ detail.comparison.share_change_pp.toFixed(1) }} pp</dd></div>
+          <div><dt>变化</dt><dd>{{ detail.comparison.share_change_pp >= 0 ? '+' : '' }}{{ detail.comparison.share_change_pp.toFixed(1) }} 个百分点</dd></div>
         </dl>
       </header>
 

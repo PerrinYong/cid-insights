@@ -5,6 +5,9 @@ import { useRoute } from 'vue-router'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import EvidenceGrade from '@/components/data/EvidenceGrade.vue'
+import TimeScope from '@/components/data/TimeScope.vue'
+import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
+import SectionNav from '@/components/layout/SectionNav.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import { loadMacroReport, type MacroClaim, type MacroReportDetailPayload } from '@/data/serving'
 
@@ -16,7 +19,9 @@ async function loadPageData(): Promise<void> {
   loadError.value = ''
   detail.value = undefined
   try {
-    detail.value = await loadMacroReport(String(route.params.reportId))
+    const loaded = await loadMacroReport(String(route.params.reportId))
+    if (loaded.report.report_type === 'weekly') throw new Error('周度报告已退出公共端，请查看月度或长期趋势报告。')
+    detail.value = loaded
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取正式报告。'
   }
@@ -36,6 +41,7 @@ const sections = computed(() => {
     { id: 'counter', label: '反证与相反信号', description: '防止单一路径解释数据', claims: report.counterevidence },
   ].filter((section) => section.claims.length)
 })
+const claimCount = computed(() => sections.value.reduce((sum, section) => sum + section.claims.length, 0))
 
 function claimEvidence(claim: MacroClaim) {
   if (!detail.value) return []
@@ -47,14 +53,18 @@ function claimEvidence(claim: MacroClaim) {
 }
 
 function referenceRoute(kind: string, sourceId: string): string | undefined {
-  if (kind === 'insight_candidate') return `/insights/trends/${sourceId}`
-  if (kind === 'matrix') return `/insights/landscape/${sourceId}`
-  if (kind === 'chart') return `/data/research/charts#${sourceId}`
-  if (kind === 'comparison') return '/data/research/comparisons'
-  if (kind === 'trend') return '/data/research/trends'
-  if (kind === 'rolling_window') return '/data/research/rolling-windows'
-  if (kind === 'metric') return '/data/research/metric-definitions'
+  if (kind === 'insight_candidate') return `/analytics/trends/${sourceId}`
+  if (kind === 'matrix') return `/analytics/relationships/${sourceId}`
+  if (kind === 'chart') return `/analytics/research/charts#${sourceId}`
+  if (kind === 'comparison') return '/analytics/research/comparisons'
+  if (kind === 'trend') return '/analytics/research/trends'
+  if (kind === 'rolling_window') return '/analytics/research/rolling-windows'
+  if (kind === 'metric') return '/analytics/research/metric-definitions'
   return undefined
+}
+
+function referenceKindLabel(kind: string): string {
+  return ({ insight_candidate: '趋势信号', matrix: '关系矩阵', chart: '研究图表', comparison: '周期比较', trend: '趋势模型', rolling_window: '滚动窗口', metric: '指标定义' } as Record<string,string>)[kind] ?? '统计证据'
 }
 
 function formatObserved(value: string | number | boolean | null): string {
@@ -70,11 +80,13 @@ function reportTypeLabel(type: string): string {
 
 <template>
   <div class="page macro-report">
+    <SectionNav section="reports" />
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!detail" message="正在核对报告与统计引用…" />
 
     <template v-else>
-      <nav class="breadcrumbs" aria-label="面包屑"><RouterLink to="/insights">生态洞察</RouterLink><span>/</span><RouterLink to="/insights/reports">研究报告</RouterLink><span>/</span><span>{{ reportTypeLabel(detail.report.report_type) }}</span></nav>
+      <Breadcrumbs :current="detail.report.title" />
+      <TimeScope :scope="detail.report.report_type === 'monthly' ? 'monthly_increment' : 'trend'" :period-start="detail.report.period_start" :period-end="detail.report.period_end" :data-updated-at="detail.report.generated_at" />
       <header class="report-header panel">
         <div>
           <p class="eyebrow">{{ reportTypeLabel(detail.report.report_type) }} · 已通过确定性校验</p>
@@ -83,8 +95,8 @@ function reportTypeLabel(type: string): string {
         </div>
         <dl>
           <div><dt>报告窗口</dt><dd>{{ detail.report.period_start }}—{{ detail.report.period_end }}</dd></div>
-          <div><dt>数据版本</dt><dd>{{ detail.report.data_version }}</dd></div>
-          <div><dt>分析模型</dt><dd>{{ detail.run.model }}</dd></div>
+          <div><dt>报告生成</dt><dd>{{ detail.report.generated_at.slice(0, 10) }}</dd></div>
+          <div><dt>核心结论</dt><dd>{{ claimCount }} 条</dd></div>
         </dl>
       </header>
 
@@ -107,7 +119,7 @@ function reportTypeLabel(type: string): string {
               class="reference-chip"
               :to="referenceRoute(reference.source_kind, reference.source_id)"
             >
-              {{ reference.source_kind }} · {{ formatObserved(reference.observed_value) }}
+              {{ referenceKindLabel(reference.source_kind) }} · {{ formatObserved(reference.observed_value) }}
             </component>
           </div>
           <div v-if="claim.project_ids.length" class="claim-projects">

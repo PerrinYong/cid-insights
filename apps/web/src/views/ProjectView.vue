@@ -7,7 +7,9 @@ import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
 import PrimaryLinkHealthNotice from '@/components/data/PrimaryLinkHealthNotice.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
+import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
+import ProjectTagGroups from '@/components/projects/ProjectTagGroups.vue'
 import { formatReaderText, formatTargetUser } from '@/content/reader-text'
 import {
   loadProject,
@@ -47,7 +49,13 @@ const projectItem = computed<ServingProject | undefined>(() => {
     product_forms: analysis?.product_model.product_forms ?? [],
     ai_role: analysis?.product_model.ai_role,
     delivery_modes: analysis?.product_model.delivery_mode ?? [],
+    human_need_tags: analysis?.taxonomy.human_need_tags ?? [],
+    technical_domain_tags: analysis?.taxonomy.technical_domain_tags ?? [],
+    technical_layer_tags: analysis?.taxonomy.technical_layer_tags ?? [],
     technology_tags: analysis?.taxonomy.technology_tags ?? [],
+    pricing_models: analysis?.business_and_technology.pricing_model ?? [],
+    monetization_status: analysis?.business_and_technology.commercial_model?.monetization_status,
+    open_source: analysis?.business_and_technology.open_source,
     evidence_coverage: analysis?.quality.evidence_coverage,
     capability_tags: analysis?.taxonomy.capability_tags ?? [],
     key_takeaways: analysis?.editorial.key_takeaways ?? [],
@@ -134,6 +142,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
     />
 
     <template v-if="projectItem && summary">
+      <Breadcrumbs :current="projectItem.project_name" />
       <header class="project-hero">
         <div>
           <p class="eyebrow">Project / {{ projectItem.collected_on ?? '日期未知' }}</p>
@@ -174,6 +183,11 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
           <PrimaryLinkHealthNotice :health="primaryLinkHealth" />
         </div>
       </header>
+
+      <section class="panel project-tag-overview">
+        <div><p class="eyebrow">Analysis labels</p><h2>项目分析标签</h2><p>从产品、用户、商业、技术和状态五组快速理解项目；详情正文保留完整语义与证据。</p></div>
+        <ProjectTagGroups :project="projectItem" />
+      </section>
 
       <section class="project-facts">
         <div><span>开发者</span><strong>{{ projectItem.developer_name }}</strong></div>
@@ -409,38 +423,6 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             </div>
           </section>
 
-          <section class="panel evidence-rail__version">
-            <h3>分析版本</h3>
-            <dl>
-              <div><dt>Schema</dt><dd>{{ analysis.schema_version }}</dd></div>
-              <div><dt>Analysis</dt><dd>{{ analysis.analysis_id }}</dd></div>
-              <div><dt>Agent</dt><dd>{{ detail?.project.analysis_run?.agent ?? '未知' }}</dd></div>
-              <div><dt>LLM 模型</dt><dd>{{ detail?.project.analysis_run?.model ?? '未知' }}</dd></div>
-              <div>
-                <dt>推理强度</dt>
-                <dd>{{ detail?.project.analysis_run?.reasoning_effort ?? '历史运行未记录' }}</dd>
-              </div>
-              <div>
-                <dt>服务档位</dt>
-                <dd>{{ detail?.project.analysis_run?.service_tier ?? '历史运行未记录' }}</dd>
-              </div>
-              <div>
-                <dt>Prompt</dt>
-                <dd>{{ detail?.project.analysis_run?.prompt_version ?? '未知' }}</dd>
-              </div>
-              <div>
-                <dt>Taxonomy</dt>
-                <dd>
-                  {{ detail?.project.analysis_run?.taxonomy_version ?? detail?.meta.taxonomy_version }}
-                </dd>
-              </div>
-              <div>
-                <dt>完成时间</dt>
-                <dd>{{ detail?.project.analysis_run?.completed_at ?? analysis.analyzed_at }}</dd>
-              </div>
-              <div><dt>审核状态</dt><dd>自动质量审查通过</dd></div>
-            </dl>
-          </section>
         </aside>
       </div>
 
@@ -457,6 +439,9 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 </template>
 
 <style scoped>
+.project-tag-overview { display: grid; grid-template-columns: minmax(220px,.35fr) minmax(0,1fr); gap: 28px; padding: 22px; }
+.project-tag-overview h2 { margin-bottom: 5px; }
+.project-tag-overview p:last-child { margin: 0; color: var(--ink-soft); font-size: 12px; }
 .project-detail {
   max-width: 1220px;
   margin-inline: auto;
@@ -727,6 +712,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 }
 
 @media (max-width: 900px) {
+  .project-tag-overview { grid-template-columns: 1fr; }
   .project-hero,
   .project-layout {
     grid-template-columns: 1fr;

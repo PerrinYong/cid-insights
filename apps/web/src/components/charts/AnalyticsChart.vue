@@ -76,7 +76,7 @@ async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void
     />
     <div v-if="fullRowCount > dataset.rows.length" class="analytics-chart__scope">
       图形为保证可读性展示 {{ dataset.rows.length }} / {{ fullRowCount }} 行；
-      <RouterLink :to="`/data/research/chart-datasets/${dataset.dataset_id}`">
+      <RouterLink :to="`/analytics/research/chart-datasets/${dataset.dataset_id}`">
         查看完整数据集 →
       </RouterLink>
     </div>
@@ -95,12 +95,8 @@ async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void
     </p>
     <footer>
       <MethodologyDrawer
-        :analytics-run-id="spec.analytics_run_id"
-        :metric-ids="spec.metric_ids"
-        :methodology="spec.methodology"
         :denominator-description="spec.denominator_description"
         :time-basis="spec.time_basis"
-        :taxonomy-versions="spec.provenance.taxonomy_versions"
         :limitations="spec.limitations"
       />
       <div>

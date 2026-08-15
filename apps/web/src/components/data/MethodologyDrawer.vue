@@ -2,12 +2,8 @@
 import { ref } from 'vue'
 
 defineProps<{
-  analyticsRunId: string
-  metricIds: string[]
-  methodology: string
   denominatorDescription: string
   timeBasis: string
-  taxonomyVersions: string[]
   limitations: string[]
 }>()
 
@@ -17,22 +13,10 @@ const open = ref(false)
 <template>
   <div class="methodology">
     <button type="button" :aria-expanded="open" @click="open = !open">
-      {{ open ? '收起方法' : '方法与溯源' }}
+      {{ open ? '收起口径' : '口径与限制' }}
     </button>
     <div v-if="open" class="methodology__body">
       <dl>
-        <div>
-          <dt>Analytics Run</dt>
-          <dd>{{ analyticsRunId }}</dd>
-        </div>
-        <div>
-          <dt>Metric</dt>
-          <dd>{{ metricIds.join('、') || '矩阵统计' }}</dd>
-        </div>
-        <div>
-          <dt>方法</dt>
-          <dd>{{ methodology }}</dd>
-        </div>
         <div>
           <dt>分母</dt>
           <dd>{{ denominatorDescription }}</dd>
@@ -40,10 +24,6 @@ const open = ref(false)
         <div>
           <dt>时间</dt>
           <dd>{{ timeBasis }}</dd>
-        </div>
-        <div>
-          <dt>Taxonomy</dt>
-          <dd>{{ taxonomyVersions.join('、') }}</dd>
         </div>
       </dl>
       <ul>

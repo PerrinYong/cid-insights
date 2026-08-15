@@ -16,18 +16,18 @@
       "tasks": ["找项目", "按用户任务与产品机制筛选", "阅读完整项目分析"]
     },
     {
-      "module_id": "insights",
-      "label": "生态洞察",
-      "summary": "从趋势、关系图谱和正式报告理解样本中正在发生什么。",
-      "route": "/insights",
-      "tasks": ["看变化", "看关系", "读结论"]
+      "module_id": "analytics",
+      "label": "数据与趋势",
+      "summary": "查看截至当前的样本构成、完整月份新增情况与跨月变化。",
+      "route": "/analytics",
+      "tasks": ["看总体构成", "看月度新增", "看趋势与关系"]
     },
     {
-      "module_id": "data",
-      "label": "数据与方法",
-      "summary": "查看数据范围、质量状态、统计口径、完整研究目录和解释边界。",
-      "route": "/data",
-      "tasks": ["判断结果是否可信", "核对统计对象与分母", "访问完整研究详情"]
+      "module_id": "reports",
+      "label": "分析报告",
+      "summary": "阅读经过确定性校验的月度、长期趋势与专题分析结论。",
+      "route": "/reports",
+      "tasks": ["读综合结论", "核对数据证据", "回到代表项目"]
     }
   ],
   "reading_levels": [

@@ -7,6 +7,7 @@
 CID Insights 的独立后端服务，提供：
 
 - Vue Web 使用的公开只读发布接口；
+- 管理员令牌保护的数据质量、方法、版本与完整成果对账接口；
 - 当前 Web Release 引用的已验证报告列表与报告详情接口；
 - 原始上游快照和规范化快照上传接口；
 - 本地 Project Insight、周期 Analytics、Insight Report 和 Web Release 上传接口；
@@ -16,7 +17,7 @@ CID Insights 的独立后端服务，提供：
 模块边界：
 
 - `app.py`：HTTP 路由、异常映射和应用装配；
-- `dependencies.py`：Store 可用性与写入认证依赖；
+- `dependencies.py`：Store 可用性、写入认证与独立管理员认证依赖；
 - `contracts.py`：线上提交协议及跨字段完整性校验；
 - `submission_artifacts.py`：从本地产物构造提交协议；
 - `client.py`：HTTP 提交与命令行入口；
@@ -29,6 +30,7 @@ $env:CID_MYSQL_DSN = "mysql://cid_writer:<secret>@<rds-private-host>:3306/cid_in
 $env:CID_MYSQL_SSLMODE = "verify-full"
 $env:CID_MYSQL_SSLROOTCERT = "C:\secure\aliyun-rds-ca.pem"
 $env:CID_API_WRITE_TOKEN = "<至少 32 字符的随机令牌>"
+$env:CID_API_ADMIN_TOKEN = "<至少 32 字符且不同于写入令牌的随机令牌>"
 $env:CID_API_CORS_ORIGINS = "http://localhost:4173,https://cid.example.com"
 $env:CID_API_MAX_UPLOAD_BYTES = "67108864"
 
@@ -62,7 +64,11 @@ Typed Reference、方向、证据等级和受限措辞并生成 `validated` 不�
 `validated` 报告，Web Release 也会再次检查数据库验证状态。
 
 公开读取入口为 `GET /api/v1/reports` 和 `GET /api/v1/reports/{report_id}`；列表只返回当前
-Web Release 引用且仍为 `validated` 的报告，详情接口不会暴露未验证报告。
+Web Release 引用、仍为 `validated` 且非周度的报告，详情接口不会暴露未验证或周度报告。数据质量、
+版本历史和完整 Coverage Manifest 只能通过
+`GET /api/v1/admin/web-releases/current/documents/{document_path}` 读取，并要求独立
+`CID_API_ADMIN_TOKEN`。管理员令牌只保存在浏览器 `sessionStorage`，不得写入 `VITE_*`、URL、
+localStorage 或镜像。
 
 本地完整编译后一键发布：
 
