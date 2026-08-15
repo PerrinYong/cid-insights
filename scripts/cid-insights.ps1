@@ -1,17 +1,54 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Preflight", "Inspect", "Status", "Review", "Prepare", "Research", "Backfill", "Analyze", "Finalize", "Compile", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "DataCompact", "Progress", "InsightRefreshProgress", "Review", "ResumeReview", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "InsightRefresh", "InsightRefreshResume", "InsightRefreshStop", "InsightRefreshSupersede", "InsightRefreshAudit", "DesktopWorkerAdvance", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
     [string]$Phase,
+
+    [string]$Step,
+
+    [switch]$Json,
 
     [string]$RunId,
 
-    [ValidateRange(1, 100)]
+    [string]$JobId,
+
+    [ValidateRange(1, 10000)]
     [int]$Limit,
+
+    [ValidateRange(1, 100)]
+    [int]$BatchCount,
+
+    [ValidateRange(1, 20)]
+    [int]$WorkerCount,
+
+    [ValidatePattern("^worker-[0-9]{2}$")]
+    [string]$WorkerId,
+
+    [string[]]$WorkerSession,
 
     [string[]]$ProjectId,
 
-    [switch]$ExecuteAgent
+    [switch]$ExecuteAgent,
+
+    [ValidateSet("weekly", "monthly", "trend", "quarterly", "topic")]
+    [string]$ReportType,
+
+    [string]$PeriodStart,
+
+    [string]$PeriodEnd,
+
+    [string]$Topic,
+
+    [string]$ReviewNote,
+
+    [string]$CompletedStep,
+
+    [ValidateSet("success", "partial", "blocked", "failed")]
+    [string]$Outcome,
+
+    [string]$ProgressNote,
+
+    [switch]$Apply
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,11 +56,34 @@ $repositoryRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
 $controlPlane = Join-Path $PSScriptRoot "cid_insights.py"
 $arguments = @($controlPlane, $Phase.ToLowerInvariant())
 
+if ($PSBoundParameters.ContainsKey("Step")) {
+    $arguments += @("--step", $Step)
+}
+if ($Json) {
+    $arguments += "--json"
+}
 if ($PSBoundParameters.ContainsKey("RunId")) {
     $arguments += @("--run-id", $RunId)
 }
+if ($PSBoundParameters.ContainsKey("JobId")) {
+    $arguments += @("--job-id", $JobId)
+}
 if ($PSBoundParameters.ContainsKey("Limit")) {
     $arguments += @("--limit", $Limit.ToString())
+}
+if ($PSBoundParameters.ContainsKey("BatchCount")) {
+    $arguments += @("--batch-count", $BatchCount.ToString())
+}
+if ($PSBoundParameters.ContainsKey("WorkerCount")) {
+    $arguments += @("--worker-count", $WorkerCount.ToString())
+}
+if ($PSBoundParameters.ContainsKey("WorkerId")) {
+    $arguments += @("--worker-id", $WorkerId)
+}
+if ($PSBoundParameters.ContainsKey("WorkerSession")) {
+    foreach ($workerBinding in $WorkerSession) {
+        $arguments += @("--worker-session", $workerBinding)
+    }
 }
 if ($ExecuteAgent) {
     $arguments += "--execute-agent"
@@ -32,6 +92,33 @@ if ($PSBoundParameters.ContainsKey("ProjectId")) {
     foreach ($selectedProjectId in $ProjectId) {
         $arguments += @("--project-id", $selectedProjectId)
     }
+}
+if ($PSBoundParameters.ContainsKey("ReportType")) {
+    $arguments += @("--report-type", $ReportType)
+}
+if ($PSBoundParameters.ContainsKey("PeriodStart")) {
+    $arguments += @("--period-start", $PeriodStart)
+}
+if ($PSBoundParameters.ContainsKey("PeriodEnd")) {
+    $arguments += @("--period-end", $PeriodEnd)
+}
+if ($PSBoundParameters.ContainsKey("Topic")) {
+    $arguments += @("--topic", $Topic)
+}
+if ($PSBoundParameters.ContainsKey("ReviewNote")) {
+    $arguments += @("--review-note", $ReviewNote)
+}
+if ($PSBoundParameters.ContainsKey("CompletedStep")) {
+    $arguments += @("--completed-step", $CompletedStep)
+}
+if ($PSBoundParameters.ContainsKey("Outcome")) {
+    $arguments += @("--outcome", $Outcome)
+}
+if ($PSBoundParameters.ContainsKey("ProgressNote")) {
+    $arguments += @("--progress-note", $ProgressNote)
+}
+if ($Apply) {
+    $arguments += "--apply"
 }
 
 Push-Location $repositoryRoot

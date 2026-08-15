@@ -1,0 +1,334 @@
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from pathlib import PurePosixPath
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from cid_insights_api.contracts import (
+    AnalyticsSubmission,
+    InsightReportSubmission,
+    NormalizedSnapshotSubmission,
+    ProjectInsightSubmission,
+    RawSnapshotSubmission,
+    SubmissionReceipt,
+    WebReleaseDocumentBatchSubmission,
+    WebReleaseSubmission,
+)
+from cid_insights_api.dependencies import (
+    ApiStoreDependency,
+    IdempotencyKey,
+    WriteAuthorizationDependency,
+)
+from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
+from cid_insights_api.settings import ApiSettings
+from cid_insights_api.store import ApiStore, MySqlApiStore, WebReleaseDocument
+
+
+def _validated_web_document_path(path: str) -> str:
+    parsed = PurePosixPath(path)
+    if parsed.is_absolute() or ".." in parsed.parts or path.startswith("."):
+        raise HTTPException(status_code=400, detail="invalid Web Release document path")
+    if parsed.suffix != ".json":
+        raise HTTPException(status_code=400, detail="Web Release documents must be JSON")
+    return parsed.as_posix()
+
+
+def _weak_etag(value: str) -> str:
+    return f'W/"{value}"'
+
+
+def _etag_matches(request: Request, etag: str) -> bool:
+    return etag in {item.strip() for item in request.headers.get("if-none-match", "").split(",")}
+
+
+def _web_document_response(
+    request: Request,
+    document: WebReleaseDocument,
+    *,
+    immutable: bool,
+) -> Response:
+    etag = _weak_etag(document.sha256)
+    cache_control = (
+        "public, max-age=31536000, immutable" if immutable else "public, no-cache, must-revalidate"
+    )
+    headers = {"Cache-Control": cache_control, "ETag": etag}
+    if _etag_matches(request, etag):
+        return Response(status_code=304, headers=headers)
+    return Response(
+        content=document.content,
+        media_type="application/json",
+        headers=headers,
+    )
+
+
+def create_app(
+    *,
+    store: ApiStore | None = None,
+    settings: ApiSettings | None = None,
+) -> FastAPI:
+    configuration_error: str | None = None
+    if settings is None and store is None:
+        try:
+            settings = ApiSettings.from_environment()
+        except ValueError as error:
+            configuration_error = str(error)
+    if store is None and settings is not None:
+        store = MySqlApiStore(settings.mysql)
+
+    application = FastAPI(
+        title="CID Insights API",
+        version="1.0.0",
+        description=("Public read API and authenticated submission boundary for CID Insights."),
+    )
+    application.state.store = store
+    application.state.write_token = settings.write_token if settings is not None else None
+    application.state.configuration_error = configuration_error
+    application.state.max_upload_bytes = (
+        settings.max_upload_bytes if settings is not None else 67_108_864
+    )
+
+    if settings is not None and settings.cors_origins:
+        application.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(settings.cors_origins),
+            allow_credentials=False,
+            allow_methods=["GET"],
+            allow_headers=["Accept", "Content-Type"],
+        )
+
+    @application.middleware("http")
+    async def reject_oversized_submission(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        if request.method == "POST":
+            content_length = request.headers.get("content-length")
+            if content_length is not None:
+                try:
+                    byte_count = int(content_length)
+                except ValueError:
+                    return JSONResponse(
+                        status_code=400,
+                        content={"detail": "invalid Content-Length"},
+                    )
+                if byte_count > request.app.state.max_upload_bytes:
+                    return JSONResponse(
+                        status_code=413,
+                        content={"detail": "submission exceeds the configured upload limit"},
+                    )
+        return await call_next(request)
+
+    @application.exception_handler(SubmissionConflict)
+    async def submission_conflict_handler(
+        _request: Request,
+        error: SubmissionConflict,
+    ) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(error)})
+
+    @application.exception_handler(ResourceDependencyMissing)
+    async def dependency_missing_handler(
+        _request: Request,
+        error: ResourceDependencyMissing,
+    ) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(error)})
+
+    @application.exception_handler(RequestValidationError)
+    async def request_validation_handler(
+        _request: Request,
+        error: RequestValidationError,
+    ) -> JSONResponse:
+        # Do not echo submitted analysis text or raw source content in API errors or logs.
+        detail = [
+            {
+                "type": item["type"],
+                "loc": item["loc"],
+                "msg": item["msg"],
+            }
+            for item in error.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": detail})
+
+    @application.get("/health")
+    def health(configured_store: ApiStoreDependency) -> dict[str, Any]:
+        return configured_store.health()
+
+    @application.get("/api/v1/web-releases/current")
+    def current_web_release(
+        request: Request,
+        configured_store: ApiStoreDependency,
+    ) -> Response:
+        release = configured_store.current_web_release()
+        if release is None:
+            raise HTTPException(status_code=404, detail="no current Web Release")
+        etag = _weak_etag(
+            str(
+                release.get("manifest_sha256")
+                or release.get("release_id")
+                or release["data_version"]
+            )
+        )
+        headers = {"Cache-Control": "no-cache, must-revalidate", "ETag": etag}
+        if _etag_matches(request, etag):
+            return Response(status_code=304, headers=headers)
+        return JSONResponse(content=jsonable_encoder(release), headers=headers)
+
+    @application.get("/api/v1/web-releases/current/documents/{document_path:path}")
+    def current_web_release_document(
+        document_path: str,
+        request: Request,
+        configured_store: ApiStoreDependency,
+    ) -> Response:
+        safe_path = _validated_web_document_path(document_path)
+        document = configured_store.current_web_release_document(safe_path)
+        if document is None:
+            raise HTTPException(status_code=404, detail="Web Release document not found")
+        return _web_document_response(request, document, immutable=False)
+
+    @application.get("/api/v1/web-releases/{release_id}/documents/{document_path:path}")
+    def web_release_document(
+        release_id: str,
+        document_path: str,
+        request: Request,
+        configured_store: ApiStoreDependency,
+    ) -> Response:
+        safe_path = _validated_web_document_path(document_path)
+        document = configured_store.web_release_document(release_id, safe_path)
+        if document is None:
+            raise HTTPException(status_code=404, detail="Web Release document not found")
+        return _web_document_response(request, document, immutable=True)
+
+    @application.get("/api/v1/reports")
+    def current_insight_reports(
+        configured_store: ApiStoreDependency,
+    ) -> dict[str, list[dict[str, Any]]]:
+        return {"reports": configured_store.current_insight_reports()}
+
+    @application.get("/api/v1/reports/{report_id}")
+    def insight_report(
+        report_id: str,
+        configured_store: ApiStoreDependency,
+    ) -> dict[str, Any]:
+        report = configured_store.insight_report(report_id)
+        if report is None:
+            raise HTTPException(status_code=404, detail="Insight report not found")
+        return report
+
+    @application.post(
+        "/api/v1/submissions/raw-snapshots",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_raw_snapshot(
+        submission: RawSnapshotSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_raw_snapshot(
+            submission,
+            idempotency_key=idempotency_key,
+        )
+
+    @application.post(
+        "/api/v1/submissions/normalized-snapshots",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_normalized_snapshot(
+        submission: NormalizedSnapshotSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_normalized_snapshot(
+            submission,
+            idempotency_key=idempotency_key,
+        )
+
+    @application.post(
+        "/api/v1/submissions/project-insights",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_project_insight(
+        submission: ProjectInsightSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_project_insight(
+            submission,
+            idempotency_key=idempotency_key,
+        )
+
+    @application.post(
+        "/api/v1/submissions/analytics",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_analytics(
+        submission: AnalyticsSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_analytics(submission, idempotency_key=idempotency_key)
+
+    @application.post(
+        "/api/v1/submissions/reports",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_insight_report(
+        submission: InsightReportSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_insight_report(
+            submission,
+            idempotency_key=idempotency_key,
+        )
+
+    @application.post(
+        "/api/v1/submissions/web-release-documents",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_web_release_documents(
+        submission: WebReleaseDocumentBatchSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_web_release_documents(
+            submission,
+            idempotency_key=idempotency_key,
+        )
+
+    @application.post(
+        "/api/v1/submissions/web-releases",
+        response_model=SubmissionReceipt,
+        status_code=201,
+    )
+    def submit_web_release(
+        submission: WebReleaseSubmission,
+        idempotency_key: IdempotencyKey,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> SubmissionReceipt:
+        return configured_store.submit_web_release(
+            submission,
+            idempotency_key=idempotency_key,
+        )
+
+    return application
+
+
+app = create_app()

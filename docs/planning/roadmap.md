@@ -33,7 +33,8 @@
 
 **当前状态：已完成。**
 
-V1.1 已额外完成 Agent 契约、每日运行状态机、Scheduled task Prompt、Vue 视觉框架和 CI，因此阶段 1、2 的工程入口已经建立。
+当前基线已经明确两级 LLM Insight：项目级 Agent 与聚合级 Agent 之间由 Python 确定性统计
+隔离；两个入口和质量门禁均已建立，周期内容运营属于阶段 3。
 
 ## 3. 阶段 1：数据基础成熟
 
@@ -56,13 +57,15 @@ V1.1 已额外完成 Agent 契约、每日运行状态机、Scheduled task Promp
 - 自动生成 Analysis Job；
 - 真实 Codex / ChatGPT Scheduled task 研究；
 - Analysis Artifact、Evidence 与 Agent Run 合并；
+- 阿里云 RDS MySQL 增量持久化、Migration、幂等同步和运行审计；
 
 本阶段不以兼容旧 CLI、中文 CSV 或批次目录为目标。
 
-**当前状态：框架已完成并可交付。** 来源快照、四板面解析、稳定身份、增量变化、
+**当前状态：核心完成并进入增量维护。** 来源快照、四板面解析、稳定身份、增量变化、
 Analysis Job、Agent 研究契约、Evidence 来源快照、质量分流、正式晋级、确定性指标、
-DuckDB / Parquet、SQL 对账、不可变 Serving 和 Web 数据发布已经在真实数据上形成闭环。
-历史项目 Insight 覆盖属于交付后的内容生产，不再作为本阶段完成条件。准确进度由
+DuckDB / Parquet、SQL 对账、不可变 Serving 和 Web 数据发布已经在真实数据上形成闭环；
+MySQL 增量存储、周期 Report 绑定和轻量 Web Release 已实现并完成真实 RDS 基础联调；初始
+2,788 个规范项目已全部达到 Project Analysis 2.2 / Taxonomy 2026.2 当前质量门槛。准确进度由
 `Status` 脚本和 [当前状态与差距](current-state.md)提供。
 
 ### 完成定义
@@ -104,10 +107,13 @@ DuckDB / Parquet、SQL 对账、不可变 Serving 和 Web 数据发布已经在�
 - 核心端到端路径通过；
 - 移动端和键盘可用。
 
-**当前状态：本地核心产品框架已完成并可交付。** Overview、Discover、Projects、
+**当前状态：核心产品框架已完成并上线公开 Beta。** Overview、Discover、Projects、
 Project、Trends、Landscape、Reports 和 Methodology 均消费真实版本化数据，已具备搜索、
-筛选、详情、证据下钻、图表数据表、错误恢复、移动端和键盘回归。生产托管方式仍由下一
-阶段在静态站点与 ECS 之间选择。
+筛选、详情、证据下钻、图表数据表、错误恢复、移动端和键盘回归。公开 Beta 已发布到
+Project Owner 个人博客子域名 `cidi.pystone.net`，由 ECS 上的 Nginx、FastAPI 和 Vue Web
+提供服务。本地下一版已经按 [Web 数据成果呈现实施方案](web-presentation-implementation.md)完成
+四域导航、普通语言、模块地图、渐进阅读、Macro 报告中心、项目商业模块、趋势/图谱详情、完整
+研究入口和确定性 coverage manifest；尚未执行生产发布，下一步是发布验收和真实用户理解验证。
 
 ## 5. 阶段 3：稳定内容产品
 
@@ -118,10 +124,13 @@ Project、Trends、Landscape、Reports 和 Methodology 均消费真实版本化�
 ### 候选范围
 
 - 日常同步；
+- Macro Insight Job、报告 Schema 和指标引用契约；
+- 周、月、趋势、季度和专题的聚合级 Agent 触发；
 - 周度观察；
 - 月度报告；
 - 领域、用户和技术专题；
 - 代表项目案例；
+- 宏观结论的数字校验、反例、限制和人工复核；
 - 审核和修订工作流；
 - 内容效果指标。
 
@@ -129,9 +138,16 @@ Project、Trends、Landscape、Reports 和 Methodology 均消费真实版本化�
 
 - 内容按约定周期发布；
 - 每个重要结论都有统计或项目证据；
+- 每项宏观结论都引用冻结指标和必要的代表项目；
+- Agent 不重新计算或修改程序统计数字；
 - 口径变化被披露；
 - 错误可修订和追踪；
 - 用户能够从内容继续探索项目。
+
+**当前状态：工程能力已实现，运营节奏尚未完成。** Macro Job、冻结指标、双主线报告、指标
+复算、确定性验证、上传与 Web Release 依赖门禁均已具备；当前周报、月报和长期趋势报告均已
+validated 并通过 API 发布，本地下一版也已把这些报告及其 Typed Reference 接入 Web。下一步是
+完成 Web 发布验收，并跑稳周报、月报、趋势与专题的生产和发布节奏。
 
 ## 6. 阶段 4：洞察产品化
 
@@ -142,19 +158,20 @@ Project、Trends、Landscape、Reports 和 Methodology 均消费真实版本化�
 - 社区纠错；
 - 更丰富的用户价值验证。
 
-## 7. 阶段 5：开放生态
+## 7. 阶段 5：品牌与业务化
 
-- 开放结构化数据；
-- API；
-- 规则和标签贡献；
-- 分析能力复用；
-- 社区和内容合作。
+- 个人博客子域名从公开 Beta 走向稳定产品；
+- CID Insights 周报；
+- 公众号和其他自媒体分发；
+- 公开成果仓库（初始 README、截图和子模块边界已完成）；
+- 社区传播、合作与可持续业务模式。
 
 ## 8. 下一步入口
 
-下一阶段先做三个 Owner 决策：正式使用静态站点还是 ECS；继续使用
-Git + JSON + DuckDB / Parquet 还是引入长期数据库；前端继续静态消费还是建立后端 API。
-历史项目覆盖、周报、月报和专题在系统交付后由 Owner 按需驱动，不作为当前框架交付的
-阻塞条件。操作入口见
-[第一阶段系统交付与操作入口](../operations/stage-one-delivery.md)，功能细节仍使用
-[实施方案输入模板](implementation-input-template.md)约束范围和验收。
+私有生产、公开 Web、公开摘要仓库和内容业务的边界已经由
+[ADR 0007](../adr/0007-private-production-public-publication.md)确定。公开成果仓库及其
+submodule 边界、个人博客子域名、ECS/RDS 基础部署和首次项目数据装载已经完成。下一阶段
+需要优先执行[Web 数据成果呈现实施方案](web-presentation-implementation.md)，完整呈现 current
+Project Insight、Research Analytics 和 validated Macro Report，同时跑稳周报、月报、趋势和专题的
+生产发布节奏，并建立公开摘要的受控更新与内容分发。后端 API 继续承担公开读取和受认证写入；
+自动日常循环在 Owner 明确恢复前保持暂停。操作入口见[日常操作](../operations/日常操作.md)。

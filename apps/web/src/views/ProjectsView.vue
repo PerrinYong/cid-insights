@@ -7,9 +7,16 @@ import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
 import { downloadCsv } from '@/data/csv'
-import { loadProjects, toProjectSummary, type ProjectIndexPayload } from '@/data/serving'
 import {
-  availableProjectValues,
+  loadProjectCatalog,
+  loadProjectPage,
+  loadProjects,
+  toProjectSummary,
+  type ProjectCatalogPayload,
+  type ProjectIndexPayload,
+  type ProjectPagePayload,
+} from '@/data/serving'
+import {
   filterProjects,
   matchingUsageContexts,
   sortProjects,
@@ -21,7 +28,10 @@ import { labelDimensionValue } from '@/taxonomy/labels'
 
 const route = useRoute()
 const router = useRouter()
+const catalog = ref<ProjectCatalogPayload>()
+const currentPage = ref<ProjectPagePayload>()
 const projectIndex = ref<ProjectIndexPayload>()
+const loadingProjects = ref(true)
 const loadError = ref('')
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const analysisFilter = ref<AnalysisFilter>(
@@ -77,11 +87,14 @@ const projectExportColumns = [
 
 async function loadPageData(): Promise<void> {
   loadError.value = ''
-  projectIndex.value = undefined
+  loadingProjects.value = true
   try {
-    projectIndex.value = await loadProjects()
+    catalog.value = await loadProjectCatalog()
+    await refreshProjectData()
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取项目数据。'
+  } finally {
+    loadingProjects.value = false
   }
 }
 
@@ -122,8 +135,62 @@ watch(
         ...(sort.value !== 'collected_desc' ? { sort: sort.value } : {}),
       },
     })
+    void refreshProjectData()
   },
 )
+
+watch(page, () => {
+  if (!hasActiveQuery.value) void loadDefaultPage()
+})
+
+const hasActiveQuery = computed(
+  () =>
+    Boolean(
+      query.value ||
+      analysisFilter.value !== 'all' ||
+      domainFilter.value ||
+      userFilter.value ||
+      jtbdFilter.value ||
+      formFilter.value ||
+      aiRoleFilter.value ||
+      statusFilter.value ||
+      sourceBoardFilter.value ||
+      deliveryModeFilter.value ||
+      capabilityFilter.value ||
+      technologyFilter.value ||
+      sort.value !== 'collected_desc',
+    ),
+)
+
+async function loadDefaultPage(): Promise<void> {
+  if (!catalog.value) return
+  loadingProjects.value = true
+  try {
+    currentPage.value = await loadProjectPage(page.value)
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '无法读取当前项目页。'
+  } finally {
+    loadingProjects.value = false
+  }
+}
+
+async function ensureSearchIndex(): Promise<void> {
+  if (projectIndex.value) return
+  projectIndex.value = await loadProjects()
+}
+
+async function refreshProjectData(): Promise<void> {
+  if (!catalog.value) return
+  loadingProjects.value = true
+  try {
+    if (hasActiveQuery.value) await ensureSearchIndex()
+    else await loadDefaultPage()
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '无法读取项目索引。'
+  } finally {
+    loadingProjects.value = false
+  }
+}
 
 const filteredProjects = computed(() => {
   const filters: ProjectFilters = {
@@ -140,61 +207,23 @@ const filteredProjects = computed(() => {
     capability: capabilityFilter.value,
     technology: technologyFilter.value,
   }
-  return filterProjects(projectIndex.value?.projects ?? [], filters)
+  return hasActiveQuery.value
+    ? filterProjects(projectIndex.value?.projects ?? [], filters)
+    : currentPage.value?.projects ?? []
 })
 const orderedProjects = computed(() => sortProjects(filteredProjects.value, sort.value))
 
-const domainOptions = computed(() =>
-  availableProjectValues(projectIndex.value?.projects ?? [], (project) => [
-    project.primary_domain,
-  ]),
-)
-const userOptions = computed(() =>
-  availableProjectValues(projectIndex.value?.projects ?? [], (project) => project.user_tags),
-)
-const jtbdOptions = computed(() =>
-  availableProjectValues(projectIndex.value?.projects ?? [], (project) => [
-    project.primary_jtbd,
-  ]),
-)
-const formOptions = computed(() =>
-  availableProjectValues(
-    projectIndex.value?.projects ?? [],
-    (project) => project.product_forms,
-  ),
-)
-const aiRoleOptions = computed(() =>
-  availableProjectValues(projectIndex.value?.projects ?? [], (project) => [
-    project.ai_role,
-  ]),
-)
-const statusOptions = computed(() =>
-  availableProjectValues(projectIndex.value?.projects ?? [], (project) => [project.status]),
-)
-const sourceBoardOptions = computed(() =>
-  availableProjectValues(
-    projectIndex.value?.projects ?? [],
-    (project) => project.source_boards,
-  ),
-)
-const deliveryModeOptions = computed(() =>
-  availableProjectValues(
-    projectIndex.value?.projects ?? [],
-    (project) => project.delivery_modes,
-  ),
-)
-const capabilityOptions = computed(() =>
-  availableProjectValues(
-    projectIndex.value?.projects ?? [],
-    (project) => project.capability_tags,
-  ),
-)
-const technologyOptions = computed(() =>
-  availableProjectValues(
-    projectIndex.value?.projects ?? [],
-    (project) => project.technology_tags,
-  ),
-)
+const facet = (name: string): string[] => catalog.value?.facets[name] ?? []
+const domainOptions = computed(() => facet('primary_domain'))
+const userOptions = computed(() => facet('user'))
+const jtbdOptions = computed(() => facet('primary_jtbd'))
+const formOptions = computed(() => facet('product_form'))
+const aiRoleOptions = computed(() => facet('ai_role'))
+const statusOptions = computed(() => facet('status'))
+const sourceBoardOptions = computed(() => facet('source_board'))
+const deliveryModeOptions = computed(() => facet('delivery_mode'))
+const capabilityOptions = computed(() => facet('capability'))
+const technologyOptions = computed(() => facet('technology'))
 const activeAdvancedFilterCount = computed(
   () =>
     [
@@ -222,10 +251,19 @@ function clearFilters(): void {
   sort.value = 'collected_desc'
 }
 
-const pageCount = computed(() => Math.max(1, Math.ceil(filteredProjects.value.length / pageSize)))
+const pageCount = computed(() =>
+  hasActiveQuery.value
+    ? Math.max(1, Math.ceil(filteredProjects.value.length / pageSize))
+    : catalog.value?.page_count ?? 1,
+)
+const totalResults = computed(() =>
+  hasActiveQuery.value ? filteredProjects.value.length : catalog.value?.total ?? 0,
+)
 const visibleProjects = computed(() =>
-  orderedProjects.value
-    .slice((page.value - 1) * pageSize, page.value * pageSize)
+  (hasActiveQuery.value
+    ? orderedProjects.value.slice((page.value - 1) * pageSize, page.value * pageSize)
+    : orderedProjects.value
+  )
     .map((project) => ({
       project,
       summary: toProjectSummary(project),
@@ -233,12 +271,30 @@ const visibleProjects = computed(() =>
     })),
 )
 
-function exportFilteredProjects(): void {
-  const dataVersion = projectIndex.value?.meta.data_version ?? 'current'
+async function exportFilteredProjects(): Promise<void> {
+  await ensureSearchIndex()
+  const projects = sortProjects(
+    filterProjects(projectIndex.value?.projects ?? [], {
+      search: query.value,
+      analysis: analysisFilter.value,
+      domain: domainFilter.value,
+      user: userFilter.value,
+      jtbd: jtbdFilter.value,
+      productForm: formFilter.value,
+      aiRole: aiRoleFilter.value,
+      status: statusFilter.value,
+      sourceBoard: sourceBoardFilter.value,
+      deliveryMode: deliveryModeFilter.value,
+      capability: capabilityFilter.value,
+      technology: technologyFilter.value,
+    }),
+    sort.value,
+  )
+  const dataVersion = catalog.value?.meta.data_version ?? 'current'
   downloadCsv(
     `cid-insights-projects-${dataVersion}.csv`,
     projectExportColumns,
-    orderedProjects.value.map((project) => ({
+    projects.map((project) => ({
       project_id: project.project_id,
       project_name: project.project_name,
       developer_name: project.developer_name,
@@ -275,8 +331,8 @@ function exportFilteredProjects(): void {
       :message="loadError"
       @retry="loadPageData"
     />
-    <DataLoadingNotice v-else-if="!projectIndex" message="正在读取项目索引…" />
-    <DataScopeNotice v-else :meta="projectIndex.meta" />
+    <DataLoadingNotice v-else-if="!catalog" message="项目目录正在准备" />
+    <DataScopeNotice v-else :meta="catalog.meta" />
 
     <section class="explorer panel">
       <div class="explorer__toolbar">
@@ -429,7 +485,7 @@ function exportFilteredProjects(): void {
       </details>
 
       <div class="explorer__summary">
-        <span>找到 <strong>{{ filteredProjects.length.toLocaleString('zh-CN') }}</strong> 个项目</span>
+        <span>找到 <strong>{{ totalResults.toLocaleString('zh-CN') }}</strong> 个项目</span>
         <span>第 {{ page }} / {{ pageCount }} 页</span>
         <label class="sort-control">
           <span>排序</span>
@@ -443,7 +499,7 @@ function exportFilteredProjects(): void {
         <button
           class="export-button"
           type="button"
-          :disabled="!filteredProjects.length"
+          :disabled="!totalResults || loadingProjects"
           @click="exportFilteredProjects"
         >
           导出筛选结果 CSV

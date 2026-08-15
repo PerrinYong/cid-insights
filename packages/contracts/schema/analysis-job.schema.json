@@ -1,5 +1,70 @@
 {
   "$defs": {
+    "PriorAnalysisReference": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_id": {
+          "pattern": "^analysis-[a-zA-Z0-9._-]+$",
+          "title": "Analysis Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "enum": [
+            "2.0",
+            "2.1",
+            "2.2"
+          ],
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "bundle_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Bundle Sha256",
+          "type": "string"
+        },
+        "input_directory": {
+          "const": "input/prior-analysis",
+          "default": "input/prior-analysis",
+          "title": "Input Directory",
+          "type": "string"
+        }
+      },
+      "required": [
+        "analysis_id",
+        "schema_version",
+        "bundle_sha256"
+      ],
+      "title": "PriorAnalysisReference",
+      "type": "object"
+    },
+    "PriorSemanticAnchor": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_id": {
+          "pattern": "^anchor-[a-f0-9]{16}$",
+          "title": "Anchor Id",
+          "type": "string"
+        },
+        "prior_path": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Prior Path",
+          "type": "string"
+        },
+        "statement_sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Statement Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "anchor_id",
+        "prior_path",
+        "statement_sha256"
+      ],
+      "title": "PriorSemanticAnchor",
+      "type": "object"
+    },
     "SourceRecordInput": {
       "additionalProperties": false,
       "properties": {
@@ -82,7 +147,13 @@
       "enum": [
         "1.0",
         "1.1",
-        "1.2"
+        "1.2",
+        "1.3",
+        "1.4",
+        "1.5",
+        "1.6",
+        "1.7",
+        "1.8"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -102,6 +173,19 @@
       "title": "Project Id",
       "type": "string"
     },
+    "required_analysis_id": {
+      "anyOf": [
+        {
+          "pattern": "^analysis-[a-zA-Z0-9._-]+$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Analysis Id"
+    },
     "source_fingerprint": {
       "pattern": "^[a-f0-9]{64}$",
       "title": "Source Fingerprint",
@@ -115,7 +199,9 @@
         "primary_url_changed",
         "link_unreachable",
         "manual_review",
-        "historical_backfill"
+        "historical_backfill",
+        "perspective_upgrade",
+        "content_quality_refresh"
       ],
       "title": "Reason",
       "type": "string"
@@ -141,8 +227,12 @@
       "type": "array"
     },
     "required_schema": {
-      "const": "project-analysis-2.0",
       "default": "project-analysis-2.0",
+      "enum": [
+        "project-analysis-2.0",
+        "project-analysis-2.1",
+        "project-analysis-2.2"
+      ],
       "title": "Required Schema",
       "type": "string"
     },
@@ -174,7 +264,8 @@
           "enum": [
             "incremental_change",
             "incremental_queue",
-            "specified_projects"
+            "specified_projects",
+            "content_quality_refresh"
           ],
           "type": "string"
         },
@@ -214,6 +305,93 @@
       ],
       "default": null,
       "title": "Requested At"
+    },
+    "required_model": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Model"
+    },
+    "required_reasoning_effort": {
+      "anyOf": [
+        {
+          "const": "medium",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Reasoning Effort"
+    },
+    "required_service_tier": {
+      "anyOf": [
+        {
+          "const": "standard",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Service Tier"
+    },
+    "analysis_mode": {
+      "anyOf": [
+        {
+          "enum": [
+            "full_research",
+            "perspective_upgrade",
+            "content_quality_refresh"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Analysis Mode"
+    },
+    "prior_analysis": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PriorAnalysisReference"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "prior_semantic_anchors": {
+      "items": {
+        "$ref": "#/$defs/PriorSemanticAnchor"
+      },
+      "title": "Prior Semantic Anchors",
+      "type": "array"
+    },
+    "required_content_quality_policy": {
+      "anyOf": [
+        {
+          "const": "content-quality-refresh-1.7",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Content Quality Policy"
     }
   },
   "required": [

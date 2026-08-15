@@ -64,6 +64,20 @@
 - 图表数据变换；
 - 加载、空和错误状态。
 
+### 呈现与成果覆盖测试
+
+Presentation Compile 当前实现必须持续验证：
+
+- 页面级 View Model 同时通过 API 和静态 Serving 契约测试，且只包含当前页面需要的引用闭包；
+- Presentation Label Registry 覆盖所有公开维度、状态和受控枚举，界面不泄漏 snake_case 或内部字段名；
+- Coverage Manifest 能把每个当前正式 Project、Metric、Comparison、Trend、Matrix、Association、
+  Similarity、Chart 和 Macro Report 映射到一个可到达的页面、深度内容或研究详情入口；
+- 项目详情保留商业模式、分发、采用、留存、成本、扩展约束、风险、技术实现、Claim 和 Evidence；
+- Macro Report 的类型化引用可从报告正文进入对应指标、图表、矩阵或项目，并保持冻结数字不漂移；
+- 所有图表具有同口径的数据表替代路径，折叠和分页不影响键盘访问与结果可发现性；
+- 单份浏览器 JSON 不超过 500 KB，长表、规则和相似项目按页面或分片加载；
+- 当前结果增加、减少或替换时，展示数量和覆盖状态来自 Manifest，不依赖硬编码样本数。
+
 ### 端到端测试
 
 至少覆盖：
@@ -74,6 +88,10 @@
 4. 从项目详情访问原始来源；
 5. 阅读报告并查看方法与限制；
 6. 无数据和服务失败时仍能理解状态。
+
+四域导航的端到端路径还需持续覆盖：首次访问者识别“总览、项目库、生态洞察、数据与方法”
+及其含义；从趋势信号进入完整维度；从关系组合进入矩阵、规则或相似项目；从报告进入类型化引用；
+从任一专业模块返回通俗解释和方法边界。
 
 ## 3. 数据夹具
 
@@ -99,7 +117,26 @@
 - 空集；
 - 与项目明细对账。
 
-图表不重复定义指标。
+研究统计另外固定：
+
+- ISO 周、自然月、`Asia/Shanghai` 和 `partial` 周期排除；
+- `unknown` 进入总分母、coverage 与 known-only 敏感值；
+- Wilson 区间、Newcombe 差值区间、score test 和 BH FDR；
+- 开发者聚类、来源调整 GEE，以及 Theil–Sen、未调整与开发者归一化敏感性；
+- 时间序列稀疏持久化不改变周期分母、比较和模型结果；
+- Evidence Grade 与效应量、FDR、方向一致性和敏感性门槛一致。
+
+图表不重复定义指标。`ChartDataset + ChartSpec` 必须通过契约、数据表/CSV 替代路径和
+浏览器回归；最小浏览器投影必须保留图表、候选及其指标引用闭包，不携带未使用的
+全量观察、关联规则或相似度。
+
+### Macro Insight 契约测试
+
+- `research-pack.json` 只来自同一冻结 `analytics_run_id`，且大小有界；
+- Typed Reference 能解析到 Metric / Comparison / Trend / Matrix / Chart / 代表项目；
+- 程序拒绝数字漂移、方向矛盾、缺少引用、Evidence Grade 不匹配和无证据因果措辞；
+- 最终 Markdown 由程序解析冻结数字生成，Agent 输出不得成为第二数值事实源；
+- 未通过 `MacroFinalize` 确定性验证的报告不能上传或进入 Web Release。
 
 ## 5. Agent 研究测试
 

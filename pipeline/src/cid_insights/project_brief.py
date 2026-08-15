@@ -4,12 +4,27 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-PROJECT_BRIEF_SECTION_TITLES = (
+LEGACY_PROJECT_BRIEF_SECTION_TITLES = (
     "一句话说明",
     "它解决什么问题",
     "谁会使用它",
     "产品如何解决问题",
     "核心能力",
+    "与现有方式相比的差异",
+    "值得独立开发者借鉴的地方",
+    "限制与未知信息",
+    "事实与推断",
+    "公开来源",
+)
+
+PROJECT_BRIEF_SECTION_TITLES = (
+    "一句话说明",
+    "它解决什么问题",
+    "业务视角",
+    "谁会使用它",
+    "产品如何解决问题",
+    "核心能力",
+    "技术视角",
     "与现有方式相比的差异",
     "值得独立开发者借鉴的地方",
     "限制与未知信息",
@@ -64,12 +79,7 @@ def parse_project_brief(path: Path) -> ProjectBrief:
     )
 
 
-def follows_one_sentence_contract(value: str) -> bool:
-    normalized_value = normalize_brief_text(value)
-    if "面向" in normalized_value and "通过" in normalized_value:
-        return True
-
-    english_value = normalized_value.casefold()
-    has_audience = bool(re.search(r"\bfor\b", english_value))
-    has_mechanism = bool(re.search(r"\b(?:through|using|by)\b", english_value))
-    return has_audience and has_mechanism
+def expected_project_brief_section_titles(schema_version: str) -> tuple[str, ...]:
+    if schema_version == "2.2":
+        return PROJECT_BRIEF_SECTION_TITLES
+    return LEGACY_PROJECT_BRIEF_SECTION_TITLES

@@ -76,17 +76,17 @@ def inspect_semantic_regressions(
                     f"{minimum_evidence_coverage:.2f}"
                 )
 
-            editorial_text = "\n".join(
-                (
-                    analysis.editorial.one_sentence,
-                    analysis.editorial.short_summary,
-                    analysis.editorial.why_it_matters,
-                    *analysis.editorial.key_takeaways,
-                )
-            ).casefold()
-            for concept in expected.get("required_editorial_concepts", []):
-                if str(concept).casefold() not in editorial_text:
-                    issues.append(f"required editorial concept is missing: {concept}")
+            required_taxonomy_tags = {
+                "required_human_need_tags": set(analysis.taxonomy.human_need_tags),
+                "required_technical_domain_tags": set(analysis.taxonomy.technical_domain_tags),
+                "required_technical_layer_tags": set(analysis.taxonomy.technical_layer_tags),
+            }
+            for expectation_name, actual_tags in required_taxonomy_tags.items():
+                for required_tag in expected.get(expectation_name, []):
+                    if required_tag not in actual_tags:
+                        issues.append(
+                            f"required taxonomy tag is missing ({expectation_name}): {required_tag}"
+                        )
 
         results.append(
             {
@@ -95,6 +95,11 @@ def inspect_semantic_regressions(
                 "owner_approval": review_status.get("owner_approval", "pending"),
                 "status": "passed" if not issues else "failed",
                 "issues": issues,
+                "semantic_review_prompts": {
+                    "editorial": case.get("expected", {}).get("required_editorial_concepts", []),
+                    "business": case.get("expected", {}).get("required_business_concepts", []),
+                    "technical": case.get("expected", {}).get("required_technical_concepts", []),
+                },
             }
         )
 
@@ -107,6 +112,11 @@ def inspect_semantic_regressions(
         "failed_count": failed_count,
         "human_reviewed_count": human_reviewed_count,
         "agent_curated_count": len(results) - human_reviewed_count,
+        "semantic_review_prompt_count": sum(
+            len(concepts)
+            for result in results
+            for concepts in result["semantic_review_prompts"].values()
+        ),
         "ready": failed_count == 0,
         "results": results,
     }

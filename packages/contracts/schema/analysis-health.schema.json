@@ -139,6 +139,18 @@
           "default": null,
           "title": "Reasoning Effort"
         },
+        "service_tier": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Service Tier"
+        },
         "prompt_version": {
           "title": "Prompt Version",
           "type": "string"

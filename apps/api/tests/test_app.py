@@ -1,0 +1,218 @@
+from __future__ import annotations
+
+from typing import Any
+
+from cid_insights.storage.mysql import MySqlSettings
+from cid_insights_api.app import create_app
+from cid_insights_api.settings import ApiSettings
+from cid_insights_api.store import WebReleaseDocument
+from fastapi.testclient import TestClient
+
+
+class FakeStore:
+    def __init__(self) -> None:
+        self.submissions: list[tuple[str, str]] = []
+
+    def health(self) -> dict[str, Any]:
+        return {"status": "ok", "database_name": "test"}
+
+    def current_web_release(self) -> dict[str, Any] | None:
+        return {
+            "release_id": "web-release-data-test-browser",
+            "data_version": "data-test",
+            "manifest_sha256": "b" * 64,
+        }
+
+    def current_web_release_document(self, path: str) -> WebReleaseDocument | None:
+        if path == "overview.json":
+            return WebReleaseDocument(
+                release_id="web-release-data-test-browser",
+                path=path,
+                sha256="c" * 64,
+                byte_count=61,
+                content='{"schema_version":"1.0","meta":{"data_version":"data-test"}}',
+            )
+        return None
+
+    def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None:
+        if release_id != "web-release-data-test-browser":
+            return None
+        return self.current_web_release_document(path)
+
+    def current_insight_reports(self) -> list[dict[str, Any]]:
+        return [{"report_id": "macro-report-test", "validation_status": "validated"}]
+
+    def insight_report(self, report_id: str) -> dict[str, Any] | None:
+        if report_id == "macro-report-test":
+            return {"report_id": report_id, "validation_status": "validated"}
+        return None
+
+    def submit_web_release_documents(
+        self, submission: Any, *, idempotency_key: str
+    ) -> dict[str, Any]:
+        self.submissions.append((submission.release_id, idempotency_key))
+        return {
+            "submission_id": "submission-test",
+            "submission_kind": "web_release_document_batch",
+            "idempotency_key": idempotency_key,
+            "payload_sha256": "a" * 64,
+            "resource_id": submission.release_id,
+            "replayed": False,
+        }
+
+
+def test_health_and_public_documents_are_readable_without_writer_auth() -> None:
+    client = TestClient(create_app(store=FakeStore()))
+
+    assert client.get("/health").json()["status"] == "ok"
+    assert client.get("/api/v1/web-releases/current").status_code == 200
+    assert client.get("/api/v1/reports").json()["reports"][0]["validation_status"] == "validated"
+    assert client.get("/api/v1/reports/macro-report-test").status_code == 200
+    assert client.get("/api/v1/reports/missing").status_code == 404
+    assert (
+        client.get("/api/v1/web-releases/current/documents/overview.json").json()["schema_version"]
+        == "1.0"
+    )
+    versioned = client.get(
+        "/api/v1/web-releases/web-release-data-test-browser/documents/overview.json"
+    )
+    assert versioned.status_code == 200
+    assert versioned.headers["cache-control"] == "public, max-age=31536000, immutable"
+    assert versioned.headers["etag"] == f'W/"{"c" * 64}"'
+    assert (
+        client.get(
+            "/api/v1/web-releases/web-release-data-test-browser/documents/overview.json",
+            headers={"If-None-Match": versioned.headers["etag"]},
+        ).status_code
+        == 304
+    )
+    assert client.get("/api/v1/web-releases/current/documents/missing.json").status_code == 404
+
+
+def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> None:
+    schema = create_app(store=FakeStore()).openapi()
+
+    assert set(schema["paths"]) == {
+        "/health",
+        "/api/v1/web-releases/current",
+        "/api/v1/web-releases/current/documents/{document_path}",
+        "/api/v1/web-releases/{release_id}/documents/{document_path}",
+        "/api/v1/reports",
+        "/api/v1/reports/{report_id}",
+        "/api/v1/submissions/raw-snapshots",
+        "/api/v1/submissions/normalized-snapshots",
+        "/api/v1/submissions/project-insights",
+        "/api/v1/submissions/analytics",
+        "/api/v1/submissions/reports",
+        "/api/v1/submissions/web-release-documents",
+        "/api/v1/submissions/web-releases",
+    }
+    for route in (
+        "/api/v1/submissions/raw-snapshots",
+        "/api/v1/submissions/normalized-snapshots",
+        "/api/v1/submissions/project-insights",
+        "/api/v1/submissions/analytics",
+        "/api/v1/submissions/reports",
+        "/api/v1/submissions/web-release-documents",
+        "/api/v1/submissions/web-releases",
+    ):
+        parameters = schema["paths"][route]["post"]["parameters"]
+        idempotency_header = next(
+            parameter for parameter in parameters if parameter["name"] == "Idempotency-Key"
+        )
+        assert idempotency_header["in"] == "header"
+        assert idempotency_header["required"] is True
+
+
+def test_unsafe_web_release_document_paths_are_rejected() -> None:
+    client = TestClient(create_app(store=FakeStore()))
+
+    assert (
+        client.get("/api/v1/web-releases/current/documents/%2E%2E/secrets.json").status_code == 400
+    )
+
+
+def test_write_api_is_closed_when_no_write_token_is_configured() -> None:
+    client = TestClient(create_app(store=FakeStore()))
+
+    response = client.post(
+        "/api/v1/submissions/raw-snapshots",
+        headers={"Idempotency-Key": "snapshot-test"},
+        json={},
+    )
+
+    assert response.status_code == 503
+
+
+def test_write_api_requires_the_configured_bearer_token() -> None:
+    settings = ApiSettings(
+        mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
+        write_token="a" * 32,
+        cors_origins=(),
+    )
+    client = TestClient(create_app(store=FakeStore(), settings=settings))
+
+    unauthorized = client.post(
+        "/api/v1/submissions/raw-snapshots",
+        headers={"Idempotency-Key": "snapshot-test"},
+        json={},
+    )
+    authenticated = client.post(
+        "/api/v1/submissions/raw-snapshots",
+        headers={
+            "Authorization": f"Bearer {'a' * 32}",
+            "Idempotency-Key": "snapshot-test",
+        },
+        json={},
+    )
+
+    assert unauthorized.status_code == 401
+    assert authenticated.status_code == 422
+    assert "input" not in authenticated.text
+
+
+def test_write_api_rejects_payloads_above_the_configured_limit() -> None:
+    settings = ApiSettings(
+        mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
+        write_token="a" * 32,
+        cors_origins=(),
+        max_upload_bytes=10,
+    )
+    client = TestClient(create_app(store=FakeStore(), settings=settings))
+
+    response = client.post(
+        "/api/v1/submissions/raw-snapshots",
+        headers={
+            "Authorization": f"Bearer {'a' * 32}",
+            "Idempotency-Key": "snapshot-test",
+        },
+        content=b"x" * 11,
+    )
+
+    assert response.status_code == 413
+
+
+def test_authenticated_web_release_document_batch_is_staged() -> None:
+    store = FakeStore()
+    settings = ApiSettings(
+        mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
+        write_token="a" * 32,
+        cors_origins=(),
+    )
+    client = TestClient(create_app(store=store, settings=settings))
+
+    response = client.post(
+        "/api/v1/submissions/web-release-documents",
+        headers={
+            "Authorization": f"Bearer {'a' * 32}",
+            "Idempotency-Key": "web-release-data-test-documents-0001",
+        },
+        json={
+            "release_id": "web-release-data-test",
+            "documents": [{"path": "overview.json", "content": '{"ok":true}'}],
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["submission_kind"] == "web_release_document_batch"
+    assert store.submissions == [("web-release-data-test", "web-release-data-test-documents-0001")]

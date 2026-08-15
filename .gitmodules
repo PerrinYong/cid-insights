@@ -1,0 +1,3 @@
+[submodule "public/chinese-independent-developer-insights"]
+	path = public/chinese-independent-developer-insights
+	url = git@github.com:PerrinYong/chinese-independent-developer-insights.git

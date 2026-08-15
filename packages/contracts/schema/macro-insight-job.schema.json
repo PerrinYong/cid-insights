@@ -1,0 +1,387 @@
+{
+  "$defs": {
+    "MacroInputDocument": {
+      "additionalProperties": false,
+      "properties": {
+        "document_type": {
+          "enum": [
+            "analytics",
+            "overview",
+            "reports"
+          ],
+          "title": "Document Type",
+          "type": "string"
+        },
+        "relative_path": {
+          "title": "Relative Path",
+          "type": "string"
+        },
+        "sha256": {
+          "pattern": "^[a-f0-9]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "byte_count": {
+          "minimum": 1,
+          "title": "Byte Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "document_type",
+        "relative_path",
+        "sha256",
+        "byte_count"
+      ],
+      "title": "MacroInputDocument",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "default": "1.0",
+      "enum": [
+        "1.0",
+        "1.1",
+        "2.0"
+      ],
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "macro_job_id": {
+      "pattern": "^macro-job-[a-zA-Z0-9._-]+$",
+      "title": "Macro Job Id",
+      "type": "string"
+    },
+    "report_id": {
+      "pattern": "^macro-report-[a-zA-Z0-9._-]+$",
+      "title": "Report Id",
+      "type": "string"
+    },
+    "report_type": {
+      "enum": [
+        "weekly",
+        "monthly",
+        "trend",
+        "quarterly",
+        "topic"
+      ],
+      "title": "Report Type",
+      "type": "string"
+    },
+    "data_version": {
+      "minLength": 1,
+      "title": "Data Version",
+      "type": "string"
+    },
+    "period_start": {
+      "format": "date",
+      "title": "Period Start",
+      "type": "string"
+    },
+    "period_end": {
+      "format": "date",
+      "title": "Period End",
+      "type": "string"
+    },
+    "topic": {
+      "anyOf": [
+        {
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Topic"
+    },
+    "prompt_version": {
+      "default": "macro-insight-1.1",
+      "enum": [
+        "macro-insight-1.0",
+        "macro-insight-1.1",
+        "macro-insight-1.2",
+        "macro-insight-2.0",
+        "macro-insight-2.1",
+        "macro-insight-2.2",
+        "macro-insight-2.3",
+        "macro-insight-2.4",
+        "macro-insight-2.5",
+        "macro-insight-2.6",
+        "macro-insight-2.7",
+        "macro-insight-2.8"
+      ],
+      "title": "Prompt Version",
+      "type": "string"
+    },
+    "report_schema_version": {
+      "default": "1.0",
+      "enum": [
+        "1.0",
+        "2.0",
+        "2.1"
+      ],
+      "title": "Report Schema Version",
+      "type": "string"
+    },
+    "taxonomy_version": {
+      "minLength": 1,
+      "title": "Taxonomy Version",
+      "type": "string"
+    },
+    "quality_policy_version": {
+      "minLength": 1,
+      "title": "Quality Policy Version",
+      "type": "string"
+    },
+    "input_documents": {
+      "items": {
+        "$ref": "#/$defs/MacroInputDocument"
+      },
+      "maxItems": 3,
+      "minItems": 2,
+      "title": "Input Documents",
+      "type": "array"
+    },
+    "allowed_metric_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Metric Ids",
+      "type": "array"
+    },
+    "allowed_matrix_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Matrix Ids",
+      "type": "array"
+    },
+    "allowed_insight_candidate_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Insight Candidate Ids",
+      "type": "array"
+    },
+    "allowed_project_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Project Ids",
+      "type": "array"
+    },
+    "analytics_run_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Analytics Run Id"
+    },
+    "allowed_comparison_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Comparison Ids",
+      "type": "array"
+    },
+    "allowed_rolling_window_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Rolling Window Ids",
+      "type": "array"
+    },
+    "allowed_trend_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Trend Ids",
+      "type": "array"
+    },
+    "allowed_chart_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Chart Ids",
+      "type": "array"
+    },
+    "representative_project_sets": {
+      "items": {
+        "additionalProperties": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "boolean"
+            },
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "type": "object"
+      },
+      "title": "Representative Project Sets",
+      "type": "array"
+    },
+    "quality_summary": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Quality Summary",
+      "type": "object"
+    },
+    "methodology": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "number"
+          },
+          {
+            "type": "boolean"
+          },
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Methodology",
+      "type": "object"
+    },
+    "known_limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Known Limitations",
+      "type": "array"
+    },
+    "output_directory": {
+      "title": "Output Directory",
+      "type": "string"
+    },
+    "triggered_via": {
+      "enum": [
+        "pipeline_cli",
+        "owner_control",
+        "scheduled_task"
+      ],
+      "title": "Triggered Via",
+      "type": "string"
+    },
+    "requested_at": {
+      "format": "date-time",
+      "title": "Requested At",
+      "type": "string"
+    },
+    "required_model": {
+      "anyOf": [
+        {
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Model"
+    },
+    "required_reasoning_effort": {
+      "anyOf": [
+        {
+          "const": "medium",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Reasoning Effort"
+    },
+    "required_service_tier": {
+      "anyOf": [
+        {
+          "const": "standard",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Required Service Tier"
+    }
+  },
+  "required": [
+    "macro_job_id",
+    "report_id",
+    "report_type",
+    "data_version",
+    "period_start",
+    "period_end",
+    "taxonomy_version",
+    "quality_policy_version",
+    "input_documents",
+    "allowed_metric_ids",
+    "allowed_matrix_ids",
+    "allowed_insight_candidate_ids",
+    "allowed_project_ids",
+    "output_directory",
+    "triggered_via",
+    "requested_at"
+  ],
+  "title": "MacroInsightJob",
+  "type": "object"
+}

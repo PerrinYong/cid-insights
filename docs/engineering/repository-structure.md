@@ -7,30 +7,40 @@
 ```text
 .
 ├── apps/
-│   └── web/                         # 面向用户的 Vue 数据产品
+│   ├── api/                         # FastAPI 路由、依赖、提交契约、产物加载与 RDS Store
+│   └── web/                         # 面向用户的独立 Vue 前端
 ├── pipeline/
 │   ├── src/cid_insights/            # Python 数据生产与编译实现
 │   │   ├── contracts/               # 数据契约与跨文件一致性
+│   │   ├── research_analytics/      # 统计口径、推断、趋势与图表契约
+│   │   ├── storage/                 # RDS 迁移、持久化与同步
 │   │   └── workflows/               # 运行生命周期与状态流转
 │   └── tests/                       # 流水线行为与质量回归
 ├── scripts/
 │   ├── cid-insights.ps1             # Windows PowerShell 入口
 │   ├── cid-insights.bat             # Windows CMD 入口
 │   ├── cid-insights.sh              # macOS / Linux POSIX Shell 入口
+│   ├── cid-insights-upload.*         # 跨平台线上数据提交入口
+│   ├── cid-insights-sync-upstream.sh # ECS cron 上游同步入口
+│   ├── control-steps.json             # 人类与 Agent 共用的可发现步骤目录
 │   └── cid_insights.py              # 三种入口共享的控制面编排
 ├── prompts/                         # Agent 可执行的版本化指令
 ├── config/                          # 版本化规则和运行配置
+├── deploy/                          # 生产 Dockerfile、Compose、Nginx 与 ECS 检查脚本
 ├── data/                            # 数据资产与可重建运行数据
 ├── packages/contracts/schema/       # 生成的跨语言 JSON Schema
 ├── tests/fixtures/                  # 合成且可审计的测试输入
 ├── docs/                            # 人类与 Agent 阅读的工程文档
-└── .github/workflows/               # CI 与部署工作流
+├── public/
+│   └── chinese-independent-developer-insights/
+│                                      # 独立公开成果仓库的 Git submodule
+└── .github/workflows/               # 代码质量与可选部署工作流
 ```
 
 目录名称按“它本质上是什么”划分，而不是按使用者或开发阶段划分。Prompt 会影响系统行为，
 因此与代码一样属于实现资产；运行手册解释如何操作系统，因此属于文档。
 
-## 2. 六个一级边界
+## 2. 一级边界
 
 ### `docs/`：知识与操作说明
 
@@ -50,9 +60,17 @@
 
 保存参与系统运行的版本化 Prompt：
 
-- `daily-production.md`：本地定时生产任务的编排指令；
-- `research-run.md`：CLI 与 ChatGPT Desktop Session 共同使用的有界运行 Prompt；
-- `project-insight.md`：单项目 Insight 的研究、证据和输出规范。
+- `daily-production.md`：已暂停的本地日常自动化契约，不代表当前已启用；
+- `maintenance-assessment.md`：Owner 聊天询问当前维护需求时使用的非执行评估契约；
+- `maintenance-cycle.md`：Main Session 根据当前进度自动执行来源、项目、周期分析与线上发布的统一契约；
+- `project-insight-goal.md`：Main Session 长期项目分析 Goal 的协调契约；
+- `project-insight-run.md`：CLI 与 ChatGPT Desktop 单批任务共同使用的有界运行 Prompt；
+- `project-insight-desktop-session.md`：Desktop 多批循环入口模板；
+- `project-insight-desktop-workers.md`：Desktop 内置 N Worker 并行协调模板；
+- `project-insight.md`：单项目 Insight 的研究、证据和输出规范；
+- `macro-insight-goal.md`、`trend-insight-goal.md`：Main Session 宏观与趋势任务契约；
+- `macro-insight-run.md`、`macro-insight.md`：宏观运行与统计解释规范；
+- `online-publication.md`、`web-deployment.md`：线上数据发布与服务部署契约。
 
 Prompt 的变更与代码变更采用相同审查标准。Prompt 版本必须写入 Agent Run，不能通过
 `docs/` 中的说明文字暗中改变生产行为。
@@ -75,26 +93,44 @@ scripts\cid-insights.bat <phase>
 
 三种入口调用同一个 `scripts/cid_insights.py`，阶段、默认值、校验、退出码和命令组合
 只有一份实现。Shell 和 BAT 使用 `--run-id`、`--limit`、`--project-id`、
-`--execute-agent`；PowerShell 保留 `-RunId`、`-Limit`、`-ProjectId`、
-`-ExecuteAgent` 的原生参数风格。`Analyze` 统一提供指定项目和增量 N 两种入口。
+`--execute-agent`、`--worker-count`；PowerShell 保留 `-RunId`、`-Limit`、`-ProjectId`、
+`-ExecuteAgent`、`-WorkerCount` 的原生参数风格。`scripts/control-steps.json` 提供可发现的步骤目录，
+`Steps` 阶段向人类和 Agent 输出当前命令、执行类型与 Prompt。`Analyze` 统一提供指定项目和
+增量 N 两种入口。
 
 它负责：
 
 - 校验参数和运行前置条件；
 - 组合稳定的 Python CLI 与前端命令；
 - 明确阶段边界、失败退出和下一步提示；
+- 汇总只读进度快照并生成 Agent 更新文档的请求；
 - 启动受约束的 Codex Agent；
 - 不重复实现解析、质量、聚合或发布规则。
 
 控制面应保持薄、可读和可审计。业务规则属于 `pipeline/`，不是 PowerShell。
+
+### `deploy/`：生产容器运行契约
+
+- `docker/api.Dockerfile`：固定 Python 运行时、非 root API 与一次性 Migration 镜像；
+- `docker/web.Dockerfile`：Node Builder 与只含静态产物的 Nginx Runtime；
+- `compose.production.yml`：内部 API 网络、公开 80/443、健康检查、资源限制、安全能力和有界日志；
+- `nginx.conf`：HTTPS、SPA、缓存、压缩与 `/api/` 反向代理；
+- `bootstrap-ecs.sh` / `status-ecs.sh`：幂等宿主准备与只读状态检查。
+
+生产凭据不属于 `deploy/`，由 Owner 控制面从 `.local/production.env` 写入 ECS
+`/etc/cid-insights/`，再以环境文件或只读挂载提供给指定容器。
 
 ### `pipeline/`：数据生产与编译实现
 
 这是离线生产系统，不是用户应用，因此不放在 `apps/`：
 
 - `contracts/`：外部数据契约、跨文件一致性和契约文件读写；
+- `storage/`：MySQL 持久化配置、版本化迁移、幂等同步和状态检查；数据库无关协议为未来
+  PostgreSQL Adapter 保留边界，当前只有 `mysql.py` 实现；
 - `workflows/`：每日运行、回填、复核、覆盖检查和发布生命周期；
-- 顶层领域模块：来源解析、身份、变化、证据质量、指标、Serving 和分析快照；
+- `research_analytics/`：时间语义、Metric Registry、统计方法、Research Analytics
+  编译和 Chart Dataset / Spec；
+- 顶层领域模块：来源解析、身份、变化、证据质量、Serving 和分析快照；
 - `cli.py`：Python 命令行适配，只把命令映射到领域函数；
 - `tests/`：行为、质量门槛和兼容性验证。
 
@@ -103,30 +139,88 @@ Agent 负责语义研究，Python 负责确定性解析、校验、统计、编�
 
 ### `data/`：数据资产
 
-- `analysis-artifacts/`：通过审查的不可变 Insight 资产，进入 Git；
-- `quarantine/`：已作废的只读审计资产，永不参与正式聚合；
+- `analysis-artifacts/`：通过审查的不可变 Insight 资产，本地保留并提交 RDS，不进入 Git；
+- `quarantine/`：已作废的本地只读审计资产，永不参与正式聚合或上传；
 - `current/`：当前来源、身份和链接健康基线；
 - `runs/`：增量运行、任务、复核和失败现场；
 - `serving/`：面向产品消费的完整版本化数据；
 - `analytical/`：DuckDB、Canonical / Enriched / Metrics Parquet 和 SQL 对账；
 - `owner/`：本地清单、逐项目分析历史、交接和复核工作区。
 
-除正式 Insight 和隔离审计资产外，其余数据默认可重建并由 `.gitignore` 排除。
-`apps/web/public/data` 是 Serving 的部署适配副本，不是新的事实来源。
+整个 `data/` 默认由 `.gitignore` 排除，只保留目录占位符；正式 Raw、Normalized、Insight、
+Analytics、Report 和 Web Release 通过认证 API 持久化到 RDS。`apps/web/public/data` 是 Compile
+生成的 Serving 部署适配副本，同样不进入 Git，也不是新的事实来源。
+生产数据按层经认证 API 提交到阿里云 RDS；本地文件仍是 Agent、审核、分析构建和灾难恢复边界，
+不因引入数据库而被省略。
+
+`data/macro-runs/{macro_job_id}/output/macro-insight.json` 由 Agent 写为
+`validation_status=pending_validation`；`MacroFinalize` 通过全部确定性门禁后，将不可变正式报告
+晋级到 `data/macro-insights/{report_id}/` 并写为 `validation_status=validated`。API 与 Web
+Release 不接受未验证报告。
+
+`prompts/project-insight-desktop-session.md` 是 Windows ChatGPT Desktop 的批量入口模板；
+控制面将工程绝对路径、每批数量和批次数写入
+`data/owner/project-insight-desktop-request.md`。它仍逐批加载共享的
+`prompts/project-insight-run.md`，不会形成第二套分析规则。
+
+`DesktopWorkers` 是常规滚动并行入口：控制面启动固定 Worker 池和有界 Campaign，根据正式资产、
+来源指纹和活动 Job 生成互斥单项目 Run。Job 可以隔离提供 prior analysis 作为只读研究上下文；
+Worker 始终输出符合当前完整契约的结果，不覆盖历史正式资产。
+`data/owner/desktop-workers-manifest.json` 和协调 Prompt；当前 Desktop Session 再通过内置任务
+接口优先复用 `data/owner/desktop-worker-pool.json` 的稳定 Worker 映射，仅补建缺失或失效
+Session。控制面不启动 CLI 子进程冒充 Desktop Worker，Worker 不写共享状态，Finalize 仍由
+协调 Session 串行执行。每个 Worker 完成后立即通过 `DesktopWorkerAdvance` 完成 Finalize 与
+补位，不等待整批；`DesktopWorkerNext` 仅用于恢复；
+Campaign 状态位于 `data/owner/desktop-worker-campaigns/`，使用原子写入和领取互斥锁。
+
+### `apps/api/`：线上数据与查询边界
+
+FastAPI 后端只承担真实在线职责：
+
+- 公开读取当前 Web Release 的单份 current projection；
+- 目标接收原始变化、规范变化、Project Insight、Analytics、Report 和 Web Release；
+- 校验 Bearer Token、Pydantic 契约、模型来源、校验和、依赖顺序和幂等键；
+- 以事务写入 RDS，并记录 `ops_api_submissions` 回执；
+- 不运行 LLM，不重新计算统计，不读取浏览器状态。
+
+内部文件按“协议、装配、副作用”划分：
+
+| 文件 | 单一职责 |
+| --- | --- |
+| `app.py` | HTTP 路由、中间件、异常映射和应用装配 |
+| `dependencies.py` | API Store 可用性和 Bearer Token 认证 |
+| `contracts.py` | 提交协议、跨字段约束和内容完整性 |
+| `submission_artifacts.py` | 从本地产物加载提交协议 |
+| `client.py` | HTTPS 上传、上游抓取编排和 CLI |
+| `store.py` | MySQL 事务、增量资源、current Web projection 和提交回执 |
+
+允许依赖方向是 `app → dependencies/store/contracts`、`client → submission_artifacts/contracts`
+和 `submission_artifacts → pipeline contracts`。Store 不依赖文件系统 Artifact，Artifact
+加载器不依赖 HTTP 或 RDS。
 
 ### `apps/web/`：面向用户的产品应用
 
-当前 Web 是 Vue 3 + TypeScript + Vite + ECharts 的静态优先前端：
+当前 Web 是 Vue 3 + TypeScript + Vite + ECharts 6.1 的独立前端：
 
 - `src/data` 只读取版本化 Web JSON，并处理加载、缓存与展示适配；
 - `src/components` 保存可复用的产品和可视化组件；
 - `src/views` 按用户任务组织页面；
 - `src/charts` 只负责图表库装配；
-- `public/data` 是编译后的只读发布数据。
+- Research 图表只消费版本化 `ChartDataset + ChartSpec`，不在浏览器重算统计；
+- 浏览器只下载页面所需图表、候选及其引用闭包，完整观察表保留在
+  Serving、DuckDB / Parquet 和 RDS；
+- 生产环境通过公开 API 读取当前发布投影；
+- `public/data` 只作为无 RDS 的本地预览、CI 和灾难降级数据。
 
-当前没有在线写入需求，因此不创建空后端。未来出现账户、订阅、在线复核、服务端搜索或
-数据库查询等真实职责时，新建独立 `apps/api`，让它消费相同的 Canonical 与公开契约；
-前端不得直接依赖数据库表结构。
+### `public/chinese-independent-developer-insights/`：公开成果子模块
+
+该目录是独立公开仓库
+[`PerrinYong/chinese-independent-developer-insights`](https://github.com/PerrinYong/chinese-independent-developer-insights)
+的 Git submodule，只保存项目定位、经过筛选的结果摘要、Web 截图和网站入口。
+
+它不属于流水线输入、Serving 数据目录或 Web 构建源，不能保存生产代码、Prompt、Schema、
+运行配置、原始数据、完整 Analysis Artifact、Evidence、内部日志或后端实现。公开内容先在
+子模块仓库独立提交和推送，再由私有仓库提交新的 submodule commit pointer。
 
 ## 3. 依赖方向
 
@@ -137,8 +231,12 @@ scripts ───────→ pipeline CLI ───────→ workflows
 
 pipeline ──────→ packages/contracts/schema
 pipeline ──────→ serving / analytical / web data
+local pipeline ──────→ authenticated API ──────→ Alibaba Cloud RDS MySQL
+ECS cron ─────────────→ upstream sync script ──────→ raw + normalized upload API
+apps/web ─────────────→ public read API
 pipeline ──────→ README / Owner-facing status summaries
-apps/web ──────→ versioned web data
+apps/web ──────→ public read API / local serving fallback
+approved summary ──────→ public showcase submodule
 docs ──────────→ describes every boundary; never serves as runtime input
 ```
 
@@ -150,7 +248,9 @@ docs ──────────→ describes every boundary; never serves as
 4. `pipeline` 不依赖 Web 组件或浏览器状态；
 5. Web 不读取运行目录、内部 CSV 或 Python 对象；
 6. 公共协议由 `packages/contracts/schema` 表达；
-7. 没有第二个真实实现前，不引入仓储接口、插件层或通用 `service` 层。
+7. 公开成果子模块不读取 `data`、`pipeline`、`prompts` 或 `apps/web` 源码；
+8. Agent 和 Web 前端不直连 RDS；只有后端 API 和确定性数据库维护程序持有数据库权限；
+9. 没有第二个真实实现前，不引入仓储接口、插件层或通用 `service` 层。
 
 ## 4. 数据目标结构
 
@@ -170,7 +270,8 @@ data/
 │       ├── metrics/
 │       └── catalog.duckdb
 ├── insights/
-├── publications/
+├── macro-runs/
+├── macro-insights/
 ├── serving/
 ├── current/
 ├── owner/
@@ -183,7 +284,7 @@ manifest，避免多个顶层目录分别切换造成跨层版本不一致。
 ## 5. 配置边界
 
 - 环境变量：凭据、端点和宿主环境；
-- `config/`：来源、项目身份、Taxonomy、质量规则、日程和统计定义；
+- `config/`：来源、项目身份、Taxonomy、质量规则、日程、统计和非密钥存储定义；
 - `prompts/`：Agent 的可执行语义规范；
 - 运行参数：Run ID、阶段、额度和调试范围；
 - 业务定义不得散落在视图组件、控制脚本或 Scheduled task 的临时文字中。

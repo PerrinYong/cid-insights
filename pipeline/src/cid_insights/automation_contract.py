@@ -38,6 +38,15 @@ def default_local_automation_path(schedule_path: Path) -> Path:
     return Path.home() / ".codex" / "automations" / automation_id / "automation.toml"
 
 
+def local_automation_is_enabled(schedule_path: Path) -> bool:
+    """Return whether the schedule currently requires the Codex automation."""
+    schedule = _load_daily_schedule(schedule_path)
+    enabled = schedule["local_automation"].get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ValueError("local automation setting 'enabled' must be a boolean")
+    return enabled
+
+
 def _load_daily_schedule(schedule_path: Path) -> dict[str, Any]:
     schedule = json.loads(schedule_path.read_text(encoding="utf-8"))
     if not isinstance(schedule, dict):
@@ -129,12 +138,13 @@ def inspect_local_automation_contract(
     expected_environment = _required_text(local_expectation, "execution_environment")
     expected_model = _required_text(local_expectation, "configured_model")
     expected_reasoning = _required_text(local_expectation, "reasoning_effort")
+    expected_service_tier = _required_text(local_expectation, "service_tier")
     expected_notification = _required_text(local_expectation, "notification_policy")
     expected_hour, expected_minute = _expected_time(_required_text(local_expectation, "at"))
 
     if not automation_path.is_file():
         return AutomationContractInspection(
-            required_check_count=12,
+            required_check_count=13,
             passed_check_count=0,
             automation_id=None,
             model=None,
@@ -194,6 +204,11 @@ def inspect_local_automation_contract(
         "automation_reasoning_effort_mismatch",
         automation.get("reasoning_effort") == expected_reasoning,
         f"Codex automation reasoning_effort must be {expected_reasoning!r}.",
+    )
+    check(
+        "automation_service_tier_mismatch",
+        automation.get("service_tier") == expected_service_tier,
+        f"Codex automation service_tier must be {expected_service_tier!r}.",
     )
     check(
         "automation_notification_policy_mismatch",

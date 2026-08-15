@@ -52,6 +52,27 @@ def _move_job(job_directory: Path, destination_root: Path) -> Path:
     return Path(shutil.move(str(job_directory), str(destination)))
 
 
+def _apply_matching_human_review(
+    *,
+    decision: AutomatedReviewDecision,
+    output_directory: Path,
+    resolution_path: Path,
+) -> AutomatedReviewDecision:
+    """Approve only review reasons explicitly covered by the current reviewed bundle."""
+    if decision.disposition is not ReviewDisposition.REVIEW_REQUIRED:
+        return decision
+    if not resolution_path.is_file() or decision.bundle_sha256 is None:
+        return decision
+    resolution = HumanReviewResolution.model_validate_json(
+        resolution_path.read_text(encoding="utf-8")
+    )
+    if resolution.resolved_bundle_sha256 != analysis_bundle_sha256(output_directory):
+        return decision
+    if not set(decision.reasons).issubset(resolution.initial_reasons):
+        return decision
+    return decision.model_copy(update={"disposition": ReviewDisposition.APPROVED, "reasons": []})
+
+
 def resume_review_job(
     *,
     run_directory: Path,
@@ -90,6 +111,15 @@ def resume_review_job(
         if decision_path.is_file()
         else None
     )
+    processing_error_path = source_directory / "processing-error.json"
+    resolution_kind = (
+        "metadata_correction"
+        if source_directory == failed_directory
+        and processing_error_path.is_file()
+        and decision is not None
+        and decision.disposition is ReviewDisposition.APPROVED
+        else "requeue_after_review"
+    )
     job_path = source_directory / "analysis-job.json"
     job = load_analysis_job(job_path) if job_path.is_file() else None
     resolved_bundle_sha256 = analysis_bundle_sha256(source_directory / "output")
@@ -116,6 +146,7 @@ def resume_review_job(
             if job is not None
             else job_id
         ),
+        resolution=resolution_kind,
         reviewer_note=reviewer_note.strip(),
         initial_disposition=(
             previous_resolution.initial_disposition
@@ -144,6 +175,8 @@ def resume_review_job(
         resolution_path,
         resolution.model_dump(mode="json"),
     )
+    if processing_error_path.is_file():
+        processing_error_path.unlink()
     resumed_directory = _move_job(source_directory, pending_root)
 
     if run_state is not None:
@@ -184,6 +217,7 @@ def _publish_validated_bundle(
     source_files = {
         relative_path: source_directory / relative_path
         for relative_path in analysis_bundle_relative_paths(source_directory)
+        if relative_path != Path(ANALYSIS_EXECUTION_RECORD_FILENAME)
     }
     research_attempt_ledger_path = source_directory.parent / RESEARCH_ATTEMPT_LEDGER_FILENAME
     if research_attempt_ledger_path.is_file():
@@ -198,6 +232,7 @@ def _publish_validated_bundle(
         ]
     )
     execution = AnalysisExecutionRecord(
+        schema_version="1.1" if bundle.run.service_tier is not None else "1.0",
         analysis_id=bundle.analysis.analysis_id,
         project_id=bundle.analysis.project_id,
         job_id=bundle.run.job_id,
@@ -212,6 +247,7 @@ def _publish_validated_bundle(
         execution_surface=bundle.run.execution_surface or "legacy_unknown",
         orchestration_prompt=bundle.run.orchestration_prompt or "legacy_unknown",
         reasoning_effort=bundle.run.reasoning_effort,
+        service_tier=bundle.run.service_tier,
         prompt_version=bundle.run.prompt_version,
         started_at=bundle.run.started_at,
         completed_at=bundle.run.completed_at,
@@ -254,6 +290,20 @@ def _publish_validated_bundle(
         shutil.rmtree(temporary_destination, ignore_errors=True)
         raise
     return destination
+
+
+def _quarantine_agent_execution_record(output_directory: Path) -> None:
+    """Preserve but exclude an Agent-authored record that the program owns."""
+    execution_path = output_directory / ANALYSIS_EXECUTION_RECORD_FILENAME
+    if not execution_path.is_file():
+        return
+    quarantine_path = output_directory / "analysis-execution.agent-output.json"
+    if quarantine_path.exists():
+        if quarantine_path.read_bytes() != execution_path.read_bytes():
+            raise ValueError("Agent produced conflicting non-authoritative execution records")
+        execution_path.unlink()
+        return
+    execution_path.replace(quarantine_path)
 
 
 def _update_run_state(
@@ -302,6 +352,21 @@ def _update_run_state(
                 DailyPhase.AGGREGATING,
                 f"{approved_count} analyses are approved for canonical merging.",
             )
+    is_empty_maintenance_run = not any(
+        (approved_count, review_required_count, rejected_count, pending_count)
+    ) and (
+        (run_directory / "manual-review-summary.json").is_file()
+        or (run_directory / "backfill-summary.json").is_file()
+    )
+    if is_empty_maintenance_run and run_state.phase is DailyPhase.AGGREGATING:
+        run_state.transition(
+            DailyPhase.PUBLICATION_READY,
+            "No new analyses require canonical publication.",
+        )
+        run_state.transition(
+            DailyPhase.COMPLETED,
+            "Duplicate-only analysis run completed without changing canonical assets.",
+        )
     _write_json(state_path, run_state.model_dump(mode="json"))
 
 
@@ -325,11 +390,17 @@ def process_analysis_outputs(
                 continue
             if not research_output_is_ready_for_processing(job_directory):
                 continue
+            _quarantine_agent_execution_record(output_directory)
             decision, bundle = validate_analysis_job_output(
                 job=job,
                 output_directory=output_directory,
                 policy=policy,
                 taxonomy=taxonomy,
+            )
+            decision = _apply_matching_human_review(
+                decision=decision,
+                output_directory=output_directory,
+                resolution_path=job_directory / "review-resolution.json",
             )
             _write_json(
                 output_directory / "review-decision.json",

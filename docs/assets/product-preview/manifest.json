@@ -1,34 +1,34 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-084e5f521de0c3be1a0b",
-  "source_revision": "a1960bb68f3db20d8111bfee4ad7ac44d4434eef",
-  "data_generated_at": "2026-07-29T17:56:48.152974Z",
+  "data_version": "data-e5957a6afa4c4025decb",
+  "source_revision": "b1c17111c43b78084f14dedd00d1ed6b77df1ceb",
+  "data_generated_at": "2026-08-13T20:14:33.019092Z",
   "viewport": {
     "width": 1440,
     "height": 900,
     "device_scale_factor": 1
   },
   "preview_project": {
-    "project_id": "project-217d07dc689ed4d21b09",
-    "project_name": "表极客手表应用商店",
+    "project_id": "project-b130eb1ecf5d1b28bd89",
+    "project_name": "豆包超级助手",
     "analysis_agent": "codex",
-    "analysis_model": "gpt-5.6-sol"
+    "analysis_model": "gpt-5.6-terra"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 142373,
-      "sha256": "d0ae543c41d7cfc39d453ba910b19f418c029e881f5a17751f11422f46a7c747"
+      "byte_count": 143144,
+      "sha256": "681271b898a3b69102b86994f182f8009215ab234b5c3d42bb234bcdf61403c0"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 157455,
-      "sha256": "51c7cdeb3c2b53a4853070fd8aa92e359e6f2dc6e4ff68d82469188328dde7ac"
+      "byte_count": 154096,
+      "sha256": "3ff7368d3a06cd1a826ed5bf712aa0b7021feecd474e93ae8312ebb8f4c4b770"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 128945,
-      "sha256": "78154f883c97448056df18e3d97eb153ca4b3380c54c222c9a02ab2854616356"
+      "byte_count": 130047,
+      "sha256": "0ef85250811d0b7141c9da65417293434480e1832e06447c68ad339e88117a8b"
     }
   ]
 }

@@ -120,6 +120,98 @@ def test_begin_rejects_a_job_when_the_exact_analysis_is_already_published(
     assert not (job_directory / "research-attempts.json").exists()
 
 
+def test_begin_allows_content_quality_refresh_when_prior_analysis_is_published(
+    tmp_path: Path,
+) -> None:
+    job_directory = _job_directory(tmp_path)
+    job_path = job_directory / "analysis-job.json"
+    payload = json.loads(job_path.read_text(encoding="utf-8"))
+    payload.update(
+        {
+            "schema_version": "1.6",
+            "required_analysis_id": "analysis-project-demo-refresh",
+            "reason": "content_quality_refresh",
+            "trigger_mode": "content_quality_refresh",
+            "triggered_via": "owner_control",
+            "requested_at": "2026-07-29T00:00:00Z",
+            "required_model": "gpt-5.6-terra",
+            "required_reasoning_effort": "medium",
+            "required_service_tier": "standard",
+            "analysis_mode": "content_quality_refresh",
+            "prior_analysis": {
+                "analysis_id": "analysis-existing",
+                "schema_version": "2.2",
+                "bundle_sha256": "b" * 64,
+                "input_directory": "input/prior-analysis",
+            },
+        }
+    )
+    job_path.write_text(json.dumps(payload), encoding="utf-8")
+    analysis_root = tmp_path / "analysis-artifacts"
+    shutil.copytree(
+        ANALYSIS_BUNDLE_FIXTURE,
+        analysis_root / "project-demo" / "analysis-existing",
+    )
+
+    result = begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=_schedule(tmp_path),
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+    )
+
+    assert result.started_new_attempt
+    assert result.attempt_number == 1
+
+
+def test_begin_content_quality_refresh_does_not_scan_completed_analysis_catalog(
+    tmp_path: Path,
+) -> None:
+    job_directory = _job_directory(tmp_path)
+    job_path = job_directory / "analysis-job.json"
+    payload = json.loads(job_path.read_text(encoding="utf-8"))
+    payload.update(
+        {
+            "schema_version": "1.6",
+            "required_analysis_id": "analysis-project-demo-refresh",
+            "reason": "content_quality_refresh",
+            "trigger_mode": "content_quality_refresh",
+            "triggered_via": "owner_control",
+            "requested_at": "2026-07-29T00:00:00Z",
+            "required_model": "gpt-5.6-terra",
+            "required_reasoning_effort": "medium",
+            "required_service_tier": "standard",
+            "analysis_mode": "content_quality_refresh",
+            "prior_analysis": {
+                "analysis_id": "analysis-existing",
+                "schema_version": "2.2",
+                "bundle_sha256": "b" * 64,
+                "input_directory": "input/prior-analysis",
+            },
+        }
+    )
+    job_path.write_text(json.dumps(payload), encoding="utf-8")
+    invalid_candidate = (
+        tmp_path
+        / "analysis-artifacts"
+        / "project-demo"
+        / "analysis-invalid"
+        / "project-analysis.json"
+    )
+    invalid_candidate.parent.mkdir(parents=True)
+    invalid_candidate.write_text('{"invalid": true}\n', encoding="utf-8")
+
+    result = begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=_schedule(tmp_path),
+        analysis_root=tmp_path / "analysis-artifacts",
+        quality_policy_path=QUALITY_POLICY_PATH,
+    )
+
+    assert result.started_new_attempt
+    assert result.attempt_number == 1
+
+
 def test_failed_attempt_output_is_archived_before_retry(tmp_path: Path) -> None:
     job_directory = _job_directory(tmp_path)
     schedule_path = _schedule(tmp_path)
@@ -153,6 +245,68 @@ def test_failed_attempt_output_is_archived_before_retry(tmp_path: Path) -> None:
         job_directory / "attempt-history" / "attempt-001-output" / "project-analysis.json"
     ).is_file()
     assert ledger.attempts[0].archived_output_directory == ("attempt-history/attempt-001-output")
+
+
+def test_review_resolution_authorizes_repair_attempt_without_archiving_bundle(
+    tmp_path: Path,
+) -> None:
+    job_directory = _job_directory(tmp_path)
+    schedule_path = _schedule(tmp_path)
+    started_at = datetime(2026, 7, 29, tzinfo=timezone.utc)
+
+    begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at,
+    )
+    _write_complete_output(job_directory)
+    finish_research_attempt(
+        job_directory=job_directory,
+        outcome="success",
+        now=started_at + timedelta(minutes=10),
+    )
+    (job_directory / "review-resolution.json").write_text(
+        json.dumps(
+            {
+                "schema_version": "1.0",
+                "job_id": "job-demo",
+                "run_id": "daily",
+                "project_id": "project-demo",
+                "resolution": "requeue_after_review",
+                "reviewer_note": "Repair the reviewed bundle without discarding its evidence.",
+                "initial_disposition": "review_required",
+                "initial_reasons": ["Analysis confidence is below the review threshold."],
+                "initial_bundle_sha256": "a" * 64,
+                "resolved_bundle_sha256": "a" * 64,
+                "content_changed": False,
+                "resolved_at": (started_at + timedelta(minutes=15)).isoformat(),
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    repair = begin_research_attempt(
+        job_directory=job_directory,
+        schedule_path=schedule_path,
+        now=started_at + timedelta(minutes=20),
+    )
+
+    assert repair.started_new_attempt
+    assert repair.attempt_number == 2
+    assert (job_directory / "output" / "project-analysis.json").is_file()
+    assert not (job_directory / "attempt-history").exists()
+
+    finish_research_attempt(
+        job_directory=job_directory,
+        outcome="success",
+        now=started_at + timedelta(minutes=30),
+    )
+    with pytest.raises(ValueError, match="successful research attempt cannot be started again"):
+        begin_research_attempt(
+            job_directory=job_directory,
+            schedule_path=schedule_path,
+            now=started_at + timedelta(minutes=40),
+        )
 
 
 def test_retry_limit_requires_explicit_additional_authorization(tmp_path: Path) -> None:

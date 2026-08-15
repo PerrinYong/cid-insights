@@ -6,13 +6,85 @@
 
 ### Framework
 
+- 将 Macro Report 发布门禁从日常 Owner 批准改为确定性验证：Macro Prompt 2.6 / Report 2.1
+  固定 `pending_validation → MacroFinalize → validated`，API、MySQL、Web Release 和控制面只接受
+  已验证报告；Migration 0007 将旧审批列迁移为验证状态并移除 `owner_review`。同时统一当前与
+  周期 Analytics Submission ID 的生成规则，确保 Analytics、Report 和 Web Release 依赖串联
+  使用同一逻辑作用域标识；项目级 Review / Repair 机制保持不变。
+- 对齐《CID Insights 程序统计分析与 Macro Insight 系统设计》Phase 1–4：Metric Registry
+  显式保存分子、分母与精度门槛；周/月周期保存原始总体、分析覆盖、开发者与来源构成并覆盖
+  零项目周期；新增 4/8/12/52 周、3/6/12 月滚动窗口，比较门禁保存覆盖与精度状态，趋势绑定
+  Comparison。Chart Dataset / Spec 新增方法、时间、分母、版本溯源、程序计算区间和项目下钻，
+  Macro Prompt 2.5 支持滚动窗口 Typed Reference。RDS Migration 0006、DuckDB 第 24 张关系表、
+  API Store、Web 契约与测试同步完成；2,725 个真实项目编译通过 15 项对账，全量 Verify 通过。
+- 完成 2026-08-01 第一阶段真实交付验收：使用 `gpt-5.6-sol` / `medium` 对 10 个真实 CID
+  项目执行两批增量研究、证据校验、人工复核恢复、正式晋级与确定性编译，正式覆盖由
+  111 增至 121。验收覆盖研究进程中断恢复、活动 Attempt 幂等等待、已分析项目重复触发、
+  身份冲突、官网 404、官网文本回退与 Web 版本幂等；另生成并校验一份冻结统计周报，
+  保持 `needs_review` 等待 Owner 决策。
+- 修复 `Status` 的参数路由错误；Codex CLI 使用仓库内 UV 缓存，避免工作区沙箱访问用户级
+  缓存失败；项目研究 Prompt 增加官方 URL 的有界安全 HTTP 回退。重复项目形成的零 Job
+  维护运行现在自动收口为无发布终态，运行巡检不再要求不存在的发布摘要；正式分析回归
+  优先使用随资产保存的真实 Job 契约。完整验证通过 252 个 Python 测试、15 个 Web 单元
+  测试和 46 个桌面 / 移动浏览器 E2E。
+- Web 开发与 Playwright 预览端口改为可通过 `CID_WEB_DEV_PORT`、`CID_WEB_PREVIEW_PORT`
+  配置，并使用避开 Windows 常见保留区间的默认值；解决 WSL / Hyper-V 动态保留 4173 后
+  本地 E2E 无法启动的问题。
+
+- 将 `docs/operations` 从六份、约 2,000 行的重复说明收敛为三份分工明确的文档：
+  `日常操作.md` 按场景连接数据解析、项目 / 宏观 LLM、程序统计、上传和异常处理；
+  `构建与部署.md` 连接本地构建、RDS、API、Web、ECS cron、首次上线与回滚；
+  `运行质量与恢复参考.md` 保留首次基线、自动化、Attempt、复核、质量与发布不变量。
+- 将数据处理、确定性分析、项目 LLM Insight、宏观 / 趋势 Insight、线上提交和工程验证
+  收敛为可发现的统一任务控制面。新增 `scripts/control-steps.json` 与 `Steps` 查询阶段；
+  人类和 Agent 共享 PowerShell、BAT、POSIX Shell 入口，Agent 只需按步骤查询并执行，
+  LLM 阶段仍统一选择 Codex CLI 或复用同一 Prompt 的 Session handoff。
+- 新增仓库根级 `AGENTS.md`，以最小篇幅固定工程边界、控制面入口、增量去重与模型来源
+  约束、迭代和验证规则，并给出项目级、多批回填及宏观 Insight 的 ChatGPT Desktop
+  Session 入口 Prompt；详细实现仍以现有架构文档和 Runbook 为准。
+- 固化 Linux / Windows 运行边界：MySQL、FastAPI 与 Vue Web 部署在 Linux；项目级和宏观
+  LLM Insight 在 Windows 本地执行并经认证 API 上传。新增 `AnalyzeLoop` Codex CLI 有界
+  批处理、`DesktopAnalyze` 入口以及可生成绝对工程根的 ChatGPT Desktop Session Prompt；
+  两种界面继续复用相同 Job、分析 Prompt、Schema、去重、模型来源和逐批 Finalize 门禁。
+- 完成 ADR 0011 的工程实现：使用 PyMySQL 与 MySQL 8 Migration 建立内容寻址 Raw、
+  Core current + version、不可变 Project Insight、周期 Analytics、Report 和轻量
+  Web Release；数据库只保留一份可替换的 current Web projection，不按发布版本复制
+  全部项目详情。新增 Analytics / Report / Web Release API 和上传 CLI；由于旧版本未上线，
+  删除整包 Publication、旧 Macro Insight 路由和直连 `DatabaseSync`，新增
+  `SubmitCurrent` 与 `PublishOnline` 跨平台控制入口。Macro 报告新增 `MacroApprove` 与不可变
+  `owner-review.json`，Report 上传和 Web Release 均拒绝未批准报告。
+- 接受 ADR 0011：生产持久化目标从 PostgreSQL 调整为阿里云 RDS MySQL 8.4，并将完整
+  Publication 收敛为增量 Raw / Core / Project Insight、按周/月冻结的 Analytics 与
+  Report，以及只保存当前引用的轻量 Web Release。程序继续负责全部统计和图表数据；
+  LLM 只解释冻结指标。该条记录的是决策过程，具体实现见上条。
+- 将 FastAPI 内部按路由装配、认证依赖、提交契约、本地产物加载、HTTP/CLI 和数据库 Store
+  划分，以 OpenAPI 回归固定路径、方法和 `Idempotency-Key` 协议。当前仅实现
+  `MySqlApiStore`，数据库无关 `ApiStore` 为未来 PostgreSQL Adapter 保留迁移边界；不维护
+  未上线协议和旧 Store 类别名。日常生产统一经认证 API 写入 RDS，本地 Scheduled task
+  当前暂停，Owner 先手动跑通完整流程。
+- 接受 ADR 0009：将 LLM Insight 拆分为项目级结构化研究与聚合级宏观研判，两者之间
+  由 Python 确定性统计隔离。项目级结果覆盖分类、现状、业务、商业模式和技术实现；
+  聚合级 Agent 只解释冻结的 Metric Snapshot、Insight Candidate 和代表项目，不重新
+  计算数字。定位、总体设计、架构、数据模型、RDS 归属、内容运营、路线图和当前状态
+  已同步；Macro Insight Job、报告 Schema、引用校验和运行入口明确列为下一阶段实现。
+- 接受 ADR 0008：生产持久化采用阿里云 RDS for PostgreSQL 17，并以 `cid_raw`、
+  `cid_core`、`cid_insight`、`cid_analytics`、`cid_ops` 五个 Schema 分离原始数据、
+  规范实体、LLM Insight、最终编译结果和运行审计。新增 Psycopg 3 存储模块、版本化 SQL
+  Migration、不可变哈希校验、幂等事务同步和状态检查。该方案已被 ADR 0011 取代，相关
+  PostgreSQL 实现、环境变量和 `DatabaseSync` 已删除。Agent 不直写数据库；DuckDB /
+  Parquet 继续承担确定性计算与 SQL 对账。
+- 接受 ADR 0007：`PerrinYong/cid-insights` 作为私有生产仓库保存完整工程与分析资产；
+  公开仓库 `PerrinYong/chinese-independent-developer-insights` 只发布成果摘要、产品截图
+  和网站入口，并以 `public/chinese-independent-developer-insights` submodule 接入；
+  正式 Web 发布到 Project Owner 个人博客子域名，周报、公众号和其他自媒体作为持续传播
+  与业务化渠道。仓库许可证同步改为私有、保留所有权利。
 - 统一所有项目 Insight 入口的程序化去重与审计：Analysis Job 1.2 记录触发模式、入口和
   请求时间；每日变化、指定项目和增量 N 队列均跳过当前合格正式分析与活动队列，
   `begin-research-attempt` 在 Agent 开始前再次按项目、来源指纹和质量策略拦截重复研究。
   新增跨平台 `Analyze` 控制面、`prepare-projects` 指定项目入口、正式
   `analysis-execution.json`，以及可重建的 Owner JSON / CSV 分析历史索引，逐项目连接
   分析时间、触发方式、Agent、精确模型版本、结果目录和文件清单。
-- CLI 与 ChatGPT Desktop Session 统一复用 `prompts/research-run.md`：生成后的 Prompt
+- CLI 与 ChatGPT Desktop Session 统一复用 `prompts/project-insight-run.md`：生成后的 Prompt
   只注入一次绝对工程根，工程内输入输出使用相对路径；Codex CLI 额外通过
   `CID_INSIGHTS_*` 环境变量获得工作区、运行、pending Job、Prompt、结果摘要、额度和模型
   上下文。Agent Run 与正式执行记录新增 `execution_surface`，区分 `codex_cli`、

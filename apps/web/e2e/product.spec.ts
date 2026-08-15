@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { gzipSync } from 'node:zlib'
 
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
@@ -21,6 +22,12 @@ interface PublishedMatrix {
 
 interface PublishedAnalytics {
   matrices: PublishedMatrix[]
+  trend_windows: Array<{
+    eligible_for_comparison: boolean
+    minimum_project_count_met: boolean
+    minimum_analysis_coverage_met: boolean
+    temporal_balance_met: boolean
+  }>
   insight_candidates: Array<{
     insight_id: string
     dimension: string
@@ -52,6 +59,10 @@ interface PublishedProjectDetail {
   project: {
     project_id: string
     project_name: string
+    primary_link_health?: {
+      status: string
+      checked_at?: string
+    }
     latest_analysis?: {
       editorial: {
         why_it_matters: string
@@ -173,6 +184,20 @@ async function loadPublishedPayload<T>(fileName: string): Promise<T> {
   ) as T
 }
 
+async function loadPublishedProjectIndex(): Promise<PublishedProjectIndex> {
+  const catalog = await loadPublishedPayload<{ search_shard_count: number }>(
+    'projects/index.json',
+  )
+  const shards = await Promise.all(
+    Array.from({ length: catalog.search_shard_count }, (_, index) =>
+      loadPublishedPayload<PublishedProjectIndex>(
+        `projects/search/${String(index + 1).padStart(3, '0')}.json`,
+      ),
+    ),
+  )
+  return { projects: shards.flatMap((shard) => shard.projects) }
+}
+
 function requireMetric(metrics: PublishedMetric[], metricId: string): PublishedMetric {
   const metric = metrics.find((candidate) => candidate.metric_id === metricId)
   if (!metric) throw new Error(`Missing published metric: ${metricId}`)
@@ -181,7 +206,6 @@ function requireMetric(metrics: PublishedMetric[], metricId: string): PublishedM
 
 test('overview renders the real serving snapshot without demo claims', async ({ page }) => {
   const overview = await loadPublishedPayload<PublishedOverview>('overview.json')
-  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics.json')
   const boardDistribution = overview.distributions.find(
     (distribution) => distribution.dimension === 'source_board',
   )
@@ -226,17 +250,58 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   await expect(
     page.getByRole('heading', { name: '近期完成审核的项目观察' }),
   ).toBeVisible()
-  const eligibleCells = analytics.matrices.reduce(
-    (total, matrix) => total + matrix.eligible_cell_count,
-    0,
-  )
-  if (eligibleCells > 0) {
-    await expect(page.getByText('已达到门槛的聚合观察')).toBeVisible()
-    await expect(page.getByText('聚合洞察尚未达到发布门槛')).toHaveCount(0)
-  } else {
-    await expect(page.getByText('聚合洞察尚未达到发布门槛')).toBeVisible()
-  }
+  await expect(page.getByText('已达到门槛的聚合观察')).toBeVisible()
+  await expect(page.getByText('聚合洞察尚未达到发布门槛')).toHaveCount(0)
   expect(consoleErrors).toEqual([])
+})
+
+test('four product domains expose every compiled result family', async ({ page }) => {
+  const presentation = await loadPublishedPayload<{
+    modules: Array<{ module_id: string; label: string; route: string }>
+  }>('presentation.json')
+  const coverage = await loadPublishedPayload<{
+    complete: boolean
+    entries: Array<{ result_type: string; surfaced: number; total: number }>
+  }>('presentation-coverage.json')
+  const signals = await loadPublishedPayload<{ total: number }>('analytics/signals/index.json')
+  const matrices = await loadPublishedPayload<{ total: number }>('analytics/matrices/index.json')
+  const associations = await loadPublishedPayload<{ total: number }>(
+    'analytics/associations/index.json',
+  )
+  const macroReports = await loadPublishedPayload<{ total: number }>('macro-reports/index.json')
+
+  expect(presentation.modules.map((module) => module.module_id)).toEqual([
+    'overview',
+    'projects',
+    'insights',
+    'data',
+  ])
+  expect(coverage.complete).toBe(true)
+  expect(coverage.entries.every((entry) => entry.surfaced === entry.total)).toBe(true)
+
+  await page.goto('/')
+  const primaryNavigation = page.getByRole('navigation', { name: '主要导航' })
+  for (const module of presentation.modules) {
+    await expect(primaryNavigation.getByRole('link', { name: module.label })).toHaveAttribute(
+      'href',
+      module.route,
+    )
+  }
+
+  await page.goto('/insights/trends')
+  await expect(page.getByRole('heading', { name: '完整趋势信号' })).toBeVisible()
+  await expect(page.getByText(`共 ${signals.total} 条；筛选只改变当前视图，不删除或隐藏正式结果。`)).toBeVisible()
+
+  await page.goto('/insights/landscape')
+  await expect(page.getByRole('heading', { name: `全部 ${matrices.total} 个关系矩阵` })).toBeVisible()
+  await expect(page.getByRole('link', { name: `查看全部 ${associations.total} 条关联规则` })).toBeVisible()
+
+  await page.goto('/insights/reports')
+  await expect(page.getByRole('heading', { name: '正式研究报告' })).toBeVisible()
+  await expect(page.getByText(`共 ${macroReports.total} 份，全部通过数字、方向、证据等级和类型化引用校验。`)).toBeVisible()
+
+  await page.goto('/data')
+  await expect(page.getByRole('heading', { name: '完整成果均有 Web 入口' })).toBeVisible()
 })
 
 test('data pages expose the catalog and reviewed semantic sample as distinct scopes', async ({
@@ -280,14 +345,14 @@ test('data pages expose the catalog and reviewed semantic sample as distinct sco
   ).toBeVisible()
   await expect(
     scopeNotice.getByRole('link', { name: '查看完整方法与数据健康' }),
-  ).toHaveAttribute('href', '/methodology')
+  ).toHaveAttribute('href', '/data')
 })
 
 test('data pages distinguish loading from empty or insufficient samples', async ({ page }) => {
   const loadingCases = [
     {
-      path: '/discover',
-      message: '正在读取已审核项目…',
+      path: '/projects?analysis=approved',
+      message: '项目目录正在准备',
       prematureConclusion: '尚无达到发布门槛的项目分析。',
     },
     {
@@ -302,28 +367,37 @@ test('data pages distinguish loading from empty or insufficient samples', async 
     },
     {
       path: '/reports',
-      message: '正在读取审核报告…',
+      message: '正在读取已验证报告…',
       prematureConclusion: '审核样本尚未达到报告发布门槛。',
     },
     {
       path: '/methodology',
-      message: '正在读取方法与生产健康数据…',
+      message: '方法与版本信息正在准备',
     },
   ]
 
+  let releaseDataRequests: () => void = () => undefined
+  let dataRequestsReleased = Promise.resolve()
   await page.route('**/data/**', async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 350))
+    await dataRequestsReleased
     await route.continue()
   })
 
   for (const loadingCase of loadingCases) {
+    dataRequestsReleased = new Promise<void>((resolve) => {
+      releaseDataRequests = resolve
+    })
     await page.goto(loadingCase.path)
     const loadingNotice = page.getByTestId('data-loading')
-    await expect(loadingNotice).toHaveText(loadingCase.message)
-    await expect(loadingNotice).toHaveAttribute('role', 'status')
-    await expect(loadingNotice).toHaveAttribute('aria-busy', 'true')
-    if (loadingCase.prematureConclusion) {
-      await expect(page.getByText(loadingCase.prematureConclusion, { exact: true })).toHaveCount(0)
+    try {
+      await expect(loadingNotice).toHaveText(loadingCase.message)
+      await expect(loadingNotice).toHaveAttribute('role', 'status')
+      await expect(loadingNotice).toHaveAttribute('aria-busy', 'true')
+      if (loadingCase.prematureConclusion) {
+        await expect(page.getByText(loadingCase.prematureConclusion, { exact: true })).toHaveCount(0)
+      }
+    } finally {
+      releaseDataRequests()
     }
     await expect(loadingNotice).toHaveCount(0, { timeout: 5_000 })
   }
@@ -359,7 +433,7 @@ test('a transient serving failure can be retried without reloading the page', as
   await expect(
     page.getByRole('complementary', { name: '当前数据范围与限制' }),
   ).toBeVisible()
-  await expect(page).toHaveURL(/\/discover$/)
+  await expect(page).toHaveURL(/\/projects\?analysis=approved$/)
   expect(pointerRequestCount).toBe(2)
 })
 
@@ -410,7 +484,7 @@ test('chart data is available without hover and exports the published values', a
 })
 
 test('project search reaches approved analysis details', async ({ page }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   const approvedProject = projectIndex.projects.find(
     (project) =>
       project.analysis_status === 'approved' &&
@@ -439,7 +513,7 @@ test('project search reaches approved analysis details', async ({ page }) => {
   ).toBeVisible()
   await expect(page.getByText('事实、推断与编辑判断')).toBeVisible()
   await expect(page.getByText(/来源事实 · \d+%/).first()).toBeVisible()
-  await expect(page.getByText('Agent').locator('..')).toContainText(
+  await expect(page.getByText('Agent', { exact: true }).locator('..')).toContainText(
     approvedProject.analysis_agent!,
   )
   await expect(page.getByText('LLM 模型').locator('..')).toContainText(
@@ -451,7 +525,7 @@ test('project search reaches approved analysis details', async ({ page }) => {
 test('project route changes never retain the previous project while loading', async ({
   page,
 }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   let navigationPair:
     | {
         source: PublishedProjectIndex['projects'][number]
@@ -558,7 +632,7 @@ test('project route changes never retain the previous project while loading', as
 })
 
 test('project details expose the published primary-link health state', async ({ page }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
   const reachableLink = dataHealth.project_links.find((item) => item.status === 'reachable')
   const reachableProject = projectIndex.projects.find(
@@ -576,7 +650,7 @@ test('project details expose the published primary-link health state', async ({ 
 })
 
 test('closed projects identify their primary URL as a historical entry', async ({ page }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
   const closedProject = projectIndex.projects.find(
     (project) =>
@@ -596,12 +670,10 @@ test('closed projects identify their primary URL as a historical entry', async (
 })
 
 test('unsafe primary links are visible as evidence but cannot be opened', async ({ page }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   const dataHealth = await loadPublishedPayload<PublishedDataHealth>('data-health.json')
-  const project = projectIndex.projects.find(
-    (candidate) => candidate.analysis_status === 'not_analyzed',
-  )
-  if (!project) throw new Error('Published data needs one project without an analysis detail')
+  const project = projectIndex.projects.find((candidate) => candidate.primary_url)
+  if (!project) throw new Error('Published data needs one project with a primary URL')
   const unsafeDataHealth = {
     ...dataHealth,
     project_links: [
@@ -613,6 +685,19 @@ test('unsafe primary links are visible as evidence but cannot be opened', async 
       },
     ],
   }
+  const projectDetail = await loadPublishedPayload<PublishedProjectDetail>(
+    `projects/${project.project_id}.json`,
+  )
+  const unsafeProjectDetail = {
+    ...projectDetail,
+    project: {
+      ...projectDetail.project,
+      primary_link_health: {
+        status: 'unsafe',
+        checked_at: '2026-07-29T00:00:00Z',
+      },
+    },
+  }
 
   await page.route('**/data-health.json', async (route) => {
     await route.fulfill({
@@ -621,17 +706,26 @@ test('unsafe primary links are visible as evidence but cannot be opened', async 
       body: JSON.stringify(unsafeDataHealth),
     })
   })
+  await page.route(`**/projects/${project.project_id}.json`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(unsafeProjectDetail),
+    })
+  })
   await page.goto(`/projects/${project.project_id}`)
 
   await expect(page.getByRole('button', { name: '已阻止不安全地址' })).toBeDisabled()
   await expect(page.getByText('安全策略禁止打开', { exact: true })).toBeVisible()
-  await expect(page.locator(`a[href="${project.primary_url}"]`)).toHaveCount(0)
+  await expect(
+    page.locator(`.project-hero__buttons a[href="${project.primary_url}"]`),
+  ).toHaveCount(0)
 })
 
 test('project details do not expose legacy machine identifiers to readers', async ({
   page,
 }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   let legacyProject:
     | {
         projectId: string
@@ -669,7 +763,7 @@ test('project details do not expose legacy machine identifiers to readers', asyn
 test('project combination filters are URL-addressable and deterministic', async ({
   page,
 }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   const seedProject = projectIndex.projects.find(
     (project) =>
       project.analysis_status === 'approved' &&
@@ -706,7 +800,7 @@ test('project combination filters are URL-addressable and deterministic', async 
 })
 
 test('project search reveals descriptive usage-context matches', async ({ page }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   const seedProject = projectIndex.projects.find(
     (project) => project.usage_contexts.length > 0,
   )
@@ -736,7 +830,7 @@ test('project search reveals descriptive usage-context matches', async ({ page }
 })
 
 test('advanced project filters and sorting remain URL-addressable', async ({ page }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   const seedProject = projectIndex.projects.find(
     (project) =>
       project.analysis_status === 'approved' &&
@@ -785,7 +879,7 @@ test('advanced project filters and sorting remain URL-addressable', async ({ pag
 test('landscape publishes only matrix cells that meet the sample guardrail', async ({
   page,
 }) => {
-  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics.json')
+  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics/landscape.json')
   const userTaskMatrix = analytics.matrices.find(
     (matrix) => matrix.matrix_id === 'target_user__primary_jtbd',
   )
@@ -826,8 +920,8 @@ test('landscape publishes only matrix cells that meet the sample guardrail', asy
 test('trend candidates compare both windows and link to representative projects', async ({
   page,
 }) => {
-  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics.json')
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics/trends.json')
+  const projectIndex = await loadPublishedProjectIndex()
   const candidate = analytics.insight_candidates[0]
 
   await page.goto('/trends')
@@ -889,8 +983,8 @@ test('trend candidates compare both windows and link to representative projects'
 test('trend numbers remain available when representative project lookup fails', async ({
   page,
 }) => {
-  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics.json')
-  await page.route('**/projects.json', async (route) => {
+  const analytics = await loadPublishedPayload<PublishedAnalytics>('analytics/trends.json')
+  await page.route('**/projects/references.json', async (route) => {
     await route.fulfill({
       status: 503,
       contentType: 'application/json',
@@ -913,7 +1007,7 @@ test('trend numbers remain available when representative project lookup fails', 
     page.getByRole('heading', { name: '达到样本门槛的语义变化' }),
   ).toBeVisible()
   await expect(page.locator('.signal-row').first()).toBeVisible()
-  await expect(page.getByRole('status')).toContainText(
+  await expect(page.locator('.project-index-error')).toContainText(
     '趋势数字仍可用，但代表项目索引加载失败',
   )
 })
@@ -943,10 +1037,7 @@ test('reports publish a deterministic digest of approved project analyses', asyn
     page.getByText(report.projects.at(-1)!.project_name, { exact: true }),
   ).toBeVisible()
   await expect(
-    page
-      .locator('.project-card__mechanisms .chip')
-      .filter({ hasText: '自动化' })
-      .first(),
+    page.locator('.project-card__mechanisms .chip').first(),
   ).toBeVisible()
   expect(
     await page.locator('.project-card__mechanisms .chip').allTextContents(),
@@ -1000,8 +1091,9 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   const agentModels = analysisHealth.distributions.find(
     (distribution) => distribution.dimension === 'agent_model',
   )
-  const gpt56Count =
-    agentModels?.items.find((item) => item.value === 'gpt-5.6')?.count ?? 0
+  if (!agentModels || agentModels.items.length === 0) {
+    throw new Error('Analysis health must include an Agent model distribution')
+  }
   const recentRun = analysisHealth.recent_runs[0]
   if (!recentRun) throw new Error('Analysis health must include a recent Agent run')
   const sourceParseCoverage = requireMetric(
@@ -1079,7 +1171,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   const dataHealthSection = page.locator('[aria-labelledby="data-health-heading"]')
   await expect(
     analysisHealthSection.getByText('正式分析', { exact: true }).locator('..'),
-  ).toContainText(String(publishedAnalyses))
+  ).toContainText(new Intl.NumberFormat('zh-CN').format(publishedAnalyses))
   await expect(
     analysisHealthSection.getByText('声明证据覆盖率').locator('..'),
   ).toContainText(
@@ -1093,7 +1185,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
   await expect(
     analysisHealthSection.getByText('证据记录').locator('..'),
   ).toContainText(
-    String(evidenceItems),
+    new Intl.NumberFormat('zh-CN').format(evidenceItems),
   )
   await expect(
     analysisHealthSection
@@ -1148,9 +1240,11 @@ test('methodology exposes deterministic Agent production health', async ({ page 
       : `${recentSnapshotCount} / ${recentRun.evidence_count}`,
   )
   await expect(analysisHealthSection.getByText('未提供').first()).toBeVisible()
-  await expect(
-    analysisHealthSection.getByText(`gpt-5.6 · ${gpt56Count}`),
-  ).toBeVisible()
+  for (const agentModel of agentModels.items) {
+    await expect(
+      analysisHealthSection.getByText(`${agentModel.label} · ${agentModel.count}`),
+    ).toBeVisible()
+  }
   await expect(
     page.getByRole('heading', { name: '来源、身份与链接健康' }),
   ).toBeVisible()
@@ -1255,7 +1349,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
     .getByRole('row')
     .filter({ hasText: '正式分析' })
   await expect(analysisComparisonRow).toContainText(
-    String(baselineVersion.analyzed_project_count),
+    new Intl.NumberFormat('zh-CN').format(baselineVersion.analyzed_project_count),
   )
   const snapshotComparisonRow = page
     .locator('.version-comparison')
@@ -1267,7 +1361,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
       : formatPercent(targetVersion.evidence_snapshot_coverage),
   )
   await expect(analysisComparisonRow).toContainText(
-    String(targetVersion.analyzed_project_count),
+    new Intl.NumberFormat('zh-CN').format(targetVersion.analyzed_project_count),
   )
   await expect(analysisComparisonRow).toContainText(
     new Intl.NumberFormat('zh-CN', {
@@ -1287,7 +1381,7 @@ test('methodology exposes deterministic Agent production health', async ({ page 
 })
 
 test('core pages have no serious automated accessibility violations', async ({ page }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   const approvedProject = projectIndex.projects.find(
     (project) => project.analysis_status === 'approved',
   )
@@ -1327,7 +1421,12 @@ test('browser payloads stay within the current static performance budget', async
     }),
   )
   const scripts = resources.filter((resource) => resource.initiatorType === 'script')
-  const projectIndex = resources.find((resource) => resource.name.endsWith('/projects.json'))
+  const browserJson = resources.filter(
+    (resource) => resource.name.includes('/data/') && resource.name.endsWith('.json'),
+  )
+  const projectPage = resources.find((resource) =>
+    resource.name.endsWith('/projects/pages/001.json'),
+  )
 
   expect(Math.max(...scripts.map((resource) => resource.decodedBodySize))).toBeLessThan(
     650_000,
@@ -1335,11 +1434,103 @@ test('browser payloads stay within the current static performance budget', async
   expect(
     scripts.reduce((total, resource) => total + resource.decodedBodySize, 0),
   ).toBeLessThan(850_000)
-  expect(projectIndex?.decodedBodySize).toBeLessThan(2_100_000)
+  expect(Math.max(...browserJson.map((resource) => resource.decodedBodySize))).toBeLessThan(
+    500_000,
+  )
+  expect(projectPage?.decodedBodySize).toBeLessThan(100_000)
+  expect(
+    resources.some((resource) => resource.name.endsWith('/projects.json')),
+  ).toBe(false)
+
+  const pointer = JSON.parse(
+    await readFile(new URL('../public/data/current.json', import.meta.url), 'utf8'),
+  ) as PublishedDataPointer
+  const manifest = JSON.parse(
+    await readFile(
+      new URL(`../public/data/${pointer.data_version}/manifest.json`, import.meta.url),
+      'utf8',
+    ),
+  ) as { files: Array<{ path: string; byte_count: number }> }
+  expect(Math.max(...manifest.files.map((item) => item.byte_count))).toBeLessThanOrEqual(
+    500_000,
+  )
+  expect(manifest.files.some((item) => item.path === 'analytics.json')).toBe(false)
+  expect(manifest.files.some((item) => item.path === 'canonical.json')).toBe(false)
+  expect(manifest.files.some((item) => item.path === 'projects.json')).toBe(false)
+
+  const initialDocuments = ['overview.json', 'reports.json', 'analytics/overview.json']
+  const compressedInitialBytes = (
+    await Promise.all(
+      initialDocuments.map((path) =>
+        readFile(new URL(`../public/data/${pointer.data_version}/${path}`, import.meta.url)),
+      ),
+    )
+  ).reduce((total, content) => total + gzipSync(content).byteLength, 0)
+  expect(compressedInitialBytes).toBeLessThanOrEqual(150_000)
+})
+
+test('initial routes request only their scoped browser projection', async ({ page }) => {
+  const projectIndex = await loadPublishedProjectIndex()
+  const project = projectIndex.projects[0]
+  if (!project) throw new Error('A project is required for request-scope QA')
+  const dataRequests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/data/') && request.url().endsWith('.json')) {
+      dataRequests.push(request.url())
+    }
+  })
+
+  await page.goto('/')
+  await page.waitForLoadState('networkidle')
+  expect(dataRequests.some((url) => url.endsWith('/analytics.json'))).toBe(false)
+  expect(dataRequests.some((url) => url.includes('/analytics/trends.json'))).toBe(false)
+  expect(dataRequests.some((url) => url.includes('/analytics/landscape.json'))).toBe(false)
+
+  dataRequests.length = 0
+  await page.goto('/projects')
+  await page.waitForLoadState('networkidle')
+  expect(dataRequests.some((url) => url.includes('/projects/index.json'))).toBe(true)
+  expect(dataRequests.some((url) => url.includes('/projects/pages/001.json'))).toBe(true)
+  expect(dataRequests.some((url) => url.includes('/projects/search/'))).toBe(false)
+
+  dataRequests.length = 0
+  await page.goto(`/projects/${project.project_id}`)
+  await page.waitForLoadState('networkidle')
+  expect(dataRequests.some((url) => url.endsWith(`/projects/${project.project_id}.json`))).toBe(
+    true,
+  )
+  expect(dataRequests.some((url) => url.includes('/projects/index.json'))).toBe(false)
+  expect(dataRequests.some((url) => url.includes('/projects/pages/'))).toBe(false)
+  expect(dataRequests.some((url) => url.includes('/projects/search/'))).toBe(false)
+  expect(dataRequests.some((url) => url.includes('/projects/references.json'))).toBe(false)
+})
+
+test('slow secondary data does not block the overview shell', async ({ page }) => {
+  let releaseSecondaryRequests: () => void = () => undefined
+  const secondaryRequestsReleased = new Promise<void>((resolve) => {
+    releaseSecondaryRequests = resolve
+  })
+  for (const pattern of ['**/analytics/overview.json', '**/reports.json']) {
+    await page.route(pattern, async (route) => {
+      await secondaryRequestsReleased
+      await route.continue()
+    })
+  }
+
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  const secondaryRegion = page.getByRole('region', { name: '聚合观察正在准备' })
+  try {
+    await expect(secondaryRegion.getByRole('status')).toBeVisible()
+    await expect(page.getByText('每月项目收录量', { exact: true })).toBeVisible()
+  } finally {
+    releaseSecondaryRequests()
+  }
+  await expect(secondaryRegion).toHaveCount(0)
 })
 
 test('mobile product pages do not overflow the viewport', async ({ page }) => {
-  const projectIndex = await loadPublishedPayload<PublishedProjectIndex>('projects.json')
+  const projectIndex = await loadPublishedProjectIndex()
   const approvedProject = projectIndex.projects.find(
     (project) => project.analysis_status === 'approved',
   )

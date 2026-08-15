@@ -13,10 +13,11 @@
     "typecheck": "vue-tsc -b",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:deployed": "playwright test e2e/deployed.spec.ts --project=chromium --workers=1",
     "test:pages": "node scripts/verify-pages-build.mjs"
   },
   "dependencies": {
-    "echarts": "^6.0.0",
+    "echarts": "^6.1.0",
     "vue": "^3.5.0",
     "vue-echarts": "^8.0.0",
     "vue-router": "^4.6.0"

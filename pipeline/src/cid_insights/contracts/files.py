@@ -9,6 +9,7 @@ from cid_insights.contracts.analysis import (
     AnalysisBundle,
     AnalysisExecutionRecord,
     AnalysisJob,
+    ContentQualitySelfReview,
     EvidenceCollection,
     ProjectAnalysis,
     ResearchSourceSnapshotCollection,
@@ -16,16 +17,25 @@ from cid_insights.contracts.analysis import (
 from cid_insights.contracts.analytical import AnalyticalSnapshotManifest
 from cid_insights.contracts.identity import IdentityReviewReport, ProjectIdentityPolicy
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkHealthSnapshot
+from cid_insights.contracts.macro import (
+    MacroAgentRun,
+    MacroEvidenceMap,
+    MacroInsightJob,
+    MacroInsightReport,
+)
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.research import (
     RESEARCH_ATTEMPT_LEDGER_FILENAME,
     ResearchAttemptLedger,
 )
+from cid_insights.contracts.research_analytics import ResearchAnalyticsPayload
 from cid_insights.contracts.review import AutomatedReviewDecision, HumanReviewResolution
 from cid_insights.contracts.serving import (
     AnalysisHealthPayload,
     DataHealthPayload,
     OverviewPayload,
+    PresentationCoverageManifest,
+    PresentationPayload,
     ProjectDetailPayload,
     ProjectIndexPayload,
     ReportsPayload,
@@ -47,17 +57,23 @@ ANALYSIS_BUNDLE_FILENAMES = (
 )
 ANALYSIS_JOB_FILENAME = "analysis-job.json"
 ANALYSIS_EXECUTION_RECORD_FILENAME = "analysis-execution.json"
+CONTENT_QUALITY_SELF_REVIEW_FILENAME = "content-quality-self-review.json"
 RESEARCH_SOURCE_SNAPSHOT_MANIFEST = "source-snapshots.json"
 MAX_RESEARCH_SOURCE_SNAPSHOT_TOTAL_BYTES = 1_500_000
 
 PUBLIC_SCHEMA_MODELS = {
     "analysis-job.schema.json": AnalysisJob,
     "analysis-execution.schema.json": AnalysisExecutionRecord,
+    "content-quality-self-review.schema.json": ContentQualitySelfReview,
     "project-analysis.schema.json": ProjectAnalysis,
     "evidence.schema.json": EvidenceCollection,
     "research-source-snapshots.schema.json": ResearchSourceSnapshotCollection,
     "research-attempts.schema.json": ResearchAttemptLedger,
     "agent-run.schema.json": AgentRun,
+    "macro-insight-job.schema.json": MacroInsightJob,
+    "macro-insight-report.schema.json": MacroInsightReport,
+    "macro-evidence-map.schema.json": MacroEvidenceMap,
+    "macro-agent-run.schema.json": MacroAgentRun,
     "source-manifest.schema.json": SourceManifest,
     "upstream-snapshot.schema.json": UpstreamSnapshot,
     "parsed-source-snapshot.schema.json": ParsedSourceSnapshot,
@@ -69,7 +85,10 @@ PUBLIC_SCHEMA_MODELS = {
     "review-decision.schema.json": AutomatedReviewDecision,
     "review-resolution.schema.json": HumanReviewResolution,
     "overview.schema.json": OverviewPayload,
+    "presentation.schema.json": PresentationPayload,
+    "presentation-coverage.schema.json": PresentationCoverageManifest,
     "analytics.schema.json": AnalyticsPayload,
+    "research-analytics.schema.json": ResearchAnalyticsPayload,
     "project-index.schema.json": ProjectIndexPayload,
     "project-detail.schema.json": ProjectDetailPayload,
     "reports.schema.json": ReportsPayload,
@@ -98,9 +117,12 @@ def analysis_bundle_sha256(directory: Path) -> str | None:
 
 
 def required_analysis_bundle_filenames(job: AnalysisJob | None = None) -> tuple[str, ...]:
+    required = ANALYSIS_BUNDLE_FILENAMES
     if job is not None and job.evidence_snapshot_requirement == "required":
-        return (*ANALYSIS_BUNDLE_FILENAMES, RESEARCH_SOURCE_SNAPSHOT_MANIFEST)
-    return ANALYSIS_BUNDLE_FILENAMES
+        required = (*required, RESEARCH_SOURCE_SNAPSHOT_MANIFEST)
+    if job is not None and job.analysis_mode == "content_quality_refresh":
+        required = (*required, CONTENT_QUALITY_SELF_REVIEW_FILENAME)
+    return required
 
 
 def analysis_output_is_complete(directory: Path, job: AnalysisJob | None = None) -> bool:
@@ -161,8 +183,13 @@ def analysis_bundle_relative_paths(directory: Path) -> tuple[Path, ...]:
         for filename in (ANALYSIS_JOB_FILENAME, ANALYSIS_EXECUTION_RECORD_FILENAME)
         if (directory / filename).is_file()
     )
+    content_quality_paths = (
+        (Path(CONTENT_QUALITY_SELF_REVIEW_FILENAME),)
+        if (directory / CONTENT_QUALITY_SELF_REVIEW_FILENAME).is_file()
+        else ()
+    )
     if snapshots is None:
-        return (*core_paths, *attempt_ledger_paths, *provenance_paths)
+        return (*core_paths, *attempt_ledger_paths, *provenance_paths, *content_quality_paths)
     snapshot_paths = tuple(
         Path(snapshot.content_path)
         for snapshot in sorted(
@@ -174,6 +201,7 @@ def analysis_bundle_relative_paths(directory: Path) -> tuple[Path, ...]:
         *core_paths,
         *attempt_ledger_paths,
         *provenance_paths,
+        *content_quality_paths,
         Path(RESEARCH_SOURCE_SNAPSHOT_MANIFEST),
         *snapshot_paths,
     )
@@ -219,6 +247,14 @@ def load_analysis_bundle(directory: Path) -> AnalysisBundle:
         else None
     )
     source_snapshots = _load_research_source_snapshots(directory)
+    content_quality_path = directory / CONTENT_QUALITY_SELF_REVIEW_FILENAME
+    content_quality_self_review = (
+        ContentQualitySelfReview.model_validate_json(
+            content_quality_path.read_text(encoding="utf-8")
+        )
+        if content_quality_path.is_file()
+        else None
+    )
     brief_path = directory / "project-brief.md"
     if not brief_path.exists() or not brief_path.read_text(encoding="utf-8").strip():
         raise ValueError("project-brief.md is missing or empty")
@@ -238,6 +274,18 @@ def load_analysis_bundle(directory: Path) -> AnalysisBundle:
         execution=execution,
         source_snapshots=source_snapshots,
         research_attempts=research_attempts,
+        content_quality_self_review=content_quality_self_review,
         review_resolution=review_resolution,
         brief_path=brief_path,
     )
+
+
+def bind_analysis_job(bundle: AnalysisBundle, job: AnalysisJob) -> AnalysisBundle:
+    """Revalidate a loaded Agent bundle with its authoritative Job context."""
+    if bundle.job is not None and bundle.job != job:
+        raise ValueError(
+            "analysis bundle contains an Analysis Job that differs from the expected Job"
+        )
+    payload = bundle.model_dump(mode="json")
+    payload["job"] = job.model_dump(mode="json")
+    return AnalysisBundle.model_validate(payload)

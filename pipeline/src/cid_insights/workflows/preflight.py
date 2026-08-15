@@ -8,7 +8,10 @@ from typing import Literal
 
 from pydantic import Field
 
-from cid_insights.automation_contract import inspect_local_automation_contract
+from cid_insights.automation_contract import (
+    inspect_local_automation_contract,
+    local_automation_is_enabled,
+)
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.source import ParsedSourceSnapshot
@@ -205,8 +208,19 @@ def inspect_production_readiness(
         ):
             passed_check_count += 1
 
-    if local_automation_path is not None:
-        required_check_count += 12
+    try:
+        automation_required = local_automation_is_enabled(schedule_path)
+    except (OSError, TypeError, ValueError) as error:
+        automation_required = True
+        issues.append(
+            ProductionReadinessIssue(
+                code="local_automation_policy_invalid",
+                message=str(error),
+                path=schedule_path.as_posix(),
+            )
+        )
+    if local_automation_path is not None and automation_required:
+        required_check_count += 13
         if quality_policy is None:
             local_automation_aligned = False
             issues.append(
@@ -249,6 +263,8 @@ def inspect_production_readiness(
                         path=local_automation_path.as_posix(),
                     )
                 )
+    elif local_automation_path is not None:
+        local_automation_aligned = True
 
     compatibility_checks_passed = True
     if link_health_snapshot_path.is_file():

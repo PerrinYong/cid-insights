@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.1",
+  "registry_version": "2026.2",
+  "statistical_method_version": "2.1",
+  "reporting_timezone": "Asia/Shanghai",
+  "dimensions": [
+    {"id": "source_board", "public_name": "来源板面", "multi_value": true},
+    {"id": "primary_domain", "public_name": "产品领域", "multi_value": false},
+    {"id": "target_user", "public_name": "目标用户", "multi_value": true},
+    {"id": "primary_jtbd", "public_name": "核心任务", "multi_value": false},
+    {"id": "human_need", "public_name": "人类需要", "multi_value": true},
+    {"id": "product_form", "public_name": "产品形态", "multi_value": true},
+    {"id": "capability", "public_name": "核心能力", "multi_value": true},
+    {"id": "ai_role", "public_name": "AI 角色", "multi_value": false},
+    {"id": "delivery_mode", "public_name": "交付方式", "multi_value": true},
+    {"id": "open_source", "public_name": "开放方式", "multi_value": false},
+    {"id": "pricing_model", "public_name": "定价模式", "multi_value": true},
+    {"id": "monetization_status", "public_name": "商业化状态", "multi_value": false},
+    {"id": "technical_domain", "public_name": "技术范畴", "multi_value": true},
+    {"id": "technical_layer", "public_name": "技术层级", "multi_value": true},
+    {"id": "technology", "public_name": "技术栈", "multi_value": true}
+  ],
+  "defaults": {
+    "entity_grain": "project",
+    "population_rule": "approved_project_insights",
+    "time_basis": "upstream_added_at",
+    "denominator_policy": "all_eligible_projects",
+    "unknown_policy": "include_in_denominator",
+    "weighting_policy": "project",
+    "estimator": "proportion",
+    "uncertainty_method": "wilson",
+    "confidence_level": 0.95,
+    "minimum_denominator": 10,
+    "maximum_interval_width_pp": 50.0,
+    "minimum_material_effect_pp": 5.0
+  },
+  "interpretation_boundary": {
+    "represents": "公开项目在上游新增收录样本中的构成及其变化。",
+    "does_not_represent": [
+      "中国独立开发者完整市场规模",
+      "项目真实发布日期或创建率",
+      "产品商业成功率或市场份额"
+    ]
+  }
+}

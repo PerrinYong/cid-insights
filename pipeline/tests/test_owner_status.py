@@ -14,7 +14,11 @@ from cid_insights.owner_status import (
     synchronize_owner_status,
 )
 
-PUBLIC_DATA_ROOT = Path("apps/web/public/data")
+PUBLIC_DATA_ROOT = Path("data/serving")
+pytestmark = pytest.mark.skipif(
+    not (PUBLIC_DATA_ROOT / "current.json").is_file(),
+    reason="requires the private compiled full Serving publication",
+)
 
 
 def _current_overview() -> OverviewPayload:

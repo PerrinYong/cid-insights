@@ -4,9 +4,11 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
+import cid_insights.workflows.daily as daily_workflow
 import pytest
 from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
-from cid_insights.contracts.analysis import AgentRun
+from cid_insights.contracts.analysis import AgentRun, AnalysisJob
+from cid_insights.contracts.files import required_analysis_bundle_filenames
 from cid_insights.contracts.link_health import LinkHealthPolicy, LinkProbeResult
 from cid_insights.contracts.source import PreparedRunSummary, SourceRecord
 from cid_insights.workflows.daily import (
@@ -16,6 +18,7 @@ from cid_insights.workflows.daily import (
     ManualReviewRunSummary,
     bootstrap_source_baseline,
     prepare_backfill_run,
+    prepare_content_quality_refresh_run,
     prepare_daily_run,
     prepare_manual_review_run,
 )
@@ -31,6 +34,7 @@ def _write_analysis_run(
     *,
     model: str = "gpt-5.6",
     source_fingerprint: str | None = None,
+    analysis_schema_version: str = "2.2",
 ) -> None:
     run_directory = analysis_root / record.project_id / "analysis-existing"
     shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, run_directory)
@@ -51,11 +55,19 @@ def _write_analysis_run(
     run_path = run_directory / "agent-run.json"
     run = AgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
     run.model = model
+    run.analysis_schema_version = analysis_schema_version
     run.source_fingerprint = source_fingerprint or analysis_input_fingerprint(
         source_record_input(record)
     )
     run_path.write_text(
         run.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    analysis_path = run_directory / "project-analysis.json"
+    analysis_payload = json.loads(analysis_path.read_text(encoding="utf-8"))
+    analysis_payload["schema_version"] = analysis_schema_version
+    analysis_path.write_text(
+        json.dumps(analysis_payload, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
 
@@ -161,11 +173,16 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     first_job_path = next((runs_root / "initial" / "jobs" / "pending").glob("*/analysis-job.json"))
     first_job = json.loads(first_job_path.read_text(encoding="utf-8"))
     assert first_job["output_directory"].startswith((runs_root / "initial").as_posix())
-    assert first_job["schema_version"] == "1.2"
+    assert first_job["schema_version"] == "1.4"
+    assert first_job["analysis_mode"] == "full_research"
+    assert first_job["required_model"] == "gpt-5.6-terra"
+    assert first_job["required_reasoning_effort"] == "medium"
+    assert first_job["required_service_tier"] == "standard"
     assert first_job["trigger_mode"] == "incremental_change"
     assert first_job["triggered_via"] == "pipeline_cli"
     assert first_job["requested_at"]
-    assert first_job["prompt_version"] == "project-research-2.3"
+    assert first_job["required_schema"] == "project-analysis-2.2"
+    assert first_job["prompt_version"] == "project-research-2.18"
     assert first_job["evidence_snapshot_requirement"] == "required"
 
     repeated = _prepare(
@@ -213,6 +230,204 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
 
     assert changed.analysis_job_count == 1
     assert {change["kind"] for change in change_set["changes"]} == {"material_description_changed"}
+
+
+def test_content_quality_refresh_stages_current_analysis_as_read_only_input(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    initial = _prepare(
+        runs_root=runs_root,
+        run_id="initial-refresh-source",
+        repository=repository,
+        manifest_path=manifest_path,
+    )
+    baseline_path = Path(initial.parsed_snapshot_path)
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    record = SourceRecord.model_validate(baseline["records"][0])
+    initial_state_path = runs_root / "initial-refresh-source" / "run-state.json"
+    initial_state = DailyRunState.model_validate_json(
+        initial_state_path.read_text(encoding="utf-8")
+    )
+    initial_state.phase = DailyPhase.COMPLETED
+    initial_state_path.write_text(initial_state.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(analysis_root, record)
+
+    summary_path = prepare_content_quality_refresh_run(
+        runs_root=runs_root,
+        run_id="content-refresh-one",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.2",
+        project_id=record.project_id,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        triggered_via="owner_control",
+    )
+
+    summary = ManualReviewRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    job_path = next(
+        (runs_root / "content-refresh-one" / "jobs" / "pending").glob("*/analysis-job.json")
+    )
+    job = json.loads(job_path.read_text(encoding="utf-8"))
+    job_contract = AnalysisJob.model_validate(job)
+    prior_root = job_path.parent / "input" / "prior-analysis"
+    anchor_template = json.loads(
+        (job_path.parent / "input" / "prior-anchor-resolutions.json").read_text(encoding="utf-8")
+    )
+
+    assert summary.analysis_job_count == 1
+    assert job["schema_version"] == "1.8"
+    assert job["prior_semantic_anchors"]
+    assert any(
+        anchor["prior_path"].startswith("product_model.core_capabilities")
+        for anchor in job["prior_semantic_anchors"]
+    )
+    assert [item["anchor_id"] for item in anchor_template["prior_anchor_resolutions"]] == [
+        item["anchor_id"] for item in job["prior_semantic_anchors"]
+    ]
+    assert all(item["disposition"] is None for item in anchor_template["prior_anchor_resolutions"])
+    assert all(item["new_paths"] == [] for item in anchor_template["prior_anchor_resolutions"])
+    assert all(
+        item["note"].startswith("UNRESOLVED:")
+        for item in anchor_template["prior_anchor_resolutions"]
+    )
+    assert job["reason"] == "content_quality_refresh"
+    assert job["trigger_mode"] == "content_quality_refresh"
+    assert job["analysis_mode"] == "content_quality_refresh"
+    assert job["schema_version"] == "1.8"
+    assert job["required_content_quality_policy"] == "content-quality-refresh-1.7"
+    assert job["prompt_version"] == "project-research-2.18"
+    assert job["required_analysis_id"].startswith(f"analysis-{job['project_id']}-")
+    assert job["prior_analysis"]["schema_version"] == "2.2"
+    assert "content-quality-self-review.json" in required_analysis_bundle_filenames(job_contract)
+    assert (prior_root / "project-analysis.json").is_file()
+    assert (job_path.parent / "output" / "project-analysis.json").is_file()
+
+
+def test_content_quality_refresh_uses_campaign_frozen_baseline_without_corpus_scan(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    initial = _prepare(
+        runs_root=runs_root,
+        run_id="initial-fast-refresh-source",
+        repository=repository,
+        manifest_path=manifest_path,
+    )
+    baseline_path = Path(initial.parsed_snapshot_path)
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    record = SourceRecord.model_validate(baseline["records"][0])
+    initial_state_path = runs_root / "initial-fast-refresh-source" / "run-state.json"
+    initial_state = DailyRunState.model_validate_json(
+        initial_state_path.read_text(encoding="utf-8")
+    )
+    initial_state.phase = DailyPhase.COMPLETED
+    initial_state_path.write_text(
+        initial_state.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(analysis_root, record)
+    frozen_baseline = analysis_root / record.project_id / "analysis-existing"
+
+    def reject_full_scan(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("campaign fast path must not scan the full corpus")
+
+    monkeypatch.setattr(
+        daily_workflow,
+        "load_latest_eligible_analysis_directories",
+        reject_full_scan,
+    )
+    monkeypatch.setattr(
+        daily_workflow,
+        "load_content_quality_refresh_baseline_directories",
+        reject_full_scan,
+    )
+
+    summary_path = prepare_content_quality_refresh_run(
+        runs_root=runs_root,
+        run_id="content-refresh-fast",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.2",
+        project_id=record.project_id,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        triggered_via="owner_control",
+        refresh_baseline_directory=frozen_baseline,
+    )
+
+    summary = ManualReviewRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    assert summary.analysis_job_count == 1
+    job_path = next(
+        (runs_root / "content-refresh-fast" / "jobs" / "pending").glob("*/analysis-job.json")
+    )
+    job = AnalysisJob.model_validate_json(job_path.read_text(encoding="utf-8"))
+    assert job.prior_analysis is not None
+    baseline_analysis_id = json.loads(
+        (frozen_baseline / "project-analysis.json").read_text(encoding="utf-8")
+    )["analysis_id"]
+    assert job.prior_analysis.analysis_id == baseline_analysis_id
+
+
+def test_content_quality_refresh_requeues_current_prompt_bundle_that_fails_current_checks(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    initial = _prepare(
+        runs_root=runs_root,
+        run_id="initial-invalid-current-source",
+        repository=repository,
+        manifest_path=manifest_path,
+    )
+    baseline_path = Path(initial.parsed_snapshot_path)
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    record = SourceRecord.model_validate(baseline["records"][0])
+    initial_state_path = runs_root / "initial-invalid-current-source" / "run-state.json"
+    initial_state = DailyRunState.model_validate_json(
+        initial_state_path.read_text(encoding="utf-8")
+    )
+    initial_state.phase = DailyPhase.COMPLETED
+    initial_state_path.write_text(
+        initial_state.model_dump_json(indent=2) + "\n",
+        encoding="utf-8",
+    )
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(analysis_root, record)
+    frozen_baseline = analysis_root / record.project_id / "analysis-existing"
+    run_path = frozen_baseline / "agent-run.json"
+    run = AgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
+    run.prompt_version = "project-research-2.18"
+    run_path.write_text(run.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    original_review = daily_workflow.review_analysis_bundle
+
+    def assert_current_contract(**kwargs):
+        assert kwargs["enforce_current_refresh_contract"] is True
+        return original_review(**kwargs)
+
+    monkeypatch.setattr(daily_workflow, "review_analysis_bundle", assert_current_contract)
+
+    summary_path = prepare_content_quality_refresh_run(
+        runs_root=runs_root,
+        run_id="content-refresh-invalid-current",
+        baseline_path=baseline_path,
+        taxonomy_version="2026.2",
+        project_id=record.project_id,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        triggered_via="owner_control",
+        refresh_baseline_directory=frozen_baseline,
+    )
+
+    summary = ManualReviewRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    assert summary.analysis_job_count == 1
+    assert summary.skipped_analyzed_project_ids == []
 
 
 def test_prepare_run_rejects_completed_run_id_before_writing(tmp_path: Path) -> None:
@@ -711,6 +926,55 @@ def test_backfill_reselects_formal_analysis_below_the_model_policy(
     }
 
     assert ineligible_project_id in selected_project_ids
+
+
+def test_backfill_prioritizes_and_seeds_legacy_perspective_upgrades(
+    tmp_path: Path,
+) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    baseline_path = tmp_path / "current" / "source-snapshot.json"
+    bootstrap_source_baseline(
+        baseline_path=baseline_path,
+        source_manifest_path=manifest_path,
+        local_repository=repository,
+    )
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8"))
+    records = list(map(SourceRecord.model_validate, baseline["records"]))
+    legacy_record = records[-1]
+    analysis_root = tmp_path / "analysis-artifacts"
+    _write_analysis_run(
+        analysis_root,
+        legacy_record,
+        analysis_schema_version="2.1",
+    )
+
+    summary_path = prepare_backfill_run(
+        runs_root=tmp_path / "runs",
+        run_id="upgrade-perspectives",
+        baseline_path=baseline_path,
+        analysis_root=analysis_root,
+        quality_policy_path=QUALITY_POLICY_PATH,
+        taxonomy_version="2026.2",
+        limit=1,
+        selection_strategy="stable_sample",
+    )
+    summary = BackfillRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+    job_path = next(
+        (tmp_path / "runs/upgrade-perspectives/jobs/pending").glob("*/analysis-job.json")
+    )
+    job = json.loads(job_path.read_text(encoding="utf-8"))
+    job_directory = job_path.parent
+
+    assert summary.perspective_upgrade_job_count == 1
+    assert summary.full_research_job_count == 0
+    assert job["project_id"] == legacy_record.project_id
+    assert job["reason"] == "perspective_upgrade"
+    assert job["analysis_mode"] == "perspective_upgrade"
+    assert job["prior_analysis"]["schema_version"] == "2.1"
+    assert (job_directory / "input/prior-analysis/project-analysis.json").is_file()
+    assert (job_directory / "output/project-analysis.json").is_file()
+    assert (job_directory / "output/evidence.json").is_file()
+    assert not (job_directory / "output/agent-run.json").exists()
 
 
 def test_backfill_reselects_formal_analysis_with_stale_source_input(

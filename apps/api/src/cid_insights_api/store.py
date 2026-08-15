@@ -1,0 +1,1325 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+import pymysql
+from cid_insights.storage.mysql import (
+    MySqlSettings,
+    _document_identity,
+    mysql_connection,
+    upsert_core_snapshot,
+    upsert_metrics_from_document,
+)
+
+from cid_insights_api.contracts import (
+    AnalyticsSubmission,
+    InsightReportSubmission,
+    NormalizedSnapshotSubmission,
+    ProjectInsightSubmission,
+    RawSnapshotSubmission,
+    SubmissionReceipt,
+    WebReleaseDocumentBatchSubmission,
+    WebReleaseSubmission,
+    canonical_json_bytes,
+)
+from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
+
+RETRYABLE_TRANSACTION_ERROR_CODES = {1205, 1213}
+TRANSACTION_ATTEMPT_LIMIT = 4
+TRANSACTION_RETRY_BASE_DELAY_SECONDS = 0.05
+
+
+@dataclass(frozen=True)
+class WebReleaseDocument:
+    release_id: str
+    path: str
+    sha256: str
+    byte_count: int
+    content: str
+
+
+class ApiStore(Protocol):
+    def health(self) -> dict[str, Any]: ...
+    def submit_raw_snapshot(
+        self, submission: RawSnapshotSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+    def submit_normalized_snapshot(
+        self, submission: NormalizedSnapshotSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+    def submit_project_insight(
+        self, submission: ProjectInsightSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+    def submit_analytics(
+        self, submission: AnalyticsSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+    def submit_insight_report(
+        self, submission: InsightReportSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+    def submit_web_release(
+        self, submission: WebReleaseSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+    def submit_web_release_documents(
+        self, submission: WebReleaseDocumentBatchSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt: ...
+    def current_web_release(self) -> dict[str, Any] | None: ...
+    def current_web_release_document(self, path: str) -> WebReleaseDocument | None: ...
+    def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None: ...
+    def current_insight_reports(self) -> list[dict[str, Any]]: ...
+    def insight_report(self, report_id: str) -> dict[str, Any] | None: ...
+
+
+def _payload_sha256(submission: Any) -> str:
+    return hashlib.sha256(canonical_json_bytes(submission.model_dump(mode="json"))).hexdigest()
+
+
+def _json_text(value: Any) -> str:
+    if hasattr(value, "model_dump"):
+        value = value.model_dump(mode="json")
+    return json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        default=lambda item: (
+            item.model_dump(mode="json") if hasattr(item, "model_dump") else str(item)
+        ),
+    )
+
+
+def _json_value(value: Any) -> Any:
+    return json.loads(value) if isinstance(value, str) else value
+
+
+def _naive_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value
+    return value.astimezone(UTC).replace(tzinfo=None)
+
+
+def _decode_report_row(row: dict[str, Any]) -> dict[str, Any]:
+    for field in (
+        "statistical_summary",
+        "narrative",
+        "metric_evidence",
+        "agent_run",
+    ):
+        row[field] = _json_value(row[field])
+    return row
+
+
+class MySqlApiStore:
+    """Incremental persistence and the single current Web read projection."""
+
+    def __init__(self, settings: MySqlSettings):
+        self._settings = settings
+
+    def health(self) -> dict[str, Any]:
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute("SELECT 1 AS healthy")
+            cursor.fetchone()
+        return {"status": "ok"}
+
+    @staticmethod
+    def _existing_receipt(
+        connection: pymysql.Connection,
+        *,
+        kind: str,
+        idempotency_key: str,
+        payload_sha256: str,
+    ) -> SubmissionReceipt | None:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT submission_id, submission_kind, idempotency_key,
+                       payload_sha256, resource_id
+                FROM ops_api_submissions
+                WHERE submission_kind = %s AND idempotency_key = %s
+                """,
+                (kind, idempotency_key),
+            )
+            row = cursor.fetchone()
+        if row is None:
+            return None
+        if row["payload_sha256"] != payload_sha256:
+            raise SubmissionConflict(
+                f"idempotency key {idempotency_key!r} was already used with different content"
+            )
+        return SubmissionReceipt(**row, replayed=True)
+
+    @staticmethod
+    def _record_receipt(
+        connection: pymysql.Connection,
+        *,
+        kind: str,
+        idempotency_key: str,
+        payload_sha256: str,
+        resource_id: str,
+        metadata: dict[str, Any],
+    ) -> SubmissionReceipt:
+        receipt = SubmissionReceipt(
+            submission_id=f"submission-{uuid.uuid4().hex}",
+            submission_kind=kind,
+            idempotency_key=idempotency_key,
+            payload_sha256=payload_sha256,
+            resource_id=resource_id,
+        )
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                INSERT INTO ops_api_submissions
+                    (submission_id, submission_kind, idempotency_key,
+                     payload_sha256, resource_id, metadata)
+                VALUES (%s,%s,%s,%s,%s,%s)
+                """,
+                (
+                    receipt.submission_id,
+                    kind,
+                    idempotency_key,
+                    payload_sha256,
+                    resource_id,
+                    _json_text(metadata),
+                ),
+            )
+        return receipt
+
+    def _transactional_submit(
+        self,
+        *,
+        kind: str,
+        idempotency_key: str,
+        submission: Any,
+        resource_id: str,
+        write: Callable[[pymysql.Connection], None],
+        metadata: dict[str, Any],
+    ) -> SubmissionReceipt:
+        payload_sha256 = _payload_sha256(submission)
+        for attempt in range(TRANSACTION_ATTEMPT_LIMIT):
+            with mysql_connection(self._settings) as connection:
+                try:
+                    replay = self._existing_receipt(
+                        connection,
+                        kind=kind,
+                        idempotency_key=idempotency_key,
+                        payload_sha256=payload_sha256,
+                    )
+                    if replay is not None:
+                        return replay
+                    write(connection)
+                    receipt = self._record_receipt(
+                        connection,
+                        kind=kind,
+                        idempotency_key=idempotency_key,
+                        payload_sha256=payload_sha256,
+                        resource_id=resource_id,
+                        metadata=metadata,
+                    )
+                    connection.commit()
+                    return receipt
+                except Exception as error:
+                    connection.rollback()
+                    retryable = (
+                        isinstance(error, pymysql.err.OperationalError)
+                        and error.args
+                        and error.args[0] in RETRYABLE_TRANSACTION_ERROR_CODES
+                    )
+                    if not retryable or attempt + 1 == TRANSACTION_ATTEMPT_LIMIT:
+                        raise
+            time.sleep(TRANSACTION_RETRY_BASE_DELAY_SECONDS * (2**attempt))
+        raise AssertionError("transaction retry loop exhausted without returning or raising")
+
+    def submit_raw_snapshot(
+        self, submission: RawSnapshotSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt:
+        snapshot = submission.snapshot
+
+        def write(connection: pymysql.Connection) -> None:
+            manifest_sha256 = hashlib.sha256(
+                canonical_json_bytes(snapshot.model_dump(mode="json"))
+            ).hexdigest()
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT manifest_sha256 FROM raw_source_revisions WHERE snapshot_id=%s",
+                    (snapshot.snapshot_id,),
+                )
+                existing = cursor.fetchone()
+                if existing and existing["manifest_sha256"] != manifest_sha256:
+                    raise SubmissionConflict(
+                        f"raw snapshot {snapshot.snapshot_id} already exists with different content"
+                    )
+                cursor.execute(
+                    """
+                    INSERT IGNORE INTO raw_source_revisions
+                        (snapshot_id, repository, repository_url, branch_name, revision,
+                         fetched_at, manifest_sha256, manifest)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s)
+                    """,
+                    (
+                        snapshot.snapshot_id,
+                        snapshot.repository,
+                        snapshot.repository_url,
+                        snapshot.branch,
+                        snapshot.revision,
+                        _naive_utc(snapshot.fetched_at),
+                        manifest_sha256,
+                        _json_text(snapshot),
+                    ),
+                )
+                content_by_id = {
+                    item.source_id: item.content.encode("utf-8") for item in submission.files
+                }
+                for source_file in snapshot.files:
+                    content = content_by_id[source_file.source_id]
+                    cursor.execute(
+                        """
+                        INSERT IGNORE INTO raw_content_blobs (sha256, byte_count, content)
+                        VALUES (%s,%s,%s)
+                        """,
+                        (source_file.sha256, source_file.byte_count, content),
+                    )
+                    cursor.execute(
+                        """
+                        INSERT IGNORE INTO raw_source_files
+                            (snapshot_id, source_id, source_path, audience, archived,
+                             content_sha256, byte_count)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        """,
+                        (
+                            snapshot.snapshot_id,
+                            source_file.source_id,
+                            source_file.source_path,
+                            source_file.audience,
+                            source_file.archived,
+                            source_file.sha256,
+                            source_file.byte_count,
+                        ),
+                    )
+
+        return self._transactional_submit(
+            kind="raw_snapshot",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=snapshot.snapshot_id,
+            write=write,
+            metadata={"revision": snapshot.revision, "file_count": len(snapshot.files)},
+        )
+
+    def submit_normalized_snapshot(
+        self, submission: NormalizedSnapshotSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt:
+        snapshot = submission.snapshot
+
+        def write(connection: pymysql.Connection) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM raw_source_revisions WHERE snapshot_id=%s",
+                    (snapshot.source_snapshot_id,),
+                )
+                if cursor.fetchone() is None:
+                    raise ResourceDependencyMissing(
+                        f"raw snapshot {snapshot.source_snapshot_id} must be submitted first"
+                    )
+            upsert_core_snapshot(connection, snapshot)
+
+        return self._transactional_submit(
+            kind="normalized_snapshot",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=snapshot.source_snapshot_id,
+            write=write,
+            metadata={"record_count": len(snapshot.records), "issue_count": len(snapshot.issues)},
+        )
+
+    def submit_project_insight(
+        self, submission: ProjectInsightSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt:
+        analysis = submission.analysis
+        run = submission.agent_run
+
+        def write(connection: pymysql.Connection) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM core_projects WHERE project_id=%s", (analysis.project_id,)
+                )
+                if cursor.fetchone() is None:
+                    raise ResourceDependencyMissing(
+                        f"normalized project {analysis.project_id} must be submitted first"
+                    )
+                cursor.execute(
+                    "SELECT bundle_sha256 FROM insight_project_analyses WHERE analysis_id=%s",
+                    (analysis.analysis_id,),
+                )
+                bundle_sha256 = _payload_sha256(submission)
+                existing = cursor.fetchone()
+                if existing and existing["bundle_sha256"] != bundle_sha256:
+                    raise SubmissionConflict(
+                        f"analysis {analysis.analysis_id} already exists with different content"
+                    )
+                cursor.execute(
+                    "UPDATE insight_project_analyses SET is_current=FALSE WHERE project_id=%s",
+                    (analysis.project_id,),
+                )
+                artifact_path = (
+                    submission.execution.artifact_directory
+                    if submission.execution
+                    else "online-submission"
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO insight_project_analyses
+                        (analysis_id, project_id, analyzed_at, agent, model, execution_surface,
+                         reasoning_effort, service_tier, prompt_version, analysis_schema_version,
+                         taxonomy_version, source_fingerprint, run_status, analysis_confidence,
+                         evidence_coverage, bundle_sha256, artifact_path, analysis, evidence,
+                         agent_run, analysis_job, execution_record, source_snapshots,
+                         research_attempts, review_resolution, brief_markdown, is_current)
+                    VALUES (
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE
+                    )
+                    ON DUPLICATE KEY UPDATE is_current=TRUE
+                    """,
+                    (
+                        analysis.analysis_id,
+                        analysis.project_id,
+                        _naive_utc(analysis.analyzed_at),
+                        run.agent,
+                        run.model,
+                        run.execution_surface,
+                        run.reasoning_effort,
+                        run.service_tier,
+                        run.prompt_version,
+                        run.analysis_schema_version,
+                        run.taxonomy_version,
+                        run.source_fingerprint,
+                        run.status,
+                        analysis.quality.analysis_confidence,
+                        analysis.quality.evidence_coverage,
+                        bundle_sha256,
+                        artifact_path,
+                        _json_text(analysis),
+                        _json_text(submission.evidence),
+                        _json_text(run),
+                        _json_text(submission.analysis_job) if submission.analysis_job else None,
+                        _json_text(submission.execution) if submission.execution else None,
+                        _json_text(submission.source_snapshots)
+                        if submission.source_snapshots
+                        else None,
+                        _json_text(submission.research_attempts)
+                        if submission.research_attempts
+                        else None,
+                        _json_text(submission.review_resolution)
+                        if submission.review_resolution
+                        else None,
+                        submission.brief_markdown,
+                    ),
+                )
+                for evidence in submission.evidence.evidence:
+                    cursor.execute(
+                        """
+                        INSERT IGNORE INTO insight_evidence_items
+                            (analysis_id, evidence_id, source_type, source_url, source_snapshot_id,
+                             accessed_at, strength, supports_fields, excerpt, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        """,
+                        (
+                            analysis.analysis_id,
+                            evidence.evidence_id,
+                            evidence.source_type,
+                            str(evidence.source_url),
+                            evidence.source_snapshot_id,
+                            _naive_utc(evidence.accessed_at),
+                            evidence.strength,
+                            _json_text(evidence.supports),
+                            evidence.excerpt,
+                            _json_text(evidence),
+                        ),
+                    )
+                if submission.source_snapshots:
+                    for source in submission.source_snapshots.snapshots:
+                        content = submission.source_snapshot_contents[source.snapshot_id].encode(
+                            "utf-8"
+                        )
+                        cursor.execute(
+                            """
+                            INSERT IGNORE INTO insight_evidence_source_snapshots
+                                (analysis_id, snapshot_id, source_url, captured_at, content_format,
+                                 content_sha256, byte_count, truncated, content, payload)
+                            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                            """,
+                            (
+                                analysis.analysis_id,
+                                source.snapshot_id,
+                                str(source.source_url),
+                                _naive_utc(source.captured_at),
+                                source.content_format,
+                                source.content_sha256,
+                                source.byte_count,
+                                source.truncated,
+                                content,
+                                _json_text(source),
+                            ),
+                        )
+
+        return self._transactional_submit(
+            kind="project_insight",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=analysis.analysis_id,
+            write=write,
+            metadata={"project_id": analysis.project_id, "model": run.model},
+        )
+
+    def submit_analytics(
+        self, submission: AnalyticsSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt:
+        manifest = submission.manifest
+
+        def write(connection: pymysql.Connection) -> None:
+            documents = {
+                document.path: json.loads(document.content) for document in submission.documents
+            }
+            overview = documents["overview.json"]
+            analytics_payload = documents["analytics.json"]
+            research = analytics_payload.get("research", {})
+            research_run = research.get("run", {})
+            meta = overview["meta"]
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM raw_source_revisions WHERE snapshot_id=%s",
+                    (meta["source_snapshot_id"],),
+                )
+                if cursor.fetchone() is None:
+                    raise ResourceDependencyMissing(
+                        f"raw snapshot {meta['source_snapshot_id']} must be submitted first"
+                    )
+                payload_hash = _payload_sha256(submission)
+                cursor.execute(
+                    "SELECT payload_sha256 FROM analytics_runs WHERE analytics_run_id=%s",
+                    (submission.analytics_run_id,),
+                )
+                existing = cursor.fetchone()
+                if existing and existing["payload_sha256"] != payload_hash:
+                    raise SubmissionConflict(
+                        "analytics run "
+                        f"{submission.analytics_run_id} already exists with different content"
+                    )
+                cursor.execute(
+                    """
+                    INSERT INTO analytics_runs
+                        (analytics_run_id, data_version, run_type, period_start, period_end,
+                         source_snapshot_id, source_revision, taxonomy_version,
+                         quality_policy_version, metric_registry_version,
+                         statistical_method_version, code_revision, restates_run_id,
+                         restatement_reason, generated_at, payload_sha256, metadata)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON DUPLICATE KEY UPDATE
+                        payload_sha256=VALUES(payload_sha256), metadata=VALUES(metadata)
+                    """,
+                    (
+                        submission.analytics_run_id,
+                        manifest.data_version,
+                        submission.run_type,
+                        submission.period_start,
+                        submission.period_end,
+                        meta["source_snapshot_id"],
+                        meta["source_revision"],
+                        meta["taxonomy_version"],
+                        meta["quality_policy_version"],
+                        research_run.get("metric_registry_version"),
+                        research_run.get("statistical_method_version"),
+                        research_run.get("code_revision"),
+                        research_run.get("restates_run_id"),
+                        research_run.get("restatement_reason"),
+                        _naive_utc(manifest.generated_at),
+                        payload_hash,
+                        _json_text({"manifest": manifest, "documents": list(documents)}),
+                    ),
+                )
+                for document in submission.documents:
+                    chart_id = document.path.removesuffix(".json").replace("-", "_")
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_chart_datasets
+                            (analytics_run_id, chart_id, chart_type, source_path, sha256, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE sha256=VALUES(sha256), payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            chart_id,
+                            "compiled_document",
+                            document.path,
+                            hashlib.sha256(document.content.encode()).hexdigest(),
+                            document.content,
+                        ),
+                    )
+            upsert_metrics_from_document(
+                connection, submission.analytics_run_id, "overview", overview
+            )
+            with connection.cursor() as cursor:
+                for population in research.get("period_populations", []):
+                    period = population["period"]
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_period_populations
+                            (analytics_run_id, period_id, period_grain, period_start,
+                             period_end, period_status, observed_days, total_days, denominator,
+                             total_project_count, analyzed_project_count, analysis_coverage,
+                             developer_count, repeat_developer_count, repeat_developer_share,
+                             source_board_project_counts, project_ids)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE
+                            denominator=VALUES(denominator),
+                            total_project_count=VALUES(total_project_count),
+                            analyzed_project_count=VALUES(analyzed_project_count),
+                            analysis_coverage=VALUES(analysis_coverage),
+                            developer_count=VALUES(developer_count),
+                            repeat_developer_count=VALUES(repeat_developer_count),
+                            repeat_developer_share=VALUES(repeat_developer_share),
+                            source_board_project_counts=VALUES(source_board_project_counts),
+                            project_ids=VALUES(project_ids)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            period["period_id"],
+                            period["grain"],
+                            period["start"],
+                            period["end"],
+                            period["status"],
+                            period["observed_days"],
+                            period["total_days"],
+                            population["denominator"],
+                            population["total_project_count"],
+                            population["analyzed_project_count"],
+                            population["analysis_coverage"],
+                            population["developer_count"],
+                            population["repeat_developer_count"],
+                            population["repeat_developer_share"],
+                            _json_text(population["source_board_project_counts"]),
+                            _json_text(population["project_ids"]),
+                        ),
+                    )
+                for candidate in analytics_payload.get("insight_candidates", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_insight_candidates
+                            (analytics_run_id, insight_id, insight_type,
+                             subject, strength, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            candidate["insight_id"],
+                            candidate["insight_type"],
+                            _json_text(
+                                {
+                                    "dimension": candidate["dimension"],
+                                    "value": candidate["value"],
+                                    "direction": candidate["direction"],
+                                }
+                            ),
+                            candidate["strength"],
+                            _json_text(candidate),
+                        ),
+                    )
+                for definition in research.get("metric_definitions", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_metric_definitions
+                            (analytics_run_id, metric_id, metric_version, period_grain,
+                             dimension_name, dimension_value, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            definition["metric_id"],
+                            definition["metric_version"],
+                            definition["period_grain"],
+                            definition.get("dimension"),
+                            definition.get("dimension_value"),
+                            _json_text(definition),
+                        ),
+                    )
+                for observation in research.get("observations", []):
+                    period = observation["period"]
+                    uncertainty = observation["uncertainty"]
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_metric_observations
+                            (analytics_run_id, observation_id, metric_id, period_id,
+                             period_grain, period_start, period_end, period_status,
+                             metric_value, metric_count, denominator, unknown_count,
+                             coverage, ci_low, ci_high, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            observation["observation_id"],
+                            observation["metric_id"],
+                            period["period_id"],
+                            period["grain"],
+                            period["start"],
+                            period["end"],
+                            period["status"],
+                            observation["value"],
+                            observation["count"],
+                            observation["denominator"],
+                            observation["unknown_count"],
+                            observation["coverage"],
+                            uncertainty.get("low"),
+                            uncertainty.get("high"),
+                            _json_text(observation),
+                        ),
+                    )
+                for rolling_window in research.get("rolling_windows", []):
+                    uncertainty = rolling_window["uncertainty"]
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_rolling_windows
+                            (analytics_run_id, rolling_window_id, metric_id, period_grain,
+                             window_size, end_period_id, metric_count, denominator,
+                             metric_value, unknown_count, coverage, ci_low, ci_high, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            rolling_window["rolling_window_id"],
+                            rolling_window["metric_id"],
+                            rolling_window["grain"],
+                            rolling_window["window_size"],
+                            rolling_window["end_period_id"],
+                            rolling_window["count"],
+                            rolling_window["denominator"],
+                            rolling_window["value"],
+                            rolling_window["unknown_count"],
+                            rolling_window["coverage"],
+                            uncertainty.get("low"),
+                            uncertainty.get("high"),
+                            _json_text(rolling_window),
+                        ),
+                    )
+                for comparison in research.get("comparisons", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_comparisons
+                            (analytics_run_id, comparison_id, metric_id, share_change_pp,
+                             recent_coverage, baseline_coverage, p_value, q_value,
+                             precision_met, coverage_met, material_effect, comparable, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            comparison["comparison_id"],
+                            comparison["metric_id"],
+                            comparison["share_change_pp"],
+                            comparison["recent_coverage"],
+                            comparison["baseline_coverage"],
+                            comparison.get("p_value"),
+                            comparison.get("q_value"),
+                            comparison["precision_met"],
+                            comparison["coverage_met"],
+                            comparison["material_effect"],
+                            comparison["comparable"],
+                            _json_text(comparison),
+                        ),
+                    )
+                for trend in research.get("trends", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_trend_results
+                            (analytics_run_id, trend_id, metric_id, comparison_id, direction,
+                             evidence_grade, p_value, q_value, sensitivity_conflict,
+                             confounding_warning, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            trend["trend_id"],
+                            trend["metric_id"],
+                            trend["comparison_id"],
+                            trend["direction"],
+                            trend["evidence_grade"],
+                            trend.get("p_value"),
+                            trend.get("q_value"),
+                            trend["sensitivity_conflict"],
+                            trend["confounding_warning"],
+                            _json_text(trend),
+                        ),
+                    )
+                for matrix in research.get("matrices", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_matrices
+                            (analytics_run_id, matrix_id, x_dimension, y_dimension,
+                             sample_size, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            matrix["matrix_id"],
+                            matrix["x_dimension"],
+                            matrix["y_dimension"],
+                            matrix["sample_size"],
+                            _json_text(matrix),
+                        ),
+                    )
+                for chart in research.get("chart_datasets", []):
+                    payload_text = _json_text(chart)
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_chart_datasets
+                            (analytics_run_id, chart_id, chart_type, source_path, sha256, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE sha256=VALUES(sha256), payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            chart["dataset_id"],
+                            "research_dataset",
+                            f"analytics/charts/{chart['dataset_id']}.json",
+                            hashlib.sha256(payload_text.encode()).hexdigest(),
+                            payload_text,
+                        ),
+                    )
+                for chart in research.get("chart_specs", []):
+                    cursor.execute(
+                        """
+                        INSERT INTO analytics_chart_specs
+                            (analytics_run_id, chart_id, dataset_id, chart_family,
+                             renderer, question, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            submission.analytics_run_id,
+                            chart["chart_id"],
+                            chart["dataset_id"],
+                            chart["family"],
+                            chart["renderer"],
+                            chart["question"],
+                            _json_text(chart),
+                        ),
+                    )
+
+        return self._transactional_submit(
+            kind="analytics",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=submission.analytics_run_id,
+            write=write,
+            metadata={"data_version": manifest.data_version, "run_type": submission.run_type},
+        )
+
+    def submit_insight_report(
+        self, submission: InsightReportSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt:
+        job, report, run = submission.job, submission.report, submission.agent_run
+
+        def write(connection: pymysql.Connection) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM analytics_runs WHERE analytics_run_id=%s",
+                    (submission.analytics_run_id,),
+                )
+                if cursor.fetchone() is None:
+                    raise ResourceDependencyMissing(
+                        f"analytics run {submission.analytics_run_id} must be submitted first"
+                    )
+                report_hash = _payload_sha256(submission)
+                cursor.execute(
+                    "SELECT bundle_sha256 FROM report_insight_reports WHERE report_id=%s",
+                    (report.report_id,),
+                )
+                existing = cursor.fetchone()
+                if existing and existing["bundle_sha256"] != report_hash:
+                    raise SubmissionConflict(
+                        f"report {report.report_id} already exists with different content"
+                    )
+                cursor.execute(
+                    """
+                    INSERT INTO report_insight_jobs
+                        (macro_job_id, report_id, analytics_run_id, report_type, period_start,
+                         period_end, topic, prompt_version, report_schema_version, taxonomy_version,
+                         quality_policy_version, triggered_via, requested_at, job_sha256,
+                         artifact_path, payload)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                    ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                    """,
+                    (
+                        job.macro_job_id,
+                        job.report_id,
+                        submission.analytics_run_id,
+                        job.report_type,
+                        job.period_start,
+                        job.period_end,
+                        job.topic,
+                        job.prompt_version,
+                        job.report_schema_version,
+                        job.taxonomy_version,
+                        job.quality_policy_version,
+                        job.triggered_via,
+                        _naive_utc(job.requested_at),
+                        _payload_sha256(job),
+                        job.output_directory,
+                        _json_text(job),
+                    ),
+                )
+                current_scope_topic = job.topic or ""
+                cursor.execute(
+                    """
+                    UPDATE report_insight_reports SET is_current=FALSE
+                    WHERE report_type=%s AND COALESCE(topic, '')=%s
+                    """,
+                    (report.report_type, current_scope_topic),
+                )
+                statistical_summary = {
+                    "analytics_run_id": submission.analytics_run_id,
+                    "period_start": str(report.period_start),
+                    "period_end": str(report.period_end),
+                    "statistics": submission.evidence.model_dump(mode="json")["statistics"],
+                }
+                narrative = {
+                    "title": report.title,
+                    "executive_summary": report.executive_summary,
+                    "business_findings": report.business_findings,
+                    "technology_findings": report.technology_findings,
+                    "social_findings": report.social_findings,
+                    "cross_perspective_findings": report.cross_perspective_findings,
+                    "watch_signals": report.watch_signals,
+                    "limitations": report.limitations,
+                }
+                cursor.execute(
+                    """
+                    INSERT INTO report_insight_reports
+                        (report_id, macro_job_id, analytics_run_id, data_version, report_type,
+                         period_start, period_end, topic, generated_at, agent, model,
+                         execution_surface, reasoning_effort, service_tier, prompt_version,
+                         report_schema_version,
+                         validation_status, bundle_sha256, artifact_path,
+                         statistical_summary, narrative,
+                         metric_evidence, agent_run, report_markdown, is_current)
+                    VALUES (
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,
+                        %s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,TRUE
+                    )
+                    ON DUPLICATE KEY UPDATE is_current=TRUE
+                    """,
+                    (
+                        report.report_id,
+                        job.macro_job_id,
+                        submission.analytics_run_id,
+                        report.data_version,
+                        report.report_type,
+                        report.period_start,
+                        report.period_end,
+                        report.topic,
+                        _naive_utc(report.generated_at),
+                        run.agent,
+                        run.model,
+                        run.execution_surface,
+                        run.reasoning_effort,
+                        run.service_tier,
+                        run.prompt_version,
+                        job.report_schema_version,
+                        report.validation_status,
+                        report_hash,
+                        job.output_directory,
+                        _json_text(statistical_summary),
+                        _json_text(narrative),
+                        _json_text(submission.evidence),
+                        _json_text(run),
+                        submission.report_markdown,
+                    ),
+                )
+                claims = [
+                    *report.business_findings,
+                    *report.technology_findings,
+                    *report.social_findings,
+                    *report.cross_perspective_findings,
+                    *report.watch_signals,
+                    *report.counterevidence,
+                ]
+                evidence_claims = {item.claim_id: item for item in submission.evidence.claims}
+                references = {
+                    item.statistic_reference_id: item for item in submission.evidence.statistics
+                }
+                for claim in claims:
+                    cursor.execute(
+                        """
+                        INSERT INTO report_claims
+                            (report_id, claim_id, claim_kind, perspective,
+                             evidence_grade, statement_text, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        (
+                            report.report_id,
+                            claim.claim_id,
+                            claim.kind or claim.claim_type,
+                            claim.perspective,
+                            claim.evidence_grade,
+                            claim.statement or claim.statement_template or "",
+                            _json_text(claim),
+                        ),
+                    )
+                    for reference_id in evidence_claims[claim.claim_id].statistic_reference_ids:
+                        reference = references[reference_id]
+                        cursor.execute(
+                            """
+                            INSERT INTO report_claim_references
+                                (report_id, claim_id, statistic_reference_id, source_kind,
+                                 source_id, field_path, observed_value)
+                            VALUES (%s,%s,%s,%s,%s,%s,%s)
+                            ON DUPLICATE KEY UPDATE observed_value=VALUES(observed_value)
+                            """,
+                            (
+                                report.report_id,
+                                claim.claim_id,
+                                reference.statistic_reference_id,
+                                reference.source_kind,
+                                reference.source_id,
+                                reference.field_path,
+                                _json_text(reference.observed_value),
+                            ),
+                        )
+
+        return self._transactional_submit(
+            kind="insight_report",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=report.report_id,
+            write=write,
+            metadata={"analytics_run_id": submission.analytics_run_id, "model": run.model},
+        )
+
+    def submit_web_release_documents(
+        self,
+        submission: WebReleaseDocumentBatchSubmission,
+        *,
+        idempotency_key: str,
+    ) -> SubmissionReceipt:
+        def write(connection: pymysql.Connection) -> None:
+            with connection.cursor() as cursor:
+                for document in submission.documents:
+                    content = document.content.encode("utf-8")
+                    content_sha256 = hashlib.sha256(content).hexdigest()
+                    document_type, document_key = _document_identity(document.path)
+                    cursor.execute(
+                        """
+                        SELECT sha256, byte_count
+                        FROM web_release_staged_documents
+                        WHERE release_id=%s AND source_path=%s
+                        """,
+                        (submission.release_id, document.path),
+                    )
+                    existing = cursor.fetchone()
+                    if existing and (
+                        existing["sha256"] != content_sha256
+                        or existing["byte_count"] != len(content)
+                    ):
+                        raise SubmissionConflict(
+                            f"staged Web Release document {document.path} already differs"
+                        )
+                    cursor.execute(
+                        """
+                        INSERT INTO web_release_staged_documents
+                            (release_id, source_path, document_type, document_key,
+                             sha256, byte_count, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE updated_at=CURRENT_TIMESTAMP(6)
+                        """,
+                        (
+                            submission.release_id,
+                            document.path,
+                            document_type,
+                            document_key,
+                            content_sha256,
+                            len(content),
+                            document.content,
+                        ),
+                    )
+
+        return self._transactional_submit(
+            kind="web_release_document_batch",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=submission.release_id,
+            write=write,
+            metadata={"document_count": len(submission.documents)},
+        )
+
+    def submit_web_release(
+        self, submission: WebReleaseSubmission, *, idempotency_key: str
+    ) -> SubmissionReceipt:
+        manifest = submission.manifest
+
+        def write(connection: pymysql.Connection) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM analytics_runs WHERE analytics_run_id=%s",
+                    (submission.analytics_run_id,),
+                )
+                if cursor.fetchone() is None:
+                    raise ResourceDependencyMissing(
+                        f"analytics run {submission.analytics_run_id} must be submitted first"
+                    )
+                for report_id in submission.report_ids:
+                    cursor.execute(
+                        "SELECT validation_status FROM report_insight_reports WHERE report_id=%s",
+                        (report_id,),
+                    )
+                    report_row = cursor.fetchone()
+                    if report_row is None:
+                        raise ResourceDependencyMissing(
+                            f"report {report_id} must be submitted first"
+                        )
+                    if report_row["validation_status"] != "validated":
+                        raise ResourceDependencyMissing(
+                            f"report {report_id} must be validated before Web release"
+                        )
+                manifest_hash = hashlib.sha256(
+                    canonical_json_bytes(manifest.model_dump(mode="json"))
+                ).hexdigest()
+                release_payload_hash = _payload_sha256(submission)
+                expected_documents = {
+                    item.path: (item.sha256, item.byte_count) for item in manifest.files
+                }
+                cursor.execute(
+                    """
+                    SELECT source_path, sha256, byte_count
+                    FROM web_release_staged_documents
+                    WHERE release_id=%s
+                    """,
+                    (submission.release_id,),
+                )
+                staged_documents = {
+                    row["source_path"]: (row["sha256"], row["byte_count"])
+                    for row in cursor.fetchall()
+                }
+                if staged_documents != expected_documents:
+                    missing_count = len(set(expected_documents) - set(staged_documents))
+                    unexpected_count = len(set(staged_documents) - set(expected_documents))
+                    mismatched_count = sum(
+                        staged_documents.get(path) != identity
+                        for path, identity in expected_documents.items()
+                        if path in staged_documents
+                    )
+                    raise ResourceDependencyMissing(
+                        "staged Web Release documents do not match the manifest "
+                        f"(missing={missing_count}, unexpected={unexpected_count}, "
+                        f"mismatched={mismatched_count})"
+                    )
+                cursor.execute(
+                    "SELECT payload_sha256 FROM web_releases WHERE release_id=%s",
+                    (submission.release_id,),
+                )
+                existing = cursor.fetchone()
+                if existing and existing["payload_sha256"] != release_payload_hash:
+                    raise SubmissionConflict(
+                        f"Web Release {submission.release_id} already exists with different content"
+                    )
+                cursor.execute(
+                    """
+                    INSERT INTO web_releases
+                        (release_id, released_at, source_revision, data_version,
+                         project_dataset_fingerprint, analytics_run_id, report_ids,
+                         schema_version, manifest_sha256, payload_sha256, document_count, status)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'current')
+                    ON DUPLICATE KEY UPDATE released_at=VALUES(released_at), status='current'
+                    """,
+                    (
+                        submission.release_id,
+                        _naive_utc(manifest.generated_at),
+                        submission.source_revision,
+                        manifest.data_version,
+                        submission.project_dataset_fingerprint,
+                        submission.analytics_run_id,
+                        _json_text(submission.report_ids),
+                        manifest.schema_version,
+                        manifest_hash,
+                        release_payload_hash,
+                        len(manifest.files),
+                    ),
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO web_release_document_blobs (sha256, byte_count, payload)
+                    SELECT sha256, byte_count, payload
+                    FROM web_release_staged_documents
+                    WHERE release_id=%s
+                    ON DUPLICATE KEY UPDATE sha256=VALUES(sha256)
+                    """,
+                    (submission.release_id,),
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO web_release_documents
+                        (release_id, source_path, document_type, document_key, sha256)
+                    SELECT release_id, source_path, document_type, document_key, sha256
+                    FROM web_release_staged_documents
+                    WHERE release_id=%s
+                    ON DUPLICATE KEY UPDATE sha256=VALUES(sha256)
+                    """,
+                    (submission.release_id,),
+                )
+                cursor.execute("DELETE FROM web_current_documents")
+                cursor.execute(
+                    """
+                    INSERT INTO web_current_documents
+                        (source_path, release_id, document_type, document_key,
+                         sha256, byte_count, payload)
+                    SELECT source_path, %s, document_type, document_key,
+                           sha256, byte_count, payload
+                    FROM web_release_staged_documents
+                    WHERE release_id=%s
+                    """,
+                    (submission.release_id, submission.release_id),
+                )
+                cursor.execute(
+                    """
+                    UPDATE web_releases SET status='superseded'
+                    WHERE release_id<>%s AND status='current'
+                    """,
+                    (submission.release_id,),
+                )
+                cursor.execute(
+                    "DELETE FROM web_release_staged_documents WHERE release_id=%s",
+                    (submission.release_id,),
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO web_current_release (pointer_id, release_id)
+                    VALUES (1, %s)
+                    ON DUPLICATE KEY UPDATE
+                        release_id=VALUES(release_id), switched_at=CURRENT_TIMESTAMP(6)
+                    """,
+                    (submission.release_id,),
+                )
+
+        return self._transactional_submit(
+            kind="web_release",
+            idempotency_key=idempotency_key,
+            submission=submission,
+            resource_id=submission.release_id,
+            write=write,
+            metadata={
+                "data_version": manifest.data_version,
+                "document_count": len(manifest.files),
+            },
+        )
+
+    def current_web_release(self) -> dict[str, Any] | None:
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT r.release_id, r.released_at, r.source_revision, r.data_version,
+                       r.analytics_run_id, r.report_ids, r.schema_version,
+                       r.manifest_sha256, r.document_count
+                FROM web_current_release p
+                JOIN web_releases r ON r.release_id=p.release_id
+                WHERE p.pointer_id=1
+                """
+            )
+            row = cursor.fetchone()
+        if row is None:
+            return None
+        row["report_ids"] = _json_value(row["report_ids"])
+        return row
+
+    @staticmethod
+    def _web_release_document(row: dict[str, Any] | None) -> WebReleaseDocument | None:
+        if row is None:
+            return None
+        payload = row["payload"]
+        content = (
+            payload.decode("utf-8")
+            if isinstance(payload, bytes)
+            else payload
+            if isinstance(payload, str)
+            else _json_text(payload)
+        )
+        return WebReleaseDocument(
+            release_id=row["release_id"],
+            path=row["source_path"],
+            sha256=row["sha256"],
+            byte_count=row["byte_count"],
+            content=content,
+        )
+
+    def current_web_release_document(self, path: str) -> WebReleaseDocument | None:
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT release_id, source_path, sha256, byte_count, payload
+                FROM web_current_documents WHERE source_path=%s
+                """,
+                (path,),
+            )
+            row = cursor.fetchone()
+        return self._web_release_document(row)
+
+    def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None:
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT d.release_id, d.source_path, d.sha256, b.byte_count, b.payload
+                FROM web_release_documents d
+                JOIN web_release_document_blobs b ON b.sha256=d.sha256
+                WHERE d.release_id=%s AND d.source_path=%s
+                """,
+                (release_id, path),
+            )
+            row = cursor.fetchone()
+        return self._web_release_document(row)
+
+    def current_insight_reports(self) -> list[dict[str, Any]]:
+        release = self.current_web_release()
+        report_ids = release.get("report_ids", []) if release else []
+        if not report_ids:
+            return []
+        placeholders = ",".join(["%s"] * len(report_ids))
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                f"""
+                SELECT report_id, report_type, period_start, period_end, topic, generated_at,
+                       model, reasoning_effort, prompt_version, validation_status,
+                       statistical_summary, narrative, metric_evidence, agent_run,
+                       report_markdown
+                FROM report_insight_reports
+                WHERE report_id IN ({placeholders}) AND validation_status='validated'
+                """,
+                tuple(report_ids),
+            )
+            rows = cursor.fetchall()
+        reports_by_id = {row["report_id"]: _decode_report_row(row) for row in rows}
+        return [reports_by_id[report_id] for report_id in report_ids if report_id in reports_by_id]
+
+    def insight_report(self, report_id: str) -> dict[str, Any] | None:
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT report_id, report_type, period_start, period_end, topic, generated_at,
+                       model, reasoning_effort, prompt_version, validation_status,
+                       statistical_summary, narrative, metric_evidence, agent_run,
+                       report_markdown
+                FROM report_insight_reports
+                WHERE report_id=%s AND validation_status='validated'
+                """,
+                (report_id,),
+            )
+            row = cursor.fetchone()
+        return _decode_report_row(row) if row else None

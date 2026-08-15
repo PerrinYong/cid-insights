@@ -7,13 +7,22 @@ from datetime import date
 from pathlib import Path
 
 from pydantic import ValidationError
+from pymysql import MySQLError
 
 from cid_insights.analysis_history import write_analysis_history
 from cid_insights.analytical_snapshot import build_analytical_snapshot
 from cid_insights.automation_contract import default_local_automation_path
 from cid_insights.contracts.files import (
+    analysis_bundle_sha256,
+    bind_analysis_job,
     export_contract_schemas,
     load_analysis_bundle,
+)
+from cid_insights.data_retention import compact_repository_data
+from cid_insights.macro_insights import (
+    prepare_macro_insight_job,
+    promote_macro_insight_bundle,
+    validate_macro_insight_bundle,
 )
 from cid_insights.owner_review_workspace import write_owner_review_workspace
 from cid_insights.owner_status import synchronize_owner_status
@@ -21,6 +30,8 @@ from cid_insights.quality import (
     check_analysis_content_consistency,
     load_analysis_job,
     load_quality_policy,
+    load_taxonomy,
+    review_analysis_bundle,
 )
 from cid_insights.readme_summary import synchronize_readme_summary
 from cid_insights.research_attempts import (
@@ -30,16 +41,26 @@ from cid_insights.research_attempts import (
 )
 from cid_insights.semantic_regression import inspect_semantic_regressions
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
+from cid_insights.storage.mysql import (
+    DEFAULT_MIGRATIONS_ROOT,
+    MySqlConfigurationError,
+    MySqlSettings,
+    inspect_mysql,
+    migrate_mysql,
+)
 from cid_insights.workflows.coverage import inspect_analysis_coverage
 from cid_insights.workflows.daily import (
     bootstrap_source_baseline,
     create_daily_run_workspace,
     prepare_backfill_run,
+    prepare_content_quality_refresh_run,
     prepare_daily_run,
     prepare_manual_review_run,
 )
 from cid_insights.workflows.preflight import inspect_production_readiness
 from cid_insights.workflows.publication import (
+    promote_approved_maintenance_analyses,
+    promote_daily_run,
     publish_approved_maintenance_analyses,
     publish_daily_run,
 )
@@ -47,9 +68,21 @@ from cid_insights.workflows.review import process_analysis_outputs, resume_revie
 from cid_insights.workflows.run_status import inspect_runs
 
 TRIGGERED_VIA_CHOICES = ("pipeline_cli", "owner_control", "scheduled_task")
+PRE_FINALIZE_REQUIRED_CHECKS = {
+    "project_name_is_consistent",
+    "domains_are_controlled",
+    "users_are_controlled",
+    "primary_jtbd_is_controlled",
+    "capabilities_are_controlled",
+    "product_forms_are_controlled",
+    "technologies_are_controlled",
+    "delivery_modes_are_controlled",
+    "ai_role_is_controlled",
+    "taxonomy_suggestions_reviewed",
+}
 
 
-def _format_validation_error(error: ValidationError | ValueError) -> str:
+def _format_validation_error(error: Exception) -> str:
     if isinstance(error, ValidationError):
         messages = [
             f"{'.'.join(str(part) for part in detail['loc'])}: {detail['msg']}"
@@ -96,7 +129,7 @@ def _add_publication_arguments(command_parser: argparse.ArgumentParser) -> None:
         type=Path,
         default=Path("data/current/identity-review.json"),
     )
-    command_parser.add_argument("--taxonomy-version", default="2026.1")
+    command_parser.add_argument("--taxonomy-version", default="2026.2")
     command_parser.add_argument(
         "--quality-policy",
         type=Path,
@@ -188,7 +221,7 @@ def build_parser() -> argparse.ArgumentParser:
     inspect_readiness.add_argument(
         "--taxonomy",
         type=Path,
-        default=Path("config/taxonomy/2026.1.json"),
+        default=Path("config/taxonomy/2026.2.json"),
     )
     inspect_readiness.add_argument(
         "--schedule",
@@ -296,7 +329,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/sources/sources.json"),
     )
-    prepare.add_argument("--taxonomy-version", default="2026.1")
+    prepare.add_argument("--taxonomy-version", default="2026.2")
     prepare.add_argument(
         "--identity-decisions",
         type=Path,
@@ -384,7 +417,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/quality/defaults.json"),
     )
-    backfill.add_argument("--taxonomy-version", default="2026.1")
+    backfill.add_argument("--taxonomy-version", default="2026.2")
     backfill.add_argument("--limit", type=int, default=5)
     backfill.add_argument(
         "--collected-from",
@@ -412,6 +445,43 @@ def build_parser() -> argparse.ArgumentParser:
         default="pipeline_cli",
     )
 
+    content_refresh = subparsers.add_parser(
+        "prepare-content-quality-refresh",
+        help="Create one refresh Job seeded by the project's current formal Analysis",
+    )
+    content_refresh.add_argument("--run-id", required=True)
+    content_refresh.add_argument("--root", type=Path, default=Path("data/runs"))
+    content_refresh.add_argument(
+        "--baseline",
+        type=Path,
+        default=Path("data/current/source-snapshot.json"),
+    )
+    content_refresh.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    content_refresh.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    content_refresh.add_argument("--taxonomy-version", default="2026.2")
+    content_refresh.add_argument("--project-id", required=True)
+    content_refresh.add_argument(
+        "--refresh-baseline-directory",
+        type=Path,
+        help=(
+            "Use a campaign-frozen pre-refresh bundle and inspect only this project's "
+            "formal directory instead of rescanning the full corpus"
+        ),
+    )
+    content_refresh.add_argument(
+        "--triggered-via",
+        choices=TRIGGERED_VIA_CHOICES,
+        default="pipeline_cli",
+    )
+
     manual_review = subparsers.add_parser(
         "prepare-projects",
         aliases=["prepare-review"],
@@ -424,7 +494,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("data/current/source-snapshot.json"),
     )
-    manual_review.add_argument("--taxonomy-version", default="2026.1")
+    manual_review.add_argument("--taxonomy-version", default="2026.2")
     manual_review.add_argument(
         "--analysis-root",
         type=Path,
@@ -495,6 +565,16 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         help="Also verify the bundle against its Analysis Job requirements",
     )
+    validate.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    validate.add_argument(
+        "--taxonomy",
+        type=Path,
+        default=Path("config/taxonomy/2026.2.json"),
+    )
 
     process = subparsers.add_parser(
         "process-run",
@@ -509,7 +589,7 @@ def build_parser() -> argparse.ArgumentParser:
     process.add_argument(
         "--taxonomy",
         type=Path,
-        default=Path("config/taxonomy/2026.1.json"),
+        default=Path("config/taxonomy/2026.2.json"),
     )
 
     resume_review = subparsers.add_parser(
@@ -535,7 +615,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("data/serving"),
     )
-    serving.add_argument("--taxonomy-version", default="2026.1")
+    serving.add_argument("--taxonomy-version", default="2026.2")
     serving.add_argument(
         "--quality-policy",
         type=Path,
@@ -555,6 +635,52 @@ def build_parser() -> argparse.ArgumentParser:
         default=Path("data/analytical"),
     )
 
+    prepare_macro = subparsers.add_parser(
+        "prepare-macro-insight",
+        help="Create an idempotent macro Insight job from compiled serving data",
+    )
+    prepare_macro.add_argument("--repository-root", type=Path, default=Path("."))
+    prepare_macro.add_argument("--serving-manifest", type=Path, required=True)
+    prepare_macro.add_argument(
+        "--output",
+        type=Path,
+        default=Path("data/macro-runs"),
+    )
+    prepare_macro.add_argument(
+        "--report-type",
+        choices=("weekly", "monthly", "trend", "quarterly", "topic"),
+        required=True,
+    )
+    prepare_macro.add_argument("--period-start", type=date.fromisoformat)
+    prepare_macro.add_argument("--period-end", type=date.fromisoformat)
+    prepare_macro.add_argument("--topic")
+    prepare_macro.add_argument(
+        "--triggered-via",
+        choices=TRIGGERED_VIA_CHOICES,
+        default="pipeline_cli",
+    )
+
+    validate_macro = subparsers.add_parser(
+        "validate-macro-insight",
+        help="Validate a macro Insight bundle against its exact compiled inputs",
+    )
+    validate_macro.add_argument("--repository-root", type=Path, default=Path("."))
+    validate_macro.add_argument("--job", type=Path, required=True)
+    validate_macro.add_argument("--output-directory", type=Path, required=True)
+
+    promote_macro = subparsers.add_parser(
+        "promote-macro-insight",
+        help="Validate and persist an immutable macro Insight bundle",
+    )
+    promote_macro.add_argument("--repository-root", type=Path, default=Path("."))
+    promote_macro.add_argument("--job", type=Path, required=True)
+    promote_macro.add_argument("--output-directory", type=Path, required=True)
+    promote_macro.add_argument(
+        "--destination",
+        type=Path,
+        default=Path("data/macro-insights"),
+    )
+
     frontend_publication = subparsers.add_parser(
         "publish-web-data",
         help="Publish verified browser payloads from a serving manifest",
@@ -569,6 +695,16 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("apps/web/public/data"),
     )
+    frontend_publication.add_argument(
+        "--presentation-config",
+        type=Path,
+        default=Path("config/presentation/registry.json"),
+    )
+    frontend_publication.add_argument(
+        "--macro-insight-root",
+        type=Path,
+        default=Path("data/macro-insights"),
+    )
 
     readme_summary = subparsers.add_parser(
         "render-readme-summary",
@@ -577,7 +713,8 @@ def build_parser() -> argparse.ArgumentParser:
     readme_summary.add_argument(
         "--public-data-root",
         type=Path,
-        default=Path("apps/web/public/data"),
+        default=Path("data/serving"),
+        help="Verified full Serving root; Browser Projection intentionally omits README inputs",
     )
     readme_summary.add_argument(
         "--readme",
@@ -597,7 +734,8 @@ def build_parser() -> argparse.ArgumentParser:
     owner_status.add_argument(
         "--public-data-root",
         type=Path,
-        default=Path("apps/web/public/data"),
+        default=Path("data/serving"),
+        help="Verified full Serving root; Browser Projection intentionally omits status inputs",
     )
     owner_status.add_argument(
         "--document",
@@ -621,6 +759,54 @@ def build_parser() -> argparse.ArgumentParser:
         help=("Publish approved maintenance analyses while preserving the source baseline"),
     )
     _add_publication_arguments(partial_publication)
+
+    promotion = subparsers.add_parser(
+        "promote-run",
+        help="Promote a completed daily run without rebuilding derived products",
+    )
+    _add_publication_arguments(promotion)
+
+    partial_promotion = subparsers.add_parser(
+        "promote-approved",
+        help="Promote approved maintenance analyses without rebuilding derived products",
+    )
+    partial_promotion.add_argument("--run-directory", type=Path, required=True)
+    partial_promotion.add_argument(
+        "--analysis-root",
+        type=Path,
+        default=Path("data/analysis-artifacts"),
+    )
+    partial_promotion.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+
+    mysql_migrate = subparsers.add_parser(
+        "mysql-migrate",
+        help="Apply versioned CID Insights schemas to Alibaba Cloud RDS MySQL",
+    )
+    mysql_migrate.add_argument(
+        "--migrations-root",
+        type=Path,
+        default=DEFAULT_MIGRATIONS_ROOT,
+    )
+
+    subparsers.add_parser(
+        "mysql-status",
+        help="Inspect MySQL schema versions, current Web Release, and layer row counts",
+    )
+    compact = subparsers.add_parser(
+        "compact-data",
+        help="Validate the current data closure and remove superseded local assets",
+    )
+    compact.add_argument("--repository-root", type=Path, default=Path("."))
+    compact.add_argument(
+        "--quality-policy",
+        type=Path,
+        default=Path("config/quality/defaults.json"),
+    )
+    compact.add_argument("--apply", action="store_true")
     return parser
 
 
@@ -814,6 +1000,30 @@ def main() -> None:
         print(summary_path)
         return
 
+    if args.command == "prepare-content-quality-refresh":
+        try:
+            summary_path = prepare_content_quality_refresh_run(
+                runs_root=args.root,
+                run_id=args.run_id,
+                baseline_path=args.baseline,
+                taxonomy_version=args.taxonomy_version,
+                project_id=args.project_id,
+                analysis_root=args.analysis_root,
+                quality_policy_path=args.quality_policy,
+                triggered_via=args.triggered_via,
+                refresh_baseline_directory=args.refresh_baseline_directory,
+            )
+        except (
+            ValidationError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
     if args.command in {"prepare-projects", "prepare-review"}:
         try:
             summary_path = prepare_manual_review_run(
@@ -890,6 +1100,7 @@ def main() -> None:
                 raise ValueError("\n".join(content_issues))
             if args.job is not None:
                 job = load_analysis_job(args.job)
+                bundle = bind_analysis_job(bundle, job)
                 job_issues = []
                 if bundle.analysis.project_id != job.project_id:
                     job_issues.append("bundle project_id differs from the Analysis Job")
@@ -916,8 +1127,52 @@ def main() -> None:
                         "Analysis Job requires Evidence 1.1 and source snapshots "
                         "for every evidence item"
                     )
+                if job.prior_analysis is not None:
+                    if bundle.analysis.analysis_id == job.prior_analysis.analysis_id:
+                        job_issues.append("perspective upgrade must create a new analysis_id")
+                    prior_directory = args.job.parent / job.prior_analysis.input_directory
+                    try:
+                        prior_bundle = load_analysis_bundle(prior_directory)
+                    except (ValueError, FileNotFoundError, OSError) as error:
+                        job_issues.append(f"prior analysis input is invalid: {error}")
+                    else:
+                        if prior_bundle.analysis.project_id != job.project_id:
+                            job_issues.append(
+                                "prior analysis project differs from the Analysis Job"
+                            )
+                        if prior_bundle.analysis.analysis_id != job.prior_analysis.analysis_id:
+                            job_issues.append("prior analysis id differs from the Analysis Job")
+                        if (
+                            prior_bundle.analysis.schema_version
+                            != job.prior_analysis.schema_version
+                        ):
+                            job_issues.append("prior analysis schema differs from the Analysis Job")
+                        if (
+                            analysis_bundle_sha256(prior_directory)
+                            != job.prior_analysis.bundle_sha256
+                        ):
+                            job_issues.append(
+                                "prior analysis bundle hash differs from the Analysis Job"
+                            )
                 if job_issues:
                     raise ValueError("\n".join(job_issues))
+                review = review_analysis_bundle(
+                    job=job,
+                    bundle=bundle,
+                    policy=load_quality_policy(args.quality_policy),
+                    taxonomy=load_taxonomy(args.taxonomy),
+                )
+                rejected_checks = [
+                    check.message
+                    for check in review.checks
+                    if check.status.value == "failed"
+                    or (
+                        check.check_id in PRE_FINALIZE_REQUIRED_CHECKS
+                        and check.status.value != "passed"
+                    )
+                ]
+                if rejected_checks:
+                    raise ValueError("\n".join(rejected_checks))
         except (ValidationError, ValueError, FileNotFoundError) as error:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
@@ -983,6 +1238,8 @@ def main() -> None:
             manifest_path = publish_frontend_bundle(
                 serving_manifest_path=args.serving_manifest,
                 public_data_root=args.output,
+                presentation_config_path=args.presentation_config,
+                macro_insight_root=args.macro_insight_root,
             )
         except (
             ValidationError,
@@ -1052,6 +1309,51 @@ def main() -> None:
         print(manifest_path)
         return
 
+    if args.command == "prepare-macro-insight":
+        try:
+            job_path = prepare_macro_insight_job(
+                repository_root=args.repository_root,
+                serving_manifest_path=args.serving_manifest,
+                output_root=args.output,
+                report_type=args.report_type,
+                period_start=args.period_start,
+                period_end=args.period_end,
+                topic=args.topic,
+                triggered_via=args.triggered_via,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(job_path)
+        return
+
+    if args.command == "validate-macro-insight":
+        try:
+            bundle = validate_macro_insight_bundle(
+                repository_root=args.repository_root,
+                job_path=args.job,
+                output_directory=args.output_directory,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(f"valid macro Insight bundle: {bundle.report.report_id}")
+        return
+
+    if args.command == "promote-macro-insight":
+        try:
+            destination = promote_macro_insight_bundle(
+                repository_root=args.repository_root,
+                job_path=args.job,
+                output_directory=args.output_directory,
+                destination_root=args.destination,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(destination)
+        return
+
     if args.command == "publish-run":
         try:
             summary_path = publish_daily_run(
@@ -1102,6 +1404,81 @@ def main() -> None:
             print(_format_validation_error(error), file=sys.stderr)
             raise SystemExit(1) from error
         print(summary_path)
+        return
+
+    if args.command == "promote-run":
+        try:
+            summary_path = promote_daily_run(
+                run_directory=args.run_directory,
+                analysis_root=args.analysis_root,
+                quality_policy_path=args.quality_policy,
+                baseline_path=args.baseline,
+                link_health_baseline_path=args.link_health_baseline,
+                identity_review_baseline_path=args.identity_review_baseline,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "promote-approved":
+        try:
+            summary_path = promote_approved_maintenance_analyses(
+                run_directory=args.run_directory,
+                analysis_root=args.analysis_root,
+                quality_policy_path=args.quality_policy,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(summary_path)
+        return
+
+    if args.command == "mysql-migrate":
+        try:
+            report = migrate_mysql(
+                MySqlSettings.from_environment(),
+                migrations_root=args.migrations_root,
+            )
+        except (
+            MySqlConfigurationError,
+            MySQLError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
+        return
+
+    if args.command == "mysql-status":
+        try:
+            report = inspect_mysql(MySqlSettings.from_environment())
+        except (
+            MySqlConfigurationError,
+            MySQLError,
+            ValueError,
+            FileNotFoundError,
+            OSError,
+        ) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
+        return
+
+    if args.command == "compact-data":
+        try:
+            report = compact_repository_data(
+                repository_root=args.repository_root,
+                quality_policy_path=args.quality_policy,
+                apply=args.apply,
+            )
+        except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
+            print(_format_validation_error(error), file=sys.stderr)
+            raise SystemExit(1) from error
+        print(json.dumps(report, ensure_ascii=False, indent=2))
         return
 
     parser.error("unknown command")

@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import type { InsightCandidate, ServingProject } from '@/data/serving'
+import type { InsightCandidate } from '@/data/serving'
+
+type ProjectReference = { project_id: string; project_name: string }
 import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
 
 const props = defineProps<{
   candidates: InsightCandidate[]
-  projects: ServingProject[]
+  projects: ProjectReference[]
   projectIndexError?: string
 }>()
 
@@ -68,10 +70,10 @@ function candidateTrackStyle(candidate: InsightCandidate): Record<string, string
   }
 }
 
-function representativeProjects(candidate: InsightCandidate): ServingProject[] {
+function representativeProjects(candidate: InsightCandidate): ProjectReference[] {
   return candidate.representative_project_ids
     .map((projectId) => projectById.value.get(projectId))
-    .filter((project): project is ServingProject => Boolean(project))
+    .filter((project): project is ProjectReference => Boolean(project))
 }
 </script>
 

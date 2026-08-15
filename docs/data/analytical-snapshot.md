@@ -44,12 +44,23 @@ data/analytical/
         ├── similar_projects.parquet
         ├── trend_window_coverage.parquet
         ├── insight_candidates.parquet
+        ├── research_period_populations.parquet
+        ├── research_metric_definitions.parquet
+        ├── research_metric_observations.parquet
+        ├── research_comparisons.parquet
+        ├── research_trend_results.parquet
+        ├── research_chart_datasets.parquet
+        ├── research_chart_specs.parquet
         ├── publications.parquet
         └── publication_projects.parquet
 ```
 
 `manifest.json` 记录 DuckDB 版本、每张关系表的层次、行数、Parquet 路径、字节数和
 SHA-256，同时保存全部 SQL 对账结果。`current.json` 只在完整快照验证后切换。
+
+`enriched_project_dimensions` 将 Project Analysis 2.2 的业务与技术分类投影为长表，包含
+`human_need`、`technical_domain`、`technical_layer` 和 `technology`。Metrics 层从这些受控
+分类确定性生成分布、交叉矩阵、相似项目信号和趋势候选；自由文本结论不直接参与计数。
 
 ## 3. 构建
 
@@ -59,11 +70,10 @@ SHA-256，同时保存全部 SQL 对账结果。`current.json` 只在完整快�
 uv sync --extra dev --locked
 ```
 
-日常发布会自动构建：
+周/月统计、Macro 或发布边界通过控制面构建：
 
 ```powershell
-uv run python -m cid_insights publish-run `
-  --run-directory data/runs/<run_id>
+.\scripts\cid-insights.ps1 -Phase Compile
 ```
 
 也可以从已有、校验和完整的 serving 版本单独重建：
@@ -109,6 +119,16 @@ FROM read_parquet(
 WHERE eligible_for_insight;
 ```
 
+例如，业务需要与技术范围的交叉关系直接读取冻结矩阵，而不让 LLM 重新计数：
+
+```sql
+SELECT x_value AS human_need, y_value AS technical_domain, count, share_of_x
+FROM matrix_cells
+WHERE matrix_id = 'human_need__technical_domain'
+  AND eligible_for_insight
+ORDER BY count DESC, human_need, technical_domain;
+```
+
 分析查询必须显式过滤 `analysis_status = 'approved'`，除非任务本身是在审计 stale
 分析。`first_collected_on` 是上游收录日期，不是项目发布日期。
 
@@ -125,20 +145,29 @@ Analytical Snapshot 1.0 在每次构建时从不同发布对象交叉验证：
 7. 矩阵单元总数；
 8. 达到样本门槛的矩阵单元数；
 9. 趋势窗口覆盖记录数；
-10. Publication 数；
-11. Publication 项目数。
+10. Research 周期总体数；
+11. Research 指标定义数；
+12. Research 指标观察数；
+13. Research Chart Spec 数；
+14. Serving 报告投影数；
+15. Serving 报告与代表项目关系数。
 
 任一检查失败都会使 `build-analytical` 失败。`publish-run` 将保持
 `aggregating`，不会发布新的浏览器指针，也不会推进来源、链接健康或身份复核基线。
 
 ## 6. 当前边界
 
-- 现有确定性 Python 领域逻辑仍负责构造 Analytics Payload；DuckDB 负责规范化持久化、
+- 现有确定性 Python 领域逻辑仍负责构造 Analytics Payload；DuckDB 负责本地规范化快照、
   查询和独立 SQL 对账。
 - 这避免在同一迭代中重写已验证的矩阵、关联和相似度算法。后续只有在 SQL 版本具备
   等价回归证据后，才逐项迁移计算职责。
-- 快照按数据版本不可变。方法页已提供 Serving 层的生产资产版本比较；DuckDB 尚未
-  提供跨版本专题 SQL，维护者可以直接 `ATTACH` 多个 catalog 或读取多个 Parquet
-  版本。两者语义不同：前者观察分析与质量覆盖，后者用于明细级数据差异研究。
+- 快照在构建和校验期间不可原地改写。校验通过后原子替换 current，并删除旧 DuckDB / Parquet
+  目录；不提供跨构建版本比较。真实时间变化由当前 Source 中的时间字段和当前 Research Analytics
+  计算，不从旧编译快照反推。
 - `data/analytical` 是可重建运行产物，不进入 Git；正式 Analysis Artifact 和浏览器
-  serving 数据仍按照仓库发布策略管理。
+  Serving 数据也不进入私有仓库版本历史，正式数据通过认证 API 增量持久化。
+- 阿里云 RDS MySQL 是目标生产持久化系统。Raw、Core 和 Project Insight 保存 current，
+  Analytics 和 Report 按有效报告范围保存 current，Web Release 只保存当前引用。它不取代 DuckDB /
+  Parquet 的可重建计算与独立对账职责。`publications.parquet` 是本地 Serving 报告投影的
+  关系表名，不是线上 Publication 存储模型；RDS 中的 `WebRelease` 只保存引用，
+  不永久复制每个完整 Bundle。详见 [RDS 数据存储](rds-storage.md)。

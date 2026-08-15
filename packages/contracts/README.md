@@ -23,6 +23,11 @@ Analysis Job、研究运行、触发模式、触发入口、请求与完成时�
 执行界面、正式结果目录和文件清单，使指定项目、增量队列和定时任务使用同一套可审计
 记录。
 
+`project-analysis.schema.json` 的当前写入版本为 2.2。业务视角显式保存现实问题和需求来源，
+并以 `human_need_tags` 分类人类需要；技术视角显式保存技术问题、技术栈事实/推断，并以
+`technical_domain_tags`、`technical_layer_tags` 分类技术范围和层级。2.0 / 2.1 只用于读取
+历史资产，不能作为当前正式覆盖的新产物。
+
 `analytical-snapshot-manifest.schema.json` 描述每个 DuckDB / Parquet 分析版本的
 catalog、关系表、行数、校验和与 SQL 对账结果。它约束可重建分析产物，不替代
 Source Record 或 Analysis Artifact 事实来源。

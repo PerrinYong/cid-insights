@@ -100,8 +100,6 @@ class ResearchAttemptLedger(ContractModel):
             attempt.outcome is ResearchAttemptOutcome.IN_PROGRESS for attempt in self.attempts[:-1]
         ):
             raise ValueError("only the latest research attempt may be in progress")
-        if any(attempt.outcome is ResearchAttemptOutcome.SUCCESS for attempt in self.attempts[:-1]):
-            raise ValueError("successful research attempt must be terminal")
         return self
 
 

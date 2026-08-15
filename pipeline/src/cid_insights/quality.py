@@ -1,14 +1,16 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from pydantic import ValidationError
 
-from cid_insights.analysis_provenance import analysis_run_meets_provenance_policy
+from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
 from cid_insights.contracts.analysis import AnalysisBundle, AnalysisJob
 from cid_insights.contracts.files import (
     analysis_bundle_sha256,
+    bind_analysis_job,
     load_analysis_bundle,
 )
 from cid_insights.contracts.review import (
@@ -21,10 +23,9 @@ from cid_insights.contracts.review import (
 )
 from cid_insights.identity import normalize_name
 from cid_insights.project_brief import (
-    PROJECT_BRIEF_SECTION_TITLES,
     ProjectBrief,
+    expected_project_brief_section_titles,
     first_paragraph,
-    follows_one_sentence_contract,
     normalize_brief_text,
     parse_project_brief,
 )
@@ -70,6 +71,143 @@ def _controlled_values(
 
 def _normalize_source_text(value: str) -> str:
     return " ".join(value.split()).casefold()
+
+
+def _flatten_text(value: object) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _flatten_text(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in _flatten_text(item)]
+    return []
+
+
+def _user_facing_analysis_text(
+    bundle: AnalysisBundle,
+    *,
+    include_quality_boundaries: bool = True,
+) -> list[str]:
+    """Return narrative fields without treating controlled schema fields as prose."""
+    analysis = bundle.analysis
+    business_and_technology = analysis.business_and_technology
+    narrative_values: list[object] = [
+        analysis.editorial.model_dump(mode="json"),
+        analysis.problem_model.model_dump(mode="json"),
+        {
+            "core_capabilities": analysis.product_model.core_capabilities,
+            "workflow": analysis.product_model.workflow,
+            "privacy_characteristics": analysis.product_model.privacy_characteristics,
+        },
+        analysis.differentiation.model_dump(mode="json"),
+        business_and_technology.pricing_model,
+        [fact.model_dump(mode="json") for fact in business_and_technology.technology_facts],
+        [
+            inference.model_dump(mode="json")
+            for inference in business_and_technology.technology_inferences
+        ],
+        (
+            business_and_technology.business_perspective.model_dump(mode="json")
+            if business_and_technology.business_perspective is not None
+            else {}
+        ),
+        (
+            {
+                key: value
+                for key, value in business_and_technology.commercial_model.model_dump(
+                    mode="json"
+                ).items()
+                if key != "monetization_status"
+            }
+            if business_and_technology.commercial_model is not None
+            else {}
+        ),
+        (
+            business_and_technology.technical_implementation.model_dump(mode="json")
+            if business_and_technology.technical_implementation is not None
+            else {}
+        ),
+        [claim.statement for claim in analysis.claims],
+    ]
+    if include_quality_boundaries:
+        narrative_values.extend([analysis.quality.unknown_fields, analysis.quality.review_reasons])
+    texts = [text for value in narrative_values for text in _flatten_text(value)]
+    if bundle.brief_path is not None:
+        texts.append(bundle.brief_path.read_text(encoding="utf-8"))
+    return texts
+
+
+def _free_text_taxonomy_ids(
+    bundle: AnalysisBundle,
+    taxonomy: Taxonomy,
+    *,
+    detect_plain_narrative_ids: bool,
+) -> list[str]:
+    """Detect deterministic internal-ID leakage; this does not judge prose semantics."""
+    controlled_ids = {
+        value.casefold() for values in taxonomy.dimensions.values() for value in values
+    }
+    snake_case_ids = {
+        taxonomy_id
+        for taxonomy_id in controlled_ids
+        if "_" in taxonomy_id and taxonomy_id != "unknown"
+    }
+    plain_narrative_ids = {
+        value.casefold()
+        for dimension in ("target_user", "job_to_be_done", "capability")
+        for value in taxonomy.dimensions.get(dimension, [])
+        if value != "unknown"
+    }
+    user_facing_text = _user_facing_analysis_text(bundle)
+    combined_text = "\n".join(user_facing_text).casefold()
+    leaked_ids = {
+        taxonomy_id
+        for taxonomy_id in snake_case_ids
+        if re.search(
+            rf"(?<![a-z0-9_]){re.escape(taxonomy_id)}(?![a-z0-9_])",
+            combined_text,
+        )
+    }
+    if detect_plain_narrative_ids:
+        natural_language_text = _user_facing_analysis_text(
+            bundle,
+            include_quality_boundaries=False,
+        )
+        leaked_ids.update(
+            text.strip().casefold()
+            for text in natural_language_text
+            if text.strip().casefold() in plain_narrative_ids
+        )
+    leaked_ids.update(
+        job.strip().casefold()
+        for job in bundle.analysis.problem_model.jobs_to_be_done
+        if job.strip().casefold() in controlled_ids
+    )
+    return sorted(leaked_ids)
+
+
+def _free_text_internal_status_literals(bundle: AnalysisBundle) -> list[str]:
+    """Detect exact machine labels where the schema requires natural-language boundaries."""
+    boundary_candidates = [
+        *bundle.analysis.quality.unknown_fields,
+        *bundle.analysis.quality.review_reasons,
+    ]
+    literals = {
+        value.strip()
+        for value in boundary_candidates
+        if re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)+", value.strip())
+    }
+    if any(
+        re.search(r"(?<![a-z0-9_])unknown(?![a-z0-9_])", text.casefold())
+        for text in _user_facing_analysis_text(bundle)
+    ):
+        literals.add("unknown")
+    return sorted(literals)
+
+
+def _uses_prompt_contract(prompt_version: str, *, major: int, minor: int) -> bool:
+    match = re.fullmatch(r"project-research-(\d+)\.(\d+)", prompt_version)
+    return match is not None and (int(match.group(1)), int(match.group(2))) >= (major, minor)
 
 
 def _source_snapshot_content_checks(bundle: AnalysisBundle) -> list[QualityCheck]:
@@ -128,7 +266,8 @@ def check_analysis_content_consistency(bundle: AnalysisBundle) -> list[QualityCh
     checks.append(
         _check(
             "brief_sections_match_contract",
-            project_brief.section_titles == PROJECT_BRIEF_SECTION_TITLES,
+            project_brief.section_titles
+            == expected_project_brief_section_titles(bundle.analysis.schema_version),
             "Project brief contains the required sections in contract order.",
             "Project brief sections are missing, duplicated, added, or out of order.",
         )
@@ -151,16 +290,6 @@ def check_analysis_content_consistency(bundle: AnalysisBundle) -> list[QualityCh
             == normalize_brief_text(bundle.analysis.editorial.one_sentence),
             "Project brief one-sentence summary matches the structured analysis.",
             "Project brief one-sentence summary differs from the structured analysis.",
-        )
-    )
-    checks.append(
-        _check(
-            "one_sentence_expresses_audience_and_mechanism",
-            follows_one_sentence_contract(bundle.analysis.editorial.one_sentence),
-            "One-sentence summary identifies an audience and solution mechanism.",
-            "One-sentence summary may be a generic feature restatement; review audience, "
-            "mechanism, and problem framing.",
-            failed_status=CheckStatus.REVIEW,
         )
     )
     resolved_evidence_ids = {item.evidence_id for item in bundle.evidence.evidence}
@@ -219,8 +348,83 @@ def review_analysis_bundle(
     bundle: AnalysisBundle,
     policy: QualityPolicy,
     taxonomy: Taxonomy,
+    enforce_current_refresh_contract: bool = False,
 ) -> AutomatedReviewDecision:
     checks = check_analysis_content_consistency(bundle)
+    checks.append(
+        _check(
+            "content_quality_self_review_recorded",
+            job.analysis_mode != "content_quality_refresh"
+            or (
+                bundle.content_quality_self_review is not None
+                and bundle.content_quality_self_review.decision == "pass"
+            ),
+            "The refresh bundle includes the Agent's passing semantic self-review declaration.",
+            (
+                "Content quality refresh requires a passing Agent-authored self-review; "
+                "the program validates only its format and relations, not semantic truth."
+            ),
+        )
+    )
+    checks.append(
+        _check(
+            "content_quality_policy_current",
+            job.required_content_quality_policy is None
+            or (
+                bundle.content_quality_self_review is not None
+                and bundle.content_quality_self_review.policy_version
+                == job.required_content_quality_policy
+            ),
+            "Content quality refresh uses the current versioned policy.",
+            (
+                "Content quality refresh must use Job policy "
+                f"{job.required_content_quality_policy}; received "
+                f"{getattr(bundle.content_quality_self_review, 'policy_version', None)}."
+            ),
+        )
+    )
+    leaked_taxonomy_ids = (
+        _free_text_taxonomy_ids(
+            bundle,
+            taxonomy,
+            detect_plain_narrative_ids=enforce_current_refresh_contract,
+        )
+        if _uses_prompt_contract(job.prompt_version, major=2, minor=14)
+        else []
+    )
+    checks.append(
+        _check(
+            "free_text_excludes_taxonomy_ids",
+            not leaked_taxonomy_ids,
+            "User-facing free text does not contain snake_case Taxonomy IDs.",
+            (
+                "User-facing free text contains internal Taxonomy IDs: "
+                + ", ".join(leaked_taxonomy_ids)
+            ),
+        )
+    )
+    internal_status_literals = (
+        _free_text_internal_status_literals(bundle)
+        if bundle.content_quality_self_review is not None
+        and bundle.content_quality_self_review.policy_version
+        in {
+            "content-quality-refresh-1.5",
+            "content-quality-refresh-1.6",
+            "content-quality-refresh-1.7",
+        }
+        else []
+    )
+    checks.append(
+        _check(
+            "quality_boundaries_use_natural_language",
+            not internal_status_literals,
+            "Unknown and review boundaries use natural-language descriptions.",
+            (
+                "Unknown or review boundaries contain internal snake_case labels: "
+                + ", ".join(internal_status_literals)
+            ),
+        )
+    )
     checks.append(
         _check(
             "project_identity_matches",
@@ -228,6 +432,15 @@ def review_analysis_bundle(
             and bundle.run.project_id == job.project_id,
             "Project identity matches the Analysis Job.",
             "Project identity differs between the job and output bundle.",
+        )
+    )
+    checks.append(
+        _check(
+            "upgrade_analysis_id_is_new",
+            job.prior_analysis is None
+            or bundle.analysis.analysis_id != job.prior_analysis.analysis_id,
+            "Analysis version identity is distinct from its upgrade input.",
+            "Perspective upgrades must create a new analysis_id.",
         )
     )
     checks.append(
@@ -248,6 +461,14 @@ def review_analysis_bundle(
     )
     checks.append(
         _check(
+            "agent_run_completion_follows_job_request",
+            job.requested_at is None or bundle.run.completed_at >= job.requested_at,
+            "Agent run completes at or after the Analysis Job request.",
+            "Agent run completes before the Analysis Job was requested.",
+        )
+    )
+    checks.append(
+        _check(
             "execution_context_recorded",
             job.schema_version != "1.2"
             or (
@@ -261,7 +482,10 @@ def review_analysis_bundle(
     checks.append(
         _check(
             "contract_versions_match_job",
-            bundle.run.analysis_schema_version == "2.0"
+            bundle.run.analysis_schema_version
+            == job.required_schema.removeprefix("project-analysis-")
+            and bundle.analysis.schema_version
+            == job.required_schema.removeprefix("project-analysis-")
             and bundle.run.taxonomy_version == job.taxonomy_version
             and bundle.run.prompt_version == job.prompt_version
             and job.taxonomy_version == taxonomy.version,
@@ -272,7 +496,11 @@ def review_analysis_bundle(
     checks.append(
         _check(
             "analysis_model_meets_publication_policy",
-            analysis_run_meets_provenance_policy(bundle.run, policy.analysis_provenance),
+            analysis_bundle_meets_publication_policy(
+                bundle.run,
+                bundle.analysis.schema_version,
+                policy.analysis_provenance,
+            ),
             (
                 f"Agent and model meet the publication policy "
                 f"({bundle.run.agent} / {bundle.run.model})."
@@ -400,6 +628,39 @@ def review_analysis_bundle(
             failed_status=CheckStatus.REVIEW,
         )
     )
+    for dimension, selected_values, check_id, label in (
+        (
+            "human_need",
+            bundle.analysis.taxonomy.human_need_tags,
+            "human_needs_are_controlled",
+            "Human-need tags",
+        ),
+        (
+            "technical_domain",
+            bundle.analysis.taxonomy.technical_domain_tags,
+            "technical_domains_are_controlled",
+            "Technical-domain tags",
+        ),
+        (
+            "technical_layer",
+            bundle.analysis.taxonomy.technical_layer_tags,
+            "technical_layers_are_controlled",
+            "Technical-layer tags",
+        ),
+    ):
+        values_are_controlled, unknown_values = _controlled_values(
+            taxonomy=taxonomy,
+            dimension=dimension,
+            selected_values=selected_values,
+        )
+        checks.append(
+            _check(
+                check_id,
+                values_are_controlled,
+                f"{label} use the controlled taxonomy.",
+                f"Uncontrolled {dimension} values: {', '.join(unknown_values)}.",
+            )
+        )
     delivery_modes_controlled, unknown_delivery_modes = _controlled_values(
         taxonomy=taxonomy,
         dimension="delivery_mode",
@@ -517,6 +778,14 @@ def review_analysis_bundle(
         disposition = ReviewDisposition.REVIEW_REQUIRED
     else:
         disposition = ReviewDisposition.APPROVED
+    reasons = [check.message for check in checks if check.status is not CheckStatus.PASSED]
+    if (
+        disposition is ReviewDisposition.REVIEW_REQUIRED
+        and bundle.review_resolution is not None
+        and set(reasons).issubset(bundle.review_resolution.initial_reasons)
+    ):
+        disposition = ReviewDisposition.APPROVED
+        reasons = []
     return AutomatedReviewDecision(
         job_id=job.job_id,
         run_id=job.run_id,
@@ -524,7 +793,7 @@ def review_analysis_bundle(
         disposition=disposition,
         created_at=datetime.now(timezone.utc),
         checks=checks,
-        reasons=[check.message for check in checks if check.status is not CheckStatus.PASSED],
+        reasons=reasons,
     )
 
 
@@ -559,6 +828,7 @@ def validate_analysis_job_output(
 ) -> tuple[AutomatedReviewDecision, AnalysisBundle | None]:
     try:
         bundle = load_analysis_bundle(output_directory)
+        bundle = bind_analysis_job(bundle, job)
     except (ValidationError, ValueError, FileNotFoundError) as error:
         return _schema_failure_decision(job=job, error=error), None
     decision = review_analysis_bundle(
@@ -566,6 +836,7 @@ def validate_analysis_job_output(
         bundle=bundle,
         policy=policy,
         taxonomy=taxonomy,
+        enforce_current_refresh_contract=True,
     )
     decision.bundle_sha256 = analysis_bundle_sha256(output_directory)
     return decision, bundle

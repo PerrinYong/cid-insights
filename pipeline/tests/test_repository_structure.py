@@ -52,3 +52,11 @@ def test_owner_control_plane_has_cross_platform_entry_points() -> None:
 
     for relative_path in entry_points:
         assert (REPOSITORY_ROOT / relative_path).is_file(), relative_path
+
+
+def test_public_showcase_is_registered_as_an_isolated_submodule() -> None:
+    gitmodules = (REPOSITORY_ROOT / ".gitmodules").read_text(encoding="utf-8")
+    expected_url = "git@github.com:PerrinYong/chinese-independent-developer-insights.git"
+
+    assert "path = public/chinese-independent-developer-insights" in gitmodules
+    assert f"url = {expected_url}" in gitmodules

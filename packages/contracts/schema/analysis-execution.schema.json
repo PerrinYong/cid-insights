@@ -2,8 +2,11 @@
   "additionalProperties": false,
   "properties": {
     "schema_version": {
-      "const": "1.0",
       "default": "1.0",
+      "enum": [
+        "1.0",
+        "1.1"
+      ],
       "title": "Schema Version",
       "type": "string"
     },
@@ -33,6 +36,7 @@
         "incremental_change",
         "incremental_queue",
         "specified_projects",
+        "content_quality_refresh",
         "legacy_unknown"
       ],
       "title": "Trigger Mode",
@@ -95,6 +99,22 @@
       ],
       "default": null,
       "title": "Reasoning Effort"
+    },
+    "service_tier": {
+      "anyOf": [
+        {
+          "enum": [
+            "standard",
+            "fast"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Service Tier"
     },
     "prompt_version": {
       "minLength": 1,

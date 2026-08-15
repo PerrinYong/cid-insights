@@ -25,6 +25,9 @@ def _analysis(
     index: int,
     domain: str,
     ai_role: str,
+    human_need: str = "productivity_and_efficiency",
+    technical_domain: str = "application_software",
+    technical_layer: str = "application",
 ) -> ProjectAnalysis:
     payload = copy.deepcopy(json.loads(ANALYSIS_FIXTURE.read_text(encoding="utf-8")))
     payload["analysis_id"] = f"analysis-{project_id}-{index}"
@@ -38,6 +41,9 @@ def _analysis(
             "primary_jtbd": "code_search",
             "capability_tags": ["search", "filtering"],
             "user_tags": ["developers"],
+            "human_need_tags": [human_need],
+            "technical_domain_tags": [technical_domain],
+            "technical_layer_tags": [technical_layer],
             "technology_tags": ["python"],
             "taxonomy_suggestions": [],
         }
@@ -58,6 +64,9 @@ def _project(
     collected_on: date,
     domain: str,
     ai_role: str,
+    human_need: str = "productivity_and_efficiency",
+    technical_domain: str = "application_software",
+    technical_layer: str = "application",
 ) -> CanonicalProject:
     suffix = f"{index:016x}"
     project_id = f"project-{suffix}"
@@ -102,6 +111,9 @@ def _project(
             index=index,
             domain=domain,
             ai_role=ai_role,
+            human_need=human_need,
+            technical_domain=technical_domain,
+            technical_layer=technical_layer,
         ),
     )
 
@@ -163,6 +175,29 @@ def test_analytics_builds_explainable_matrices_rules_similarity_and_change() -> 
         and rule.confidence == 1
         for rule in analytics.association_rules
     )
+    business_technology_matrix = next(
+        matrix
+        for matrix in analytics.matrices
+        if matrix.matrix_id == "human_need__technical_domain"
+    )
+    business_technology_cell = next(
+        cell
+        for cell in business_technology_matrix.cells
+        if cell.x_value == "productivity_and_efficiency" and cell.y_value == "application_software"
+    )
+    assert business_technology_cell.count == 20
+    assert business_technology_cell.eligible_for_insight
+    technical_scope_matrix = next(
+        matrix
+        for matrix in analytics.matrices
+        if matrix.matrix_id == "technical_domain__technical_layer"
+    )
+    assert any(
+        cell.x_value == "application_software"
+        and cell.y_value == "application"
+        and cell.count == 20
+        for cell in technical_scope_matrix.cells
+    )
     assert analytics.similar_projects
     assert [window.window for window in analytics.trend_windows] == [
         "recent",
@@ -197,6 +232,53 @@ def test_analytics_builds_explainable_matrices_rules_similarity_and_change() -> 
     assert "近期覆盖 10/10（100.0%）" in domain_candidate.limitations[1]
     assert "对照期覆盖 10/10（100.0%）" in domain_candidate.limitations[1]
     assert "研究样本选择" in domain_candidate.limitations[1]
+    assert analytics.schema_version == "2.0"
+    assert analytics.research.schema_version == "2.0"
+    assert analytics.research.run.analytics_run_id.startswith("analytics-")
+    assert analytics.research.temporal_semantics.reporting_timezone == "Asia/Shanghai"
+    assert analytics.research.metric_definitions
+    assert analytics.research.chart_specs
+    assert analytics.research.run.metric_registry_version == "2026.2"
+    assert analytics.research.run.statistical_method_version == "2.1"
+    definition = analytics.research.metric_definitions[0]
+    assert definition.numerator_definition.taxonomy_dimension == definition.dimension
+    assert definition.numerator_definition.taxonomy_value == definition.dimension_value
+    assert definition.denominator_definition.policy == "all_eligible_projects"
+    assert definition.minimum_precision.minimum_denominator == 10
+    assert any(
+        item.period.grain == "iso_week" and item.total_project_count == 0
+        for item in analytics.research.period_populations
+    )
+    snapshot_population = next(
+        item for item in analytics.research.period_populations if item.period.grain == "snapshot"
+    )
+    assert snapshot_population.total_project_count == 20
+    assert snapshot_population.analyzed_project_count == 20
+    assert snapshot_population.developer_count == 20
+    assert snapshot_population.source_board_project_counts == {"general": 20}
+    assert any(spec.variant == "source_activity" for spec in analytics.research.chart_specs)
+    assert {item.window_size for item in analytics.research.rolling_windows} >= {3, 4, 8, 12}
+    assert all(
+        item.period_ids[-1] == item.end_period_id for item in analytics.research.rolling_windows
+    )
+    datasets_by_id = {item.dataset_id: item for item in analytics.research.chart_datasets}
+    assert all(
+        not spec.drilldown or "project_ids" in datasets_by_id[spec.dataset_id].columns
+        for spec in analytics.research.chart_specs
+    )
+    assert all(
+        spec.provenance.analytics_run_id == analytics.research.run.analytics_run_id
+        for spec in analytics.research.chart_specs
+    )
+    assert all(
+        observation.denominator > 0
+        for observation in analytics.research.observations
+        if observation.period.grain != "snapshot"
+    )
+    assert all(
+        observation.unknown_count <= observation.denominator
+        for observation in analytics.research.observations
+    )
 
 
 def test_analytics_suppresses_small_samples_instead_of_emitting_insights() -> None:
@@ -219,7 +301,9 @@ def test_analytics_suppresses_small_samples_instead_of_emitting_insights() -> No
     assert analytics.insight_candidates == []
     assert analytics.association_rules == []
     assert all(matrix.eligible_cell_count == 0 for matrix in analytics.matrices)
-    assert all(matrix.suppressed_cell_count > 0 for matrix in analytics.matrices)
+    assert all(
+        not matrix.cells or matrix.suppressed_cell_count > 0 for matrix in analytics.matrices
+    )
     assert not all(window.eligible_for_comparison for window in analytics.trend_windows)
 
 

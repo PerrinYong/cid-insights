@@ -1,13 +1,33 @@
-import { BarChart, LineChart } from 'echarts/charts'
-import { AriaComponent, GridComponent, TooltipComponent } from 'echarts/components'
+import { BarChart, CustomChart, HeatmapChart, LineChart, ScatterChart } from 'echarts/charts'
+import {
+  AriaComponent,
+  DataZoomComponent,
+  DatasetComponent,
+  GridComponent,
+  LegendComponent,
+  MarkLineComponent,
+  TooltipComponent,
+  TransformComponent,
+  VisualMapComponent,
+} from 'echarts/components'
 import { use } from 'echarts/core'
-import { SVGRenderer } from 'echarts/renderers'
+import { CanvasRenderer, SVGRenderer } from 'echarts/renderers'
 
 use([
   AriaComponent,
   BarChart,
+  CanvasRenderer,
+  CustomChart,
+  DataZoomComponent,
+  DatasetComponent,
   GridComponent,
+  HeatmapChart,
+  LegendComponent,
   LineChart,
+  MarkLineComponent,
+  ScatterChart,
   SVGRenderer,
   TooltipComponent,
+  TransformComponent,
+  VisualMapComponent,
 ])

@@ -1,0 +1,355 @@
+{
+  "schema_version": "1.0",
+  "entrypoints": {
+    "powershell": ".\\scripts\\cid-insights.ps1 -Phase <Phase>",
+    "cmd": "scripts\\cid-insights.bat <phase>",
+    "posix": "./scripts/cid-insights.sh <phase>"
+  },
+  "steps": [
+    {
+      "id": "preflight",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "检查生产任务是否具备安全启动条件。",
+      "phase": "Preflight",
+      "arguments": ""
+    },
+    {
+      "id": "inspect",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "检查活动运行、阻塞原因和建议动作。",
+      "phase": "Inspect",
+      "arguments": ""
+    },
+    {
+      "id": "status",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "生成当前覆盖、执行历史和 Owner 状态。",
+      "phase": "Status",
+      "arguments": ""
+    },
+    {
+      "id": "datacompact",
+      "category": "data_lifecycle",
+      "execution": "deterministic_program",
+      "purpose": "校验 current 数据闭包并列出或删除已被替换的本地正文、重复快照和完成工作区。",
+      "phase": "DataCompact",
+      "arguments": "[--apply]"
+    },
+    {
+      "id": "progress",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "汇总来源、项目 Insight、运行、统计、宏观报告与上线状态，并以固定长度模板直接更新进度文档。",
+      "phase": "Progress",
+      "arguments": "[--completed-step <step>] [--run-id <run-id>] [--outcome <success|partial|blocked|failed>] [--progress-note <text>]"
+    },
+    {
+      "id": "review",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "生成本地人工复核工作台。",
+      "phase": "Review",
+      "arguments": ""
+    },
+    {
+      "id": "resumereview",
+      "category": "project_insight",
+      "execution": "deterministic_program",
+      "purpose": "记录一次复核修订，并将指定 review 或 failed Job 返回确定性校验队列。",
+      "phase": "ResumeReview",
+      "arguments": "--run-id <run-id> --job-id <job-id> --review-note <note>"
+    },
+    {
+      "id": "prepare",
+      "category": "source_data",
+      "execution": "deterministic_program",
+      "purpose": "增量同步、清洗和规范化上游数据，并创建变化项目 Job。",
+      "phase": "Prepare",
+      "arguments": "--run-id <run-id>",
+      "session_prompt": "prompts/maintenance-cycle.md"
+    },
+    {
+      "id": "research",
+      "category": "project_insight",
+      "execution": "llm_cli_or_prompt_handoff",
+      "purpose": "研究已有运行中的 pending 项目；可调用 Codex CLI 或生成 Desktop Prompt。",
+      "phase": "Research",
+      "arguments": "--run-id <run-id> [--limit <N>] [--execute-agent]",
+      "prompt": "prompts/project-insight-run.md"
+    },
+    {
+      "id": "backfill",
+      "category": "project_insight",
+      "execution": "deterministic_program",
+      "purpose": "为程序判定当前需要正式 Insight 的项目创建有界、去重的研究任务；不执行 LLM。",
+      "phase": "Backfill",
+      "arguments": "--run-id <run-id> --limit <N>"
+    },
+    {
+      "id": "analyze",
+      "category": "project_insight",
+      "execution": "llm_cli_or_prompt_handoff",
+      "purpose": "按 ProjectId 或接下来 N 个项目创建去重 Job，并启动 CLI 或生成 Desktop Prompt。",
+      "phase": "Analyze",
+      "arguments": "--run-id <run-id> [--project-id <id...> | --limit <N>] [--execute-agent]",
+      "prompt": "prompts/project-insight-run.md"
+    },
+    {
+      "id": "analyzeloop",
+      "category": "project_insight",
+      "execution": "llm_cli",
+      "purpose": "使用 Codex CLI 执行有界多批项目分析，每批后自动 Finalize。",
+      "phase": "AnalyzeLoop",
+      "arguments": "--run-id <prefix> --limit <N> --batch-count <K> --execute-agent",
+      "prompt": "prompts/project-insight-run.md"
+    },
+    {
+      "id": "desktopanalyze",
+      "category": "project_insight",
+      "execution": "prompt_handoff",
+      "purpose": "生成 ChatGPT Desktop 有界多批项目分析入口 Prompt。",
+      "phase": "DesktopAnalyze",
+      "arguments": "--run-id <prefix> --limit <N> --batch-count <K>",
+      "prompt": "prompts/project-insight-desktop-session.md"
+    },
+    {
+      "id": "desktopworkerpool",
+      "category": "project_insight",
+      "execution": "desktop_child_sessions",
+      "purpose": "登记或查看可跨批次复用的 Desktop Worker Session 池。",
+      "phase": "DesktopWorkerPool",
+      "arguments": "--worker-session <worker-01=thread-id>"
+    },
+    {
+      "id": "desktopworkers",
+      "category": "project_insight",
+      "execution": "desktop_child_sessions",
+      "purpose": "兼容的交互式 Desktop Worker Campaign，用于小范围任务、既有 Session 恢复或明确要求 Desktop 执行面；大型任务默认使用程序化监督器。",
+      "phase": "DesktopWorkers",
+      "arguments": "--run-id <campaign-id> --worker-count <并发数> [--limit <总项目数>]",
+      "prompt": "prompts/project-insight-desktop-workers.md",
+      "session_prompt": "prompts/project-insight-goal.md"
+    },
+    {
+      "id": "insightrefresh",
+      "category": "project_insight",
+      "execution": "automatic_codex_worker_pool",
+      "purpose": "冻结当前正式项目与稳定 baseline，启动 10、15 或 20 槽后台 Codex Worker；每项完成后自动校验、Finalize 并立即补位。",
+      "phase": "InsightRefresh",
+      "arguments": "--run-id <campaign-id> --worker-count <10|15|20> [--limit <总项目数>]",
+      "prompt": "prompts/project-insight-content-refresh-worker.md",
+      "session_prompt": "prompts/project-insight-content-refresh-goal.md"
+    },
+    {
+      "id": "insightrefreshresume",
+      "category": "project_insight",
+      "execution": "automatic_codex_worker_pool",
+      "purpose": "在异常处理或进程中断后恢复既有自动内容刷新 Campaign，不重建项目清单。",
+      "phase": "InsightRefreshResume",
+      "arguments": "--run-id <campaign-id>"
+    },
+    {
+      "id": "insightrefreshstop",
+      "category": "project_insight",
+      "execution": "deterministic_program",
+      "purpose": "请求自动刷新监督进程在当前活动项目完成后停止补位，便于迭代 Prompt 或流程。",
+      "phase": "InsightRefreshStop",
+      "arguments": "--run-id <campaign-id>"
+    },
+    {
+      "id": "insightrefreshsupersede",
+      "category": "project_insight",
+      "execution": "deterministic_program",
+      "purpose": "在自动刷新监督进程终止后，以审计标记废弃旧执行契约并释放未完成项目预约；不删除 Run 或产物。",
+      "phase": "InsightRefreshSupersede",
+      "arguments": "--run-id <campaign-id>"
+    },
+    {
+      "id": "insightrefreshaudit",
+      "category": "project_insight",
+      "execution": "agent_semantic_decision_record",
+      "purpose": "记录 Main Agent 对程序冻结样本的语义抽读结论；抽读与 Worker 推进并行，程序不自行判断语义。",
+      "phase": "InsightRefreshAudit",
+      "arguments": "--run-id <campaign-id> --outcome <success|failed> [--progress-note <审计结论>]"
+    },
+    {
+      "id": "insightrefreshprogress",
+      "category": "inspection",
+      "execution": "deterministic_program",
+      "purpose": "以固定长度模板更新本次 Project Insight 全量内容刷新 Campaign 的专用进度文档。",
+      "phase": "InsightRefreshProgress",
+      "arguments": "[--run-id <campaign-id>] [--completed-step <step>] [--outcome <success|partial|blocked|failed>] [--progress-note <text>]"
+    },
+    {
+      "id": "desktopworkeradvance",
+      "category": "project_insight",
+      "execution": "desktop_child_sessions",
+      "purpose": "处理单个 Worker 的完成事件：Finalize 当前 Run，并立即原子领取下一个合格待分析项目。",
+      "phase": "DesktopWorkerAdvance",
+      "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-20>"
+    },
+    {
+      "id": "desktopworkernext",
+      "category": "project_insight",
+      "execution": "desktop_child_sessions",
+      "purpose": "恢复入口：为已经单独 Finalize 的空闲 Worker 原子领取下一个合格待分析项目。",
+      "phase": "DesktopWorkerNext",
+      "arguments": "--run-id <campaign-id> --worker-id <worker-01..worker-20>"
+    },
+    {
+      "id": "finalize",
+      "category": "project_insight",
+      "execution": "deterministic_program",
+        "purpose": "校验 Agent 输出、分流复核并晋级通过的项目 Insight；不编译统计、不构建 Web、不生成截图。",
+      "phase": "Finalize",
+      "arguments": "--run-id <run-id>"
+    },
+    {
+      "id": "compile",
+      "category": "analytics",
+      "execution": "deterministic_program",
+        "purpose": "在周/月统计、宏观分析或发布边界显式构建 Research Analytics 2.0、DuckDB、Parquet、图表契约、Serving 和 Web 数据。",
+      "phase": "Compile",
+      "arguments": ""
+    },
+    {
+      "id": "macroprepare",
+      "category": "macro_insight",
+      "execution": "deterministic_program",
+        "purpose": "从冻结的 Research Analytics 创建有界研究包及周报、月报、趋势或专题 Macro Job。",
+      "phase": "MacroPrepare",
+      "arguments": "--report-type <weekly|monthly|trend|quarterly|topic> [--period-start <YYYY-MM-DD>] [--period-end <YYYY-MM-DD>] [--topic <text>]",
+      "session_prompts": [
+        "prompts/macro-insight-goal.md",
+        "prompts/trend-insight-goal.md"
+      ]
+    },
+    {
+      "id": "macroresearch",
+      "category": "macro_insight",
+      "execution": "llm_cli_or_prompt_handoff",
+        "purpose": "只解释 Macro Job 的冻结研究包并输出带类型引用的结论；可调用 Codex CLI 或生成 Desktop Prompt。",
+      "phase": "MacroResearch",
+      "arguments": "--run-id <macro-job-id> [--execute-agent]",
+      "prompt": "prompts/macro-insight-run.md"
+    },
+    {
+      "id": "macrofinalize",
+      "category": "macro_insight",
+      "execution": "deterministic_program",
+      "purpose": "校验宏观报告引用并固化不可变报告。",
+      "phase": "MacroFinalize",
+      "arguments": "--run-id <macro-job-id>"
+    },
+    {
+      "id": "databasemigrate",
+      "category": "online_storage",
+      "execution": "deterministic_program",
+      "purpose": "建立或升级 MySQL Schema，不装载业务数据。",
+      "phase": "DatabaseMigrate",
+      "arguments": ""
+    },
+    {
+      "id": "databasestatus",
+      "category": "online_storage",
+      "execution": "deterministic_program",
+      "purpose": "检查 MySQL Migration 和存储状态。",
+      "phase": "DatabaseStatus",
+      "arguments": ""
+    },
+    {
+      "id": "submitcurrent",
+      "category": "online_storage",
+      "execution": "authenticated_api",
+      "purpose": "通过认证 API 增量提交当前原始、规范化和项目 Insight；本地成功账本跳过完全相同资产，不隐式发布统计或 Web Release。",
+      "phase": "SubmitCurrent",
+      "arguments": "",
+      "session_prompt": "prompts/online-publication.md"
+    },
+    {
+      "id": "publishonline",
+      "category": "online_storage",
+      "execution": "authenticated_api",
+      "purpose": "通过认证 API 幂等提交统计、已验证报告并切换当前 Web Release。",
+      "phase": "PublishOnline",
+      "arguments": "",
+      "session_prompt": "prompts/online-publication.md"
+    },
+    {
+      "id": "ecspreflight",
+      "category": "deployment",
+      "execution": "remote_inspection",
+      "purpose": "验证本机私密配置、SSH、ECS 磁盘和 HTTP 端口部署前提。",
+      "phase": "EcsPreflight",
+      "arguments": ""
+    },
+    {
+      "id": "ecsbootstrap",
+      "category": "deployment",
+      "execution": "remote_mutation",
+      "purpose": "幂等建立 ECS 服务账号、目录、Swap、Python 3.12 和 Nginx 运行基础。",
+      "phase": "EcsBootstrap",
+      "arguments": ""
+    },
+    {
+      "id": "ecsstage",
+      "category": "deployment",
+      "execution": "remote_mutation",
+      "purpose": "本地构建 API Wheel 与 Web 静态资产，上传并安装不可变 Release，不写数据库、不启动服务。",
+      "phase": "EcsStage",
+      "arguments": ""
+    },
+    {
+      "id": "ecsdeploy",
+      "category": "deployment",
+      "execution": "remote_mutation",
+      "purpose": "构建并上传不可变 Release，执行 RDS Migration 并启动 API 与 Web。",
+      "phase": "EcsDeploy",
+      "arguments": "",
+      "session_prompt": "prompts/web-deployment.md"
+    },
+    {
+      "id": "ecsdatabasemigrate",
+      "category": "deployment",
+      "execution": "remote_mutation",
+      "purpose": "使用 ECS 当前 Release 的隔离 Python 环境对 RDS MySQL 幂等执行 Schema Migration。",
+      "phase": "EcsDatabaseMigrate",
+      "arguments": ""
+    },
+    {
+      "id": "ecsstatus",
+      "category": "deployment",
+      "execution": "remote_inspection",
+      "purpose": "检查 ECS 资源、当前不可变 Release、Docker Compose API 和 Nginx Web 健康状态。",
+      "phase": "EcsStatus",
+      "arguments": ""
+    },
+    {
+      "id": "ecssmoke",
+      "category": "deployment",
+      "execution": "remote_inspection",
+      "purpose": "使用真实浏览器只读验证线上 API 数据一致性、主要页面、移动端布局和写入认证门禁。",
+      "phase": "EcsSmoke",
+      "arguments": ""
+    },
+    {
+      "id": "verify",
+      "category": "development",
+      "execution": "deterministic_program",
+      "purpose": "执行契约、格式、测试、构建、预览和浏览器回归。",
+      "phase": "Verify",
+      "arguments": ""
+    },
+    {
+      "id": "preview",
+      "category": "development",
+      "execution": "long_running_service",
+      "purpose": "启动本地 Vue Web 预览服务。",
+      "phase": "Preview",
+      "arguments": ""
+    }
+  ]
+}

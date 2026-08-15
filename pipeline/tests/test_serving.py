@@ -29,6 +29,8 @@ from cid_insights.contracts.serving import (
     CurrentServingVersion,
     DataHealthPayload,
     OverviewPayload,
+    PresentationCoverageManifest,
+    PresentationPayload,
     ProjectIndexPayload,
     ReportsPayload,
     ServingManifest,
@@ -826,18 +828,64 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         browser_manifest_path.read_text(encoding="utf-8")
     )
 
-    assert {file.path for file in browser_manifest.files} == {
+    browser_paths = {file.path for file in browser_manifest.files}
+    assert {
         "analysis-health.json",
         "data-health.json",
-        "analytics.json",
+        "analytics/overview.json",
+        "analytics/trends.json",
+        "analytics/landscape.json",
+        "analytics/associations/index.json",
+        "analytics/chart-datasets/index.json",
+        "analytics/charts/index.json",
+        "analytics/matrices/index.json",
+        "analytics/signals/index.json",
+        "macro-reports/index.json",
         "overview.json",
-        "projects.json",
+        "presentation-coverage.json",
+        "presentation.json",
+        "projection.json",
+        "projects/index.json",
+        "projects/references.json",
+        "projects/pages/001.json",
+        "projects/search/001.json",
         "reports.json",
+        "research/index.json",
         "version-history.json",
         "projects/project-deadbeef.json",
-    }
+        "projects/project-cafebabe.json",
+    }.issubset(browser_paths)
+    assert "analytics.json" not in browser_paths
+    assert "projects.json" not in browser_paths
     assert not (browser_manifest_path.parent / "canonical.json").exists()
-    assert not (browser_manifest_path.parent / "projects/project-cafebabe.json").exists()
+    assert (browser_manifest_path.parent / "projects/project-cafebabe.json").is_file()
+    presentation = PresentationPayload.model_validate_json(
+        (browser_manifest_path.parent / "presentation.json").read_text(encoding="utf-8")
+    )
+    assert [module.module_id for module in presentation.modules] == [
+        "overview",
+        "projects",
+        "insights",
+        "data",
+    ]
+    coverage = PresentationCoverageManifest.model_validate_json(
+        (browser_manifest_path.parent / "presentation-coverage.json").read_text(encoding="utf-8")
+    )
+    assert coverage.complete
+    assert all(entry.surfaced == entry.total for entry in coverage.entries)
+    assert all(
+        file.byte_count <= serving_module.BROWSER_MAX_DOCUMENT_BYTES
+        for file in browser_manifest.files
+    )
+    browser_analytics = json.loads(
+        (browser_manifest_path.parent / "analytics" / "trends.json").read_text(encoding="utf-8")
+    )
+    assert browser_analytics["research"]["observations"] == []
+    assert browser_analytics["association_rules"] == []
+    assert browser_analytics["similar_projects"] == []
+    AnalyticsPayload.model_validate(browser_analytics)
+    assert "chart_datasets" in browser_analytics["research"]
+    assert "chart_specs" in browser_analytics["research"]
     obsolete_version_directory = public_data_root / f"data-{'a' * 20}"
     obsolete_version_directory.mkdir()
     (obsolete_version_directory / "stale.json").write_text("{}", encoding="utf-8")
@@ -920,11 +968,10 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         (changed_manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
     )
     assert [snapshot.data_version for snapshot in changed_version_history.versions] == [
-        manifest.data_version,
         changed_manifest_path.parent.name,
     ]
+    assert not manifest_path.parent.exists()
     assert [snapshot.analyzed_project_count for snapshot in changed_version_history.versions] == [
-        1,
         0,
     ]
 
@@ -949,14 +996,18 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         manifest_path.parent,
         changed_manifest_path.parent,
     }
-    assert len([path for path in serving_root.iterdir() if path.is_dir()]) == 3
+    assert len([path for path in serving_root.iterdir() if path.is_dir()]) == 1
     next_version_history = VersionHistoryPayload.model_validate_json(
         (next_generator_manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
     )
-    assert len(next_version_history.versions) == 3
+    assert len(next_version_history.versions) == 1
     assert next_version_history.current_data_version == next_generator_manifest_path.parent.name
 
 
+@pytest.mark.skipif(
+    not Path("apps/web/public/data/current.json").is_file(),
+    reason="requires the private compiled Web publication",
+)
 def test_repository_public_data_keeps_only_the_current_deployable_bundle() -> None:
     public_data_root = Path("apps/web/public/data")
     current = CurrentServingVersion.model_validate_json(

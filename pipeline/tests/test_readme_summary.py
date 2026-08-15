@@ -14,7 +14,11 @@ from cid_insights.readme_summary import (
     synchronize_readme_summary,
 )
 
-PUBLIC_DATA_ROOT = Path("apps/web/public/data")
+PUBLIC_DATA_ROOT = Path("data/serving")
+pytestmark = pytest.mark.skipif(
+    not (PUBLIC_DATA_ROOT / "current.json").is_file(),
+    reason="requires the private compiled full Serving publication",
+)
 
 
 def _current_overview() -> OverviewPayload:
@@ -46,7 +50,7 @@ def _current_analysis_health() -> AnalysisHealthPayload:
     )
 
 
-def test_readme_summary_is_derived_from_the_verified_publication() -> None:
+def test_readme_summary_is_derived_from_the_verified_full_serving_bundle() -> None:
     summary = render_readme_summary(PUBLIC_DATA_ROOT)
     overview = _current_overview()
     projects_total = next(

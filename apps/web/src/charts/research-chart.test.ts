@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest'
+
+import { researchChartOption } from '@/charts/research-chart'
+import type { ResearchChartDataset, ResearchChartSpec } from '@/data/serving'
+
+function spec(overrides: Partial<ResearchChartSpec>): ResearchChartSpec {
+  return {
+    chart_id: 'chart-test',
+    dataset_id: 'dataset-test',
+    family: 'trend',
+    variant: 'line_with_interval',
+    question: '测试问题',
+    title: '测试图表',
+    subtitle: '测试口径',
+    renderer: 'svg',
+    zoom: false,
+    drilldown: true,
+    accessibility_summary: '测试可访问摘要',
+    table_fallback: true,
+    methodology: '测试方法',
+    denominator_description: '测试分母',
+    time_basis: 'upstream_added_at',
+    provenance: {
+      analytics_run_id: 'analytics-test',
+      metric_versions: { 'metric-test': 2 },
+      taxonomy_versions: ['2026.2'],
+    },
+    analytics_run_id: 'analytics-test',
+    metric_ids: ['metric-test'],
+    limitations: [],
+    ...overrides,
+  }
+}
+
+function dataset(rows: Array<Record<string, unknown>>): ResearchChartDataset {
+  return {
+    dataset_id: 'dataset-test',
+    analytics_run_id: 'analytics-test',
+    columns: Object.keys(rows[0] ?? {}),
+    rows,
+    metric_ids: ['metric-test'],
+    generated_at: '2026-08-10T00:00:00Z',
+  }
+}
+
+describe('research chart adapter', () => {
+  it('renders program-provided confidence spans for trend charts', () => {
+    const option = researchChartOption(
+      spec({ family: 'trend', variant: 'line_with_interval' }),
+      dataset([
+        {
+          period: '2026-07',
+          category: 'ai_tools',
+          share: 0.3,
+          ci_low: 0.2,
+          ci_high: 0.4,
+          ci_span: 0.2,
+          project_ids: ['project-a'],
+        },
+      ]),
+    )
+
+    const series = option.series as Array<Record<string, unknown>>
+    expect(series).toHaveLength(3)
+    expect(series[1]?.encode).toMatchObject({ y: 'ci_span' })
+    expect(series[2]?.encode).toMatchObject({ y: 'share' })
+  })
+
+  it('renders interval marks and point estimates for forest charts', () => {
+    const option = researchChartOption(
+      spec({ family: 'forest', variant: 'effect_with_interval' }),
+      dataset([
+        {
+          metric_id: 'metric-test',
+          share_change_pp: 8,
+          ci_low_pp: 2,
+          ci_high_pp: 14,
+          project_ids: ['project-a'],
+        },
+      ]),
+    )
+
+    const series = option.series as Array<Record<string, unknown>>
+    expect(series[0]?.type).toBe('custom')
+    expect(series[1]?.type).toBe('scatter')
+  })
+})

@@ -3,6 +3,7 @@
   "private": true,
   "scripts": {
     "dev": "npm --prefix apps/web run dev",
+    "dev:api": "uv run uvicorn cid_insights_api.app:app --host 127.0.0.1 --port 8080 --reload",
     "build": "npm --prefix apps/web run build",
     "typecheck": "npm --prefix apps/web run typecheck",
     "test": "npm --prefix apps/web run test",

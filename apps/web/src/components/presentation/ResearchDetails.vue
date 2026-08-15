@@ -1,0 +1,47 @@
+<script setup lang="ts">
+withDefaults(
+  defineProps<{
+    title?: string
+    summary?: string
+    open?: boolean
+  }>(),
+  {
+    title: '研究详情',
+    summary: '查看样本、口径、引用、限制与完整数据。',
+    open: false,
+  },
+)
+</script>
+
+<template>
+  <details class="research-details panel" :open="open">
+    <summary>
+      <span>
+        <strong>{{ title }}</strong>
+        <small>{{ summary }}</small>
+      </span>
+      <span aria-hidden="true">展开</span>
+    </summary>
+    <div class="research-details__content"><slot /></div>
+  </details>
+</template>
+
+<style scoped>
+.research-details { overflow: hidden; }
+.research-details summary {
+  display: flex;
+  min-height: 70px;
+  gap: 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.research-details summary::-webkit-details-marker { display: none; }
+.research-details summary > span:first-child { display: grid; }
+.research-details summary > span:last-child { color: var(--blue); font-size: 12px; }
+.research-details small { color: var(--ink-faint); font-weight: 400; }
+.research-details[open] summary { border-bottom: 1px solid var(--line); }
+.research-details__content { padding: 20px; }
+</style>

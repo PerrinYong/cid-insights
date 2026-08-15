@@ -6,15 +6,21 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from cid_insights.analysis_catalog import (
+    prune_project_analysis_directories,
+    semantic_audit_allows_bundle,
+)
 from cid_insights.analytical_snapshot import build_analytical_snapshot
 from cid_insights.contracts.files import analysis_bundle_sha256, load_analysis_bundle
 from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.link_health import LinkHealthSnapshot
+from cid_insights.contracts.review import QualityPolicy
 from cid_insights.contracts.source import ParsedSourceSnapshot
 from cid_insights.identity_review import identity_review_matches_source
 from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import build_serving_bundle, publish_frontend_bundle
+from cid_insights.source_storage import promote_current_source_directory
 from cid_insights.workflows.daily import DailyPhase, DailyRunState
 
 
@@ -59,7 +65,11 @@ def _promote_validated_analyses(
     *,
     validated_root: Path,
     analysis_root: Path,
+    quality_policy: QualityPolicy | None = None,
 ) -> int:
+    effective_quality_policy = quality_policy or load_quality_policy(
+        Path("config/quality/defaults.json")
+    )
     promoted_count = 0
     for analysis_path in sorted(validated_root.glob("project-*/analysis-*/project-analysis.json")):
         source_directory = analysis_path.parent
@@ -69,15 +79,21 @@ def _promote_validated_analyses(
             if not _same_analysis_bundle(source_directory, destination):
                 raise FileExistsError(f"analysis version has conflicting content: {destination}")
             promoted_count += 1
-            continue
+        else:
+            temporary_destination = destination.with_name(f".{destination.name}.tmp")
+            if temporary_destination.exists():
+                shutil.rmtree(temporary_destination)
+            temporary_destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(source_directory, temporary_destination)
+            temporary_destination.replace(destination)
+            promoted_count += 1
 
-        temporary_destination = destination.with_name(f".{destination.name}.tmp")
-        if temporary_destination.exists():
-            shutil.rmtree(temporary_destination)
-        temporary_destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(source_directory, temporary_destination)
-        temporary_destination.replace(destination)
-        promoted_count += 1
+        if semantic_audit_allows_bundle(bundle):
+            prune_project_analysis_directories(
+                analysis_root=analysis_root,
+                quality_policy=effective_quality_policy,
+                project_ids={bundle.analysis.project_id},
+            )
     return promoted_count
 
 
@@ -90,6 +106,22 @@ def _promote_source_baseline(
         parsed_snapshot_path.read_text(encoding="utf-8")
     )
     _write_json(baseline_path, snapshot.model_dump(mode="json"))
+
+
+def _promote_raw_source(
+    *,
+    run_directory: Path,
+    baseline_path: Path,
+    expected_snapshot_id: str,
+) -> Path:
+    candidate = run_directory / "input" / "source-snapshots" / expected_snapshot_id
+    if not candidate.is_dir():
+        raise FileNotFoundError(f"raw source snapshot is missing: {candidate}")
+    return promote_current_source_directory(
+        source_directory=candidate,
+        current_directory=baseline_path.parent / "source",
+        expected_snapshot_id=expected_snapshot_id,
+    )
 
 
 def _promote_link_health_baseline(
@@ -208,6 +240,7 @@ def _publish_validated_outputs(
     promoted_analysis_count = _promote_validated_analyses(
         validated_root=run_directory / "validated",
         analysis_root=analysis_root,
+        quality_policy=quality_policy,
     )
     serving_manifest_path = build_serving_bundle(
         parsed_snapshot_path=parsed_snapshot_path,
@@ -227,6 +260,7 @@ def _publish_validated_outputs(
     frontend_manifest_path = publish_frontend_bundle(
         serving_manifest_path=serving_manifest_path,
         public_data_root=public_data_root,
+        macro_insight_root=serving_root.parent / "macro-insights",
     )
     return PublishedOutputs(
         promoted_analysis_count=promoted_analysis_count,
@@ -251,6 +285,156 @@ def _is_maintenance_run(run_directory: Path) -> bool:
         (run_directory / summary_name).is_file()
         for summary_name in ("backfill-summary.json", "manual-review-summary.json")
     )
+
+
+def promote_approved_maintenance_analyses(
+    *,
+    run_directory: Path,
+    analysis_root: Path,
+    quality_policy_path: Path = Path("config/quality/defaults.json"),
+) -> Path:
+    """Promote validated maintenance analyses without rebuilding derived products."""
+    if not _is_maintenance_run(run_directory):
+        raise ValueError("analysis promotion is limited to backfill or manual-review runs")
+
+    summary_path = run_directory / "analysis-promotion-summary.json"
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    if run_state.phase is DailyPhase.COMPLETED and summary_path.is_file():
+        return summary_path
+    if run_state.phase not in {DailyPhase.PARTIAL, DailyPhase.AGGREGATING}:
+        raise ValueError(
+            "maintenance run must be partial or aggregating before analysis promotion: "
+            f"{run_state.phase.value}"
+        )
+
+    pending_count = _job_directory_count(run_directory / "jobs" / "pending")
+    review_required_count = _job_directory_count(run_directory / "review-queue")
+    rejected_count = _job_directory_count(run_directory / "jobs" / "failed")
+    approved_count = _job_directory_count(run_directory / "jobs" / "completed")
+    if review_required_count or rejected_count:
+        raise ValueError("resolve review-required and rejected jobs before analysis promotion")
+    if not approved_count:
+        raise ValueError("analysis promotion requires at least one approved job")
+    if pending_count and run_state.phase is not DailyPhase.PARTIAL:
+        raise ValueError("maintenance runs with pending jobs must remain partial")
+    if not pending_count and run_state.phase is DailyPhase.PARTIAL:
+        raise ValueError("fully resolved maintenance runs must be aggregating before promotion")
+    validated_count = _validated_analysis_count(run_directory / "validated")
+    if validated_count != approved_count:
+        raise ValueError(
+            "approved maintenance jobs and validated analyses must match before promotion: "
+            f"{approved_count} approved, {validated_count} validated"
+        )
+
+    quality_policy = load_quality_policy(quality_policy_path)
+    promoted_count = _promote_validated_analyses(
+        validated_root=run_directory / "validated",
+        analysis_root=analysis_root,
+        quality_policy=quality_policy,
+    )
+    if not pending_count and run_state.phase is DailyPhase.AGGREGATING:
+        run_state.transition(
+            DailyPhase.PUBLICATION_READY,
+            "Validated maintenance analyses were promoted to the formal store.",
+        )
+        run_state.transition(
+            DailyPhase.COMPLETED,
+            "Maintenance run completed without rebuilding derived products.",
+        )
+        _write_json(state_path, run_state.model_dump(mode="json"))
+    _write_json(
+        summary_path,
+        {
+            "schema_version": "1.0",
+            "run_id": run_directory.name,
+            "promoted_at": datetime.now(timezone.utc).isoformat(),
+            "approved_analysis_count": approved_count,
+            "pending_analysis_count": pending_count,
+            "promoted_analysis_count": promoted_count,
+            "derived_products_rebuilt": False,
+            "run_completed": not pending_count,
+        },
+    )
+    return summary_path
+
+
+def promote_daily_run(
+    *,
+    run_directory: Path,
+    analysis_root: Path,
+    baseline_path: Path,
+    link_health_baseline_path: Path | None = None,
+    identity_review_baseline_path: Path | None = None,
+    quality_policy_path: Path = Path("config/quality/defaults.json"),
+) -> Path:
+    """Promote a resolved daily run and its source baselines without compiling views."""
+    if _is_maintenance_run(run_directory):
+        raise ValueError("daily promotion cannot process a backfill or manual-review run")
+
+    summary_path = run_directory / "analysis-promotion-summary.json"
+    state_path = run_directory / "run-state.json"
+    run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    if run_state.phase is DailyPhase.COMPLETED and summary_path.is_file():
+        return summary_path
+    if run_state.phase is not DailyPhase.AGGREGATING:
+        raise ValueError(
+            "run must resolve pending, rejected, and review-required jobs before promotion: "
+            f"{run_state.phase.value}"
+        )
+
+    quality_policy = load_quality_policy(quality_policy_path)
+    promoted_count = _promote_validated_analyses(
+        validated_root=run_directory / "validated",
+        analysis_root=analysis_root,
+        quality_policy=quality_policy,
+    )
+    parsed_snapshot_path = run_directory / "parsed" / "source-snapshot.json"
+    parsed_snapshot = ParsedSourceSnapshot.model_validate_json(
+        parsed_snapshot_path.read_text(encoding="utf-8")
+    )
+    _promote_raw_source(
+        run_directory=run_directory,
+        baseline_path=baseline_path,
+        expected_snapshot_id=parsed_snapshot.source_snapshot_id,
+    )
+    _promote_source_baseline(parsed_snapshot_path=parsed_snapshot_path, baseline_path=baseline_path)
+    run_link_health_path = run_directory / "quality" / "link-health" / "snapshot.json"
+    if link_health_baseline_path is not None and run_link_health_path.is_file():
+        _promote_link_health_baseline(
+            run_snapshot_path=run_link_health_path,
+            baseline_path=link_health_baseline_path,
+        )
+    identity_review_path = run_directory / "quality" / "identity" / "review.json"
+    if identity_review_baseline_path is not None and identity_review_path.is_file():
+        _promote_identity_review_baseline(
+            run_review_path=identity_review_path,
+            baseline_path=identity_review_baseline_path,
+        )
+
+    run_state.transition(
+        DailyPhase.PUBLICATION_READY,
+        "Validated analyses and source baselines were promoted.",
+    )
+    run_state.transition(
+        DailyPhase.COMPLETED,
+        "Daily run completed without rebuilding derived products.",
+    )
+    _write_json(state_path, run_state.model_dump(mode="json"))
+    _write_json(
+        summary_path,
+        {
+            "schema_version": "1.0",
+            "run_id": run_directory.name,
+            "promoted_at": datetime.now(timezone.utc).isoformat(),
+            "promoted_analysis_count": promoted_count,
+            "baseline_path": baseline_path.as_posix(),
+            "source_baseline_advanced": True,
+            "derived_products_rebuilt": False,
+            "run_completed": True,
+        },
+    )
+    return summary_path
 
 
 def publish_approved_maintenance_analyses(

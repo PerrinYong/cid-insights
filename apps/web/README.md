@@ -1,6 +1,6 @@
 # CID Insights Web
 
-Vue 3 + TypeScript + Vite + Apache ECharts 的静态优先数据产品。
+Vue 3 + TypeScript + Vite + Apache ECharts 的独立前端应用。
 
 当前版本实现：
 
@@ -17,8 +17,12 @@ Vue 3 + TypeScript + Vite + Apache ECharts 的静态优先数据产品。
 - 所有 ECharts 图表的数据表替代视图和安全 CSV 下载；
 - 桌面与移动端响应式；
 - Playwright 与 axe 浏览器回归。
+- 50 项项目首屏分页、懒加载搜索分片和按需 CSV；项目详情只请求当前项目；
+- Overview、Trends、Landscape 与独立 Chart Dataset 分区加载，图表和下钻渐进呈现；
+- current ETag 校验、版本化不可变数据 URL、浏览器缓存优先和新 Release 自动切换。
 
-当前版本不提供在线 API、分享、周期报告或生产托管。
+生产环境通过 `VITE_CID_API_BASE_URL` 读取独立 CID Insights API。未配置该变量时，开发和
+回归测试继续读取 `public/data` 中的本地 Serving 快照，便于在没有 RDS 的情况下预览。
 
 ```bash
 npm install
@@ -27,5 +31,16 @@ npm run build
 npm run test:e2e
 ```
 
-发布新的 serving 数据后必须重新执行 `npm run build`，再运行浏览器回归或部署；
-`dist/` 是构建时快照，不会自动读取随后生成的 `public/data`。
+连接本地后端：
+
+```powershell
+$env:VITE_CID_API_BASE_URL = "http://127.0.0.1:8080"
+npm run dev
+```
+
+API 模式下，前端构建物与数据版本独立发布；上线新数据无需重新构建前端。静态回退模式仍是
+构建时快照，发布新的本地 Serving 数据后需要重新执行 `npm run build`。
+
+生产 Browser Projection 不包含完整 `analytics.json`、`canonical.json`、`projects.json`、
+observations 或 association rules，且每个 JSON 不超过 500 KB。完整 Analytics 只进入 RDS
+Analytics 层。

@@ -10,23 +10,34 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
   "duckdb>=1.2,<2",
+  "fastapi>=0.116,<1",
+  "numpy>=2.2,<3",
+  "pymysql>=1.1,<2",
   "pydantic>=2.9,<3",
+  "scipy>=1.15,<2",
+  "statsmodels>=0.14.6,<1",
+  "uvicorn[standard]>=0.35,<1",
 ]
 
 [project.optional-dependencies]
 dev = [
+  "httpx>=0.28,<1",
   "pytest>=8.3,<9",
   "ruff>=0.9,<1",
 ]
 [project.scripts]
 cid-insights = "cid_insights.cli:main"
+cid-insights-upload = "cid_insights_api.client:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["pipeline/src/cid_insights"]
+packages = [
+  "pipeline/src/cid_insights",
+  "apps/api/src/cid_insights_api",
+]
 
 [tool.pytest.ini_options]
-pythonpath = ["pipeline/src"]
-testpaths = ["pipeline/tests"]
+pythonpath = ["pipeline/src", "apps/api/src"]
+testpaths = ["pipeline/tests", "apps/api/tests"]
 addopts = "-ra"
 
 [tool.ruff]

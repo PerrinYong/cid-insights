@@ -1,292 +1,181 @@
 # 当前状态
 
-> 更新时间：2026-07-30
-> 实施基线：V1.5
+> 更新时间：2026-08-15
+> 实施基线：Project Analysis 2.2 / Taxonomy 2026.2 / Research Analytics 2.0 / Macro Insight 2.8
+
+本文记录当前已经实现并在真实数据上验证的能力、最近一次明确发布快照和仍需推进的长期工作。
+实时运行数字与最近步骤以[执行进度](../operations/执行进度.md)、控制面状态和线上只读检查为准。
 
 ## 1. 当前结论
 
-项目已经建立“Agent 负责理解、程序负责计算、产品负责呈现”的真实工程闭环：
+CID Insights 已经完成从公开项目资料到线上洞察产品的纵向闭环：
 
 ```text
 固定上游 revision
-  → 解析、清洗、身份与增量变化
-  → Analysis Job
-  → 本地 ChatGPT / Codex 项目研究
-  → Schema、证据、模型、Taxonomy 与质量门槛
-  → Canonical / Analytical / Serving
-  → README 摘要与产品网页
+  → 解析、身份与变化检测
+  → 单项目业务 / 技术双视角研究
+  → Evidence、Schema、Taxonomy 与语义质量门禁
+  → Python / DuckDB 确定性统计和图表数据
+  → 宏观 LLM 解释冻结统计
+  → 程序验证数字、引用、方向和措辞
+  → 认证 API → RDS MySQL → current Web Release
+  → FastAPI 公开读取 → Vue Web
 ```
 
-**当前系统框架已经达到第一阶段可交付状态。** 本阶段完成标准是上述流程可由 Owner
-通过脚本重复驱动、失败可恢复、结果可校验并能编译到 Web 产品；不是全部历史项目完成
-Insight。完整交付判断和命令见
-[第一阶段系统交付与操作入口](../operations/stage-one-delivery.md)。
+当前 2,788 个规范项目全部具有来源对齐、符合当前模型和质量策略的正式 Project Insight；全量
+内容质量刷新、最终语义抽样、一次性 Compile、周报、月报、趋势报告、认证 API 提交、Web Release
+切换和 ECS 验收均已完成。系统已从“初始全量回填”进入“增量维护、周期内容和产品运营”阶段。
 
-当前重点不是继续扩展宽泛标签或为本次交付追求覆盖率，而是：
+默认执行模型已经稳定：程序负责项目选择、队列、滚动并发、完成即补位、重试、Finalize、统计、
+上传和发布；LLM 负责项目研究、证据边界、自然语言生成和对冻结统计的解释；Main Agent 负责维护
+程序和 Prompt、启动任务、处理异常与有界语义抽读，不逐项目调度。
 
-1. 由 Owner 按需驱动新增、变化或指定历史项目的 GPT-5.6+ 证据化 Insight；
-2. 使用 `Status` 明确已分析与未分析项目，覆盖积压不阻塞系统交付；
-3. 使用 `Finalize` 或 `Compile` 生成确定性分析、DuckDB / Parquet 和 Web JSON；
-4. 下一阶段决定静态站点或 ECS、长期数据存储和前后端边界。
-
-## 2. 当前公开数据
+## 2. 当前数据与发布快照
 
 <!-- cid-insights:owner-status:start -->
 > 本区块由当前已校验 Serving 版本确定性生成。运行队列和剩余覆盖以 `inspect-runs`、`inspect-coverage` 的实时输出为准。
 
 | 项目 | 当前值 | 说明 |
 | --- | ---: | --- |
-| 正式项目 / 开发者 | 2,725 / 1,635 | 规范化并完成项目身份去重 |
-| Source Record | 2,762 / 2,763 | 1 条未结构化记录 |
-| 正式分析覆盖 | 111 / 2,725（4.1%） | 只统计质量与输入新鲜度均合格的资产 |
-| 声明证据覆盖 | 521 / 521（100.0%） | 299 条 Evidence |
-| 证据来源快照覆盖 | 209 / 299（69.9%） | 保存并校验当时读取的来源内容 |
-| 链接检查覆盖 | 2,725 / 2,725（100.0%） | 2,162 / 2,725 站点存在或限制自动检查；563 待复查 |
-| 达到门槛的变化候选 | 0 | 低覆盖或小样本时由程序抑制 |
+| 正式项目 / 开发者 | 2,788 / 1,674 | 规范化并完成项目身份去重 |
+| Source Record | 2,825 / 2,826 | 1 条未结构化记录 |
+| 正式分析覆盖 | 2,788 / 2,788（100.0%） | 只统计质量与输入新鲜度均合格的资产 |
+| 声明证据覆盖 | 13,126 / 13,127（100.0%） | 10,406 条 Evidence |
+| 证据来源快照覆盖 | 10,406 / 10,406（100.0%） | 保存并校验当时读取的来源内容 |
+| 链接检查覆盖 | 2,788 / 2,788（100.0%） | 2,185 / 2,787 站点存在或限制自动检查；602 待复查 |
+| 达到门槛的变化候选 | 99 | 低覆盖或小样本时由程序抑制 |
 
-数据版本 `data-084e5f521de0c3be1a0b` · 来源 revision `a1960bb68f3db20d8111bfee4ad7ac44d4434eef` · Taxonomy `2026.1` · 质量策略 `1.2` · 来源快照 `2026-07-29T14:55:57Z` · 结果生成 `2026-07-29T17:56:48Z`
+数据版本 `data-e5957a6afa4c4025decb` · 来源 revision `b1c17111c43b78084f14dedd00d1ed6b77df1ceb` · Taxonomy `2026.2` · 质量策略 `1.4` · 来源快照 `2026-08-10T13:23:14Z` · 结果生成 `2026-08-13T20:14:33Z`
 <!-- cid-insights:owner-status:end -->
 
-README 的“当前公开数据摘要”由当前 Serving 版本确定性生成，是公开数字的首要入口。
+当前报告：
 
-## 3. 模型来源门槛
+| 范围 | 窗口 | Report ID | 状态 |
+| --- | --- | --- | --- |
+| 最新完整周 | 2026-08-03 至 2026-08-09 | `macro-report-ab0da77c6d105db62cf1` | validated |
+| 最新完整月 | 2026-07-01 至 2026-07-31 | `macro-report-d4078c140d1cb470f689` | validated |
+| 完整月度趋势 | 2018-03-01 至 2026-07-31 | `macro-report-0fb792ff6c1646dde34c` | validated |
 
-Owner 已明确要求：
+三份报告均由 `gpt-5.6-sol`、`medium`、Standard 生成并通过 `MacroFinalize`。当前 Web Release 为
+`web-release-data-e5957a6afa4c4025decb-8a7ccb0b9589`；ECS Release `20260814T052038Z` 的 API、Web
+与最终线上冒烟 7/7 已通过。线上发布使用认证 API，不由本地 Agent 直连 MySQL。
 
-> 每个项目最终至少由 ChatGPT / Codex 使用 GPT-5.6 或后续模型完成一次 Insight。
+## 3. 分析与质量基线
 
-质量策略 `1.2` 已把该要求变成程序门槛：
+### 单项目 Insight
 
-- 只允许 `codex` 或 `chatgpt`；
-- 模型必须可解析为 GPT-5.6 或后续版本；
-- `agent-run.json` 必须保存实际 Agent、模型、Prompt、Schema、Taxonomy、输入指纹和时间；
-- DeepSeek、GPT-5、未知模型和缺少运行证明的结果均不进入正式分析；
-- Serving 构建再次执行相同过滤，避免历史文件被误发布；
-- 项目卡片和项目详情公开 Agent / LLM 模型及版本上下文。
+- 当前 Schema 为 Project Analysis 2.2，Taxonomy 为 2026.2；
+- 普通项目研究与内容刷新使用 `gpt-5.6-terra`、`medium`、Standard；
+- 当前项目 Prompt 为 `project-research-2.18`；内容刷新执行策略为
+  `content-quality-refresh-1.7`，Worker Prompt 为 1.19；
+- 每项分析同时解释现实问题、用户任务、需求来源、人类需要、产品机制、商业边界、技术问题、
+  技术范畴、实现层级与技术栈事实/推断；
+- 项目名称、简介、结论和用户可见数组必须是自然中文的项目特定表达，不允许以 Taxonomy ID、
+  字段名或模板话术代替内容；
+- 事实、代码事实、推断和编辑判断分离，关键 Claim 绑定公开 Evidence；公开资料不足时保留精确
+  未知边界，不把“未找到”写成“不存在”。
 
-本轮已把 42 份 GPT-5 分析和 5 份 UTC 时间元数据不可信的分析移入
-`data/quarantine/analysis-artifacts`。它们只用于审计，不计入覆盖、指标、报告或网页
-Insight。正式目录只保留符合当前最低模型门槛且输入仍然新鲜的已发布资产；当前数量以
-上方自动生成区块为准。
+### 全量内容质量刷新
 
-## 4. 已实现的工程能力
+全量刷新已按 10 槽程序化滚动 Worker 池完成。Worker 忽略桌面用户配置和 execpolicy rules，禁用
+Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体与工作区依赖宿主，但保留项目
+所需的文件读写、Shell 与 live Web Search；Windows 使用 `unelevated` workspace-write 沙箱。
 
-### 数据与增量
+每个 Worker 完成后程序立即 Finalize 并补位，不等待其他槽。程序冻结执行契约和预刷新 baseline，
+通过 Job Object 回收进程树，并在 Pilot、每约 300 项和最终边界冻结跨 Worker 样本。最终 2,788 / 2,788
+全部晋级，retry、exhausted、review、repair、failed 和活动 Attempt 均为 0；最终两组 8 项语义样本
+审读通过。
 
-- 固定 Git revision 的四板面来源同步；
-- Markdown 解析、URL 规范化、稳定项目和开发者身份；
-- 可撤销身份决策与身份质量报告；
-- 新增、描述、状态、链接、移动、移除和格式变化检测；
-- `data/current/source-snapshot.json` 成功基线；
-- 有界、缓存、受 SSRF 防护的链接健康检查；HEAD 被服务器以 400、404、405 或 501
-  拒绝时由 Policy 1.1 使用带 Range 的轻量 GET 复核；每条记录保存实际探测策略版本，
-  每轮先检查新增入口，再迁移旧策略异常并重置失败计数，避免把不支持 HEAD 或方法变化
-  误判为链接失效；
-- 无变化不创建重复 Agent 任务。
+### 宏观 Insight
 
-### Agent 生产
+- Research Analytics 2.0 由程序计算总体、完整周/月、滚动窗口、置信区间、两期比较、多重检验、
+  来源调整趋势、开发者敏感性、交叉矩阵、候选、代表项目和图表数据；
+- Macro Agent 使用 `gpt-5.6-sol`、`medium`、Standard，只读取当前 Job 的有界冻结研究包；
+- 每项结论必须说明具体维度或群体、窗口、当前值与对照值、样本和覆盖、代表项目、反证与限制；
+- LLM 不重算数字。程序解析 Typed Reference、检查方向、证据等级和因果措辞，只有
+  `validation_status=validated` 的报告可以上传和进入 Web Release；
+- 当前 Macro Prompt 为 `macro-insight-2.8`，不再使用旧的 Owner `MacroApprove` / `needs_review`
+  作为发布契约。
 
-- Analysis Job 1.2，记录触发模式、触发入口和请求时间；
-- Project Analysis 2.0、Evidence 1.1、Agent Run 1.1；旧 Agent Run 1.0 保持只读兼容；
-- 有界研究来源快照和 SHA-256；
-- 固定项目 Brief；
-- 事实、代码事实、推断和编辑洞察分离；
-- GPT-5.6 最低模型来源门槛；
-- UTC 时间边界和未来时间检查；
-- approved、review required、rejected、pending 四路分流；
-- `Analyze --project-id` / `prepare-projects` Owner 指定项目分析，已有合格结果自动跳过；
-- `prepare-backfill` 有界历史回填；
-- 指定项目、历史回填和每日变化三类任务统一排除正式已分析项目与活动队列，Agent 开始前
-  再执行一次来源指纹和质量策略检查；
-- 正式资产保存 `analysis-job.json` 和 `analysis-execution.json`，可追溯任务、触发方式、
-  时间、Agent、精确 LLM 模型、执行界面、结果目录和文件清单；
-- CLI 与 ChatGPT Desktop Session 复用 `prompts/research-run.md`；CLI 通过
-  `CID_INSIGHTS_*` 环境变量接收绝对工作区和输入输出路径，Desktop Prompt 只注入一次
-  绝对工程根，工程内路径继续使用相对路径；
-- `Status` 生成本地 `analysis-history.json` / `.csv` 逐项目分析历史索引；
-- 代表性项目语义回归集：固定主领域、主任务、AI 角色、声明类型、证据门槛和关键编辑
-  概念，并将 Agent 筛选与 Owner 人工批准分开记录；
-- 单 Job 研究尝试账本：默认最多 3 次、120 分钟超时、active 幂等等待、失败现场归档和
-  Owner 留痕授权额外尝试；
-- `inspect-coverage` 按当前模型来源策略计算合格、失效、排队与剩余覆盖，并以正式
-  Agent Run 的观测耗时生成当前额度及 30 / 90 / 180 / 365 天容量情景；
-- 变化检测、Agent Job、回填、链接健康和 Serving 共享同一项目代表记录规则；
-- 幂等恢复和单项目失败隔离。
+## 4. 确定性分析与数据产品
 
-### 确定性分析与发布
+`Compile` 针对同一输入只执行一次，同时生成同一数据版本的：
 
-- Canonical 项目数据；
-- 基础盘点、构成、交叉矩阵、关联、相似度和趋势候选；
-- 双期项目数与分析覆盖门槛；
-- DuckDB + Parquet Analytical Snapshot；
-- SQL 对账、文件清单和 SHA-256；
-- 不可变 Serving 版本和原子 `current.json`；
-- 浏览器公开目录在指针切换后只保留当前可部署数据包，紧凑历史留在当前包与 Git 中；
-- Windows 文件观察器阻止目录 rename 时的校验后复制回退；
-- README 受控数据摘要和漂移检查；
-- 版本历史只解释数据资产成熟度，不冒充生态趋势。
+- Canonical / Enriched / Metrics 数据；
+- DuckDB 与 Parquet 分析快照；
+- 周/月总体、比较、趋势、矩阵、候选和 Chart Dataset / Spec；
+- 本地 Serving 资产和面向浏览器的最小投影。
 
-### 产品网页
+时间轴表示项目进入上游名录的收录时间，不是发布日期。统计描述的是上游新增收录样本的构成，
+不能外推为完整市场规模、市场份额、需求总量、收入或商业成功。多标签占比可超过 100%；未知值、
+分析覆盖、来源构成和开发者集中必须随结论一起解释。
 
-- Vue 3、TypeScript、Vite、Apache ECharts；
-- Overview、Discover、Projects、Project、Trends、Landscape、Reports、Methodology；
-- 项目搜索、筛选、排序、分页、可复制 URL 和 CSV；
-- 事实 / 推断 / 编辑判断的非纯颜色区分；
-- 项目详情证据下钻、相似项目和分析模型来源；
-- 方法页可从“未结构化项目项”下钻到固定上游 revision 的文件、行号、原因和原文；缺少
-  URL 的来源记录保持可追溯但不生成伪项目身份；
-- 历史分析中的机器式字段值在详情页转换为可阅读文本，不直接暴露下划线标识；
-- 图表数据表、CSV、键盘、移动端、reduced motion 与 axe 回归。
-- 所有主要数据页面使用统一、可访问的首次加载状态；Discover、Trends、Landscape 和
-  Reports 在请求完成前不会把“尚未加载”误显示为无分析、样本不足或未达到发布门槛；
-- 所有数据请求失败状态提供可键盘操作的同页重试；失败的版本指针或 Payload Promise
-  不会永久污染浏览器缓存，瞬时 5xx 恢复后无需整页刷新；
-- README 产品预览从当前发布数据确定性重建，自动选择最近审核项目作为详情样本，并以
-  数据版本、来源 revision、Agent / 模型、尺寸和 SHA-256 清单阻止截图漂移；
+## 5. RDS、API 与发布
 
-### 日常运行
+- 生产存储为阿里云 RDS MySQL 8.0、InnoDB、`utf8mb4`；
+- Raw、Normalized Project 与 Project Insight 按真实内容变化增量保存；Analytics 与 validated
+  Report 按运行和报告范围保存；
+- `SubmitCurrent` 只提交当前 Raw、Normalized 和 Project Insight；`PublishOnline` 提交 Analytics、
+  validated Report 和 Web Release；
+- `.local/submission-ledger.json` 记录目标 API 已确认的内容指纹，服务端稳定幂等键承担最终一致性；
+- 上传客户端对临时网络错误和 5xx 做有界重试，不对 4xx 快速重试；项目提交由 10 路滚动池并发，
+  单项完成即补位；
+- MySQL Store 对死锁和锁等待超时使用新事务有界重试；
+- Web Release 先分批暂存文档，再以轻量 Manifest 核验大小和 SHA-256、建立内容寻址映射并原子切换
+  current 指针；浏览器从不接收完整研究资产。
 
-- 本地 Codex 自动任务 `cid-insights` 已启用，使用 `gpt-5.6-sol`、`medium` 推理强度，
-  Asia/Shanghai 每天 01:00 执行，只通知失败运行；
-- `inspect-production-readiness` 在任何无人值守写入前确定性验证仓库、完整 Git 工作区、
-  来源基线、关键配置、链接健康 / 身份审计兼容性，以及实际 Codex Desktop automation
-  与版本化日程在启用状态、时间、模型、推理强度、通知、执行环境、项目绑定、目录和 Prompt
-  上的一致性，失败时非零退出；
-- 未完成日常与维护运行由 `inspect-runs --active-only` 确定性选择和恢复，不在持久文档中
-  复制易漂移的本地队列数量；巡检同时区分 active、超时、失败和重试耗尽的研究任务，
-  分别返回 `wait`、`research` 或 `repair`；
-- 完整运行巡检跨 pending、completed、review queue 和 rejected 保存尝试、失败、中断、
-  发生重试的 Job 与 Owner 授权统计；正式资产的模型、Prompt、耗时、证据、用量和人工修正
-  由 `analysis-health.json` 提供；
-- 新正式分析会把成功的研究尝试账本纳入不可变 Bundle 和 SHA-256；方法页公开尝试历史
-  覆盖率、未成功尝试率、重试分析占比与 Owner 追加授权，契约上线前资产保持“未知”而非零；
-- 分析健康分别公开声明证据覆盖与 Evidence 来源快照覆盖，并在最近 Agent Run 中逐项显示
-  快照 Evidence 数；数据版本指纹包含来源快照清单，内容哈希、捕获时间或截断状态变化不会
-  静默复用版本，版本历史从当前发布起保存该覆盖率。当前精确覆盖见上方自动生成区块；
-  其余旧 Evidence 1.0 仍可回到 URL，但不能复核 Agent 当时读取的页面内容；
-- Owner `Finalize` 在任何处理写入前巡检目标运行，`wait`、`review` 和 `repair` 不会与
-  Agent 并发读取、移动或发布任务输出；
-- 本地只读 Owner 复核工作台从真实 review / rejected 队列生成，集中显示项目、
-  Agent / Model、质量信号、原因、文件路径与恢复命令；pending 不混入复核，工作台不进入
-  Git 或公开产品，修改与批准继续由现有文件和 `resume-review` 留痕完成；
-- `Preflight → Inspect / Review → Prepare → 本地 Agent 研究 → Finalize → Backfill → Verify → Preview`
-  Owner 入口；
-- 本地 `Verify` 在测试与构建前把 JSON Schema 导出到隔离临时目录，并以文件集与 SHA-256
-  对账版本化契约；契约实现与公开 Schema 漂移会直接失败，临时目录在成功或失败后清理；
-- 本地 `Verify` 同时执行 `check-semantic-regression`，防止 Prompt、模型或编辑迭代在
-  结构仍合法时悄然改变代表性项目的稳定语义；
-- 日常来源与维护运行分别选择，人工复核优先，历史回填不阻塞每日同步；
-- 每日研究额度由单一日程配置约束；当前统一额度为 8，新增优先，剩余容量自动恢复或
-  创建有界回填；
-- 运行状态、覆盖状态、恢复建议和发布摘要；
-- 维护批次已批准结果的检查点发布；有 pending 时保留批次，全部解决后收口批次，两个
-  阶段都不推进来源基线；
-- GitHub Actions 负责质量与可选 Pages，不承担本地 ChatGPT 研究；
-- ECS 仍是后续部署选项。
+## 6. Web 当前实现
 
-桌面应用保存真正的触发器；`config/schedules/daily.json` 保存可版本化的期望契约。
-`inspect-production-readiness` 当前已确定性证明两者对齐；任何时间、模型、目录或 Prompt
-变更只要尚未同步就会阻断生产。研究结果仍以每个 `agent-run.json` 记录的实际模型为准，
-不能用任务配置冒充运行证明。
+- Vue 3、TypeScript、Vite、Apache ECharts 6.1；FastAPI 提供公开读取 API；
+- Overview、Discover、Projects、Project、Trends、Landscape、Reports、Methodology 已接入真实数据；
+- Reports 当前只消费 Serving 的 `recent_analysis_digest`；3 份 validated 周/月/趋势 Macro Report
+  已通过 API 发布，但尚未进入 Web 报告页面；
+- 当前页面专业信息完整但阅读层级不足，七个并列导航、长项目/趋势页和研究矩阵增加了普通用户的
+  理解成本；目标信息架构与实施边界已由
+  [Web 数据成果呈现实施方案](web-presentation-implementation.md)确认，尚未实现；
+- 图表只消费预计算数据，不在浏览器重新定义统计口径；
+- Browser Projection 禁止完整 Canonical、observations 与 association rules 进入 Web Release，
+  单文档限制为 500 KB；搜索索引按约 250 项切为 12 个分片；
+- 项目、搜索、图表和报告按页面与交互需要加载；区块独立显示骨架、错误和重试，不以全局阻塞等待
+  代替渐进呈现；
+- 首页主路由直接进入首屏，图表与 ECharts 异步加载；当前主入口 gzip 约 50 KB，ECharts 约
+  237 KB 且不阻塞首屏；
+- 桌面、移动、键盘、reduced motion、axe、功能与真实线上性能门禁均已纳入验证。
 
-## 5. 当前运行方法
+## 7. 已验证的交付行为
 
-Owner 入口：
+- 2,788 个当前项目全量内容刷新、持久恢复、滚动补位、隔离重试和语义样本审读；
+- 24 张 DuckDB 关系表与 15 项对账；
+- 三个真实 Macro / Trend Job 的研究、第二遍语义审读、确定性 Finalize 和 API 发布；
+- RDS 增量项目提交、Analytics / Report 提交、分块 Web Release 与 current 原子切换；
+- ECS API / Web 部署、MySQL Migration、健康检查和生产 Chromium 冒烟；
+- 最近一次完整 Verify：421 个 Python 测试、17 个 Web 单元测试、48 个浏览器测试通过，16 个按契约
+  跳过。
 
-```powershell
-.\scripts\cid-insights.ps1 -Phase Preflight
-.\scripts\cid-insights.ps1 -Phase Inspect
-.\scripts\cid-insights.ps1 -Phase Status
-.\scripts\cid-insights.ps1 -Phase Review
-.\scripts\cid-insights.ps1 -Phase Prepare -RunId 2026-07-29
-.\scripts\cid-insights.ps1 -Phase Research -RunId 2026-07-29
-.\scripts\cid-insights.ps1 -Phase Finalize -RunId 2026-07-29
-.\scripts\cid-insights.ps1 -Phase Analyze -RunId analysis-selected-2026-07-29 -ProjectId project-abc
-.\scripts\cid-insights.ps1 -Phase Analyze -RunId backfill-2026-07-29-01 -Limit 8
-.\scripts\cid-insights.ps1 -Phase Backfill -RunId 2026-07-29
-.\scripts\cid-insights.ps1 -Phase Compile
-.\scripts\cid-insights.ps1 -Phase Verify
-.\scripts\cid-insights.ps1 -Phase Preview
-```
+## 8. 当前运行方式
 
-有界历史覆盖：
+自动日常循环当前暂停。Owner 明确执行维护或单步操作时，Agent 必须先读取 `AGENTS.md`，再通过
+`Steps -Step <步骤>` 查询当前契约并调用控制面。日常新增项目不隐式 Compile、构建 Web、截图、
+上传或部署；只有统计、Macro、预览或发布边界才执行相应步骤。
 
-```powershell
-uv run python -m cid_insights inspect-coverage
-```
+大型研究由程序化监督器滚动调度，交互式 Desktop Worker 只用于小范围任务和既有 Session 恢复。
+所有长任务使用 `data/owner/task-progress.json` 保存来源/范围指纹和已完成对象，进程或 Session
+重启不会让已完成对象重新入队。
 
-Owner 指定项目分析：
+## 9. 当前限制与下一阶段
 
-```powershell
-uv run python -m cid_insights prepare-projects `
-  --run-id analysis-selected-2026-07-29 `
-  --project-id <project_id>
-```
+当前系统已经完成生产闭环，但仍有以下长期工作：
 
-Owner 分析接下来 N 个未覆盖项目：
+1. 以手动控制面稳定执行新增项目、完整周、完整月和必要趋势报告，验证合适的运营频率后再决定
+   是否恢复自动化；
+2. 完善 ECS 日志轮转、失败告警、RDS 自动备份、恢复演练、TLS CA 和最低权限的持续验收；
+3. 建立 Macro Gold Set、模拟数据校准、Taxonomy Bridge 与历史 Restatement，减少长期口径升级对
+   可比性的影响；
+4. 对已经实现的四域导航、普通语言标签、渐进阅读、研究详情和成果覆盖门禁执行发布验收，再以
+   真实访问、下钻和理解任务验证“有效洞察行为”；
+5. 对已经接入 Web 的 validated 周报、月报、趋势报告及其类型化引用执行线上数据一致性验收；
+6. 建立公开摘要、周报、公众号和其他内容渠道的受控生产与复用流程；
+7. 在真实用户价值证明后，再决定收藏、订阅、个性化和商业化能力。
 
-```powershell
-.\scripts\cid-insights.ps1 -Phase Analyze `
-  -RunId backfill-2026-07-29-01 `
-  -Limit 8 `
-  -ExecuteAgent
-```
-
-完整说明见
-[`项目 Owner 日常维护与发布手册`](../operations/owner-daily-workflow.md)。
-
-## 6. 已验证行为
-
-- 真实上游 revision 增量同步和零变化幂等；
-- 单项目真实 Agent 研究、Evidence、来源快照、校验和发布；
-- 人工复核、拒绝、恢复和发布中断重试；
-- 不合格 GPT-5 / DeepSeek / unknown 模型判断；
-- 未来 Agent 时间与分析区间阻断；
-- 模型门槛变化后，旧模型、未知模型和输入过期资产会被确定性排除，README 与网页数字一致；
-- 已完成运行不再永久占用回填队列，失效模型资产会重新进入待覆盖集合；
-- 运行巡检能独立选择日常来源运行与人工复核 / 历史回填维护运行；
-- Serving、Analytical Snapshot、README 和网页共享同一数据版本；
-- Windows Vite watcher 占用公开父目录时仍可保持原子指针发布；
-- Python 单元与集成测试、Web 单元、TypeScript、生产构建和 Playwright 浏览器回归。
-
-最近一次完整命令结果以本次提交的 Changelog 和 CI 为准。
-
-## 7. 当前限制
-
-### 重要但不阻塞
-
-- 正式 Insight 覆盖仍低，当前精确覆盖见上方自动生成区块；
-- 排队、未排队待研究数量、观测耗时和容量情景由 `inspect-coverage` 实时计算，不在本文
-  复制；
-- 日程额度和容量规划周期已经成为单一配置源；容量情景暴露当前吞吐与目标周期的差距，
-  但不计入未来新增、复核、失败或停机，也不构成完成日期承诺；
-- 当前覆盖不足以支持可靠双期趋势，因此变化候选为 0；
-- 主链接首次健康检查已经覆盖全部 2,722 个正式项目；异常结果仍需按连续失败门槛复查，
-  当前精确数量以上方自动生成区块为准；
-- 本地复核工作台目前是只读索引；任务内容修订与 `resume-review` 留痕仍通过文件和 CLI，
-  不提供绕过质量门禁的页面内批准。
-
-### 尚未实现
-
-- ECS 自动部署脚本、域名、缓存和访问日志；
-- 周报、月报和专题的稳定生产节奏；
-- Taxonomy 图形化治理；
-- 订阅、收藏、个性化和开放 API；
-- 大规模实时知识图谱。
-
-## 8. 下一阶段优先级
-
-1. 每日保持新增和实质变化项目零积压；
-2. 使用 `inspect-coverage` 的观测耗时和多周期容量情景进行有界吞吐试验；在宿主不能提供
-   token / 费用时保持未知，不使用墙钟耗时伪造成本；
-3. 根据试验中的运行时长、失败率和复核率调整 `config/schedules/daily.json` 的统一研究
-   额度，并继续按 `trend_balanced` 补齐欠覆盖趋势分段；达到趋势门槛后自动转为稳定
-   全局抽样，直到全覆盖；
-4. 所有新分析继续强制使用 Evidence 1.1 来源快照，并按公开覆盖指标有界迁移旧 Evidence
-   1.0，不能把保留 URL 等同于保存了当时来源内容；
-5. 观察复核率、修正率、分析延迟和单项目成本；
-6. 两个趋势窗口的整体覆盖与 30 天分段时间平衡门槛都达到后，重新审阅趋势、报告和
-   首页洞察；
-7. 决定 GitHub Pages 或 ECS 的正式部署路径。
-
-不能通过降低模型、证据或样本门槛来提高表面覆盖率。
+不能通过降低模型、Evidence、样本、统计或语义质量门槛来制造表面覆盖率，也不能把当前上游样本
+描述成中国独立开发市场的完整总体。

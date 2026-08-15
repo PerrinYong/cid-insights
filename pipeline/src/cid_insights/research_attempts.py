@@ -18,6 +18,7 @@ from cid_insights.contracts.research import (
     ResearchRetryAuthorization,
     ResearchRetryPolicy,
 )
+from cid_insights.contracts.review import HumanReviewResolution
 from cid_insights.quality import load_quality_policy
 
 
@@ -108,6 +109,29 @@ def _archive_incomplete_output(
     )
 
 
+def _review_repair_is_authorized(
+    *,
+    job_directory: Path,
+    job: AnalysisJob,
+    ledger: ResearchAttemptLedger,
+) -> bool:
+    """Allow one in-place repair for the latest successful reviewed bundle."""
+    resolution_path = job_directory / "review-resolution.json"
+    if not resolution_path.is_file():
+        return False
+    resolution = HumanReviewResolution.model_validate_json(
+        resolution_path.read_text(encoding="utf-8")
+    )
+    latest_attempt = ledger.attempts[-1]
+    return (
+        resolution.job_id == job.job_id
+        and resolution.resolution == "requeue_after_review"
+        and latest_attempt.outcome is ResearchAttemptOutcome.SUCCESS
+        and latest_attempt.completed_at is not None
+        and resolution.resolved_at > latest_attempt.completed_at
+    )
+
+
 def _interrupt_stale_attempt(
     *,
     ledger: ResearchAttemptLedger,
@@ -142,16 +166,17 @@ def begin_research_attempt(
 ) -> ResearchAttemptStartResult:
     current_time = now or datetime.now(timezone.utc)
     job = _load_job(job_directory)
-    completed_directory = completed_analysis_directory_for_job(
-        job=job,
-        analysis_root=analysis_root,
-        quality_policy=load_quality_policy(quality_policy_path),
-    )
-    if completed_directory is not None:
-        raise ValueError(
-            "analysis already completed for the current project input: "
-            f"{completed_directory.as_posix()}"
+    if job.analysis_mode != "content_quality_refresh":
+        completed_directory = completed_analysis_directory_for_job(
+            job=job,
+            analysis_root=analysis_root,
+            quality_policy=load_quality_policy(quality_policy_path),
         )
+        if completed_directory is not None:
+            raise ValueError(
+                "analysis already completed for the current project input: "
+                f"{completed_directory.as_posix()}"
+            )
     policy = load_research_retry_policy(schedule_path)
     ledger = load_research_attempt_ledger(job_directory)
     if ledger is None:
@@ -178,7 +203,12 @@ def begin_research_attempt(
                 0,
             ),
         )
-    if ledger.succeeded:
+    repair_after_review = ledger.succeeded and _review_repair_is_authorized(
+        job_directory=job_directory,
+        job=job,
+        ledger=ledger,
+    )
+    if ledger.succeeded and not repair_after_review:
         raise ValueError("successful research attempt cannot be started again")
     if ledger.retry_limit_reached:
         raise ValueError(
@@ -186,7 +216,7 @@ def begin_research_attempt(
             f"{len(ledger.attempts)}/{ledger.allowed_attempt_count}"
         )
 
-    if ledger.attempts:
+    if ledger.attempts and not repair_after_review:
         _archive_incomplete_output(job_directory=job_directory, ledger=ledger)
     attempt = ResearchAttempt(
         attempt_number=len(ledger.attempts) + 1,

@@ -1,35 +1,58 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 
+import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import {
-  loadAnalytics,
+  loadLandscapeAnalytics,
+  loadAssociationIndex,
+  loadMatrixIndex,
   loadOverview,
+  type AssociationIndexPayload,
   type AnalyticsPayload,
   type CrossTabCell,
   type OverviewPayload,
+  type MatrixIndexPayload,
 } from '@/data/serving'
-import { labelDimensionValue } from '@/taxonomy/labels'
+import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
 
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()
+const matrixIndex = ref<MatrixIndexPayload>()
+const associationIndex = ref<AssociationIndexPayload>()
 const loadError = ref('')
-const dataReady = computed(() => Boolean(overview.value && analytics.value))
+const dataReady = computed(() =>
+  Boolean(overview.value && analytics.value && matrixIndex.value && associationIndex.value),
+)
 
 async function loadPageData(): Promise<void> {
   loadError.value = ''
   overview.value = undefined
   analytics.value = undefined
-  try {
-    ;[overview.value, analytics.value] = await Promise.all([
-      loadOverview(),
-      loadAnalytics(),
-    ])
-  } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '无法读取图谱数据。'
-  }
+  matrixIndex.value = undefined
+  associationIndex.value = undefined
+  void loadOverview()
+    .then((payload) => { overview.value = payload })
+    .catch((error: unknown) => {
+      loadError.value = error instanceof Error ? error.message : '无法读取图谱摘要。'
+    })
+  void loadLandscapeAnalytics()
+    .then((payload) => { analytics.value = payload })
+    .catch((error: unknown) => {
+      loadError.value = error instanceof Error ? error.message : '无法读取图谱数据。'
+    })
+  void loadMatrixIndex()
+    .then((payload) => { matrixIndex.value = payload })
+    .catch((error: unknown) => {
+      loadError.value = error instanceof Error ? error.message : '无法读取完整矩阵目录。'
+    })
+  void loadAssociationIndex()
+    .then((payload) => { associationIndex.value = payload })
+    .catch((error: unknown) => {
+      loadError.value = error instanceof Error ? error.message : '无法读取关联规则目录。'
+    })
 }
 
 onMounted(loadPageData)
@@ -47,6 +70,11 @@ const yValues = computed(() => [...new Set(eligibleCells.value.map((cell) => cel
 const maximumCount = computed(() =>
   Math.max(1, ...eligibleCells.value.map((cell) => cell.count)),
 )
+const researchMatrixChartIds = [
+  'chart-matrix-human_need__technical_domain',
+  'chart-matrix-technical_domain__technical_layer',
+  'chart-matrix-primary_domain__product_form',
+]
 
 function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
   return eligibleCells.value.find(
@@ -85,11 +113,26 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
           当前计算得到 {{ userTaskMatrix?.suppressed_cell_count ?? 0 }} 个低样本单元格，
           均被确定性门槛抑制。
         </p>
-        <RouterLink class="button" to="/discover">查看已分析项目</RouterLink>
+        <RouterLink class="button" :to="{ path: '/projects', query: { analysis: 'approved' } }">查看已分析项目</RouterLink>
       </div>
     </section>
 
-    <section v-else-if="dataReady" class="matrix-panel panel">
+    <section v-if="dataReady" class="research-matrices">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Business × Technology</p>
+          <h2>从人类需要下钻到技术范畴与实现层级</h2>
+        </div>
+        <p>单元格包含 count、行列分母、support 与 lift；关联不解释为因果。</p>
+      </div>
+      <DeferredAnalyticsChart
+        v-for="chartId in researchMatrixChartIds"
+        :key="chartId"
+        :chart-id="chartId"
+      />
+    </section>
+
+    <section v-if="dataReady && eligibleCells.length" class="matrix-panel panel">
       <header>
         <div>
           <p class="eyebrow">User × Job To Be Done</p>
@@ -141,17 +184,30 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
       </footer>
     </section>
 
-    <section v-if="dataReady" class="matrix-reading">
-      <div>
-        <p class="eyebrow">Planned views</p>
-        <h2>随审核样本增长，逐步开放四类可解释图谱。</h2>
+    <section v-if="dataReady" class="complete-landscape">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Complete relationship catalog</p>
+          <h2>全部 {{ matrixIndex?.total }} 个关系矩阵</h2>
+          <p>摘要用于快速选择问题；每个矩阵的全部单元格通过分页详情保留。</p>
+        </div>
+        <RouterLink class="button" to="/insights/landscape/associations">
+          查看全部 {{ associationIndex?.total }} 条关联规则
+        </RouterLink>
       </div>
-      <ul>
-        <li>用户 × Job To Be Done</li>
-        <li>领域 × 产品形态</li>
-        <li>AI 角色 × 工作环节</li>
-        <li>核心能力 × 交付方式</li>
-      </ul>
+      <div class="matrix-catalog">
+        <RouterLink
+          v-for="matrix in matrixIndex?.matrices"
+          :key="matrix.matrix_id"
+          class="matrix-card panel"
+          :to="`/insights/landscape/${matrix.matrix_id}`"
+        >
+          <span>{{ matrix.cell_count }} 个单元格</span>
+          <h3>{{ labelDimension(matrix.x_dimension) }} × {{ labelDimension(matrix.y_dimension) }}</h3>
+          <p>在当前 {{ matrix.sample_size }} 个项目样本中，这两个维度如何共同出现？</p>
+          <small>查看完整矩阵与项目下钻 →</small>
+        </RouterLink>
+      </div>
     </section>
   </div>
 </template>
@@ -182,13 +238,9 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
   color: var(--ink-soft);
 }
 
-.matrix-reading {
+.research-matrices {
   display: grid;
-  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.1fr);
-  gap: 50px;
-  padding: 32px;
-  border-left: 3px solid var(--blue);
-  background: var(--blue-soft);
+  gap: 18px;
 }
 
 .matrix-panel {
@@ -258,17 +310,20 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
   font-size: 11px;
 }
 
-.matrix-reading ul {
-  margin: 0;
-  color: var(--ink-soft);
-}
+.complete-landscape { display: grid; gap: 16px; }
+.matrix-catalog { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.matrix-card { display: grid; min-height: 190px; align-content: space-between; padding: 20px; }
+.matrix-card > span, .matrix-card small { color: var(--blue); font-family: var(--font-mono); font-size: 11px; }
+.matrix-card h3 { margin: 18px 0 8px; font-size: 20px; }
+.matrix-card p { color: var(--ink-soft); font-size: 13px; }
 
 @media (max-width: 720px) {
-  .landscape-empty,
-  .matrix-reading {
+  .landscape-empty {
     grid-template-columns: 1fr;
     gap: 18px;
   }
+
+  .matrix-catalog { grid-template-columns: 1fr; }
 
   .matrix-panel > header {
     display: grid;

@@ -6,13 +6,16 @@ import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import {
+  loadMacroReportIndex,
   loadReports,
   toProjectSummary,
+  type MacroReportIndexPayload,
   type ReportsPayload,
 } from '@/data/serving'
 import { labelDimensionValue } from '@/taxonomy/labels'
 
 const payload = ref<ReportsPayload>()
+const macroReports = ref<MacroReportIndexPayload>()
 const loadError = ref('')
 const report = computed(() => payload.value?.reports[0])
 
@@ -20,7 +23,10 @@ async function loadPageData(): Promise<void> {
   loadError.value = ''
   payload.value = undefined
   try {
-    payload.value = await loadReports()
+    ;[payload.value, macroReports.value] = await Promise.all([
+      loadReports(),
+      loadMacroReportIndex(),
+    ])
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取报告状态。'
   }
@@ -41,6 +47,14 @@ function formatPercent(value: number): string {
     maximumFractionDigits: 0,
   }).format(value)
 }
+
+function reportTypeLabel(type: MacroReportIndexPayload['reports'][number]['report_type']): string {
+  if (type === 'weekly') return '周报'
+  if (type === 'monthly') return '月报'
+  if (type === 'quarterly') return '季报'
+  if (type === 'trend') return '趋势报告'
+  return '专题报告'
+}
 </script>
 
 <template>
@@ -48,9 +62,9 @@ function formatPercent(value: number): string {
     <header class="page-header">
       <div>
         <p class="eyebrow">Insights & reports</p>
-        <h1 class="page-title">先读项目证据，再理解样本结构。</h1>
+        <h1 class="page-title">从经过验证的数字，读懂项目生态。</h1>
         <p class="page-lede">
-          报告只使用通过质量审查的项目分析；计数、构成和证据覆盖率均由程序确定性计算。
+          正式报告解释冻结统计，项目观察回到真实项目；模型不重新计算数字，每条结论都保留引用和限制。
         </p>
       </div>
     </header>
@@ -60,10 +74,47 @@ function formatPercent(value: number): string {
       :message="loadError"
       @retry="loadPageData"
     />
-    <DataLoadingNotice v-else-if="!payload" message="正在读取审核报告…" />
+    <DataLoadingNotice v-else-if="!payload || !macroReports" message="正在读取已验证报告…" />
     <DataScopeNotice v-else :meta="payload.meta" />
 
-    <template v-if="report">
+    <template v-if="payload && macroReports">
+      <section v-if="macroReports.reports.length" class="macro-report-section">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Validated macro reports</p>
+            <h2>正式研究报告</h2>
+            <p>共 {{ macroReports.total }} 份，全部通过数字、方向、证据等级和类型化引用校验。</p>
+          </div>
+        </div>
+        <div class="macro-report-grid">
+          <RouterLink
+            v-for="macroReport in macroReports.reports"
+            :key="macroReport.report_id"
+            class="macro-report-card panel"
+            :to="`/insights/reports/${macroReport.report_id}`"
+          >
+            <div class="macro-report-card__meta">
+              <span>{{ reportTypeLabel(macroReport.report_type) }}</span>
+              <span>{{ formatDate(macroReport.period_start) }}—{{ formatDate(macroReport.period_end) }}</span>
+            </div>
+            <h2>{{ macroReport.title }}</h2>
+            <p>{{ macroReport.executive_summary }}</p>
+            <footer>
+              <span>{{ macroReport.claim_count }} 条结论</span>
+              <span>阅读全文与统计引用 →</span>
+            </footer>
+          </RouterLink>
+        </div>
+      </section>
+
+      <template v-if="report">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Deterministic project digest</p>
+          <h2>近期项目观察</h2>
+          <p>这部分由程序直接汇总已审核项目，不是宏观趋势结论。</p>
+        </div>
+      </div>
       <section class="report-hero panel">
         <div class="report-hero__index" aria-hidden="true">
           <span>REPORT 01</span>
@@ -181,15 +232,16 @@ function formatPercent(value: number): string {
           <p>
             这里发布的是“已审核项目观察”，不是增长报告。只有达到最低样本门槛的审核结果才会形成报告。
           </p>
-          <RouterLink class="text-link" to="/methodology">查看完整方法与数据口径 →</RouterLink>
+          <RouterLink class="text-link" to="/data">查看完整方法与数据口径 →</RouterLink>
         </div>
         <ol>
           <li v-for="limitation in report.limitations" :key="limitation">{{ limitation }}</li>
         </ol>
       </section>
+      </template>
     </template>
 
-    <section v-else-if="payload" class="report-empty panel">
+    <section v-if="payload && macroReports && !report" class="report-empty panel">
       <div>
         <p class="eyebrow">Evidence before narrative</p>
         <h2>审核样本尚未达到报告发布门槛。</h2>
@@ -197,13 +249,22 @@ function formatPercent(value: number): string {
           当前需要至少 {{ payload.minimum_projects_per_report }}
           个通过质量审查的项目分析。达到门槛后，程序会自动生成首份近期项目观察。
         </p>
-        <RouterLink class="button button--primary" to="/methodology">查看发布方法</RouterLink>
+        <RouterLink class="button button--primary" to="/data">查看发布方法</RouterLink>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
+.macro-report-section { display: grid; gap: 16px; }
+.macro-report-grid { display: grid; gap: 14px; }
+.macro-report-card { display: grid; gap: 18px; padding: clamp(24px, 4vw, 42px); border-top: 3px solid var(--blue); }
+.macro-report-card__meta, .macro-report-card footer { display: flex; gap: 16px; justify-content: space-between; color: var(--ink-faint); font-family: var(--font-mono); font-size: 11px; }
+.macro-report-card h2 { max-width: 900px; margin: 0; font-size: clamp(28px, 4vw, 46px); }
+.macro-report-card > p { max-width: 960px; margin: 0; color: var(--ink-soft); }
+.macro-report-card footer { padding-top: 14px; border-top: 1px solid var(--line); }
+.macro-report-card footer span:last-child { color: var(--blue); font-weight: 700; }
+
 .report-hero {
   display: grid;
   grid-template-columns: minmax(210px, 0.34fr) minmax(0, 1fr);

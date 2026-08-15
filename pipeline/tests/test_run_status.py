@@ -138,7 +138,8 @@ def test_daily_publication_recommends_source_advancing_command(tmp_path: Path) -
     (run_directory / "prepared-summary.json").write_text("{}\n", encoding="utf-8")
     _write_state(run_directory, phase=DailyPhase.AGGREGATING)
 
-    inspection = inspect_runs(runs_root=runs_root).runs[0]
+    report = inspect_runs(runs_root=runs_root)
+    inspection = report.runs[0]
 
     assert inspection.run_kind is RunKind.DAILY
     assert inspection.recommended_action is RunRecoveryAction.PUBLISH
@@ -189,9 +190,44 @@ def test_completed_maintenance_run_accepts_maintenance_publication_summary(
 
     assert inspection.run_kind is RunKind.BACKFILL
     assert inspection.recommended_action is RunRecoveryAction.NONE
+
+
+def test_completed_run_accepts_analysis_promotion_summary(tmp_path: Path) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "backfill-promoted")
+    (run_directory / "backfill-summary.json").write_text("{}\n", encoding="utf-8")
+    (run_directory / "analysis-promotion-summary.json").write_text("{}\n", encoding="utf-8")
+    _write_state(run_directory, phase=DailyPhase.COMPLETED)
+
+    report = inspect_runs(runs_root=runs_root)
+    inspection = report.runs[0]
+
+    assert inspection.run_kind is RunKind.BACKFILL
+    assert inspection.recommended_action is RunRecoveryAction.NONE
     assert inspection.issues == []
     assert report.attention_run_count == 0
     assert not report.operator_attention_required
+
+
+def test_completed_empty_maintenance_run_does_not_require_publication(tmp_path: Path) -> None:
+    runs_root = tmp_path / "runs"
+    run_directory = create_daily_run_workspace(runs_root, "duplicate-only")
+    (run_directory / "manual-review-summary.json").write_text("{}\n", encoding="utf-8")
+    _write_state(
+        run_directory,
+        phase=DailyPhase.COMPLETED,
+        job_counts={
+            "pending": 0,
+            "approved": 0,
+            "review_required": 0,
+            "rejected": 0,
+        },
+    )
+
+    inspection = inspect_runs(runs_root=runs_root).runs[0]
+
+    assert inspection.recommended_action is RunRecoveryAction.NONE
+    assert inspection.issues == []
 
 
 def test_completed_daily_run_requires_daily_publication_summary(tmp_path: Path) -> None:

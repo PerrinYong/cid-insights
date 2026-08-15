@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
+
+import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
+import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
+import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
+import {
+  loadChartDatasetPage,
+  loadProjectReferences,
+  type ResearchResultPage,
+} from '@/data/serving'
+
+const route = useRoute()
+const resultPage = ref<ResearchResultPage>()
+const projectNames = ref(new Map<string, string>())
+const serverPage = ref(1)
+const localPage = ref(1)
+const loadError = ref('')
+const rowPageSize = 50
+
+const datasetId = computed(() => String(route.params.datasetId))
+const localPageCount = computed(() =>
+  Math.max(1, Math.ceil((resultPage.value?.items.length ?? 0) / rowPageSize)),
+)
+const rows = computed(() =>
+  (resultPage.value?.items ?? []).slice(
+    (localPage.value - 1) * rowPageSize,
+    localPage.value * rowPageSize,
+  ),
+)
+const columns = computed(() => [
+  ...new Set(rows.value.flatMap((row) => Object.keys(row).filter((key) => key !== 'project_ids'))),
+])
+
+async function loadPageData(): Promise<void> {
+  loadError.value = ''
+  resultPage.value = undefined
+  try {
+    const [payload, references] = await Promise.all([
+      loadChartDatasetPage(datasetId.value, serverPage.value),
+      loadProjectReferences(),
+    ])
+    resultPage.value = payload
+    projectNames.value = new Map(
+      references.projects.map((project) => [project.project_id, project.project_name]),
+    )
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : '无法读取完整图表数据。'
+  }
+}
+
+watch(datasetId, () => { serverPage.value = 1; localPage.value = 1; void loadPageData() }, { immediate: true })
+watch(serverPage, () => { localPage.value = 1; void loadPageData() })
+
+function valueText(value: unknown): string {
+  if (typeof value === 'number') return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6 }).format(value)
+  if (value == null) return '—'
+  if (typeof value === 'object') return JSON.stringify(value)
+  return String(value)
+}
+function projectIds(row: Record<string, unknown>): string[] { return Array.isArray(row.project_ids) ? row.project_ids.map(String) : [] }
+</script>
+
+<template>
+  <div class="page chart-dataset">
+    <header class="page-header"><div><p class="eyebrow">Complete chart dataset</p><h1 class="page-title">完整图表数据</h1><p class="page-lede">图表为可读性可以只绘制部分行；这里按页保留数据集的全部当前行和项目下钻。</p></div></header>
+    <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
+    <DataLoadingNotice v-else-if="!resultPage" message="正在读取完整图表数据页…" />
+    <template v-else>
+      <div class="dataset-meta panel"><span>数据集</span><strong>{{ datasetId }}</strong><span>文件页 {{ serverPage }} / {{ resultPage.page_count }}</span></div>
+      <section class="dataset-table panel"><table><thead><tr><th v-for="column in columns" :key="column">{{ column.replaceAll('_', ' ') }}</th><th>项目</th></tr></thead><tbody><tr v-for="(row, index) in rows" :key="index"><td v-for="column in columns" :key="column">{{ valueText(row[column]) }}</td><td><ResearchDetails v-if="projectIds(row).length" :title="`${projectIds(row).length} 个项目`" summary="查看项目"><div class="project-links"><RouterLink v-for="projectId in projectIds(row)" :key="projectId" :to="`/projects/${projectId}`">{{ projectNames.get(projectId) ?? '项目详情' }} →</RouterLink></div></ResearchDetails><span v-else>—</span></td></tr></tbody></table></section>
+      <nav class="pagination" aria-label="数据集分页"><button :disabled="serverPage === 1 && localPage === 1" @click="localPage > 1 ? localPage -= 1 : serverPage -= 1">上一页</button><span>文件 {{ serverPage }} / {{ resultPage.page_count }} · 表格 {{ localPage }} / {{ localPageCount }}</span><button :disabled="serverPage === resultPage.page_count && localPage === localPageCount" @click="localPage < localPageCount ? localPage += 1 : serverPage += 1">下一页</button></nav>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.dataset-meta { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 14px 18px; }
+.dataset-meta span { color: var(--ink-faint); font-size: 11px; }
+.dataset-meta strong { overflow-wrap: anywhere; font-family: var(--font-mono); }
+.dataset-table { overflow: auto; }
+.dataset-table table { width: 100%; min-width: 900px; border-collapse: collapse; }
+.dataset-table th, .dataset-table td { padding: 9px 11px; border-bottom: 1px solid var(--line); text-align: left; font-size: 11px; vertical-align: top; }
+.dataset-table th { position: sticky; top: 0; color: var(--ink-faint); background: var(--surface); }
+.project-links { display: grid; gap: 5px; min-width: 180px; }
+.project-links a { color: var(--blue); }
+.pagination { display: flex; gap: 14px; align-items: center; justify-content: center; }
+.pagination button { padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
+.pagination button:disabled { opacity: 0.45; }
+.pagination span { color: var(--ink-faint); font-size: 12px; }
+</style>

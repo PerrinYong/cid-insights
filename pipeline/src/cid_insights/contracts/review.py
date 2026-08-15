@@ -30,6 +30,11 @@ class TrendGuardrails(ContractModel):
     default_comparison_window_days: int = Field(ge=1)
     minimum_analysis_coverage_per_period: float = Field(default=0.1, ge=0, le=1)
     balance_segment_days: int = Field(default=30, ge=1)
+    formal_analysis_coverage: float = Field(default=0.9, ge=0, le=1)
+    confidence_level: float = Field(default=0.95, gt=0, lt=1)
+    false_discovery_rate: float = Field(default=0.05, gt=0, lt=1)
+    minimum_complete_periods: int = Field(default=8, ge=3)
+    minimum_material_effect_pp: float = Field(default=5.0, ge=0)
 
 
 class PublicationGuardrails(ContractModel):
@@ -49,6 +54,7 @@ class PublicationGuardrails(ContractModel):
 class AnalysisProvenancePolicy(ContractModel):
     eligible_agents: list[Literal["codex", "chatgpt"]] = Field(min_length=1)
     minimum_model_family: str = Field(min_length=1)
+    minimum_analysis_schema_version: Literal["2.0", "2.1", "2.2"] = "2.0"
 
 
 class QualityPolicy(ContractModel):
