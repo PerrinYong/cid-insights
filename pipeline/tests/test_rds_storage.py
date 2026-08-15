@@ -11,6 +11,14 @@ from cid_insights.storage.mysql import (
 )
 
 
+def test_mysql_migrations_use_stable_lf_bytes() -> None:
+    migrations = sorted(DEFAULT_MIGRATIONS_ROOT.glob("*.sql"))
+
+    assert migrations
+    for migration in migrations:
+        assert b"\r" not in migration.read_bytes(), migration.name
+
+
 def test_mysql_settings_are_loaded_without_exposing_credentials(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,

@@ -2,3 +2,4 @@ scripts/*.sh text eol=lf
 scripts/*.bat text eol=crlf
 scripts/*.ps1 text eol=crlf
 tests/fixtures/** text eol=lf
+pipeline/src/cid_insights/storage/migrations/*.sql text eol=lf
