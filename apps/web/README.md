@@ -44,3 +44,12 @@ API 模式下，前端构建物与数据版本独立发布；上线新数据无�
 生产 Browser Projection 不包含完整 `analytics.json`、`canonical.json`、`projects.json`、
 observations 或 association rules，且每个 JSON 不超过 500 KB。完整 Analytics 只进入 RDS
 Analytics 层。
+
+## 代码边界
+
+- `src/types/serving.ts`：浏览器 Serving JSON 的只读契约；
+- `src/data/serving-client.ts`：API / 静态回退请求、版本解析和请求缓存；
+- `src/data/serving-presentation.ts`：Serving 数据到组件展示模型的纯映射；
+- `src/data/serving.ts`：兼容既有导入路径的稳定门面；
+- `src/router/routes.ts`：路由声明、兼容重定向和页面元数据；
+- `src/router/index.ts`：Router 装配、管理员访问守卫和浏览器元数据同步。

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EvidenceState } from '@/types/presentation'
+import type { EvidenceState } from '@/types/view-models'
 
 defineProps<{
   state: EvidenceState

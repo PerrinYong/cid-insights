@@ -1,7 +1,7 @@
-const adminTokenKey = 'cid-insights-admin-token'
+const ADMIN_TOKEN_SESSION_KEY = 'cid-insights-admin-token'
 
 export function getAdminToken(): string {
-  return sessionStorage.getItem(adminTokenKey) ?? ''
+  return sessionStorage.getItem(ADMIN_TOKEN_SESSION_KEY) ?? ''
 }
 
 export function hasAdminToken(): boolean {
@@ -9,9 +9,9 @@ export function hasAdminToken(): boolean {
 }
 
 export function setAdminToken(token: string): void {
-  sessionStorage.setItem(adminTokenKey, token)
+  sessionStorage.setItem(ADMIN_TOKEN_SESSION_KEY, token)
 }
 
 export function clearAdminToken(): void {
-  sessionStorage.removeItem(adminTokenKey)
+  sessionStorage.removeItem(ADMIN_TOKEN_SESSION_KEY)
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { analysisStateLabels } from '@/components/data/analysis-state'
-import type { AnalysisState } from '@/types/presentation'
+import type { AnalysisState } from '@/types/view-models'
 
 const props = defineProps<{
   state: AnalysisState

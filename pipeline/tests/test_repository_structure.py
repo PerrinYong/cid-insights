@@ -54,6 +54,21 @@ def test_owner_control_plane_has_cross_platform_entry_points() -> None:
         assert (REPOSITORY_ROOT / relative_path).is_file(), relative_path
 
 
+def test_web_serving_and_router_responsibilities_are_separated() -> None:
+    expected_paths = (
+        "apps/web/src/types/serving.ts",
+        "apps/web/src/types/view-models.ts",
+        "apps/web/src/data/serving-client.ts",
+        "apps/web/src/data/serving-presentation.ts",
+        "apps/web/src/data/serving.ts",
+        "apps/web/src/router/routes.ts",
+        "apps/web/src/router/index.ts",
+    )
+
+    for relative_path in expected_paths:
+        assert (REPOSITORY_ROOT / relative_path).is_file(), relative_path
+
+
 def test_public_showcase_is_registered_as_an_isolated_submodule() -> None:
     gitmodules = (REPOSITORY_ROOT / ".gitmodules").read_text(encoding="utf-8")
     expected_url = "git@github.com:PerrinYong/chinese-independent-developer-insights.git"

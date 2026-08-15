@@ -1,4 +1,4 @@
-import type { AnalysisState } from '@/types/presentation'
+import type { AnalysisState } from '@/types/view-models'
 
 export const analysisStateLabels: Record<AnalysisState, string> = {
   verified: '已验证',

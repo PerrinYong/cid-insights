@@ -18,15 +18,17 @@ def require_api_store(request: Request) -> ApiStore:
     return configured_store
 
 
-def require_write_authorization(
-    request: Request,
-    authorization: Annotated[str | None, Header()] = None,
+def _require_bearer_token(
+    authorization: str | None,
+    expected_token: str | None,
+    *,
+    unavailable_detail: str,
+    invalid_detail: str,
 ) -> None:
-    expected_token = request.app.state.write_token
     if expected_token is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="write API is not configured",
+            detail=unavailable_detail,
         )
     scheme, _, supplied_token = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not secrets.compare_digest(
@@ -35,31 +37,33 @@ def require_write_authorization(
     ):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="invalid bearer token",
+            detail=invalid_detail,
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+
+def require_write_authorization(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+) -> None:
+    _require_bearer_token(
+        authorization,
+        request.app.state.write_token,
+        unavailable_detail="write API is not configured",
+        invalid_detail="invalid bearer token",
+    )
 
 
 def require_admin_authorization(
     request: Request,
     authorization: Annotated[str | None, Header()] = None,
 ) -> None:
-    expected_token = request.app.state.admin_token
-    if expected_token is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="administrator API is not configured",
-        )
-    scheme, _, supplied_token = (authorization or "").partition(" ")
-    if scheme.lower() != "bearer" or not secrets.compare_digest(
-        supplied_token,
-        expected_token,
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="invalid administrator bearer token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+    _require_bearer_token(
+        authorization,
+        request.app.state.admin_token,
+        unavailable_detail="administrator API is not configured",
+        invalid_detail="invalid administrator bearer token",
+    )
 
 
 ApiStoreDependency = Annotated[ApiStore, Depends(require_api_store)]

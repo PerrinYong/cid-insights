@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OverviewMetric } from '@/types/presentation'
+import type { OverviewMetric } from '@/types/view-models'
 
 defineProps<{
   metric: OverviewMetric

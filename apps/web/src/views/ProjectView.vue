@@ -18,7 +18,7 @@ import {
   type ServingProject,
 } from '@/data/serving'
 import { labelClaimKind, labelDimensionValue, labelSimilaritySignal } from '@/taxonomy/labels'
-import type { EvidenceState } from '@/types/presentation'
+import type { EvidenceState } from '@/types/view-models'
 
 const route = useRoute()
 const detail = ref<ProjectDetailPayload>()

@@ -204,6 +204,13 @@ FastAPI 后端只承担真实在线职责：
 当前 Web 是 Vue 3 + TypeScript + Vite + ECharts 6.1 的独立前端：
 
 - `src/data` 只读取版本化 Web JSON，并处理加载、缓存与展示适配；
+- `src/types/serving.ts` 只描述浏览器消费的 Serving 资源契约，`src/types/view-models.ts`
+  只描述组件使用的展示模型；
+- `src/data/serving-client.ts` 负责 API / 静态回退地址、请求与失败后缓存释放，
+  `src/data/serving-presentation.ts` 负责从 Serving 资源到展示模型的纯映射；
+- `src/data/serving.ts` 是稳定导入门面，保留既有调用路径，不承载实现；
+- `src/router/routes.ts` 保存路径、重定向与页面元数据，`src/router/index.ts` 只装配 History、
+  管理员守卫和浏览器文档元数据；
 - `src/components` 保存可复用的产品和可视化组件；
 - `src/views` 按用户任务组织页面；
 - `src/charts` 只负责图表库装配；
