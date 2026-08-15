@@ -29,6 +29,8 @@ from cid_insights.contracts.serving import (
     CurrentServingVersion,
     DataHealthPayload,
     OverviewPayload,
+    PresentationCoverageManifest,
+    PresentationPayload,
     ProjectIndexPayload,
     ReportsPayload,
     ServingManifest,
@@ -833,13 +835,22 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         "analytics/overview.json",
         "analytics/trends.json",
         "analytics/landscape.json",
+        "analytics/associations/index.json",
+        "analytics/chart-datasets/index.json",
+        "analytics/charts/index.json",
+        "analytics/matrices/index.json",
+        "analytics/signals/index.json",
+        "macro-reports/index.json",
         "overview.json",
+        "presentation-coverage.json",
+        "presentation.json",
         "projection.json",
         "projects/index.json",
         "projects/references.json",
         "projects/pages/001.json",
         "projects/search/001.json",
         "reports.json",
+        "research/index.json",
         "version-history.json",
         "projects/project-deadbeef.json",
         "projects/project-cafebabe.json",
@@ -848,6 +859,24 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert "projects.json" not in browser_paths
     assert not (browser_manifest_path.parent / "canonical.json").exists()
     assert (browser_manifest_path.parent / "projects/project-cafebabe.json").is_file()
+    presentation = PresentationPayload.model_validate_json(
+        (browser_manifest_path.parent / "presentation.json").read_text(encoding="utf-8")
+    )
+    assert [module.module_id for module in presentation.modules] == [
+        "overview",
+        "projects",
+        "insights",
+        "data",
+    ]
+    coverage = PresentationCoverageManifest.model_validate_json(
+        (browser_manifest_path.parent / "presentation-coverage.json").read_text(encoding="utf-8")
+    )
+    assert coverage.complete
+    assert all(entry.surfaced == entry.total for entry in coverage.entries)
+    assert all(
+        file.byte_count <= serving_module.BROWSER_MAX_DOCUMENT_BYTES
+        for file in browser_manifest.files
+    )
     browser_analytics = json.loads(
         (browser_manifest_path.parent / "analytics" / "trends.json").read_text(encoding="utf-8")
     )

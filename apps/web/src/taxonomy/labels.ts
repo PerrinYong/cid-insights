@@ -225,6 +225,7 @@ const dimensionNameLabels: Record<string, string> = {
   technical_domain: '技术范畴',
   technical_layer: '技术层级',
   technology: '明确技术',
+  pricing_model: '定价模式',
 }
 
 const claimKindLabels: Record<string, string> = {
@@ -259,4 +260,17 @@ export function labelSimilaritySignal(signal: string): string {
   }
 
   return signal
+}
+
+export function installPresentationLabels(registry: {
+  dimension_names: Record<string, string>
+  value_labels: Record<string, Record<string, string>>
+}): void {
+  Object.assign(dimensionNameLabels, registry.dimension_names)
+  for (const [dimension, labels] of Object.entries(registry.value_labels)) {
+    dimensionLabels[dimension] = {
+      ...(dimensionLabels[dimension] ?? {}),
+      ...labels,
+    }
+  }
 }

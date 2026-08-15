@@ -1,5 +1,9 @@
 # 新 Main Session 启动 Prompt
 
+> **历史启动 Prompt（已失效）**：本文保留旧 Campaign 的操作上下文，仅用于审计，不得继续执行。
+> 当前 2,788/2,788 全量刷新已经完成；后续只按当前正式资产和持久进度处理新增、实质变化或明确重分析项目。
+> 当前入口见[日常操作](日常操作.md)和[当前状态与差距](../planning/current-state.md)。
+
 请接手 CID Insights Project Insight 全量内容质量刷新。先完成程序化 Worker 资源优化的新契约验证，
 再从持久进度继续全量任务；不要恢复旧 Campaign，也不要跳过 Verify 或新 Pilot。
 

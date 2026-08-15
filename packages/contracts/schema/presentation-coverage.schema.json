@@ -1,0 +1,97 @@
+{
+  "$defs": {
+    "PresentationCoverageEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "result_type": {
+          "minLength": 1,
+          "title": "Result Type",
+          "type": "string"
+        },
+        "label": {
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "total": {
+          "minimum": 0,
+          "title": "Total",
+          "type": "integer"
+        },
+        "surfaced": {
+          "minimum": 0,
+          "title": "Surfaced",
+          "type": "integer"
+        },
+        "surface_route": {
+          "pattern": "^/",
+          "title": "Surface Route",
+          "type": "string"
+        },
+        "presentation": {
+          "enum": [
+            "main",
+            "deep",
+            "research"
+          ],
+          "title": "Presentation",
+          "type": "string"
+        },
+        "note": {
+          "minLength": 1,
+          "title": "Note",
+          "type": "string"
+        }
+      },
+      "required": [
+        "result_type",
+        "label",
+        "total",
+        "surfaced",
+        "surface_route",
+        "presentation",
+        "note"
+      ],
+      "title": "PresentationCoverageEntry",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "data_version": {
+      "title": "Data Version",
+      "type": "string"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "complete": {
+      "title": "Complete",
+      "type": "boolean"
+    },
+    "entries": {
+      "items": {
+        "$ref": "#/$defs/PresentationCoverageEntry"
+      },
+      "minItems": 1,
+      "title": "Entries",
+      "type": "array"
+    }
+  },
+  "required": [
+    "data_version",
+    "generated_at",
+    "complete",
+    "entries"
+  ],
+  "title": "PresentationCoverageManifest",
+  "type": "object"
+}

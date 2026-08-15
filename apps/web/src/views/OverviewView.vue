@@ -7,15 +7,19 @@ import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import DataScopeNotice from '@/components/data/DataScopeNotice.vue'
 import MetricCard from '@/components/data/MetricCard.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
+import ModuleMap from '@/components/presentation/ModuleMap.vue'
+import ReadingGuide from '@/components/presentation/ReadingGuide.vue'
 import {
   loadOverviewAnalytics,
   loadOverview,
+  loadPresentation,
   loadReports,
   toOverviewMetric,
   toProjectSummary,
   type AnalyticsPayload,
   type CrossTabCell,
   type OverviewPayload,
+  type PresentationPayload,
   type ReportsPayload,
 } from '@/data/serving'
 import { labelDimensionValue } from '@/taxonomy/labels'
@@ -25,6 +29,7 @@ const ChartPanel = defineAsyncComponent(() => import('@/components/charts/ChartP
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()
 const reports = ref<ReportsPayload>()
+const presentation = ref<PresentationPayload>()
 const loadError = ref('')
 const analyticsLoadError = ref('')
 const reportsLoadError = ref('')
@@ -60,8 +65,12 @@ async function loadPageData(): Promise<void> {
   overview.value = undefined
   analytics.value = undefined
   reports.value = undefined
+  presentation.value = undefined
   try {
-    overview.value = await loadOverview()
+    ;[overview.value, presentation.value] = await Promise.all([
+      loadOverview(),
+      loadPresentation(),
+    ])
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取发布数据。'
     return
@@ -209,8 +218,8 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
         </h1>
         <p>把公开项目资料转化为可追踪、可比较、可用于行动的产品与技术洞察。</p>
         <div class="hero__actions">
-          <RouterLink class="button button--primary" to="/discover">浏览已分析项目</RouterLink>
-          <RouterLink class="button" to="/methodology">了解数据方法</RouterLink>
+          <RouterLink class="button button--primary" to="/projects">浏览项目库</RouterLink>
+          <RouterLink class="button" to="/data">了解数据方法</RouterLink>
         </div>
       </div>
       <aside class="signal">
@@ -223,9 +232,15 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
         </p>
         <div class="signal__footer">
           <span>Schema 2.0 · Taxonomy {{ overview?.meta.taxonomy_version ?? '—' }}</span>
-          <RouterLink to="/methodology">查看限制 →</RouterLink>
+          <RouterLink to="/data">查看限制 →</RouterLink>
         </div>
       </aside>
+    </section>
+
+    <section v-if="presentation" class="overview-map">
+      <div class="section-heading"><div><p class="eyebrow">Start here</p><h2>这个网站包含什么</h2><p>从上到下先建立全局认识，也可以直接进入与你的问题最相关的模块。</p></div></div>
+      <ModuleMap :modules="presentation.modules" compact />
+      <ReadingGuide :levels="presentation.reading_levels" />
     </section>
 
     <section v-if="metrics.length" aria-label="数据概览" class="metrics-strip">
@@ -239,7 +254,7 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
           <h2>已经完成证据审查的项目</h2>
           <p>每个项目保留事实、推断、来源、固定仓库版本和未知信息。</p>
         </div>
-        <RouterLink class="text-link" to="/discover">查看发现页 →</RouterLink>
+        <RouterLink class="text-link" :to="{ path: '/projects', query: { analysis: 'approved' } }">查看全部已分析项目 →</RouterLink>
       </div>
       <div v-if="highlightedProjects.length" class="project-grid">
         <ProjectCard
@@ -304,7 +319,7 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
           <h2>已达到门槛的聚合观察</h2>
           <p>所有数字由正式分析资产确定性计算，并保留项目下钻和样本限制。</p>
         </div>
-        <RouterLink class="text-link" to="/methodology">查看统计门槛 →</RouterLink>
+          <RouterLink class="text-link" to="/data">查看统计门槛 →</RouterLink>
       </div>
       <div class="insight-grid">
         <article v-if="publishedUserTaskCells.length" class="insight-card panel">
@@ -336,7 +351,7 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
               </RouterLink>
             </li>
           </ul>
-          <RouterLink class="text-link" to="/landscape">查看完整图谱 →</RouterLink>
+          <RouterLink class="text-link" to="/insights/landscape">查看完整图谱 →</RouterLink>
         </article>
         <article v-if="latestReport" class="insight-card insight-card--report panel">
           <div>
@@ -365,7 +380,7 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
               </dd>
             </div>
           </dl>
-          <RouterLink class="text-link" to="/reports">阅读项目观察 →</RouterLink>
+          <RouterLink class="text-link" to="/insights/reports">阅读研究报告 →</RouterLink>
         </article>
       </div>
     </section>
@@ -377,7 +392,7 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
           <h2>聚合洞察尚未达到发布门槛</h2>
           <p>扩大已审核项目样本后，系统会自动生成用户任务图谱与项目观察。</p>
         </div>
-        <RouterLink class="text-link" to="/methodology">查看发布门槛 →</RouterLink>
+        <RouterLink class="text-link" to="/data">查看发布门槛 →</RouterLink>
       </div>
     </section>
   </div>
@@ -488,6 +503,8 @@ const sourceBoardOption = computed<EChartsCoreOption>(() => {
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
+
+.overview-map { display: grid; gap: 16px; }
 
 .metrics-strip > * + * {
   border-left: 1px solid var(--line);

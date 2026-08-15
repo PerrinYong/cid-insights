@@ -345,6 +345,11 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 - 统一处理加载、错误、部分可用、过期和空状态；
 - 重要结果显示来源和限制。
 
+当前 Web 呈现迭代在上述发布边界内增加确定性的 Presentation Compile：它只投影已经验证的
+Project、Analytics 和 Macro 资产，不重新计算统计或生成新的研究结论；输出页面级 View Model、
+统一展示标签以及成果覆盖清单。该能力已经在 Browser Projection 发布阶段实现，详细契约见
+`docs/planning/web-presentation-implementation.md`。
+
 ## 4. 批次状态机
 
 建议状态：
@@ -494,6 +499,10 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - 图表组件接收明确数据和口径，不自行猜测；
 - URL 保存筛选状态；
 - 来源、证据、质量状态使用共享组件；
+- 面向非专业读者的默认层只呈现结论、通俗解释和关键数据，专业口径与完整结果通过深度内容和
+  研究详情逐层展开；
+- 页面模块、指标、图表与正式结果对象必须可追踪，折叠、分页和详情入口不能成为遗漏成果的理由；
+- 内部 ID、snake_case 枚举和字段名先经过 Presentation Label Registry，再进入用户可见界面；
 - 核心页面支持服务端或静态预生成的可发现元数据；
 - 设计令牌统一颜色、字体、间距、圆角、图表和状态。
 
@@ -536,7 +545,7 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - ECS、Nginx、FastAPI、Vue Web 与 HTTPS 域名已经上线；Docker Compose 运行时由当前发布流程
   管理，历史宿主机 systemd/Nginx 只保留为首次迁移失败时的回滚点；
 - RDS Migration、私网连接、认证上传、增量项目数据和公开读取 API 已完成真实联调；
-- 初始 2,725 个项目已完成 Project Analysis 2.2 / Taxonomy 2026.2 双视角 Insight 并持久化。
+- 当前 2,788 个规范项目已完成 Project Analysis 2.2 / Taxonomy 2026.2 双视角 Insight 并持久化。
 
 实施与运营仍需细化：
 

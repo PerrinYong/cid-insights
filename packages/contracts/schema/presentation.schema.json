@@ -1,0 +1,158 @@
+{
+  "$defs": {
+    "PresentationModule": {
+      "additionalProperties": false,
+      "properties": {
+        "module_id": {
+          "enum": [
+            "overview",
+            "projects",
+            "insights",
+            "data"
+          ],
+          "title": "Module Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        },
+        "route": {
+          "pattern": "^/",
+          "title": "Route",
+          "type": "string"
+        },
+        "tasks": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 8,
+          "minItems": 1,
+          "title": "Tasks",
+          "type": "array"
+        }
+      },
+      "required": [
+        "module_id",
+        "label",
+        "summary",
+        "route",
+        "tasks"
+      ],
+      "title": "PresentationModule",
+      "type": "object"
+    },
+    "PresentationReadingLevel": {
+      "additionalProperties": false,
+      "properties": {
+        "level_id": {
+          "enum": [
+            "quick",
+            "deep",
+            "research"
+          ],
+          "title": "Level Id",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "level_id",
+        "label",
+        "summary"
+      ],
+      "title": "PresentationReadingLevel",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "default": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "data_version": {
+      "title": "Data Version",
+      "type": "string"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "title": "Generated At",
+      "type": "string"
+    },
+    "modules": {
+      "items": {
+        "$ref": "#/$defs/PresentationModule"
+      },
+      "maxItems": 4,
+      "minItems": 4,
+      "title": "Modules",
+      "type": "array"
+    },
+    "reading_levels": {
+      "items": {
+        "$ref": "#/$defs/PresentationReadingLevel"
+      },
+      "maxItems": 3,
+      "minItems": 3,
+      "title": "Reading Levels",
+      "type": "array"
+    },
+    "dimension_names": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Dimension Names",
+      "type": "object"
+    },
+    "value_labels": {
+      "additionalProperties": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "title": "Value Labels",
+      "type": "object"
+    },
+    "evidence_grades": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Evidence Grades",
+      "type": "object"
+    }
+  },
+  "required": [
+    "data_version",
+    "generated_at",
+    "modules",
+    "reading_levels",
+    "dimension_names",
+    "value_labels",
+    "evidence_grades"
+  ],
+  "title": "PresentationPayload",
+  "type": "object"
+}

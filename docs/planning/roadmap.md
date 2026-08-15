@@ -65,7 +65,7 @@
 Analysis Job、Agent 研究契约、Evidence 来源快照、质量分流、正式晋级、确定性指标、
 DuckDB / Parquet、SQL 对账、不可变 Serving 和 Web 数据发布已经在真实数据上形成闭环；
 MySQL 增量存储、周期 Report 绑定和轻量 Web Release 已实现并完成真实 RDS 基础联调；初始
-2,725 个规范项目已全部达到 Project Analysis 2.2 / Taxonomy 2026.2 当前质量门槛。准确进度由
+2,788 个规范项目已全部达到 Project Analysis 2.2 / Taxonomy 2026.2 当前质量门槛。准确进度由
 `Status` 脚本和 [当前状态与差距](current-state.md)提供。
 
 ### 完成定义
@@ -111,7 +111,9 @@ MySQL 增量存储、周期 Report 绑定和轻量 Web Release 已实现并完�
 Project、Trends、Landscape、Reports 和 Methodology 均消费真实版本化数据，已具备搜索、
 筛选、详情、证据下钻、图表数据表、错误恢复、移动端和键盘回归。公开 Beta 已发布到
 Project Owner 个人博客子域名 `cidi.pystone.net`，由 ECS 上的 Nginx、FastAPI 和 Vue Web
-提供服务；最新本地数据仍需经过显式验证和 Web Release 切换才进入线上。
+提供服务。本地下一版已经按 [Web 数据成果呈现实施方案](web-presentation-implementation.md)完成
+四域导航、普通语言、模块地图、渐进阅读、Macro 报告中心、项目商业模块、趋势/图谱详情、完整
+研究入口和确定性 coverage manifest；尚未执行生产发布，下一步是发布验收和真实用户理解验证。
 
 ## 5. 阶段 3：稳定内容产品
 
@@ -143,9 +145,9 @@ Project Owner 个人博客子域名 `cidi.pystone.net`，由 ECS 上的 Nginx、
 - 用户能够从内容继续探索项目。
 
 **当前状态：工程能力已实现，运营节奏尚未完成。** Macro Job、冻结指标、双主线报告、指标
-复算、确定性验证、上传与 Web Release 依赖门禁均已具备；现有早期 Macro Report 1.0 不满足
-当前 2.1 验证门槛，数据库尚无正式 validated 报告。下一步是跑稳周报、月报、趋势与专题的
-生产和发布节奏。
+复算、确定性验证、上传与 Web Release 依赖门禁均已具备；当前周报、月报和长期趋势报告均已
+validated 并通过 API 发布，本地下一版也已把这些报告及其 Typed Reference 接入 Web。下一步是
+完成 Web 发布验收，并跑稳周报、月报、趋势与专题的生产和发布节奏。
 
 ## 6. 阶段 4：洞察产品化
 
@@ -169,8 +171,7 @@ Project Owner 个人博客子域名 `cidi.pystone.net`，由 ECS 上的 Nginx、
 私有生产、公开 Web、公开摘要仓库和内容业务的边界已经由
 [ADR 0007](../adr/0007-private-production-public-publication.md)确定。公开成果仓库及其
 submodule 边界、个人博客子域名、ECS/RDS 基础部署和首次项目数据装载已经完成。下一阶段
-需要将最新全覆盖数据切换到线上 current Web Release、生成并验证首份当前契约宏观报告，跑稳周报、月报、
-趋势和专题的生产发布节奏，并建立公开摘要的受控更新与内容分发。后端 API 继续承担公开读取
-和受认证写入；自动日常循环在 Owner 明确恢复前保持暂停。操作入口见
-[日常操作](../operations/日常操作.md)，功能细节仍使用
-[实施方案输入模板](implementation-input-template.md)约束范围和验收。
+需要优先执行[Web 数据成果呈现实施方案](web-presentation-implementation.md)，完整呈现 current
+Project Insight、Research Analytics 和 validated Macro Report，同时跑稳周报、月报、趋势和专题的
+生产发布节奏，并建立公开摘要的受控更新与内容分发。后端 API 继续承担公开读取和受认证写入；
+自动日常循环在 Owner 明确恢复前保持暂停。操作入口见[日常操作](../operations/日常操作.md)。

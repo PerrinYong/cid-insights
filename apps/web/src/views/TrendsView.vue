@@ -12,19 +12,26 @@ import EvidenceGrade from '@/components/data/EvidenceGrade.vue'
 import {
   loadProjectReferences,
   loadOverview,
+  loadSignalIndex,
   loadTrendsAnalytics,
   type AnalyticsPayload,
   type OverviewPayload,
   type ProjectReferencePayload,
+  type SignalIndexPayload,
 } from '@/data/serving'
+import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
 
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()
 const projectIndex = ref<ProjectReferencePayload>()
+const signalIndex = ref<SignalIndexPayload>()
 const loadError = ref('')
 const projectIndexError = ref('')
 const selectedMonths = ref<12 | 24 | 0>(12)
-const dataReady = computed(() => Boolean(overview.value && analytics.value))
+const signalDimension = ref('all')
+const signalGrade = ref('all')
+const signalPage = ref(1)
+const dataReady = computed(() => Boolean(overview.value && analytics.value && signalIndex.value))
 
 async function loadPageData(): Promise<void> {
   loadError.value = ''
@@ -32,6 +39,7 @@ async function loadPageData(): Promise<void> {
   overview.value = undefined
   analytics.value = undefined
   projectIndex.value = undefined
+  signalIndex.value = undefined
   void loadOverview()
     .then((payload) => { overview.value = payload })
     .catch((error: unknown) => {
@@ -47,6 +55,11 @@ async function loadPageData(): Promise<void> {
     .catch((error: unknown) => {
       projectIndexError.value =
         error instanceof Error ? error.message : '代表项目索引暂时不可用。'
+    })
+  void loadSignalIndex()
+    .then((payload) => { signalIndex.value = payload })
+    .catch((error: unknown) => {
+      loadError.value = error instanceof Error ? error.message : '无法读取完整趋势信号。'
     })
 }
 
@@ -78,12 +91,23 @@ const researchChartIds = [
   'chart-calendar_month-technical_domain',
   'chart-calendar_month-human_need',
 ]
-const researchCandidates = computed(
-  () => analytics.value?.research.insight_candidates.slice(0, 8) ?? [],
+const leadingSignals = computed(() => signalIndex.value?.signals.slice(0, 6) ?? [])
+const signalDimensions = computed(() => Object.keys(signalIndex.value?.dimension_counts ?? {}))
+const filteredSignals = computed(() =>
+  (signalIndex.value?.signals ?? []).filter(
+    (signal) =>
+      (signalDimension.value === 'all' || signal.dimension === signalDimension.value) &&
+      (signalGrade.value === 'all' || signal.evidence_grade === signalGrade.value),
+  ),
 )
-const researchComparisons = computed(
-  () => new Map(analytics.value?.research.comparisons.map((item) => [item.comparison_id, item])),
+const visibleSignals = computed(() =>
+  filteredSignals.value.slice((signalPage.value - 1) * 20, signalPage.value * 20),
 )
+const signalPageCount = computed(() => Math.max(1, Math.ceil(filteredSignals.value.length / 20)))
+
+function resetSignalPage(): void {
+  signalPage.value = 1
+}
 const percentage = new Intl.NumberFormat('zh-CN', {
   style: 'percent',
   maximumFractionDigits: 1,
@@ -261,21 +285,76 @@ const statusOption = computed<EChartsCoreOption>(() => {
         </div>
         <p>{{ analytics.research.temporal_semantics.public_interpretation }}</p>
       </header>
-      <div v-if="researchCandidates.length" class="research-signals">
-        <article v-for="candidate in researchCandidates" :key="candidate.insight_id" class="panel">
-          <EvidenceGrade :grade="candidate.evidence_grade" />
-          <h3>{{ candidate.question }}</h3>
-          <p v-if="researchComparisons.get(candidate.comparison_id)">
-            近期 {{ percentage.format(researchComparisons.get(candidate.comparison_id)!.recent_share) }}；
-            基线 {{ percentage.format(researchComparisons.get(candidate.comparison_id)!.baseline_share) }}；
-            变化 {{ researchComparisons.get(candidate.comparison_id)!.share_change_pp.toFixed(1) }} 个百分点。
+      <div v-if="leadingSignals.length" class="research-signals">
+        <RouterLink
+          v-for="signal in leadingSignals"
+          :key="signal.insight_id"
+          class="panel"
+          :to="`/insights/trends/${signal.insight_id}`"
+        >
+          <EvidenceGrade :grade="signal.evidence_grade" />
+          <h3>{{ signal.question }}</h3>
+          <p>
+            近期 {{ percentage.format(signal.recent_share) }}；基线
+            {{ percentage.format(signal.baseline_share) }}；变化
+            {{ signal.share_change_pp.toFixed(1) }} 个百分点。
           </p>
-          <small>{{ candidate.limitations[0] }}</small>
-        </article>
+          <small>查看指标口径、代表项目与解释边界 →</small>
+        </RouterLink>
       </div>
       <div v-else class="research-empty panel">
         当前没有达到实际幅度门槛的变化；“无结论”是正式研究结果。
       </div>
+    </section>
+
+    <section v-if="dataReady" class="signal-catalog" aria-labelledby="signal-catalog-title">
+      <header class="section-heading">
+        <div>
+          <p class="eyebrow">Complete signal catalog</p>
+          <h2 id="signal-catalog-title">完整趋势信号</h2>
+          <p>共 {{ signalIndex?.total }} 条；筛选只改变当前视图，不删除或隐藏正式结果。</p>
+        </div>
+      </header>
+      <div class="signal-filters panel">
+        <label>
+          分析维度
+          <select v-model="signalDimension" @change="resetSignalPage">
+            <option value="all">全部维度</option>
+            <option v-for="dimension in signalDimensions" :key="dimension" :value="dimension">
+              {{ labelDimension(dimension) }}（{{ signalIndex?.dimension_counts[dimension] }}）
+            </option>
+          </select>
+        </label>
+        <label>
+          证据等级
+          <select v-model="signalGrade" @change="resetSignalPage">
+            <option value="all">全部等级</option>
+            <option value="strong">强证据</option>
+            <option value="moderate">中等证据</option>
+            <option value="watch">观察信号</option>
+          </select>
+        </label>
+        <span>{{ filteredSignals.length }} 条结果</span>
+      </div>
+      <div class="signal-table-wrap panel">
+        <table class="signal-table">
+          <thead><tr><th>信号</th><th>维度</th><th>近期 / 基线</th><th>变化</th><th>证据</th></tr></thead>
+          <tbody>
+            <tr v-for="signal in visibleSignals" :key="signal.insight_id">
+              <th scope="row"><RouterLink :to="`/insights/trends/${signal.insight_id}`">{{ signal.metric_name }}</RouterLink></th>
+              <td>{{ labelDimension(signal.dimension ?? 'not_applicable') }}<small v-if="signal.dimension_value">{{ labelDimensionValue(signal.dimension ?? '', signal.dimension_value) }}</small></td>
+              <td>{{ percentage.format(signal.recent_share) }} / {{ percentage.format(signal.baseline_share) }}</td>
+              <td :class="signal.share_change_pp >= 0 ? 'positive' : 'negative'">{{ signal.share_change_pp >= 0 ? '+' : '' }}{{ signal.share_change_pp.toFixed(1) }} pp</td>
+              <td><EvidenceGrade :grade="signal.evidence_grade" /></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <nav class="pagination" aria-label="趋势信号分页">
+        <button :disabled="signalPage === 1" @click="signalPage -= 1">上一页</button>
+        <span>第 {{ signalPage }} / {{ signalPageCount }} 页</span>
+        <button :disabled="signalPage === signalPageCount" @click="signalPage += 1">下一页</button>
+      </nav>
     </section>
 
     <section v-if="dataReady" class="research-charts">
@@ -520,6 +599,27 @@ const statusOption = computed<EChartsCoreOption>(() => {
   color: var(--ink-faint);
 }
 
+.research-signals a { display: block; color: inherit; text-decoration: none; }
+.signal-catalog { display: grid; gap: 14px; }
+.signal-filters { display: flex; gap: 18px; align-items: end; padding: 16px; }
+.signal-filters label { display: grid; gap: 5px; color: var(--ink-faint); font-size: 12px; }
+.signal-filters select { min-width: 180px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.signal-filters > span { margin-left: auto; color: var(--ink-faint); font-size: 12px; }
+.signal-table-wrap { overflow-x: auto; }
+.signal-table { width: 100%; min-width: 820px; border-collapse: collapse; }
+.signal-table th, .signal-table td { padding: 13px 15px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
+.signal-table thead th { color: var(--ink-faint); font-size: 11px; font-weight: 650; }
+.signal-table tbody th { max-width: 320px; }
+.signal-table tbody th a { color: var(--blue); }
+.signal-table td { font-family: var(--font-mono); font-size: 12px; }
+.signal-table td small { display: block; color: var(--ink-faint); font-family: var(--font-sans); }
+.positive { color: #256152; }
+.negative { color: #8a493f; }
+.pagination { display: flex; gap: 14px; align-items: center; justify-content: center; }
+.pagination button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
+.pagination button:disabled { opacity: 0.45; cursor: not-allowed; }
+.pagination span { color: var(--ink-faint); font-size: 12px; }
+
 @media (max-width: 720px) {
   .trend-callout {
     grid-template-columns: 1fr;
@@ -532,5 +632,9 @@ const statusOption = computed<EChartsCoreOption>(() => {
   .research-signals {
     grid-template-columns: 1fr;
   }
+
+  .signal-filters { align-items: stretch; flex-direction: column; }
+
+  .signal-filters > span { margin-left: 0; }
 }
 </style>

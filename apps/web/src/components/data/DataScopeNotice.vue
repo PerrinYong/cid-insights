@@ -52,7 +52,7 @@ const analysisCoverage = computed(() => {
       <p class="data-scope__version">
         数据版本 {{ meta.data_version }} · 上游 revision {{ meta.source_revision.slice(0, 8) }}
       </p>
-      <RouterLink to="/methodology">查看完整方法与数据健康 →</RouterLink>
+      <RouterLink to="/data">查看完整方法与数据健康 →</RouterLink>
     </details>
   </aside>
 </template>

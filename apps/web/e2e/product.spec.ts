@@ -255,6 +255,55 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   expect(consoleErrors).toEqual([])
 })
 
+test('four product domains expose every compiled result family', async ({ page }) => {
+  const presentation = await loadPublishedPayload<{
+    modules: Array<{ module_id: string; label: string; route: string }>
+  }>('presentation.json')
+  const coverage = await loadPublishedPayload<{
+    complete: boolean
+    entries: Array<{ result_type: string; surfaced: number; total: number }>
+  }>('presentation-coverage.json')
+  const signals = await loadPublishedPayload<{ total: number }>('analytics/signals/index.json')
+  const matrices = await loadPublishedPayload<{ total: number }>('analytics/matrices/index.json')
+  const associations = await loadPublishedPayload<{ total: number }>(
+    'analytics/associations/index.json',
+  )
+  const macroReports = await loadPublishedPayload<{ total: number }>('macro-reports/index.json')
+
+  expect(presentation.modules.map((module) => module.module_id)).toEqual([
+    'overview',
+    'projects',
+    'insights',
+    'data',
+  ])
+  expect(coverage.complete).toBe(true)
+  expect(coverage.entries.every((entry) => entry.surfaced === entry.total)).toBe(true)
+
+  await page.goto('/')
+  const primaryNavigation = page.getByRole('navigation', { name: '主要导航' })
+  for (const module of presentation.modules) {
+    await expect(primaryNavigation.getByRole('link', { name: module.label })).toHaveAttribute(
+      'href',
+      module.route,
+    )
+  }
+
+  await page.goto('/insights/trends')
+  await expect(page.getByRole('heading', { name: '完整趋势信号' })).toBeVisible()
+  await expect(page.getByText(`共 ${signals.total} 条；筛选只改变当前视图，不删除或隐藏正式结果。`)).toBeVisible()
+
+  await page.goto('/insights/landscape')
+  await expect(page.getByRole('heading', { name: `全部 ${matrices.total} 个关系矩阵` })).toBeVisible()
+  await expect(page.getByRole('link', { name: `查看全部 ${associations.total} 条关联规则` })).toBeVisible()
+
+  await page.goto('/insights/reports')
+  await expect(page.getByRole('heading', { name: '正式研究报告' })).toBeVisible()
+  await expect(page.getByText(`共 ${macroReports.total} 份，全部通过数字、方向、证据等级和类型化引用校验。`)).toBeVisible()
+
+  await page.goto('/data')
+  await expect(page.getByRole('heading', { name: '完整成果均有 Web 入口' })).toBeVisible()
+})
+
 test('data pages expose the catalog and reviewed semantic sample as distinct scopes', async ({
   page,
 }) => {
@@ -296,14 +345,14 @@ test('data pages expose the catalog and reviewed semantic sample as distinct sco
   ).toBeVisible()
   await expect(
     scopeNotice.getByRole('link', { name: '查看完整方法与数据健康' }),
-  ).toHaveAttribute('href', '/methodology')
+  ).toHaveAttribute('href', '/data')
 })
 
 test('data pages distinguish loading from empty or insufficient samples', async ({ page }) => {
   const loadingCases = [
     {
-      path: '/discover',
-      message: '正在读取已审核项目…',
+      path: '/projects?analysis=approved',
+      message: '项目目录正在准备',
       prematureConclusion: '尚无达到发布门槛的项目分析。',
     },
     {
@@ -318,7 +367,7 @@ test('data pages distinguish loading from empty or insufficient samples', async 
     },
     {
       path: '/reports',
-      message: '正在读取审核报告…',
+      message: '正在读取已验证报告…',
       prematureConclusion: '审核样本尚未达到报告发布门槛。',
     },
     {
@@ -384,7 +433,7 @@ test('a transient serving failure can be retried without reloading the page', as
   await expect(
     page.getByRole('complementary', { name: '当前数据范围与限制' }),
   ).toBeVisible()
-  await expect(page).toHaveURL(/\/discover$/)
+  await expect(page).toHaveURL(/\/projects\?analysis=approved$/)
   expect(pointerRequestCount).toBe(2)
 })
 

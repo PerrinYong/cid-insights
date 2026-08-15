@@ -260,6 +260,7 @@ def _publish_validated_outputs(
     frontend_manifest_path = publish_frontend_bundle(
         serving_manifest_path=serving_manifest_path,
         public_data_root=public_data_root,
+        macro_insight_root=serving_root.parent / "macro-insights",
     )
     return PublishedOutputs(
         promoted_analysis_count=promoted_analysis_count,

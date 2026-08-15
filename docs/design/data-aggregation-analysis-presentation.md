@@ -1,7 +1,7 @@
 # 数据聚合、分析与结果呈现设计
 
-> 版本：V2.1<br>
-> 日期：2026-08-10<br>
+> 版本：V2.2<br>
+> 日期：2026-08-15<br>
 > 状态：已接受并实现；统计方法以[研究统计与 Macro Insight](../data/research-analytics.md)为准
 
 ## 1. 决策摘要
@@ -86,13 +86,19 @@ Agent 不重新计算或修改数字，不将相关性写成因果，不绕过�
 
 ### 2.4 产品呈现
 
-页面围绕三个能力组织：
+页面围绕四个用户任务组织：
 
 | 能力 | 用户问题 |
 |---|---|
-| 观察 | 最近新增什么，什么值得关注 |
-| 探索 | 哪些项目解决相似问题，采用不同机制 |
-| 洞察 | 项目共同反映什么需求、模式和技术变化 |
+| 找项目 | 有哪些项目，服务谁，解决什么问题 |
+| 看变化 | 哪些需求、产品形态和技术方向发生变化 |
+| 看关系 | 哪些用户、任务、能力、形态和技术更常共同出现 |
+| 读结论 | 这些数字综合起来可能意味着什么，有哪些反证和限制 |
+
+产品不是把全部专业对象平铺在同一阅读平面，而是把同一份 current 正式结果确定性编译为“快速
+理解、深入分析、研究详情”三层。默认页面服务普通读者，专业用户继续下钻到数量、分母、区间、
+Typed Reference、Claim、Evidence、运行版本和方法。任何层级调整都不能删除正式语义或引入第二份
+手工正文。
 
 ## 3. 主链路
 
@@ -334,25 +340,21 @@ agent-run.json
 
 ## 10. 页面与阅读层级
 
-```text
-Overview
-Discover
-Projects
-Project
-Trends
-Landscape
-Reports
-Methodology
-```
-
-标签不作为孤立的主导航，而是贯穿筛选、下钻和相关内容。
+一级产品域收敛为“总览、项目库、生态洞察、数据与方法”。Discover 的内容迁移为项目库精选；
+Trends、Landscape 和 Reports 作为生态洞察的变化、关系和综合解释三个视角。完整页面、路由与迁移
+规则见[产品信息架构](../product/information-architecture.md)。标签不作为孤立的主导航，而是贯穿
+筛选、下钻和相关内容。
 
 | 层级 | 内容 | 目标 |
 |---|---|---|
-| L0 | 一句话结论、核心数字 | 5 秒理解 |
-| L1 | 图表、变化与比较 | 30 秒验证 |
-| L2 | 代表项目与分析内容 | 2–5 分钟探索 |
-| L3 | 原始证据、方法与版本 | 复核与信任 |
+| 快速理解 | 一句话结论、核心数字、解释边界 | 5—30 秒理解 |
+| 深入分析 | 图表、比较、代表项目和替代解释 | 2—5 分钟探索 |
+| 研究详情 | 统计对象、Evidence、方法与版本 | 复核、引用和信任 |
+
+确定性 Presentation Compile 负责中文标签、模块清单、View Model、页面间引用和成果覆盖清单，不
+调用 LLM，不重新计算统计。每类正式对象必须有主展示、深入展示或符合公开边界的研究入口；
+coverage manifest 在缺少去向时阻断 Web Release。详细契约与分阶段实现见
+[Web 数据成果呈现实施方案](../planning/web-presentation-implementation.md)。
 
 ## 11. 图表地图
 
@@ -385,7 +387,9 @@ Methodology
 - 状态同时使用文字、形状或线型，不只依赖颜色；
 - 桌面和移动保持同一信息顺序。
 
-视觉实现说明见[前端视觉框架](frontend-visual-framework.md)。
+所有页面先说明“本页回答什么问题”，长页提供带数量和解释的模块地图；每个关键结论按“结论、
+解释、数据、证据、方法”分层。图标只帮助扫描并始终配文字，用户可见标签由版本化 Presentation
+Label Registry 提供。视觉实现说明见[前端呈现与视觉框架](frontend-visual-framework.md)。
 
 ## 13. 日常运行
 
@@ -427,12 +431,16 @@ Methodology
 - Pytest、Vitest、Playwright、axe 与 CI 质量门槛；
 - 已持续发布通过 Codex / ChatGPT GPT-5.6 最低模型门槛的正式真实分析；当前数量由
   README 与 `docs/planning/current-state.md` 的受控数据区块确定，不在设计文档复制；
-- Macro Report 2.1 / Prompt 2.7、有界 Research Pack、Typed Reference、数字与措辞门禁、
+- Macro Report 2.1 / Prompt 2.8、有界 Research Pack、Typed Reference、数字与措辞门禁、
   确定性 Markdown 和自动确定性验证；
+- 当前周报、月报和长期趋势报告均已 validated 并通过 API 发布；现有 Web `Reports` 页面仍只展示
+  `recent_analysis_digest`，尚未消费这三类 Macro Report；
 - MySQL Migration 0005–0007、增量提交、轻量 Web Release、FastAPI 读写边界与 ECS 部署。
 
 后续产品化：
 
+- 按[Web 数据成果呈现实施方案](../planning/web-presentation-implementation.md)补齐 Macro 报告、
+  项目商业模块、四域导航、趋势/图谱详情、词典和 coverage manifest；
 - taxonomy 词表完整治理；
 - Owner 明确恢复后的 Macro Insight 无人值守周期调度；
 - ECS cron、日志轮转、失败告警与 RDS 备份恢复演练；

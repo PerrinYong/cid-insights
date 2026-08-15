@@ -43,6 +43,8 @@ onBeforeUnmount(() => observer?.disconnect())
       :spec="module.spec"
       :dataset="module.dataset"
       :drilldown-shard-size="module.drilldown_shard_size"
+      :full-row-count="module.full_row_count"
+      :data-page-count="module.data_page_count"
     />
     <DataLoadErrorNotice
       v-else-if="loadError"

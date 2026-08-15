@@ -158,9 +158,10 @@ Codex / ChatGPT 是单项目研究者，不是逐行标签 API：
 - 只能写入单任务输出目录；
 - 不计算全局指标，不修改正式数据或 taxonomy。
 
-当前由 Owner 通过 Codex / ChatGPT Main Session 或控制面显式启动；自动日常循环保持
-暂停。Desktop 内置子 Session 是并行项目研究的常规入口，Codex CLI 是有界串行或
-自动化备选；两者共用 Job、Prompt、Schema、Attempt 和 Finalize 门禁。
+当前由 Owner 通过 Main Session 或控制面显式启动；自动日常循环保持暂停。大型项目研究使用
+程序化 Supervisor 维护 Codex CLI Worker 池，程序负责领取、完成即补位、重试、Finalize 和恢复；
+Desktop 内置子 Session 只作为小范围、恢复或明确交互执行面的兼容入口。两者共用 Job、Prompt、
+Schema、Attempt 和 Finalize 门禁。
 
 ### 聚合级 Macro Insight Agent
 
@@ -174,7 +175,7 @@ Codex / ChatGPT 是单项目研究者，不是逐行标签 API：
 - 使用独立 Prompt、Schema、Agent Run 和质量门槛；
 - 周、月、季度或专题触发，通过确定性校验后进入发布边界。
 
-当前 Macro Report 2.1 / Prompt 2.7 已实现 Typed Reference、数字解析、证据等级、
+当前 Macro Report 2.1 / Prompt 2.8 已实现 Typed Reference、数字解析、证据等级、
 方向一致性、因果措辞和自动确定性验证门禁。
 
 ## 5. 内容与审核

@@ -23,8 +23,8 @@
 
 ## 设计
 
-- [数据聚合、分析与结果呈现](design/data-aggregation-analysis-presentation.md)：V2.1 项目研究、统计、Macro、存储和呈现总设计。
-- [前端视觉框架](design/frontend-visual-framework.md)：视觉语言、页面骨架、图表与响应式。
+- [数据聚合、分析与结果呈现](design/data-aggregation-analysis-presentation.md)：V2.2 项目研究、统计、Macro、存储和呈现总设计。
+- [前端呈现与视觉框架](design/frontend-visual-framework.md)：阅读层级、组件、视觉语言、图表、图标与响应式。
 
 ## 数据
 
@@ -54,6 +54,7 @@
 - [当前状态与差距](planning/current-state.md)：当前实现、生产验证、限制和下一步。
 - [项目定位对齐矩阵](planning/alignment-matrix.md)：定位章节、权威文档和功能状态映射。
 - [路线图](planning/roadmap.md)：阶段目标和完成定义。
+- [Web 数据成果呈现实施方案](planning/web-presentation-implementation.md)：完整成果、普通语言、目标路由、呈现编译与分阶段验收。
 - [实施方案输入模板](planning/implementation-input-template.md)：下轮功能方案的必要输入。
 
 ## 决策与术语

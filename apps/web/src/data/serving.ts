@@ -753,9 +753,252 @@ export interface ProjectReferencePayload {
   projects: Array<{ project_id: string; project_name: string }>
 }
 
+export interface PresentationModule {
+  module_id: 'overview' | 'projects' | 'insights' | 'data'
+  label: string
+  summary: string
+  route: string
+  tasks: string[]
+}
+
+export interface PresentationPayload {
+  schema_version: '1.0'
+  data_version: string
+  generated_at: string
+  modules: PresentationModule[]
+  reading_levels: Array<{
+    level_id: 'quick' | 'deep' | 'research'
+    label: string
+    summary: string
+  }>
+  dimension_names: Record<string, string>
+  value_labels: Record<string, Record<string, string>>
+  evidence_grades: Record<string, string>
+}
+
+export interface PresentationCoverageEntry {
+  result_type: string
+  label: string
+  total: number
+  surfaced: number
+  surface_route: string
+  presentation: 'main' | 'deep' | 'research'
+  note: string
+}
+
+export interface PresentationCoveragePayload {
+  schema_version: '1.0'
+  data_version: string
+  generated_at: string
+  complete: boolean
+  entries: PresentationCoverageEntry[]
+}
+
+export interface SignalSummary {
+  insight_id: string
+  question: string
+  metric_id: string
+  metric_name: string
+  dimension?: string | null
+  dimension_value?: string | null
+  direction: ResearchInsightCandidate['direction']
+  evidence_grade: EvidenceGrade
+  recent_share: number
+  baseline_share: number
+  share_change_pp: number
+  representative_projects: Array<{ project_id: string; project_name: string }>
+}
+
+export interface SignalIndexPayload {
+  schema_version: '1.0'
+  data_version: string
+  total: number
+  evidence_grade_counts: Record<string, number>
+  dimension_counts: Record<string, number>
+  signals: SignalSummary[]
+}
+
+export interface SignalDetailPayload {
+  schema_version: '1.0'
+  data_version: string
+  candidate: ResearchInsightCandidate
+  metric: ResearchMetricDefinition
+  comparison: ResearchComparison
+  trend?: ResearchTrend | null
+  chart_ids: string[]
+  representative_projects: Array<{ project_id: string; project_name: string }>
+}
+
+export interface MatrixIndexItem {
+  matrix_id: string
+  question: string
+  x_dimension: string
+  y_dimension: string
+  sample_size: number
+  cell_count: number
+  page_count: number
+}
+
+export interface MatrixIndexPayload {
+  schema_version: '1.0'
+  data_version: string
+  total: number
+  matrices: MatrixIndexItem[]
+}
+
+export interface ResearchResultPage<T = Record<string, unknown>> {
+  schema_version: '1.0'
+  data_version: string
+  collection: string
+  page: number
+  page_count: number
+  items: T[]
+}
+
+export interface AssociationRule {
+  antecedent_dimension: string
+  antecedent_value: string
+  consequent_dimension: string
+  consequent_value: string
+  support_count: number
+  support: number
+  confidence: number
+  lift: number
+  project_ids: string[]
+}
+
+export interface AssociationIndexPayload {
+  schema_version: '1.0'
+  data_version: string
+  total: number
+  page_count: number
+  dimensions: string[]
+}
+
+export interface ResearchCatalogPayload {
+  schema_version: '1.0'
+  data_version: string
+  analytics_run_id: string
+  collections: Array<{
+    collection: string
+    total: number
+    page_count: number
+    route: string
+  }>
+  known_limitations: string[]
+}
+
+export interface ChartIndexPayload {
+  schema_version: '1.0'
+  data_version: string
+  total: number
+  charts: Array<{
+    chart_id: string
+    family: ResearchChartSpec['family']
+    question: string
+    title: string
+    subtitle: string
+    metric_ids: string[]
+    limitations: string[]
+    dataset_id: string
+    row_count: number
+    display_row_count: number
+    data_page_count: number
+  }>
+}
+
+export interface MacroClaim {
+  claim_id: string
+  perspective: string
+  claim_type: string
+  kind?: string | null
+  headline: string
+  statement?: string | null
+  metric_ids: string[]
+  matrix_ids: string[]
+  insight_candidate_ids: string[]
+  comparison_ids: string[]
+  rolling_window_ids: string[]
+  trend_ids: string[]
+  chart_ids: string[]
+  project_ids: string[]
+  evidence_grade?: EvidenceGrade | null
+  alternative_explanations: string[]
+  limitations: string[]
+  confidence: number
+  caveats: string[]
+}
+
+export interface MacroReport {
+  report_id: string
+  data_version: string
+  generated_at: string
+  report_type: 'weekly' | 'monthly' | 'trend' | 'quarterly' | 'topic'
+  period_start: string
+  period_end: string
+  topic?: string | null
+  title: string
+  executive_summary: string
+  data_health_summary?: string | null
+  business_findings: MacroClaim[]
+  technology_findings: MacroClaim[]
+  social_findings: MacroClaim[]
+  cross_perspective_findings: MacroClaim[]
+  watch_signals: MacroClaim[]
+  counterevidence: MacroClaim[]
+  what_to_watch_next: string[]
+  limitations: string[]
+  validation_status: 'validated'
+}
+
+export interface MacroReportIndexPayload {
+  schema_version: '1.0'
+  data_version: string
+  total: number
+  reports: Array<{
+    report_id: string
+    report_type: MacroReport['report_type']
+    title: string
+    executive_summary: string
+    period_start: string
+    period_end: string
+    generated_at: string
+    claim_count: number
+    evidence_grade_counts: Record<string, number>
+  }>
+}
+
+export interface MacroReportDetailPayload {
+  schema_version: '1.0'
+  report: MacroReport
+  evidence: {
+    statistics: Array<{
+      statistic_reference_id: string
+      source_kind: string
+      source_id: string
+      field_path: string
+      observed_value: string | number | boolean | null
+    }>
+    claims: Array<{
+      claim_id: string
+      statistic_reference_ids: string[]
+      project_ids: string[]
+    }>
+  }
+  run: {
+    model: string
+    reasoning_effort: string
+    service_tier?: string | null
+    prompt_version: string
+    completed_at: string
+  }
+}
+
 export interface AnalyticsChartModule {
   schema_version: '1.0'
   drilldown_shard_size: number
+  full_row_count: number
+  data_page_count: number
   spec: ResearchChartSpec
   dataset: ResearchChartDataset
 }
@@ -778,6 +1021,14 @@ const projectPagePromises = new Map<number, Promise<ProjectPagePayload>>()
 const analyticsPromises = new Map<string, Promise<AnalyticsPayload>>()
 const chartPromises = new Map<string, Promise<AnalyticsChartModule>>()
 const drilldownPromises = new Map<string, Promise<AnalyticsDrilldownPayload>>()
+let presentationPromise: Promise<PresentationPayload> | undefined
+let presentationCoveragePromise: Promise<PresentationCoveragePayload> | undefined
+let signalIndexPromise: Promise<SignalIndexPayload> | undefined
+let matrixIndexPromise: Promise<MatrixIndexPayload> | undefined
+let associationIndexPromise: Promise<AssociationIndexPayload> | undefined
+let researchCatalogPromise: Promise<ResearchCatalogPayload> | undefined
+let chartIndexPromise: Promise<ChartIndexPayload> | undefined
+let macroReportIndexPromise: Promise<MacroReportIndexPayload> | undefined
 let reportsPromise: Promise<ReportsPayload> | undefined
 let analysisHealthPromise: Promise<AnalysisHealthPayload> | undefined
 let dataHealthPromise: Promise<DataHealthPayload> | undefined
@@ -931,6 +1182,174 @@ export async function loadProjectReferences(): Promise<ProjectReferencePayload> 
     },
   )
   return projectReferencesPromise
+}
+
+export async function loadPresentation(): Promise<PresentationPayload> {
+  presentationPromise = cacheUntilRejected(
+    presentationPromise,
+    () =>
+      versionedDataUrl('presentation.json').then((url) =>
+        fetchJson<PresentationPayload>(url),
+      ),
+    () => {
+      presentationPromise = undefined
+    },
+  )
+  return presentationPromise
+}
+
+export async function loadPresentationCoverage(): Promise<PresentationCoveragePayload> {
+  presentationCoveragePromise = cacheUntilRejected(
+    presentationCoveragePromise,
+    () =>
+      versionedDataUrl('presentation-coverage.json').then((url) =>
+        fetchJson<PresentationCoveragePayload>(url),
+      ),
+    () => {
+      presentationCoveragePromise = undefined
+    },
+  )
+  return presentationCoveragePromise
+}
+
+export async function loadSignalIndex(): Promise<SignalIndexPayload> {
+  signalIndexPromise = cacheUntilRejected(
+    signalIndexPromise,
+    () =>
+      versionedDataUrl('analytics/signals/index.json').then((url) =>
+        fetchJson<SignalIndexPayload>(url),
+      ),
+    () => {
+      signalIndexPromise = undefined
+    },
+  )
+  return signalIndexPromise
+}
+
+export async function loadSignal(insightId: string): Promise<SignalDetailPayload> {
+  const url = await versionedDataUrl(
+    `analytics/signals/${encodeURIComponent(insightId)}.json`,
+  )
+  return fetchJson<SignalDetailPayload>(url)
+}
+
+export async function loadMatrixIndex(): Promise<MatrixIndexPayload> {
+  matrixIndexPromise = cacheUntilRejected(
+    matrixIndexPromise,
+    () =>
+      versionedDataUrl('analytics/matrices/index.json').then((url) =>
+        fetchJson<MatrixIndexPayload>(url),
+      ),
+    () => {
+      matrixIndexPromise = undefined
+    },
+  )
+  return matrixIndexPromise
+}
+
+export async function loadMatrixPage(
+  matrixId: string,
+  page: number,
+): Promise<ResearchResultPage> {
+  const url = await versionedDataUrl(
+    `analytics/matrices/${encodeURIComponent(matrixId)}/pages/${String(page).padStart(3, '0')}.json`,
+  )
+  return fetchJson<ResearchResultPage>(url)
+}
+
+export async function loadAssociationIndex(): Promise<AssociationIndexPayload> {
+  associationIndexPromise = cacheUntilRejected(
+    associationIndexPromise,
+    () =>
+      versionedDataUrl('analytics/associations/index.json').then((url) =>
+        fetchJson<AssociationIndexPayload>(url),
+      ),
+    () => {
+      associationIndexPromise = undefined
+    },
+  )
+  return associationIndexPromise
+}
+
+export async function loadAssociationPage(
+  page: number,
+): Promise<ResearchResultPage<AssociationRule>> {
+  const url = await versionedDataUrl(
+    `analytics/associations/pages/${String(page).padStart(3, '0')}.json`,
+  )
+  return fetchJson<ResearchResultPage<AssociationRule>>(url)
+}
+
+export async function loadResearchCatalog(): Promise<ResearchCatalogPayload> {
+  researchCatalogPromise = cacheUntilRejected(
+    researchCatalogPromise,
+    () =>
+      versionedDataUrl('research/index.json').then((url) =>
+        fetchJson<ResearchCatalogPayload>(url),
+      ),
+    () => {
+      researchCatalogPromise = undefined
+    },
+  )
+  return researchCatalogPromise
+}
+
+export async function loadResearchPage(
+  collection: string,
+  page: number,
+): Promise<ResearchResultPage> {
+  if (!/^[a-z-]+$/.test(collection)) throw new Error('研究目录名称无效。')
+  const url = await versionedDataUrl(
+    `research/${collection}/pages/${String(page).padStart(3, '0')}.json`,
+  )
+  return fetchJson<ResearchResultPage>(url)
+}
+
+export async function loadChartIndex(): Promise<ChartIndexPayload> {
+  chartIndexPromise = cacheUntilRejected(
+    chartIndexPromise,
+    () =>
+      versionedDataUrl('analytics/charts/index.json').then((url) =>
+        fetchJson<ChartIndexPayload>(url),
+      ),
+    () => {
+      chartIndexPromise = undefined
+    },
+  )
+  return chartIndexPromise
+}
+
+export async function loadChartDatasetPage(
+  datasetId: string,
+  page: number,
+): Promise<ResearchResultPage> {
+  const url = await versionedDataUrl(
+    `analytics/chart-datasets/${encodeURIComponent(datasetId)}/pages/${String(page).padStart(3, '0')}.json`,
+  )
+  return fetchJson<ResearchResultPage>(url)
+}
+
+export async function loadMacroReportIndex(): Promise<MacroReportIndexPayload> {
+  macroReportIndexPromise = cacheUntilRejected(
+    macroReportIndexPromise,
+    () =>
+      versionedDataUrl('macro-reports/index.json').then((url) =>
+        fetchJson<MacroReportIndexPayload>(url),
+      ),
+    () => {
+      macroReportIndexPromise = undefined
+    },
+  )
+  return macroReportIndexPromise
+}
+
+export async function loadMacroReport(
+  reportId: string,
+): Promise<MacroReportDetailPayload> {
+  const url = await versionedDataUrl(
+    `macro-reports/${encodeURIComponent(reportId)}.json`,
+  )
+  return fetchJson<MacroReportDetailPayload>(url)
 }
 
 async function loadAnalyticsProjection(name: string): Promise<AnalyticsPayload> {

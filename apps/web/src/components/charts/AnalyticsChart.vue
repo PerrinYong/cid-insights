@@ -17,6 +17,8 @@ const props = defineProps<{
   spec: ResearchChartSpec
   dataset: ResearchChartDataset
   drilldownShardSize: number
+  fullRowCount: number
+  dataPageCount: number
 }>()
 
 const tableVisible = ref(false)
@@ -72,6 +74,12 @@ async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void
       autoresize
       @click="showProjectDrilldown"
     />
+    <div v-if="fullRowCount > dataset.rows.length" class="analytics-chart__scope">
+      图形为保证可读性展示 {{ dataset.rows.length }} / {{ fullRowCount }} 行；
+      <RouterLink :to="`/data/research/chart-datasets/${dataset.dataset_id}`">
+        查看完整数据集 →
+      </RouterLink>
+    </div>
     <aside v-if="selectedProjectIds.length" class="analytics-chart__drilldown" aria-live="polite">
       <strong>对应项目</strong>
       <RouterLink
@@ -133,6 +141,8 @@ async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void
 }
 .analytics-chart__drilldown a { color: var(--blue); font-weight: 700; }
 .analytics-chart__drilldown-error { margin: 0; padding: 10px 20px; color: var(--ink-soft); font-size: 11px; }
+.analytics-chart__scope { padding: 10px 20px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 11px; }
+.analytics-chart__scope a { color: var(--blue); font-weight: 700; }
 .analytics-chart > footer {
   display: flex;
   gap: 18px;

@@ -695,6 +695,16 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("apps/web/public/data"),
     )
+    frontend_publication.add_argument(
+        "--presentation-config",
+        type=Path,
+        default=Path("config/presentation/registry.json"),
+    )
+    frontend_publication.add_argument(
+        "--macro-insight-root",
+        type=Path,
+        default=Path("data/macro-insights"),
+    )
 
     readme_summary = subparsers.add_parser(
         "render-readme-summary",
@@ -1228,6 +1238,8 @@ def main() -> None:
             manifest_path = publish_frontend_bundle(
                 serving_manifest_path=args.serving_manifest,
                 public_data_root=args.output,
+                presentation_config_path=args.presentation_config,
+                macro_insight_root=args.macro_insight_root,
             )
         except (
             ValidationError,

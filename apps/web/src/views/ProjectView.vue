@@ -7,6 +7,7 @@ import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import EvidenceBadge from '@/components/data/EvidenceBadge.vue'
 import PrimaryLinkHealthNotice from '@/components/data/PrimaryLinkHealthNotice.vue'
 import StatusPill from '@/components/data/StatusPill.vue'
+import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import { formatReaderText, formatTargetUser } from '@/content/reader-text'
 import {
   loadProject,
@@ -14,7 +15,7 @@ import {
   type ProjectDetailPayload,
   type ServingProject,
 } from '@/data/serving'
-import { labelClaimKind, labelSimilaritySignal } from '@/taxonomy/labels'
+import { labelClaimKind, labelDimensionValue, labelSimilaritySignal } from '@/taxonomy/labels'
 import type { EvidenceState } from '@/types/presentation'
 
 const route = useRoute()
@@ -94,6 +95,10 @@ function evidenceState(kind: string): EvidenceState {
 
 function evidenceUrl(evidenceIds: string[]): string | undefined {
   return evidence.value.find((item) => evidenceIds.includes(item.evidence_id))?.source_url
+}
+
+function commercialStatusLabel(value: string): string {
+  return ({ confirmed: '已确认', indicated: '有公开迹象', absent: '未发现商业化', unknown: '公开信息不足' } as Record<string, string>)[value] ?? formatReaderText(value)
 }
 
 async function loadCurrentProject(): Promise<void> {
@@ -207,6 +212,13 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 {{ formatReaderText(painPoint) }}
               </li>
             </ul>
+            <ResearchDetails title="用户任务、使用场景与现有替代" summary="进一步理解问题发生在哪里，以及用户原本怎样完成任务">
+              <div class="problem-groups">
+                <div><h3>要完成的任务</h3><ul><li v-for="item in analysis.problem_model.jobs_to_be_done" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+                <div><h3>使用场景</h3><ul><li v-for="item in analysis.problem_model.usage_contexts" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+                <div><h3>现有替代方式</h3><ul><li v-for="item in analysis.problem_model.existing_alternatives" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+              </div>
+            </ResearchDetails>
           </section>
           <section v-if="relatedProjects.length">
             <p class="eyebrow">Comparable projects</p>
@@ -252,9 +264,26 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 {{ formatReaderText(origin) }}
               </li>
               <li v-for="need in analysis.taxonomy.human_need_tags ?? []" :key="need">
-                人类需要：{{ formatReaderText(need) }}
+                人类需要：{{ labelDimensionValue('human_need', need) }}
               </li>
             </ul>
+            <div class="perspective-grid">
+              <div><h3>为什么会采用</h3><ul><li v-for="item in analysis.business_and_technology.business_perspective.adoption_drivers" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+              <div><h3>为什么会持续使用</h3><ul><li v-for="item in analysis.business_and_technology.business_perspective.retention_mechanisms" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+              <div><h3>如何触达用户</h3><ul><li v-for="item in analysis.business_and_technology.business_perspective.distribution_channels" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+              <div><h3>业务风险</h3><ul><li v-for="item in analysis.business_and_technology.business_perspective.business_risks" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+            </div>
+          </section>
+          <section v-if="analysis.business_and_technology.commercial_model" class="commercial-section">
+            <p class="eyebrow">Commercial model</p>
+            <h2>它可能如何形成可持续业务</h2>
+            <div class="commercial-status"><span>商业化状态</span><strong>{{ commercialStatusLabel(analysis.business_and_technology.commercial_model.monetization_status) }}</strong></div>
+            <div class="commercial-grid">
+              <div><h3>收入逻辑</h3><ul><li v-for="item in analysis.business_and_technology.commercial_model.revenue_logic" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+              <div><h3>定价策略</h3><ul><li v-for="item in analysis.business_and_technology.commercial_model.pricing_strategy" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+              <div><h3>主要成本</h3><ul><li v-for="item in analysis.business_and_technology.commercial_model.cost_drivers" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+              <div><h3>规模化约束</h3><ul><li v-for="item in analysis.business_and_technology.commercial_model.scalability_constraints" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+            </div>
           </section>
           <section>
             <p class="eyebrow">Product mechanism</p>
@@ -265,6 +294,11 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 {{ formatReaderText(step) }}
               </li>
             </ol>
+            <div class="product-mechanics">
+              <div><h3>核心能力</h3><ul><li v-for="item in analysis.product_model.core_capabilities" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+              <div><h3>平台与产品形态</h3><ul><li v-for="item in [...analysis.product_model.product_forms, ...analysis.product_model.platforms]" :key="item">{{ labelDimensionValue('product_form', item) }}</li></ul></div>
+              <div><h3>交付与隐私</h3><ul><li v-for="item in [...analysis.product_model.delivery_mode.map((value) => labelDimensionValue('delivery_mode', value)), ...analysis.product_model.privacy_characteristics]" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+            </div>
           </section>
           <section v-if="analysis.business_and_technology.technical_implementation">
             <p class="eyebrow">Technical perspective</p>
@@ -280,13 +314,13 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 v-for="domain in analysis.taxonomy.technical_domain_tags ?? []"
                 :key="`technical-domain-${domain}`"
               >
-                技术范畴：{{ formatReaderText(domain) }}
+                技术范畴：{{ labelDimensionValue('technical_domain', domain) }}
               </li>
               <li
                 v-for="layer in analysis.taxonomy.technical_layer_tags ?? []"
                 :key="`technical-layer-${layer}`"
               >
-                技术层级：{{ formatReaderText(layer) }}
+                技术层级：{{ labelDimensionValue('technical_layer', layer) }}
               </li>
               <li
                 v-for="fact in analysis.business_and_technology.technology_facts"
@@ -303,6 +337,25 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 }}%）
               </li>
             </ul>
+            <ResearchDetails title="完整技术实现" summary="系统组件、数据、AI、部署、集成与实现约束">
+              <div class="technical-groups">
+                <div><h3>架构摘要</h3><p>{{ analysis.business_and_technology.technical_implementation.architecture_summary }}</p></div>
+                <div><h3>系统组件</h3><ul><li v-for="item in analysis.business_and_technology.technical_implementation.system_components" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+                <div><h3>数据与存储</h3><ul><li v-for="item in analysis.business_and_technology.technical_implementation.data_and_storage" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+                <div><h3>AI 实现</h3><ul><li v-for="item in analysis.business_and_technology.technical_implementation.ai_implementation" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+                <div><h3>部署与基础设施</h3><ul><li v-for="item in analysis.business_and_technology.technical_implementation.deployment_and_infrastructure" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+                <div><h3>外部集成</h3><ul><li v-for="item in analysis.business_and_technology.technical_implementation.integrations" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+                <div><h3>实现约束</h3><ul><li v-for="item in analysis.business_and_technology.technical_implementation.implementation_constraints" :key="item">{{ formatReaderText(item) }}</li></ul></div>
+              </div>
+            </ResearchDetails>
+          </section>
+          <section>
+            <p class="eyebrow">Differentiation</p>
+            <h2>它与替代方案有什么不同</h2>
+            <ul><li v-for="item in analysis.differentiation.distinctive_points" :key="item">{{ formatReaderText(item) }}</li></ul>
+            <ResearchDetails v-if="analysis.differentiation.comparable_projects.length" title="分析中提及的可比较项目" summary="这些名称来自项目研究，不等同于相似度模型结果">
+              <ul><li v-for="item in analysis.differentiation.comparable_projects" :key="item">{{ formatReaderText(item) }}</li></ul>
+            </ResearchDetails>
           </section>
           <section class="highlight-section">
             <p class="eyebrow">Why it matters</p>
@@ -521,6 +574,66 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
   font-family: var(--font-mono);
 }
 
+.perspective-grid,
+.commercial-grid,
+.technical-groups,
+.problem-groups,
+.product-mechanics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.perspective-grid > div,
+.commercial-grid > div,
+.technical-groups > div,
+.problem-groups > div,
+.product-mechanics > div {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.perspective-grid h3,
+.commercial-grid h3,
+.technical-groups h3,
+.problem-groups h3,
+.product-mechanics h3 {
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+
+.perspective-grid ul,
+.commercial-grid ul,
+.technical-groups ul,
+.problem-groups ul,
+.product-mechanics ul {
+  margin-bottom: 0;
+  padding-left: 18px;
+}
+
+.commercial-section {
+  padding-inline: 24px !important;
+  border-left: 3px solid var(--gold);
+  background: #fbf4e7;
+}
+
+.commercial-status {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-block: 1px solid #dfc698;
+}
+
+.commercial-status span { color: var(--ink-faint); font-size: 12px; }
+.commercial-status strong { font-size: 18px; }
+.technical-groups { margin-top: 0; }
+.technical-groups p { color: var(--ink-soft); }
+
 .highlight-section {
   padding-inline: 28px !important;
   border-left: 3px solid var(--blue);
@@ -629,6 +742,14 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 
   .evidence-rail {
     position: static;
+  }
+
+  .perspective-grid,
+  .commercial-grid,
+  .technical-groups,
+  .problem-groups,
+  .product-mechanics {
+    grid-template-columns: 1fr;
   }
 }
 </style>

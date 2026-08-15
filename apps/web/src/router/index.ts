@@ -20,12 +20,10 @@ const router = createRouter({
     },
     {
       path: '/discover',
-      name: 'discover',
-      component: () => import('@/views/DiscoverView.vue'),
-      meta: {
-        title: '发现值得关注的独立产品 · CID Insights',
-        description: '浏览经过证据审查的新增项目、产品机制与可借鉴设计。',
-      },
+      redirect: (route) => ({
+        path: '/projects',
+        query: { ...route.query, analysis: route.query.analysis ?? 'approved' },
+      }),
     },
     {
       path: '/projects',
@@ -46,7 +44,16 @@ const router = createRouter({
       },
     },
     {
-      path: '/trends',
+      path: '/insights',
+      name: 'insights',
+      component: () => import('@/views/InsightsView.vue'),
+      meta: {
+        title: '独立开发者生态洞察 · CID Insights',
+        description: '从趋势、关系图谱和正式报告理解独立开发项目样本。',
+      },
+    },
+    {
+      path: '/insights/trends',
       name: 'trends',
       component: () => import('@/views/TrendsView.vue'),
       meta: {
@@ -55,7 +62,16 @@ const router = createRouter({
       },
     },
     {
-      path: '/landscape',
+      path: '/insights/trends/:insightId',
+      name: 'signal-detail',
+      component: () => import('@/views/SignalDetailView.vue'),
+      meta: {
+        title: '趋势信号详情 · CID Insights',
+        description: '查看趋势信号的两期比较、证据等级、代表项目和研究边界。',
+      },
+    },
+    {
+      path: '/insights/landscape',
       name: 'landscape',
       component: () => import('@/views/LandscapeView.vue'),
       meta: {
@@ -64,7 +80,25 @@ const router = createRouter({
       },
     },
     {
-      path: '/reports',
+      path: '/insights/landscape/associations',
+      name: 'associations',
+      component: () => import('@/views/AssociationsView.vue'),
+      meta: {
+        title: '项目关联规则 · CID Insights',
+        description: '分页查看达到统计门槛的全部项目标签关联规则。',
+      },
+    },
+    {
+      path: '/insights/landscape/:matrixId',
+      name: 'matrix-detail',
+      component: () => import('@/views/MatrixDetailView.vue'),
+      meta: {
+        title: '关系矩阵详情 · CID Insights',
+        description: '查看完整关系矩阵、单元格口径和代表项目。',
+      },
+    },
+    {
+      path: '/insights/reports',
       name: 'reports',
       component: () => import('@/views/ReportsView.vue'),
       meta: {
@@ -73,7 +107,16 @@ const router = createRouter({
       },
     },
     {
-      path: '/methodology',
+      path: '/insights/reports/:reportId',
+      name: 'macro-report',
+      component: () => import('@/views/MacroReportView.vue'),
+      meta: {
+        title: '研究报告 · CID Insights',
+        description: '阅读经过确定性校验的宏观研究报告及其类型化统计引用。',
+      },
+    },
+    {
+      path: '/data',
       name: 'methodology',
       component: () => import('@/views/MethodologyView.vue'),
       meta: {
@@ -81,6 +124,40 @@ const router = createRouter({
         description: '了解数据来源、Agent 分析、证据约束、统计门槛与当前限制。',
       },
     },
+    {
+      path: '/data/research/charts',
+      name: 'chart-catalog',
+      component: () => import('@/views/ChartCatalogView.vue'),
+      meta: {
+        title: '研究图表目录 · CID Insights',
+        description: '查看完整研究图表及其数据表替代路径。',
+      },
+    },
+    {
+      path: '/data/research/chart-datasets/:datasetId',
+      name: 'chart-dataset',
+      component: () => import('@/views/ChartDatasetView.vue'),
+      meta: {
+        title: '完整图表数据 · CID Insights',
+        description: '按页查看研究图表的完整确定性数据集。',
+      },
+    },
+    {
+      path: '/data/research/:collection',
+      name: 'research-catalog',
+      component: () => import('@/views/ResearchCatalogView.vue'),
+      meta: {
+        title: '完整研究目录 · CID Insights',
+        description: '按页查看指标、总体、观测、比较、趋势与滚动窗口。',
+      },
+    },
+    { path: '/trends', redirect: (route) => ({ path: '/insights/trends', query: route.query }) },
+    {
+      path: '/landscape',
+      redirect: (route) => ({ path: '/insights/landscape', query: route.query }),
+    },
+    { path: '/reports', redirect: (route) => ({ path: '/insights/reports', query: route.query }) },
+    { path: '/methodology', redirect: (route) => ({ path: '/data', query: route.query }) },
   ],
   scrollBehavior: () => ({ top: 0 }),
 })

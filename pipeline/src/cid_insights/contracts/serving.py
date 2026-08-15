@@ -352,6 +352,62 @@ class VersionHistoryPayload(ContractModel):
     limitations: list[str]
 
 
+class PresentationModule(ContractModel):
+    module_id: Literal["overview", "projects", "insights", "data"]
+    label: str = Field(min_length=1, max_length=40)
+    summary: str = Field(min_length=1, max_length=240)
+    route: str = Field(pattern=r"^/")
+    tasks: list[str] = Field(min_length=1, max_length=8)
+
+
+class PresentationReadingLevel(ContractModel):
+    level_id: Literal["quick", "deep", "research"]
+    label: str = Field(min_length=1, max_length=40)
+    summary: str = Field(min_length=1, max_length=240)
+
+
+class PresentationPayload(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    data_version: str
+    generated_at: datetime
+    modules: list[PresentationModule] = Field(min_length=4, max_length=4)
+    reading_levels: list[PresentationReadingLevel] = Field(min_length=3, max_length=3)
+    dimension_names: dict[str, str]
+    value_labels: dict[str, dict[str, str]]
+    evidence_grades: dict[str, str]
+
+
+class PresentationCoverageEntry(ContractModel):
+    result_type: str = Field(min_length=1)
+    label: str = Field(min_length=1)
+    total: int = Field(ge=0)
+    surfaced: int = Field(ge=0)
+    surface_route: str = Field(pattern=r"^/")
+    presentation: Literal["main", "deep", "research"]
+    note: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def surfaced_does_not_exceed_total(self) -> PresentationCoverageEntry:
+        if self.surfaced > self.total:
+            raise ValueError("presentation coverage surfaced count cannot exceed total")
+        return self
+
+
+class PresentationCoverageManifest(ContractModel):
+    schema_version: Literal["1.0"] = "1.0"
+    data_version: str
+    generated_at: datetime
+    complete: bool
+    entries: list[PresentationCoverageEntry] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def completeness_matches_entries(self) -> PresentationCoverageManifest:
+        expected = all(entry.surfaced == entry.total for entry in self.entries)
+        if self.complete != expected:
+            raise ValueError("presentation coverage completeness does not match entries")
+        return self
+
+
 class ServingFile(ContractModel):
     path: str
     sha256: str = Field(pattern=r"^[a-f0-9]{64}$")

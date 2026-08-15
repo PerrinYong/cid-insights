@@ -15,6 +15,7 @@ from cid_insights.analytics import build_analytics_payload
 from cid_insights.contracts.analysis import AgentRun, AnalysisBundle
 from cid_insights.contracts.identity import IdentityReviewReport
 from cid_insights.contracts.link_health import LinkHealthSnapshot, ProjectLinkHealth
+from cid_insights.contracts.macro import MacroAgentRun, MacroEvidenceMap, MacroInsightReport
 from cid_insights.contracts.metrics import SimilarProject
 from cid_insights.contracts.research import ResearchAttemptOutcome
 from cid_insights.contracts.review import QualityPolicy
@@ -33,6 +34,9 @@ from cid_insights.contracts.serving import (
     LinkHealthEventSummary,
     MonthlyCollectionPoint,
     OverviewPayload,
+    PresentationCoverageEntry,
+    PresentationCoverageManifest,
+    PresentationPayload,
     PrimaryLinkHealth,
     ProjectDetailPayload,
     ProjectDetailSimilarity,
@@ -61,10 +65,11 @@ from cid_insights.source_records import representative_source_record
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
 SERVING_GENERATOR_VERSION = "4.9"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
-BROWSER_PROJECTION_VERSION = "2.3"
+BROWSER_PROJECTION_VERSION = "3.1"
 BROWSER_PROJECT_PAGE_SIZE = 50
 BROWSER_PROJECT_SEARCH_SHARD_SIZE = 250
 BROWSER_DRILLDOWN_SHARD_SIZE = 50
+BROWSER_RESULT_PAGE_TARGET_BYTES = 420_000
 BROWSER_MAX_DOCUMENT_BYTES = 500_000
 BROWSER_INITIAL_DOCUMENT_MAX_BYTES = 500_000
 BROWSER_FORBIDDEN_DOCUMENTS = frozenset(
@@ -72,17 +77,6 @@ BROWSER_FORBIDDEN_DOCUMENTS = frozenset(
         "analytics.json",
         "canonical.json",
         "projects.json",
-    }
-)
-BROWSER_RESEARCH_CHART_IDS = frozenset(
-    {
-        "chart-validated-signals",
-        "chart-calendar_month-primary_domain",
-        "chart-calendar_month-technical_domain",
-        "chart-calendar_month-human_need",
-        "chart-matrix-human_need__technical_domain",
-        "chart-matrix-technical_domain__technical_layer",
-        "chart-matrix-primary_domain__product_form",
     }
 )
 UNSTRUCTURED_SOURCE_ISSUE_CODES = frozenset(
@@ -1334,10 +1328,115 @@ def _prune_obsolete_frontend_versions(
             continue
 
 
+def _write_bounded_result_pages(
+    *,
+    root: Path,
+    relative_directory: Path,
+    data_version: str,
+    collection: str,
+    items: list[dict],
+) -> int:
+    """Write complete result objects in independently cacheable browser-sized pages."""
+    chunks: list[list[dict]] = []
+    current: list[dict] = []
+    current_size = 512
+    for item in items:
+        item_size = len(
+            json.dumps(item, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode(
+                "utf-8"
+            )
+        )
+        if item_size + 1024 > BROWSER_MAX_DOCUMENT_BYTES:
+            raise ValueError(f"single {collection} result exceeds browser document budget")
+        if current and current_size + item_size > BROWSER_RESULT_PAGE_TARGET_BYTES:
+            chunks.append(current)
+            current = []
+            current_size = 512
+        current.append(item)
+        current_size += item_size + 1
+    if current or not chunks:
+        chunks.append(current)
+
+    page_count = len(chunks)
+    for page_number, chunk in enumerate(chunks, start=1):
+        _write_compact_json(
+            root / relative_directory / "pages" / f"{page_number:03d}.json",
+            {
+                "schema_version": "1.0",
+                "data_version": data_version,
+                "collection": collection,
+                "page": page_number,
+                "page_count": page_count,
+                "items": chunk,
+            },
+        )
+    return page_count
+
+
+def _presentation_payload(
+    *,
+    config_path: Path,
+    data_version: str,
+    generated_at: str,
+) -> PresentationPayload:
+    if not config_path.is_file():
+        raise FileNotFoundError(f"presentation registry is missing: {config_path}")
+    config = json.loads(config_path.read_text(encoding="utf-8"))
+    return PresentationPayload.model_validate(
+        {
+            **config,
+            "data_version": data_version,
+            "generated_at": generated_at,
+        }
+    )
+
+
+def _load_macro_report_presentations(
+    *,
+    macro_insight_root: Path | None,
+    data_version: str,
+) -> list[dict]:
+    if macro_insight_root is None or not macro_insight_root.is_dir():
+        return []
+    reports: list[dict] = []
+    for directory in sorted(path for path in macro_insight_root.iterdir() if path.is_dir()):
+        report_path = directory / "macro-insight.json"
+        evidence_path = directory / "metric-evidence-map.json"
+        run_path = directory / "agent-run.json"
+        if not all(path.is_file() for path in (report_path, evidence_path, run_path)):
+            continue
+        report = MacroInsightReport.model_validate_json(report_path.read_text(encoding="utf-8"))
+        if report.validation_status != "validated" or report.data_version != data_version:
+            continue
+        evidence = MacroEvidenceMap.model_validate_json(evidence_path.read_text(encoding="utf-8"))
+        run = MacroAgentRun.model_validate_json(run_path.read_text(encoding="utf-8"))
+        if evidence.report_id != report.report_id or run.report_id != report.report_id:
+            raise ValueError(f"macro report presentation bundle is inconsistent: {directory}")
+        reports.append(
+            {
+                "schema_version": "1.0",
+                "report": report.model_dump(mode="json"),
+                "evidence": evidence.model_dump(mode="json"),
+                "run": run.model_dump(mode="json"),
+            }
+        )
+    return sorted(
+        reports,
+        key=lambda item: (
+            item["report"]["period_end"],
+            item["report"]["generated_at"],
+            item["report"]["report_id"],
+        ),
+        reverse=True,
+    )
+
+
 def publish_frontend_bundle(
     *,
     serving_manifest_path: Path,
     public_data_root: Path,
+    presentation_config_path: Path = Path("config/presentation/registry.json"),
+    macro_insight_root: Path | None = None,
 ) -> Path:
     """Publish only browser-facing payloads from a verified serving bundle."""
     serving_directory = serving_manifest_path.parent
@@ -1507,10 +1606,13 @@ def publish_frontend_bundle(
             (serving_directory / "analytics.json").read_text(encoding="utf-8")
         )
         research = analytics_payload["research"]
-        research_candidates = research.get("insight_candidates", [])[:50]
-        comparison_ids = {item.get("comparison_id") for item in research_candidates}
+        research_candidates = research.get("insight_candidates", [])
+        initial_research_candidates = research_candidates[:12]
+        comparison_ids = {item.get("comparison_id") for item in initial_research_candidates}
         trend_ids = {
-            item.get("trend_id") for item in research_candidates if item.get("trend_id") is not None
+            item.get("trend_id")
+            for item in initial_research_candidates
+            if item.get("trend_id") is not None
         }
 
         def research_projection(*, include_signals: bool) -> dict:
@@ -1542,7 +1644,7 @@ def publish_frontend_bundle(
                     else []
                 ),
                 "matrices": [],
-                "insight_candidates": research_candidates if include_signals else [],
+                "insight_candidates": initial_research_candidates if include_signals else [],
                 "chart_datasets": [],
                 "chart_specs": [],
                 "known_limitations": research.get("known_limitations", []),
@@ -1591,17 +1693,286 @@ def publish_frontend_bundle(
             temporary_directory / "analytics" / "landscape.json",
             analytics_projection(matrices=target_user_matrix),
         )
-        datasets_by_id = {item["dataset_id"]: item for item in research.get("chart_datasets", [])}
+
+        presentation = _presentation_payload(
+            config_path=presentation_config_path,
+            data_version=manifest.data_version,
+            generated_at=analytics_payload["meta"]["generated_at"],
+        )
+        _write_compact_json(
+            temporary_directory / "presentation.json",
+            presentation.model_dump(mode="json"),
+        )
+
+        project_names_by_id = {
+            project.project_id: project.project_name for project in project_index.projects
+        }
+        metric_definitions_by_id = {
+            item["metric_id"]: item for item in research.get("metric_definitions", [])
+        }
+        comparisons_by_id = {
+            item["comparison_id"]: item for item in research.get("comparisons", [])
+        }
+        trends_by_id = {item["trend_id"]: item for item in research.get("trends", [])}
+        charts_by_metric: dict[str, list[str]] = defaultdict(list)
         for spec in research.get("chart_specs", []):
-            if spec.get("chart_id") not in BROWSER_RESEARCH_CHART_IDS:
-                continue
+            for metric_id in spec.get("metric_ids", []):
+                charts_by_metric[metric_id].append(spec["chart_id"])
+
+        signal_summaries = []
+        for candidate in research_candidates:
+            metric = metric_definitions_by_id[candidate["metric_id"]]
+            comparison = comparisons_by_id[candidate["comparison_id"]]
+            trend = (
+                trends_by_id.get(candidate.get("trend_id"))
+                if candidate.get("trend_id") is not None
+                else None
+            )
+            representative_projects = [
+                {
+                    "project_id": project_id,
+                    "project_name": project_names_by_id.get(project_id, project_id),
+                }
+                for project_id in candidate.get("representative_project_ids", [])
+            ]
+            summary = {
+                "insight_id": candidate["insight_id"],
+                "question": candidate["question"],
+                "metric_id": candidate["metric_id"],
+                "metric_name": metric["public_name"],
+                "dimension": metric.get("dimension"),
+                "dimension_value": metric.get("dimension_value"),
+                "direction": candidate["direction"],
+                "evidence_grade": candidate["evidence_grade"],
+                "recent_share": comparison["recent_share"],
+                "baseline_share": comparison["baseline_share"],
+                "share_change_pp": comparison["share_change_pp"],
+                "representative_projects": representative_projects,
+            }
+            signal_summaries.append(summary)
+            _write_compact_json(
+                temporary_directory / "analytics" / "signals" / f"{candidate['insight_id']}.json",
+                {
+                    "schema_version": "1.0",
+                    "data_version": manifest.data_version,
+                    "candidate": candidate,
+                    "metric": metric,
+                    "comparison": comparison,
+                    "trend": trend,
+                    "chart_ids": sorted(set(charts_by_metric[candidate["metric_id"]])),
+                    "representative_projects": representative_projects,
+                },
+            )
+        _write_compact_json(
+            temporary_directory / "analytics" / "signals" / "index.json",
+            {
+                "schema_version": "1.0",
+                "data_version": manifest.data_version,
+                "total": len(signal_summaries),
+                "evidence_grade_counts": dict(
+                    sorted(Counter(item["evidence_grade"] for item in signal_summaries).items())
+                ),
+                "dimension_counts": dict(
+                    sorted(
+                        Counter(
+                            item["dimension"] or "not_applicable" for item in signal_summaries
+                        ).items()
+                    )
+                ),
+                "signals": signal_summaries,
+            },
+        )
+
+        research_collections = {
+            "metric-definitions": research.get("metric_definitions", []),
+            "period-populations": research.get("period_populations", []),
+            "observations": research.get("observations", []),
+            "series": research.get("series", []),
+            "rolling-windows": research.get("rolling_windows", []),
+            "comparisons": research.get("comparisons", []),
+            "trends": research.get("trends", []),
+        }
+        research_collection_index = []
+        for collection, items in research_collections.items():
+            page_count_for_collection = _write_bounded_result_pages(
+                root=temporary_directory,
+                relative_directory=Path("research") / collection,
+                data_version=manifest.data_version,
+                collection=collection,
+                items=items,
+            )
+            research_collection_index.append(
+                {
+                    "collection": collection,
+                    "total": len(items),
+                    "page_count": page_count_for_collection,
+                    "route": f"/data/research/{collection}",
+                }
+            )
+        _write_compact_json(
+            temporary_directory / "research" / "index.json",
+            {
+                "schema_version": "1.0",
+                "data_version": manifest.data_version,
+                "analytics_run_id": research["run"]["analytics_run_id"],
+                "collections": research_collection_index,
+                "known_limitations": research.get("known_limitations", []),
+            },
+        )
+
+        matrix_index = []
+        for matrix in research.get("matrices", []):
+            matrix_id = matrix["matrix_id"]
+            cells = matrix.get("cells", [])
+            matrix_page_count = _write_bounded_result_pages(
+                root=temporary_directory,
+                relative_directory=Path("analytics") / "matrices" / matrix_id,
+                data_version=manifest.data_version,
+                collection=matrix_id,
+                items=cells,
+            )
+            matrix_index.append(
+                {
+                    "matrix_id": matrix_id,
+                    "question": matrix["question"],
+                    "x_dimension": matrix["x_dimension"],
+                    "y_dimension": matrix["y_dimension"],
+                    "sample_size": matrix["sample_size"],
+                    "cell_count": len(cells),
+                    "page_count": matrix_page_count,
+                }
+            )
+        _write_compact_json(
+            temporary_directory / "analytics" / "matrices" / "index.json",
+            {
+                "schema_version": "1.0",
+                "data_version": manifest.data_version,
+                "total": len(matrix_index),
+                "matrices": matrix_index,
+            },
+        )
+
+        association_rules = analytics_payload.get("association_rules", [])
+        association_page_count = _write_bounded_result_pages(
+            root=temporary_directory,
+            relative_directory=Path("analytics") / "associations",
+            data_version=manifest.data_version,
+            collection="association-rules",
+            items=association_rules,
+        )
+        _write_compact_json(
+            temporary_directory / "analytics" / "associations" / "index.json",
+            {
+                "schema_version": "1.0",
+                "data_version": manifest.data_version,
+                "total": len(association_rules),
+                "page_count": association_page_count,
+                "dimensions": sorted(
+                    {
+                        dimension
+                        for rule in association_rules
+                        for dimension in (
+                            rule["antecedent_dimension"],
+                            rule["consequent_dimension"],
+                        )
+                    }
+                ),
+            },
+        )
+
+        macro_presentations = _load_macro_report_presentations(
+            macro_insight_root=macro_insight_root,
+            data_version=manifest.data_version,
+        )
+        macro_report_summaries = []
+        for bundle in macro_presentations:
+            report = bundle["report"]
+            claims = [
+                *report["business_findings"],
+                *report["technology_findings"],
+                *report.get("social_findings", []),
+                *report.get("cross_perspective_findings", []),
+                *report.get("watch_signals", []),
+                *report.get("counterevidence", []),
+            ]
+            macro_report_summaries.append(
+                {
+                    "report_id": report["report_id"],
+                    "report_type": report["report_type"],
+                    "title": report["title"],
+                    "executive_summary": report["executive_summary"],
+                    "period_start": report["period_start"],
+                    "period_end": report["period_end"],
+                    "generated_at": report["generated_at"],
+                    "claim_count": len(claims),
+                    "evidence_grade_counts": dict(
+                        sorted(Counter(claim["evidence_grade"] for claim in claims).items())
+                    ),
+                }
+            )
+            _write_compact_json(
+                temporary_directory / "macro-reports" / f"{report['report_id']}.json",
+                bundle,
+            )
+        _write_compact_json(
+            temporary_directory / "macro-reports" / "index.json",
+            {
+                "schema_version": "1.0",
+                "data_version": manifest.data_version,
+                "total": len(macro_report_summaries),
+                "reports": macro_report_summaries,
+            },
+        )
+
+        datasets_by_id = {item["dataset_id"]: item for item in research.get("chart_datasets", [])}
+        chart_index = []
+        chart_dataset_index = []
+        published_chart_dataset_ids: set[str] = set()
+        for spec in research.get("chart_specs", []):
             dataset = datasets_by_id[spec["dataset_id"]]
             browser_rows = []
             drilldown_rows = []
+            browser_row_bytes = 0
+            if dataset["dataset_id"] not in published_chart_dataset_ids:
+                dataset_page_count = _write_bounded_result_pages(
+                    root=temporary_directory,
+                    relative_directory=(
+                        Path("analytics") / "chart-datasets" / dataset["dataset_id"]
+                    ),
+                    data_version=manifest.data_version,
+                    collection=dataset["dataset_id"],
+                    items=dataset.get("rows", []),
+                )
+                chart_dataset_index.append(
+                    {
+                        "dataset_id": dataset["dataset_id"],
+                        "row_count": len(dataset.get("rows", [])),
+                        "page_count": dataset_page_count,
+                        "columns": dataset.get("columns", []),
+                    }
+                )
+                published_chart_dataset_ids.add(dataset["dataset_id"])
+            else:
+                dataset_page_count = next(
+                    item["page_count"]
+                    for item in chart_dataset_index
+                    if item["dataset_id"] == dataset["dataset_id"]
+                )
             for row_index, row in enumerate(dataset.get("rows", [])):
                 browser_row = dict(row)
                 project_ids = browser_row.pop("project_ids", [])
+                row_bytes = len(
+                    json.dumps(
+                        browser_row,
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                        sort_keys=True,
+                    ).encode("utf-8")
+                )
+                if browser_rows and browser_row_bytes + row_bytes > 140_000:
+                    continue
                 browser_rows.append(browser_row)
+                browser_row_bytes += row_bytes + 1
                 drilldown_rows.append({"row_index": row_index, "project_ids": project_ids})
             browser_dataset = dict(dataset)
             browser_dataset["columns"] = [
@@ -1609,11 +1980,28 @@ def publish_frontend_bundle(
             ]
             browser_dataset["rows"] = browser_rows
             chart_id = spec["chart_id"]
+            chart_index.append(
+                {
+                    "chart_id": chart_id,
+                    "family": spec["family"],
+                    "question": spec["question"],
+                    "title": spec["title"],
+                    "subtitle": spec["subtitle"],
+                    "metric_ids": spec.get("metric_ids", []),
+                    "limitations": spec.get("limitations", []),
+                    "dataset_id": dataset["dataset_id"],
+                    "row_count": len(dataset.get("rows", [])),
+                    "display_row_count": len(browser_rows),
+                    "data_page_count": dataset_page_count,
+                }
+            )
             _write_compact_json(
                 temporary_directory / "analytics" / "charts" / f"{chart_id}.json",
                 {
                     "schema_version": "1.0",
                     "drilldown_shard_size": BROWSER_DRILLDOWN_SHARD_SIZE,
+                    "full_row_count": len(dataset.get("rows", [])),
+                    "data_page_count": dataset_page_count,
                     "spec": spec,
                     "dataset": browser_dataset,
                 },
@@ -1634,6 +2022,212 @@ def publish_frontend_bundle(
                         ],
                     },
                 )
+        _write_compact_json(
+            temporary_directory / "analytics" / "charts" / "index.json",
+            {
+                "schema_version": "1.0",
+                "data_version": manifest.data_version,
+                "total": len(chart_index),
+                "charts": chart_index,
+            },
+        )
+        _write_compact_json(
+            temporary_directory / "analytics" / "chart-datasets" / "index.json",
+            {
+                "schema_version": "1.0",
+                "data_version": manifest.data_version,
+                "total": len(chart_dataset_index),
+                "datasets": chart_dataset_index,
+            },
+        )
+
+        analysis_health_payload = json.loads(
+            (serving_directory / "analysis-health.json").read_text(encoding="utf-8")
+        )
+        analysis_metrics = {
+            metric["metric_id"]: metric for metric in analysis_health_payload.get("metrics", [])
+        }
+        claim_count = int(
+            analysis_metrics.get("claim_evidence_coverage", {}).get("denominator") or 0
+        )
+        evidence_count = int(analysis_metrics.get("evidence_items", {}).get("value") or 0)
+        digest_reports = json.loads(
+            (serving_directory / "reports.json").read_text(encoding="utf-8")
+        ).get("reports", [])
+        coverage_entries = [
+            PresentationCoverageEntry(
+                result_type="projects",
+                label="项目档案",
+                total=len(projects),
+                surfaced=len(projects),
+                surface_route="/projects",
+                presentation="main",
+                note="每个项目均可进入独立详情页。",
+            ),
+            PresentationCoverageEntry(
+                result_type="project_analyses",
+                label="完整项目分析",
+                total=project_index.meta.analyzed_sample_size,
+                surfaced=project_index.meta.analyzed_sample_size,
+                surface_route="/projects",
+                presentation="deep",
+                note="业务、产品、商业、技术、Claim 与 Evidence 在项目详情分层呈现。",
+            ),
+            PresentationCoverageEntry(
+                result_type="claims",
+                label="项目声明",
+                total=claim_count,
+                surfaced=claim_count,
+                surface_route="/projects",
+                presentation="research",
+                note="声明随所属项目进入证据栏。",
+            ),
+            PresentationCoverageEntry(
+                result_type="evidence",
+                label="证据记录",
+                total=evidence_count,
+                surfaced=evidence_count,
+                surface_route="/projects",
+                presentation="research",
+                note="证据随所属项目和声明提供来源入口。",
+            ),
+            PresentationCoverageEntry(
+                result_type="metric_definitions",
+                label="指标定义",
+                total=len(research.get("metric_definitions", [])),
+                surfaced=len(research.get("metric_definitions", [])),
+                surface_route="/data/research/metric-definitions",
+                presentation="research",
+                note="完整分页研究目录。",
+            ),
+            PresentationCoverageEntry(
+                result_type="period_populations",
+                label="周期总体",
+                total=len(research.get("period_populations", [])),
+                surfaced=len(research.get("period_populations", [])),
+                surface_route="/data/research/period-populations",
+                presentation="research",
+                note="完整分页研究目录。",
+            ),
+            PresentationCoverageEntry(
+                result_type="observations",
+                label="指标观测",
+                total=len(research.get("observations", [])),
+                surfaced=len(research.get("observations", [])),
+                surface_route="/data/research/observations",
+                presentation="research",
+                note="按浏览器载荷预算拆分，保留完整对象。",
+            ),
+            PresentationCoverageEntry(
+                result_type="series",
+                label="时间序列",
+                total=len(research.get("series", [])),
+                surfaced=len(research.get("series", [])),
+                surface_route="/data/research/series",
+                presentation="research",
+                note="完整分页研究目录。",
+            ),
+            PresentationCoverageEntry(
+                result_type="rolling_windows",
+                label="滚动窗口",
+                total=len(research.get("rolling_windows", [])),
+                surfaced=len(research.get("rolling_windows", [])),
+                surface_route="/data/research/rolling-windows",
+                presentation="research",
+                note="完整分页研究目录。",
+            ),
+            PresentationCoverageEntry(
+                result_type="comparisons",
+                label="周期比较",
+                total=len(research.get("comparisons", [])),
+                surfaced=len(research.get("comparisons", [])),
+                surface_route="/data/research/comparisons",
+                presentation="research",
+                note="信号详情提供通俗比较，研究目录保留完整对象。",
+            ),
+            PresentationCoverageEntry(
+                result_type="trends",
+                label="趋势模型",
+                total=len(research.get("trends", [])),
+                surfaced=len(research.get("trends", [])),
+                surface_route="/data/research/trends",
+                presentation="research",
+                note="信号详情与完整研究目录双入口。",
+            ),
+            PresentationCoverageEntry(
+                result_type="matrices",
+                label="关系矩阵",
+                total=len(matrix_index),
+                surfaced=len(matrix_index),
+                surface_route="/insights/landscape",
+                presentation="deep",
+                note="所有矩阵及全部单元格均按页可达。",
+            ),
+            PresentationCoverageEntry(
+                result_type="association_rules",
+                label="关联规则",
+                total=len(association_rules),
+                surfaced=len(association_rules),
+                surface_route="/insights/landscape/associations",
+                presentation="research",
+                note="全部规则按页呈现，关联不解释为因果。",
+            ),
+            PresentationCoverageEntry(
+                result_type="similar_projects",
+                label="相似项目关系",
+                total=len(analytics_payload.get("similar_projects", [])),
+                surfaced=len(analytics_payload.get("similar_projects", [])),
+                surface_route="/projects",
+                presentation="deep",
+                note="相似关系随每个源项目详情呈现。",
+            ),
+            PresentationCoverageEntry(
+                result_type="insight_candidates",
+                label="研究信号",
+                total=len(research_candidates),
+                surfaced=len(research_candidates),
+                surface_route="/insights/trends",
+                presentation="main",
+                note="全部候选均可进入独立信号详情。",
+            ),
+            PresentationCoverageEntry(
+                result_type="charts",
+                label="研究图表",
+                total=len(chart_index),
+                surfaced=len(chart_index),
+                surface_route="/data/research/charts",
+                presentation="deep",
+                note="每张图均保留表格替代路径和项目下钻。",
+            ),
+            PresentationCoverageEntry(
+                result_type="chart_datasets",
+                label="图表数据集",
+                total=len(chart_dataset_index),
+                surfaced=len(chart_dataset_index),
+                surface_route="/data/research/charts",
+                presentation="research",
+                note="大数据集按页保留，图表默认只渲染浏览器可读子集。",
+            ),
+            PresentationCoverageEntry(
+                result_type="reports",
+                label="正式报告与项目观察",
+                total=len(macro_report_summaries) + len(digest_reports),
+                surfaced=len(macro_report_summaries) + len(digest_reports),
+                surface_route="/insights/reports",
+                presentation="main",
+                note="已验证宏观报告与确定性项目观察统一进入报告中心。",
+            ),
+        ]
+        coverage = PresentationCoverageManifest(
+            data_version=manifest.data_version,
+            generated_at=analytics_payload["meta"]["generated_at"],
+            complete=True,
+            entries=coverage_entries,
+        )
+        _write_compact_json(
+            temporary_directory / "presentation-coverage.json",
+            coverage.model_dump(mode="json"),
+        )
         published_manifest = _build_manifest(
             temporary_directory,
             manifest.data_version,
@@ -1645,6 +2239,15 @@ def publish_frontend_bundle(
             "analytics/overview.json",
             "analytics/trends.json",
             "analytics/landscape.json",
+            "presentation.json",
+            "presentation-coverage.json",
+            "analytics/signals/index.json",
+            "analytics/matrices/index.json",
+            "analytics/associations/index.json",
+            "analytics/charts/index.json",
+            "analytics/chart-datasets/index.json",
+            "macro-reports/index.json",
+            "research/index.json",
         }
         for item in published_manifest.files:
             if item.path in BROWSER_FORBIDDEN_DOCUMENTS:
@@ -1661,7 +2264,7 @@ def publish_frontend_bundle(
                     "initial browser document exceeds "
                     f"{BROWSER_INITIAL_DOCUMENT_MAX_BYTES} bytes: {item.path}"
                 )
-        _write_json(
+        _write_compact_json(
             temporary_directory / "manifest.json",
             published_manifest.model_dump(mode="json"),
         )

@@ -11,11 +11,15 @@ import {
   loadAnalysisHealth,
   loadDataHealth,
   loadOverview,
+  loadPresentationCoverage,
+  loadResearchCatalog,
   loadVersionHistory,
   type AnalysisHealthMetric,
   type AnalysisHealthPayload,
   type DataHealthPayload,
   type OverviewPayload,
+  type PresentationCoveragePayload,
+  type ResearchCatalogPayload,
   type VersionHistoryPayload,
 } from '@/data/serving'
 
@@ -23,6 +27,8 @@ const overview = ref<OverviewPayload>()
 const analysisHealth = ref<AnalysisHealthPayload>()
 const dataHealth = ref<DataHealthPayload>()
 const versionHistory = ref<VersionHistoryPayload>()
+const presentationCoverage = ref<PresentationCoveragePayload>()
+const researchCatalog = ref<ResearchCatalogPayload>()
 const loadError = ref('')
 
 async function loadPageData(): Promise<void> {
@@ -31,6 +37,8 @@ async function loadPageData(): Promise<void> {
   analysisHealth.value = undefined
   dataHealth.value = undefined
   versionHistory.value = undefined
+  presentationCoverage.value = undefined
+  researchCatalog.value = undefined
   const recordError = (error: unknown): void => {
     loadError.value = error instanceof Error ? error.message : '无法读取数据版本。'
   }
@@ -38,6 +46,8 @@ async function loadPageData(): Promise<void> {
   void loadAnalysisHealth().then((payload) => { analysisHealth.value = payload }).catch(recordError)
   void loadDataHealth().then((payload) => { dataHealth.value = payload }).catch(recordError)
   void loadVersionHistory().then((payload) => { versionHistory.value = payload }).catch(recordError)
+  void loadPresentationCoverage().then((payload) => { presentationCoverage.value = payload }).catch(recordError)
+  void loadResearchCatalog().then((payload) => { researchCatalog.value = payload }).catch(recordError)
 }
 
 onMounted(loadPageData)
@@ -197,6 +207,29 @@ function sourceEntryReason(
       message="方法与版本信息正在准备"
     />
     <DataScopeNotice v-else :meta="overview.meta" />
+
+    <section v-if="presentationCoverage" class="coverage-section panel">
+      <div class="coverage-section__heading">
+        <div>
+          <p class="eyebrow">Result coverage</p>
+          <h2>{{ presentationCoverage.complete ? '完整成果均有 Web 入口' : '部分成果尚未形成 Web 入口' }}</h2>
+          <p>默认页面只呈现最重要的信息；这里核对每类当前正式结果是否能通过主页面、深度内容或研究详情到达。</p>
+        </div>
+        <strong>{{ presentationCoverage.entries.reduce((sum, item) => sum + item.surfaced, 0).toLocaleString('zh-CN') }}</strong>
+      </div>
+      <div class="coverage-grid">
+        <RouterLink v-for="entry in presentationCoverage.entries" :key="entry.result_type" :to="entry.surface_route">
+          <span>{{ entry.label }}</span><strong>{{ entry.surfaced.toLocaleString('zh-CN') }} / {{ entry.total.toLocaleString('zh-CN') }}</strong><small>{{ entry.note }}</small>
+        </RouterLink>
+      </div>
+    </section>
+
+    <section v-if="researchCatalog" class="research-directory">
+      <div class="section-heading"><div><p class="eyebrow">Complete research directory</p><h2>完整研究对象</h2><p>大规模结果按页加载，每份浏览器文档保持在载荷预算内。</p></div><RouterLink class="button" to="/data/research/charts">查看全部研究图表</RouterLink></div>
+      <div class="research-directory__grid">
+        <RouterLink v-for="collection in researchCatalog.collections" :key="collection.collection" class="panel" :to="collection.route"><strong>{{ collection.total.toLocaleString('zh-CN') }}</strong><span>{{ ({ 'metric-definitions': '指标定义', 'period-populations': '周期总体', observations: '指标观测', series: '时间序列', 'rolling-windows': '滚动窗口', comparisons: '周期比较', trends: '趋势模型' } as Record<string, string>)[collection.collection] ?? collection.collection }}</span><small>{{ collection.page_count }} 个页面 →</small></RouterLink>
+      </div>
+    </section>
 
     <section class="method-grid">
       <article class="method-intro">
@@ -458,6 +491,23 @@ function sourceEntryReason(
 </template>
 
 <style scoped>
+.coverage-section { display: grid; gap: 20px; padding: 24px; }
+.coverage-section__heading { display: flex; gap: 24px; align-items: end; justify-content: space-between; }
+.coverage-section__heading h2 { margin-bottom: 7px; font-size: 28px; }
+.coverage-section__heading p:last-child { max-width: 760px; margin: 0; color: var(--ink-soft); }
+.coverage-section__heading > strong { font-family: var(--font-mono); font-size: 48px; letter-spacing: -0.06em; }
+.coverage-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); }
+.coverage-grid a { display: grid; min-height: 116px; align-content: center; padding: 14px; background: var(--surface); }
+.coverage-grid a > span { color: var(--ink-faint); font-size: 11px; }
+.coverage-grid a > strong { font-family: var(--font-mono); font-size: 18px; }
+.coverage-grid a > small { margin-top: 5px; color: var(--ink-soft); font-size: 10px; }
+.research-directory { display: grid; gap: 14px; }
+.research-directory__grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.research-directory__grid a { display: grid; min-height: 140px; align-content: space-between; padding: 18px; }
+.research-directory__grid strong { font-family: var(--font-mono); font-size: 31px; }
+.research-directory__grid span { font-weight: 700; }
+.research-directory__grid small { color: var(--blue); }
+
 .methodology {
   max-width: 1180px;
   margin-inline: auto;
@@ -820,9 +870,17 @@ function sourceEntryReason(
     min-height: 110px;
   }
 
+  .coverage-grid,
+  .research-directory__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
 }
 
 @media (max-width: 520px) {
+  .coverage-section__heading { align-items: flex-start; flex-direction: column; }
+  .coverage-grid,
+  .research-directory__grid { grid-template-columns: 1fr; }
   .health-metrics {
     grid-template-columns: 1fr;
   }

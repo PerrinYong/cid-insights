@@ -1,5 +1,10 @@
 # Project Insight 内容质量刷新 Session 交接
 
+> **历史运行交接（已完成）**：本文冻结 2026-08-12 当时的恢复现场，只用于审计，不再是启动指令。
+> 当前 2,788/2,788 全量刷新已完成；不得按本文恢复、Resume 或重建其中任何旧 Campaign。
+> 当前状态以[项目 Insight 内容刷新进度](项目%20Insight%20内容刷新进度.md)和
+> [当前状态与差距](../planning/current-state.md)为准。
+
 > 更新时间：2026-08-12 03:21（Asia/Shanghai）
 > 工作区：`E:\1-Projects\chinese-independent-developer-insights`
 > 分支：`codex/docs-positioning-architecture`

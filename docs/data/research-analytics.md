@@ -74,7 +74,7 @@ GEE 只对样本、覆盖、区间精度和实际变化幅度通过确定性预�
 - Research Metric、Period Population、Rolling Window、Comparison、Trend、Matrix、Chart Dataset / Spec；
 - Web 可消费的 ECharts 数据契约。
 
-真实 2,725 项目基线已验证：24 张 DuckDB 关系表、15 项对账全部通过。统计编译是周/月、
+当前 2,788 项目基线已验证：24 张 DuckDB 关系表、15 项对账全部通过。统计编译是周/月、
 Macro 或发布边界操作，不进入每个项目 Insight 的热路径。
 
 ## 4. Macro Insight
