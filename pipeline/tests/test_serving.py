@@ -1,6 +1,6 @@
 import json
 import shutil
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import cid_insights.serving as serving_module
 import pytest
@@ -54,6 +54,7 @@ from cid_insights.serving import (
     build_serving_bundle,
     publish_frontend_bundle,
 )
+from cid_insights_api.submission_artifacts import load_web_release_submission
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = load_quality_policy(Path("config/quality/defaults.json"))
@@ -857,6 +858,9 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     }.issubset(browser_paths)
     assert "analytics.json" not in browser_paths
     assert "projects.json" not in browser_paths
+    assert not any("observations" in PurePosixPath(path).parts for path in browser_paths)
+    assert not any("association-rules" in PurePosixPath(path).parts for path in browser_paths)
+    load_web_release_submission(browser_manifest_path)
     assert not (browser_manifest_path.parent / "canonical.json").exists()
     assert (browser_manifest_path.parent / "projects/project-cafebabe.json").is_file()
     presentation = PresentationPayload.model_validate_json(

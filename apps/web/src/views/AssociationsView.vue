@@ -1,110 +1,97 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onMounted, ref } from 'vue'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
-import {
-  loadAssociationIndex,
-  loadAssociationPage,
-  loadProjectReferences,
-  type AssociationIndexPayload,
-  type AssociationRule,
-} from '@/data/serving'
-import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
+import { loadAssociationIndex, type AssociationIndexPayload } from '@/data/serving'
+import { labelDimension } from '@/taxonomy/labels'
 
 const index = ref<AssociationIndexPayload>()
-const rules = ref<AssociationRule[]>()
-const projectNames = ref(new Map<string, string>())
-const page = ref(1)
 const loadError = ref('')
-const percentage = new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 })
 
 async function loadPageData(): Promise<void> {
   loadError.value = ''
-  rules.value = undefined
   try {
-    const [catalog, resultPage, references] = await Promise.all([
-      loadAssociationIndex(),
-      loadAssociationPage(page.value),
-      loadProjectReferences(),
-    ])
-    index.value = catalog
-    rules.value = resultPage.items
-    projectNames.value = new Map(
-      references.projects.map((project) => [project.project_id, project.project_name]),
-    )
+    index.value = await loadAssociationIndex()
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '无法读取关联规则。'
+    loadError.value = error instanceof Error ? error.message : '无法读取关联规则摘要。'
   }
 }
 
-watch(page, loadPageData, { immediate: true })
+onMounted(loadPageData)
 </script>
 
 <template>
   <div class="page associations">
     <header class="page-header">
       <div>
-        <p class="eyebrow">Association rules</p>
-        <h1 class="page-title">哪些特征比随机情况更常共同出现？</h1>
-        <p class="page-lede">完整保留 {{ index?.total ?? '—' }} 条关联规则。支持度说明涉及多少项目，置信度说明前项出现时后项出现的比例，Lift 大于 1 表示共同出现得更频繁。</p>
+        <p class="eyebrow">Association landscape</p>
+        <h1 class="page-title">哪些分析维度经常形成共同出现的组合？</h1>
+        <p class="page-lede">
+          当前 {{ index?.total ?? '—' }} 条正式关联规则全部参与下面的维度组合汇总；Web 不复制完整规则底表，
+          以免把研究存储变成浏览器下载包。
+        </p>
       </div>
     </header>
+
     <aside class="causal-warning">关联规则用于发现组合，不证明因果、质量、需求规模或商业成功。</aside>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
-    <DataLoadingNotice v-else-if="!rules" message="正在读取完整关联规则页…" />
+    <DataLoadingNotice v-else-if="!index" message="正在读取关联结构摘要…" />
 
-    <section v-else class="rule-list">
-      <article v-for="(rule, ruleIndex) in rules" :key="`${page}-${ruleIndex}`" class="rule-card panel">
-        <div class="rule-card__statement">
-          <div><span>{{ labelDimension(rule.antecedent_dimension) }}</span><strong>{{ labelDimensionValue(rule.antecedent_dimension, rule.antecedent_value) }}</strong></div>
-          <span aria-label="更常共同出现">→</span>
-          <div><span>{{ labelDimension(rule.consequent_dimension) }}</span><strong>{{ labelDimensionValue(rule.consequent_dimension, rule.consequent_value) }}</strong></div>
+    <template v-else>
+      <section class="boundary panel">
+        <div>
+          <p class="eyebrow">Public boundary</p>
+          <h2>完整计算已保留，公开 Web 提供聚合后的关系地图。</h2>
+          <p>
+            每条规则及其项目集合继续保存在当前 Analytics、DuckDB / Parquet 和 RDS 中；这里汇总每组
+            “前项维度 → 后项维度”包含的规则数与涉及项目数，既保留工作量，也避免发布完整研究底表。
+          </p>
         </div>
-        <dl>
-          <div><dt>项目数</dt><dd>{{ rule.support_count }}</dd></div>
-          <div><dt>支持度</dt><dd>{{ percentage.format(rule.support) }}</dd></div>
-          <div><dt>置信度</dt><dd>{{ percentage.format(rule.confidence) }}</dd></div>
-          <div><dt>Lift</dt><dd>{{ rule.lift.toFixed(2) }}</dd></div>
-        </dl>
-        <ResearchDetails :title="`查看 ${rule.project_ids.length} 个项目`" summary="项目解释共同出现的具体场景">
-          <div class="project-links">
-            <RouterLink v-for="projectId in rule.project_ids" :key="projectId" :to="`/projects/${projectId}`">{{ projectNames.get(projectId) ?? '项目详情' }} →</RouterLink>
-          </div>
-        </ResearchDetails>
-      </article>
-    </section>
+        <strong>{{ index.total.toLocaleString('zh-CN') }}</strong>
+      </section>
 
-    <nav v-if="index" class="pagination" aria-label="关联规则分页">
-      <button :disabled="page === 1" @click="page -= 1">上一页</button>
-      <span>第 {{ page }} / {{ index.page_count }} 页</span>
-      <button :disabled="page === index.page_count" @click="page += 1">下一页</button>
-    </nav>
+      <section class="pair-grid" aria-label="关联维度组合">
+        <article v-for="pair in index.pair_summaries" :key="`${pair.antecedent_dimension}-${pair.consequent_dimension}`" class="pair-card panel">
+          <div class="pair-card__statement">
+            <strong>{{ labelDimension(pair.antecedent_dimension) }}</strong>
+            <span aria-label="更常共同出现">→</span>
+            <strong>{{ labelDimension(pair.consequent_dimension) }}</strong>
+          </div>
+          <dl>
+            <div><dt>参与汇总的规则</dt><dd>{{ pair.rule_count.toLocaleString('zh-CN') }}</dd></div>
+            <div><dt>涉及项目</dt><dd>{{ pair.project_count.toLocaleString('zh-CN') }}</dd></div>
+          </dl>
+        </article>
+      </section>
+
+      <ResearchDetails title="这份汇总没有公开什么？" summary="研究底表边界">
+        <p>
+          Web Release 不包含逐条支持度、置信度、Lift 和项目 ID 集合。需要复算或审计时，以同一数据版本的
+          Analytics、DuckDB / Parquet 或 RDS 当前对象为准；关系矩阵和真实项目详情仍可在 Web 中继续下钻。
+        </p>
+      </ResearchDetails>
+    </template>
   </div>
 </template>
 
 <style scoped>
 .causal-warning { padding: 14px 18px; border-left: 3px solid var(--gold); color: #6e4a13; background: #fbf4e7; }
-.rule-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.rule-card { display: grid; gap: 18px; align-content: start; padding: 20px; }
-.rule-card__statement { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; }
-.rule-card__statement div { display: grid; }
-.rule-card__statement div span { color: var(--ink-faint); font-size: 11px; }
-.rule-card__statement div strong { font-size: 17px; }
-.rule-card__statement > span { color: var(--blue); font-size: 24px; }
-.rule-card dl { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border-block: 1px solid var(--line); }
-.rule-card dl > div { padding: 11px 4px; }
-.rule-card dt { color: var(--ink-faint); font-size: 10px; }
-.rule-card dd { margin: 2px 0 0; font-family: var(--font-mono); }
-.project-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.project-links a { overflow: hidden; color: var(--blue); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.pagination { display: flex; gap: 14px; align-items: center; justify-content: center; }
-.pagination button { padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
-.pagination button:disabled { opacity: 0.45; }
-.pagination span { color: var(--ink-faint); font-size: 12px; }
+.boundary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: center; padding: 24px; }
+.boundary h2 { margin: 4px 0 8px; }
+.boundary p { margin-bottom: 0; color: var(--ink-soft); }
+.boundary > strong { color: var(--blue); font-family: var(--font-display); font-size: clamp(44px, 7vw, 78px); }
+.pair-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.pair-card { display: grid; gap: 18px; padding: 20px; }
+.pair-card__statement { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; }
+.pair-card__statement strong { font-size: 17px; }
+.pair-card__statement span { color: var(--blue); font-size: 24px; }
+.pair-card dl { display: grid; grid-template-columns: repeat(2, 1fr); margin: 0; border-top: 1px solid var(--line); }
+.pair-card dl > div { padding: 11px 4px 0; }
+.pair-card dt { color: var(--ink-faint); font-size: 10px; }
+.pair-card dd { margin: 2px 0 0; font-family: var(--font-mono); }
 @media (max-width: 760px) {
-  .rule-list { grid-template-columns: 1fr; }
-  .rule-card dl { grid-template-columns: repeat(2, 1fr); }
+  .boundary, .pair-grid { grid-template-columns: 1fr; }
 }
 </style>

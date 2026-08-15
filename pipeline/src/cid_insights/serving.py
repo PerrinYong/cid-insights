@@ -65,7 +65,7 @@ from cid_insights.source_records import representative_source_record
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
 SERVING_GENERATOR_VERSION = "4.9"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
-BROWSER_PROJECTION_VERSION = "3.1"
+BROWSER_PROJECTION_VERSION = "3.2"
 BROWSER_PROJECT_PAGE_SIZE = 50
 BROWSER_PROJECT_SEARCH_SHARD_SIZE = 250
 BROWSER_DRILLDOWN_SHARD_SIZE = 50
@@ -79,6 +79,8 @@ BROWSER_FORBIDDEN_DOCUMENTS = frozenset(
         "projects.json",
     }
 )
+BROWSER_FORBIDDEN_PATH_PARTS = frozenset({"observations", "association-rules"})
+BROWSER_FORBIDDEN_NONEMPTY_KEYS = frozenset({"observations", "association_rules"})
 UNSTRUCTURED_SOURCE_ISSUE_CODES = frozenset(
     {
         "invalid_project_entry",
@@ -114,6 +116,19 @@ def _write_compact_json(path: Path, value: dict) -> None:
         json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True) + "\n",
         encoding="utf-8",
     )
+
+
+def _contains_forbidden_browser_material(value: object) -> bool:
+    pending = [value]
+    while pending:
+        current = pending.pop()
+        if isinstance(current, dict):
+            if any(current.get(key) for key in BROWSER_FORBIDDEN_NONEMPTY_KEYS):
+                return True
+            pending.extend(current.values())
+        elif isinstance(current, list):
+            pending.extend(current)
+    return False
 
 
 def _data_version(
@@ -1794,12 +1809,17 @@ def publish_frontend_bundle(
         }
         research_collection_index = []
         for collection, items in research_collections.items():
-            page_count_for_collection = _write_bounded_result_pages(
-                root=temporary_directory,
-                relative_directory=Path("research") / collection,
-                data_version=manifest.data_version,
-                collection=collection,
-                items=items,
+            browser_pages = collection != "observations"
+            page_count_for_collection = (
+                _write_bounded_result_pages(
+                    root=temporary_directory,
+                    relative_directory=Path("research") / collection,
+                    data_version=manifest.data_version,
+                    collection=collection,
+                    items=items,
+                )
+                if browser_pages
+                else 0
             )
             research_collection_index.append(
                 {
@@ -1807,6 +1827,7 @@ def publish_frontend_bundle(
                     "total": len(items),
                     "page_count": page_count_for_collection,
                     "route": f"/data/research/{collection}",
+                    "publication": "browser_pages" if browser_pages else "analytics_only",
                 }
             )
         _write_compact_json(
@@ -1853,20 +1874,33 @@ def publish_frontend_bundle(
         )
 
         association_rules = analytics_payload.get("association_rules", [])
-        association_page_count = _write_bounded_result_pages(
-            root=temporary_directory,
-            relative_directory=Path("analytics") / "associations",
-            data_version=manifest.data_version,
-            collection="association-rules",
-            items=association_rules,
-        )
+        association_pair_counts: Counter[tuple[str, str]] = Counter()
+        association_pair_projects: defaultdict[tuple[str, str], set[str]] = defaultdict(set)
+        for rule in association_rules:
+            pair = (rule["antecedent_dimension"], rule["consequent_dimension"])
+            association_pair_counts[pair] += 1
+            association_pair_projects[pair].update(rule.get("project_ids", []))
+        association_pair_summaries = [
+            {
+                "antecedent_dimension": antecedent_dimension,
+                "consequent_dimension": consequent_dimension,
+                "rule_count": rule_count,
+                "project_count": len(
+                    association_pair_projects[(antecedent_dimension, consequent_dimension)]
+                ),
+            }
+            for (antecedent_dimension, consequent_dimension), rule_count in sorted(
+                association_pair_counts.items()
+            )
+        ]
         _write_compact_json(
             temporary_directory / "analytics" / "associations" / "index.json",
             {
                 "schema_version": "1.0",
                 "data_version": manifest.data_version,
                 "total": len(association_rules),
-                "page_count": association_page_count,
+                "publication": "aggregate_only",
+                "pair_summaries": association_pair_summaries,
                 "dimensions": sorted(
                     {
                         dimension
@@ -2116,7 +2150,10 @@ def publish_frontend_bundle(
                 surfaced=len(research.get("observations", [])),
                 surface_route="/data/research/observations",
                 presentation="research",
-                note="按浏览器载荷预算拆分，保留完整对象。",
+                note=(
+                    "Web 公开指标口径、比较与图表；完整观测底表保存在 "
+                    "Analytics、DuckDB / Parquet 与 RDS。"
+                ),
             ),
             PresentationCoverageEntry(
                 result_type="series",
@@ -2170,7 +2207,10 @@ def publish_frontend_bundle(
                 surfaced=len(association_rules),
                 surface_route="/insights/landscape/associations",
                 presentation="research",
-                note="全部规则按页呈现，关联不解释为因果。",
+                note=(
+                    "Web 汇总全部规则的维度组合与覆盖规模；完整规则保存在 "
+                    "Analytics、DuckDB / Parquet 与 RDS。"
+                ),
             ),
             PresentationCoverageEntry(
                 result_type="similar_projects",
@@ -2250,11 +2290,19 @@ def publish_frontend_bundle(
             "research/index.json",
         }
         for item in published_manifest.files:
-            if item.path in BROWSER_FORBIDDEN_DOCUMENTS:
+            path_parts = Path(item.path).parts
+            if item.path in BROWSER_FORBIDDEN_DOCUMENTS or any(
+                part in BROWSER_FORBIDDEN_PATH_PARTS for part in path_parts
+            ):
                 raise ValueError(f"forbidden browser document: {item.path}")
             if item.byte_count > BROWSER_MAX_DOCUMENT_BYTES:
                 raise ValueError(
                     f"browser document exceeds {BROWSER_MAX_DOCUMENT_BYTES} bytes: {item.path}"
+                )
+            document = json.loads((temporary_directory / item.path).read_text(encoding="utf-8"))
+            if _contains_forbidden_browser_material(document):
+                raise ValueError(
+                    f"browser document contains forbidden analytics material: {item.path}"
                 )
             if (
                 item.path in initial_documents

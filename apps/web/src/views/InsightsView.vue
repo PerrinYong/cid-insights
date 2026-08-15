@@ -104,7 +104,7 @@ const leadingDimensions = computed(() =>
           <div>
             <p class="eyebrow">关系图谱</p>
             <h2>哪些用户、任务与技术共同出现？</h2>
-            <p>从问题导向的矩阵进入全部单元格、关联规则和真实项目，不把共现误写成因果。</p>
+            <p>从问题导向的矩阵进入全部单元格、关联结构汇总和真实项目，不把共现误写成因果。</p>
             <small>{{ coverage?.entries.find((item) => item.result_type === 'association_rules')?.total }} 条关联规则</small>
           </div>
         </RouterLink>

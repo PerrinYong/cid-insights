@@ -227,7 +227,7 @@ function sourceEntryReason(
     <section v-if="researchCatalog" class="research-directory">
       <div class="section-heading"><div><p class="eyebrow">Complete research directory</p><h2>完整研究对象</h2><p>大规模结果按页加载，每份浏览器文档保持在载荷预算内。</p></div><RouterLink class="button" to="/data/research/charts">查看全部研究图表</RouterLink></div>
       <div class="research-directory__grid">
-        <RouterLink v-for="collection in researchCatalog.collections" :key="collection.collection" class="panel" :to="collection.route"><strong>{{ collection.total.toLocaleString('zh-CN') }}</strong><span>{{ ({ 'metric-definitions': '指标定义', 'period-populations': '周期总体', observations: '指标观测', series: '时间序列', 'rolling-windows': '滚动窗口', comparisons: '周期比较', trends: '趋势模型' } as Record<string, string>)[collection.collection] ?? collection.collection }}</span><small>{{ collection.page_count }} 个页面 →</small></RouterLink>
+        <RouterLink v-for="collection in researchCatalog.collections" :key="collection.collection" class="panel" :to="collection.route"><strong>{{ collection.total.toLocaleString('zh-CN') }}</strong><span>{{ ({ 'metric-definitions': '指标定义', 'period-populations': '周期总体', observations: '指标观测', series: '时间序列', 'rolling-windows': '滚动窗口', comparisons: '周期比较', trends: '趋势模型' } as Record<string, string>)[collection.collection] ?? collection.collection }}</span><small>{{ collection.publication === 'browser_pages' ? `${collection.page_count} 个页面 →` : '研究存储完整保留；Web 展示公开结果 →' }}</small></RouterLink>
       </div>
     </section>
 

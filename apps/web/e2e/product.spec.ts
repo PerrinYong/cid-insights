@@ -294,7 +294,7 @@ test('four product domains expose every compiled result family', async ({ page }
 
   await page.goto('/insights/landscape')
   await expect(page.getByRole('heading', { name: `全部 ${matrices.total} 个关系矩阵` })).toBeVisible()
-  await expect(page.getByRole('link', { name: `查看全部 ${associations.total} 条关联规则` })).toBeVisible()
+  await expect(page.getByRole('link', { name: `查看 ${associations.total} 条规则的结构汇总` })).toBeVisible()
 
   await page.goto('/insights/reports')
   await expect(page.getByRole('heading', { name: '正式研究报告' })).toBeVisible()

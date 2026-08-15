@@ -192,7 +192,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
           <p>摘要用于快速选择问题；每个矩阵的全部单元格通过分页详情保留。</p>
         </div>
         <RouterLink class="button" to="/insights/landscape/associations">
-          查看全部 {{ associationIndex?.total }} 条关联规则
+          查看 {{ associationIndex?.total }} 条规则的结构汇总
         </RouterLink>
       </div>
       <div class="matrix-catalog">

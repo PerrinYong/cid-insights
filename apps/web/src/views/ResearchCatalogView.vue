@@ -35,6 +35,7 @@ const meta = computed(() => collectionMeta[collection.value])
 const catalogItem = computed(() =>
   catalog.value?.collections.find((item) => item.collection === collection.value),
 )
+const browserPagesAvailable = computed(() => catalogItem.value?.publication === 'browser_pages')
 
 async function loadPageData(): Promise<void> {
   loadError.value = ''
@@ -48,10 +49,15 @@ async function loadPageData(): Promise<void> {
     projectNames.value = new Map(
       references.projects.map((project) => [project.project_id, project.project_name]),
     )
-    if (!catalogPayload.collections.some((item) => item.collection === collection.value)) {
+    const selectedCollection = catalogPayload.collections.find(
+      (item) => item.collection === collection.value,
+    )
+    if (!selectedCollection) {
       throw new Error('未找到这个研究目录。')
     }
-    resultPage.value = await loadResearchPage(collection.value, page.value)
+    if (selectedCollection.publication === 'browser_pages') {
+      resultPage.value = await loadResearchPage(collection.value, page.value)
+    }
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取研究目录。'
   }
@@ -101,15 +107,28 @@ function formatted(value: unknown): string {
 <template>
   <div class="page research-catalog">
     <header class="page-header">
-      <div><p class="eyebrow">Research details</p><h1 class="page-title">{{ meta?.label ?? '研究目录' }}</h1><p class="page-lede">{{ meta?.summary }} 当前共 {{ catalogItem?.total ?? '—' }} 个正式对象，按浏览器载荷预算分页，不抽样、不截断。</p></div>
+      <div><p class="eyebrow">Research details</p><h1 class="page-title">{{ meta?.label ?? '研究目录' }}</h1><p class="page-lede">{{ meta?.summary }} 当前共 {{ catalogItem?.total ?? '—' }} 个正式对象。<template v-if="browserPagesAvailable">按浏览器载荷预算分页，不抽样、不截断。</template><template v-else>完整底表保留在研究存储，Web 公开其口径、汇总结果和解释边界。</template></p></div>
     </header>
     <nav v-if="catalog" class="catalog-nav" aria-label="研究目录分类">
       <RouterLink v-for="item in catalog.collections" :key="item.collection" :to="item.route">{{ collectionMeta[item.collection]?.label ?? item.collection }}<span>{{ item.total }}</span></RouterLink>
       <RouterLink to="/data/research/charts">研究图表<span>→</span></RouterLink>
     </nav>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
-    <DataLoadingNotice v-else-if="!resultPage" message="正在读取完整研究对象页…" />
-    <section v-else class="record-list">
+    <DataLoadingNotice v-else-if="!catalog || (browserPagesAvailable && !resultPage)" message="正在读取完整研究对象页…" />
+    <section v-else-if="!browserPagesAvailable" class="publication-boundary panel">
+      <p class="eyebrow">Analytics-only detail</p>
+      <h2>完整观测底表不进入浏览器 Web Release。</h2>
+      <p>
+        {{ catalogItem?.total.toLocaleString('zh-CN') }} 个正式观测仍完整保存在当前 Analytics、DuckDB / Parquet 与 RDS；
+        Web 通过指标定义、周期总体、比较、趋势、图表和报告呈现这些计算的公开结果，不复制逐行研究底表。
+      </p>
+      <div class="boundary-links">
+        <RouterLink to="/data/research/metric-definitions">查看指标口径</RouterLink>
+        <RouterLink to="/data/research/comparisons">查看周期比较</RouterLink>
+        <RouterLink to="/data/research/charts">查看研究图表</RouterLink>
+      </div>
+    </section>
+    <section v-else-if="resultPage" class="record-list">
       <article v-for="(item, index) in resultPage.items" :key="`${resultPage.page}-${index}`" class="record-card panel">
         <div><span>{{ (resultPage.page - 1) * resultPage.items.length + index + 1 }}</span><h2>{{ recordTitle(item) }}</h2><p>{{ recordSummary(item) }}</p></div>
         <ResearchDetails title="完整研究字段" summary="保留程序输出的完整当前对象">
@@ -127,6 +146,11 @@ function formatted(value: unknown): string {
 .catalog-nav a { display: flex; gap: 8px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 12px; }
 .catalog-nav a.router-link-active { border-color: var(--blue); color: var(--blue); }
 .catalog-nav span { color: var(--ink-faint); font-family: var(--font-mono); }
+.publication-boundary { padding: 24px; }
+.publication-boundary h2 { margin: 5px 0 10px; }
+.publication-boundary p { max-width: 820px; color: var(--ink-soft); }
+.boundary-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.boundary-links a { padding: 7px 11px; border: 1px solid var(--line); border-radius: 999px; color: var(--blue); }
 .record-list { display: grid; gap: 12px; }
 .record-card { display: grid; gap: 18px; padding: 20px; }
 .record-card > div:first-child > span { color: var(--blue); font-family: var(--font-mono); font-size: 11px; }

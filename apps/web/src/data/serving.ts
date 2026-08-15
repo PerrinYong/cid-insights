@@ -855,24 +855,20 @@ export interface ResearchResultPage<T = Record<string, unknown>> {
   items: T[]
 }
 
-export interface AssociationRule {
+export interface AssociationPairSummary {
   antecedent_dimension: string
-  antecedent_value: string
   consequent_dimension: string
-  consequent_value: string
-  support_count: number
-  support: number
-  confidence: number
-  lift: number
-  project_ids: string[]
+  rule_count: number
+  project_count: number
 }
 
 export interface AssociationIndexPayload {
   schema_version: '1.0'
   data_version: string
   total: number
-  page_count: number
+  publication: 'aggregate_only'
   dimensions: string[]
+  pair_summaries: AssociationPairSummary[]
 }
 
 export interface ResearchCatalogPayload {
@@ -884,6 +880,7 @@ export interface ResearchCatalogPayload {
     total: number
     page_count: number
     route: string
+    publication: 'browser_pages' | 'analytics_only'
   }>
   known_limitations: string[]
 }
@@ -1269,15 +1266,6 @@ export async function loadAssociationIndex(): Promise<AssociationIndexPayload> {
     },
   )
   return associationIndexPromise
-}
-
-export async function loadAssociationPage(
-  page: number,
-): Promise<ResearchResultPage<AssociationRule>> {
-  const url = await versionedDataUrl(
-    `analytics/associations/pages/${String(page).padStart(3, '0')}.json`,
-  )
-  return fetchJson<ResearchResultPage<AssociationRule>>(url)
 }
 
 export async function loadResearchCatalog(): Promise<ResearchCatalogPayload> {

@@ -128,11 +128,11 @@ Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体与工
 
 - Vue 3、TypeScript、Vite、Apache ECharts 6.1；FastAPI 提供公开读取 API；
 - Overview、Discover、Projects、Project、Trends、Landscape、Reports、Methodology 已接入真实数据；
-- Reports 当前只消费 Serving 的 `recent_analysis_digest`；3 份 validated 周/月/趋势 Macro Report
-  已通过 API 发布，但尚未进入 Web 报告页面；
-- 当前页面专业信息完整但阅读层级不足，七个并列导航、长项目/趋势页和研究矩阵增加了普通用户的
-  理解成本；目标信息架构与实施边界已由
-  [Web 数据成果呈现实施方案](web-presentation-implementation.md)确认，尚未实现；
+- Reports 同时消费 Serving 的 `recent_analysis_digest` 与 3 份 validated 周/月/趋势 Macro Report，
+  并保留类型化统计引用与解释边界；
+- 四域导航、普通语言、模块地图、渐进披露、统一中文标签和成果覆盖清单已经实现；完整研究底表按
+  [Web 数据成果呈现实施方案](web-presentation-implementation.md)与 Browser Projection 边界保留在
+  Analytics、DuckDB / Parquet 和 RDS，Web 显示公开汇总、口径与存储边界；
 - 图表只消费预计算数据，不在浏览器重新定义统计口径；
 - Browser Projection 禁止完整 Canonical、observations 与 association rules 进入 Web Release，
   单文档限制为 500 KB；搜索索引按约 250 项切为 12 个分片；
