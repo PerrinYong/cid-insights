@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -194,6 +195,12 @@ def ssh_arguments(connection: EcsConnection) -> list[str]:
         "-o",
         "BatchMode=yes",
         "-o",
+        "ConnectTimeout=15",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "ServerAliveCountMax=3",
+        "-o",
         "StrictHostKeyChecking=yes",
         "-o",
         f"UserKnownHostsFile={connection.known_hosts}",
@@ -210,6 +217,12 @@ def scp_arguments(connection: EcsConnection) -> list[str]:
         str(connection.port),
         "-o",
         "BatchMode=yes",
+        "-o",
+        "ConnectTimeout=15",
+        "-o",
+        "ServerAliveInterval=15",
+        "-o",
+        "ServerAliveCountMax=3",
         "-o",
         "StrictHostKeyChecking=yes",
         "-o",
@@ -534,14 +547,19 @@ def build_release_archive(
 
 
 def copy_to_ecs(connection: EcsConnection, local_path: Path, remote_path: str) -> None:
-    subprocess.run(
-        [
-            *scp_arguments(connection),
-            str(local_path),
-            f"{connection.user}@{connection.host}:{remote_path}",
-        ],
-        check=True,
-    )
+    command = [
+        *scp_arguments(connection),
+        str(local_path),
+        f"{connection.user}@{connection.host}:{remote_path}",
+    ]
+    for attempt in range(1, 4):
+        try:
+            subprocess.run(command, check=True)
+            return
+        except subprocess.CalledProcessError:
+            if attempt == 3:
+                raise
+            time.sleep(attempt * 2)
 
 
 def stage_release(connection: EcsConnection, environment: dict[str, str]) -> tuple[str, str]:

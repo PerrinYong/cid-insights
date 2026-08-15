@@ -101,6 +101,39 @@ def test_archive_excludes_private_and_runtime_directories() -> None:
     assert not any(path.startswith("public/") for path in paths)
 
 
+def test_scp_upload_retries_transient_connection_failures(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    deployment = _load_deployment_module()
+    connection = deployment.EcsConnection(
+        host="example.invalid",
+        port=22,
+        user="root",
+        private_key=Path("private-key"),
+        known_hosts=Path("known-hosts"),
+        service_root=deployment.PurePosixPath("/srv/cid-insights"),
+    )
+    local_path = tmp_path / "release.tar.gz"
+    local_path.write_bytes(b"release")
+    attempts = 0
+    delays: list[int] = []
+
+    def transient_run(*_args, **_kwargs):
+        nonlocal attempts
+        attempts += 1
+        if attempts < 3:
+            raise deployment.subprocess.CalledProcessError(255, "scp")
+
+    monkeypatch.setattr(deployment.subprocess, "run", transient_run)
+    monkeypatch.setattr(deployment.time, "sleep", delays.append)
+
+    deployment.copy_to_ecs(connection, local_path, "/tmp/release.tar.gz")
+
+    assert attempts == 3
+    assert delays == [2, 4]
+
+
 def test_runtime_secret_directory_allows_service_group_traversal() -> None:
     repository_root = Path(__file__).resolve().parents[2]
     bootstrap_script = (repository_root / "deploy/bootstrap-ecs.sh").read_text(encoding="utf-8")

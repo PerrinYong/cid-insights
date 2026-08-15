@@ -61,12 +61,16 @@ else
   printf 'web_health=unavailable\n'
 fi
 
-host_isolation=healthy
-for non_cid_host in pystone.net www.pystone.net; do
-  response_headers=$(curl -ksS -D - -o /dev/null --max-time 5 \
-    --resolve "$non_cid_host:443:127.0.0.1" "https://$non_cid_host/" || true)
-  if printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
-    host_isolation=failed
-  fi
-done
+host_isolation=not_enforced
+if systemctl is-active --quiet nginx \
+  && curl -fsS --max-time 5 http://127.0.0.1:18080/healthz >/dev/null 2>&1; then
+  host_isolation=healthy
+  for non_cid_host in pystone.net www.pystone.net; do
+    response_headers=$(curl -ksS -D - -o /dev/null --max-time 5 \
+      --resolve "$non_cid_host:443:127.0.0.1" "https://$non_cid_host/" || true)
+    if printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
+      host_isolation=failed
+    fi
+  done
+fi
 printf 'non_cid_host_isolation=%s\n' "$host_isolation"
