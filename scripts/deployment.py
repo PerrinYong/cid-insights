@@ -440,6 +440,16 @@ def docker_command() -> str:
     return executable
 
 
+def remove_local_release_images(docker: str, *images: str) -> None:
+    subprocess.run(
+        [docker, "image", "rm", *images],
+        cwd=REPOSITORY_ROOT,
+        check=False,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+
+
 def build_release_archive(
     destination: Path,
     *,
@@ -454,36 +464,39 @@ def build_release_archive(
         docker = docker_command()
         api_image = f"cid-insights/api:{release_id}"
         web_image = f"cid-insights/web:{release_id}"
-        run_local(
-            [
-                docker,
-                "build",
-                "--platform",
-                "linux/amd64",
-                "--file",
-                str(API_DOCKERFILE_PATH),
-                "--tag",
-                api_image,
-                ".",
-            ]
-        )
-        run_local(
-            [
-                docker,
-                "build",
-                "--platform",
-                "linux/amd64",
-                "--file",
-                str(WEB_DOCKERFILE_PATH),
-                "--build-arg",
-                f"VITE_CID_API_BASE_URL={api_url}",
-                "--tag",
-                web_image,
-                ".",
-            ]
-        )
         image_archive = bundle_root / "images.tar"
-        run_local([docker, "save", "--output", str(image_archive), api_image, web_image])
+        try:
+            run_local(
+                [
+                    docker,
+                    "build",
+                    "--platform",
+                    "linux/amd64",
+                    "--file",
+                    str(API_DOCKERFILE_PATH),
+                    "--tag",
+                    api_image,
+                    ".",
+                ]
+            )
+            run_local(
+                [
+                    docker,
+                    "build",
+                    "--platform",
+                    "linux/amd64",
+                    "--file",
+                    str(WEB_DOCKERFILE_PATH),
+                    "--build-arg",
+                    f"VITE_CID_API_BASE_URL={api_url}",
+                    "--tag",
+                    web_image,
+                    ".",
+                ]
+            )
+            run_local([docker, "save", "--output", str(image_archive), api_image, web_image])
+        finally:
+            remove_local_release_images(docker, api_image, web_image)
 
         (bundle_root / "compose.production.yml").write_bytes(
             COMPOSE_CONFIGURATION_PATH.read_bytes()
@@ -567,6 +580,48 @@ def copy_to_ecs(connection: EcsConnection, local_path: Path, remote_path: str) -
             time.sleep(attempt * 2)
 
 
+def render_remote_asset_cleanup(service_root: PurePosixPath) -> str:
+    quoted_service_root = shlex.quote(str(service_root))
+    return f"""cleanup_superseded_cid_assets() {{
+  cleanup_service_root={quoted_service_root}
+  cleanup_releases_root="$cleanup_service_root/releases"
+  cleanup_current_release=$(readlink -f "$cleanup_service_root/current" 2>/dev/null || true)
+  cleanup_staged_release=$(readlink -f "$cleanup_service_root/staged" 2>/dev/null || true)
+  for cleanup_pointer in "$cleanup_current_release" "$cleanup_staged_release"; do
+    [ -n "$cleanup_pointer" ] || continue
+    case "$cleanup_pointer" in
+      "$cleanup_releases_root"/*) ;;
+      *) echo "Unsafe CID release pointer: $cleanup_pointer" >&2; return 1 ;;
+    esac
+  done
+  for cleanup_candidate in "$cleanup_releases_root"/*; do
+    [ -e "$cleanup_candidate" ] || continue
+    cleanup_resolved=$(readlink -f "$cleanup_candidate")
+    case "$cleanup_resolved" in
+      "$cleanup_releases_root"/*) ;;
+      *) echo "Unsafe CID release target: $cleanup_resolved" >&2; return 1 ;;
+    esac
+    if [ "$cleanup_resolved" != "$cleanup_current_release" ] \
+      && [ "$cleanup_resolved" != "$cleanup_staged_release" ]; then
+      rm -rf -- "$cleanup_candidate"
+    fi
+  done
+  for cleanup_repository in cid-insights/api cid-insights/web; do
+    docker image ls "$cleanup_repository" --format '{{{{.Repository}}}}:{{{{.Tag}}}}' |
+      while IFS= read -r cleanup_reference; do
+        [ -n "$cleanup_reference" ] || continue
+        cleanup_release_id=${{cleanup_reference##*:}}
+        cleanup_image_release="$cleanup_releases_root/$cleanup_release_id"
+        if [ "$cleanup_image_release" != "$cleanup_current_release" ] \
+          && [ "$cleanup_image_release" != "$cleanup_staged_release" ]; then
+          docker image rm "$cleanup_reference" >/dev/null
+        fi
+      done
+  done
+}}
+"""
+
+
 def stage_release(connection: EcsConnection, environment: dict[str, str]) -> tuple[str, str]:
     api_url = public_api_url(environment)
     tls_configuration = TlsConfiguration.from_environment(environment)
@@ -588,7 +643,20 @@ def stage_release(connection: EcsConnection, environment: dict[str, str]) -> tup
     release_root = connection.service_root / "releases" / release_id
     quoted_release_root = shlex.quote(str(release_root))
     quoted_service_root = shlex.quote(str(connection.service_root))
+    cleanup_script = render_remote_asset_cleanup(connection.service_root)
     script = f"""set -eu
+{cleanup_script}
+test ! -e {quoted_release_root}
+stage_complete=false
+cleanup_incomplete_stage() {{
+  rm -f {shlex.quote(remote_archive)}
+  if [ "$stage_complete" != true ]; then
+    rm -rf -- {quoted_release_root}
+    docker image rm cid-insights/api:{release_id} cid-insights/web:{release_id} \
+      >/dev/null 2>&1 || true
+  fi
+}}
+trap cleanup_incomplete_stage EXIT INT TERM
 install -d -m 0750 -o root -g cid-insights {quoted_release_root}
 tar -xzf {shlex.quote(remote_archive)} -C {quoted_release_root}
 (cd {quoted_release_root} && sha256sum --check SHA256SUMS)
@@ -600,7 +668,10 @@ rm -f {quoted_release_root}/images.tar
 chown -R root:cid-insights {quoted_release_root}
 chmod -R g+rX,o-rwx {quoted_release_root}
 ln -sfnT {quoted_release_root} {quoted_service_root}/staged
-rm -f {shlex.quote(remote_archive)}
+cleanup_superseded_cid_assets
+stage_complete=true
+cleanup_incomplete_stage
+trap - EXIT INT TERM
 printf 'release={release_id} staged\n'
 """
     run_ssh_script(connection, script)
@@ -641,7 +712,9 @@ def deploy_release(connection: EcsConnection, environment: dict[str, str]) -> No
         "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}"
     )
     public_domain = shlex.quote(tls_configuration.public_domain)
+    cleanup_script = render_remote_asset_cleanup(connection.service_root)
     script = f"""set -eu
+{cleanup_script}
 cleanup_uploads() {{
   rm -rf {shlex.quote(remote_upload_directory)}
 }}
@@ -777,6 +850,7 @@ chmod 0644 /etc/cid-insights/public-domain
 systemctl enable nginx >/dev/null 2>&1 || true
 systemctl disable --now cid-insights-api >/dev/null 2>&1 || true
 rm -f {shlex.quote(service_root)}/staged
+cleanup_superseded_cid_assets
 printf 'release={release_id} deployed\n'
 """
     run_ssh_script(connection, script)

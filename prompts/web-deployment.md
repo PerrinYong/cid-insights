@@ -13,6 +13,9 @@
 4. 需要仅验证部署物时执行 `EcsStage`；正式上线执行 `EcsDeploy`。本地构建固定为
    `linux/amd64` 的 API / Web 镜像并随不可变 Release 上传，ECS 不依赖运行时镜像仓库。
    Migration 由独立一次性容器幂等执行；不得把 `.local/`、`data/` 或临时构建物打入部署包。
+   新 Release 全部健康并切换 `current` 后，只保留当前 CID Release 和镜像；失败回滚所需旧版本
+   只在部署事务结束前暂存，不在 ECS 长期积累。构建工作站的临时镜像和失败 Stage 的目录、
+   归档、镜像也必须由程序回收。
 5. 执行 `EcsStatus` 与 `EcsSmoke`，核对 Docker Compose、Nginx、API、Web、数据版本、认证门禁和主要
    桌面/移动页面。
 

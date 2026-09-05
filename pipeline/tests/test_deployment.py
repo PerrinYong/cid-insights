@@ -136,6 +136,34 @@ def test_scp_upload_retries_transient_connection_failures(
     assert delays == [2, 4]
 
 
+def test_local_release_images_are_removed_without_masking_the_build_result(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deployment = _load_deployment_module()
+    calls: list[tuple[list[str], dict[str, object]]] = []
+
+    monkeypatch.setattr(
+        deployment.subprocess,
+        "run",
+        lambda command, **kwargs: calls.append((command, kwargs)),
+    )
+
+    deployment.remove_local_release_images(
+        "docker",
+        "cid-insights/api:release-id",
+        "cid-insights/web:release-id",
+    )
+
+    assert calls[0][0] == [
+        "docker",
+        "image",
+        "rm",
+        "cid-insights/api:release-id",
+        "cid-insights/web:release-id",
+    ]
+    assert calls[0][1]["check"] is False
+
+
 def test_runtime_secret_directory_allows_service_group_traversal() -> None:
     repository_root = Path(__file__).resolve().parents[2]
     bootstrap_script = (repository_root / "deploy/bootstrap-ecs.sh").read_text(encoding="utf-8")
@@ -250,6 +278,46 @@ def test_deployment_migrates_and_health_checks_before_switching_release() -> Non
         "ln -sfnT {shlex.quote(release_root)}"
     )
     assert "rollback" in deployment_block
+
+
+def test_remote_asset_cleanup_keeps_only_current_and_staged_cid_releases() -> None:
+    deployment = _load_deployment_module()
+
+    cleanup = deployment.render_remote_asset_cleanup(deployment.PurePosixPath("/srv/cid-insights"))
+
+    assert 'readlink -f "$cleanup_service_root/current"' in cleanup
+    assert 'readlink -f "$cleanup_service_root/staged"' in cleanup
+    assert '"$cleanup_releases_root"/*' in cleanup
+    assert 'rm -rf -- "$cleanup_candidate"' in cleanup
+    assert "cid-insights/api cid-insights/web" in cleanup
+    assert 'docker image rm "$cleanup_reference"' in cleanup
+    assert "docker image prune" not in cleanup
+
+
+def test_staging_cleans_partial_release_archive_and_images_on_failure() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    deployment_script = (repository_root / "scripts/deployment.py").read_text(encoding="utf-8")
+    staging_block = deployment_script.split("stage_complete=false", 1)[1].split(
+        "printf 'release={release_id} staged", 1
+    )[0]
+
+    assert "cleanup_incomplete_stage" in staging_block
+    assert "rm -f {shlex.quote(remote_archive)}" in staging_block
+    assert "rm -rf -- {quoted_release_root}" in staging_block
+    assert "docker image rm cid-insights/api:{release_id}" in staging_block
+    assert staging_block.index("stage_complete=true") < staging_block.index("trap - EXIT")
+
+
+def test_deployment_cleans_superseded_assets_only_after_health_and_pointer_switch() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    deployment_script = (repository_root / "scripts/deployment.py").read_text(encoding="utf-8")
+    deployment_block = deployment_script.split("previous_release=", 1)[1]
+
+    health_index = deployment_block.index('if [ "$healthy" != true ]')
+    switch_index = deployment_block.index("ln -sfnT {shlex.quote(release_root)}")
+    cleanup_index = deployment_block.rindex("cleanup_superseded_cid_assets")
+
+    assert health_index < switch_index < cleanup_index
 
 
 def test_production_compose_isolates_api_web_and_migration() -> None:
