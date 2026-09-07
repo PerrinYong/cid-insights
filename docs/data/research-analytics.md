@@ -20,7 +20,7 @@
 | Research / Macro 数据契约 | `pipeline/src/cid_insights/contracts/` |
 | Macro 研究方法 | `prompts/macro-insight.md` |
 | 控制面步骤 | `scripts/control-steps.json` |
-| RDS 持久化 | `pipeline/src/cid_insights/storage/migrations/0005_research_analytics_v2.sql`、`0006_research_measurement_contract.sql` |
+| RDS 持久化 | `apps/api/src/cid_insights_api/database/migrations/0005_research_analytics_v2.sql`、`0006_research_measurement_contract.sql` |
 | Web 图表适配 | `apps/web/src/charts/research-chart.ts` |
 
 文档解释这些契约，不作为运行时输入；任何方法或版本变更都必须先修改上述

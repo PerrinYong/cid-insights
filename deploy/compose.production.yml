@@ -99,7 +99,7 @@ services:
         read_only: true
     networks:
       - application
-    command: ["cid-insights", "mysql-migrate"]
+    command: ["cid-insights-product", "database-migrate"]
     restart: "no"
     init: true
     read_only: true

@@ -199,8 +199,10 @@ def test_database_status_uses_one_shot_migration_container_with_legacy_fallback(
     assert "compose.production.yml" in scripts[0]
     assert "run --rm --no-deps" in scripts[0]
     assert "--interactive=false -T migration" in scripts[0]
+    assert "cid-insights-product database-status" in scripts[0]
     assert "cid-insights mysql-status" in scripts[0]
     assert ". /etc/cid-insights/migration.env" in scripts[0]
+    assert '"$release/venv/bin/cid-insights-product" database-status' in scripts[0]
     assert '"$release/venv/bin/cid-insights" mysql-status' in scripts[0]
 
 

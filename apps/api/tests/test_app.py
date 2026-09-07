@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from cid_insights.storage.mysql import MySqlSettings
 from cid_insights_api.app import create_app
+from cid_insights_api.database.mysql import MySqlSettings
 from cid_insights_api.settings import ApiSettings
 from cid_insights_api.store import WebReleaseDocument
 from fastapi.testclient import TestClient

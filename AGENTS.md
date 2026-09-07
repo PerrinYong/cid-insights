@@ -30,6 +30,21 @@ CID Insights 是私有生产仓库。数据链路为：
 Windows 本机执行项目级、宏观 LLM Insight 及数据编译。Agent 不直连数据库，线上数据只通过
 认证 API 提交。
 
+### 两层框架
+
+项目只设置两个顶层业务域：
+
+1. **数据生产与分析（analysis）**：`pipeline/`、分析类 `prompts/`、`config/` 和 `data/`，负责
+   来源获取与规范化、多 Agent 滚动并行研究、质量校验、Python / DuckDB 统计、Macro/Trend LLM
+   分析和可发布投影编译；完成边界是已验证的 Insight、Analytics、Report 与 Browser Projection。
+2. **Web 产品（product）**：`apps/api/`、`apps/web/`、`deploy/` 和 `.local/`，负责认证接收、RDS
+   MySQL、FastAPI、Vue Web、current Web Release、应用构建、部署、健康检查、回滚与线上运维。
+
+`packages/contracts/schema/` 与 `scripts/` 只作为两层之间的契约和统一控制入口，不构成第三个
+业务层。分析层不得直连生产 MySQL 或承担在线服务；产品层不得扫描 Analysis Run、执行 LLM 或
+重新计算指标。数据库实现和 Migration 归属 `apps/api/src/cid_insights_api/database/`；
+`cid_insights.storage` 仅保留旧入口兼容，不新增能力。完整决定见 ADR 0013。
+
 ### 默认执行模型
 
 LLM Agent 是不确定性与确定性、自然语言与程序之间的粘合剂。凡是可确定、重复、可恢复和可验证
@@ -94,6 +109,8 @@ Web Agent 在做实现或部署决策前，必须依次读取 `docs/product/posi
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase Steps
+.\scripts\cid-insights.ps1 -Phase Steps -Layer analysis
+.\scripts\cid-insights.ps1 -Phase Steps -Layer product
 .\scripts\cid-insights.ps1 -Phase Steps -Step Analyze
 .\scripts\cid-insights.ps1 -Phase Steps -Json
 ```
@@ -117,16 +134,15 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 
 完整阶段：
 
-| 工作 | 步骤 |
-| --- | --- |
-| 检查、复核与存储收敛 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review`、`ResumeReview`、`DataCompact` |
-| 增量来源 | `Prepare` → `Research` → `Finalize` → `Status` |
-| 指定或回填项目 | `Backfill`、`Analyze`、`AnalyzeLoop`、`DesktopAnalyze`、`DesktopWorkers`、`DesktopWorkerAdvance` |
-| 全量内容刷新 | `InsightRefresh`、`InsightRefreshProgress`、`InsightRefreshStop`、`InsightRefreshResume`、`InsightRefreshSupersede`、`InsightRefreshAudit` |
-| 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` |
-| 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
-| ECS 部署 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；仅 TLS/vhost 用 `EcsTlsConfigure`；检查用 `EcsStatus`、`EcsSmoke` |
-| 工程交付 | `Verify`、`Preview` |
+| Layer | 工作 | 步骤 |
+| --- | --- | --- |
+| analysis | 检查、复核与存储收敛 | `Preflight`、`Inspect`、`Status`、`Progress`、`Review`、`ResumeReview`、`DataCompact` |
+| analysis | 增量来源 | `Prepare` → `Research` → `Finalize` → `Status` |
+| analysis | 指定、回填与全量刷新 | `Backfill`、`Analyze*`、`Desktop*`、`InsightRefresh*` |
+| analysis | 统计与宏观报告 | `Compile`；`MacroPrepare` → `MacroResearch` → `MacroFinalize` |
+| product | 数据库与产品数据发布 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
+| product | ECS 应用与运维 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；TLS/vhost 用 `EcsTlsConfigure`；检查用 `EcsStatus`、`EcsSmoke` |
+| 分层/全链路 | 工程验证与预览 | `AnalysisVerify`、`ProductVerify`、`Verify`、`Preview` |
 
 `Research`、`Analyze` 和 `MacroResearch` 带 `-ExecuteAgent` 时由脚本调用 Codex CLI；省略时
 生成供当前 Agent 或 ChatGPT Desktop 执行的 Prompt。详细参数见

@@ -4,7 +4,7 @@ import os
 import secrets
 from dataclasses import dataclass
 
-from cid_insights.storage.mysql import MySqlSettings
+from cid_insights_api.database.mysql import MySqlSettings
 
 
 def _parse_origins(value: str) -> tuple[str, ...]:

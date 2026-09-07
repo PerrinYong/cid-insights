@@ -14,10 +14,13 @@
 - [构建与部署](docs/operations/构建与部署.md)
 - [运行、质量与恢复参考](docs/operations/运行质量与恢复参考.md)
 
-当前框架由 `pipeline`、`scripts`、`prompts`、`data`、`apps/api` 和 `apps/web`
-组成。LLM 在本地生成可审计资产，确定性客户端经认证 API 提交，FastAPI 事务式写入
-RDS MySQL，Vue 只读取 current Web Release。原始、项目和单项目 Insight 按真实变化增量
-保存；总体统计和报告按周/月冻结。Macro 报告使用独立 Owner Review 绑定精确 Bundle
-哈希。MySQL Migration、增量提交协议、轻量 Web Release 与跨平台控制入口已实现；真实
-RDS 实例的网络、TLS、备份与恢复仍需生产验收。早期 Python /
-DeepSeek / Vue 原型已从当前工作树移除，只保留在 Git 历史中。
+当前框架只有两个顶层业务域：
+
+1. `analysis`：`pipeline`、分析 Prompt、配置和本地数据资产，负责来源、项目 Agent、确定性统计、
+   Macro Insight 和可发布投影；
+2. `product`：`apps/api`、`apps/web`、`deploy` 和生产配置，负责 MySQL、FastAPI、Vue Web、发布、
+   部署与运维。
+
+两层通过版本化 Schema、Submission Contract、Browser Projection、Web Release Manifest 和认证
+API 连接；`scripts` 只是统一控制入口。MySQL 实现与 Migration 归属产品层，分析层不直连生产
+数据库。当前事实以[当前状态](docs/planning/current-state.md)与控制面检查为准。

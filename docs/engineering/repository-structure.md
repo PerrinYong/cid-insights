@@ -7,13 +7,12 @@
 ```text
 .
 ├── apps/
-│   ├── api/                         # FastAPI 路由、依赖、提交契约、产物加载与 RDS Store
+│   ├── api/                         # FastAPI、提交契约、RDS Store、Migration 与产品数据库 CLI
 │   └── web/                         # 面向用户的独立 Vue 前端
 ├── pipeline/
 │   ├── src/cid_insights/            # Python 数据生产与编译实现
 │   │   ├── contracts/               # 数据契约与跨文件一致性
 │   │   ├── research_analytics/      # 统计口径、推断、趋势与图表契约
-│   │   ├── storage/                 # RDS 迁移、持久化与同步
 │   │   └── workflows/               # 运行生命周期与状态流转
 │   └── tests/                       # 流水线行为与质量回归
 ├── scripts/
@@ -30,6 +29,7 @@
 ├── data/                            # 数据资产与可重建运行数据
 ├── packages/contracts/schema/       # 生成的跨语言 JSON Schema
 ├── tests/fixtures/                  # 合成且可审计的测试输入
+├── tests/product/                   # 部署、运行时和跨产品边界回归
 ├── docs/                            # 人类与 Agent 阅读的工程文档
 ├── public/
 │   └── chinese-independent-developer-insights/
@@ -37,8 +37,18 @@
 └── .github/workflows/               # 代码质量与可选部署工作流
 ```
 
-目录名称按“它本质上是什么”划分，而不是按使用者或开发阶段划分。Prompt 会影响系统行为，
+仓库在两个顶层业务域内按“它本质上是什么”继续细分：`pipeline`、分析 Prompt、分析配置和
+`data` 属于数据生产与分析；`apps`、`deploy` 和生产数据库属于 Web 产品。`packages/contracts/schema`
+与 `scripts` 只作为两层之间的契约和控制入口，不构成第三个业务层。Prompt 会影响系统行为，
 因此与代码一样属于实现资产；运行手册解释如何操作系统，因此属于文档。
+
+| 顶层域 | 拥有目录 | 完成边界 |
+| --- | --- | --- |
+| 数据生产与分析（analysis） | `pipeline/`、分析类 `prompts/`、`config/`、`data/` | 产生 validated Insight、Analytics、Report 与 Browser Projection |
+| Web 产品（product） | `apps/api/`、`apps/web/`、`deploy/`、`.local/` | 认证接收、MySQL 持久化、公开读取、前端构建部署与运维 |
+
+层间依赖只能通过 Schema、Submission、Manifest 和认证 API。详细决定见
+[ADR 0013](../adr/0013-two-layer-project-framework.md)。
 
 ## 2. 一级边界
 
@@ -95,7 +105,8 @@ scripts\cid-insights.bat <phase>
 只有一份实现。Shell 和 BAT 使用 `--run-id`、`--limit`、`--project-id`、
 `--execute-agent`、`--worker-count`；PowerShell 保留 `-RunId`、`-Limit`、`-ProjectId`、
 `-ExecuteAgent`、`-WorkerCount` 的原生参数风格。`scripts/control-steps.json` 提供可发现的步骤目录，
-`Steps` 阶段向人类和 Agent 输出当前命令、执行类型与 Prompt。`Analyze` 统一提供指定项目和
+`Steps` 阶段向人类和 Agent 输出当前命令、所属 Layer、执行类型与 Prompt；可用
+`Steps -Layer analysis` 或 `Steps -Layer product` 只查看一层。`Analyze` 统一提供指定项目和
 增量 N 两种入口。
 
 它负责：
@@ -126,8 +137,6 @@ scripts\cid-insights.bat <phase>
 这是离线生产系统，不是用户应用，因此不放在 `apps/`：
 
 - `contracts/`：外部数据契约、跨文件一致性和契约文件读写；
-- `storage/`：MySQL 持久化配置、版本化迁移、幂等同步和状态检查；数据库无关协议为未来
-  PostgreSQL Adapter 保留边界，当前只有 `mysql.py` 实现；
 - `workflows/`：每日运行、回填、复核、覆盖检查和发布生命周期；
 - `research_analytics/`：时间语义、Metric Registry、统计方法、Research Analytics
   编译和 Chart Dataset / Spec；
@@ -137,6 +146,9 @@ scripts\cid-insights.bat <phase>
 
 Agent 负责语义研究，Python 负责确定性解析、校验、统计、编译和发布。Python CLI 是
 控制面的执行接口，不是另一套 Owner 操作规范。
+
+`cid_insights.storage` 仅保留旧命令和不可变 ECS Release 的兼容导入门面；数据库新实现、Migration
+和测试均归属 `apps/api`，不得再向该兼容路径增加能力。
 
 ### `data/`：数据资产
 
@@ -183,6 +195,9 @@ FastAPI 后端只承担真实在线职责：
 - 校验 Bearer Token、Pydantic 契约、模型来源、校验和、依赖顺序和幂等键；
 - 以事务写入 RDS，并记录 `ops_api_submissions` 回执；
 - 不运行 LLM，不重新计算统计，不读取浏览器状态。
+- `database/` 保存 MySQL 连接、Migration、状态检查和产品数据库运行时；
+- `cid-insights-product database-migrate|database-status` 是数据库底层标准 CLI，Owner 仍通过
+  `DatabaseMigrate` / `DatabaseStatus` 控制步骤操作。
 
 内部文件按“协议、装配、副作用”划分：
 
@@ -194,6 +209,8 @@ FastAPI 后端只承担真实在线职责：
 | `submission_artifacts.py` | 从本地产物加载提交协议 |
 | `client.py` | HTTPS 上传、上游抓取编排和 CLI |
 | `store.py` | MySQL 事务、增量资源、current Web projection 和提交回执 |
+| `database/mysql.py` | MySQL 配置、连接、Migration 与数据库状态 |
+| `cli.py` | 产品层数据库维护 CLI，不承载分析命令 |
 
 允许依赖方向是 `app → dependencies/store/contracts`、`client → submission_artifacts/contracts`
 和 `submission_artifacts → pipeline contracts`。Store 不依赖文件系统 Artifact，Artifact
@@ -233,19 +250,16 @@ FastAPI 后端只承担真实在线职责：
 ## 3. 依赖方向
 
 ```text
-scripts ───────→ pipeline CLI ───────→ workflows / domain ───────→ contracts
-   │                    │                         │
-   └────→ prompts       └────→ data              └────→ data
+analysis control → pipeline → current Insight / Analytics / Report / Projection
+                                      │
+                                      ▼
+                         versioned submission contract
+                                      │
+                                      ▼
+product control → FastAPI → MySQL → current Web Release → Vue Web
 
-pipeline ──────→ packages/contracts/schema
-pipeline ──────→ serving / analytical / web data
-local pipeline ──────→ authenticated API ──────→ Alibaba Cloud RDS MySQL
-ECS cron ─────────────→ upstream sync script ──────→ raw + normalized upload API
-apps/web ─────────────→ public read API
-pipeline ──────→ README / Owner-facing status summaries
-apps/web ──────→ public read API / local serving fallback
-approved summary ──────→ public showcase submodule
-docs ──────────→ describes every boundary; never serves as runtime input
+scripts → routes both layers; packages/contracts/schema → validates the boundary
+docs → describes both layers; never serves as runtime input
 ```
 
 必须遵守：
@@ -253,11 +267,11 @@ docs ──────────→ describes every boundary; never serves as
 1. `docs` 不成为运行时输入，生成到文档的状态摘要不得再被程序反向解析；
 2. `prompts` 不反向承载运维说明；
 3. `scripts` 不实现业务算法；
-4. `pipeline` 不依赖 Web 组件或浏览器状态；
+4. `pipeline` 不依赖数据库实现、Web 组件或浏览器状态；
 5. Web 不读取运行目录、内部 CSV 或 Python 对象；
 6. 公共协议由 `packages/contracts/schema` 表达；
 7. 公开成果子模块不读取 `data`、`pipeline`、`prompts` 或 `apps/web` 源码；
-8. Agent 和 Web 前端不直连 RDS；只有后端 API 和确定性数据库维护程序持有数据库权限；
+8. Agent 和 Web 前端不直连 RDS；只有产品层后端 API、Migration 和数据库检查程序持有数据库权限；
 9. 没有第二个真实实现前，不引入仓储接口、插件层或通用 `service` 层。
 
 ## 4. 数据目标结构

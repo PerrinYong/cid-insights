@@ -200,6 +200,11 @@ def macro_summary_path(macro_job_id: str) -> Path:
 
 def load_control_steps() -> dict[str, Any]:
     catalog = json.loads(CONTROL_STEPS_PATH.read_text(encoding="utf-8"))
+    layers = catalog.get("layers")
+    if not isinstance(layers, dict) or set(layers) != {"analysis", "product"}:
+        raise ControlPlaneError(
+            "scripts/control-steps.json must define exactly the analysis and product layers."
+        )
     steps = catalog.get("steps")
     if not isinstance(steps, list) or not steps:
         raise ControlPlaneError("scripts/control-steps.json must define a non-empty steps list.")
@@ -210,6 +215,7 @@ def load_control_steps() -> dict[str, Any]:
         missing = {
             "id",
             "phase",
+            "layers",
             "category",
             "execution",
             "purpose",
@@ -224,6 +230,16 @@ def load_control_steps() -> dict[str, Any]:
             raise ControlPlaneError("Control step ids must be lowercase strings.")
         if step["phase"].lower() != identifier:
             raise ControlPlaneError("Control step phase must match its case-insensitive id.")
+        step_layers = step["layers"]
+        if (
+            not isinstance(step_layers, list)
+            or not step_layers
+            or len(step_layers) != len(set(step_layers))
+            or not set(step_layers).issubset(layers)
+        ):
+            raise ControlPlaneError(
+                f"Control step {identifier} must reference one or both declared layers."
+            )
         identifiers.append(identifier)
     if len(identifiers) != len(set(identifiers)):
         raise ControlPlaneError("Control step ids must be unique.")
@@ -268,13 +284,21 @@ def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
     }
 
 
-def phase_steps(step_id: str | None, json_output: bool) -> None:
+def phase_steps(
+    step_id: str | None,
+    json_output: bool,
+    layer: str | None = None,
+) -> None:
     catalog = load_control_steps()
     selected = catalog["steps"]
     if step_id is not None:
         selected = [step for step in selected if step["id"] == step_id]
         if not selected:
             raise ControlPlaneError(f"Unknown control step: {step_id}")
+    if layer is not None:
+        selected = [step for step in selected if layer in step["layers"]]
+        if step_id is not None and not selected:
+            raise ControlPlaneError(f"Control step {step_id} does not belong to layer {layer}.")
 
     if json_output:
         if step_id is not None:
@@ -290,14 +314,22 @@ def phase_steps(step_id: str | None, json_output: bool) -> None:
         return
 
     if step_id is None:
-        print("CID Insights control steps:")
-        for step in selected:
-            print(f"- {step['id']:<16} [{step['execution']}] {step['purpose']}")
-        print("\nUse Steps -Step <id> for the command and Prompt path.")
+        print("CID Insights control steps by framework layer:")
+        for layer_id, metadata in catalog["layers"].items():
+            if layer is not None and layer_id != layer:
+                continue
+            layer_steps = [step for step in selected if layer_id in step["layers"]]
+            print(f"\n{metadata['label']} [{layer_id}]")
+            print(metadata["purpose"])
+            for step in layer_steps:
+                layer_suffix = "+".join(step["layers"])
+                print(f"- {step['id']:<20} [{layer_suffix}/{step['category']}] {step['purpose']}")
+        print("\nUse Steps -Layer <analysis|product> or Steps -Step <id> for details.")
         return
 
     step = selected[0]
     print(f"Step: {step['id']}")
+    print(f"Layers: {', '.join(step['layers'])}")
     print(f"Category: {step['category']}")
     print(f"Execution: {step['execution']}")
     print(f"Purpose: {step['purpose']}")
@@ -5442,7 +5474,7 @@ def assert_generated_contracts_current() -> None:
                 )
 
 
-def phase_verify() -> None:
+def phase_analysis_verify() -> None:
     assert_generated_contracts_current()
     run_pipeline("render-readme-summary", "--check")
     run_pipeline("render-owner-status", "--check")
@@ -5454,10 +5486,7 @@ def phase_verify() -> None:
         "check",
         "pipeline/src",
         "pipeline/tests",
-        "apps/api/src",
-        "apps/api/tests",
         "scripts/cid_insights.py",
-        "scripts/deployment.py",
     )
     run_command(
         "uv",
@@ -5467,17 +5496,53 @@ def phase_verify() -> None:
         "--check",
         "pipeline/src",
         "pipeline/tests",
+        "scripts/cid_insights.py",
+    )
+    run_command("uv", "run", "python", "-m", "pytest", "-q", "pipeline/tests")
+
+
+def phase_product_verify() -> None:
+    run_command(
+        "uv",
+        "run",
+        "ruff",
+        "check",
         "apps/api/src",
         "apps/api/tests",
-        "scripts/cid_insights.py",
+        "tests/product",
         "scripts/deployment.py",
     )
-    run_command("uv", "run", "python", "-m", "pytest", "-q")
+    run_command(
+        "uv",
+        "run",
+        "ruff",
+        "format",
+        "--check",
+        "apps/api/src",
+        "apps/api/tests",
+        "tests/product",
+        "scripts/deployment.py",
+    )
+    run_command(
+        "uv",
+        "run",
+        "python",
+        "-m",
+        "pytest",
+        "-q",
+        "apps/api/tests",
+        "tests/product",
+    )
     run_command("npm", "--prefix", "apps/web", "test")
     run_command("npm", "--prefix", "apps/web", "run", "test:previews")
     run_command("npm", "--prefix", "apps/web", "run", "typecheck")
     run_command("npm", "--prefix", "apps/web", "run", "build")
     run_command("npm", "--prefix", "apps/web", "run", "test:e2e")
+
+
+def phase_verify() -> None:
+    phase_analysis_verify()
+    phase_product_verify()
 
 
 def create_argument_parser() -> argparse.ArgumentParser:
@@ -5490,6 +5555,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
         choices=["steps", *control_step_ids()],
     )
     parser.add_argument("--step", type=str.lower)
+    parser.add_argument("--layer", choices=("analysis", "product"))
     parser.add_argument("--json", action="store_true", dest="json_output")
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--job-id")
@@ -5572,6 +5638,8 @@ def control_task_type(phase: str) -> str:
             "status",
             "progress",
             "datacompact",
+            "analysisverify",
+            "productverify",
             "verify",
             "preview",
         },
@@ -5647,10 +5715,14 @@ def main() -> int:
             scope_id=arguments.step or "catalog",
             phase="steps",
             status="running",
-            parameters={"step": arguments.step, "json": bool(arguments.json_output)},
+            parameters={
+                "step": arguments.step,
+                "layer": arguments.layer,
+                "json": bool(arguments.json_output),
+            },
             message="Loaded the durable control task marker before inspecting steps.",
         )
-        phase_steps(arguments.step, arguments.json_output)
+        phase_steps(arguments.step, arguments.json_output, arguments.layer)
         update_task_progress(
             task_type=task_type,
             scope_id=arguments.step or "catalog",
@@ -5659,8 +5731,8 @@ def main() -> int:
             message="Control step inspection completed.",
         )
         return 0
-    if arguments.step is not None or arguments.json_output:
-        raise ControlPlaneError("--step and --json are only valid with the Steps phase.")
+    if arguments.step is not None or arguments.layer is not None or arguments.json_output:
+        raise ControlPlaneError("--step, --layer, and --json are only valid with the Steps phase.")
 
     run_id = resumable_control_run_id(arguments)
     if arguments.phase in {"macroresearch", "macrofinalize"} and run_id is None:
@@ -5857,6 +5929,8 @@ def main() -> int:
         "ecsdatabasemigrate": lambda: run_deployment("migrate"),
         "ecsstatus": lambda: run_deployment("status"),
         "ecssmoke": phase_ecs_smoke,
+        "analysisverify": phase_analysis_verify,
+        "productverify": phase_product_verify,
         "verify": phase_verify,
         "preview": lambda: run_command(
             "npm",

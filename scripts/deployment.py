@@ -886,7 +886,7 @@ rollback() {{
   fi
 }}
 compose {shlex.quote(release_root)} run --rm --no-deps --interactive=false -T \
-  migration cid-insights mysql-migrate
+  migration cid-insights-product database-migrate
 if ! compose {shlex.quote(release_root)} up --detach --remove-orphans api web; then
   rollback
   exit 1
@@ -943,16 +943,21 @@ printf 'release={release_id} deployed\n'
 
 
 def database_migrate(connection: EcsConnection) -> None:
-    run_remote_database_command(connection, "mysql-migrate")
+    run_remote_database_command(connection, "database-migrate")
 
 
 def database_status(connection: EcsConnection) -> None:
-    run_remote_database_command(connection, "mysql-status")
+    run_remote_database_command(connection, "database-status")
 
 
 def run_remote_database_command(connection: EcsConnection, command: str) -> None:
-    if command not in {"mysql-migrate", "mysql-status"}:
+    legacy_commands = {
+        "database-migrate": "mysql-migrate",
+        "database-status": "mysql-status",
+    }
+    if command not in legacy_commands:
         raise DeploymentError(f"unsupported remote database command: {command}")
+    legacy_command = legacy_commands[command]
     service_root = shlex.quote(str(connection.service_root))
     script = f"""set -eu
 test -L {service_root}/current
@@ -962,12 +967,18 @@ if [ -f "$release/compose.production.yml" ]; then
   docker compose --project-name {COMPOSE_PROJECT} --env-file "$release/release.env" \
     --file "$release/compose.production.yml" run --rm --no-deps \
     --interactive=false -T migration \
-    cid-insights {command}
+    sh -c 'if command -v cid-insights-product >/dev/null 2>&1; then \
+      exec cid-insights-product {command}; \
+    else exec cid-insights {legacy_command}; fi'
 else
   set -a
   . /etc/cid-insights/migration.env
   set +a
-  "$release/venv/bin/cid-insights" {command}
+  if [ -x "$release/venv/bin/cid-insights-product" ]; then
+    "$release/venv/bin/cid-insights-product" {command}
+  else
+    "$release/venv/bin/cid-insights" {legacy_command}
+  fi
 fi
 """
     run_ssh_script(connection, script)

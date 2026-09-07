@@ -784,7 +784,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     mysql_migrate = subparsers.add_parser(
         "mysql-migrate",
-        help="Apply versioned CID Insights schemas to Alibaba Cloud RDS MySQL",
+        help="Compatibility alias for cid-insights-product database-migrate",
     )
     mysql_migrate.add_argument(
         "--migrations-root",
@@ -794,7 +794,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     subparsers.add_parser(
         "mysql-status",
-        help="Inspect MySQL schema versions, current Web Release, and layer row counts",
+        help="Compatibility alias for cid-insights-product database-status",
     )
     compact = subparsers.add_parser(
         "compact-data",

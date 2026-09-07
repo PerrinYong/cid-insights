@@ -4,6 +4,10 @@
 > 备份恢复、告警和长期容量仍需持续生产验收
 > 决策依据：[ADR 0011](../adr/0011-rds-mysql-incremental-storage-and-web-release.md)
 
+RDS 属于 Web 产品层：Store 与 Migration 的权威实现位于
+`apps/api/src/cid_insights_api/database/`。数据生产与分析层只生成通过契约验证的资产，再经认证 API
+提交；`pipeline/src/cid_insights/storage/` 仅保留旧命令兼容入口，不承载新实现。
+
 ## 1. 结论
 
 生产数据库采用阿里云 RDS MySQL 8.0、InnoDB 和 `utf8mb4`；当前生产实例版本为 8.0.36。
@@ -256,6 +260,10 @@ DatabaseMigrate
 `CID_API_BASE_URL` 与 `CID_API_WRITE_TOKEN`。首次装载和日常增量因此共用相同的认证、Schema、
 依赖、幂等和审计边界。本机成功账本先过滤完全相同的重复请求，API / MySQL 幂等记录负责最终
 一致性；账本丢失只会触发安全重传。
+
+产品包的直接 CLI 为 `cid-insights-product database-migrate` 和
+`cid-insights-product database-status`。Owner 仍应优先使用 `DatabaseMigrate`、`DatabaseStatus`
+控制面步骤；旧 `cid-insights mysql-migrate/mysql-status` 作为过渡兼容别名保留。
 
 ## 11. 运维与成本边界
 

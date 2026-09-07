@@ -6,34 +6,34 @@
 ## 1. 总体选择
 
 ```text
-Python deterministic pipeline
-    ↓
-Codex / ChatGPT project insight research
-    ↓
-Pydantic + JSON Schema quality gates
-    ↓
-DuckDB + Parquet + SciPy / statsmodels research analytics
-    ↓
-Codex / ChatGPT macro insight research
-    ↓
-Alibaba Cloud RDS for MySQL production persistence
-    ↓
-FastAPI public read + authenticated submission API
-    ↓
-Vue 3 + TypeScript + Vite + ECharts 6.1
+数据生产与分析
+  Source → Python 清洗 → Project Insight Agent
+  → Pydantic / JSON Schema 门禁
+  → DuckDB / Parquet / SciPy / statsmodels
+  → Macro Insight Agent → Browser Projection
+
+跨层边界
+  版本化 Schema + 认证 Submission API + Web Release
+
+Web 产品
+  Alibaba Cloud RDS for MySQL
+  → FastAPI public read / authenticated write
+  → Vue 3 + TypeScript + Vite + ECharts 6.1
+  → Docker Compose / Nginx / ECS 运维
 ```
 
-生产数据持久化目标使用阿里云 RDS MySQL。Web 与后端独立部署：Vue 只读取公开 API，
+这两个顶层业务域及其所有权由 [ADR 0013](../adr/0013-two-layer-project-framework.md) 固定；共享契约与
+控制面是边界设施，不再作为额外业务层。生产数据持久化使用阿里云 RDS MySQL。Web 与后端独立部署：Vue 只读取公开 API，
 本地数据流水线通过受认证上传接口提交已校验资产，前端和 Agent 均不得直接连接数据库。
-API Store、Migration 和上传协议已经按 ADR 0011 切换为 MySQL 增量模型；旧版本未上线，
-因此不保留 Publication 兼容适配。`ApiStore` 端口为未来 PostgreSQL Adapter 保留迁移空间。
+API Store、Migration 和上传协议已经按 ADR 0011 切换为 MySQL 增量模型；数据库实现与 Migration
+归属 `apps/api/src/cid_insights_api/database/`。`ApiStore` 端口为未来 PostgreSQL Adapter 保留迁移空间。
 
 部署拓扑保持简单：Linux ECS 承载 FastAPI、Nginx 和静态 Vue Web；阿里云 RDS
 托管 MySQL；Windows 工作站承载
 Python / DuckDB 编译、Codex CLI 与 ChatGPT Desktop。Windows 通过 HTTPS Submission API
 上传已校验资产，不通过公网直接访问 MySQL。
 
-## 2. Web 产品
+## 2. Web 产品层
 
 ### Vue 3 + TypeScript + Vite
 
@@ -81,7 +81,7 @@ ECharts ARIA 需要显式启用，颜色之外还应使用文字、线型、形�
 - 分析型表格支持组合筛选、排序和可复制 URL；
 - 只有数据量或相关性证明浏览器索引不足时，才引入搜索服务。
 
-## 3. 数据应用
+## 3. 数据生产与分析层
 
 ### Python 3.12+
 
@@ -111,6 +111,8 @@ Wilson 区间、Newcombe 差值区间、score test、BH FDR、来源调整的开
 Theil–Sen 和开发者归一化敏感性。DuckDB / Parquet 将 Canonical、Enriched 与
 Metrics 规范化为 24 张关系表，并完成 15 项 SQL 独立对账。全局统计与图表
 口径不在 LLM、Web 或 SQL 查询中重复实现。
+
+## 4. Web 产品的数据与 API
 
 ### Alibaba Cloud RDS for MySQL
 
@@ -143,7 +145,7 @@ RDS 是生产事实持久化和未来服务端查询基础；DuckDB / Parquet �
 SQL 对账、交换和本地研究。两者职责互补，不维护两套独立业务口径。操作方法见
 [RDS 数据存储](../data/rds-storage.md)。
 
-## 4. 两级 Agent Insight
+## 5. 两级 Agent Insight
 
 ### 项目级 Insight Agent
 
@@ -178,7 +180,7 @@ Schema、Attempt 和 Finalize 门禁。
 当前 Macro Report 2.1 / Prompt 2.8 已实现 Typed Reference、数字解析、证据等级、
 方向一致性、因果措辞和自动确定性验证门禁。
 
-## 5. 内容与审核
+## 6. 内容与审核
 
 采用文件与 Git 支持的审核：
 
@@ -188,7 +190,7 @@ Schema、Attempt 和 Finalize 门禁。
 - 报告引用指标、项目和数据版本；
 - 首阶段不建设管理后台。
 
-## 6. 发布
+## 7. 发布
 
 流水线最终输出不可变 serving bundle：
 
@@ -213,7 +215,7 @@ Vite 生成独立 HTML、CSS 和 JavaScript。后端以 RDS 中的 current Web R
 线上引用；发布失败不影响前端构建或上一个公开版本。完整 Serving Bundle 只作为本地预览、
 静态部署或短期回滚产物，不按发布版本永久复制到 RDS。
 
-## 7. 自动化与控制面
+## 8. 自动化与控制面
 
 - Codex / ChatGPT Main Session：统一维护、项目级滚动并行研究和宏观研究；
 - ECS cron：仅做上游 Raw / Normalized 增量同步，不执行 LLM；
@@ -222,7 +224,7 @@ Vite 生成独立 HTML、CSS 和 JavaScript。后端以 RDS 中的 current Web R
 - 定时研究能力保留但当前未启用；明确启动统一维护后，认证上传和必要的 Web Release 是默认且
   可审计的收尾步骤；ECS 部署仍是独立授权的步骤。
 
-## 8. 工程质量
+## 9. 工程质量
 
 ### Python
 
@@ -246,7 +248,7 @@ Vite 生成独立 HTML、CSS 和 JavaScript。后端以 RDS 中的 current Web R
 - Agent 输出执行跨文件证据校验；
 - serving bundle 通过 Pydantic、校验和、前端类型检查和浏览器路径共同验证。
 
-## 9. 明确不选择
+## 10. 明确不选择
 
 - 不以 DeepSeek 批量逐项目标签作为分析主链路；
 - 不让 LLM 计算数量、比例、趋势和排名；

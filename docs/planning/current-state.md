@@ -30,6 +30,13 @@ CID Insights 已经完成从公开项目资料到线上洞察产品的纵向闭�
 上传和发布；LLM 负责项目研究、证据边界、自然语言生成和对冻结统计的解释；Main Agent 负责维护
 程序和 Prompt、启动任务、处理异常与有界语义抽读，不逐项目调度。
 
+工程框架已经收敛为两个顶层业务域：**数据生产与分析**负责来源、Project Insight、多 Agent
+执行、确定性统计、Macro/Trend Insight 和 Browser Projection；**Web 产品**负责 MySQL、FastAPI、
+Vue、Web Release、构建、部署与运维。`packages/contracts/schema/` 是跨层契约，`scripts/` 是共享
+控制面，都不构成第三个业务域。现有控制面 Phase 保持兼容，并新增 `Steps -Layer`、
+`AnalysisVerify` 和 `ProductVerify` 供分层发现与验收。具体决策见
+[ADR 0013](../adr/0013-two-layer-project-framework.md)。
+
 ## 2. 当前数据与发布快照
 
 <!-- cid-insights:owner-status:start -->

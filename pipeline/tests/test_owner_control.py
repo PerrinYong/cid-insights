@@ -415,6 +415,36 @@ def test_control_step_catalog_supports_machine_readable_discovery(capsys) -> Non
     assert "prompt" not in progress
 
 
+def test_control_step_catalog_exposes_exactly_two_framework_layers(capsys) -> None:
+    control = _load_owner_control()
+    catalog = control.load_control_steps()
+
+    assert set(catalog["layers"]) == {"analysis", "product"}
+    assert all(step["layers"] for step in catalog["steps"])
+    assert all(set(step["layers"]) <= set(catalog["layers"]) for step in catalog["steps"])
+
+    control.phase_steps(None, False, "analysis")
+    analysis_output = capsys.readouterr().out
+    assert "数据生产与分析 [analysis]" in analysis_output
+    assert "prepare" in analysis_output
+    assert "databasemigrate" not in analysis_output
+
+    control.phase_steps(None, False, "product")
+    product_output = capsys.readouterr().out
+    assert "Web 产品 [product]" in product_output
+    assert "databasemigrate" in product_output
+    assert "macroresearch" not in product_output
+
+
+def test_verify_steps_preserve_layer_specific_and_end_to_end_entrypoints() -> None:
+    control = _load_owner_control()
+    catalog = {step["id"]: step for step in control.load_control_steps()["steps"]}
+
+    assert catalog["analysisverify"]["layers"] == ["analysis"]
+    assert catalog["productverify"]["layers"] == ["product"]
+    assert catalog["verify"]["layers"] == ["analysis", "product"]
+
+
 def test_local_production_environment_supplies_defaults_without_overriding_process_values(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

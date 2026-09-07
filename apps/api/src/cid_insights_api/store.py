@@ -10,13 +10,6 @@ from datetime import UTC, datetime
 from typing import Any, Protocol
 
 import pymysql
-from cid_insights.storage.mysql import (
-    MySqlSettings,
-    _document_identity,
-    mysql_connection,
-    upsert_core_snapshot,
-    upsert_metrics_from_document,
-)
 
 from cid_insights_api.contracts import (
     AnalyticsSubmission,
@@ -28,6 +21,13 @@ from cid_insights_api.contracts import (
     WebReleaseDocumentBatchSubmission,
     WebReleaseSubmission,
     canonical_json_bytes,
+)
+from cid_insights_api.database.mysql import (
+    MySqlSettings,
+    _document_identity,
+    mysql_connection,
+    upsert_core_snapshot,
+    upsert_metrics_from_document,
 )
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
 

@@ -1,5 +1,15 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "2.0",
+  "layers": {
+    "analysis": {
+      "label": "数据生产与分析",
+      "purpose": "获取和规范化来源，编排项目级 Agent，生成确定性统计并完成宏观 LLM 分析。"
+    },
+    "product": {
+      "label": "Web 产品",
+      "purpose": "接收已验证成果，管理 MySQL、FastAPI、Vue Web、发布、部署和线上运维。"
+    }
+  },
   "entrypoints": {
     "powershell": ".\\scripts\\cid-insights.ps1 -Phase <Phase>",
     "cmd": "scripts\\cid-insights.bat <phase>",
@@ -8,6 +18,7 @@
   "steps": [
     {
       "id": "preflight",
+      "layers": ["analysis"],
       "category": "inspection",
       "execution": "deterministic_program",
       "purpose": "检查生产任务是否具备安全启动条件。",
@@ -16,6 +27,7 @@
     },
     {
       "id": "inspect",
+      "layers": ["analysis"],
       "category": "inspection",
       "execution": "deterministic_program",
       "purpose": "检查活动运行、阻塞原因和建议动作。",
@@ -24,6 +36,7 @@
     },
     {
       "id": "status",
+      "layers": ["analysis"],
       "category": "inspection",
       "execution": "deterministic_program",
       "purpose": "生成当前覆盖、执行历史和 Owner 状态。",
@@ -32,6 +45,7 @@
     },
     {
       "id": "datacompact",
+      "layers": ["analysis"],
       "category": "data_lifecycle",
       "execution": "deterministic_program",
       "purpose": "校验 current 数据闭包并列出或删除已被替换的本地正文、重复快照和完成工作区。",
@@ -40,6 +54,7 @@
     },
     {
       "id": "progress",
+      "layers": ["analysis"],
       "category": "inspection",
       "execution": "deterministic_program",
       "purpose": "汇总来源、项目 Insight、运行、统计、宏观报告与上线状态，并以固定长度模板直接更新进度文档。",
@@ -48,6 +63,7 @@
     },
     {
       "id": "review",
+      "layers": ["analysis"],
       "category": "inspection",
       "execution": "deterministic_program",
       "purpose": "生成本地人工复核工作台。",
@@ -56,6 +72,7 @@
     },
     {
       "id": "resumereview",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "deterministic_program",
       "purpose": "记录一次复核修订，并将指定 review 或 failed Job 返回确定性校验队列。",
@@ -64,6 +81,7 @@
     },
     {
       "id": "prepare",
+      "layers": ["analysis"],
       "category": "source_data",
       "execution": "deterministic_program",
       "purpose": "增量同步、清洗和规范化上游数据，并创建变化项目 Job。",
@@ -73,6 +91,7 @@
     },
     {
       "id": "research",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "llm_cli_or_prompt_handoff",
       "purpose": "研究已有运行中的 pending 项目；可调用 Codex CLI 或生成 Desktop Prompt。",
@@ -82,6 +101,7 @@
     },
     {
       "id": "backfill",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "deterministic_program",
       "purpose": "为程序判定当前需要正式 Insight 的项目创建有界、去重的研究任务；不执行 LLM。",
@@ -90,6 +110,7 @@
     },
     {
       "id": "analyze",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "llm_cli_or_prompt_handoff",
       "purpose": "按 ProjectId 或接下来 N 个项目创建去重 Job，并启动 CLI 或生成 Desktop Prompt。",
@@ -99,6 +120,7 @@
     },
     {
       "id": "analyzeloop",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "llm_cli",
       "purpose": "使用 Codex CLI 执行有界多批项目分析，每批后自动 Finalize。",
@@ -108,6 +130,7 @@
     },
     {
       "id": "desktopanalyze",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "prompt_handoff",
       "purpose": "生成 ChatGPT Desktop 有界多批项目分析入口 Prompt。",
@@ -117,6 +140,7 @@
     },
     {
       "id": "desktopworkerpool",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "desktop_child_sessions",
       "purpose": "登记或查看可跨批次复用的 Desktop Worker Session 池。",
@@ -125,6 +149,7 @@
     },
     {
       "id": "desktopworkers",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "desktop_child_sessions",
       "purpose": "兼容的交互式 Desktop Worker Campaign，用于小范围任务、既有 Session 恢复或明确要求 Desktop 执行面；大型任务默认使用程序化监督器。",
@@ -135,6 +160,7 @@
     },
     {
       "id": "insightrefresh",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "automatic_codex_worker_pool",
       "purpose": "冻结当前正式项目与稳定 baseline，启动 10、15 或 20 槽后台 Codex Worker；每项完成后自动校验、Finalize 并立即补位。",
@@ -145,6 +171,7 @@
     },
     {
       "id": "insightrefreshresume",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "automatic_codex_worker_pool",
       "purpose": "在异常处理或进程中断后恢复既有自动内容刷新 Campaign，不重建项目清单。",
@@ -153,6 +180,7 @@
     },
     {
       "id": "insightrefreshstop",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "deterministic_program",
       "purpose": "请求自动刷新监督进程在当前活动项目完成后停止补位，便于迭代 Prompt 或流程。",
@@ -161,6 +189,7 @@
     },
     {
       "id": "insightrefreshsupersede",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "deterministic_program",
       "purpose": "在自动刷新监督进程终止后，以审计标记废弃旧执行契约并释放未完成项目预约；不删除 Run 或产物。",
@@ -169,6 +198,7 @@
     },
     {
       "id": "insightrefreshaudit",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "agent_semantic_decision_record",
       "purpose": "记录 Main Agent 对程序冻结样本的语义抽读结论；抽读与 Worker 推进并行，程序不自行判断语义。",
@@ -177,6 +207,7 @@
     },
     {
       "id": "insightrefreshprogress",
+      "layers": ["analysis"],
       "category": "inspection",
       "execution": "deterministic_program",
       "purpose": "以固定长度模板更新本次 Project Insight 全量内容刷新 Campaign 的专用进度文档。",
@@ -185,6 +216,7 @@
     },
     {
       "id": "desktopworkeradvance",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "desktop_child_sessions",
       "purpose": "处理单个 Worker 的完成事件：Finalize 当前 Run，并立即原子领取下一个合格待分析项目。",
@@ -193,6 +225,7 @@
     },
     {
       "id": "desktopworkernext",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "desktop_child_sessions",
       "purpose": "恢复入口：为已经单独 Finalize 的空闲 Worker 原子领取下一个合格待分析项目。",
@@ -201,6 +234,7 @@
     },
     {
       "id": "finalize",
+      "layers": ["analysis"],
       "category": "project_insight",
       "execution": "deterministic_program",
         "purpose": "校验 Agent 输出、分流复核并晋级通过的项目 Insight；不编译统计、不构建 Web、不生成截图。",
@@ -209,6 +243,7 @@
     },
     {
       "id": "compile",
+      "layers": ["analysis"],
       "category": "analytics",
       "execution": "deterministic_program",
         "purpose": "在周/月统计、宏观分析或发布边界显式构建 Research Analytics 2.0、DuckDB、Parquet、图表契约、Serving 和 Web 数据。",
@@ -217,6 +252,7 @@
     },
     {
       "id": "macroprepare",
+      "layers": ["analysis"],
       "category": "macro_insight",
       "execution": "deterministic_program",
         "purpose": "从冻结的 Research Analytics 创建有界研究包及周报、月报、趋势或专题 Macro Job。",
@@ -229,6 +265,7 @@
     },
     {
       "id": "macroresearch",
+      "layers": ["analysis"],
       "category": "macro_insight",
       "execution": "llm_cli_or_prompt_handoff",
         "purpose": "只解释 Macro Job 的冻结研究包并输出带类型引用的结论；可调用 Codex CLI 或生成 Desktop Prompt。",
@@ -238,6 +275,7 @@
     },
     {
       "id": "macrofinalize",
+      "layers": ["analysis"],
       "category": "macro_insight",
       "execution": "deterministic_program",
       "purpose": "校验宏观报告引用并固化不可变报告。",
@@ -246,7 +284,8 @@
     },
     {
       "id": "databasemigrate",
-      "category": "online_storage",
+      "layers": ["product"],
+      "category": "database",
       "execution": "deterministic_program",
       "purpose": "建立或升级 MySQL Schema，不装载业务数据。",
       "phase": "DatabaseMigrate",
@@ -254,7 +293,8 @@
     },
     {
       "id": "databasestatus",
-      "category": "online_storage",
+      "layers": ["product"],
+      "category": "database",
       "execution": "deterministic_program",
       "purpose": "检查 MySQL Migration 和存储状态。",
       "phase": "DatabaseStatus",
@@ -262,7 +302,8 @@
     },
     {
       "id": "submitcurrent",
-      "category": "online_storage",
+      "layers": ["product"],
+      "category": "publication",
       "execution": "authenticated_api",
       "purpose": "通过认证 API 增量提交当前原始、规范化和项目 Insight；本地成功账本跳过完全相同资产，不隐式发布统计或 Web Release。",
       "phase": "SubmitCurrent",
@@ -271,7 +312,8 @@
     },
     {
       "id": "publishonline",
-      "category": "online_storage",
+      "layers": ["product"],
+      "category": "publication",
       "execution": "authenticated_api",
       "purpose": "通过认证 API 幂等提交统计、已验证报告并切换当前 Web Release。",
       "phase": "PublishOnline",
@@ -280,7 +322,8 @@
     },
     {
       "id": "ecspreflight",
-      "category": "deployment",
+      "layers": ["product"],
+      "category": "operations",
       "execution": "remote_inspection",
       "purpose": "验证本机私密配置、SSH、ECS 磁盘和 HTTP 端口部署前提。",
       "phase": "EcsPreflight",
@@ -288,7 +331,8 @@
     },
     {
       "id": "ecsbootstrap",
-      "category": "deployment",
+      "layers": ["product"],
+      "category": "operations",
       "execution": "remote_mutation",
       "purpose": "幂等建立 ECS 服务账号、目录、Swap、Python 3.12 和 Nginx 运行基础。",
       "phase": "EcsBootstrap",
@@ -296,7 +340,8 @@
     },
     {
       "id": "ecstlsconfigure",
-      "category": "deployment",
+      "layers": ["product"],
+      "category": "operations",
       "execution": "remote_mutation",
       "purpose": "验证并原子更新 CID TLS 证书和专属 Nginx vhost；失败自动回滚，不构建或重启应用。",
       "phase": "EcsTlsConfigure",
@@ -305,7 +350,8 @@
     },
     {
       "id": "ecsstage",
-      "category": "deployment",
+      "layers": ["product"],
+      "category": "operations",
       "execution": "remote_mutation",
       "purpose": "本地构建 API Wheel 与 Web 静态资产，上传并安装不可变 Release，不写数据库、不启动服务。",
       "phase": "EcsStage",
@@ -313,7 +359,8 @@
     },
     {
       "id": "ecsdeploy",
-      "category": "deployment",
+      "layers": ["product"],
+      "category": "operations",
       "execution": "remote_mutation",
       "purpose": "构建并上传不可变 Release，执行 RDS Migration 并启动 API 与 Web。",
       "phase": "EcsDeploy",
@@ -322,7 +369,8 @@
     },
     {
       "id": "ecsdatabasemigrate",
-      "category": "deployment",
+      "layers": ["product"],
+      "category": "operations",
       "execution": "remote_mutation",
       "purpose": "使用 ECS 当前 Release 的隔离 Python 环境对 RDS MySQL 幂等执行 Schema Migration。",
       "phase": "EcsDatabaseMigrate",
@@ -330,7 +378,8 @@
     },
     {
       "id": "ecsstatus",
-      "category": "deployment",
+      "layers": ["product"],
+      "category": "operations",
       "execution": "remote_inspection",
       "purpose": "检查 ECS 资源、当前不可变 Release、Docker Compose API 和 Nginx Web 健康状态。",
       "phase": "EcsStatus",
@@ -338,15 +387,35 @@
     },
     {
       "id": "ecssmoke",
-      "category": "deployment",
+      "layers": ["product"],
+      "category": "operations",
       "execution": "remote_inspection",
       "purpose": "使用真实浏览器只读验证线上 API 数据一致性、主要页面、移动端布局和写入认证门禁。",
       "phase": "EcsSmoke",
       "arguments": ""
     },
     {
+      "id": "analysisverify",
+      "layers": ["analysis"],
+      "category": "quality",
+      "execution": "deterministic_program",
+      "purpose": "验证来源处理、项目 Agent 契约、确定性统计、Macro 流程和分析控制面。",
+      "phase": "AnalysisVerify",
+      "arguments": ""
+    },
+    {
+      "id": "productverify",
+      "layers": ["product"],
+      "category": "quality",
+      "execution": "deterministic_program",
+      "purpose": "验证数据库、FastAPI、Vue Web、产品发布和部署控制面。",
+      "phase": "ProductVerify",
+      "arguments": ""
+    },
+    {
       "id": "verify",
-      "category": "development",
+      "layers": ["analysis", "product"],
+      "category": "quality",
       "execution": "deterministic_program",
       "purpose": "执行契约、格式、测试、构建、预览和浏览器回归。",
       "phase": "Verify",
@@ -354,6 +423,7 @@
     },
     {
       "id": "preview",
+      "layers": ["product"],
       "category": "development",
       "execution": "long_running_service",
       "purpose": "启动本地 Vue Web 预览服务。",

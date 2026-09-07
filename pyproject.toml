@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "cid-insights"
 version = "0.2.0"
-description = "Agent-driven data production and deterministic analytics framework for CID Insights"
+description = "Two-layer analysis production and Web product framework for CID Insights"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -27,6 +27,7 @@ dev = [
 ]
 [project.scripts]
 cid-insights = "cid_insights.cli:main"
+cid-insights-product = "cid_insights_api.cli:main"
 cid-insights-upload = "cid_insights_api.client:main"
 
 [tool.hatch.build.targets.wheel]
@@ -37,7 +38,7 @@ packages = [
 
 [tool.pytest.ini_options]
 pythonpath = ["pipeline/src", "apps/api/src"]
-testpaths = ["pipeline/tests", "apps/api/tests"]
+testpaths = ["pipeline/tests", "apps/api/tests", "tests/product"]
 addopts = "-ra"
 
 [tool.ruff]

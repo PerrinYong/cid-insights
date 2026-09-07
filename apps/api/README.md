@@ -1,8 +1,9 @@
 # CID Insights API
 
 > 当前实现：RDS MySQL 8、分层增量提交和轻量 Web Release，见
-> [ADR 0011](../../docs/adr/0011-rds-mysql-incremental-storage-and-web-release.md)。项目尚未上线，
-> 因此不保留旧 Publication / DatabaseSync 兼容路径。
+> [ADR 0011](../../docs/adr/0011-rds-mysql-incremental-storage-and-web-release.md)与
+> [ADR 0013](../../docs/adr/0013-two-layer-project-framework.md)。API、RDS 与 Web 已上线；实时状态
+> 以控制面检查为准。
 
 CID Insights 的独立后端服务，提供：
 
@@ -22,6 +23,9 @@ CID Insights 的独立后端服务，提供：
 - `submission_artifacts.py`：从本地产物构造提交协议；
 - `client.py`：HTTP 提交与命令行入口；
 - `store.py`：读写 API 使用的 MySQL 增量持久化边界。
+- `database/mysql.py`：MySQL 配置、连接、Migration 与数据库状态；
+- `database/migrations/`：只由产品层执行的版本化 SQL；
+- `cli.py`：`cid-insights-product` 数据库维护入口。
 
 本地启动：
 
@@ -34,7 +38,7 @@ $env:CID_API_ADMIN_TOKEN = "<至少 32 字符且不同于写入令牌的随机�
 $env:CID_API_CORS_ORIGINS = "http://localhost:4173,https://cid.example.com"
 $env:CID_API_MAX_UPLOAD_BYTES = "67108864"
 
-uv run python -m cid_insights mysql-migrate
+uv run cid-insights-product database-migrate
 uv run uvicorn cid_insights_api.app:app --host 127.0.0.1 --port 8080
 ```
 

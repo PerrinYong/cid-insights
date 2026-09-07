@@ -21,6 +21,10 @@ CID Insights 以业务与技术双视角作为项目 Insight 的核心分析理�
 只承担项目理解、证据判断、自然语言生成及对冻结统计的解释。Main Agent 建设并监督这套程序化
 流程，在 Pilot 和检查点审阅语义结果，而不是逐项目驱动重复任务。
 
+工程框架只设置两个顶层域：**数据生产与分析**负责来源、项目 Agent、确定性统计、Macro Insight
+和发布投影；**Web 产品**负责 MySQL、FastAPI、Vue Web、产品数据发布、应用部署与运维。两者只
+通过版本化 Schema、Submission、Browser Projection、Web Release Manifest 和认证 API 连接。
+
 项目不替用户判断“什么一定能成功”，也不把收录样本包装成完整市场结论。它希望用更少的
 调研时间，让独立开发者看见更多可能性，并基于事实形成自己的判断。
 
@@ -128,6 +132,7 @@ CID Insights 将项目事实、研究证据和确定性统计连接起来，使�
 - [项目定位](docs/product/positioning.md)
 - [数据来源、证据与质量方法](docs/data/provenance-and-quality.md)
 - [RDS 数据存储与操作](docs/data/rds-storage.md)
+- [两层系统架构](docs/engineering/architecture.md)
 - [完整文档导航](docs/README.md)
 
 本项目以长期、稳定、可追溯的数据积累为目标。Web 产品入口为

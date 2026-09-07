@@ -73,80 +73,59 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
 关系、完整性、幂等和执行定位，不构成本地保留多代完整资产的理由。任何清理都必须先证明被删除
 内容已有唯一的当前权威副本，且当前结果仍保留来源、Evidence、结论和复算所需信息。
 
-## 2. 目标分层
+## 2. 两层框架
+
+系统只设置两个顶层业务域。原有技术步骤保留为域内模块，不再各自充当架构顶层。
 
 ```text
-┌─────────────────────────────────────────────┐
-│ Presentation                               │
-│ Web pages · Search · Filters · Reports     │
-└──────────────────────┬──────────────────────┘
-                       │ public read API
-┌──────────────────────▼──────────────────────┐
-│ Web API                                    │
-│ Current documents · Authenticated uploads  │
-└──────────────────────┬──────────────────────┘
-                       │ versioned public contract
-┌──────────────────────▼──────────────────────┐
-│ Web Release                                │
-│ Lightweight refs · Current pointer         │
-└──────────────────────┬──────────────────────┘
-                       │ validated data and content
-┌──────────────────────▼──────────────────────┐
-│ Macro Insight Research                     │
-│ Frozen metrics · Macro report · References │
-└──────────────────────┬──────────────────────┘
-                       │ validated macro interpretation
-┌──────────────────────▼──────────────────────┐
-│ Content & Metrics                          │
-│ Aggregates · Trends · Candidates · Inputs  │
-└──────────────────────┬──────────────────────┘
-                       │ compiled datasets
-┌──────────────────────▼──────────────────────┐
-│ Production Persistence                     │
-│ RDS MySQL · Incremental assets · Run audit │
-└──────────────────────┬──────────────────────┘
-                       │ validated projects and insights
-┌──────────────────────▼──────────────────────┐
-│ Quality & Review                           │
-│ Validation · Reconciliation · Review queue │
-└──────────────────────┬──────────────────────┘
-                       │ facts and inferred insights
-┌──────────────────────▼──────────────────────┐
-│ Project Insight Research                   │
-│ Job · Public evidence · Analysis Artifact  │
-└──────────────────────┬──────────────────────┘
-                       │ normalized changes
-┌──────────────────────▼──────────────────────┐
-│ Identity & Change Detection                │
-│ Stable IDs · Dedupe · Diff · History       │
-└──────────────────────┬──────────────────────┘
-                       │ normalized records
-┌──────────────────────▼──────────────────────┐
-│ Ingestion & Parsing                        │
-│ Fetch · Snapshot · Parse · Normalize       │
-└──────────────────────┬──────────────────────┘
-                       │ public upstream sources
-┌──────────────────────▼──────────────────────┐
-│ 1c7/chinese-independent-developer          │
-└─────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│ 第一层：数据生产与分析（analysis）                                  │
+│ Source → Normalize → Project Agent Pool → Finalize                 │
+│        → Python / DuckDB Analytics → Macro Agent → Compile         │
+└──────────────────────────────┬──────────────────────────────────────┘
+                               │ versioned contracts
+                               │ Schema · Submission · Projection
+                               │ Manifest · Authenticated API
+┌──────────────────────────────▼──────────────────────────────────────┐
+│ 第二层：Web 产品（product）                                         │
+│ MySQL → FastAPI → current Web Release → Vue Web                   │
+│       → Build · Deploy · Observe · Rollback                        │
+└─────────────────────────────────────────────────────────────────────┘
 ```
+
+层间契约是连接面，不是第三个业务层。第一层对“洞察是否正确、完整、可复算”负责；第二层对“成果是否
+安全持久、稳定可读、可部署和可运维”负责。RDS 是 Web 产品的持久化组成，不再作为分析流水线的
+中间技术层。
+
+| 规则 | 数据生产与分析 | Web 产品 |
+| --- | --- | --- |
+| 主要输入 | 公开来源、Evidence、Prompt、Taxonomy | 已验证 Submission 与 Browser Projection |
+| 主要输出 | current Insight、Analytics、validated Report、发布投影 | MySQL current 状态、公开 API、Web 页面、应用 Release |
+| 允许的不确定工作 | 项目研究、证据边界、宏观自然语言解释 | 无；在线请求不执行 LLM |
+| 禁止事项 | 直连生产 MySQL、承载在线服务、从前端反推指标 | 扫描运行目录、重算统计、修改 Agent 结论 |
+| 权威入口 | `pipeline/`、分析 Prompt、Analysis 控制步骤 | `apps/`、`deploy/`、Product 控制步骤 |
+
+`packages/contracts/schema` 与 `scripts/` 横跨两层，但分别只承担契约和控制路由；不得在其中复制
+分析算法、数据库事务或页面业务。完整决定见 [ADR 0013](../adr/0013-two-layer-project-framework.md)。
 
 ## 3. 模块职责
 
-### Ingestion
+### 第一层：数据生产与分析
+
+#### Ingestion
 
 - 获取必需源文件；
 - 记录仓库 revision、文件 SHA、抓取时间和状态；
 - 在候选目录保存完整原始 Source，校验成功后原子替换 current；
 - 不在获取阶段修改内容。
 
-### Parsing
+#### Parsing
 
 - 将 Markdown 转换为来源记录、开发者和项目观察；
 - 输出解析问题而不是静默丢弃；
 - 解析规则具有版本和回归样本。
 
-### Identity
+#### Identity
 
 - 为项目和开发者生成稳定标识；
 - 处理 URL 规范化、别名和迁移；
@@ -160,14 +139,14 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
 - 链接健康快照必须携带由正式项目 ID 与全部规范 URL 计算的身份指纹；来源 revision、
   身份指纹或统计分母不一致时不得作为发布基线复用。
 
-### Change detection
+#### Change detection
 
 - 在一次更新事务内对比 current 与新候选，生成处理队列后由候选替换 current；不为后续比较永久
   保存前一批完整正文；
 - 识别新增、修改、移除、移动、状态和链接变化；
 - “来源中移除”和“项目关闭”是不同事件。
 
-### Project insight research
+#### Project insight research
 
 - 程序先生成 Analysis Job，Agent 不扫描全库；
 - Codex / ChatGPT 只处理新增、实质变化和待复核项目；大型批量入口由后台程序创建互斥单项目
@@ -215,7 +194,7 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
 - 全局幂等键至少包括输入哈希、Prompt、Schema 和标签版本；
 - Agent 只能写入任务输出目录。
 
-### Quality
+#### Quality
 
 - 验证结构、枚举、唯一性、完整性和新鲜度；
 - 对账项目、指标和发布文件；
@@ -235,13 +214,13 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
   执行契约逐文件哈希清单和聚合指纹，漂移时写出具体文件差异再优雅停止，避免 Worker 的共享文件
   写入或无法定位的聚合哈希变化污染同一 Campaign。
 
-### Metrics
+#### Metrics
 
 - 从审核允许的数据计算；
 - 统一时间、样本、分母、过滤和标签版本；
 - 不从展示层重复计算核心指标。
 
-### Research analytics and content
+#### Research analytics and content
 
 - 由 Research Analytics 2.0 生成版本化指标定义、完整周期总体、滚动窗口、观察、比较、趋势、
   矩阵、候选和 Chart Dataset / Spec；
@@ -253,7 +232,7 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
 - 报告内容有生成、确定性验证和发布状态；
 - 编辑解释不能覆盖计算结果。
 
-### Macro insight research
+#### Macro insight research
 
 - 只读取 `MacroPrepare` 从同一 Analytics Run 冻结的有界研究包；
 - 从业务、商业、社会与技术视角解释整体结构和变化；
@@ -264,7 +243,15 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
 - Agent 输出结构化宏观分析、引用映射和 Agent Run；最终数字与 Markdown 由程序解析和编译；
 - 程序校验引用、数字、时间窗口、证据等级与受限措辞后，公开报告再进入人工复核。
 
-### Production persistence
+### 层间交付契约
+
+分析层通过版本化 Schema、Submission Contract、Browser Projection 和 Web Release Manifest
+交付成果。交付前必须完成来源、模型、Evidence、统计和报告校验；产品层只能接受契约资产，不能
+读取分析运行目录。认证 API 是唯一生产写入通道，网络重试与幂等不改变分析资产内容。
+
+### 第二层：Web 产品
+
+#### Production persistence
 
 - 由确定性上传客户端把已校验的原始、规范、Insight 和编译数据提交给后端 API；
 - 后端在单个数据库事务内写入 RDS MySQL，并返回可审计回执；
@@ -276,7 +263,7 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
 - 单次资源提交事务失败时不产生部分资源版本；
 - Agent 和浏览器均不直接写入或查询生产表。
 
-### Web API
+#### Web API
 
 - 公开 GET 接口只读取当前 Web Release 引用的项目、统计和报告；
 - 受认证 POST 接口分别接收原始变化、规范变化、Project Insight、Analytics、Report，以及
@@ -324,7 +311,7 @@ Insight、Analytics、Report 与 Web Release；Web Release 文档先分批暂存
 `ApiStore` 是数据库无关端口，`MySqlApiStore` 是当前唯一适配器。这个边界允许未来新增
 PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容别名。
 
-### Web release
+#### Web release
 
 - 引用当前 Source Revision、Project Dataset、Analytics Run 和已发布报告；
 - 完整 Analytics 进入 RDS Analytics 层；Web Release 只包含页面可用的 Browser Projection；
@@ -334,7 +321,7 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 - 禁止完整 `canonical.json`、`projects.json`、observations 和 association rules，单文档上限 500 KB；
 - Serving Bundle 只用于本地预览与静态部署；新 Bundle 原子切换后删除旧 Bundle。
 
-### Presentation
+#### Presentation
 
 - 不读取内部批次目录和处理临时文件；
 - 只消费发布契约；
@@ -547,7 +534,8 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 - ECS、共享系统 Nginx、FastAPI、Vue Web 与 HTTPS 域名已经上线；Docker Compose 管理 CID 的
   API / Web 运行时，系统 Nginx 按域名隔离 CID 与同机其他站点；
 - RDS Migration、私网连接、认证上传、增量项目数据和公开读取 API 已完成真实联调；
-- 当前 2,788 个规范项目已完成 Project Analysis 2.2 / Taxonomy 2026.2 双视角 Insight 并持久化。
+- 当前规范项目已完成 Project Analysis 2.2 / Taxonomy 2026.2 双视角 Insight 并持久化；易变数量
+  只在[当前状态](../planning/current-state.md)和控制面输出中维护。
 
 实施与运营仍需细化：
 

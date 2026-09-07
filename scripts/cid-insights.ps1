@@ -1,10 +1,13 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "DataCompact", "Progress", "InsightRefreshProgress", "Review", "ResumeReview", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "InsightRefresh", "InsightRefreshResume", "InsightRefreshStop", "InsightRefreshSupersede", "InsightRefreshAudit", "DesktopWorkerAdvance", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsTlsConfigure", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "DataCompact", "Progress", "InsightRefreshProgress", "Review", "ResumeReview", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "InsightRefresh", "InsightRefreshResume", "InsightRefreshStop", "InsightRefreshSupersede", "InsightRefreshAudit", "DesktopWorkerAdvance", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsTlsConfigure", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "AnalysisVerify", "ProductVerify", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$Step,
+
+    [ValidateSet("analysis", "product")]
+    [string]$Layer,
 
     [switch]$Json,
 
@@ -58,6 +61,9 @@ $arguments = @($controlPlane, $Phase.ToLowerInvariant())
 
 if ($PSBoundParameters.ContainsKey("Step")) {
     $arguments += @("--step", $Step)
+}
+if ($PSBoundParameters.ContainsKey("Layer")) {
+    $arguments += @("--layer", $Layer)
 }
 if ($Json) {
     $arguments += "--json"

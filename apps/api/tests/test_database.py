@@ -3,12 +3,20 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from cid_insights.storage.mysql import (
+from cid_insights_api.cli import build_parser
+from cid_insights_api.database.mysql import (
     DEFAULT_MIGRATIONS_ROOT,
     MySqlConfigurationError,
     MySqlSettings,
     _document_identity,
 )
+
+
+def test_product_cli_owns_database_operations() -> None:
+    parser = build_parser()
+
+    assert parser.parse_args(["database-migrate"]).command == "database-migrate"
+    assert parser.parse_args(["database-status"]).command == "database-status"
 
 
 def test_mysql_migrations_use_stable_lf_bytes() -> None:
