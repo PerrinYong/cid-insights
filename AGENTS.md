@@ -62,6 +62,32 @@ Main Agent 默认负责写和迭代程序/Prompt、启动程序化 Campaign、�
 立即补位；聊天式 `DesktopWorkers` 仅用于小范围任务、恢复或执行面明确要求 Desktop Session 的
 情况。程序不得用关键词、相似度或格式门禁冒充自然语言内容质量判断。
 
+### Web 产品 Agent 决策上下文
+
+Web 的目标不是罗列内部字段，而是让读者按“认识产品 → 把握全貌 → 探索项目 → 理解变化 → 阅读
+结论 → 回到项目与证据”的顺序使用已经验证的数据成果。公开一级信息架构固定为“总览、项目库、
+数据与趋势、分析报告”；总体统计、月度观察、趋势分析、关系图谱和完整研究数据属于“数据与趋势”
+的下钻页面。内部质量、版本、完整 Coverage 与方法管理属于 `/admin/`，不得重新混入公开主导航。
+
+生产 Web 只读取 FastAPI 暴露的 current Web Release；本地静态 Serving 只用于开发、测试和灾难
+降级。Browser Projection 是公开数据边界：完整 Canonical、Evidence、observations、association
+rules、运行记录和私密质量资产不得直接进入浏览器。图表消费程序预计算的 Dataset / Spec，前端
+只负责交互与解释，不在浏览器重新定义指标、筛选分母或推导趋势。页面必须同时呈现窗口、分母、
+样本量、未知值、证据等级和代表项目等理解结论所需的边界。
+
+Web Agent 在做实现或部署决策前，必须依次读取 `docs/product/positioning.md`、
+`docs/engineering/architecture.md`、`docs/planning/current-state.md`、
+`docs/operations/执行进度.md` 和 `docs/operations/构建与部署.md`，再通过 `Status`、
+`DatabaseStatus`、`EcsStatus` 核对实时事实；`.local/infrastructure.yaml` 只是资源清单，不是实时
+运行状态。应用 Release 与数据 Release 独立：仅数据变化走 `Compile → Verify → PublishOnline`；
+仅应用变化走 `Verify → EcsDeploy → EcsStatus → EcsSmoke`；两者共同变化时先发布向后兼容的 Web
+数据，再部署应用；仅证书/vhost 变化使用 `EcsTlsConfigure`。不得用重新部署应用代替数据发布，
+也不得让旧前端读取已知不兼容的新投影。
+
+多个 Agent/Session 可能共享当前工作树。开始修改前必须执行 `git status --short` 和目标文件 diff，
+把已有变更视为用户资产；不要根据目标 Session 的旧消息覆盖当前文件或 current 指针。易变的项目数、
+数据版本、Report ID、ECS Release 和验证结果只写入当前状态/进度文档，不固化为本文件的长期规则。
+
 ## 2. 操作入口
 
 优先使用控制面，不直接拼接底层 Python 命令。先查询全部步骤或单步契约：
@@ -99,7 +125,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 | 全量内容刷新 | `InsightRefresh`、`InsightRefreshProgress`、`InsightRefreshStop`、`InsightRefreshResume`、`InsightRefreshSupersede`、`InsightRefreshAudit` |
 | 宏观报告 | `MacroPrepare` → `MacroResearch` → `MacroFinalize` |
 | 线上存储 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
-| ECS 部署 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；检查用 `EcsStatus`、`EcsSmoke` |
+| ECS 部署 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；仅 TLS/vhost 用 `EcsTlsConfigure`；检查用 `EcsStatus`、`EcsSmoke` |
 | 工程交付 | `Verify`、`Preview` |
 
 `Research`、`Analyze` 和 `MacroResearch` 带 `-ExecuteAgent` 时由脚本调用 Codex CLI；省略时

@@ -489,7 +489,12 @@ def _find_source_object(
     }[reference.source_kind]
     if isinstance(document, dict):
         if document.get(id_field) == reference.source_id:
-            return document
+            try:
+                _resolve_field_path(document, reference.field_path)
+            except ValueError:
+                pass
+            else:
+                return document
         for value in document.values():
             match = _find_source_object(value, reference)
             if match is not None:
@@ -529,7 +534,11 @@ def _format_statistic(value: Any, field_path: str) -> str:
         return f"{value:,}"
     if isinstance(value, float):
         leaf = field_path.rsplit(".", 1)[-1]
-        if leaf in {"share", "recent_share", "baseline_share", "coverage", "value"}:
+        if (
+            leaf in {"share", "coverage", "value"}
+            or leaf.endswith("_share")
+            or leaf.endswith("_coverage")
+        ):
             return f"{value:.1%}"
         if leaf.endswith("_pp"):
             return f"{value:+.1f} 个百分点"

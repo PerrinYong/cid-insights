@@ -295,6 +295,15 @@
       "arguments": ""
     },
     {
+      "id": "ecstlsconfigure",
+      "category": "deployment",
+      "execution": "remote_mutation",
+      "purpose": "验证并原子更新 CID TLS 证书和专属 Nginx vhost；失败自动回滚，不构建或重启应用。",
+      "phase": "EcsTlsConfigure",
+      "arguments": "",
+      "session_prompt": "prompts/web-deployment.md"
+    },
+    {
       "id": "ecsstage",
       "category": "deployment",
       "execution": "remote_mutation",

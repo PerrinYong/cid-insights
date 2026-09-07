@@ -64,11 +64,10 @@ from cid_insights.link_health import link_health_snapshot_matches_source
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
-SERVING_GENERATOR_VERSION = "4.9"
+SERVING_GENERATOR_VERSION = "5.0"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
-BROWSER_PROJECTION_VERSION = "3.3"
-BROWSER_PROJECT_PAGE_SIZE = 50
-BROWSER_PROJECT_SEARCH_SHARD_SIZE = 250
+BROWSER_PROJECTION_VERSION = "3.5"
+BROWSER_PROJECT_PAGE_SIZE = 40
 BROWSER_DRILLDOWN_SHARD_SIZE = 50
 BROWSER_RESULT_PAGE_TARGET_BYTES = 420_000
 BROWSER_MAX_DOCUMENT_BYTES = 500_000
@@ -1408,6 +1407,47 @@ def _write_bounded_result_pages(
     return page_count
 
 
+def _bounded_project_search_shards(items: list[dict]) -> list[list[dict]]:
+    """Split searchable projects by the exact compact JSON byte budget."""
+    chunks: list[list[dict]] = []
+    current: list[dict] = []
+    for item in items:
+        single_document = {"schema_version": "1.0", "projects": [item]}
+        if (
+            len(
+                json.dumps(
+                    single_document,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                    sort_keys=True,
+                ).encode("utf-8")
+            )
+            + 1
+            > BROWSER_MAX_DOCUMENT_BYTES
+        ):
+            raise ValueError("single project search result exceeds browser document budget")
+        candidate = {"schema_version": "1.0", "projects": [*current, item]}
+        candidate_size = (
+            len(
+                json.dumps(
+                    candidate,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                    sort_keys=True,
+                ).encode("utf-8")
+            )
+            + 1
+        )
+        if current and candidate_size > BROWSER_RESULT_PAGE_TARGET_BYTES:
+            chunks.append(current)
+            current = [item]
+        else:
+            current.append(item)
+    if current or not chunks:
+        chunks.append(current)
+    return chunks
+
+
 def _presentation_payload(
     *,
     config_path: Path,
@@ -1571,11 +1611,10 @@ def publish_frontend_bundle(
             1,
             (len(projects) + BROWSER_PROJECT_PAGE_SIZE - 1) // BROWSER_PROJECT_PAGE_SIZE,
         )
-        shard_count = max(
-            1,
-            (len(projects) + BROWSER_PROJECT_SEARCH_SHARD_SIZE - 1)
-            // BROWSER_PROJECT_SEARCH_SHARD_SIZE,
+        project_search_shards = _bounded_project_search_shards(
+            [project.model_dump(mode="json", exclude_none=True) for project in projects]
         )
+        shard_count = len(project_search_shards)
         _write_compact_json(
             temporary_directory / "projection.json",
             {
@@ -1627,19 +1666,12 @@ def publish_frontend_bundle(
                     ],
                 },
             )
-        for index in range(shard_count):
-            shard_projects = projects[
-                index * BROWSER_PROJECT_SEARCH_SHARD_SIZE : (index + 1)
-                * BROWSER_PROJECT_SEARCH_SHARD_SIZE
-            ]
+        for index, shard_projects in enumerate(project_search_shards):
             _write_compact_json(
                 temporary_directory / "projects" / "search" / f"{index + 1:03d}.json",
                 {
                     "schema_version": "1.0",
-                    "projects": [
-                        project.model_dump(mode="json", exclude_none=True)
-                        for project in shard_projects
-                    ],
+                    "projects": shard_projects,
                 },
             )
 

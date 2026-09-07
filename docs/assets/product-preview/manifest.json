@@ -1,34 +1,34 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-e5957a6afa4c4025decb",
-  "source_revision": "b1c17111c43b78084f14dedd00d1ed6b77df1ceb",
-  "data_generated_at": "2026-08-13T20:14:33.019092Z",
+  "data_version": "data-5d5e8ad8dc54b244a6bc",
+  "source_revision": "cdd22364c7e922493d233e5e835990a16f36cfc2",
+  "data_generated_at": "2026-09-05T16:37:36.673678Z",
   "viewport": {
     "width": 1440,
     "height": 900,
     "device_scale_factor": 1
   },
   "preview_project": {
-    "project_id": "project-b130eb1ecf5d1b28bd89",
-    "project_name": "豆包超级助手",
+    "project_id": "project-de60a3b8d871df25f465",
+    "project_name": "Gemini Omni",
     "analysis_agent": "codex",
     "analysis_model": "gpt-5.6-terra"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 143144,
-      "sha256": "681271b898a3b69102b86994f182f8009215ab234b5c3d42bb234bcdf61403c0"
+      "byte_count": 154498,
+      "sha256": "70a90f89078a90ec878d464b5b31ff8cbac7d0b9681d7929b18cdfdcfc53971a"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 154096,
-      "sha256": "3ff7368d3a06cd1a826ed5bf712aa0b7021feecd474e93ae8312ebb8f4c4b770"
+      "byte_count": 150676,
+      "sha256": "eb98d56a7219fdcf650021a034f3cca1cf84703f940a1c7aed805cdc7959a22c"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 130047,
-      "sha256": "0ef85250811d0b7141c9da65417293434480e1832e06447c68ad339e88117a8b"
+      "byte_count": 118634,
+      "sha256": "8a9e923359008e88d3470aac043413831e484d29292c8fdc591f7d084eca5311"
     }
   ]
 }

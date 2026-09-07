@@ -510,6 +510,73 @@ def test_control_parser_accepts_desktop_worker_session_binding() -> None:
     assert arguments.worker_session == ["worker-01=thread-a"]
 
 
+def test_prepare_retries_the_same_created_run(monkeypatch) -> None:
+    running = {
+        "safe_to_start_daily_run": False,
+        "active_run_count": 1,
+        "operator_attention_required": False,
+        "runs": [
+            {
+                "run_id": "maintenance-test",
+                "recommended_action": "prepare",
+                "issues": [],
+            }
+        ],
+    }
+    prepared = {
+        "safe_to_start_daily_run": False,
+        "active_run_count": 1,
+        "operator_attention_required": False,
+        "runs": [
+            {
+                "run_id": "maintenance-test",
+                "recommended_action": "research",
+                "issues": [],
+            }
+        ],
+    }
+    inspections = iter([running, prepared])
+    pipeline_calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(cid_insights, "require_baseline", lambda _message: None)
+    monkeypatch.setattr(cid_insights, "inspect_runs", lambda: next(inspections))
+    monkeypatch.setattr(
+        cid_insights,
+        "run_pipeline",
+        lambda *arguments: pipeline_calls.append(arguments),
+    )
+
+    cid_insights.phase_prepare("maintenance-test")
+
+    assert pipeline_calls[0][:3] == (
+        "prepare-run",
+        "--run-id",
+        "maintenance-test",
+    )
+
+
+def test_prepare_does_not_retry_a_different_active_run(monkeypatch) -> None:
+    monkeypatch.setattr(cid_insights, "require_baseline", lambda _message: None)
+    monkeypatch.setattr(
+        cid_insights,
+        "inspect_runs",
+        lambda: {
+            "safe_to_start_daily_run": False,
+            "active_run_count": 1,
+            "operator_attention_required": False,
+            "runs": [
+                {
+                    "run_id": "maintenance-existing",
+                    "recommended_action": "prepare",
+                    "issues": [],
+                }
+            ],
+        },
+    )
+
+    with pytest.raises(cid_insights.ControlPlaneError, match="not safe"):
+        cid_insights.phase_prepare("maintenance-new")
+
+
 def test_backfill_allows_twenty_project_locked_parallel_runs(monkeypatch) -> None:
     active_runs = [
         {
@@ -2060,12 +2127,74 @@ def test_research_handoff_is_written_to_run_and_latest_alias(monkeypatch, tmp_pa
     latest_alias = tmp_path / "data/owner/analysis-run-request.md"
     monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
     monkeypatch.setattr(cid_insights, "RESEARCH_HANDOFF_PATH", latest_alias)
+    monkeypatch.setattr(
+        cid_insights,
+        "incremental_research_job_needs_execution",
+        lambda _job_directory: True,
+    )
 
     cid_insights.phase_research(run_id, limit=1, execute_agent=False)
 
     scoped_request = tmp_path / "data/runs" / run_id / "agent-request.md"
     assert scoped_request.read_text(encoding="utf-8") == latest_alias.read_text(encoding="utf-8")
     assert run_id in scoped_request.read_text(encoding="utf-8")
+    assert "不得再次调用 `Research`" in scoped_request.read_text(encoding="utf-8")
+
+
+def test_execute_research_uses_one_program_managed_worker_per_selected_job(
+    monkeypatch, tmp_path
+) -> None:
+    run_id = "maintenance-parallel"
+    pending_root = tmp_path / "data/runs" / run_id / "jobs/pending"
+    for index in range(12):
+        (pending_root / f"job-{index:02d}").mkdir(parents=True)
+    executed: list[Path] = []
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(cid_insights, "RESEARCH_HANDOFF_PATH", tmp_path / "latest.md")
+    monkeypatch.setattr(cid_insights, "AGENT_SUMMARY_PATH", tmp_path / "summary.md")
+    monkeypatch.setattr(
+        cid_insights,
+        "run_automated_incremental_research_job",
+        lambda *, run_id, job_directory: executed.append(job_directory),
+    )
+    monkeypatch.setattr(
+        cid_insights,
+        "incremental_research_job_needs_execution",
+        lambda _job_directory: True,
+    )
+
+    cid_insights.phase_research(run_id, limit=11, execute_agent=True)
+
+    assert sorted(path.name for path in executed) == [f"job-{index:02d}" for index in range(11)]
+    assert "11 succeeded" in (tmp_path / "summary.md").read_text(encoding="utf-8")
+
+
+def test_execute_research_skips_jobs_with_complete_worker_bundles(monkeypatch, tmp_path) -> None:
+    run_id = "maintenance-resume"
+    pending_root = tmp_path / "data/runs" / run_id / "jobs/pending"
+    completed = pending_root / "job-complete"
+    incomplete = pending_root / "job-incomplete"
+    completed.mkdir(parents=True)
+    incomplete.mkdir()
+    executed: list[Path] = []
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(cid_insights, "RESEARCH_HANDOFF_PATH", tmp_path / "latest.md")
+    monkeypatch.setattr(cid_insights, "AGENT_SUMMARY_PATH", tmp_path / "summary.md")
+    monkeypatch.setattr(
+        cid_insights,
+        "incremental_research_job_needs_execution",
+        lambda job_directory: job_directory == incomplete,
+    )
+    monkeypatch.setattr(
+        cid_insights,
+        "run_automated_incremental_research_job",
+        lambda *, run_id, job_directory: executed.append(job_directory),
+    )
+
+    cid_insights.phase_research(run_id, limit=10, execute_agent=True)
+
+    assert executed == [incomplete]
+    assert "1 succeeded" in (tmp_path / "summary.md").read_text(encoding="utf-8")
 
 
 def test_macro_handoff_is_written_to_job_and_latest_alias(monkeypatch, tmp_path) -> None:
@@ -2239,3 +2368,59 @@ def test_macro_progress_separates_pending_validation_from_legacy_reports(
     assert progress["pending_validation_count"] == 1
     assert progress["legacy_unvalidated_report_count"] == 1
     assert progress["validated_report_count"] == 0
+
+
+def test_macro_progress_ignores_outputs_superseded_by_newer_current_report(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    current_path = tmp_path / "data/macro-insights/macro-report-current/macro-insight.json"
+    current_path.parent.mkdir(parents=True)
+    current_path.write_text(
+        json.dumps(
+            {
+                "report_id": "macro-report-current",
+                "report_type": "trend",
+                "topic": None,
+                "generated_at": "2026-08-12T00:00:00Z",
+                "validation_status": "validated",
+            }
+        ),
+        encoding="utf-8",
+    )
+    old_output_path = tmp_path / "data/macro-runs/macro-job-old/output/macro-insight.json"
+    old_output_path.parent.mkdir(parents=True)
+    old_output_path.write_text(
+        json.dumps(
+            {
+                "report_id": "macro-report-old",
+                "report_type": "trend",
+                "topic": None,
+                "generated_at": "2026-08-11T00:00:00Z",
+                "validation_status": "pending_validation",
+            }
+        ),
+        encoding="utf-8",
+    )
+    new_output_path = tmp_path / "data/macro-runs/macro-job-new/output/macro-insight.json"
+    new_output_path.parent.mkdir(parents=True)
+    new_output_path.write_text(
+        json.dumps(
+            {
+                "report_id": "macro-report-new",
+                "report_type": "monthly",
+                "topic": None,
+                "generated_at": "2026-08-13T00:00:00Z",
+                "validation_status": "pending_validation",
+            }
+        ),
+        encoding="utf-8",
+    )
+    os.utime(old_output_path, (1, 1))
+    os.utime(current_path, (2, 2))
+    os.utime(new_output_path, (3, 3))
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+
+    progress = cid_insights.collect_macro_progress()
+
+    assert progress["pending_validation_count"] == 1

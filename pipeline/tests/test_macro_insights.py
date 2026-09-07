@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from cid_insights.macro_insights import (
+    _format_statistic,
     prepare_macro_insight_job,
     promote_macro_insight_bundle,
     validate_macro_insight_bundle,
@@ -18,6 +19,21 @@ def _write_json(path: Path, payload: dict[str, object]) -> tuple[str, int]:
     content = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode()
     path.write_bytes(content)
     return hashlib.sha256(content).hexdigest(), len(content)
+
+
+@pytest.mark.parametrize(
+    ("field_path", "expected"),
+    [
+        ("row_share", "65.0%"),
+        ("baseline_coverage", "65.0%"),
+        ("recent_share", "65.0%"),
+    ],
+)
+def test_macro_percentage_fields_are_rendered_for_humans(
+    field_path: str,
+    expected: str,
+) -> None:
+    assert _format_statistic(0.65, field_path) == expected
 
 
 def _serving_manifest(repository_root: Path) -> Path:
@@ -48,7 +64,15 @@ def _serving_manifest(repository_root: Path) -> Path:
                     ],
                 }
             ],
-            "insight_candidates": [],
+            # Cross references can repeat a source kind's identifier before the
+            # authoritative object. Resolution must also require the requested
+            # field path, not merely accept the first matching identifier.
+            "insight_candidates": [
+                {
+                    "insight_id": "overview-candidate",
+                    "trend_id": "trend-project-share",
+                }
+            ],
             "research": {
                 "schema_version": "2.0",
                 "run": {
@@ -74,6 +98,7 @@ def _serving_manifest(repository_root: Path) -> Path:
                         "trend_id": "trend-project-share",
                         "metric_id": "calendar_month.primary_domain.ai_tools.share",
                         "evidence_grade": "strong",
+                        "q_value": 0.01,
                     }
                 ],
                 "matrices": [
@@ -148,6 +173,7 @@ def _write_macro_output(job_path: Path) -> Path:
         "statement_template": (
             "近期样本中的对应占比为 "
             "{{comparison:comparison-project-share:recent_share}}，"
+            "趋势校正值为 {{trend:trend-project-share:q_value}}，"
             "只能解释为收录样本构成。"
         ),
         "kind": "statistical_observation",
@@ -240,11 +266,22 @@ def _write_macro_output(job_path: Path) -> Path:
                     "field_path": "sample_size",
                     "observed_value": 12,
                 },
+                {
+                    "statistic_reference_id": "stat-ref-project-trend",
+                    "source_document_type": "analytics",
+                    "source_kind": "trend",
+                    "source_id": "trend-project-share",
+                    "field_path": "q_value",
+                    "observed_value": 0.01,
+                },
             ],
             "claims": [
                 {
                     "claim_id": "macro-claim-business",
-                    "statistic_reference_ids": ["stat-ref-project-count"],
+                    "statistic_reference_ids": [
+                        "stat-ref-project-count",
+                        "stat-ref-project-trend",
+                    ],
                     "project_ids": [],
                 },
                 {

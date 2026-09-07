@@ -39,6 +39,7 @@ const typeTitle = computed(() => ({ monthly: '月度报告', trend: '长期趋�
 
     <template v-if="macroReports && digests">
       <TimeScope v-if="latest" :scope="latest.report_type === 'monthly' ? 'monthly_increment' : 'trend'" :period-start="latest.period_start" :period-end="latest.period_end" :data-updated-at="latest.generated_at" />
+      <TimeScope v-else scope="snapshot" :as-of="digests.meta.source_snapshot_generated_at ?? digests.meta.generated_at" :sample-count="digests.meta.sample_size" :data-updated-at="digests.meta.generated_at" />
       <section class="report-intro panel"><div><p class="eyebrow">Published results</p><h2>{{ publicReports.length }} 份公开正式报告</h2><p>月度报告解释完整自然月内的新增收录样本；长期趋势报告比较多个完整月份。周度报告不再作为公众产品展示，但历史成果仍保留在权威存储中。</p></div><dl><div><dt>月度报告</dt><dd>{{ publicReports.filter((item) => item.report_type === 'monthly').length }}</dd></div><div><dt>长期趋势</dt><dd>{{ publicReports.filter((item) => item.report_type === 'trend').length }}</dd></div><div><dt>专题研究</dt><dd>{{ publicReports.filter((item) => item.report_type === 'topic').length }}</dd></div></dl></section>
 
       <section>

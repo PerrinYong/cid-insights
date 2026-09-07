@@ -32,8 +32,9 @@
 3. 有活动 Attempt、Review 或 Repair 时先恢复；不得建立重复 Job 或在不完整状态上生成统计。
 4. 如果 `Prepare` 产生待研究 Job：
    - 生成该 Run 的 `Research` 请求；
-   - 使用 `gpt-5.6-terra`、`medium`、Standard 的 Desktop 原生子 Session 完整执行运行级
-     `agent-request.md`；同一 Run 只允许一个 Session 消费；
+   - 使用 `Research -ExecuteAgent -Limit <待研究总数>` 启动程序管理的滚动 Worker 池；程序最多
+     并行 10 个隔离的单项目 `gpt-5.6-terra`、`medium`、Standard Worker，任一完成后立即补位，
+     Main Session 不逐项目派发。每个 Worker 完整执行自己的运行级 `agent-request.md`；
    - Main Session 执行 `Finalize` 与 `Status`；
    - 若待分析的是既有覆盖队列而不是本次 Prepare Run，改为完整执行
      `prompts/project-insight-goal.md` 的滚动 Worker 流程。

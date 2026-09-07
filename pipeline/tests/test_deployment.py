@@ -266,6 +266,67 @@ def test_nginx_configuration_redirects_http_and_serves_https(tmp_path: Path) -> 
     assert "__CID_" not in rendered
 
 
+def test_tls_configuration_is_deployed_without_rebuilding_the_application(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    deployment = _load_deployment_module()
+    certificate = tmp_path / "certificate.pem"
+    private_key = tmp_path / "private.key"
+    certificate.write_text("certificate", encoding="utf-8")
+    private_key.write_text("private key", encoding="utf-8")
+    configuration = deployment.TlsConfiguration(
+        public_domain="cidi.pystone.net",
+        local_certificate=certificate,
+        local_private_key=private_key,
+        remote_certificate=deployment.PurePosixPath("/etc/cid-insights/tls/cidi.pystone.net.pem"),
+        remote_private_key=deployment.PurePosixPath("/etc/cid-insights/tls/cidi.pystone.net.key"),
+    )
+    connection = deployment.EcsConnection(
+        host="example.invalid",
+        port=22,
+        user="root",
+        private_key=tmp_path / "ssh-key",
+        known_hosts=tmp_path / "known-hosts",
+        service_root=deployment.PurePosixPath("/srv/cid-insights"),
+    )
+    uploaded: list[tuple[Path, str]] = []
+    scripts: list[str] = []
+
+    monkeypatch.setattr(
+        deployment.TlsConfiguration,
+        "from_environment",
+        classmethod(lambda cls, environment: configuration),
+    )
+    monkeypatch.setattr(deployment, "validate_tls_material", lambda value: None)
+    monkeypatch.setattr(
+        deployment,
+        "copy_to_ecs",
+        lambda current, local, remote: uploaded.append((local, remote)),
+    )
+    monkeypatch.setattr(
+        deployment,
+        "run_ssh_script",
+        lambda current, script: scripts.append(script),
+    )
+
+    deployment.configure_tls_ingress(connection, {})
+
+    assert len(uploaded) == 3
+    assert uploaded[0][0] == certificate
+    assert uploaded[1][0] == private_key
+    assert uploaded[2][0].name == "cid-insights.conf"
+    assert len(scripts) == 2
+    update_script = scripts[1]
+    assert "previous-cid-insights.conf" in update_script
+    assert "nginx -t" in update_script
+    assert "systemctl reload nginx" in update_script
+    assert "restore_previous" in update_script
+    assert "X-CID-Insights" in update_script
+    assert "docker" not in update_script
+    assert "migration" not in update_script.lower()
+
+
 def test_deployment_migrates_and_health_checks_before_switching_release() -> None:
     repository_root = Path(__file__).resolve().parents[2]
     deployment_script = (repository_root / "scripts/deployment.py").read_text(encoding="utf-8")

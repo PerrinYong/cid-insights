@@ -21,6 +21,7 @@ def _source_record(
     source_id: str,
     source_record_id: str,
     description: str,
+    project_id: str = "project-deadbeef",
     status: ProjectStatus = ProjectStatus.ACTIVE,
     archived: bool = False,
 ) -> SourceRecord:
@@ -36,7 +37,7 @@ def _source_record(
         line_end=10,
         developer_id="developer-deadbeef",
         developer_name="Example",
-        project_id="project-deadbeef",
+        project_id=project_id,
         project_name="Example Project",
         project_url="https://example.com",
         canonical_project_url="https://example.com/",
@@ -125,3 +126,48 @@ def test_analysis_job_fingerprint_uses_the_canonical_representative_record(
     assert jobs[0].required_reasoning_effort == "medium"
     assert jobs[0].required_service_tier == "standard"
     assert jobs[0].prompt_version == "project-research-2.18"
+
+
+def test_analysis_job_uses_current_project_id_after_primary_url_change(
+    tmp_path: Path,
+) -> None:
+    current_record = _source_record(
+        source_id="consumer",
+        source_record_id="record-cccccccc",
+        description="Current description",
+        project_id="project-cccccccc",
+    )
+    snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-current",
+        source_revision="b" * 40,
+        parsed_at="2026-09-05T00:00:00Z",
+        detected_project_entry_count=1,
+        records=[current_record],
+    )
+    change_set = ChangeSet(
+        baseline_snapshot_id="source-baseline",
+        current_snapshot_id=snapshot.source_snapshot_id,
+        generated_at="2026-09-05T00:01:00Z",
+        changes=[
+            ProjectChange(
+                change_id="change-aaaaaaaa",
+                kind=ChangeKind.PRIMARY_URL_CHANGED,
+                project_id="project-bbbbbbbb",
+                previous_source_record_id="record-bbbbbbbb",
+                current_source_record_id=current_record.source_record_id,
+                changed_fields=["project_url"],
+            )
+        ],
+    )
+
+    jobs = create_analysis_jobs(
+        run_id="2026-09-05",
+        run_directory=tmp_path / "run",
+        taxonomy_version="2026.1",
+        change_set=change_set,
+        parsed_snapshot=snapshot,
+    )
+
+    assert len(jobs) == 1
+    assert jobs[0].project_id == current_record.project_id
+    assert jobs[0].source_record.name == current_record.project_name

@@ -273,6 +273,92 @@ def ecs_status(connection: EcsConnection) -> None:
     run_ssh_script(connection, STATUS_SCRIPT_PATH.read_text(encoding="utf-8"))
 
 
+def configure_tls_ingress(
+    connection: EcsConnection,
+    environment: dict[str, str],
+) -> None:
+    configuration = TlsConfiguration.from_environment(environment)
+    validate_tls_material(configuration)
+    rendered_configuration = render_nginx_configuration(configuration)
+    operation_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + f"-{os.getpid()}"
+    remote_upload_directory = f"/tmp/cid-insights-tls-{operation_id}"
+    remote_certificate_upload = f"{remote_upload_directory}/tls.pem"
+    remote_private_key_upload = f"{remote_upload_directory}/tls.key"
+    remote_configuration_upload = f"{remote_upload_directory}/cid-insights.conf"
+
+    run_ssh_script(
+        connection,
+        f"install -d -m 0700 -o root -g root {shlex.quote(remote_upload_directory)}\n",
+    )
+    with tempfile.TemporaryDirectory(prefix="cid-insights-tls-") as directory:
+        configuration_path = Path(directory) / "cid-insights.conf"
+        configuration_path.write_text(
+            rendered_configuration,
+            encoding="utf-8",
+            newline="\n",
+        )
+        copy_to_ecs(connection, configuration.local_certificate, remote_certificate_upload)
+        copy_to_ecs(connection, configuration.local_private_key, remote_private_key_upload)
+        copy_to_ecs(connection, configuration_path, remote_configuration_upload)
+
+    edge_configuration = "/etc/nginx/conf.d/cid-insights.conf"
+    certificate_destination = str(configuration.remote_certificate)
+    private_key_destination = str(configuration.remote_private_key)
+    public_domain = shlex.quote(configuration.public_domain)
+    non_cid_hosts = " ".join(shlex.quote(host) for host in NON_CID_HOSTS)
+    script = f"""set -eu
+upload={shlex.quote(remote_upload_directory)}
+edge={shlex.quote(edge_configuration)}
+certificate={shlex.quote(certificate_destination)}
+private_key={shlex.quote(private_key_destination)}
+cleanup() {{
+  rm -rf "$upload"
+}}
+trap cleanup EXIT INT TERM
+test "$(id -u)" -eq 0
+command -v nginx >/dev/null
+systemctl is-active --quiet nginx
+curl -fsS --max-time 5 http://127.0.0.1:18080/healthz >/dev/null
+test -f "$edge"
+test -f "$certificate"
+test -f "$private_key"
+cp -a "$edge" "$upload/previous-cid-insights.conf"
+cp -a "$certificate" "$upload/previous-tls.pem"
+cp -a "$private_key" "$upload/previous-tls.key"
+restore_previous() {{
+  install -m 0644 -o root -g root "$upload/previous-cid-insights.conf" "$edge"
+  install -m 0644 -o root -g root "$upload/previous-tls.pem" "$certificate"
+  install -m 0600 -o root -g root "$upload/previous-tls.key" "$private_key"
+  nginx -t >/dev/null 2>&1 && systemctl reload nginx >/dev/null 2>&1 || true
+}}
+if ! install -m 0644 -o root -g root {shlex.quote(remote_certificate_upload)} "$certificate" \
+  || ! install -m 0600 -o root -g root {shlex.quote(remote_private_key_upload)} "$private_key" \
+  || ! install -m 0644 -o root -g root {shlex.quote(remote_configuration_upload)} "$edge"; then
+  restore_previous
+  exit 1
+fi
+if ! nginx -t || ! systemctl reload nginx; then
+  restore_previous
+  exit 1
+fi
+if ! curl -fsS --max-time 10 --resolve {public_domain}:443:127.0.0.1 \
+  https://{public_domain}/healthz >/dev/null; then
+  restore_previous
+  exit 1
+fi
+for non_cid_host in {non_cid_hosts}; do
+  response_headers=$(curl -ksS -D - -o /dev/null --max-time 5 \
+    --resolve "$non_cid_host:443:127.0.0.1" "https://$non_cid_host/" || true)
+  if printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
+    restore_previous
+    exit 1
+  fi
+done
+printf 'TLS ingress configured for %s.\n' {public_domain}
+"""
+    run_ssh_script(connection, script)
+
+
 def repository_files() -> list[Path]:
     result = subprocess.run(
         ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
@@ -894,6 +980,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
         choices=(
             "preflight",
             "bootstrap",
+            "configure-tls",
             "stage",
             "deploy",
             "status",
@@ -911,6 +998,7 @@ def main() -> int:
     actions = {
         "preflight": lambda: ecs_preflight(connection),
         "bootstrap": lambda: ecs_bootstrap(connection),
+        "configure-tls": lambda: configure_tls_ingress(connection, environment),
         "stage": lambda: stage_release(connection, environment),
         "deploy": lambda: deploy_release(connection, environment),
         "status": lambda: ecs_status(connection),

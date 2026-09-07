@@ -73,7 +73,7 @@ const sort = ref<ProjectSort>(
     : 'collected_desc',
 )
 const page = ref(1)
-const pageSize = 50
+const pageSize = computed(() => catalog.value?.page_size ?? 40)
 const projectExportColumns = [
   { key: 'project_id', label: '项目 ID' },
   { key: 'project_name', label: '项目名称' },
@@ -303,7 +303,7 @@ function clearFilters(): void {
 
 const pageCount = computed(() =>
   hasActiveQuery.value
-    ? Math.max(1, Math.ceil(filteredProjects.value.length / pageSize))
+    ? Math.max(1, Math.ceil(filteredProjects.value.length / pageSize.value))
     : catalog.value?.page_count ?? 1,
 )
 const totalResults = computed(() =>
@@ -311,7 +311,10 @@ const totalResults = computed(() =>
 )
 const visibleProjects = computed(() =>
   (hasActiveQuery.value
-    ? orderedProjects.value.slice((page.value - 1) * pageSize, page.value * pageSize)
+    ? orderedProjects.value.slice(
+        (page.value - 1) * pageSize.value,
+        page.value * pageSize.value,
+      )
     : orderedProjects.value
   )
     .map((project) => ({

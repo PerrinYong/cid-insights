@@ -122,7 +122,7 @@ try {
   })
   await page.emulateMedia({ reducedMotion: 'reduce' })
 
-  await waitForStablePage(page, baseUrl, '/', '.metric-card')
+  await waitForStablePage(page, baseUrl, '/', '.snapshot-card')
   await capture(page, 'overview.png')
 
   await waitForStablePage(

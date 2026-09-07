@@ -31,6 +31,9 @@ CLI 会提供 `CID_INSIGHTS_*` 环境变量；Desktop Session 没有环境变量
 1. 实际使用 `gpt-5.6-terra`、`medium`、Standard（非 Fast）；上述控制面参数或 Job 要求不符合时
    停止，不得伪造运行记录。
 2. 只处理 `data/runs/{{RUN_ID}}/jobs/pending/`，不创建运行、不重算已分析项目。
+   当前进程已经是 Research Worker；不得再次调用 `Research`、`Analyze`、`DesktopWorkers`、
+   `InsightRefresh` 或任何带 `ExecuteAgent` 的控制面来启动嵌套 Agent。若末尾存在“程序分配的唯一
+   Job”，只能直接处理该 Job，不扫描或领取其他 Job。
 3. 每项开始前执行 `begin-research-attempt`；只有 `started_new_attempt=true` 才继续。
 4. 先读取 Job 的 `analysis_mode`。Job 提供 prior analysis 时，把它作为隔离的只读研究上下文，
    只为证据缺口、冲突或关键状态补充研究；否则执行完整研究。两种模式均按

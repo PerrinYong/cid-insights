@@ -36,7 +36,12 @@ from cid_insights.analysis_provenance import (  # noqa: E402
     analysis_bundle_meets_publication_policy,
 )
 from cid_insights.analytics_identity import analytics_submission_run_id  # noqa: E402
-from cid_insights.contracts.files import analysis_bundle_sha256, load_analysis_bundle  # noqa: E402
+from cid_insights.contracts.analysis import AnalysisJob  # noqa: E402
+from cid_insights.contracts.files import (  # noqa: E402
+    analysis_bundle_sha256,
+    analysis_output_is_complete,
+    load_analysis_bundle,
+)
 from cid_insights.contracts.review import ReviewDisposition  # noqa: E402
 from cid_insights.contracts.source import ParsedSourceSnapshot  # noqa: E402
 from cid_insights.model_policy import (  # noqa: E402
@@ -88,7 +93,9 @@ INSIGHT_REFRESH_SEMANTIC_SAMPLE_SIZE = 8
 INSIGHT_REFRESH_PILOT_PROJECT_COUNT = 10
 INSIGHT_REFRESH_HEARTBEAT_SECONDS = 30
 INSIGHT_REFRESH_CODEX_TIMEOUT_SECONDS = 130 * 60
+INCREMENTAL_RESEARCH_CODEX_TIMEOUT_SECONDS = 40 * 60
 INSIGHT_REFRESH_PROJECT_MAX_ATTEMPTS = 3
+INCREMENTAL_RESEARCH_MAX_WORKERS = 10
 ATOMIC_REPLACE_MAX_ATTEMPTS = 20
 ATOMIC_REPLACE_INITIAL_DELAY_SECONDS = 0.05
 ATOMIC_REPLACE_MAX_DELAY_SECONDS = 0.5
@@ -777,12 +784,19 @@ def collect_macro_progress() -> dict[str, Any]:
             jobs.append(job)
 
     reports = []
+    promoted_report_mtimes_by_scope: dict[tuple[Any, Any], float] = {}
     for report_path in sorted(
         (REPOSITORY_ROOT / "data/macro-insights").glob("*/macro-insight.json")
     ):
         report = load_json_file(report_path)
         if report is None:
             continue
+        if report.get("validation_status") == "validated":
+            scope = (report.get("report_type"), report.get("topic"))
+            promoted_report_mtimes_by_scope[scope] = max(
+                promoted_report_mtimes_by_scope.get(scope, 0.0),
+                report_path.stat().st_mtime,
+            )
         reports.append(
             {
                 "report_id": report.get("report_id"),
@@ -791,6 +805,7 @@ def collect_macro_progress() -> dict[str, Any]:
                 "period_end": report.get("period_end"),
                 "data_version": report.get("data_version"),
                 "generated_at": report.get("generated_at"),
+                "topic": report.get("topic"),
                 "validation_status": report.get("validation_status", "legacy_unvalidated"),
             }
         )
@@ -801,12 +816,16 @@ def collect_macro_progress() -> dict[str, Any]:
         (REPOSITORY_ROOT / "data/macro-runs").glob("*/output/macro-insight.json")
     ):
         output = load_json_file(output_path)
-        if (
-            output is not None
-            and output.get("validation_status") == "pending_validation"
-            and output.get("report_id") not in promoted_report_ids
-        ):
-            pending_validation_count += 1
+        if output is None or output.get("validation_status") != "pending_validation":
+            continue
+        if output.get("report_id") in promoted_report_ids:
+            continue
+        promoted_mtime = promoted_report_mtimes_by_scope.get(
+            (output.get("report_type"), output.get("topic"))
+        )
+        if promoted_mtime is not None and output_path.stat().st_mtime <= promoted_mtime:
+            continue
+        pending_validation_count += 1
 
     reports.sort(key=lambda value: value.get("generated_at") or "", reverse=True)
     report_type_counts: dict[str, int] = {}
@@ -1536,9 +1555,22 @@ def phase_prepare(run_id: str) -> None:
     )
     inspection = inspect_runs()
     if not inspection["safe_to_start_daily_run"]:
-        raise ControlPlaneError(
-            "A new daily run is not safe. Run Inspect and resolve the active run or operator issue."
+        matching_run = next(
+            (run for run in inspection["runs"] if run["run_id"] == run_id),
+            None,
         )
+        retrying_same_created_run = (
+            matching_run is not None
+            and inspection.get("active_run_count") == 1
+            and not inspection.get("operator_attention_required", False)
+            and matching_run.get("recommended_action") == "prepare"
+            and not matching_run.get("issues")
+        )
+        if not retrying_same_created_run:
+            raise ControlPlaneError(
+                "A new daily run is not safe. Run Inspect and resolve the active run or "
+                "operator issue."
+            )
     run_pipeline(
         "prepare-run",
         "--run-id",
@@ -1836,8 +1868,10 @@ def run_codex_research(
     announce_manual_finalize: bool = True,
     process_metadata_path: Path | None = None,
     campaign_id: str | None = None,
+    managed_run_id: str | None = None,
     working_directory: Path = REPOSITORY_ROOT,
     program_managed_worker: bool = False,
+    timeout_seconds: int | None = None,
 ) -> None:
     executable = shutil.which("codex")
     if executable is None:
@@ -1906,13 +1940,13 @@ def run_codex_research(
     error_file = None
     process: subprocess.Popen[str] | None = None
     windows_job_handle: int | None = None
-    timeout_seconds: int | None = None
     try:
         if events_path is not None:
             events_path.parent.mkdir(parents=True, exist_ok=True)
             output_file = events_path.open("w", encoding="utf-8")
             popen_options["stdout"] = output_file
-            timeout_seconds = INSIGHT_REFRESH_CODEX_TIMEOUT_SECONDS
+            if timeout_seconds is None:
+                timeout_seconds = INSIGHT_REFRESH_CODEX_TIMEOUT_SECONDS
         if error_log_path is not None:
             error_log_path.parent.mkdir(parents=True, exist_ok=True)
             error_file = error_log_path.open("w", encoding="utf-8")
@@ -1925,7 +1959,7 @@ def run_codex_research(
                 pid=process.pid,
                 owner_pid=os.getpid(),
                 campaign_id=campaign_id,
-                run_id=process_metadata_path.parent.name,
+                run_id=managed_run_id or process_metadata_path.parent.name,
                 expected_command_fragments=[
                     "codex",
                     "exec",
@@ -2028,7 +2062,10 @@ def run_automated_codex_assignment(assignment: dict[str, Any]) -> None:
     run_id = assignment["run_id"]
     run_directory = REPOSITORY_ROOT / "data/runs" / run_id
     pending_directory = run_directory / "jobs/pending"
-    pending_jobs = [path for path in pending_directory.iterdir() if path.is_dir()]
+    pending_jobs = sorted(
+        (path for path in pending_directory.iterdir() if path.is_dir()),
+        key=lambda path: path.name,
+    )
     if len(pending_jobs) != 1:
         raise ControlPlaneError(
             f"Automated Worker Run {run_id} must contain exactly one pending Insight Job."
@@ -2069,6 +2106,70 @@ def run_automated_codex_assignment(assignment: dict[str, Any]) -> None:
         # code, Prompt, Schema, Taxonomy, or another Worker's output.
         working_directory=run_directory,
     )
+
+
+def run_automated_incremental_research_job(*, run_id: str, job_directory: Path) -> None:
+    """Run one existing daily-run Job in an isolated minimal Codex worker."""
+    job_path = job_directory / "analysis-job.json"
+    if not job_path.is_file():
+        raise ControlPlaneError(f"Incremental research Job is missing: {job_path}")
+    job = json.loads(job_path.read_text(encoding="utf-8"))
+    output_directory = REPOSITORY_ROOT / job["output_directory"]
+    if output_directory.parent != job_directory:
+        raise ControlPlaneError(
+            f"Incremental research Job output escapes its Job directory: {job_path}"
+        )
+
+    handoff_path = job_directory / "agent-request.md"
+    agent_summary_path = job_directory / "agent-last-message.md"
+    handoff = render_research_handoff(
+        run_id=run_id,
+        research_limit=1,
+        execution_surface="codex_cli",
+    )
+    handoff += (
+        "\n## 程序分配的唯一 Job\n\n"
+        f"只处理 `{job_path.relative_to(REPOSITORY_ROOT).as_posix()}`。"
+        "不得扫描、领取或写入其他 Job；不得再次调用 Research、Analyze、"
+        "DesktopWorkers、InsightRefresh 或任何带 ExecuteAgent 的控制面。"
+        "当前进程已经是执行研究的单项目 Worker，直接从 begin-research-attempt 开始。\n"
+    )
+    handoff_path.write_text(handoff, encoding="utf-8")
+    environment = research_launch_environment(
+        run_id=run_id,
+        research_limit=1,
+        execution_surface="codex_cli",
+        handoff_path=handoff_path,
+        agent_summary_path=agent_summary_path,
+    )
+    environment["CID_INSIGHTS_JOB_DIRECTORY"] = str(job_directory)
+    environment["PYTHONDONTWRITEBYTECODE"] = "1"
+    environment["UV_NO_SYNC"] = "1"
+    run_codex_research(
+        handoff_path,
+        environment=environment,
+        agent_summary_path=agent_summary_path,
+        events_path=job_directory / "codex-events.jsonl",
+        error_log_path=job_directory / "codex-stderr.log",
+        ephemeral=True,
+        update_latest_alias=False,
+        announce_manual_finalize=False,
+        process_metadata_path=job_directory / "codex-process.json",
+        campaign_id=run_id,
+        managed_run_id=run_id,
+        working_directory=job_directory,
+        program_managed_worker=True,
+        timeout_seconds=INCREMENTAL_RESEARCH_CODEX_TIMEOUT_SECONDS,
+    )
+
+
+def incremental_research_job_needs_execution(job_directory: Path) -> bool:
+    """Return whether a pending Job still lacks a complete Worker bundle."""
+    job_path = job_directory / "analysis-job.json"
+    if not job_path.is_file():
+        raise ControlPlaneError(f"Incremental research Job is missing: {job_path}")
+    job = AnalysisJob.model_validate_json(job_path.read_text(encoding="utf-8"))
+    return not analysis_output_is_complete(job_directory / "output", job)
 
 
 def current_serving_manifest_path() -> Path:
@@ -2283,13 +2384,21 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
     if not run_directory.is_dir():
         raise ControlPlaneError(f"Run directory does not exist: {run_directory}")
     pending_directory = run_directory / "jobs/pending"
-    pending_jobs = [path for path in pending_directory.iterdir() if path.is_dir()]
+    pending_jobs = sorted(
+        (path for path in pending_directory.iterdir() if path.is_dir()),
+        key=lambda path: path.name,
+    )
     if not pending_jobs:
         raise ControlPlaneError(f"Run '{run_id}' has no pending Insight jobs.")
 
     owner_directory = REPOSITORY_ROOT / "data/owner"
     owner_directory.mkdir(parents=True, exist_ok=True)
-    research_limit = min(limit, len(pending_jobs))
+    jobs_needing_research = [
+        job_directory
+        for job_directory in pending_jobs
+        if incremental_research_job_needs_execution(job_directory)
+    ]
+    research_limit = min(limit, len(jobs_needing_research))
     execution_surface = "codex_cli" if execute_agent else "chatgpt_desktop_session"
     handoff = render_research_handoff(
         run_id=run_id,
@@ -2300,14 +2409,6 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
     scoped_summary_path = research_summary_path(run_id)
     scoped_handoff_path.write_text(handoff, encoding="utf-8")
     RESEARCH_HANDOFF_PATH.write_text(handoff, encoding="utf-8")
-    environment = research_launch_environment(
-        run_id=run_id,
-        research_limit=research_limit,
-        execution_surface=execution_surface,
-        handoff_path=scoped_handoff_path,
-        agent_summary_path=scoped_summary_path,
-    )
-
     print(f"Research Prompt: {scoped_handoff_path.resolve()}")
     print(f"Latest research Prompt alias: {RESEARCH_HANDOFF_PATH.resolve()}")
     print(f"Workspace root: {REPOSITORY_ROOT.resolve()}")
@@ -2320,11 +2421,49 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
     )
     print("The Agent will only research pending jobs; run Finalize separately afterward.")
     if execute_agent:
-        run_codex_research(
-            scoped_handoff_path,
-            environment=environment,
-            agent_summary_path=scoped_summary_path,
+        if not jobs_needing_research:
+            print("All pending Jobs already contain complete Worker bundles; run Finalize next.")
+            return
+        target_jobs = jobs_needing_research[:research_limit]
+        worker_count = min(INCREMENTAL_RESEARCH_MAX_WORKERS, len(target_jobs))
+        failures: list[str] = []
+        with ThreadPoolExecutor(
+            max_workers=worker_count,
+            thread_name_prefix="cid-incremental-research",
+        ) as executor:
+            futures = {
+                executor.submit(
+                    run_automated_incremental_research_job,
+                    run_id=run_id,
+                    job_directory=job_directory,
+                ): job_directory
+                for job_directory in target_jobs
+            }
+            while futures:
+                completed, _ = wait(futures, return_when=FIRST_COMPLETED)
+                for future in completed:
+                    job_directory = futures.pop(future)
+                    try:
+                        future.result()
+                    except (ControlPlaneError, OSError, subprocess.SubprocessError) as error:
+                        failures.append(f"{job_directory.name}: {error}")
+                        print(f"Incremental research failed: {job_directory.name}: {error}")
+                    else:
+                        print(f"Incremental research finished: {job_directory.name}")
+        summary = (
+            f"Program-managed incremental research finished: {len(target_jobs) - len(failures)} "
+            f"succeeded, {len(failures)} failed, "
+            f"{len(jobs_needing_research) - len(target_jobs)} "
+            "not selected in this invocation."
         )
+        scoped_summary_path.write_text(summary + "\n", encoding="utf-8")
+        AGENT_SUMMARY_PATH.write_text(summary + "\n", encoding="utf-8")
+        print(summary)
+        if failures:
+            raise ControlPlaneError(
+                "One or more incremental research Workers failed; completed Workers were "
+                "preserved. " + " | ".join(failures)
+            )
     else:
         print(
             "Run this phase again with --execute-agent to invoke 'codex exec', "
@@ -5419,6 +5558,7 @@ def control_task_type(phase: str) -> str:
         "ecs_deployment": {
             "ecspreflight",
             "ecsbootstrap",
+            "ecstlsconfigure",
             "ecsstage",
             "ecsdeploy",
             "ecsdatabasemigrate",
@@ -5711,6 +5851,7 @@ def main() -> int:
         "publishonline": phase_publish_online,
         "ecspreflight": lambda: run_deployment("preflight"),
         "ecsbootstrap": lambda: run_deployment("bootstrap"),
+        "ecstlsconfigure": lambda: run_deployment("configure-tls"),
         "ecsstage": lambda: run_deployment("stage"),
         "ecsdeploy": lambda: run_deployment("deploy"),
         "ecsdatabasemigrate": lambda: run_deployment("migrate"),

@@ -215,10 +215,19 @@ def create_analysis_jobs(
     triggered_via: str = "pipeline_cli",
 ) -> list[AnalysisJob]:
     records_by_project = representative_source_records(parsed_snapshot)
+    records_by_source_record_id = {
+        record.source_record_id: record for record in parsed_snapshot.records
+    }
     triggering_changes_by_project: dict[str, list[ProjectChange]] = {}
     for change in change_set.changes:
         if change.kind in ANALYSIS_REASON_PRIORITY and change.current_source_record_id:
-            triggering_changes_by_project.setdefault(change.project_id, []).append(change)
+            current_record = records_by_source_record_id.get(change.current_source_record_id)
+            if current_record is None:
+                raise ValueError(
+                    "analysis-triggering change references a source record that is absent "
+                    f"from the current snapshot: {change.current_source_record_id}"
+                )
+            triggering_changes_by_project.setdefault(current_record.project_id, []).append(change)
 
     jobs: list[AnalysisJob] = []
     requested_at = datetime.now(timezone.utc)

@@ -1,6 +1,6 @@
 # 当前状态
 
-> 更新时间：2026-08-15
+> 更新时间：2026-09-08
 > 实施基线：Project Analysis 2.2 / Taxonomy 2026.2 / Research Analytics 2.0 / Macro Insight 2.8
 
 本文记录当前已经实现并在真实数据上验证的能力、最近一次明确发布快照和仍需推进的长期工作。
@@ -22,7 +22,7 @@ CID Insights 已经完成从公开项目资料到线上洞察产品的纵向闭�
   → FastAPI 公开读取 → Vue Web
 ```
 
-当前 2,788 个规范项目全部具有来源对齐、符合当前模型和质量策略的正式 Project Insight；全量
+当前 2,905 个规范项目全部具有来源对齐、符合当前模型和质量策略的正式 Project Insight；全量
 内容质量刷新、最终语义抽样、一次性 Compile、历史周报、月报、趋势报告、认证 API 提交、Web Release
 切换和 ECS 验收均已完成。系统已从“初始全量回填”进入“增量维护、周期内容和产品运营”阶段。
 
@@ -37,15 +37,15 @@ CID Insights 已经完成从公开项目资料到线上洞察产品的纵向闭�
 
 | 项目 | 当前值 | 说明 |
 | --- | ---: | --- |
-| 正式项目 / 开发者 | 2,788 / 1,674 | 规范化并完成项目身份去重 |
-| Source Record | 2,825 / 2,826 | 1 条未结构化记录 |
-| 正式分析覆盖 | 2,788 / 2,788（100.0%） | 只统计质量与输入新鲜度均合格的资产 |
-| 声明证据覆盖 | 13,126 / 13,127（100.0%） | 10,406 条 Evidence |
-| 证据来源快照覆盖 | 10,406 / 10,406（100.0%） | 保存并校验当时读取的来源内容 |
-| 链接检查覆盖 | 2,788 / 2,788（100.0%） | 2,185 / 2,787 站点存在或限制自动检查；602 待复查 |
-| 达到门槛的变化候选 | 99 | 低覆盖或小样本时由程序抑制 |
+| 正式项目 / 开发者 | 2,905 / 1,736 | 规范化并完成项目身份去重 |
+| Source Record | 2,945 / 2,946 | 1 条未结构化记录 |
+| 正式分析覆盖 | 2,905 / 2,905（100.0%） | 只统计质量与输入新鲜度均合格的资产 |
+| 声明证据覆盖 | 13,976 / 13,978（100.0%） | 10,949 条 Evidence |
+| 证据来源快照覆盖 | 10,949 / 10,949（100.0%） | 保存并校验当时读取的来源内容 |
+| 链接检查覆盖 | 2,887 / 2,905（99.4%） | 2,279 / 2,886 站点存在或限制自动检查；607 待复查 |
+| 达到门槛的变化候选 | 100 | 低覆盖或小样本时由程序抑制 |
 
-数据版本 `data-e5957a6afa4c4025decb` · 来源 revision `b1c17111c43b78084f14dedd00d1ed6b77df1ceb` · Taxonomy `2026.2` · 质量策略 `1.4` · 来源快照 `2026-08-10T13:23:14Z` · 结果生成 `2026-08-13T20:14:33Z`
+数据版本 `data-5d5e8ad8dc54b244a6bc` · 来源 revision `cdd22364c7e922493d233e5e835990a16f36cfc2` · Taxonomy `2026.2` · 质量策略 `1.4` · 来源快照 `2026-09-05T13:47:22Z` · 结果生成 `2026-09-05T16:37:36Z`
 <!-- cid-insights:owner-status:end -->
 
 当前报告：
@@ -57,9 +57,18 @@ CID Insights 已经完成从公开项目资料到线上洞察产品的纵向闭�
 | 完整月度趋势 | 2018-03-01 至 2026-07-31 | `macro-report-0fb792ff6c1646dde34c` | validated |
 
 三份报告均由 `gpt-5.6-sol`、`medium`、Standard 生成并通过 `MacroFinalize`。周度报告作为历史正式
-资产继续保留，但已经退出公共 Web 和公开报告 API；当前公开产品以月度与长期趋势报告为主。当前 Web Release 为
-`web-release-data-e5957a6afa4c4025decb-8a7ccb0b9589`；ECS Release `20260814T052038Z` 的 API、Web
-与最终线上冒烟 7/7 已通过。线上发布使用认证 API，不由本地 Agent 直连 MySQL。
+资产继续保留，但已经退出公共 Web 和公开报告 API；当前公开产品以月度与长期趋势报告为主。生产
+current Web Release 为 `web-release-data-5d5e8ad8dc54b244a6bc-72f2becef0cb`，与本地 current
+Serving / Browser Projection 的 `data-5d5e8ad8dc54b244a6bc` 一致。RDS MySQL 8.0.36 的 11 个
+Migration 均已应用；当前存有 2,906 个 Project 记录和 2,905 个合格 current Insight，额外 Project
+记录属于存储历史/身份关系，不能当作当前统计分母。
+
+ECS 当前仍运行应用 Release `20260816T130008Z`；API、Web 容器、共享 Nginx、HTTPS 和非 CID Host
+隔离均健康，根目录可用空间约 20 GB。证书覆盖 `cidi.pystone.net`，有效期至 2026-10-29。此前
+Chromium 的 `ERR_SSL_UNRECOGNIZED_NAME_ALERT` 已确认来自工作站 `127.0.0.1:7890` 代理链路而非
+源站证书；将该域名加入精确直连旁路后，Chromium 直连 `182.92.109.59:443` 返回 200。当前完整
+`EcsSmoke` 尚未全绿：运行中的旧应用 Release 缺少当前工作树新增的页面内容，且真实链路 LCP 有
+一次轻微超限。因此数据发布已经完成，当前前端实现的 ECS 切换和最终 7/7 冒烟仍是独立待办。
 
 ## 3. 分析与质量基线
 
@@ -83,9 +92,10 @@ Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体与工
 所需的文件读写、Shell 与 live Web Search；Windows 使用 `unelevated` workspace-write 沙箱。
 
 每个 Worker 完成后程序立即 Finalize 并补位，不等待其他槽。程序冻结执行契约和预刷新 baseline，
-通过 Job Object 回收进程树，并在 Pilot、每约 300 项和最终边界冻结跨 Worker 样本。最终 2,788 / 2,788
-全部晋级，retry、exhausted、review、repair、failed 和活动 Attempt 均为 0；最终两组 8 项语义样本
-审读通过。
+通过 Job Object 回收进程树，并在 Pilot、每约 300 项和最终边界冻结跨 Worker 样本。全量质量刷新
+当时以 2,788 / 2,788、retry / exhausted / review / repair / failed / 活动 Attempt 全部为 0 完成，
+最终两组 8 项语义样本审读通过。随后本轮增量维护又将 117 个新增项目和发生实质变化的既有项目
+更新至当前正式资产，当前覆盖为 2,905 / 2,905，活动队列与异常均为 0。
 
 ### 宏观 Insight
 
@@ -150,13 +160,15 @@ Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体与工
 
 ## 7. 已验证的交付行为
 
-- 2,788 个当前项目全量内容刷新、持久恢复、滚动补位、隔离重试和语义样本审读；
+- 2,905 个当前项目具备来源对齐的正式 Insight；全量内容刷新、增量维护、持久恢复、滚动补位、
+  隔离重试和语义样本审读均已在真实数据上执行；
 - 24 张 DuckDB 关系表与 15 项对账；
 - 三个真实 Macro / Trend Job 的研究、第二遍语义审读、确定性 Finalize 和 API 发布；
 - RDS 增量项目提交、Analytics / Report 提交、分块 Web Release 与 current 原子切换；
-- ECS API / Web 部署、MySQL Migration、健康检查和生产 Chromium 冒烟；
-- 最近一次完整 Verify：421 个 Python 测试、17 个 Web 单元测试、48 个浏览器测试通过，16 个按契约
-  跳过。
+- ECS API / Web 部署、MySQL Migration、健康检查和生产 Chromium 冒烟；当前源站 TLS 与浏览器直连
+  已恢复，最新工作树对应的 ECS 应用 Release 仍待部署验收；
+- 最近一次完整 Verify：442 个 Python 测试通过、1 个按契约跳过；17 个 Web 单元测试通过；50 个
+  本地浏览器测试通过、16 个按契约跳过。最终 TLS 控制面相关回归为 112 项通过。
 
 ## 8. 当前运行方式
 
@@ -177,8 +189,8 @@ Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体与工
 2. 完善 ECS 日志轮转、失败告警、RDS 自动备份、恢复演练、TLS CA 和最低权限的持续验收；
 3. 建立 Macro Gold Set、模拟数据校准、Taxonomy Bridge 与历史 Restatement，减少长期口径升级对
    可比性的影响；
-4. 对已经实现的四域导航、普通语言标签、渐进阅读、研究详情和成果覆盖门禁执行发布验收，再以
-   真实访问、下钻和理解任务验证“有效洞察行为”；
+4. 将当前四域导航、普通语言标签、渐进阅读、研究详情和成果覆盖实现部署为新的 ECS 应用 Release，
+   通过 7/7 生产冒烟后，再以真实访问、下钻和理解任务验证“有效洞察行为”；
 5. 对公开 Web 的 validated 月报、趋势报告及其类型化引用执行线上数据一致性验收，并确认历史周报
    只在权威存储和管理员对账中保留；
 6. 建立公开摘要、月度/趋势报告、公众号和其他内容渠道的受控生产与复用流程；

@@ -60,6 +60,38 @@ ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY = load_quality_policy(Path("config/quality/defaults.json"))
 
 
+def test_project_search_shards_follow_serialized_byte_budget() -> None:
+    items = [
+        {"project_id": f"project-{index}", "search_text": "中" * 100_000} for index in range(3)
+    ]
+
+    shards = serving_module._bounded_project_search_shards(items)
+
+    assert len(shards) == 3
+    assert [item for shard in shards for item in shard] == items
+    for shard in shards:
+        payload = {"schema_version": "1.0", "projects": shard}
+        byte_count = len(
+            (
+                json.dumps(
+                    payload,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                    sort_keys=True,
+                )
+                + "\n"
+            ).encode("utf-8")
+        )
+        assert byte_count <= serving_module.BROWSER_RESULT_PAGE_TARGET_BYTES
+
+
+def test_project_search_shard_rejects_one_oversized_project() -> None:
+    with pytest.raises(ValueError, match="single project search result"):
+        serving_module._bounded_project_search_shards(
+            [{"project_id": "project-large", "search_text": "中" * 200_000}]
+        )
+
+
 def test_data_version_includes_research_source_snapshot_manifest() -> None:
     bundle = load_analysis_bundle(ANALYSIS_BUNDLE_FIXTURE)
     assert bundle.source_snapshots is not None
