@@ -85,7 +85,10 @@ def _open_request(request: urllib.request.Request, *, timeout: int):
     ipaddress.ip_address(connect_ip)
     if not request.full_url.startswith("https://"):
         raise ValueError("CID_API_CONNECT_IP requires an HTTPS CID_API_BASE_URL")
-    opener = urllib.request.build_opener(_OriginPinnedHttpsHandler(connect_ip))
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        _OriginPinnedHttpsHandler(connect_ip),
+    )
     return opener.open(request, timeout=timeout)
 
 

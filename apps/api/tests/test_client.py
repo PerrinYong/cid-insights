@@ -111,8 +111,8 @@ def test_origin_pinning_preserves_https_url_and_uses_selected_ip(
 
     handlers: list[object] = []
 
-    def build_opener(handler: object) -> FakeOpener:
-        handlers.append(handler)
+    def build_opener(*selected_handlers: object) -> FakeOpener:
+        handlers.extend(selected_handlers)
         return FakeOpener()
 
     monkeypatch.setenv("CID_API_CONNECT_IP", "203.0.113.8")
@@ -123,7 +123,9 @@ def test_origin_pinning_preserves_https_url_and_uses_selected_ip(
 
     assert isinstance(response, FakeResponse)
     assert opened == [("https://cidi.pystone.net/healthz", 12)]
-    assert handlers[0]._connect_ip == "203.0.113.8"
+    assert isinstance(handlers[0], urllib.request.ProxyHandler)
+    assert handlers[0].proxies == {}
+    assert handlers[1]._connect_ip == "203.0.113.8"
 
 
 def test_origin_pinning_rejects_non_ip_values(monkeypatch: pytest.MonkeyPatch) -> None:
