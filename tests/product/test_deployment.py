@@ -277,8 +277,8 @@ def test_nginx_configuration_redirects_http_and_serves_https(tmp_path: Path) -> 
     assert "listen 443 ssl http2;" in rendered
     assert "ssl_certificate /etc/cid-insights/tls/cidi.pem;" in rendered
     assert "ssl_certificate_key /etc/cid-insights/tls/cidi.key;" in rendered
-    assert "listen 80 default_server;" in rendered
-    assert "listen 443 ssl http2 default_server;" in rendered
+    assert "default_server" not in rendered
+    assert rendered.index('server_name "";') < rendered.index("server_name cidi.pystone.net;")
     assert "ssl_reject_handshake on;" in rendered
     assert "proxy_pass http://127.0.0.1:18080;" in rendered
     assert "add_header X-CID-Insights cidi.pystone.net always;" in rendered
@@ -471,8 +471,8 @@ def test_edge_nginx_owns_only_the_configured_cid_hostname() -> None:
     edge = (repository_root / "deploy/edge-nginx.conf").read_text(encoding="utf-8")
 
     assert edge.count("server_name __CID_PUBLIC_DOMAIN__;") == 2
-    assert "listen 80 default_server;" in edge
-    assert "listen 443 ssl http2 default_server;" in edge
+    assert "default_server" not in edge
+    assert edge.index('server_name "";') < edge.index("server_name __CID_PUBLIC_DOMAIN__;")
     assert "ssl_reject_handshake on;" in edge
     assert "server_name pystone.net" not in edge
     assert "server_name www.pystone.net" not in edge
