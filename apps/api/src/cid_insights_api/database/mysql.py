@@ -246,43 +246,32 @@ def upsert_core_snapshot(connection: pymysql.Connection, snapshot: ParsedSourceS
         ):
             project["first_collected_on"] = record.collected_on
 
-    with connection.cursor() as cursor:
-        cursor.execute("UPDATE core_developers SET is_current = FALSE")
-        cursor.execute("UPDATE core_projects SET is_current = FALSE")
-        cursor.execute("UPDATE core_source_records SET is_current = FALSE")
-        cursor.execute("UPDATE core_parse_issues SET is_current = FALSE")
-        for developer in developers.values():
-            payload = _json_text(developer)
-            cursor.execute(
-                """
-                INSERT INTO core_developers
-                    (developer_id, name, location, github_url, links, payload, payload_sha256)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
-                ON DUPLICATE KEY UPDATE name=VALUES(name), location=VALUES(location),
-                    github_url=VALUES(github_url), links=VALUES(links), payload=VALUES(payload),
-                    payload_sha256=VALUES(payload_sha256), is_current=TRUE,
-                    updated_at=CURRENT_TIMESTAMP(6)
-                """,
-                (
-                    developer["developer_id"],
-                    developer["name"],
-                    developer["location"],
-                    developer["github_url"],
-                    _json_text(developer["links"]),
-                    payload,
-                    hashlib.sha256(payload.encode()).hexdigest(),
-                ),
+    developer_values: list[tuple[Any, ...]] = []
+    for developer in developers.values():
+        payload = _json_text(developer)
+        developer_values.append(
+            (
+                developer["developer_id"],
+                developer["name"],
+                developer["location"],
+                developer["github_url"],
+                _json_text(developer["links"]),
+                payload,
+                hashlib.sha256(payload.encode()).hexdigest(),
             )
-        for project in projects.values():
-            project["attributes"]["source_boards"] = sorted(
-                set(project["attributes"]["source_boards"])
-            )
-            project["attributes"]["more_information_urls"] = sorted(
-                set(project["attributes"]["more_information_urls"])
-            )
-            payload = _json_text(project)
-            checksum = hashlib.sha256(payload.encode()).hexdigest()
-            values = (
+        )
+
+    project_values: list[tuple[Any, ...]] = []
+    project_version_values: list[tuple[Any, ...]] = []
+    for project in projects.values():
+        project["attributes"]["source_boards"] = sorted(set(project["attributes"]["source_boards"]))
+        project["attributes"]["more_information_urls"] = sorted(
+            set(project["attributes"]["more_information_urls"])
+        )
+        payload = _json_text(project)
+        checksum = hashlib.sha256(payload.encode()).hexdigest()
+        project_values.append(
+            (
                 project["project_id"],
                 project["developer_id"],
                 project["name"],
@@ -297,7 +286,72 @@ def upsert_core_snapshot(connection: pymysql.Connection, snapshot: ParsedSourceS
                 payload,
                 checksum,
             )
-            cursor.execute(
+        )
+        project_version_values.append(
+            (project["project_id"], checksum, snapshot.source_snapshot_id, payload)
+        )
+
+    source_record_values: list[tuple[Any, ...]] = []
+    for record in snapshot.records:
+        payload = _json_text(record)
+        source_record_values.append(
+            (
+                record.source_record_id,
+                snapshot.source_snapshot_id,
+                record.project_id,
+                record.developer_id,
+                record.source_revision,
+                record.source_id,
+                record.source_path,
+                record.source_board,
+                record.line_start,
+                record.line_end,
+                record.collected_on,
+                record.raw_markdown,
+                payload,
+                hashlib.sha256(payload.encode()).hexdigest(),
+            )
+        )
+
+    issue_values: list[tuple[Any, ...]] = []
+    for issue in snapshot.issues:
+        payload = _json_text(issue)
+        issue_values.append(
+            (
+                issue.issue_id,
+                snapshot.source_snapshot_id,
+                issue.source_id,
+                issue.source_path,
+                issue.line_number,
+                issue.severity.value,
+                issue.code,
+                issue.message,
+                issue.raw_markdown,
+                payload,
+                hashlib.sha256(payload.encode()).hexdigest(),
+            )
+        )
+
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE core_developers SET is_current = FALSE")
+        cursor.execute("UPDATE core_projects SET is_current = FALSE")
+        cursor.execute("UPDATE core_source_records SET is_current = FALSE")
+        cursor.execute("UPDATE core_parse_issues SET is_current = FALSE")
+        if developer_values:
+            cursor.executemany(
+                """
+                INSERT INTO core_developers
+                    (developer_id, name, location, github_url, links, payload, payload_sha256)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON DUPLICATE KEY UPDATE name=VALUES(name), location=VALUES(location),
+                    github_url=VALUES(github_url), links=VALUES(links), payload=VALUES(payload),
+                    payload_sha256=VALUES(payload_sha256), is_current=TRUE,
+                    updated_at=CURRENT_TIMESTAMP(6)
+                """,
+                developer_values,
+            )
+        if project_values:
+            cursor.executemany(
                 """
                 INSERT INTO core_projects
                     (project_id, developer_id, name, canonical_url, primary_url,
@@ -313,19 +367,18 @@ def upsert_core_snapshot(connection: pymysql.Connection, snapshot: ParsedSourceS
                     payload=VALUES(payload), payload_sha256=VALUES(payload_sha256), is_current=TRUE,
                     updated_at=CURRENT_TIMESTAMP(6)
                 """,
-                values,
+                project_values,
             )
-            cursor.execute(
+            cursor.executemany(
                 """
                 INSERT IGNORE INTO core_project_versions
                     (project_id, payload_sha256, source_snapshot_id, payload)
                 VALUES (%s, %s, %s, %s)
                 """,
-                (project["project_id"], checksum, snapshot.source_snapshot_id, payload),
+                project_version_values,
             )
-        for record in snapshot.records:
-            payload = _json_text(record)
-            cursor.execute(
+        if source_record_values:
+            cursor.executemany(
                 """
                 INSERT INTO core_source_records
                     (source_record_id, snapshot_id, project_id, developer_id, source_revision,
@@ -336,26 +389,10 @@ def upsert_core_snapshot(connection: pymysql.Connection, snapshot: ParsedSourceS
                     payload_sha256=VALUES(payload_sha256), is_current=TRUE,
                     updated_at=CURRENT_TIMESTAMP(6)
                 """,
-                (
-                    record.source_record_id,
-                    snapshot.source_snapshot_id,
-                    record.project_id,
-                    record.developer_id,
-                    record.source_revision,
-                    record.source_id,
-                    record.source_path,
-                    record.source_board,
-                    record.line_start,
-                    record.line_end,
-                    record.collected_on,
-                    record.raw_markdown,
-                    payload,
-                    hashlib.sha256(payload.encode()).hexdigest(),
-                ),
+                source_record_values,
             )
-        for issue in snapshot.issues:
-            payload = _json_text(issue)
-            cursor.execute(
+        if issue_values:
+            cursor.executemany(
                 """
                 INSERT INTO core_parse_issues
                     (issue_id, snapshot_id, source_id, source_path, line_number, severity,
@@ -365,19 +402,7 @@ def upsert_core_snapshot(connection: pymysql.Connection, snapshot: ParsedSourceS
                     payload_sha256=VALUES(payload_sha256), is_current=TRUE,
                     updated_at=CURRENT_TIMESTAMP(6)
                 """,
-                (
-                    issue.issue_id,
-                    snapshot.source_snapshot_id,
-                    issue.source_id,
-                    issue.source_path,
-                    issue.line_number,
-                    issue.severity.value,
-                    issue.code,
-                    issue.message,
-                    issue.raw_markdown,
-                    payload,
-                    hashlib.sha256(payload.encode()).hexdigest(),
-                ),
+                issue_values,
             )
 
 

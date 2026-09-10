@@ -1,14 +1,24 @@
 from __future__ import annotations
 
+from datetime import UTC, date, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
+from cid_insights.contracts.source import (
+    IssueSeverity,
+    ParsedSourceSnapshot,
+    ProjectStatus,
+    SourceParseIssue,
+    SourceRecord,
+)
 from cid_insights_api.cli import build_parser
 from cid_insights_api.database.mysql import (
     DEFAULT_MIGRATIONS_ROOT,
     MySqlConfigurationError,
     MySqlSettings,
     _document_identity,
+    upsert_core_snapshot,
 )
 
 
@@ -58,6 +68,98 @@ def test_mysql_settings_require_a_dsn(monkeypatch: pytest.MonkeyPatch) -> None:
 
     with pytest.raises(MySqlConfigurationError, match="CID_MYSQL_DSN"):
         MySqlSettings.from_environment()
+
+
+def test_core_snapshot_uses_batched_upserts() -> None:
+    class RecordingCursor:
+        def __init__(self) -> None:
+            self.executed: list[tuple[str, object | None]] = []
+            self.batches: list[tuple[str, list[tuple[Any, ...]]]] = []
+
+        def __enter__(self) -> RecordingCursor:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def execute(self, query: str, values: object | None = None) -> None:
+            self.executed.append((query, values))
+
+        def executemany(self, query: str, values: list[tuple[Any, ...]]) -> None:
+            self.batches.append((query, values))
+
+    class RecordingConnection:
+        def __init__(self) -> None:
+            self.recording_cursor = RecordingCursor()
+
+        def cursor(self) -> RecordingCursor:
+            return self.recording_cursor
+
+    snapshot = ParsedSourceSnapshot(
+        source_snapshot_id="source-test",
+        source_revision="a" * 40,
+        parsed_at=datetime(2026, 9, 11, tzinfo=UTC),
+        records=[
+            SourceRecord(
+                source_record_id="record-a1",
+                source_snapshot_id="source-test",
+                source_revision="a" * 40,
+                source_id="source-a",
+                source_path="source.md",
+                source_board="board-a",
+                archived_source=False,
+                line_start=1,
+                line_end=2,
+                collected_on=date(2026, 9, 11),
+                developer_id="developer-a1",
+                developer_name="Developer",
+                project_id="project-a1",
+                project_name="Project",
+                project_url="https://example.com/project",
+                canonical_project_url="https://example.com/project",
+                project_status=ProjectStatus.ACTIVE,
+                project_description="Description",
+                raw_markdown="raw",
+            )
+        ],
+        issues=[
+            SourceParseIssue(
+                issue_id="issue-a1",
+                source_id="source-a",
+                source_path="source.md",
+                line_number=3,
+                severity=IssueSeverity.WARNING,
+                code="test_issue",
+                message="Issue",
+                raw_markdown="raw issue",
+            )
+        ],
+    )
+    connection = RecordingConnection()
+
+    upsert_core_snapshot(connection, snapshot)  # type: ignore[arg-type]
+
+    cursor = connection.recording_cursor
+    assert len(cursor.executed) == 4
+    assert all(query.startswith("UPDATE ") for query, _values in cursor.executed)
+    assert [len(values) for _query, values in cursor.batches] == [1, 1, 1, 1, 1]
+    assert [
+        table
+        for table in (
+            "core_developers",
+            "core_projects",
+            "core_project_versions",
+            "core_source_records",
+            "core_parse_issues",
+        )
+        if any(table in query for query, _values in cursor.batches)
+    ] == [
+        "core_developers",
+        "core_projects",
+        "core_project_versions",
+        "core_source_records",
+        "core_parse_issues",
+    ]
 
 
 def test_domain_migration_covers_incremental_source_project_and_insight_layers() -> None:
