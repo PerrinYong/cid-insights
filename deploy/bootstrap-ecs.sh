@@ -12,8 +12,10 @@ if command -v dnf >/dev/null 2>&1; then
 elif command -v apt-get >/dev/null 2>&1; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
-  apt-get install -y -qq curl tar gzip openssl nginx ca-certificates docker.io \
-    docker-compose-v2 >/dev/null
+  apt-get install -y -qq curl tar gzip openssl nginx ca-certificates >/dev/null
+  if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+    apt-get install -y -qq docker.io docker-compose-v2 >/dev/null
+  fi
 else
   echo 'Unsupported Linux distribution: dnf or apt-get is required.' >&2
   exit 1

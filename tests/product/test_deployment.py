@@ -504,6 +504,16 @@ def test_bootstrap_supports_rpm_and_debian_hosts() -> None:
     assert "command -v dnf" in bootstrap
     assert "command -v apt-get" in bootstrap
     assert "docker-compose-v2" in bootstrap
+    assert (
+        "apt-get install -y -qq curl tar gzip openssl nginx ca-certificates >/dev/null" in bootstrap
+    )
+    docker_guard = "".join(
+        [
+            "if ! command -v docker >/dev/null 2>&1 ",
+            "|| ! docker compose version >/dev/null 2>&1; then",
+        ]
+    )
+    assert bootstrap.count(docker_guard) == 2
 
 
 def test_dual_region_parser_defaults_to_compatible_cn_target() -> None:
