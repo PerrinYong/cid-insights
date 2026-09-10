@@ -367,9 +367,11 @@ def test_remote_asset_cleanup_keeps_transaction_previous_current_and_staged() ->
 
     cleanup = deployment.render_remote_asset_cleanup(deployment.PurePosixPath("/srv/cid-insights"))
 
-    assert 'readlink -f "$cleanup_service_root/current"' in cleanup
-    assert 'readlink -f "$cleanup_service_root/staged"' in cleanup
-    assert 'readlink -f "$cleanup_service_root/previous"' in cleanup
+    assert "resolve_release_pointer()" in cleanup
+    assert '[ ! -e "$cleanup_pointer_path" ] && [ ! -L "$cleanup_pointer_path" ]' in cleanup
+    assert 'resolve_release_pointer "$cleanup_service_root/current"' in cleanup
+    assert 'resolve_release_pointer "$cleanup_service_root/staged"' in cleanup
+    assert 'resolve_release_pointer "$cleanup_service_root/previous"' in cleanup
     assert '"$cleanup_releases_root"/*' in cleanup
     assert 'rm -rf -- "$cleanup_candidate"' in cleanup
     assert "cid-insights/api cid-insights/web" in cleanup

@@ -815,9 +815,16 @@ def render_remote_asset_cleanup(service_root: PurePosixPath) -> str:
     return f"""cleanup_superseded_cid_assets() {{
   cleanup_service_root={quoted_service_root}
   cleanup_releases_root="$cleanup_service_root/releases"
-  cleanup_current_release=$(readlink -f "$cleanup_service_root/current" 2>/dev/null || true)
-  cleanup_staged_release=$(readlink -f "$cleanup_service_root/staged" 2>/dev/null || true)
-  cleanup_previous_release=$(readlink -f "$cleanup_service_root/previous" 2>/dev/null || true)
+  resolve_release_pointer() {{
+    cleanup_pointer_path=$1
+    if [ ! -e "$cleanup_pointer_path" ] && [ ! -L "$cleanup_pointer_path" ]; then
+      return 0
+    fi
+    readlink -f "$cleanup_pointer_path" 2>/dev/null || true
+  }}
+  cleanup_current_release=$(resolve_release_pointer "$cleanup_service_root/current")
+  cleanup_staged_release=$(resolve_release_pointer "$cleanup_service_root/staged")
+  cleanup_previous_release=$(resolve_release_pointer "$cleanup_service_root/previous")
   for cleanup_pointer in "$cleanup_current_release" "$cleanup_staged_release" \
     "$cleanup_previous_release"; do
     [ -n "$cleanup_pointer" ] || continue
