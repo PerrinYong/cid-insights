@@ -77,13 +77,13 @@ localStorage 或镜像。
 本地完整编译后一键发布：
 
 ```powershell
-.\scripts\cid-insights.ps1 -Phase PublishOnline
+.\scripts\cid-insights.ps1 -Phase PublishOnline -Target all
 ```
 
 首次装载全套当前数据：
 
 ```powershell
-.\scripts\cid-insights.ps1 -Phase SubmitCurrent
+.\scripts\cid-insights.ps1 -Phase SubmitCurrent -Target all
 ```
 
 ## ECS 上游同步

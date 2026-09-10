@@ -3,11 +3,6 @@ services:
     image: cid-insights/api:${CID_RELEASE_ID}
     env_file:
       - /etc/cid-insights/api.env
-    volumes:
-      - type: bind
-        source: ${CID_RDS_CA_PATH}
-        target: ${CID_RDS_CA_PATH}
-        read_only: true
     expose:
       - "8080"
     networks:
@@ -92,11 +87,6 @@ services:
       - operations
     env_file:
       - /etc/cid-insights/migration.env
-    volumes:
-      - type: bind
-        source: ${CID_RDS_CA_PATH}
-        target: ${CID_RDS_CA_PATH}
-        read_only: true
     networks:
       - application
     command: ["cid-insights-product", "database-migrate"]

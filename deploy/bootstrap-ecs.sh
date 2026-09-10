@@ -4,10 +4,19 @@ set -eu
 SERVICE_USER=${CID_SERVICE_USER:-cid-insights}
 SERVICE_ROOT=${CID_SERVICE_ROOT:-/srv/cid-insights}
 
-dnf install -y curl tar gzip openssl nginx >/dev/null
-
-if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
-  dnf install -y docker docker-compose-plugin >/dev/null
+if command -v dnf >/dev/null 2>&1; then
+  dnf install -y curl tar gzip openssl nginx >/dev/null
+  if ! command -v docker >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; then
+    dnf install -y docker docker-compose-plugin >/dev/null
+  fi
+elif command -v apt-get >/dev/null 2>&1; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq curl tar gzip openssl nginx ca-certificates docker.io \
+    docker-compose-v2 >/dev/null
+else
+  echo 'Unsupported Linux distribution: dnf or apt-get is required.' >&2
+  exit 1
 fi
 systemctl enable --now docker >/dev/null
 

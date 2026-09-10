@@ -129,8 +129,10 @@ scripts\cid-insights.bat <phase>
 - `edge-nginx.conf`：共享系统 Nginx 中只属于 `cidi.pystone.net` 的 HTTPS / Host 路由；
 - `bootstrap-ecs.sh` / `status-ecs.sh`：幂等宿主准备与只读状态检查。
 
-生产凭据不属于 `deploy/`，由 Owner 控制面从 `.local/production.env` 写入 ECS
-`/etc/cid-insights/`，再以环境文件或只读挂载提供给指定容器。
+生产凭据不属于 `deploy/`，由 Owner 控制面从区域隔离的 `.local/production.cn.env` 与
+`.local/production.global.env` 写入对应源站；CN 兼容旧 `.local/production.env`。`deploy/` 只保存
+无凭据的目标配置示例、跨发行版 Bootstrap、基础/CA Compose、Nginx 和镜像构建资产。控制面将
+运行密钥写入对应源站的 `/etc/cid-insights/`，再以环境文件或只读挂载提供给指定容器。
 
 ### `pipeline/`：数据生产与编译实现
 

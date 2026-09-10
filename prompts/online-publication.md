@@ -10,8 +10,8 @@
 通过认证 API 增量提交当前 Raw、Normalized 和正式 Project Insight：
 
 ```powershell
-.\scripts\cid-insights.ps1 -Phase SubmitCurrent
-.\scripts\cid-insights.ps1 -Phase DatabaseStatus
+.\scripts\cid-insights.ps1 -Phase SubmitCurrent -Target all
+.\scripts\cid-insights.ps1 -Phase DatabaseStatus -Target all
 ```
 
 本地 `.local/submission-ledger.json` 跳过目标 API 已确认的相同内容，服务端幂等键承担最终一致性
@@ -23,8 +23,8 @@
 
 ```powershell
 .\scripts\cid-insights.ps1 -Phase Verify
-.\scripts\cid-insights.ps1 -Phase PublishOnline
-.\scripts\cid-insights.ps1 -Phase DatabaseStatus
+.\scripts\cid-insights.ps1 -Phase PublishOnline -Target all
+.\scripts\cid-insights.ps1 -Phase DatabaseStatus -Target all
 ```
 
 如果输入数据尚未形成所需统计版本，先显式执行一次 `Compile`；同一输入不重复编译。
@@ -33,7 +33,10 @@
 
 - 读取 `AGENTS.md` 并查询相应 Step 契约。
 - 只通过认证 API 写入；本地 Agent 不直连 MySQL。
-- 凭据只从 `.local/` 环境配置读取，不打印、提交或写入日志。
+- 凭据只从区域隔离的 `.local/production.<target>.env` 读取，不打印、提交或写入日志；CN 兼容
+  `.local/production.env`。
+- 双区域默认使用 `-Target all`；上传客户端按固定源站 IP 连接，但必须保持
+  `cidi.pystone.net` 的 TLS SNI 与 HTTP Host，并按 region + API URL 隔离本地提交账本。
 - 先确认目标 API、Owner 授权和待提交版本；任一项不明确时停止。
 - 上传失败保留本地产物与幂等键，可安全重试；不得删除账本以制造“刷新”。
 - Web Release 由客户端自动分批暂存文档，再以轻量 Manifest 原子提交；不要退回整包上传，也不要

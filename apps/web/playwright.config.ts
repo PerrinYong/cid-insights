@@ -13,6 +13,15 @@ if (deployedUrl) {
   }
 }
 const baseUrl = deployedUrl?.replace(/\/$/, '') ?? previewUrl
+const originIp = process.env.CID_WEB_ORIGIN_IP?.trim()
+if (originIp && !deployedUrl) {
+  throw new Error('CID_WEB_ORIGIN_IP is only valid with CID_WEB_BASE_URL.')
+}
+const originHostname = deployedUrl ? new URL(deployedUrl).hostname : undefined
+const chromiumArgs =
+  originIp && originHostname
+    ? [`--host-resolver-rules=MAP ${originHostname} ${originIp},EXCLUDE localhost`]
+    : []
 
 export default defineConfig({
   testDir: './e2e',
@@ -35,11 +44,11 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      use: { ...devices['Desktop Chrome'], launchOptions: { args: chromiumArgs } },
     },
     {
       name: 'mobile-chromium',
-      use: { ...devices['Pixel 7'] },
+      use: { ...devices['Pixel 7'], launchOptions: { args: chromiumArgs } },
     },
   ],
 })

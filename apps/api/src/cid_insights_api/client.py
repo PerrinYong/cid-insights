@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import http.client
+import ipaddress
 import json
 import os
+import socket
 import tempfile
 import time
 import urllib.error
@@ -43,6 +46,49 @@ SUBMISSION_ATTEMPT_LIMIT = 5
 SUBMISSION_RETRY_BASE_DELAY_SECONDS = 0.25
 
 
+class _OriginPinnedHttpsConnection(http.client.HTTPSConnection):
+    def __init__(self, host: str, *, connect_ip: str, **kwargs: Any) -> None:
+        self._connect_ip = connect_ip
+        super().__init__(host, **kwargs)
+
+    def connect(self) -> None:
+        self.sock = socket.create_connection(
+            (self._connect_ip, self.port),
+            self.timeout,
+            self.source_address,
+        )
+        if self._tunnel_host:
+            self._tunnel()
+        self.sock = self._context.wrap_socket(self.sock, server_hostname=self.host)
+
+
+class _OriginPinnedHttpsHandler(urllib.request.HTTPSHandler):
+    def __init__(self, connect_ip: str) -> None:
+        super().__init__()
+        self._connect_ip = connect_ip
+
+    def https_open(self, request: urllib.request.Request):
+        def connection_factory(host: str, **kwargs: Any):
+            return _OriginPinnedHttpsConnection(
+                host,
+                connect_ip=self._connect_ip,
+                **kwargs,
+            )
+
+        return self.do_open(connection_factory, request)
+
+
+def _open_request(request: urllib.request.Request, *, timeout: int):
+    connect_ip = os.environ.get("CID_API_CONNECT_IP", "").strip()
+    if not connect_ip:
+        return urllib.request.urlopen(request, timeout=timeout)
+    ipaddress.ip_address(connect_ip)
+    if not request.full_url.startswith("https://"):
+        raise ValueError("CID_API_CONNECT_IP requires an HTTPS CID_API_BASE_URL")
+    opener = urllib.request.build_opener(_OriginPinnedHttpsHandler(connect_ip))
+    return opener.open(request, timeout=timeout)
+
+
 def _request_timeout_seconds() -> int:
     raw_value = os.environ.get("CID_API_REQUEST_TIMEOUT_SECONDS", "600")
     try:
@@ -75,7 +121,7 @@ def submit(
     )
     for attempt in range(SUBMISSION_ATTEMPT_LIMIT):
         try:
-            with urllib.request.urlopen(request, timeout=_request_timeout_seconds()) as response:
+            with _open_request(request, timeout=_request_timeout_seconds()) as response:
                 return json.loads(response.read().decode("utf-8"))
         except urllib.error.HTTPError as error:
             detail = error.read().decode("utf-8", errors="replace")

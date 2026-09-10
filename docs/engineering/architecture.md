@@ -505,10 +505,14 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
    上传到 ECS 后由 Docker Compose 切换；生产启动不依赖外部镜像仓库；
 6. 应用回滚不改写 current 数据；数据需要修复时从当前真实 Source 与指定有效契约重建并重新提交。
 
-当前产品前端与 API 部署到同一 ECS 的隔离容器；共享系统 Nginx 公开 80/443，并只把精确的
-`cidi.pystone.net` 转发到绑定 `127.0.0.1:18080` 的 Web 容器。API 只暴露到 Compose 内部网络
-并通过 VPC 私网访问 RDS。其他域名由各自独立的系统 Nginx vhost 管理，CID 部署不得停止共享
-入口或改写非 CID 配置。未来前端仍可独立迁移到静态主机/CDN。公开成果仓库通过
+当前产品以前端/API/数据库完全隔离的 `cn` 与 `global` 两个目标部署。GeoDNS 将同一个
+`cidi.pystone.net` 按访问来源解析到对应源站；每个源站使用 Docker Compose 运行 FastAPI 与
+Vue/Nginx Web，系统 Nginx 公开 80/443，并只把精确域名转发到 `127.0.0.1:18080`。API 只暴露到
+Compose 内部网络并访问本区域 MySQL。两个目标使用同一应用契约、独立 Release Manifest、数据库、
+Token 与 current Web Release；发布验证必须以固定源站 IP 保持真实 Host/SNI 分别执行，不能把
+GeoDNS 命中当作双区验证。`EcsDeploy -Target all` 在任何生产写入前完成两地构建和暂存，第二地
+失败时补偿已切换区域；完整决定见 ADR 0014。其他域名由各自独立的系统 Nginx vhost 管理，CID
+部署不得停止共享入口或改写非 CID 配置。未来前端仍可独立迁移到静态主机/CDN。公开成果仓库通过
 `public/chinese-independent-developer-insights` 子模块接入，只保存定位、摘要、产品截图和
 网站入口，不是生产数据库、后端或 Web 构建源。
 

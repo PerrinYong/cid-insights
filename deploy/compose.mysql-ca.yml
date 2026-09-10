@@ -1,0 +1,14 @@
+services:
+  api:
+    volumes:
+      - type: bind
+        source: ${CID_RDS_CA_PATH}
+        target: ${CID_RDS_CA_PATH}
+        read_only: true
+
+  migration:
+    volumes:
+      - type: bind
+        source: ${CID_RDS_CA_PATH}
+        target: ${CID_RDS_CA_PATH}
+        read_only: true

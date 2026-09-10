@@ -9,6 +9,11 @@ printf 'compose=%s\n' "$(docker compose version --short 2>&1 || true)"
 printf 'http_listener=%s\n' "$(ss -lntH | awk '{print $4}' | grep -q ':80$' && echo active || echo free)"
 printf 'https_listener=%s\n' "$(ss -lntH | awk '{print $4}' | grep -q ':443$' && echo active || echo free)"
 printf 'edge_nginx=%s\n' "$(systemctl is-active nginx 2>/dev/null || true)"
+if [ -f /etc/cid-insights/deployment-region ]; then
+  printf 'deployment_region=%s\n' "$(cat /etc/cid-insights/deployment-region)"
+else
+  printf 'deployment_region=legacy_unlabeled\n'
+fi
 
 if [ -L /srv/cid-insights/current ]; then
   printf 'release=%s\n' "$(readlink -f /srv/cid-insights/current)"
@@ -65,7 +70,12 @@ host_isolation=not_enforced
 if systemctl is-active --quiet nginx \
   && curl -fsS --max-time 5 http://127.0.0.1:18080/healthz >/dev/null 2>&1; then
   host_isolation=healthy
-  for non_cid_host in pystone.net www.pystone.net; do
+  if [ -f /etc/cid-insights/regression-hosts ]; then
+    regression_hosts=$(cat /etc/cid-insights/regression-hosts)
+  else
+    regression_hosts='pystone.net www.pystone.net'
+  fi
+  for non_cid_host in $regression_hosts; do
     response_headers=$(curl -ksS -D - -o /dev/null --max-time 5 \
       --resolve "$non_cid_host:443:127.0.0.1" "https://$non_cid_host/" || true)
     if printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then

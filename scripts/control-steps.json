@@ -289,7 +289,7 @@
       "execution": "deterministic_program",
       "purpose": "建立或升级 MySQL Schema，不装载业务数据。",
       "phase": "DatabaseMigrate",
-      "arguments": ""
+      "arguments": "[--target cn|global|all]"
     },
     {
       "id": "databasestatus",
@@ -298,7 +298,7 @@
       "execution": "deterministic_program",
       "purpose": "检查 MySQL Migration 和存储状态。",
       "phase": "DatabaseStatus",
-      "arguments": ""
+      "arguments": "[--target cn|global|all]"
     },
     {
       "id": "submitcurrent",
@@ -307,7 +307,7 @@
       "execution": "authenticated_api",
       "purpose": "通过认证 API 增量提交当前原始、规范化和项目 Insight；本地成功账本跳过完全相同资产，不隐式发布统计或 Web Release。",
       "phase": "SubmitCurrent",
-      "arguments": "",
+      "arguments": "[--target cn|global|all]",
       "session_prompt": "prompts/online-publication.md"
     },
     {
@@ -317,7 +317,7 @@
       "execution": "authenticated_api",
       "purpose": "通过认证 API 幂等提交统计、已验证报告并切换当前 Web Release。",
       "phase": "PublishOnline",
-      "arguments": "",
+      "arguments": "[--target cn|global|all]",
       "session_prompt": "prompts/online-publication.md"
     },
     {
@@ -327,7 +327,7 @@
       "execution": "remote_inspection",
       "purpose": "验证本机私密配置、SSH、ECS 磁盘和 HTTP 端口部署前提。",
       "phase": "EcsPreflight",
-      "arguments": ""
+      "arguments": "[--target cn|global|all]"
     },
     {
       "id": "ecsbootstrap",
@@ -336,7 +336,7 @@
       "execution": "remote_mutation",
       "purpose": "幂等建立 ECS 服务账号、目录、Swap、Python 3.12 和 Nginx 运行基础。",
       "phase": "EcsBootstrap",
-      "arguments": ""
+      "arguments": "[--target cn|global|all]"
     },
     {
       "id": "ecstlsconfigure",
@@ -345,8 +345,17 @@
       "execution": "remote_mutation",
       "purpose": "验证并原子更新 CID TLS 证书和专属 Nginx vhost；失败自动回滚，不构建或重启应用。",
       "phase": "EcsTlsConfigure",
-      "arguments": "",
+      "arguments": "[--target cn|global|all]",
       "session_prompt": "prompts/web-deployment.md"
+    },
+    {
+      "id": "ecsbuild",
+      "layers": ["product"],
+      "category": "operations",
+      "execution": "deterministic_program",
+      "purpose": "对选定区域执行本地隔离构建并生成带区域、源码和校验和的不可变 Release；不连接服务器、不写数据库。",
+      "phase": "EcsBuild",
+      "arguments": "[--target cn|global|all]"
     },
     {
       "id": "ecsstage",
@@ -355,16 +364,16 @@
       "execution": "remote_mutation",
       "purpose": "本地构建 API Wheel 与 Web 静态资产，上传并安装不可变 Release，不写数据库、不启动服务。",
       "phase": "EcsStage",
-      "arguments": ""
+      "arguments": "[--target cn|global|all]"
     },
     {
       "id": "ecsdeploy",
       "layers": ["product"],
       "category": "operations",
       "execution": "remote_mutation",
-      "purpose": "构建并上传不可变 Release，执行 RDS Migration 并启动 API 与 Web。",
+      "purpose": "单区部署或双区事务部署；双区会先完成两地构建与暂存，再逐地迁移、激活、源站校验，失败时补偿已激活区域。",
       "phase": "EcsDeploy",
-      "arguments": "",
+      "arguments": "[--target cn|global|all]",
       "session_prompt": "prompts/web-deployment.md"
     },
     {
@@ -374,7 +383,7 @@
       "execution": "remote_mutation",
       "purpose": "使用 ECS 当前 Release 的隔离 Python 环境对 RDS MySQL 幂等执行 Schema Migration。",
       "phase": "EcsDatabaseMigrate",
-      "arguments": ""
+      "arguments": "[--target cn|global|all]"
     },
     {
       "id": "ecsstatus",
@@ -383,16 +392,16 @@
       "execution": "remote_inspection",
       "purpose": "检查 ECS 资源、当前不可变 Release、Docker Compose API 和 Nginx Web 健康状态。",
       "phase": "EcsStatus",
-      "arguments": ""
+      "arguments": "[--target cn|global|all]"
     },
     {
       "id": "ecssmoke",
       "layers": ["product"],
       "category": "operations",
       "execution": "remote_inspection",
-      "purpose": "使用真实浏览器只读验证线上 API 数据一致性、主要页面、移动端布局和写入认证门禁。",
+      "purpose": "按区域直连源站验证 Release、当前 Web 数据、TLS Host/SNI 和写入认证门禁，再使用真实浏览器验证主要页面与移动端布局。",
       "phase": "EcsSmoke",
-      "arguments": ""
+      "arguments": "[--target cn|global|all]"
     },
     {
       "id": "analysisverify",

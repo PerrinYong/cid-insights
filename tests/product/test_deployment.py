@@ -24,6 +24,7 @@ def test_remote_api_environment_contains_only_runtime_keys() -> None:
     }
     environment["CID_API_WRITE_TOKEN"] = "a" * 32
     environment["CID_API_ADMIN_TOKEN"] = "b" * 32
+    environment["CID_MYSQL_SSLMODE"] = "require"
     environment["CID_DEPLOY_HOST"] = "example.invalid"
 
     rendered = deployment.render_remote_api_environment(environment)
@@ -42,6 +43,7 @@ def test_remote_api_environment_shell_quotes_values() -> None:
     }
     environment["CID_API_WRITE_TOKEN"] = "token with spaces " + "a" * 32
     environment["CID_API_ADMIN_TOKEN"] = "admin token with spaces " + "b" * 32
+    environment["CID_MYSQL_SSLMODE"] = "require"
 
     rendered = deployment.render_remote_api_environment(environment)
 
@@ -79,6 +81,7 @@ def test_rds_certificate_paths_require_matching_remote_configuration(tmp_path: P
         "CID_DEPLOY_RDS_CA_FILE": str(certificate_path),
         "CID_DEPLOY_RDS_CA_DESTINATION": "/etc/cid-insights/aliyun-rds-ca.pem",
         "CID_MYSQL_SSLROOTCERT": "/etc/cid-insights/aliyun-rds-ca.pem",
+        "CID_MYSQL_SSLMODE": "verify-full",
     }
 
     local_path, remote_path = deployment.rds_certificate_paths(environment)
@@ -101,6 +104,22 @@ def test_archive_excludes_private_and_runtime_directories() -> None:
     assert not any(path.startswith(".local/") for path in paths)
     assert not any(path.startswith("data/") for path in paths)
     assert not any(path.startswith("public/") for path in paths)
+
+
+def test_source_tree_fingerprint_changes_with_tracked_content(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    deployment = _load_deployment_module()
+    source = tmp_path / "source.txt"
+    source.write_text("first", encoding="utf-8")
+    monkeypatch.setattr(deployment, "REPOSITORY_ROOT", tmp_path)
+
+    first = deployment.source_tree_fingerprint([Path("source.txt")])
+    source.write_text("second", encoding="utf-8")
+    second = deployment.source_tree_fingerprint([Path("source.txt")])
+
+    assert first != second
 
 
 def test_scp_upload_retries_transient_connection_failures(
@@ -343,13 +362,14 @@ def test_deployment_migrates_and_health_checks_before_switching_release() -> Non
     assert "rollback" in deployment_block
 
 
-def test_remote_asset_cleanup_keeps_only_current_and_staged_cid_releases() -> None:
+def test_remote_asset_cleanup_keeps_transaction_previous_current_and_staged() -> None:
     deployment = _load_deployment_module()
 
     cleanup = deployment.render_remote_asset_cleanup(deployment.PurePosixPath("/srv/cid-insights"))
 
     assert 'readlink -f "$cleanup_service_root/current"' in cleanup
     assert 'readlink -f "$cleanup_service_root/staged"' in cleanup
+    assert 'readlink -f "$cleanup_service_root/previous"' in cleanup
     assert '"$cleanup_releases_root"/*' in cleanup
     assert 'rm -rf -- "$cleanup_candidate"' in cleanup
     assert "cid-insights/api cid-insights/web" in cleanup
@@ -399,6 +419,10 @@ def test_production_compose_isolates_api_web_and_migration() -> None:
     assert "no-new-privileges:true" in compose
     assert "read_only: true" in compose
     assert "max-size: 10m" in compose
+
+    ca_override = (repository_root / "deploy/compose.mysql-ca.yml").read_text(encoding="utf-8")
+    assert ca_override.count("source: ${CID_RDS_CA_PATH}") == 2
+    assert "CID_RDS_CA_PATH" not in compose
 
     api_dockerfile = (repository_root / "deploy/docker/api.Dockerfile").read_text(encoding="utf-8")
     assert "UV_PROJECT_ENVIRONMENT=/opt/cid-insights/venv" in api_dockerfile
@@ -463,6 +487,141 @@ def test_ecs_status_reports_http_and_https_listeners() -> None:
     assert "edge_nginx=" in status_script
     assert "web_upstream_health=" in status_script
     assert "non_cid_host_isolation=" in status_script
+    assert "deployment_region=" in status_script
+
+
+def test_mysql_require_mode_does_not_require_a_ca_file() -> None:
+    deployment = _load_deployment_module()
+    environment = {"CID_MYSQL_SSLMODE": "require"}
+
+    assert deployment.rds_certificate_paths(environment) is None
+
+
+def test_bootstrap_supports_rpm_and_debian_hosts() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    bootstrap = (repository_root / "deploy/bootstrap-ecs.sh").read_text(encoding="utf-8")
+
+    assert "command -v dnf" in bootstrap
+    assert "command -v apt-get" in bootstrap
+    assert "docker-compose-v2" in bootstrap
+
+
+def test_dual_region_parser_defaults_to_compatible_cn_target() -> None:
+    deployment = _load_deployment_module()
+
+    parser = deployment.create_argument_parser()
+
+    assert parser.parse_args(["status"]).target == "cn"
+    assert parser.parse_args(["deploy", "--target", "all"]).target == "all"
+
+
+def test_dual_region_deploy_builds_and_stages_both_before_activation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deployment = _load_deployment_module()
+    events: list[str] = []
+    targets = {
+        region: (
+            deployment.EcsConnection(
+                host=f"{region}.example",
+                port=22,
+                user="root",
+                private_key=Path("private-key"),
+                known_hosts=Path("known-hosts"),
+                service_root=deployment.PurePosixPath("/srv/cid-insights"),
+            ),
+            {"CID_DEPLOY_REGION": region},
+        )
+        for region in deployment.DEPLOYMENT_TARGETS
+    }
+
+    monkeypatch.setattr(
+        deployment,
+        "ecs_preflight",
+        lambda connection: events.append(f"preflight:{connection.host}"),
+    )
+    monkeypatch.setattr(deployment, "require_clean_repository_for_deployment", lambda: None)
+    monkeypatch.setattr(
+        deployment,
+        "build_target_release",
+        lambda environment, **_kwargs: events.append(f"build:{environment['CID_DEPLOY_REGION']}"),
+    )
+
+    def stage(connection, *, release_id, archive_path):
+        events.append(f"stage:{connection.host}")
+        return release_id, f"/srv/cid-insights/releases/{release_id}"
+
+    monkeypatch.setattr(deployment, "stage_built_release", stage)
+    monkeypatch.setattr(
+        deployment,
+        "activate_staged_release",
+        lambda connection, _environment, **_kwargs: events.append(f"activate:{connection.host}"),
+    )
+    monkeypatch.setattr(
+        deployment,
+        "finalize_transaction",
+        lambda connection: events.append(f"finalize:{connection.host}"),
+    )
+
+    deployment.deploy_all_targets(targets)
+
+    first_activation = min(
+        index for index, event in enumerate(events) if event.startswith("activate")
+    )
+    assert all(
+        index < first_activation
+        for index, event in enumerate(events)
+        if event.startswith(("build", "stage"))
+    )
+    assert events[-2:] == ["finalize:cn.example", "finalize:global.example"]
+
+
+def test_dual_region_deploy_compensates_an_activated_target(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    deployment = _load_deployment_module()
+    rolled_back: list[str] = []
+    targets = {
+        region: (
+            deployment.EcsConnection(
+                host=f"{region}.example",
+                port=22,
+                user="root",
+                private_key=Path("private-key"),
+                known_hosts=Path("known-hosts"),
+                service_root=deployment.PurePosixPath("/srv/cid-insights"),
+            ),
+            {"CID_DEPLOY_REGION": region},
+        )
+        for region in deployment.DEPLOYMENT_TARGETS
+    }
+    monkeypatch.setattr(deployment, "ecs_preflight", lambda _connection: None)
+    monkeypatch.setattr(deployment, "require_clean_repository_for_deployment", lambda: None)
+    monkeypatch.setattr(deployment, "build_target_release", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(
+        deployment,
+        "stage_built_release",
+        lambda _connection, *, release_id, archive_path: (
+            release_id,
+            f"/srv/cid-insights/releases/{release_id}",
+        ),
+    )
+
+    def activate(_connection, environment, **_kwargs):
+        if environment["CID_DEPLOY_REGION"] == "global":
+            raise deployment.DeploymentError("global activation failed")
+
+    monkeypatch.setattr(deployment, "activate_staged_release", activate)
+    monkeypatch.setattr(
+        deployment,
+        "rollback_transaction",
+        lambda connection: rolled_back.append(connection.host),
+    )
+
+    with pytest.raises(deployment.DeploymentError, match="global activation failed"):
+        deployment.deploy_all_targets(targets)
+
+    assert rolled_back == ["cn.example"]
 
 
 def test_github_quality_keeps_private_data_checks_conditional() -> None:

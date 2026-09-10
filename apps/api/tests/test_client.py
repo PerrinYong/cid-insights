@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import urllib.error
+import urllib.request
 from io import BytesIO
 from typing import Any
 
@@ -96,3 +97,38 @@ def test_submit_does_not_retry_contract_error(monkeypatch: pytest.MonkeyPatch) -
         )
 
     assert calls == 1
+
+
+def test_origin_pinning_preserves_https_url_and_uses_selected_ip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    opened: list[tuple[str, int]] = []
+
+    class FakeOpener:
+        def open(self, request: urllib.request.Request, *, timeout: int) -> FakeResponse:
+            opened.append((request.full_url, timeout))
+            return FakeResponse({"ok": True})
+
+    handlers: list[object] = []
+
+    def build_opener(handler: object) -> FakeOpener:
+        handlers.append(handler)
+        return FakeOpener()
+
+    monkeypatch.setenv("CID_API_CONNECT_IP", "203.0.113.8")
+    monkeypatch.setattr(client.urllib.request, "build_opener", build_opener)
+    request = urllib.request.Request("https://cidi.pystone.net/healthz")
+
+    response = client._open_request(request, timeout=12)
+
+    assert isinstance(response, FakeResponse)
+    assert opened == [("https://cidi.pystone.net/healthz", 12)]
+    assert handlers[0]._connect_ip == "203.0.113.8"
+
+
+def test_origin_pinning_rejects_non_ip_values(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CID_API_CONNECT_IP", "not-an-ip")
+    request = urllib.request.Request("https://cidi.pystone.net/healthz")
+
+    with pytest.raises(ValueError):
+        client._open_request(request, timeout=12)

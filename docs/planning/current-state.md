@@ -179,6 +179,11 @@ Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体与工
 
 ## 8. 当前运行方式
 
+Web 产品控制面已经实现 `cn|global|all` 目标选择、Ubuntu/dnf 双发行版 Bootstrap、区域化不可变
+Release、可选 MySQL CA、源站定向上传/Smoke 与双区失败补偿；中国大陆现有服务仍在运行。海外
+`.local` 私密配置、SSH 公钥接入、数据库账号与首次数据装载尚未完成，因此当前事实仍是 CN 单区
+在线、Global 待首次部署，不能把框架完成表述为双区已经上线。
+
 自动日常循环当前暂停。Owner 明确执行维护或单步操作时，Agent 必须先读取 `AGENTS.md`，再通过
 `Steps -Step <步骤>` 查询当前契约并调用控制面。日常新增项目不隐式 Compile、构建 Web、截图、
 上传或部署；只有统计、Macro、预览或发布边界才执行相应步骤。

@@ -26,6 +26,7 @@ ADR 用于记录会长期影响产品、数据或系统边界的决定。
 | [0011](0011-rds-mysql-incremental-storage-and-web-release.md) | Accepted | RDS MySQL、增量数据资产与轻量 Web Release |
 | [0012](0012-browser-projection-and-immutable-release-data.md) | Accepted | Browser Projection 与不可变 Release 数据 |
 | [0013](0013-two-layer-project-framework.md) | Accepted | 数据生产与分析、Web 产品两层框架 |
+| [0014](0014-dual-region-web-deployment.md) | Accepted | 中国大陆与海外双区域 Web 部署 |
 
 ## 新 ADR 模板
 

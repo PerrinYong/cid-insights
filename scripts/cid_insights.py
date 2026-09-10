@@ -85,6 +85,11 @@ AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/agent-last-message.md"
 MACRO_AGENT_SUMMARY_PATH = REPOSITORY_ROOT / "data/owner/macro-agent-last-message.md"
 DEPLOYMENT_CONTROL_PATH = REPOSITORY_ROOT / "scripts/deployment.py"
 LOCAL_PRODUCTION_ENV_PATH = REPOSITORY_ROOT / ".local/production.env"
+PRODUCTION_TARGET_ENV_PATHS = {
+    "cn": REPOSITORY_ROOT / ".local/production.cn.env",
+    "global": REPOSITORY_ROOT / ".local/production.global.env",
+}
+PRODUCTION_TARGETS = tuple(PRODUCTION_TARGET_ENV_PATHS)
 QUALITY_POLICY_PATH = REPOSITORY_ROOT / "config/quality/defaults.json"
 MAX_PARALLEL_BACKFILL_RUNS = 20
 INSIGHT_REFRESH_WORKER_COUNTS = frozenset({10, 15, 20})
@@ -181,6 +186,48 @@ def load_local_production_environment(path: Path = LOCAL_PRODUCTION_ENV_PATH) ->
         os.environ.setdefault(name.strip(), value.strip())
 
 
+def production_target_environment_path(target: str) -> Path:
+    if target not in PRODUCTION_TARGET_ENV_PATHS:
+        raise ControlPlaneError(f"Unsupported production target: {target}")
+    path = PRODUCTION_TARGET_ENV_PATHS[target]
+    if target == "cn" and not path.is_file():
+        return LOCAL_PRODUCTION_ENV_PATH
+    return path
+
+
+@contextmanager
+def production_target_environment(target: str):
+    path = production_target_environment_path(target)
+    if not path.is_file():
+        raise ControlPlaneError(f"Production target environment does not exist: {path}")
+    values: dict[str, str] = {}
+    for line_number, raw_line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "=" not in line:
+            raise ControlPlaneError(f"Invalid environment entry at {path}:{line_number}")
+        name, value = line.split("=", 1)
+        values[name.strip()] = value.strip()
+    if target != "cn" and not values.get("CID_DEPLOY_REGION", "").strip():
+        raise ControlPlaneError(f"CID_DEPLOY_REGION is required in {path}")
+    configured_region = values.get("CID_DEPLOY_REGION", target).lower()
+    if configured_region != target:
+        raise ControlPlaneError(f"CID_DEPLOY_REGION in {path} must be {target}")
+    values["CID_DEPLOY_REGION"] = target
+    values["CID_API_TARGET_ID"] = target
+    previous = {name: os.environ.get(name) for name in values}
+    os.environ.update(values)
+    try:
+        yield
+    finally:
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
 def research_handoff_path(run_id: str) -> Path:
     """Return the immutable run-scoped Agent entry path used for parallel-safe execution."""
     return REPOSITORY_ROOT / "data/runs" / run_id / "agent-request.md"
@@ -268,6 +315,7 @@ def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
         "--run-id": "-RunId",
         "--limit": "-Limit",
         "--topic": "-Topic",
+        "--target": "-Target",
         "--worker-count": "-WorkerCount",
         "--worker-id": "-WorkerId",
         "--worker-session": "-WorkerSession",
@@ -383,7 +431,7 @@ def submit_if_unconfirmed(
     ledger: dict[str, Any],
 ) -> bool:
     """Submit one exact asset unless this API target already acknowledged it."""
-    api_target = os.environ["CID_API_BASE_URL"].rstrip("/")
+    api_target = online_target_identity()
     ledger_key = f"{api_target}|{submission_kind}|{idempotency_key}"
     existing = ledger["submissions"].get(ledger_key)
     if isinstance(existing, dict) and existing.get("content_fingerprint") == content_fingerprint:
@@ -427,7 +475,7 @@ def submit_project_insights_concurrently(
     worker_count: int = 10,
 ) -> tuple[int, int]:
     """Submit Project Insights through a bounded rolling pool and checkpoint receipts."""
-    api_target = os.environ["CID_API_BASE_URL"].rstrip("/")
+    api_target = online_target_identity()
     pending: list[tuple[Any, Path, str, str]] = []
     confirmed_count = 0
     for analysis, analysis_path, content_fingerprint in analyses:
@@ -481,8 +529,22 @@ def submit_project_insights_concurrently(
     return submitted_count, confirmed_count
 
 
-def run_deployment(action: str) -> None:
-    run_command("uv", "run", "python", str(DEPLOYMENT_CONTROL_PATH), action)
+def online_target_identity() -> str:
+    base_url = os.environ["CID_API_BASE_URL"].rstrip("/")
+    target_id = os.environ.get("CID_API_TARGET_ID", "").strip()
+    return f"{target_id}@{base_url}" if target_id else base_url
+
+
+def run_deployment(action: str, target: str = "cn") -> None:
+    run_command(
+        "uv",
+        "run",
+        "python",
+        str(DEPLOYMENT_CONTROL_PATH),
+        action,
+        "--target",
+        target,
+    )
 
 
 def read_command_json(command: str, *arguments: str) -> dict[str, Any]:
@@ -5244,27 +5306,55 @@ def require_online_submission_environment() -> None:
         raise ControlPlaneError("CID_API_WRITE_TOKEN is required for online submission.")
 
 
-def phase_ecs_smoke() -> None:
+def selected_production_targets(target: str) -> tuple[str, ...]:
+    return PRODUCTION_TARGETS if target == "all" else (target,)
+
+
+def phase_ecs_smoke(target: str | None = None) -> None:
     """Exercise the deployed read product and unauthenticated write boundary."""
-    load_local_production_environment()
-    base_url = (
-        os.environ.get("VITE_CID_API_BASE_URL", "").strip()
-        or os.environ.get("CID_API_BASE_URL", "").strip()
-    )
-    if not base_url:
-        raise ControlPlaneError(
-            "VITE_CID_API_BASE_URL or CID_API_BASE_URL is required for deployed smoke tests."
+    if target is None:
+        load_local_production_environment()
+        base_url = (
+            os.environ.get("VITE_CID_API_BASE_URL", "").strip()
+            or os.environ.get("CID_API_BASE_URL", "").strip()
         )
-    os.environ["CID_WEB_BASE_URL"] = base_url.rstrip("/")
-    run_command(
-        "npm",
-        "--prefix",
-        "apps/web",
-        "run",
-        "test:e2e:deployed",
-        "--",
-        "--retries=2",
-    )
+        if not base_url:
+            raise ControlPlaneError(
+                "VITE_CID_API_BASE_URL or CID_API_BASE_URL is required for deployed smoke tests."
+            )
+        os.environ["CID_WEB_BASE_URL"] = base_url.rstrip("/")
+        run_command(
+            "npm",
+            "--prefix",
+            "apps/web",
+            "run",
+            "test:e2e:deployed",
+            "--",
+            "--retries=2",
+        )
+        return
+    for selected_target in selected_production_targets(target):
+        run_deployment("smoke", selected_target)
+        with production_target_environment(selected_target):
+            base_url = (
+                os.environ.get("VITE_CID_API_BASE_URL", "").strip()
+                or os.environ.get("CID_API_BASE_URL", "").strip()
+            )
+            if not base_url:
+                raise ControlPlaneError(
+                    "VITE_CID_API_BASE_URL or CID_API_BASE_URL is required "
+                    "for deployed smoke tests."
+                )
+            os.environ["CID_WEB_BASE_URL"] = base_url.rstrip("/")
+            run_command(
+                "npm",
+                "--prefix",
+                "apps/web",
+                "run",
+                "test:e2e:deployed",
+                "--",
+                "--retries=2",
+            )
 
 
 def current_raw_snapshot_manifest() -> Path:
@@ -5282,7 +5372,7 @@ def current_raw_snapshot_manifest() -> Path:
     return manifest_path
 
 
-def phase_submit_current() -> None:
+def phase_submit_current_once() -> None:
     """Load the current local data layers through the authenticated API."""
     require_online_submission_environment()
     ledger = load_submission_ledger()
@@ -5349,7 +5439,17 @@ def phase_submit_current() -> None:
     )
 
 
-def phase_publish_online() -> None:
+def phase_submit_current(target: str | None = None) -> None:
+    if target is None:
+        phase_submit_current_once()
+        return
+    for selected_target in selected_production_targets(target):
+        with production_target_environment(selected_target):
+            print(f"target={selected_target} phase=SubmitCurrent")
+            phase_submit_current_once()
+
+
+def phase_publish_online_once() -> None:
     """Submit analytics and validated reports, then switch the Web projection."""
     require_online_submission_environment()
     manifest_path = current_serving_manifest_path()
@@ -5456,6 +5556,16 @@ def phase_publish_online() -> None:
     )
 
 
+def phase_publish_online(target: str | None = None) -> None:
+    if target is None:
+        phase_publish_online_once()
+        return
+    for selected_target in selected_production_targets(target):
+        with production_target_environment(selected_target):
+            print(f"target={selected_target} phase=PublishOnline")
+            phase_publish_online_once()
+
+
 def assert_generated_contracts_current() -> None:
     committed_root = REPOSITORY_ROOT / "packages/contracts/schema"
     with tempfile.TemporaryDirectory(prefix="cid-insights-contracts-") as directory:
@@ -5556,6 +5666,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--step", type=str.lower)
     parser.add_argument("--layer", choices=("analysis", "product"))
+    parser.add_argument("--target", choices=(*PRODUCTION_TARGETS, "all"), default="cn")
     parser.add_argument("--json", action="store_true", dest="json_output")
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--job-id")
@@ -5625,6 +5736,7 @@ def control_task_type(phase: str) -> str:
             "ecspreflight",
             "ecsbootstrap",
             "ecstlsconfigure",
+            "ecsbuild",
             "ecsstage",
             "ecsdeploy",
             "ecsdatabasemigrate",
@@ -5663,6 +5775,7 @@ def control_task_parameters(arguments: argparse.Namespace, run_id: str) -> dict[
         "period_start": arguments.period_start,
         "period_end": arguments.period_end,
         "topic": arguments.topic,
+        "target": arguments.target,
         "execute_agent": bool(arguments.execute_agent),
         "apply": bool(arguments.apply),
     }
@@ -5917,18 +6030,19 @@ def main() -> int:
             arguments.execute_agent,
         ),
         "macrofinalize": lambda: phase_macro_finalize(run_id),
-        "databasemigrate": lambda: run_deployment("migrate"),
-        "databasestatus": lambda: run_deployment("database-status"),
-        "submitcurrent": phase_submit_current,
-        "publishonline": phase_publish_online,
-        "ecspreflight": lambda: run_deployment("preflight"),
-        "ecsbootstrap": lambda: run_deployment("bootstrap"),
-        "ecstlsconfigure": lambda: run_deployment("configure-tls"),
-        "ecsstage": lambda: run_deployment("stage"),
-        "ecsdeploy": lambda: run_deployment("deploy"),
-        "ecsdatabasemigrate": lambda: run_deployment("migrate"),
-        "ecsstatus": lambda: run_deployment("status"),
-        "ecssmoke": phase_ecs_smoke,
+        "databasemigrate": lambda: run_deployment("migrate", arguments.target),
+        "databasestatus": lambda: run_deployment("database-status", arguments.target),
+        "submitcurrent": lambda: phase_submit_current(arguments.target),
+        "publishonline": lambda: phase_publish_online(arguments.target),
+        "ecspreflight": lambda: run_deployment("preflight", arguments.target),
+        "ecsbootstrap": lambda: run_deployment("bootstrap", arguments.target),
+        "ecstlsconfigure": lambda: run_deployment("configure-tls", arguments.target),
+        "ecsbuild": lambda: run_deployment("build", arguments.target),
+        "ecsstage": lambda: run_deployment("stage", arguments.target),
+        "ecsdeploy": lambda: run_deployment("deploy", arguments.target),
+        "ecsdatabasemigrate": lambda: run_deployment("migrate", arguments.target),
+        "ecsstatus": lambda: run_deployment("status", arguments.target),
+        "ecssmoke": lambda: phase_ecs_smoke(arguments.target),
         "analysisverify": phase_analysis_verify,
         "productverify": phase_product_verify,
         "verify": phase_verify,

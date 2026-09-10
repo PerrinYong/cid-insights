@@ -25,8 +25,8 @@ CID Insights 是私有生产仓库。数据链路为：
 - `docs/`：面向人类和 Agent 的定位、架构、开发与运维说明，不作为运行时输入。
 - `public/chinese-independent-developer-insights/`：公开成果子模块，不得包含私有实现或完整数据。
 
-部署边界：Linux ECS 以 Docker Compose 隔离运行 FastAPI 与 Nginx/Vue Web，并用一次性 Migration
-容器访问位于阿里云 RDS 的 MySQL；
+部署边界：中国大陆与海外 Linux 源站分别以 Docker Compose 隔离运行 FastAPI 与 Nginx/Vue Web，
+并用一次性 Migration 容器访问本区域独立 MySQL；GeoDNS 将同一 `cidi.pystone.net` 分流到两地；
 Windows 本机执行项目级、宏观 LLM Insight 及数据编译。Agent 不直连数据库，线上数据只通过
 认证 API 提交。
 
@@ -95,7 +95,8 @@ Web Agent 在做实现或部署决策前，必须依次读取 `docs/product/posi
 `docs/operations/执行进度.md` 和 `docs/operations/构建与部署.md`，再通过 `Status`、
 `DatabaseStatus`、`EcsStatus` 核对实时事实；`.local/infrastructure.yaml` 只是资源清单，不是实时
 运行状态。应用 Release 与数据 Release 独立：仅数据变化走 `Compile → Verify → PublishOnline`；
-仅应用变化走 `Verify → EcsDeploy → EcsStatus → EcsSmoke`；两者共同变化时先发布向后兼容的 Web
+仅应用变化走 `Verify → EcsDeploy -Target all → EcsStatus/EcsSmoke -Target all`；两者共同变化时
+先向两地发布向后兼容的 Web
 数据，再部署应用；仅证书/vhost 变化使用 `EcsTlsConfigure`。不得用重新部署应用代替数据发布，
 也不得让旧前端读取已知不兼容的新投影。
 
@@ -141,7 +142,7 @@ scripts\cid-insights.bat <phase>                 REM Windows CMD
 | analysis | 指定、回填与全量刷新 | `Backfill`、`Analyze*`、`Desktop*`、`InsightRefresh*` |
 | analysis | 统计与宏观报告 | `Compile`；`MacroPrepare` → `MacroResearch` → `MacroFinalize` |
 | product | 数据库与产品数据发布 | `DatabaseMigrate`、`DatabaseStatus`、`SubmitCurrent`、`PublishOnline` |
-| product | ECS 应用与运维 | `EcsPreflight` → `EcsBootstrap` → `EcsStage` → `EcsDeploy`；TLS/vhost 用 `EcsTlsConfigure`；检查用 `EcsStatus`、`EcsSmoke` |
+| product | 双区域应用与运维 | `EcsPreflight` → `EcsBuild` → `EcsStage` → `EcsDeploy`；均支持 `-Target cn\|global\|all`，TLS/vhost 用 `EcsTlsConfigure`，检查用 `EcsStatus`、`EcsSmoke` |
 | 分层/全链路 | 工程验证与预览 | `AnalysisVerify`、`ProductVerify`、`Verify`、`Preview` |
 
 `Research`、`Analyze` 和 `MacroResearch` 带 `-ExecuteAgent` 时由脚本调用 Codex CLI；省略时
@@ -199,9 +200,11 @@ Owner。删除或跳过重复步骤前必须确认它对研究质量、证据完
 
 自动日常循环当前暂停。除非 Owner 明确恢复，不创建或启用定时任务。
 
-ECS 操作只从被忽略的 `.local/production.env` 读取地址、SSH Key 和环境变量；部署包不得包含
+部署操作只从被忽略的区域 `.local/production.<target>.env` 读取地址、SSH Key 和环境变量，CN
+兼容 `.local/production.env`；部署包不得包含
 `.local/`、`data/`、构建产物或公开子模块。RDS 连接信息不完整时，`EcsDeploy` 必须失败，
-不得以空 DSN 启动服务。
+不得以空 DSN 启动服务。双区域正式应用发布默认使用 `-Target all`：必须先完成两地构建与暂存，
+再逐地激活；后一地失败时补偿已激活区域。GeoDNS 不替代固定源站 IP + 真实 Host/SNI 的逐地验证。
 
 ## 3. LLM Insight 的硬约束
 

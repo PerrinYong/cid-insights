@@ -1,13 +1,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "DataCompact", "Progress", "InsightRefreshProgress", "Review", "ResumeReview", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "InsightRefresh", "InsightRefreshResume", "InsightRefreshStop", "InsightRefreshSupersede", "InsightRefreshAudit", "DesktopWorkerAdvance", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsTlsConfigure", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "AnalysisVerify", "ProductVerify", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "DataCompact", "Progress", "InsightRefreshProgress", "Review", "ResumeReview", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "InsightRefresh", "InsightRefreshResume", "InsightRefreshStop", "InsightRefreshSupersede", "InsightRefreshAudit", "DesktopWorkerAdvance", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsTlsConfigure", "EcsBuild", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "AnalysisVerify", "ProductVerify", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$Step,
 
     [ValidateSet("analysis", "product")]
     [string]$Layer,
+
+    [ValidateSet("cn", "global", "all")]
+    [string]$Target,
 
     [switch]$Json,
 
@@ -64,6 +67,9 @@ if ($PSBoundParameters.ContainsKey("Step")) {
 }
 if ($PSBoundParameters.ContainsKey("Layer")) {
     $arguments += @("--layer", $Layer)
+}
+if ($PSBoundParameters.ContainsKey("Target")) {
+    $arguments += @("--target", $Target)
 }
 if ($Json) {
     $arguments += "--json"
