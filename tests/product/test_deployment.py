@@ -278,8 +278,8 @@ def test_nginx_configuration_redirects_http_and_serves_https(tmp_path: Path) -> 
     assert "ssl_certificate /etc/cid-insights/tls/cidi.pem;" in rendered
     assert "ssl_certificate_key /etc/cid-insights/tls/cidi.key;" in rendered
     assert "default_server" not in rendered
-    assert rendered.index('server_name "";') < rendered.index("server_name cidi.pystone.net;")
-    assert "ssl_reject_handshake on;" in rendered
+    assert 'server_name "";' not in rendered
+    assert "ssl_reject_handshake on;" not in rendered
     assert "proxy_pass http://127.0.0.1:18080;" in rendered
     assert "add_header X-CID-Insights cidi.pystone.net always;" in rendered
     assert "server_name pystone.net" not in rendered
@@ -331,7 +331,10 @@ def test_tls_configuration_is_deployed_without_rebuilding_the_application(
         lambda current, script: scripts.append(script),
     )
 
-    deployment.configure_tls_ingress(connection, {})
+    deployment.configure_tls_ingress(
+        connection,
+        {"CID_DEPLOY_PUBLIC_DOMAIN": "cidi.pystone.net"},
+    )
 
     assert len(uploaded) == 3
     assert uploaded[0][0] == certificate
@@ -472,8 +475,8 @@ def test_edge_nginx_owns_only_the_configured_cid_hostname() -> None:
 
     assert edge.count("server_name __CID_PUBLIC_DOMAIN__;") == 2
     assert "default_server" not in edge
-    assert edge.index('server_name "";') < edge.index("server_name __CID_PUBLIC_DOMAIN__;")
-    assert "ssl_reject_handshake on;" in edge
+    assert 'server_name "";' not in edge
+    assert "ssl_reject_handshake on;" not in edge
     assert "server_name pystone.net" not in edge
     assert "server_name www.pystone.net" not in edge
     assert "proxy_pass http://127.0.0.1:18080" in edge
@@ -489,7 +492,17 @@ def test_ecs_status_reports_http_and_https_listeners() -> None:
     assert "edge_nginx=" in status_script
     assert "web_upstream_health=" in status_script
     assert "non_cid_host_isolation=" in status_script
+    assert "default_route_isolation=" in status_script
     assert "deployment_region=" in status_script
+
+
+def test_deployment_requires_shared_unknown_host_and_sni_rejection() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    deployment_script = (repository_root / "scripts/deployment.py").read_text(encoding="utf-8")
+
+    assert "cid-unmatched.invalid" in deployment_script
+    assert "Shared Nginx does not reject an unknown HTTP Host" in deployment_script
+    assert "Shared Nginx does not reject an unknown HTTPS SNI" in deployment_script
 
 
 def test_mysql_require_mode_does_not_require_a_ca_file() -> None:

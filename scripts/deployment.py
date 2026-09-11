@@ -35,7 +35,13 @@ API_DOCKERFILE_PATH = REPOSITORY_ROOT / "deploy/docker/api.Dockerfile"
 WEB_DOCKERFILE_PATH = REPOSITORY_ROOT / "deploy/docker/web.Dockerfile"
 TLS_DIRECTORY = PurePosixPath("/etc/cid-insights/tls")
 COMPOSE_PROJECT = "cid-insights"
-NON_CID_HOSTS = ("pystone.net", "www.pystone.net")
+NON_CID_HOSTS = (
+    "pystone.net",
+    "www.pystone.net",
+    "seetheforest.net",
+    "www.seetheforest.net",
+)
+UNKNOWN_REGRESSION_HOST = "cid-unmatched.invalid"
 
 ARCHIVE_EXCLUDED_PREFIXES = (
     ".git/",
@@ -291,6 +297,14 @@ def ecs_preflight(connection: EcsConnection) -> None:
         "&& ! docker ps --filter label=com.docker.compose.project=cid-insights "
         "--format '{{.Ports}}' | grep -q '127.0.0.1:18080->'; then "
         "echo 'TCP port 18080 is occupied outside the CID deployment' >&2; exit 1; fi; "
+        "if systemctl is-active --quiet nginx; then "
+        f"unknown_http_status=$(curl -sS -o /dev/null -w '%{{http_code}}' --max-time 5 "
+        f"-H 'Host: {UNKNOWN_REGRESSION_HOST}' http://127.0.0.1/ 2>/dev/null || true); "
+        'test "$unknown_http_status" = 000 || test "$unknown_http_status" = 444 || '
+        "{ echo 'Shared Nginx does not reject an unknown HTTP Host' >&2; exit 1; }; "
+        f"if curl -ksS -o /dev/null --max-time 5 --resolve {UNKNOWN_REGRESSION_HOST}:443:127.0.0.1 "
+        f"https://{UNKNOWN_REGRESSION_HOST}/ 2>/dev/null; then "
+        "echo 'Shared Nginx does not reject an unknown HTTPS SNI' >&2; exit 1; fi; fi; "
         "printf 'ECS deployment preflight passed.\\n'"
     )
     subprocess.run([*ssh_arguments(connection), command], check=True)
@@ -349,7 +363,8 @@ def configure_tls_ingress(
     certificate_destination = str(configuration.remote_certificate)
     private_key_destination = str(configuration.remote_private_key)
     public_domain = shlex.quote(configuration.public_domain)
-    non_cid_hosts = " ".join(shlex.quote(host) for host in NON_CID_HOSTS)
+    regression_hosts = deployment_regression_hosts(environment)
+    non_cid_hosts = " ".join(shlex.quote(host) for host in regression_hosts)
     script = f"""set -eu
 upload={shlex.quote(remote_upload_directory)}
 edge={shlex.quote(edge_configuration)}
@@ -393,11 +408,24 @@ fi
 for non_cid_host in {non_cid_hosts}; do
   response_headers=$(curl -ksS -D - -o /dev/null --max-time 5 \
     --resolve "$non_cid_host:443:127.0.0.1" "https://$non_cid_host/" || true)
-  if printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
+  if [ -z "$response_headers" ] \
+    || printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
     restore_previous
     exit 1
   fi
 done
+unknown_http_status=$(curl -sS -o /dev/null -w '%{{http_code}}' --max-time 5 \
+  -H 'Host: {UNKNOWN_REGRESSION_HOST}' http://127.0.0.1/ 2>/dev/null || true)
+if [ "$unknown_http_status" != 000 ] && [ "$unknown_http_status" != 444 ]; then
+  restore_previous
+  exit 1
+fi
+if curl -ksS -o /dev/null --max-time 5 \
+  --resolve {UNKNOWN_REGRESSION_HOST}:443:127.0.0.1 \
+  https://{UNKNOWN_REGRESSION_HOST}/ 2>/dev/null; then
+  restore_previous
+  exit 1
+fi
 printf 'TLS ingress configured for %s.\n' {public_domain}
 """
     run_ssh_script(connection, script)
@@ -1132,12 +1160,27 @@ fi
 for non_cid_host in {regression_hosts}; do
   response_headers=$(curl -ksS -D - -o /dev/null --max-time 5 \
     --resolve "$non_cid_host:443:127.0.0.1" "https://$non_cid_host/" || true)
-  if printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
+  if [ -z "$response_headers" ] \
+    || printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
     echo "non-CID hostname routed to CID: $non_cid_host" >&2
     rollback
     exit 1
   fi
 done
+unknown_http_status=$(curl -sS -o /dev/null -w '%{{http_code}}' --max-time 5 \
+  -H 'Host: {UNKNOWN_REGRESSION_HOST}' http://127.0.0.1/ 2>/dev/null || true)
+if [ "$unknown_http_status" != 000 ] && [ "$unknown_http_status" != 444 ]; then
+  echo 'shared Nginx did not reject an unknown HTTP Host' >&2
+  rollback
+  exit 1
+fi
+if curl -ksS -o /dev/null --max-time 5 \
+  --resolve {UNKNOWN_REGRESSION_HOST}:443:127.0.0.1 \
+  https://{UNKNOWN_REGRESSION_HOST}/ 2>/dev/null; then
+  echo 'shared Nginx did not reject an unknown HTTPS SNI' >&2
+  rollback
+  exit 1
+fi
 if [ {retain_previous_value} = true ] && [ -n "$previous_release" ]; then
   ln -sfnT "$previous_release" {shlex.quote(service_root)}/previous
 else

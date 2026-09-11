@@ -67,6 +67,7 @@ else
 fi
 
 host_isolation=not_enforced
+default_route_isolation=not_enforced
 if systemctl is-active --quiet nginx \
   && curl -fsS --max-time 5 http://127.0.0.1:18080/healthz >/dev/null 2>&1; then
   host_isolation=healthy
@@ -78,9 +79,22 @@ if systemctl is-active --quiet nginx \
   for non_cid_host in $regression_hosts; do
     response_headers=$(curl -ksS -D - -o /dev/null --max-time 5 \
       --resolve "$non_cid_host:443:127.0.0.1" "https://$non_cid_host/" || true)
-    if printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
+    if [ -z "$response_headers" ] \
+      || printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
       host_isolation=failed
     fi
   done
+  default_route_isolation=healthy
+  unknown_host=cid-unmatched.invalid
+  unknown_http_status=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 5 \
+    -H "Host: $unknown_host" http://127.0.0.1/ 2>/dev/null || true)
+  if [ "$unknown_http_status" != 000 ] && [ "$unknown_http_status" != 444 ]; then
+    default_route_isolation=failed
+  fi
+  if curl -ksS -o /dev/null --max-time 5 \
+    --resolve "$unknown_host:443:127.0.0.1" "https://$unknown_host/" 2>/dev/null; then
+    default_route_isolation=failed
+  fi
 fi
 printf 'non_cid_host_isolation=%s\n' "$host_isolation"
+printf 'default_route_isolation=%s\n' "$default_route_isolation"
