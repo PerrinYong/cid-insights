@@ -1358,6 +1358,7 @@ test('browser payloads stay within the current static performance budget', async
     }),
   )
   const scripts = resources.filter((resource) => resource.initiatorType === 'script')
+  const fonts = resources.filter((resource) => /\.(?:otf|ttf|woff2?)(?:\?|$)/i.test(resource.name))
   const browserJson = resources.filter(
     (resource) => resource.name.includes('/data/') && resource.name.endsWith('.json'),
   )
@@ -1371,6 +1372,9 @@ test('browser payloads stay within the current static performance budget', async
   expect(
     scripts.reduce((total, resource) => total + resource.decodedBodySize, 0),
   ).toBeLessThan(850_000)
+  expect(
+    fonts.reduce((total, resource) => total + resource.decodedBodySize, 0),
+  ).toBeLessThanOrEqual(500_000)
   expect(Math.max(...browserJson.map((resource) => resource.decodedBodySize))).toBeLessThan(
     500_000,
   )

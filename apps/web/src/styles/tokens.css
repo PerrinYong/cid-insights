@@ -1,12 +1,6 @@
-@font-face {
-  font-family: 'Source Han Sans CID';
-  src: url('/fonts/SourceHanSansCN-Normal.otf') format('opentype');
-  font-display: swap;
-}
-
 :root {
   color-scheme: light;
-  --font-sans: 'Source Han Sans CID', 'Noto Sans SC', 'PingFang SC', system-ui, sans-serif;
+  --font-sans: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif;
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
 
   --canvas: #f3f1eb;

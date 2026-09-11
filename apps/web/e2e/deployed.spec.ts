@@ -139,6 +139,9 @@ test.describe('deployed CID Insights smoke tests', () => {
       const target = window as Window & { __cidLcp?: number }
       return {
         lcp: target.__cidLcp ?? 0,
+        fontBytes: resources
+          .filter((entry) => /\.(?:otf|ttf|woff2?)(?:\?|$)/i.test(entry.name))
+          .reduce((total, entry) => total + entry.encodedBodySize, 0),
         documentBytes: resources
           .filter((entry) => entry.name.includes('/documents/'))
           .reduce((total, entry) => total + entry.encodedBodySize, 0),
@@ -151,6 +154,7 @@ test.describe('deployed CID Insights smoke tests', () => {
       }
     })
     expect(dataRequests.some((url) => url.endsWith('/analytics.json'))).toBe(false)
+    expect(metrics.fontBytes).toBeLessThanOrEqual(500_000)
     expect(metrics.documentBytes).toBeLessThanOrEqual(150_000)
     expect(metrics.largestDocument).toBeLessThanOrEqual(500_000)
     expect(metrics.lcp).toBeGreaterThan(0)
