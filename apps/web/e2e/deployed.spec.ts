@@ -4,7 +4,7 @@ const deployedBaseUrl = process.env.CID_WEB_BASE_URL?.replace(/\/$/, '')
 
 test.describe('deployed CID Insights smoke tests', () => {
   test.skip(!deployedBaseUrl, 'CID_WEB_BASE_URL is required for deployed smoke tests')
-  test.describe.configure({ mode: 'serial', timeout: 120_000 })
+  test.describe.configure({ timeout: 120_000 })
 
   test('API exposes one internally consistent Web Release', async ({ request }) => {
     const healthResponse = await request.get('/healthz')
@@ -74,7 +74,16 @@ test.describe('deployed CID Insights smoke tests', () => {
       if (message.type() === 'error') consoleErrors.push(message.text())
     })
 
-    const routes = ['/', '/projects', '/trends', '/landscape', '/reports', '/methodology']
+    const routes = [
+      '/',
+      '/projects',
+      '/analytics',
+      '/analytics/overview',
+      '/analytics/monthly',
+      '/analytics/trends',
+      '/analytics/relationships',
+      '/reports',
+    ]
     for (const route of routes) {
       const response = await page.goto(route, { waitUntil: 'domcontentloaded' })
       expect(response?.status(), `${route} must return a successful document`).toBe(200)
@@ -167,7 +176,7 @@ test.describe('deployed CID Insights smoke tests', () => {
     await expect(page.getByTestId('data-loading')).toBeVisible({ timeout: 5_000 })
     await navigation
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText('每月项目收录量', { exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('当前收录', { exact: true })).toBeVisible({ timeout: 15_000 })
   })
 
   test('production write boundary rejects unauthenticated submissions', async ({
