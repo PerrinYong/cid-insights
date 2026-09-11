@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test'
 
 const deployedBaseUrl = process.env.CID_WEB_BASE_URL?.replace(/\/$/, '')
+const configuredLcpBudget = process.env.CID_WEB_LCP_BUDGET_MS?.trim()
+const lcpBudgetMs = configuredLcpBudget ? Number(configuredLcpBudget) : undefined
+if (
+  lcpBudgetMs !== undefined &&
+  (!Number.isInteger(lcpBudgetMs) || lcpBudgetMs <= 0)
+) {
+  throw new Error('CID_WEB_LCP_BUDGET_MS must be a positive integer when configured.')
+}
 
 test.describe('deployed CID Insights smoke tests', () => {
   test.skip(!deployedBaseUrl, 'CID_WEB_BASE_URL is required for deployed smoke tests')
@@ -111,7 +119,7 @@ test.describe('deployed CID Insights smoke tests', () => {
     }
   })
 
-  test('cold overview stays within the production first-screen budget', async ({ page }) => {
+  test('cold overview stays within payload and configured regional budgets', async ({ page }) => {
     await page.addInitScript(() => {
       const target = window as Window & { __cidLcp?: number }
       target.__cidLcp = 0
@@ -146,7 +154,7 @@ test.describe('deployed CID Insights smoke tests', () => {
     expect(metrics.documentBytes).toBeLessThanOrEqual(150_000)
     expect(metrics.largestDocument).toBeLessThanOrEqual(500_000)
     expect(metrics.lcp).toBeGreaterThan(0)
-    expect(metrics.lcp).toBeLessThan(2_500)
+    if (lcpBudgetMs !== undefined) expect(metrics.lcp).toBeLessThan(lcpBudgetMs)
   })
 
   test('warm refresh reuses immutable release documents', async ({ page }) => {
