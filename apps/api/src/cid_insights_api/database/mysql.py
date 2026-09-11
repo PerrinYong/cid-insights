@@ -446,39 +446,43 @@ def upsert_metrics_from_document(
                 "dimensions": {"month": point["month"]},
             }
         )
-    written = 0
-    with connection.cursor() as cursor:
-        for metric in metrics:
-            if not isinstance(metric, dict) or "metric_id" not in metric:
-                continue
-            dimensions = metric.get("dimensions", {})
-            dimension_hash = hashlib.sha256(_json_text(dimensions).encode()).hexdigest()
-            cursor.execute(
-                """
-                INSERT INTO analytics_metrics
-                    (analytics_run_id, namespace, metric_id, dimension_sha256, label,
-                     metric_value, numerator, denominator, unit, dimensions, payload)
-                VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                ON DUPLICATE KEY UPDATE label=VALUES(label), metric_value=VALUES(metric_value),
-                    numerator=VALUES(numerator), denominator=VALUES(denominator),
-                    unit=VALUES(unit), payload=VALUES(payload)
-                """,
-                (
-                    analytics_run_id,
-                    namespace,
-                    str(metric["metric_id"]),
-                    dimension_hash,
-                    str(metric.get("label", metric["metric_id"])),
-                    metric.get("value"),
-                    metric.get("numerator"),
-                    metric.get("denominator"),
-                    str(metric.get("unit", "count")),
-                    _json_text(dimensions),
-                    _json_text(metric),
-                ),
+    values: list[tuple[Any, ...]] = []
+    for metric in metrics:
+        if not isinstance(metric, dict) or "metric_id" not in metric:
+            continue
+        dimensions = metric.get("dimensions", {})
+        dimension_hash = hashlib.sha256(_json_text(dimensions).encode()).hexdigest()
+        values.append(
+            (
+                analytics_run_id,
+                namespace,
+                str(metric["metric_id"]),
+                dimension_hash,
+                str(metric.get("label", metric["metric_id"])),
+                metric.get("value"),
+                metric.get("numerator"),
+                metric.get("denominator"),
+                str(metric.get("unit", "count")),
+                _json_text(dimensions),
+                _json_text(metric),
             )
-            written += 1
-    return written
+        )
+    if not values:
+        return 0
+    with connection.cursor() as cursor:
+        cursor.executemany(
+            """
+            INSERT INTO analytics_metrics
+                (analytics_run_id, namespace, metric_id, dimension_sha256, label,
+                 metric_value, numerator, denominator, unit, dimensions, payload)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            ON DUPLICATE KEY UPDATE label=VALUES(label), metric_value=VALUES(metric_value),
+                numerator=VALUES(numerator), denominator=VALUES(denominator),
+                unit=VALUES(unit), payload=VALUES(payload)
+            """,
+            values,
+        )
+    return len(values)
 
 
 def inspect_mysql(settings: MySqlSettings) -> dict[str, Any]:

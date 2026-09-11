@@ -542,31 +542,57 @@ class MySqlApiStore:
                         _json_text({"manifest": manifest, "documents": list(documents)}),
                     ),
                 )
-                for document in submission.documents:
-                    chart_id = document.path.removesuffix(".json").replace("-", "_")
-                    cursor.execute(
+                document_values = [
+                    (
+                        submission.analytics_run_id,
+                        document.path.removesuffix(".json").replace("-", "_"),
+                        "compiled_document",
+                        document.path,
+                        hashlib.sha256(document.content.encode()).hexdigest(),
+                        document.content,
+                    )
+                    for document in submission.documents
+                ]
+                if document_values:
+                    cursor.executemany(
                         """
                         INSERT INTO analytics_chart_datasets
                             (analytics_run_id, chart_id, chart_type, source_path, sha256, payload)
                         VALUES (%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE sha256=VALUES(sha256), payload=VALUES(payload)
                         """,
-                        (
-                            submission.analytics_run_id,
-                            chart_id,
-                            "compiled_document",
-                            document.path,
-                            hashlib.sha256(document.content.encode()).hexdigest(),
-                            document.content,
-                        ),
+                        document_values,
                     )
             upsert_metrics_from_document(
                 connection, submission.analytics_run_id, "overview", overview
             )
             with connection.cursor() as cursor:
+                population_values = []
                 for population in research.get("period_populations", []):
                     period = population["period"]
-                    cursor.execute(
+                    population_values.append(
+                        (
+                            submission.analytics_run_id,
+                            period["period_id"],
+                            period["grain"],
+                            period["start"],
+                            period["end"],
+                            period["status"],
+                            period["observed_days"],
+                            period["total_days"],
+                            population["denominator"],
+                            population["total_project_count"],
+                            population["analyzed_project_count"],
+                            population["analysis_coverage"],
+                            population["developer_count"],
+                            population["repeat_developer_count"],
+                            population["repeat_developer_share"],
+                            _json_text(population["source_board_project_counts"]),
+                            _json_text(population["project_ids"]),
+                        )
+                    )
+                if population_values:
+                    cursor.executemany(
                         """
                         INSERT INTO analytics_period_populations
                             (analytics_run_id, period_id, period_grain, period_start,
@@ -586,28 +612,27 @@ class MySqlApiStore:
                             source_board_project_counts=VALUES(source_board_project_counts),
                             project_ids=VALUES(project_ids)
                         """,
-                        (
-                            submission.analytics_run_id,
-                            period["period_id"],
-                            period["grain"],
-                            period["start"],
-                            period["end"],
-                            period["status"],
-                            period["observed_days"],
-                            period["total_days"],
-                            population["denominator"],
-                            population["total_project_count"],
-                            population["analyzed_project_count"],
-                            population["analysis_coverage"],
-                            population["developer_count"],
-                            population["repeat_developer_count"],
-                            population["repeat_developer_share"],
-                            _json_text(population["source_board_project_counts"]),
-                            _json_text(population["project_ids"]),
-                        ),
+                        population_values,
                     )
-                for candidate in analytics_payload.get("insight_candidates", []):
-                    cursor.execute(
+                candidate_values = [
+                    (
+                        submission.analytics_run_id,
+                        candidate["insight_id"],
+                        candidate["insight_type"],
+                        _json_text(
+                            {
+                                "dimension": candidate["dimension"],
+                                "value": candidate["value"],
+                                "direction": candidate["direction"],
+                            }
+                        ),
+                        candidate["strength"],
+                        _json_text(candidate),
+                    )
+                    for candidate in analytics_payload.get("insight_candidates", [])
+                ]
+                if candidate_values:
+                    cursor.executemany(
                         """
                         INSERT INTO analytics_insight_candidates
                             (analytics_run_id, insight_id, insight_type,
@@ -615,23 +640,22 @@ class MySqlApiStore:
                         VALUES (%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE payload=VALUES(payload)
                         """,
-                        (
-                            submission.analytics_run_id,
-                            candidate["insight_id"],
-                            candidate["insight_type"],
-                            _json_text(
-                                {
-                                    "dimension": candidate["dimension"],
-                                    "value": candidate["value"],
-                                    "direction": candidate["direction"],
-                                }
-                            ),
-                            candidate["strength"],
-                            _json_text(candidate),
-                        ),
+                        candidate_values,
                     )
-                for definition in research.get("metric_definitions", []):
-                    cursor.execute(
+                definition_values = [
+                    (
+                        submission.analytics_run_id,
+                        definition["metric_id"],
+                        definition["metric_version"],
+                        definition["period_grain"],
+                        definition.get("dimension"),
+                        definition.get("dimension_value"),
+                        _json_text(definition),
+                    )
+                    for definition in research.get("metric_definitions", [])
+                ]
+                if definition_values:
+                    cursor.executemany(
                         """
                         INSERT INTO analytics_metric_definitions
                             (analytics_run_id, metric_id, metric_version, period_grain,
@@ -639,29 +663,13 @@ class MySqlApiStore:
                         VALUES (%s,%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE payload=VALUES(payload)
                         """,
-                        (
-                            submission.analytics_run_id,
-                            definition["metric_id"],
-                            definition["metric_version"],
-                            definition["period_grain"],
-                            definition.get("dimension"),
-                            definition.get("dimension_value"),
-                            _json_text(definition),
-                        ),
+                        definition_values,
                     )
+                observation_values = []
                 for observation in research.get("observations", []):
                     period = observation["period"]
                     uncertainty = observation["uncertainty"]
-                    cursor.execute(
-                        """
-                        INSERT INTO analytics_metric_observations
-                            (analytics_run_id, observation_id, metric_id, period_id,
-                             period_grain, period_start, period_end, period_status,
-                             metric_value, metric_count, denominator, unknown_count,
-                             coverage, ci_low, ci_high, payload)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
-                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
-                        """,
+                    observation_values.append(
                         (
                             submission.analytics_run_id,
                             observation["observation_id"],
@@ -679,19 +687,25 @@ class MySqlApiStore:
                             uncertainty.get("low"),
                             uncertainty.get("high"),
                             _json_text(observation),
-                        ),
+                        )
                     )
-                for rolling_window in research.get("rolling_windows", []):
-                    uncertainty = rolling_window["uncertainty"]
-                    cursor.execute(
+                if observation_values:
+                    cursor.executemany(
                         """
-                        INSERT INTO analytics_rolling_windows
-                            (analytics_run_id, rolling_window_id, metric_id, period_grain,
-                             window_size, end_period_id, metric_count, denominator,
-                             metric_value, unknown_count, coverage, ci_low, ci_high, payload)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        INSERT INTO analytics_metric_observations
+                            (analytics_run_id, observation_id, metric_id, period_id,
+                             period_grain, period_start, period_end, period_status,
+                             metric_value, metric_count, denominator, unknown_count,
+                             coverage, ci_low, ci_high, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE payload=VALUES(payload)
                         """,
+                        observation_values,
+                    )
+                rolling_window_values = []
+                for rolling_window in research.get("rolling_windows", []):
+                    uncertainty = rolling_window["uncertainty"]
+                    rolling_window_values.append(
                         (
                             submission.analytics_run_id,
                             rolling_window["rolling_window_id"],
@@ -707,10 +721,40 @@ class MySqlApiStore:
                             uncertainty.get("low"),
                             uncertainty.get("high"),
                             _json_text(rolling_window),
-                        ),
+                        )
                     )
-                for comparison in research.get("comparisons", []):
-                    cursor.execute(
+                if rolling_window_values:
+                    cursor.executemany(
+                        """
+                        INSERT INTO analytics_rolling_windows
+                            (analytics_run_id, rolling_window_id, metric_id, period_grain,
+                             window_size, end_period_id, metric_count, denominator,
+                             metric_value, unknown_count, coverage, ci_low, ci_high, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE payload=VALUES(payload)
+                        """,
+                        rolling_window_values,
+                    )
+                comparison_values = [
+                    (
+                        submission.analytics_run_id,
+                        comparison["comparison_id"],
+                        comparison["metric_id"],
+                        comparison["share_change_pp"],
+                        comparison["recent_coverage"],
+                        comparison["baseline_coverage"],
+                        comparison.get("p_value"),
+                        comparison.get("q_value"),
+                        comparison["precision_met"],
+                        comparison["coverage_met"],
+                        comparison["material_effect"],
+                        comparison["comparable"],
+                        _json_text(comparison),
+                    )
+                    for comparison in research.get("comparisons", [])
+                ]
+                if comparison_values:
+                    cursor.executemany(
                         """
                         INSERT INTO analytics_comparisons
                             (analytics_run_id, comparison_id, metric_id, share_change_pp,
@@ -719,24 +763,26 @@ class MySqlApiStore:
                         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE payload=VALUES(payload)
                         """,
-                        (
-                            submission.analytics_run_id,
-                            comparison["comparison_id"],
-                            comparison["metric_id"],
-                            comparison["share_change_pp"],
-                            comparison["recent_coverage"],
-                            comparison["baseline_coverage"],
-                            comparison.get("p_value"),
-                            comparison.get("q_value"),
-                            comparison["precision_met"],
-                            comparison["coverage_met"],
-                            comparison["material_effect"],
-                            comparison["comparable"],
-                            _json_text(comparison),
-                        ),
+                        comparison_values,
                     )
-                for trend in research.get("trends", []):
-                    cursor.execute(
+                trend_values = [
+                    (
+                        submission.analytics_run_id,
+                        trend["trend_id"],
+                        trend["metric_id"],
+                        trend["comparison_id"],
+                        trend["direction"],
+                        trend["evidence_grade"],
+                        trend.get("p_value"),
+                        trend.get("q_value"),
+                        trend["sensitivity_conflict"],
+                        trend["confounding_warning"],
+                        _json_text(trend),
+                    )
+                    for trend in research.get("trends", [])
+                ]
+                if trend_values:
+                    cursor.executemany(
                         """
                         INSERT INTO analytics_trend_results
                             (analytics_run_id, trend_id, metric_id, comparison_id, direction,
@@ -745,22 +791,21 @@ class MySqlApiStore:
                         VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE payload=VALUES(payload)
                         """,
-                        (
-                            submission.analytics_run_id,
-                            trend["trend_id"],
-                            trend["metric_id"],
-                            trend["comparison_id"],
-                            trend["direction"],
-                            trend["evidence_grade"],
-                            trend.get("p_value"),
-                            trend.get("q_value"),
-                            trend["sensitivity_conflict"],
-                            trend["confounding_warning"],
-                            _json_text(trend),
-                        ),
+                        trend_values,
                     )
-                for matrix in research.get("matrices", []):
-                    cursor.execute(
+                matrix_values = [
+                    (
+                        submission.analytics_run_id,
+                        matrix["matrix_id"],
+                        matrix["x_dimension"],
+                        matrix["y_dimension"],
+                        matrix["sample_size"],
+                        _json_text(matrix),
+                    )
+                    for matrix in research.get("matrices", [])
+                ]
+                if matrix_values:
+                    cursor.executemany(
                         """
                         INSERT INTO analytics_matrices
                             (analytics_run_id, matrix_id, x_dimension, y_dimension,
@@ -768,24 +813,12 @@ class MySqlApiStore:
                         VALUES (%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE payload=VALUES(payload)
                         """,
-                        (
-                            submission.analytics_run_id,
-                            matrix["matrix_id"],
-                            matrix["x_dimension"],
-                            matrix["y_dimension"],
-                            matrix["sample_size"],
-                            _json_text(matrix),
-                        ),
+                        matrix_values,
                     )
+                chart_dataset_values = []
                 for chart in research.get("chart_datasets", []):
                     payload_text = _json_text(chart)
-                    cursor.execute(
-                        """
-                        INSERT INTO analytics_chart_datasets
-                            (analytics_run_id, chart_id, chart_type, source_path, sha256, payload)
-                        VALUES (%s,%s,%s,%s,%s,%s)
-                        ON DUPLICATE KEY UPDATE sha256=VALUES(sha256), payload=VALUES(payload)
-                        """,
+                    chart_dataset_values.append(
                         (
                             submission.analytics_run_id,
                             chart["dataset_id"],
@@ -793,10 +826,32 @@ class MySqlApiStore:
                             f"analytics/charts/{chart['dataset_id']}.json",
                             hashlib.sha256(payload_text.encode()).hexdigest(),
                             payload_text,
-                        ),
+                        )
                     )
-                for chart in research.get("chart_specs", []):
-                    cursor.execute(
+                if chart_dataset_values:
+                    cursor.executemany(
+                        """
+                        INSERT INTO analytics_chart_datasets
+                            (analytics_run_id, chart_id, chart_type, source_path, sha256, payload)
+                        VALUES (%s,%s,%s,%s,%s,%s)
+                        ON DUPLICATE KEY UPDATE sha256=VALUES(sha256), payload=VALUES(payload)
+                        """,
+                        chart_dataset_values,
+                    )
+                chart_spec_values = [
+                    (
+                        submission.analytics_run_id,
+                        chart["chart_id"],
+                        chart["dataset_id"],
+                        chart["family"],
+                        chart["renderer"],
+                        chart["question"],
+                        _json_text(chart),
+                    )
+                    for chart in research.get("chart_specs", [])
+                ]
+                if chart_spec_values:
+                    cursor.executemany(
                         """
                         INSERT INTO analytics_chart_specs
                             (analytics_run_id, chart_id, dataset_id, chart_family,
@@ -804,15 +859,7 @@ class MySqlApiStore:
                         VALUES (%s,%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE payload=VALUES(payload)
                         """,
-                        (
-                            submission.analytics_run_id,
-                            chart["chart_id"],
-                            chart["dataset_id"],
-                            chart["family"],
-                            chart["renderer"],
-                            chart["question"],
-                            _json_text(chart),
-                        ),
+                        chart_spec_values,
                     )
 
         return self._transactional_submit(

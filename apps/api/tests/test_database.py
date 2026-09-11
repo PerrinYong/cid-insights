@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,9 @@ from cid_insights_api.database.mysql import (
     MySqlSettings,
     _document_identity,
     upsert_core_snapshot,
+    upsert_metrics_from_document,
 )
+from cid_insights_api.store import MySqlApiStore
 
 
 def test_product_cli_owns_database_operations() -> None:
@@ -160,6 +163,61 @@ def test_core_snapshot_uses_batched_upserts() -> None:
         "core_source_records",
         "core_parse_issues",
     ]
+
+
+def test_analytics_metrics_use_one_batched_upsert() -> None:
+    class RecordingCursor:
+        def __init__(self) -> None:
+            self.executed: list[tuple[str, object | None]] = []
+            self.batches: list[tuple[str, list[tuple[Any, ...]]]] = []
+
+        def __enter__(self) -> RecordingCursor:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def execute(self, query: str, values: object | None = None) -> None:
+            self.executed.append((query, values))
+
+        def executemany(self, query: str, values: list[tuple[Any, ...]]) -> None:
+            self.batches.append((query, values))
+
+    class RecordingConnection:
+        def __init__(self) -> None:
+            self.recording_cursor = RecordingCursor()
+
+        def cursor(self) -> RecordingCursor:
+            return self.recording_cursor
+
+    connection = RecordingConnection()
+    document = {
+        "metrics": [
+            {"metric_id": "project_count", "label": "项目数", "value": 2},
+            {"metric_id": "coverage", "label": "覆盖率", "value": 0.5},
+        ]
+    }
+
+    written = upsert_metrics_from_document(
+        connection,  # type: ignore[arg-type]
+        "analytics-test",
+        "overview",
+        document,
+    )
+
+    cursor = connection.recording_cursor
+    assert written == 2
+    assert cursor.executed == []
+    assert len(cursor.batches) == 1
+    assert "analytics_metrics" in cursor.batches[0][0]
+    assert len(cursor.batches[0][1]) == 2
+
+
+def test_analytics_submission_batches_all_repeated_row_families() -> None:
+    source = inspect.getsource(MySqlApiStore.submit_analytics)
+
+    assert source.count("cursor.execute(") == 3
+    assert source.count("cursor.executemany(") == 11
 
 
 def test_domain_migration_covers_incremental_source_project_and_insight_layers() -> None:
