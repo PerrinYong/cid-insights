@@ -117,6 +117,8 @@ RDS 与本地 Serving 保存完整研究资产；Web current projection 只发�
 Analytics 提交还以 `compiled_document` 保存小型原始文档；超过安全 SQL 包大小的文档保存为一条
 `compiled_document_manifest` 与多条确定性 `compiled_document_fragment`。分片携带原文 SHA-256、
 JSON Pointer、数组起始下标和完整值，可无损重组，但不会把完整大文档作为单条 MySQL SQL 包发送。
+Web Release 文档仍按有界请求批次暂存；每批使用一次集合冲突检查与批量 Upsert，避免应用与异地
+MySQL 之间为每份浏览器文档执行独立往返。最终 Release 校验通过前，staged 文档不会成为 current。
 
 ## 6. 周报、月报和趋势报告
 

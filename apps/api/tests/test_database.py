@@ -253,6 +253,15 @@ def test_oversized_compiled_analytics_document_is_losslessly_fragmented() -> Non
     assert observation_items == json.loads(content)["observations"]
 
 
+def test_web_release_document_batch_uses_set_lookup_and_batched_upsert() -> None:
+    source = inspect.getsource(MySqlApiStore.submit_web_release_documents)
+
+    assert source.count("cursor.execute(") == 1
+    assert source.count("cursor.executemany(") == 1
+    assert "source_path IN" in source
+    assert "cursor.fetchall()" in source
+
+
 def test_domain_migration_covers_incremental_source_project_and_insight_layers() -> None:
     migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0001_domain.sql").read_text(encoding="utf-8")
 

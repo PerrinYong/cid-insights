@@ -1170,45 +1170,55 @@ class MySqlApiStore:
         idempotency_key: str,
     ) -> SubmissionReceipt:
         def write(connection: pymysql.Connection) -> None:
-            with connection.cursor() as cursor:
-                for document in submission.documents:
-                    content = document.content.encode("utf-8")
-                    content_sha256 = hashlib.sha256(content).hexdigest()
-                    document_type, document_key = _document_identity(document.path)
-                    cursor.execute(
-                        """
-                        SELECT sha256, byte_count
-                        FROM web_release_staged_documents
-                        WHERE release_id=%s AND source_path=%s
-                        """,
-                        (submission.release_id, document.path),
+            document_values = []
+            expected_documents: dict[str, tuple[str, int]] = {}
+            for document in submission.documents:
+                content = document.content.encode("utf-8")
+                content_sha256 = hashlib.sha256(content).hexdigest()
+                document_type, document_key = _document_identity(document.path)
+                expected_documents[document.path] = (content_sha256, len(content))
+                document_values.append(
+                    (
+                        submission.release_id,
+                        document.path,
+                        document_type,
+                        document_key,
+                        content_sha256,
+                        len(content),
+                        document.content,
                     )
-                    existing = cursor.fetchone()
-                    if existing and (
-                        existing["sha256"] != content_sha256
-                        or existing["byte_count"] != len(content)
+                )
+            with connection.cursor() as cursor:
+                placeholders = ",".join("%s" for _ in expected_documents)
+                cursor.execute(
+                    f"""
+                    SELECT source_path, sha256, byte_count
+                    FROM web_release_staged_documents
+                    WHERE release_id=%s AND source_path IN ({placeholders})
+                    """,
+                    (submission.release_id, *expected_documents),
+                )
+                for existing in cursor.fetchall():
+                    expected_sha256, expected_byte_count = expected_documents[
+                        existing["source_path"]
+                    ]
+                    if (
+                        existing["sha256"] != expected_sha256
+                        or existing["byte_count"] != expected_byte_count
                     ):
                         raise SubmissionConflict(
-                            f"staged Web Release document {document.path} already differs"
+                            f"staged Web Release document {existing['source_path']} already differs"
                         )
-                    cursor.execute(
-                        """
-                        INSERT INTO web_release_staged_documents
-                            (release_id, source_path, document_type, document_key,
-                             sha256, byte_count, payload)
-                        VALUES (%s,%s,%s,%s,%s,%s,%s)
-                        ON DUPLICATE KEY UPDATE updated_at=CURRENT_TIMESTAMP(6)
-                        """,
-                        (
-                            submission.release_id,
-                            document.path,
-                            document_type,
-                            document_key,
-                            content_sha256,
-                            len(content),
-                            document.content,
-                        ),
-                    )
+                cursor.executemany(
+                    """
+                    INSERT INTO web_release_staged_documents
+                        (release_id, source_path, document_type, document_key,
+                         sha256, byte_count, payload)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s)
+                    ON DUPLICATE KEY UPDATE updated_at=CURRENT_TIMESTAMP(6)
+                    """,
+                    document_values,
+                )
 
         return self._transactional_submit(
             kind="web_release_document_batch",
