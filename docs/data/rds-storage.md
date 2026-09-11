@@ -114,6 +114,9 @@ analytics_insight_candidates
 `analytics_chart_specs` 是前端图表的唯一统计输入，前端只负责交互和呈现，不重新解释口径。
 RDS 与本地 Serving 保存完整研究资产；Web current projection 只发布页面所需图表、候选及其
 引用闭包，不复制未使用的观察表、全量关联规则和全量相似度到浏览器响应。
+Analytics 提交还以 `compiled_document` 保存小型原始文档；超过安全 SQL 包大小的文档保存为一条
+`compiled_document_manifest` 与多条确定性 `compiled_document_fragment`。分片携带原文 SHA-256、
+JSON Pointer、数组起始下标和完整值，可无损重组，但不会把完整大文档作为单条 MySQL SQL 包发送。
 
 ## 6. 周报、月报和趋势报告
 

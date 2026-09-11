@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import hashlib
 import inspect
+import json
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -22,7 +24,7 @@ from cid_insights_api.database.mysql import (
     upsert_core_snapshot,
     upsert_metrics_from_document,
 )
-from cid_insights_api.store import MySqlApiStore
+from cid_insights_api.store import MySqlApiStore, _compiled_document_rows
 
 
 def test_product_cli_owns_database_operations() -> None:
@@ -218,6 +220,37 @@ def test_analytics_submission_batches_all_repeated_row_families() -> None:
 
     assert source.count("cursor.execute(") == 3
     assert source.count("cursor.executemany(") == 11
+
+
+def test_oversized_compiled_analytics_document_is_losslessly_fragmented() -> None:
+    content = json.dumps(
+        {
+            "meta": {"schema_version": "1.0"},
+            "observations": [{"index": index, "value": "x" * 20} for index in range(20)],
+        },
+        separators=(",", ":"),
+    )
+
+    rows = _compiled_document_rows(
+        "analytics-test",
+        "analytics.json",
+        content,
+        max_fragment_bytes=180,
+    )
+
+    manifest = json.loads(rows[0][5])
+    fragments = [json.loads(row[5]) for row in rows[1:]]
+    assert rows[0][2] == "compiled_document_manifest"
+    assert all(row[2] == "compiled_document_fragment" for row in rows[1:])
+    assert manifest["fragment_count"] == len(fragments)
+    assert manifest["source_sha256"] == hashlib.sha256(content.encode()).hexdigest()
+    observation_items = [
+        item
+        for fragment in fragments
+        if fragment["pointer"] == "/observations"
+        for item in fragment.get("items", [])
+    ]
+    assert observation_items == json.loads(content)["observations"]
 
 
 def test_domain_migration_covers_incremental_source_project_and_insight_layers() -> None:

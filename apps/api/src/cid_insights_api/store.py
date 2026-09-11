@@ -5,6 +5,7 @@ import json
 import time
 import uuid
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -34,6 +35,7 @@ from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflic
 RETRYABLE_TRANSACTION_ERROR_CODES = {1205, 1213}
 TRANSACTION_ATTEMPT_LIMIT = 4
 TRANSACTION_RETRY_BASE_DELAY_SECONDS = 0.05
+COMPILED_DOCUMENT_FRAGMENT_BYTES = 4_000_000
 
 
 @dataclass(frozen=True)
@@ -95,6 +97,115 @@ def _json_text(value: Any) -> str:
 
 def _json_value(value: Any) -> Any:
     return json.loads(value) if isinstance(value, str) else value
+
+
+def _compiled_document_rows(
+    analytics_run_id: str,
+    path: str,
+    content: str,
+    *,
+    max_fragment_bytes: int = COMPILED_DOCUMENT_FRAGMENT_BYTES,
+) -> list[tuple[Any, ...]]:
+    source_bytes = content.encode()
+    source_sha256 = hashlib.sha256(source_bytes).hexdigest()
+    chart_id = path.removesuffix(".json").replace("-", "_")
+    if len(source_bytes) <= max_fragment_bytes:
+        return [
+            (
+                analytics_run_id,
+                chart_id,
+                "compiled_document",
+                path,
+                source_sha256,
+                content,
+            )
+        ]
+
+    fragments: list[dict[str, Any]] = []
+
+    def append_fragments(pointer: str, value: Any) -> None:
+        value_text = _json_text(value)
+        if len(value_text.encode()) <= max_fragment_bytes:
+            fragments.append({"kind": "value", "pointer": pointer, "value": value})
+            return
+        if isinstance(value, dict):
+            for key in sorted(value):
+                escaped_key = str(key).replace("~", "~0").replace("/", "~1")
+                append_fragments(f"{pointer}/{escaped_key}", value[key])
+            return
+        if isinstance(value, list):
+            chunk: list[Any] = []
+            chunk_bytes = 2
+            start_index = 0
+            for item in value:
+                item_bytes = len(_json_text(item).encode()) + (1 if chunk else 0)
+                if chunk and chunk_bytes + item_bytes > max_fragment_bytes:
+                    fragments.append(
+                        {
+                            "items": chunk,
+                            "kind": "array_chunk",
+                            "pointer": pointer,
+                            "start_index": start_index,
+                        }
+                    )
+                    start_index += len(chunk)
+                    chunk = []
+                    chunk_bytes = 2
+                    item_bytes -= 1
+                chunk.append(item)
+                chunk_bytes += item_bytes
+            if chunk:
+                fragments.append(
+                    {
+                        "items": chunk,
+                        "kind": "array_chunk",
+                        "pointer": pointer,
+                        "start_index": start_index,
+                    }
+                )
+            return
+        raise ValueError(f"compiled analytics document value is too large at {pointer or '/'}")
+
+    append_fragments("", json.loads(content))
+    manifest = {
+        "document_path": path,
+        "fragment_count": len(fragments),
+        "fragmented": True,
+        "schema_version": "1.0",
+        "source_byte_count": len(source_bytes),
+        "source_sha256": source_sha256,
+    }
+    rows: list[tuple[Any, ...]] = [
+        (
+            analytics_run_id,
+            chart_id,
+            "compiled_document_manifest",
+            path,
+            source_sha256,
+            _json_text(manifest),
+        )
+    ]
+    for index, fragment in enumerate(fragments):
+        payload_text = _json_text(
+            {
+                **fragment,
+                "document_path": path,
+                "schema_version": "1.0",
+                "source_sha256": source_sha256,
+            }
+        )
+        fragment_hash = hashlib.sha256(payload_text.encode()).hexdigest()
+        rows.append(
+            (
+                analytics_run_id,
+                f"{chart_id}_fragment_{index:04d}_{fragment_hash[:12]}",
+                "compiled_document_fragment",
+                f"{path}#fragment-{index:04d}",
+                fragment_hash,
+                payload_text,
+            )
+        )
+    return rows
 
 
 def _naive_utc(value: datetime) -> datetime:
@@ -223,7 +334,8 @@ class MySqlApiStore:
                     connection.commit()
                     return receipt
                 except Exception as error:
-                    connection.rollback()
+                    with suppress(pymysql.MySQLError):
+                        connection.rollback()
                     retryable = (
                         isinstance(error, pymysql.err.OperationalError)
                         and error.args
@@ -543,15 +655,13 @@ class MySqlApiStore:
                     ),
                 )
                 document_values = [
-                    (
+                    row
+                    for document in submission.documents
+                    for row in _compiled_document_rows(
                         submission.analytics_run_id,
-                        document.path.removesuffix(".json").replace("-", "_"),
-                        "compiled_document",
                         document.path,
-                        hashlib.sha256(document.content.encode()).hexdigest(),
                         document.content,
                     )
-                    for document in submission.documents
                 ]
                 if document_values:
                     cursor.executemany(
