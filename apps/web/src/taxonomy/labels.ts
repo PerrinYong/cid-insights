@@ -214,6 +214,7 @@ const dimensionLabels: Record<string, Record<string, string>> = {
     usage_based: '按用量付费', open_source: '开源', donation: '捐赠', advertising: '广告', unknown: '待判断',
   },
   monetization_status: {
+    commercial: '商业化', non_commercial: '非商业化', pre_commercial: '商业化准备阶段',
     monetized: '已商业化', planned: '计划商业化', not_monetized: '暂未商业化', unknown: '待判断',
   },
   open_source: { yes: '开源', no: '闭源', partial: '部分开源', unknown: '待判断' },

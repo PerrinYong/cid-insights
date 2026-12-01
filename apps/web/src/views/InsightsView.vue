@@ -6,6 +6,7 @@ import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import MeaningBoundary from '@/components/data/MeaningBoundary.vue'
 import TimeScope from '@/components/data/TimeScope.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
+import AnalysisPrimer from '@/components/presentation/AnalysisPrimer.vue'
 import ReportCard from '@/components/reports/ReportCard.vue'
 import {
   loadMacroReportIndex,
@@ -69,6 +70,8 @@ const routes = [
     <template v-if="overview && signals && matrices && reports">
       <TimeScope scope="snapshot" :as-of="snapshotDate" :sample-count="overview.meta.sample_size" :data-updated-at="overview.meta.generated_at" />
 
+      <AnalysisPrimer />
+
       <section class="analytics-lead panel">
         <div><p class="eyebrow">Current data</p><h2>先看当前样本，再看变化</h2><p>当前共有 {{ overview.meta.sample_size.toLocaleString('zh-CN') }} 个项目样本；{{ overview.meta.analyzed_sample_size.toLocaleString('zh-CN') }} 个已完成当前标准的产品与技术分析。最新完整月份为 {{ latestCompleteMonth?.month ?? '尚无' }}，当月新增收录 {{ latestCompleteMonth?.count ?? 0 }} 个项目。</p></div>
         <dl>
@@ -84,7 +87,7 @@ const routes = [
         <div class="composition-grid">
           <article v-for="distribution in overview.distributions.filter((item) => ['primary_domain','ai_role','status'].includes(item.dimension))" :key="distribution.dimension" class="composition panel">
             <h3>{{ distribution.dimension === 'primary_domain' ? '项目领域' : distribution.dimension === 'ai_role' ? 'AI 角色' : '项目状态' }}</h3>
-            <ol><li v-for="item in distribution.items.slice(0, 5)" :key="item.value"><span>{{ labelDimensionValue(distribution.dimension, item.value) }}</span><i><b :style="{ width: `${Math.max(2, item.share * 100)}%` }"></b></i><strong>{{ percent(item.share) }}</strong></li></ol>
+            <ol><li v-for="item in distribution.items.slice(0, 5)" :key="item.value"><span>{{ labelDimensionValue(distribution.dimension, item.value) }}</span><i><b :style="{ width: `${item.share * 100}%` }"></b></i><strong>{{ percent(item.share) }}</strong></li></ol>
           </article>
         </div>
       </section>
@@ -108,7 +111,7 @@ const routes = [
       <MeaningBoundary />
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Explore</p><h2>选择分析内容</h2><p>每个入口都是可访问的真实链接，并说明进入后会看到什么。</p></div></header>
+        <header class="section-heading"><div><p class="eyebrow">Explore</p><h2>选择分析内容</h2><p>从你想回答的问题出发，进入对应的统计和案例。</p></div></header>
         <nav class="analytics-routes" aria-label="数据与趋势模块入口">
           <RouterLink v-for="item in routes" :key="item.to" :class="`analytics-route analytics-route--${item.tone} panel`" :to="item.to">
             <span aria-hidden="true"></span><div><h3>{{ item.name }}</h3><p>{{ item.summary }}</p><strong>{{ item.action }} <span aria-hidden="true">→</span></strong></div>
@@ -116,7 +119,7 @@ const routes = [
         </nav>
       </section>
 
-      <aside class="coverage panel"><div><p class="eyebrow">Results coverage</p><h2>{{ coverage?.complete ? '当前正式成果均有明确处置。' : '部分成果需要管理员复核。' }}</h2><p>项目、趋势、矩阵、图表、数据集和公开报告都可以从主页面进入详情或完整数据；管理员与私有资产不发送到公众阅读入口。</p></div><RouterLink class="button" to="/analytics/research/charts">浏览完整研究图表</RouterLink></aside>
+      <aside class="coverage panel"><div><p class="eyebrow">Results coverage</p><h2>{{ coverage?.complete ? '继续核对完整图表与数据' : '探索更多研究结果' }}</h2><p>查看图表背后的数值、统计口径和对应项目。默认页面展示重点，完整数据入口供进一步核对。</p></div><RouterLink class="button" to="/analytics/research/charts">浏览完整研究图表</RouterLink></aside>
     </template>
   </div>
 </template>
@@ -128,30 +131,30 @@ const routes = [
 .analytics-lead > div > p:last-child { color: var(--ink-soft); font-size: 16px; }
 .analytics-lead dl { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .analytics-lead dl div { padding: 16px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.analytics-lead dt { color: var(--ink-faint); font-size: 10px; }
+.analytics-lead dt { color: var(--ink-faint); font-size: 13px; }
 .analytics-lead dd { margin: 3px 0 0; font-family: var(--font-mono); font-size: 26px; font-weight: 800; }
 .composition-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
 .composition { padding: 20px; }
 .composition ol { display: grid; gap: 10px; padding: 0; list-style: none; }
-.composition li { display: grid; grid-template-columns: minmax(80px,.9fr) 1fr 48px; gap: 8px; align-items: center; font-size: 11px; }
+.composition li { display: grid; grid-template-columns: minmax(80px,.9fr) 1fr 48px; gap: 8px; align-items: center; font-size: 13px; }
 .composition i { height: 7px; overflow: hidden; border-radius: 99px; background: var(--surface-muted); }
 .composition b { display: block; height: 100%; background: var(--blue); }
 .signal-list { display: grid; gap: 10px; }
 .signal-row { display: grid; grid-template-columns: minmax(240px,1fr) minmax(300px,.8fr) auto; gap: 24px; align-items: center; padding: 18px 20px; transition: border-color 160ms ease; }
 .signal-row:hover { border-color: var(--blue); }
 .signal-row h3 { margin: 4px 0; }
-.signal-row p { margin: 0; color: var(--ink-soft); font-size: 12px; }
-.signal-row > div > span { color: var(--blue); font-size: 10px; font-weight: 700; }
+.signal-row p { margin: 0; color: var(--ink-soft); font-size: 13px; }
+.signal-row > div > span { color: var(--blue); font-size: 13px; font-weight: 700; }
 .signal-row dl { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin: 0; }
-.signal-row dt { color: var(--ink-faint); font-size: 9px; }
-.signal-row dd { margin: 0; font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
-.signal-row > strong { color: var(--blue); font-size: 11px; }
+.signal-row dt { color: var(--ink-faint); font-size: 13px; }
+.signal-row dd { margin: 0; font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
+.signal-row > strong { color: var(--blue); font-size: 13px; }
 .analytics-routes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
 .analytics-route { display: grid; grid-template-columns: 10px 1fr; gap: 16px; min-height: 180px; padding: 23px; transition: transform 160ms ease, border-color 160ms ease; }
 .analytics-route:hover { border-color: var(--blue); transform: translateY(-2px); }
 .analytics-route > span { width: 8px; height: 42px; border-radius: 99px; background: var(--blue); }
 .analytics-route--gold > span { background: var(--gold); }.analytics-route--ink > span { background: var(--ink); }.analytics-route--olive > span { background: var(--olive); }
-.analytics-route h3 { margin: 0; font-size: 23px; }.analytics-route p { color: var(--ink-soft); }.analytics-route strong { color: var(--blue); font-size: 12px; }
+.analytics-route h3 { margin: 0; font-size: 23px; }.analytics-route p { color: var(--ink-soft); }.analytics-route strong { color: var(--blue); font-size: 13px; }
 .coverage { display: flex; gap: 24px; align-items: center; justify-content: space-between; padding: 24px; }.coverage h2 { margin-bottom: 5px; }.coverage p:last-child { margin: 0; color: var(--ink-soft); }
 @media (max-width: 900px) { .analytics-lead, .signal-row { grid-template-columns: 1fr; }.composition-grid { grid-template-columns: 1fr; }.signal-row dl { max-width: 520px; } }
 @media (max-width: 620px) { .analytics-routes { grid-template-columns: 1fr; }.coverage { align-items: flex-start; flex-direction: column; } }

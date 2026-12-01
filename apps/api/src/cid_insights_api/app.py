@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import gzip
+import zlib
 from collections.abc import Awaitable, Callable
+from io import BytesIO
 from pathlib import PurePosixPath
 from typing import Any
 
@@ -19,6 +22,8 @@ from cid_insights_api.contracts import (
     SubmissionReceipt,
     WebReleaseDocumentBatchSubmission,
     WebReleaseSubmission,
+    WebReleaseUploadPlan,
+    WebReleaseUploadPlanRequest,
 )
 from cid_insights_api.dependencies import (
     AdminAuthorizationDependency,
@@ -52,6 +57,18 @@ ADMIN_ONLY_WEB_DOCUMENTS = frozenset(
         "version-history.json",
     }
 )
+
+
+def _decompress_gzip_with_limit(payload: bytes, *, byte_limit: int) -> bytes:
+    chunks: list[bytes] = []
+    byte_count = 0
+    with gzip.GzipFile(fileobj=BytesIO(payload)) as stream:
+        while chunk := stream.read(min(1_048_576, byte_limit + 1 - byte_count)):
+            chunks.append(chunk)
+            byte_count += len(chunk)
+            if byte_count > byte_limit:
+                raise OverflowError("decompressed submission exceeds the configured upload limit")
+    return b"".join(chunks)
 
 
 def _public_report(report: dict[str, Any]) -> bool:
@@ -141,6 +158,29 @@ def create_app(
                         status_code=413,
                         content={"detail": "submission exceeds the configured upload limit"},
                     )
+            content_encoding = request.headers.get("content-encoding", "identity").lower()
+            if content_encoding not in {"identity", "gzip"}:
+                return JSONResponse(
+                    status_code=415,
+                    content={"detail": "unsupported submission content encoding"},
+                )
+            if content_encoding == "gzip":
+                try:
+                    decompressed_body = _decompress_gzip_with_limit(
+                        await request.body(),
+                        byte_limit=request.app.state.max_upload_bytes,
+                    )
+                except (OSError, EOFError, zlib.error):
+                    return JSONResponse(
+                        status_code=400,
+                        content={"detail": "invalid gzip submission"},
+                    )
+                except OverflowError:
+                    return JSONResponse(
+                        status_code=413,
+                        content={"detail": "submission exceeds the configured upload limit"},
+                    )
+                request._body = decompressed_body  # noqa: SLF001
         return await call_next(request)
 
     @application.exception_handler(SubmissionConflict)
@@ -341,6 +381,17 @@ def create_app(
             submission,
             idempotency_key=idempotency_key,
         )
+
+    @application.post(
+        "/api/v1/submissions/web-release-plan",
+        response_model=WebReleaseUploadPlan,
+    )
+    def plan_web_release(
+        request: WebReleaseUploadPlanRequest,
+        _writer: WriteAuthorizationDependency,
+        configured_store: ApiStoreDependency,
+    ) -> WebReleaseUploadPlan:
+        return configured_store.plan_web_release(request)
 
     @application.post(
         "/api/v1/submissions/web-release-documents",

@@ -236,6 +236,16 @@ def test_nginx_compresses_large_api_and_web_payloads() -> None:
     assert "text/css" in nginx_configuration
 
 
+def test_nginx_caches_only_immutable_versioned_web_documents() -> None:
+    repository_root = Path(__file__).resolve().parents[2]
+    nginx_configuration = (repository_root / "deploy/nginx.conf").read_text(encoding="utf-8")
+
+    assert "proxy_cache_path /var/cache/nginx/cid-data" in nginx_configuration
+    assert "location ~ ^/api/v1/web-releases/[^/]+/documents/" in nginx_configuration
+    assert "proxy_cache cid_data;" in nginx_configuration
+    assert "location /api/v1/web-releases/" in nginx_configuration
+
+
 def test_tls_configuration_requires_https_domain_and_restricted_destinations(
     tmp_path: Path,
 ) -> None:

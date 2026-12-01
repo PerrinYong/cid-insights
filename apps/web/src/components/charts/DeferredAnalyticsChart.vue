@@ -65,7 +65,7 @@ onBeforeUnmount(() => observer?.disconnect())
 </template>
 
 <style scoped>
-.deferred-chart { min-height: 440px; }
+.deferred-chart { min-width: 0; min-height: 440px; }
 .chart-skeleton {
   display: grid;
   min-height: 440px;

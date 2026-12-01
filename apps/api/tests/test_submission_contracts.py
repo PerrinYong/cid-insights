@@ -185,6 +185,18 @@ def test_analytics_and_web_release_builders_separate_periodic_data_from_projecti
         browser_documents
     )
     assert all(batch.release_id == release.release_id for batch in batches)
+    selected_batches = list(
+        iter_web_release_document_batches(
+            browser_manifest_path,
+            release_id=release.release_id,
+            selected_paths={"overview.json", "analytics/trends.json"},
+            target_batch_bytes=100,
+        )
+    )
+    assert {document.path for batch in selected_batches for document in batch.documents} == {
+        "overview.json",
+        "analytics/trends.json",
+    }
     assert release.project_dataset_fingerprint == next(
         item.sha256 for item in browser_files if item.path == "projects/index.json"
     )

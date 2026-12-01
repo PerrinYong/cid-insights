@@ -4,6 +4,7 @@ import '@/charts/echarts'
 import { computed, ref } from 'vue'
 import VChart from 'vue-echarts'
 
+import { chartCellText, chartColumnLabel, chartDisplayText, chartReadingGuide, chartSourceRowIndex } from '@/content/chart-reading'
 import { researchChartOption } from '@/charts/research-chart'
 import MethodologyDrawer from '@/components/data/MethodologyDrawer.vue'
 import { downloadCsv, type CsvRow, type CsvValue } from '@/data/csv'
@@ -38,21 +39,23 @@ function downloadData(): void {
   )
   downloadCsv(
     `${props.spec.chart_id}.csv`,
+    // Keep machine-readable CSV identifiers and original numeric values stable.
     props.dataset.columns.map((key) => ({ key, label: key })),
     rows,
   )
 }
 
-async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void> {
-  if (!props.spec.drilldown || event.dataIndex == null) return
+async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
+  const rowIndex = chartSourceRowIndex(props.dataset.rows, event.data)
+  if (!props.spec.drilldown || rowIndex < 0) return
   drilldownError.value = ''
   try {
     const payload = await loadAnalyticsDrilldown(
       props.dataset.dataset_id,
-      event.dataIndex,
+      rowIndex,
       props.drilldownShardSize,
     )
-    const row = payload.rows.find((item) => item.row_index === event.dataIndex)
+    const row = payload.rows.find((item) => item.row_index === rowIndex)
     selectedProjectIds.value = row?.project_ids.slice(0, 12) ?? []
   } catch (error) {
     drilldownError.value = error instanceof Error ? error.message : '项目下钻暂时不可用。'
@@ -63,10 +66,11 @@ async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void
 <template>
   <section class="analytics-chart panel">
     <header>
-      <p class="eyebrow">{{ spec.question }}</p>
-      <h3>{{ spec.title }}</h3>
-      <p>{{ spec.subtitle }}</p>
+      <p class="eyebrow">{{ chartDisplayText(spec.question) }}</p>
+      <h3>{{ chartDisplayText(spec.title) }}</h3>
+      <p>{{ chartDisplayText(spec.subtitle) }}</p>
     </header>
+    <p class="analytics-chart__reading"><strong>怎么看</strong>{{ chartReadingGuide(spec) }}</p>
     <VChart
       class="analytics-chart__canvas"
       :option="option"
@@ -100,7 +104,7 @@ async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void
         :limitations="spec.limitations"
       />
       <div>
-        <button type="button" @click="tableVisible = !tableVisible">
+        <button type="button" :aria-expanded="tableVisible" @click="tableVisible = !tableVisible">
           {{ tableVisible ? '收起数据' : '查看数据' }}
         </button>
         <button type="button" @click="downloadData">下载 CSV</button>
@@ -108,11 +112,11 @@ async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void
     </footer>
     <div v-if="tableVisible" class="analytics-chart__table">
       <table>
-        <caption class="sr-only">{{ spec.title }}数据表</caption>
-        <thead><tr><th v-for="column in dataset.columns" :key="column">{{ column }}</th></tr></thead>
+        <caption class="sr-only">{{ chartDisplayText(spec.title) }}数据表</caption>
+        <thead><tr><th v-for="column in dataset.columns" :key="column">{{ chartColumnLabel(column) }}</th></tr></thead>
         <tbody>
           <tr v-for="(row, index) in dataset.rows" :key="index">
-            <td v-for="column in dataset.columns" :key="column">{{ row[column] ?? '—' }}</td>
+            <td v-for="column in dataset.columns" :key="column">{{ chartCellText(column, row[column], dataset.dataset_id) }}</td>
           </tr>
         </tbody>
       </table>
@@ -121,11 +125,13 @@ async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void
 </template>
 
 <style scoped>
-.analytics-chart { min-width: 0; overflow: hidden; }
+.analytics-chart { min-width: 0; max-width: 100%; overflow: hidden; scroll-margin-top: 144px; }
 .analytics-chart > header { padding: 20px 22px 0; }
 .analytics-chart h3 { margin: 3px 0 5px; font-size: 21px; }
-.analytics-chart header > p:last-child { color: var(--ink-faint); font-size: 12px; }
-.analytics-chart__canvas { width: 100%; height: 440px; }
+.analytics-chart header > p:last-child { color: var(--ink-faint); font-size: 13px; }
+.analytics-chart__canvas { width: 100%; height: 400px; }
+.analytics-chart__reading { margin: 16px 22px 0; padding: 12px 14px; border-radius: 8px; color: var(--ink-soft); background: var(--blue-soft); font-size: 14px; }
+.analytics-chart__reading strong { display: block; margin-bottom: 3px; color: var(--ink); }
 .analytics-chart__drilldown {
   display: flex;
   flex-wrap: wrap;
@@ -133,11 +139,11 @@ async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void
   align-items: center;
   padding: 10px 20px;
   border-top: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 13px;
 }
 .analytics-chart__drilldown a { color: var(--blue); font-weight: 700; }
-.analytics-chart__drilldown-error { margin: 0; padding: 10px 20px; color: var(--ink-soft); font-size: 11px; }
-.analytics-chart__scope { padding: 10px 20px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 11px; }
+.analytics-chart__drilldown-error { margin: 0; padding: 10px 20px; color: var(--ink-soft); font-size: 13px; }
+.analytics-chart__scope { padding: 10px 20px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 13px; }
 .analytics-chart__scope a { color: var(--blue); font-weight: 700; }
 .analytics-chart > footer {
   display: flex;
@@ -146,13 +152,13 @@ async function showProjectDrilldown(event: { dataIndex?: number }): Promise<void
   justify-content: space-between;
   padding: 12px 20px;
   border-top: 1px solid var(--line);
-  font-size: 11px;
+  font-size: 13px;
 }
 .analytics-chart footer > div:last-child { display: flex; gap: 14px; }
-.analytics-chart button { padding: 0; color: var(--blue); background: transparent; cursor: pointer; font-size: 11px; font-weight: 700; }
+.analytics-chart button { min-height: 44px; padding: 6px 8px; color: var(--blue); background: transparent; cursor: pointer; font-size: 13px; font-weight: 700; }
 .analytics-chart__table { max-height: 320px; overflow: auto; border-top: 1px solid var(--line); }
 .analytics-chart table { width: 100%; border-collapse: collapse; }
-.analytics-chart th, .analytics-chart td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; font-size: 10px; }
+.analytics-chart th, .analytics-chart td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; font-size: 13px; }
 .analytics-chart th { position: sticky; top: 0; background: var(--surface); }
 @media (max-width: 680px) {
   .analytics-chart__canvas { height: 360px; }

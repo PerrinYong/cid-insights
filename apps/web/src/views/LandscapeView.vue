@@ -129,7 +129,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
           <p class="eyebrow">Business × Technology</p>
           <h2>从人类需要下钻到技术范畴与实现层级</h2>
         </div>
-        <p>单元格包含 count、行列分母、support 与 lift；关联不解释为因果。</p>
+        <p>每个格子保留共同出现的项目数、分类内占比和共现倍数；关联不等于因果。</p>
       </div>
       <DeferredAnalyticsChart
         v-for="chartId in researchMatrixChartIds"
@@ -147,7 +147,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
         </div>
         <p>
           仅展示 n≥{{ analytics?.guardrails.minimum_projects_per_cell }} 的单元格；
-          数字是项目数，深色表示同一用户下占比更高。
+          数字是项目数，颜色越深表示共同出现的项目越多。
         </p>
       </header>
       <div class="matrix-scroll">
@@ -171,8 +171,8 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
                     query: { user: xValue, jtbd: yValue, analysis: 'approved' },
                   }"
                   :style="{
-                    backgroundColor: `rgba(35, 89, 196, ${
-                      0.12 + 0.72 * (matrixCell(xValue, yValue)!.count / maximumCount)
+                    backgroundColor: `rgba(36, 91, 204, ${
+                      0.08 + 0.42 * (matrixCell(xValue, yValue)!.count / maximumCount)
                     })`,
                   }"
                   :aria-label="`${labelDimensionValue('target_user', xValue)}与${labelDimensionValue('primary_jtbd', yValue)}：${matrixCell(xValue, yValue)!.count} 个项目`"

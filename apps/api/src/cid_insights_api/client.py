@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import gzip
+import hashlib
 import http.client
 import ipaddress
 import json
@@ -24,6 +26,10 @@ from cid_insights.upstream import capture_upstream_snapshot, load_source_manifes
 
 from cid_insights_api.contracts import (
     NormalizedSnapshotSubmission,
+    WebReleaseDocumentBatchSubmission,
+    WebReleaseUploadPlan,
+    WebReleaseUploadPlanRequest,
+    canonical_json_bytes,
 )
 from cid_insights_api.submission_artifacts import (
     iter_web_release_document_batches,
@@ -44,6 +50,8 @@ web_release_submission = load_web_release_submission
 
 SUBMISSION_ATTEMPT_LIMIT = 5
 SUBMISSION_RETRY_BASE_DELAY_SECONDS = 0.25
+SUBMISSION_GZIP_THRESHOLD_BYTES = 1024
+SUBMISSION_GZIP_LEVEL = 6
 
 
 class _OriginPinnedHttpsConnection(http.client.HTTPSConnection):
@@ -111,13 +119,21 @@ def submit(
     idempotency_key: str,
     payload: dict[str, Any],
 ) -> dict[str, Any]:
+    raw_payload = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    encoded_payload = (
+        gzip.compress(raw_payload, compresslevel=SUBMISSION_GZIP_LEVEL)
+        if len(raw_payload) >= SUBMISSION_GZIP_THRESHOLD_BYTES
+        else raw_payload
+    )
+    content_encoding = "gzip" if encoded_payload is not raw_payload else "identity"
     request = urllib.request.Request(
         f"{api_base_url.rstrip('/')}{route}",
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        data=encoded_payload,
         method="POST",
         headers={
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json; charset=utf-8",
+            "Content-Encoding": content_encoding,
             "Idempotency-Key": idempotency_key,
             "User-Agent": "cid-insights-upload/1.0",
         },
@@ -160,6 +176,13 @@ def _submit_contract(
         idempotency_key=idempotency_key or resource_id,
         payload=contract.model_dump(mode="json"),
     )
+
+
+def _web_release_batch_idempotency_key(
+    batch: WebReleaseDocumentBatchSubmission,
+) -> str:
+    payload_sha256 = hashlib.sha256(canonical_json_bytes(batch.model_dump(mode="json"))).hexdigest()
+    return f"web-release-documents-{payload_sha256}"
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -304,20 +327,35 @@ def main() -> None:
             report_ids=arguments.report_id,
         )
         release_idempotency_key = arguments.idempotency_key or contract.release_id
+        upload_plan = WebReleaseUploadPlan.model_validate(
+            submit(
+                api_base_url=_required_environment("CID_API_BASE_URL"),
+                token=_required_environment("CID_API_WRITE_TOKEN"),
+                route="/api/v1/submissions/web-release-plan",
+                idempotency_key=f"{release_idempotency_key}-plan",
+                payload=WebReleaseUploadPlanRequest(
+                    release_id=contract.release_id,
+                    manifest=contract.manifest,
+                ).model_dump(mode="json"),
+            )
+        )
+        upload_paths = {document.path for document in upload_plan.upload_documents}
         batch_receipts = []
         for batch_index, batch in enumerate(
             iter_web_release_document_batches(
                 arguments.path,
                 release_id=contract.release_id,
+                selected_paths=upload_paths,
             ),
             start=1,
         ):
+            batch_idempotency_key = _web_release_batch_idempotency_key(batch)
             batch_receipts.append(
                 _submit_contract(
                     batch,
                     route="/api/v1/submissions/web-release-documents",
                     resource_id=f"{contract.release_id}-documents-{batch_index:04d}",
-                    idempotency_key=(f"{release_idempotency_key}-documents-{batch_index:04d}"),
+                    idempotency_key=batch_idempotency_key,
                 )
             )
         release_receipt = _submit_contract(
@@ -327,6 +365,7 @@ def main() -> None:
             idempotency_key=release_idempotency_key,
         )
         submission_result = {
+            "upload_plan": upload_plan.model_dump(mode="json"),
             "document_batches": batch_receipts,
             "release": release_receipt,
         }

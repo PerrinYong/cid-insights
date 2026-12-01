@@ -24,7 +24,7 @@ from cid_insights.contracts.macro import (
 )
 from cid_insights.contracts.research import ResearchAttemptLedger
 from cid_insights.contracts.review import HumanReviewResolution
-from cid_insights.contracts.serving import ServingManifest
+from cid_insights.contracts.serving import ServingFile, ServingManifest
 from cid_insights.contracts.source import ParsedSourceSnapshot, UpstreamSnapshot
 from pydantic import Field, model_validator
 
@@ -299,6 +299,62 @@ class WebReleaseDocumentBatchSubmission(ContractModel):
         return self
 
 
+def _validate_web_release_manifest(manifest: ServingManifest) -> None:
+    manifest_files = {item.path: item for item in manifest.files}
+    if len(manifest_files) != len(manifest.files):
+        raise ValueError("Web Release manifest paths must be unique")
+    forbidden = {path for path in manifest_files if _is_forbidden_web_release_path(path)}
+    if forbidden:
+        raise ValueError(f"Web Release manifest contains forbidden documents: {sorted(forbidden)}")
+    missing = WEB_RELEASE_REQUIRED_DOCUMENTS.difference(manifest_files)
+    if missing:
+        raise ValueError(f"Web Release manifest is missing browser documents: {sorted(missing)}")
+    oversized = [
+        item.path for item in manifest.files if item.byte_count > WEB_RELEASE_MAX_DOCUMENT_BYTES
+    ]
+    if oversized:
+        raise ValueError(f"Web Release manifest contains oversized documents: {oversized}")
+    blob_sizes: dict[str, int] = {}
+    for item in manifest.files:
+        existing_size = blob_sizes.setdefault(item.sha256, item.byte_count)
+        if existing_size != item.byte_count:
+            raise ValueError("Web Release manifest assigns multiple sizes to one hash")
+
+
+class WebReleaseUploadPlanRequest(ContractModel):
+    """Describe a release before upload so existing content-addressed blobs can be reused."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    release_id: str = Field(pattern=r"^web-release-[a-zA-Z0-9._-]+$")
+    manifest: ServingManifest
+
+    @model_validator(mode="after")
+    def validate_manifest(self) -> WebReleaseUploadPlanRequest:
+        _validate_web_release_manifest(self.manifest)
+        return self
+
+
+class WebReleaseUploadPlan(ContractModel):
+    """The minimal set of documents whose content is absent from persistent storage."""
+
+    schema_version: Literal["1.0"] = "1.0"
+    release_id: str = Field(pattern=r"^web-release-[a-zA-Z0-9._-]+$")
+    document_count: int = Field(ge=0)
+    total_byte_count: int = Field(ge=0)
+    upload_documents: list[ServingFile]
+    upload_byte_count: int = Field(ge=0)
+    reusable_document_count: int = Field(ge=0)
+    reusable_byte_count: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validate_totals(self) -> WebReleaseUploadPlan:
+        if self.document_count != len(self.upload_documents) + self.reusable_document_count:
+            raise ValueError("Web Release upload plan document counts do not reconcile")
+        if self.total_byte_count != self.upload_byte_count + self.reusable_byte_count:
+            raise ValueError("Web Release upload plan byte counts do not reconcile")
+        return self
+
+
 class WebReleaseSubmission(ContractModel):
     """A small commit record that atomically promotes already staged documents."""
 
@@ -314,26 +370,7 @@ class WebReleaseSubmission(ContractModel):
     def validate_release_references(self) -> WebReleaseSubmission:
         if len(self.report_ids) != len(set(self.report_ids)):
             raise ValueError("Web Release report_ids must be unique")
-        manifest_files = {item.path: item for item in self.manifest.files}
-        if len(manifest_files) != len(self.manifest.files):
-            raise ValueError("Web Release manifest paths must be unique")
-        forbidden = {path for path in manifest_files if _is_forbidden_web_release_path(path)}
-        if forbidden:
-            raise ValueError(
-                f"Web Release manifest contains forbidden documents: {sorted(forbidden)}"
-            )
-        missing = WEB_RELEASE_REQUIRED_DOCUMENTS.difference(manifest_files)
-        if missing:
-            raise ValueError(
-                f"Web Release manifest is missing browser documents: {sorted(missing)}"
-            )
-        oversized = [
-            item.path
-            for item in self.manifest.files
-            if item.byte_count > WEB_RELEASE_MAX_DOCUMENT_BYTES
-        ]
-        if oversized:
-            raise ValueError(f"Web Release manifest contains oversized documents: {oversized}")
+        _validate_web_release_manifest(self.manifest)
         return self
 
 

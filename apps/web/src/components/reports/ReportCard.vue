@@ -21,7 +21,7 @@ function typeLabel(type: Report['report_type']): string {
 <style scoped>
 .report-card { display: grid; min-height: 250px; gap: 14px; align-content: start; padding: 22px; transition: border-color 160ms ease, transform 160ms ease; }
 .report-card:hover { border-color: var(--blue); transform: translateY(-2px); }
-.report-card__meta, .report-card footer { display: flex; gap: 12px; justify-content: space-between; color: var(--ink-faint); font-size: 11px; }
+.report-card__meta, .report-card footer { display: flex; gap: 12px; justify-content: space-between; color: var(--ink-faint); font-size: 13px; }
 .report-card__meta span:first-child { color: var(--blue); font-weight: 700; }
 .report-card h3 { margin: 0; font-size: 21px; }
 .report-card p { display: -webkit-box; overflow: hidden; margin: 0; color: var(--ink-soft); -webkit-box-orient: vertical; -webkit-line-clamp: 4; }

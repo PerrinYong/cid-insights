@@ -49,8 +49,8 @@ function isCurrent(to: string): boolean {
 </template>
 
 <style scoped>
-.section-nav { position: sticky; z-index: 10; top: 64px; display: flex; overflow-x: auto; gap: 6px; padding: 9px; border: 1px solid var(--line); border-radius: 999px; background: rgb(251 250 247 / 0.94); box-shadow: var(--shadow-soft); scrollbar-width: none; }
-.section-nav a { flex: 0 0 auto; padding: 7px 13px; border-radius: 999px; color: var(--ink-soft); font-size: 13px; font-weight: 650; }
-.section-nav a:hover, .section-nav__active { color: #fff !important; background: var(--ink); }
+.section-nav { position: sticky; z-index: 10; top: 64px; display: flex; overflow-x: auto; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: rgb(255 255 255 / 0.97); box-shadow: var(--shadow-soft); scrollbar-width: none; }
+.section-nav a { display: inline-flex; align-items: center; min-height: 44px; flex: 0 0 auto; padding: 7px 13px; border-radius: 999px; color: var(--ink-soft); font-size: 14px; font-weight: 650; }
+.section-nav a:hover, .section-nav__active { color: var(--blue) !important; background: var(--blue-soft); }
 @media (max-width: 640px) { .section-nav { top: 64px; margin-inline: -6px; border-radius: var(--radius-sm); } }
 </style>

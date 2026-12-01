@@ -58,7 +58,7 @@ const moduleMarks: Record<PresentationModule['module_id'], string> = {
 .module-map__mark {
   color: var(--blue);
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -74,7 +74,7 @@ const moduleMarks: Record<PresentationModule['module_id'], string> = {
 
 .module-map small {
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .module-map--compact .module-map__item {

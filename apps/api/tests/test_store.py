@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pymysql
+from cid_insights.contracts.serving import ServingFile, ServingManifest
 from cid_insights_api import store as store_module
+from cid_insights_api.contracts import WebReleaseUploadPlanRequest
 from cid_insights_api.store import MySqlApiStore
 
 
@@ -25,6 +28,73 @@ class FakeConnection:
 
     def rollback(self) -> None:
         self.rollbacks += 1
+
+
+def test_web_release_plan_reuses_blobs_and_staged_content_by_hash(monkeypatch: Any) -> None:
+    paths = [
+        "overview.json",
+        "projects/index.json",
+        "projects/pages/001.json",
+        "analytics/overview.json",
+        "analytics/trends.json",
+        "analytics/landscape.json",
+    ]
+    hashes = [f"{index + 1:064x}" for index in range(5)] + [f"{5:064x}"]
+    files = [
+        ServingFile(path=path, sha256=sha256, byte_count=100 + index)
+        for index, (path, sha256) in enumerate(zip(paths, hashes, strict=True))
+    ]
+    files[-1] = ServingFile(path=paths[-1], sha256=hashes[-1], byte_count=104)
+
+    class PlanningCursor:
+        def __init__(self) -> None:
+            self.rows: list[dict[str, Any]] = []
+
+        def __enter__(self) -> PlanningCursor:
+            return self
+
+        def __exit__(self, *_args: object) -> None:
+            return None
+
+        def execute(self, query: str, _values: object | None = None) -> None:
+            if "FROM web_release_document_blobs" in query:
+                self.rows = [{"sha256": hashes[0], "byte_count": 100}]
+            elif "FROM web_release_staged_documents" in query:
+                self.rows = [{"source_path": paths[1], "sha256": hashes[1], "byte_count": 101}]
+            else:
+                raise AssertionError(query)
+
+        def fetchall(self) -> list[dict[str, Any]]:
+            return self.rows
+
+    class PlanningConnection:
+        def __init__(self) -> None:
+            self.planning_cursor = PlanningCursor()
+
+        def cursor(self) -> PlanningCursor:
+            return self.planning_cursor
+
+    @contextmanager
+    def fake_mysql_connection(_settings: Any):
+        yield PlanningConnection()
+
+    monkeypatch.setattr(store_module, "mysql_connection", fake_mysql_connection)
+    request = WebReleaseUploadPlanRequest(
+        release_id="web-release-data-test",
+        manifest=ServingManifest(
+            data_version="data-test",
+            generated_at=datetime.now(UTC),
+            files=files,
+        ),
+    )
+
+    plan = MySqlApiStore(SimpleNamespace()).plan_web_release(request)
+
+    assert [item.path for item in plan.upload_documents] == paths[2:5]
+    assert plan.document_count == 6
+    assert plan.reusable_document_count == 3
+    assert plan.total_byte_count == sum(item.byte_count for item in files)
+    assert plan.upload_byte_count == sum(item.byte_count for item in files[2:5])
 
 
 def test_transactional_submit_retries_mysql_deadlock(monkeypatch: Any) -> None:

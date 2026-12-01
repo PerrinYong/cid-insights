@@ -1,0 +1,974 @@
+{
+  "version": "data-5d5e8ad8dc54b244a6bc",
+  "input_sha256": "5f6a96d27417b7e1b56b91ebe95a9d26bf20e5067d6daf7e3ca77a14a075e5c3",
+  "ai": {
+    "core": 709,
+    "assistive": 236,
+    "agentic": 67,
+    "none": 1375,
+    "unknown": 518
+  },
+  "distribution": [
+    {
+      "id": "productivity",
+      "label": "生产力",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 597,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.20686070686070687,
+      "metric_id": "snapshot.primary_domain.productivity.share",
+      "observation_id": "observation-a7082d9035222056abe1729a",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.22058589395877626,
+        "low": 0.1912074181821764,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.20550774526678142
+    },
+    {
+      "id": "developer_tools",
+      "label": "开发者工具",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 488,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.1690921690921691,
+      "metric_id": "snapshot.primary_domain.developer_tools.share",
+      "observation_id": "observation-3668442623c060aa9c8215ae",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.1820177211352712,
+        "low": 0.15483166467413711,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.16798623063683304
+    },
+    {
+      "id": "ai_tools",
+      "label": "AI 工具",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 407,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.14102564102564102,
+      "metric_id": "snapshot.primary_domain.ai_tools.share",
+      "observation_id": "observation-309201f43ad73a56cf16f06b",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.15320099890129532,
+        "low": 0.1279561113773324,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.14010327022375216
+    },
+    {
+      "id": "content_creation",
+      "label": "内容创作",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 303,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.104989604989605,
+      "metric_id": "snapshot.primary_domain.content_creation.share",
+      "observation_id": "observation-f9759ce48f55e06411f6c547",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.11594528931504827,
+        "low": 0.09370568941788573,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.10430292598967297
+    },
+    {
+      "id": "media_processing",
+      "label": "媒体处理",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 287,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.09944559944559944,
+      "metric_id": "snapshot.primary_domain.media_processing.share",
+      "observation_id": "observation-e020bd37d0792e90e41867e4",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.11018140995181455,
+        "low": 0.08846862546639736,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.09879518072289156
+    },
+    {
+      "id": "education",
+      "label": "教育",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 196,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.06791406791406791,
+      "metric_id": "snapshot.primary_domain.education.share",
+      "observation_id": "observation-2f209a5dcb03ca45a742ded8",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.07717433809860283,
+        "low": 0.05890783221712714,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.06746987951807229
+    },
+    {
+      "id": "social_entertainment",
+      "label": "社交娱乐",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 194,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.06722106722106722,
+      "metric_id": "snapshot.primary_domain.social_entertainment.share",
+      "observation_id": "observation-3cce7d262b821da568ad2b99",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.07644364220886724,
+        "low": 0.05826341019252246,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.06678141135972461
+    },
+    {
+      "id": "life_services",
+      "label": "生活服务",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 189,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.06548856548856549,
+      "metric_id": "snapshot.primary_domain.life_services.share",
+      "observation_id": "observation-03d82bc456775fbc8ee9ab5d",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.07461569158263098,
+        "low": 0.056653566032908054,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.06506024096385542
+    },
+    {
+      "id": "marketing_growth",
+      "label": "营销增长",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 96,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.033264033264033266,
+      "metric_id": "snapshot.primary_domain.marketing_growth.share",
+      "observation_id": "observation-b60c9967fb415f9b6d2482ac",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.04018845187746216,
+        "low": 0.027137822721254673,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.033046471600688465
+    },
+    {
+      "id": "game_tools",
+      "label": "游戏工具",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 95,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.03291753291753292,
+      "metric_id": "snapshot.primary_domain.game_tools.share",
+      "observation_id": "observation-30fe50d8b2edbe719d95a0aa",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.039812090684226135,
+        "low": 0.02682662495732057,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.03270223752151463
+    },
+    {
+      "id": "other",
+      "label": "其他",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 34,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.01178101178101178,
+      "metric_id": "snapshot.primary_domain.other.share",
+      "observation_id": "observation-2d24289bce19fc46010a8c63",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.016310040678846203,
+        "low": 0.008387578575322494,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.0117039586919105
+    },
+    {
+      "id": "unknown",
+      "label": "未知",
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 19,
+      "coverage": 0.9934595524956971,
+      "denominator": 2905,
+      "known_only_value": 0.006583506583506584,
+      "metric_id": "snapshot.primary_domain.unknown.share",
+      "observation_id": "observation-4d8345abc7a16918a56d4a2f",
+      "period": {
+        "end": "2026-09-05",
+        "grain": "snapshot",
+        "observed_days": 3095,
+        "period_id": "all-time",
+        "start": "2018-03-17",
+        "status": "closed",
+        "total_days": 3095
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.010193049364923393,
+        "low": 0.004191185531693333,
+        "method": "wilson"
+      },
+      "unknown_count": 19,
+      "value": 0.006540447504302926
+    }
+  ],
+  "comparisons": [
+    {
+      "absolute_count_change": 141,
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "baseline_count": 43,
+      "baseline_coverage": 0.9849056603773585,
+      "baseline_denominator": 265,
+      "baseline_period_ids": [
+        "2026-03",
+        "2026-04",
+        "2026-05"
+      ],
+      "baseline_share": 0.16226415094339622,
+      "comparable": true,
+      "comparison_id": "comparison-calendar_month-capability-automation-latest3-previous3",
+      "coverage_met": true,
+      "difference_uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.21698415430953583,
+        "low": 0.09949715394475205,
+        "method": "newcombe"
+      },
+      "limitations": [
+        "比较只使用完整周期。",
+        "时间轴是上游收录日期，不代表项目发布日期。"
+      ],
+      "material_effect": true,
+      "metric_id": "calendar_month.capability.automation.share",
+      "p_value": 0.0000011488239120822745,
+      "precision_met": true,
+      "q_value": 0.00004461266191919499,
+      "recent_count": 184,
+      "recent_coverage": 0.9912126537785588,
+      "recent_denominator": 569,
+      "recent_period_ids": [
+        "2026-06",
+        "2026-07",
+        "2026-08"
+      ],
+      "recent_share": 0.3233743409490334,
+      "relative_share_change": 0.9928883802672989,
+      "share_change_pp": 16.11101900056372
+    },
+    {
+      "absolute_count_change": 161,
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "baseline_count": 210,
+      "baseline_coverage": 0.9584905660377359,
+      "baseline_denominator": 265,
+      "baseline_period_ids": [
+        "2026-03",
+        "2026-04",
+        "2026-05"
+      ],
+      "baseline_share": 0.7924528301886793,
+      "comparable": true,
+      "comparison_id": "comparison-calendar_month-product_form-web-latest3-previous3",
+      "coverage_met": true,
+      "difference_uncertainty": {
+        "confidence_level": 0.95,
+        "high": -0.07534911003344215,
+        "low": -0.2002776351019243,
+        "method": "newcombe"
+      },
+      "limitations": [
+        "比较只使用完整周期。",
+        "时间轴是上游收录日期，不代表项目发布日期。"
+      ],
+      "material_effect": true,
+      "metric_id": "calendar_month.product_form.web.share",
+      "p_value": 0.00004042262580317053,
+      "precision_met": true,
+      "q_value": 0.0007848726510115611,
+      "recent_count": 371,
+      "recent_coverage": 0.984182776801406,
+      "recent_denominator": 569,
+      "recent_period_ids": [
+        "2026-06",
+        "2026-07",
+        "2026-08"
+      ],
+      "recent_share": 0.6520210896309314,
+      "relative_share_change": -0.17721148213239613,
+      "share_change_pp": -14.043174055774788
+    },
+    {
+      "absolute_count_change": 50,
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "baseline_count": 81,
+      "baseline_coverage": 0.4377358490566038,
+      "baseline_denominator": 265,
+      "baseline_period_ids": [
+        "2026-03",
+        "2026-04",
+        "2026-05"
+      ],
+      "baseline_share": 0.30566037735849055,
+      "comparable": false,
+      "comparison_id": "comparison-calendar_month-monetization_status-commercial-latest3-previous3",
+      "coverage_met": false,
+      "difference_uncertainty": {
+        "confidence_level": 0.95,
+        "high": -0.011700692545881963,
+        "low": -0.14194747131746605,
+        "method": "newcombe"
+      },
+      "limitations": [
+        "比较只使用完整周期。",
+        "时间轴是上游收录日期，不代表项目发布日期。",
+        "区间精度或正式分析覆盖率不足，不形成确认性趋势结论。"
+      ],
+      "material_effect": true,
+      "metric_id": "calendar_month.monetization_status.commercial.share",
+      "p_value": 0.019909099298097054,
+      "precision_met": true,
+      "q_value": null,
+      "recent_count": 131,
+      "recent_coverage": 0.46924428822495606,
+      "recent_denominator": 569,
+      "recent_period_ids": [
+        "2026-06",
+        "2026-07",
+        "2026-08"
+      ],
+      "recent_share": 0.23022847100175747,
+      "relative_share_change": -0.2467833973399292,
+      "share_change_pp": -7.543190635673308
+    },
+    {
+      "absolute_count_change": 93,
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "baseline_count": 50,
+      "baseline_coverage": 0.9962264150943396,
+      "baseline_denominator": 265,
+      "baseline_period_ids": [
+        "2026-03",
+        "2026-04",
+        "2026-05"
+      ],
+      "baseline_share": 0.18867924528301888,
+      "comparable": true,
+      "comparison_id": "comparison-calendar_month-human_need-safety_and_privacy-latest3-previous3",
+      "coverage_met": true,
+      "difference_uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.11916219650381069,
+        "low": 0.001046406559555929,
+        "method": "newcombe"
+      },
+      "limitations": [
+        "比较只使用完整周期。",
+        "时间轴是上游收录日期，不代表项目发布日期。"
+      ],
+      "material_effect": true,
+      "metric_id": "calendar_month.human_need.safety_and_privacy.share",
+      "p_value": 0.04594533639650134,
+      "precision_met": true,
+      "q_value": 0.2136024991765066,
+      "recent_count": 143,
+      "recent_coverage": 0.9947275922671354,
+      "recent_denominator": 569,
+      "recent_period_ids": [
+        "2026-06",
+        "2026-07",
+        "2026-08"
+      ],
+      "recent_share": 0.2513181019332162,
+      "relative_share_change": 0.3319859402460457,
+      "share_change_pp": 6.26388566501973
+    },
+    {
+      "absolute_count_change": 19,
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "baseline_count": 62,
+      "baseline_coverage": 0.9962264150943396,
+      "baseline_denominator": 265,
+      "baseline_period_ids": [
+        "2026-03",
+        "2026-04",
+        "2026-05"
+      ],
+      "baseline_share": 0.2339622641509434,
+      "comparable": true,
+      "comparison_id": "comparison-calendar_month-primary_domain-ai_tools-latest3-previous3",
+      "coverage_met": true,
+      "difference_uncertainty": {
+        "confidence_level": 0.95,
+        "high": -0.03528707949802343,
+        "low": -0.15217253162865255,
+        "method": "newcombe"
+      },
+      "limitations": [
+        "比较只使用完整周期。",
+        "时间轴是上游收录日期，不代表项目发布日期。"
+      ],
+      "material_effect": true,
+      "metric_id": "calendar_month.primary_domain.ai_tools.share",
+      "p_value": 0.0010905444144551817,
+      "precision_met": true,
+      "q_value": 0.01347543988007837,
+      "recent_count": 81,
+      "recent_coverage": 1,
+      "recent_denominator": 569,
+      "recent_period_ids": [
+        "2026-06",
+        "2026-07",
+        "2026-08"
+      ],
+      "recent_share": 0.14235500878734622,
+      "relative_share_change": -0.3915471398605363,
+      "share_change_pp": -9.160725536359719
+    }
+  ],
+  "trend": {
+    "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+    "coefficient": 0.03427417278429002,
+    "comparison_id": "comparison-calendar_month-primary_domain-ai_tools-latest3-previous3",
+    "confounding_warning": false,
+    "developer_normalized_direction": "increasing",
+    "direction": "increasing",
+    "evidence_grade": "strong",
+    "grain": "calendar_month",
+    "limitations": [
+      "GEE 按开发者聚类，并以来源板面控制样本构成。",
+      "Theil–Sen 与开发者归一化结果用于敏感性核验。"
+    ],
+    "metric_id": "calendar_month.primary_domain.ai_tools.share",
+    "model": "binomial_gee",
+    "p_value": 7.0509206282322846e-34,
+    "period_ids": [
+      "2018-03",
+      "2018-04",
+      "2018-05",
+      "2018-06",
+      "2018-07",
+      "2018-08",
+      "2018-09",
+      "2018-10",
+      "2018-11",
+      "2018-12",
+      "2019-01",
+      "2019-02",
+      "2019-03",
+      "2019-04",
+      "2019-05",
+      "2019-06",
+      "2019-07",
+      "2019-08",
+      "2019-09",
+      "2019-10",
+      "2019-11",
+      "2019-12",
+      "2020-01",
+      "2020-02",
+      "2020-03",
+      "2020-04",
+      "2020-05",
+      "2020-06",
+      "2020-07",
+      "2020-08",
+      "2020-09",
+      "2020-10",
+      "2020-11",
+      "2020-12",
+      "2021-01",
+      "2021-02",
+      "2021-03",
+      "2021-04",
+      "2021-05",
+      "2021-06",
+      "2021-07",
+      "2021-08",
+      "2021-09",
+      "2021-10",
+      "2021-11",
+      "2021-12",
+      "2022-01",
+      "2022-02",
+      "2022-03",
+      "2022-04",
+      "2022-05",
+      "2022-06",
+      "2022-07",
+      "2022-08",
+      "2022-09",
+      "2022-10",
+      "2022-11",
+      "2022-12",
+      "2023-01",
+      "2023-02",
+      "2023-03",
+      "2023-04",
+      "2023-05",
+      "2023-06",
+      "2023-07",
+      "2023-08",
+      "2023-09",
+      "2023-10",
+      "2023-11",
+      "2023-12",
+      "2024-01",
+      "2024-02",
+      "2024-03",
+      "2024-04",
+      "2024-05",
+      "2024-06",
+      "2024-07",
+      "2024-08",
+      "2024-09",
+      "2024-10",
+      "2024-11",
+      "2024-12",
+      "2025-01",
+      "2025-02",
+      "2025-03",
+      "2025-04",
+      "2025-05",
+      "2025-06",
+      "2025-07",
+      "2025-08",
+      "2025-09",
+      "2025-10",
+      "2025-11",
+      "2025-12",
+      "2026-01",
+      "2026-02",
+      "2026-03",
+      "2026-04",
+      "2026-05",
+      "2026-06",
+      "2026-07",
+      "2026-08"
+    ],
+    "q_value": 6.345828565409056e-33,
+    "robust_slope": 0.0018989019901428663,
+    "robust_slope_high": 0.0023755541333666335,
+    "robust_slope_low": 0.000993520694607651,
+    "sensitivity_conflict": false,
+    "source_adjusted_coefficient": 0.03427417278429002,
+    "source_adjusted_direction": "increasing",
+    "source_adjusted_p_value": 7.0509206282322846e-34,
+    "standard_error": 0.0028248436890918396,
+    "trend_id": "trend-calendar_month-primary_domain-ai_tools",
+    "unadjusted_coefficient": 0.032294297549036136,
+    "unadjusted_p_value": 3.6769154507222407e-32
+  },
+  "months": [
+    {
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 18,
+      "coverage": 0.9876543209876543,
+      "denominator": 81,
+      "known_only_value": 0.225,
+      "metric_id": "calendar_month.primary_domain.ai_tools.share",
+      "observation_id": "observation-6f85dd192a1cf6cb71dc0bec",
+      "period": {
+        "end": "2026-03-31",
+        "grain": "calendar_month",
+        "observed_days": 31,
+        "period_id": "2026-03",
+        "start": "2026-03-01",
+        "status": "closed",
+        "total_days": 31
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.3241528623046228,
+        "low": 0.14544607404671892,
+        "method": "wilson"
+      },
+      "unknown_count": 1,
+      "value": 0.2222222222222222
+    },
+    {
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 29,
+      "coverage": 1,
+      "denominator": 107,
+      "known_only_value": 0.27102803738317754,
+      "metric_id": "calendar_month.primary_domain.ai_tools.share",
+      "observation_id": "observation-5c40f457e85c26aec29c3213",
+      "period": {
+        "end": "2026-04-30",
+        "grain": "calendar_month",
+        "observed_days": 30,
+        "period_id": "2026-04",
+        "start": "2026-04-01",
+        "status": "closed",
+        "total_days": 30
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.3620915890755467,
+        "low": 0.19583555730687097,
+        "method": "wilson"
+      },
+      "unknown_count": 0,
+      "value": 0.27102803738317754
+    },
+    {
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 15,
+      "coverage": 1,
+      "denominator": 77,
+      "known_only_value": 0.19480519480519481,
+      "metric_id": "calendar_month.primary_domain.ai_tools.share",
+      "observation_id": "observation-90a7807c116be88f376dad3a",
+      "period": {
+        "end": "2026-05-31",
+        "grain": "calendar_month",
+        "observed_days": 31,
+        "period_id": "2026-05",
+        "start": "2026-05-01",
+        "status": "closed",
+        "total_days": 31
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.2968511334282962,
+        "low": 0.12176400927656612,
+        "method": "wilson"
+      },
+      "unknown_count": 0,
+      "value": 0.19480519480519481
+    },
+    {
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 18,
+      "coverage": 1,
+      "denominator": 107,
+      "known_only_value": 0.16822429906542055,
+      "metric_id": "calendar_month.primary_domain.ai_tools.share",
+      "observation_id": "observation-a1cfa210c1d12e3f8e45ece6",
+      "period": {
+        "end": "2026-06-30",
+        "grain": "calendar_month",
+        "observed_days": 30,
+        "period_id": "2026-06",
+        "start": "2026-06-01",
+        "status": "closed",
+        "total_days": 30
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.250303348351241,
+        "low": 0.10914210865185389,
+        "method": "wilson"
+      },
+      "unknown_count": 0,
+      "value": 0.16822429906542055
+    },
+    {
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 42,
+      "coverage": 1,
+      "denominator": 324,
+      "known_only_value": 0.12962962962962962,
+      "metric_id": "calendar_month.primary_domain.ai_tools.share",
+      "observation_id": "observation-1bc3de42b318f9b590f6a37f",
+      "period": {
+        "end": "2026-07-31",
+        "grain": "calendar_month",
+        "observed_days": 31,
+        "period_id": "2026-07",
+        "start": "2026-07-01",
+        "status": "closed",
+        "total_days": 31
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.1705871986343186,
+        "low": 0.09735163721846213,
+        "method": "wilson"
+      },
+      "unknown_count": 0,
+      "value": 0.12962962962962962
+    },
+    {
+      "analytics_run_id": "analytics-b53cc9da7efc607cef113405",
+      "count": 21,
+      "coverage": 1,
+      "denominator": 138,
+      "known_only_value": 0.15217391304347827,
+      "metric_id": "calendar_month.primary_domain.ai_tools.share",
+      "observation_id": "observation-b76787deafe5c583de66d341",
+      "period": {
+        "end": "2026-08-31",
+        "grain": "calendar_month",
+        "observed_days": 31,
+        "period_id": "2026-08",
+        "start": "2026-08-01",
+        "status": "closed",
+        "total_days": 31
+      },
+      "uncertainty": {
+        "confidence_level": 0.95,
+        "high": 0.22145113087705984,
+        "low": 0.10173687918594745,
+        "method": "wilson"
+      },
+      "unknown_count": 0,
+      "value": 0.15217391304347827
+    }
+  ],
+  "matrix_excerpt": [
+    {
+      "column_denominator": 434,
+      "column_share": 0.804147465437788,
+      "count": 349,
+      "lift": 2.8698383133867007,
+      "overall_denominator": 2905,
+      "row_denominator": 814,
+      "row_share": 0.42874692874692877,
+      "support": 0.12013769363166954,
+      "x_value": "content_creators",
+      "y_value": "generate_content"
+    },
+    {
+      "column_denominator": 135,
+      "column_share": 0.6518518518518519,
+      "count": 88,
+      "lift": 2.3263263263263263,
+      "overall_denominator": 2905,
+      "row_denominator": 814,
+      "row_share": 0.10810810810810811,
+      "support": 0.030292598967297763,
+      "x_value": "content_creators",
+      "y_value": "edit_content"
+    },
+    {
+      "column_denominator": 181,
+      "column_share": 0.06077348066298342,
+      "count": 11,
+      "lift": 0.21688815887710913,
+      "overall_denominator": 2905,
+      "row_denominator": 814,
+      "row_share": 0.013513513513513514,
+      "support": 0.0037865748709122204,
+      "x_value": "content_creators",
+      "y_value": "build_software"
+    },
+    {
+      "column_denominator": 434,
+      "column_share": 0.27419354838709675,
+      "count": 119,
+      "lift": 3.1861290322580644,
+      "overall_denominator": 2905,
+      "row_denominator": 250,
+      "row_share": 0.476,
+      "support": 0.04096385542168675,
+      "x_value": "designers",
+      "y_value": "generate_content"
+    },
+    {
+      "column_denominator": 135,
+      "column_share": 0.21481481481481482,
+      "count": 29,
+      "lift": 2.4961481481481482,
+      "overall_denominator": 2905,
+      "row_denominator": 250,
+      "row_share": 0.116,
+      "support": 0.009982788296041309,
+      "x_value": "designers",
+      "y_value": "edit_content"
+    },
+    {
+      "column_denominator": 181,
+      "column_share": 0.08839779005524862,
+      "count": 16,
+      "lift": 1.027182320441989,
+      "overall_denominator": 2905,
+      "row_denominator": 250,
+      "row_share": 0.064,
+      "support": 0.005507745266781412,
+      "x_value": "designers",
+      "y_value": "build_software"
+    },
+    {
+      "column_denominator": 434,
+      "column_share": 0.0967741935483871,
+      "count": 42,
+      "lift": 0.3303513892574201,
+      "overall_denominator": 2905,
+      "row_denominator": 851,
+      "row_share": 0.04935370152761457,
+      "support": 0.014457831325301205,
+      "x_value": "developers",
+      "y_value": "generate_content"
+    },
+    {
+      "column_denominator": 135,
+      "column_share": 0.16296296296296298,
+      "count": 22,
+      "lift": 0.5562954258606433,
+      "overall_denominator": 2905,
+      "row_denominator": 851,
+      "row_share": 0.025851938895417155,
+      "support": 0.007573149741824441,
+      "x_value": "developers",
+      "y_value": "edit_content"
+    },
+    {
+      "column_denominator": 181,
+      "column_share": 0.9668508287292817,
+      "count": 175,
+      "lift": 3.300471982912531,
+      "overall_denominator": 2905,
+      "row_denominator": 851,
+      "row_share": 0.2056404230317274,
+      "support": 0.060240963855421686,
+      "x_value": "developers",
+      "y_value": "build_software"
+    }
+  ],
+  "outputs": [
+    "01-pipeline",
+    "02-project",
+    "03-landscape",
+    "04-denominator",
+    "05-comparison",
+    "06-uncertainty",
+    "07-matrix",
+    "09-trend",
+    "08-report"
+  ]
+}

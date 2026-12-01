@@ -17,7 +17,7 @@ const currentSection = computed(() => route.meta.navSection)
     <div class="top-nav__inner">
       <RouterLink class="brand" to="/" aria-label="CID Insights 首页">
         <span class="brand__mark">CID</span>
-        <span class="brand__name">Independent Developer Insights</span>
+        <span class="brand__name">CID Insights<small>中国独立开发者洞察</small></span>
       </RouterLink>
 
       <nav class="nav-links" aria-label="主要导航">
@@ -46,8 +46,8 @@ const currentSection = computed(() => route.meta.navSection)
   position: sticky;
   z-index: 20;
   top: 0;
-  border-bottom: 1px solid rgb(187 185 176 / 0.7);
-  background: rgb(243 241 235 / 0.88);
+  border-bottom: 1px solid var(--line);
+  background: rgb(255 255 255 / 0.96);
   backdrop-filter: blur(16px);
 }
 
@@ -76,7 +76,7 @@ const currentSection = computed(() => route.meta.navSection)
   justify-content: center;
   border-radius: 7px;
   color: #fff;
-  background: var(--ink);
+  background: var(--blue);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 800;
@@ -85,11 +85,13 @@ const currentSection = computed(() => route.meta.navSection)
 
 .brand__name {
   overflow: hidden;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.brand__name small { display: block; color: var(--ink-faint); font-size: 11px; font-weight: 400; letter-spacing: 0.06em; }
 
 .nav-links {
   display: flex;
@@ -135,8 +137,8 @@ const currentSection = computed(() => route.meta.navSection)
 
 .icon-button {
   display: inline-flex;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--line);
@@ -175,11 +177,15 @@ const currentSection = computed(() => route.meta.navSection)
   .top-nav__inner {
     width: min(calc(100% - 24px), var(--page-width));
     grid-template-columns: auto minmax(0, 1fr);
+    gap: 14px;
   }
 
   .nav-links {
     justify-content: flex-start;
+    gap: 16px;
   }
+
+  .nav-links a { flex-shrink: 0; }
 
   .nav-actions {
     display: none;

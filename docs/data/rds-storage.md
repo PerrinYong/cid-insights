@@ -117,8 +117,11 @@ RDS 与本地 Serving 保存完整研究资产；Web current projection 只发�
 Analytics 提交还以 `compiled_document` 保存小型原始文档；超过安全 SQL 包大小的文档保存为一条
 `compiled_document_manifest` 与多条确定性 `compiled_document_fragment`。分片携带原文 SHA-256、
 JSON Pointer、数组起始下标和完整值，可无损重组，但不会把完整大文档作为单条 MySQL SQL 包发送。
-Web Release 文档仍按有界请求批次暂存；每批使用一次集合冲突检查与批量 Upsert，避免应用与异地
-MySQL 之间为每份浏览器文档执行独立往返。最终 Release 校验通过前，staged 文档不会成为 current。
+Web Release 上传先提交 Manifest 生成内容寻址计划：已经存在于 Blob 表或同一 Release 暂存区的
+SHA-256 正文直接复用，只为缺失哈希选择一份代表文档上传。缺失文档仍按有界请求批次暂存；每批
+使用一次集合冲突检查与批量 Upsert，避免应用与异地 MySQL 之间为每份浏览器文档执行独立往返。
+上传请求使用标准 gzip 内容编码，API 按解压后大小执行上限与契约校验。最终 Release 校验通过前，
+staged 文档不会成为 current。
 
 ## 6. 周报、月报和趋势报告
 
@@ -180,10 +183,13 @@ status
 `web_release_document_blobs` 按 SHA-256 校验正文；切换成功后删除旧映射和不再被 current 引用的
 Blob。完整 Analytics 仍由 `analytics_*` 表持久化，不进入浏览器文档。
 
-上传时不把整份 Serving Bundle 放进一个请求。客户端按约 8 MB 将普通文档分批写入
-`web_release_staged_documents`，超过批次目标的单个冻结文档独立提交；每批都有稳定幂等键。
-最后只提交轻量 Manifest，API 在同一事务中核对路径、字节数和 SHA-256，将内容写入去重 Blob、
-建立版本映射、替换当前投影并切换指针，然后删除暂存数据。未完整上传的批次不会影响线上当前版本。
+上传时不把整份 Serving Bundle 放进一个请求。客户端先用 Manifest 请求 Upload Plan；API 按
+SHA-256 返回持久 Blob 和同一 Release 暂存区都不存在的最小文档集合。客户端按约 8 MB 只将这些
+正文分批写入 `web_release_staged_documents`，超过批次目标的单个冻结文档独立提交；每批都有稳定
+内容寻址幂等键不依赖批次序号，因此部分成功后重新规划剩余正文不会与旧回执冲突。最后只提交
+轻量 Manifest，API 在同一事务中核对“已存在 Blob + 本次暂存正文”完整覆盖
+全部路径、字节数和 SHA-256，再建立完整版本映射、替换当前投影并切换指针，然后删除暂存数据。
+同一内容出现在多个路径时只上传一次正文；未完整上传的批次不会影响线上当前版本。
 
 Web Release 门禁拒绝 `canonical.json`、`projects.json`、完整 observations 和 association rules，
 并限制每个文档最多 500 KB。项目分页、搜索索引、页面 Analytics、Chart Dataset 与下钻分片均由

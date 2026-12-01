@@ -208,6 +208,7 @@ def iter_web_release_document_batches(
     manifest_path: Path,
     *,
     release_id: str,
+    selected_paths: set[str] | None = None,
     target_batch_bytes: int = 8_000_000,
     max_batch_documents: int = 400,
 ) -> Iterator[WebReleaseDocumentBatchSubmission]:
@@ -220,6 +221,8 @@ def iter_web_release_document_batches(
     documents: list[ServingDocumentSubmission] = []
     batch_bytes = 0
     for manifest_file in manifest.files:
+        if selected_paths is not None and manifest_file.path not in selected_paths:
+            continue
         if documents and (
             batch_bytes + manifest_file.byte_count > target_batch_bytes
             or len(documents) >= max_batch_documents

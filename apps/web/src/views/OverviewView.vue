@@ -84,8 +84,8 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
       <section class="hero panel">
         <div class="hero__copy">
           <p class="eyebrow">Chinese Independent Developer Insights</p>
-          <h1>看见项目，也看见项目背后的需求与趋势。</h1>
-          <p>CID Insights 持续整理中国独立开发者项目，从产品、用户、商业和技术角度形成结构化分析；再以可复算统计观察样本构成与时间变化，提供经过验证的分析报告。</p>
+          <h1>看见项目，<br />也看见背后的<span>需求与趋势。</span></h1>
+          <p>从真实的独立开发项目出发，发现人们在解决什么问题、怎样构建产品，再用数据理解正在发生的变化。</p>
           <div class="hero__actions"><RouterLink class="button button--primary" to="/projects">浏览项目</RouterLink><RouterLink class="button" to="/analytics">查看数据与趋势</RouterLink></div>
         </div>
         <dl class="hero__facts">
@@ -104,7 +104,7 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
       </section>
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Current snapshot</p><h2>当前生态快照</h2><p>以下结果描述当前收录样本，不代表完整市场总体。</p></div><RouterLink class="text-link" to="/analytics/overview">查看完整总体统计 →</RouterLink></header>
+        <header class="section-heading"><div><p class="eyebrow">Current snapshot</p><h2>当前样本快照</h2><p>以下结果描述当前收录样本，不代表完整市场总体。</p></div><RouterLink class="text-link" to="/analytics/overview">查看完整总体统计 →</RouterLink></header>
         <div class="snapshot-grid">
           <article class="snapshot-card panel"><span>分析覆盖</span><strong>{{ percent(metric('analysis_coverage')?.value ?? 0) }}</strong><p>{{ overview.meta.analyzed_sample_size.toLocaleString('zh-CN') }} / {{ overview.meta.sample_size.toLocaleString('zh-CN') }} 个项目已形成当前分析。</p></article>
           <article class="snapshot-card panel"><span>最主要领域</span><strong>{{ topDomain ? labelDimensionValue('primary_domain', topDomain.value) : '暂无' }}</strong><p>{{ topDomain?.count.toLocaleString('zh-CN') ?? 0 }} 个项目，占已分析样本 {{ percent(topDomain?.share ?? 0) }}。</p></article>
@@ -119,7 +119,7 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
           <article v-for="item in keyDistributions" :key="item.dimension" class="distribution-card panel">
             <h3>{{ item.dimension === 'primary_domain' ? '项目领域构成' : item.dimension === 'ai_role' ? 'AI 在产品中的角色' : '项目公开状态' }}</h3>
             <p>截至当前，基于 {{ item.sample_size.toLocaleString('zh-CN') }} 个项目样本。</p>
-            <ol><li v-for="entry in item.items.slice(0, 5)" :key="entry.value"><span>{{ labelDimensionValue(item.dimension, entry.value) }}</span><span class="distribution-card__bar"><i :style="{ width: `${Math.max(2, entry.share * 100)}%` }"></i></span><strong>{{ percent(entry.share) }}</strong></li></ol>
+            <ol><li v-for="entry in item.items.slice(0, 5)" :key="entry.value"><span>{{ labelDimensionValue(item.dimension, entry.value) }}</span><span class="distribution-card__bar"><i :style="{ width: `${entry.share * 100}%` }"></i></span><strong>{{ percent(entry.share) }}</strong></li></ol>
             <RouterLink class="text-link" to="/analytics/overview">查看完整统计与图表 →</RouterLink>
           </article>
         </div>
@@ -143,7 +143,7 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
       <MeaningBoundary />
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Latest reports</p><h2>最新分析报告</h2><p>报告综合解释经过验证的数据；周度报告已退出公共默认产品。</p></div><RouterLink class="text-link" to="/reports">查看全部报告 →</RouterLink></header>
+        <header class="section-heading"><div><p class="eyebrow">Latest reports</p><h2>最新分析报告</h2><p>阅读月度与长期观察：发生了什么，证据支持什么，还有哪些其他解释。</p></div><RouterLink class="text-link" to="/reports">查看全部报告 →</RouterLink></header>
         <DataLoadingNotice v-if="!reports" message="正式报告正在单独加载…" />
         <div v-else-if="publicReports.length" class="report-grid"><ReportCard v-for="report in publicReports" :key="report.report_id" :report="report" /></div>
         <div v-else class="panel empty-block">当前没有可公开的月度、趋势或专题报告。</div>
@@ -167,44 +167,45 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
 
 <style scoped>
 .overview-page { gap: 42px; }
-.hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(360px, .65fr); gap: clamp(32px, 6vw, 88px); margin-top: 28px; padding: clamp(30px, 5.5vw, 74px); border-top: 3px solid var(--blue); }
-.hero h1 { max-width: 900px; margin: 0 0 22px; font-size: clamp(44px, 6vw, 80px); line-height: 1.04; }
+.hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(310px, .75fr); gap: clamp(28px, 4vw, 64px); margin-top: 28px; padding: clamp(28px, 4vw, 56px); border: 1px solid #d5e0f5; background: linear-gradient(120deg, #fff 50%, #eef3ff); }
+.hero h1 { max-width: 900px; margin: 0 0 22px; font-size: clamp(38px, 4.3vw, 62px); line-height: 1.22; letter-spacing: -0.045em; }
+.hero h1 span { color: var(--blue); }
 .hero__copy > p:not(.eyebrow) { max-width: 790px; color: var(--ink-soft); font-size: 18px; }
 .hero__actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
 .hero__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .hero__facts > div { display: grid; align-content: center; min-height: 142px; padding: 18px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.hero__facts dt, .snapshot-card span { color: var(--ink-faint); font-size: 11px; }
+.hero__facts dt, .snapshot-card span { color: var(--ink-faint); font-size: 13px; }
 .hero__facts dd { margin: 4px 0 0; font-family: var(--font-mono); font-size: 32px; font-weight: 800; }
-.hero__facts .hero__note { margin: 0; color: var(--ink-faint); font-family: inherit; font-size: 11px; font-weight: 400; }
+.hero__facts .hero__note { margin: 0; color: var(--ink-faint); font-family: inherit; font-size: 13px; font-weight: 400; }
 .hero__facts .hero__date { font-size: 18px; }
 .snapshot-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
 .snapshot-card { padding: 20px; }
 .snapshot-card strong { display: block; margin: 8px 0; font-size: 29px; }
-.snapshot-card p { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.snapshot-card p { margin: 0; color: var(--ink-soft); font-size: 13px; }
 .distribution-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
 .distribution-card { padding: 22px; }
-.distribution-card > p { color: var(--ink-faint); font-size: 12px; }
+.distribution-card > p { color: var(--ink-faint); font-size: 13px; }
 .distribution-card ol { display: grid; gap: 10px; padding: 0; list-style: none; }
-.distribution-card li { display: grid; grid-template-columns: minmax(86px,.8fr) minmax(80px,1fr) 48px; gap: 8px; align-items: center; font-size: 12px; }
+.distribution-card li { display: grid; grid-template-columns: minmax(86px,.8fr) minmax(80px,1fr) 48px; gap: 8px; align-items: center; font-size: 13px; }
 .distribution-card__bar { height: 7px; overflow: hidden; border-radius: 99px; background: var(--surface-muted); }
 .distribution-card__bar i { display: block; height: 100%; background: var(--blue); }
 .signal-grid, .report-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
 .signal-card { display: grid; gap: 12px; padding: 22px; transition: border-color 160ms ease, transform 160ms ease; }
 .signal-card:hover { border-color: var(--blue); transform: translateY(-2px); }
-.signal-card > div:first-child, .latest-project__meta { display: flex; gap: 12px; justify-content: space-between; color: var(--ink-faint); font-size: 11px; }
+.signal-card > div:first-child, .latest-project__meta { display: flex; gap: 12px; justify-content: space-between; color: var(--ink-faint); font-size: 13px; }
 .signal-card > div:first-child span { color: var(--blue); font-weight: 700; }
 .signal-card h3 { margin: 0; font-size: 22px; }
 .signal-card p { margin: 0; color: var(--ink-soft); }
 .signal-card dl { display: flex; gap: 28px; margin: 0; }
 .signal-card dl div { display: grid; }
-.signal-card dt, .signal-card small { color: var(--ink-faint); font-size: 10px; }
+.signal-card dt, .signal-card small { color: var(--ink-faint); font-size: 13px; }
 .signal-card dd { margin: 0; font-family: var(--font-mono); font-size: 18px; font-weight: 700; }
-.signal-card b { color: var(--blue); font-size: 12px; }
+.signal-card b { color: var(--blue); font-size: 13px; }
 .latest-projects { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
 .latest-project { display: grid; gap: 13px; align-content: start; padding: 22px; }
 .latest-project h3 { margin: 0; font-size: 23px; }
 .latest-project > p { margin: 0; color: var(--ink-soft); }
 .empty-block { padding: 24px; color: var(--ink-soft); }
 @media (max-width: 1000px) { .hero, .distribution-grid { grid-template-columns: 1fr; } .snapshot-grid { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 680px) { .overview-page { gap: 30px; } .hero { grid-template-columns: 1fr; } .hero h1 { font-size: 43px; } .hero__facts, .snapshot-grid, .signal-grid, .report-grid, .latest-projects { grid-template-columns: 1fr; } }
+@media (max-width: 680px) { .overview-page { gap: 30px; } .hero { grid-template-columns: 1fr; } .hero h1 { font-size: 36px; } .hero__facts { grid-template-columns: 1fr 1fr; } .snapshot-grid, .signal-grid, .report-grid, .latest-projects { grid-template-columns: 1fr; } }
 </style>

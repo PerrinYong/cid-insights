@@ -1,0 +1,42 @@
+import { expect, test } from '@playwright/test'
+
+test('analysis introduction distinguishes the three stages and measurement boundaries', async ({ page }, testInfo) => {
+  await page.goto('/analytics')
+  const primer = page.getByRole('region', { name: '从一个项目，到一组有依据的观察' })
+  await expect(primer.getByRole('heading', { name: '理解项目' })).toBeVisible()
+  await expect(primer.getByRole('heading', { name: '比较样本' })).toBeVisible()
+  await expect(primer.getByRole('heading', { name: '解释观察' })).toBeVisible()
+  await primer.locator('summary').click()
+  await expect(primer.getByText('百分点 ≠ 增长百分比')).toBeVisible()
+  await expect(primer.getByText('完成分析 ≠ 信息全都已知')).toBeVisible()
+  await primer.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: testInfo.outputPath('analysis-reading.png') })
+})
+
+test('research charts explain their denominator and present readable tabular values', async ({ page }, testInfo) => {
+  await page.goto('/analytics/overview')
+  const chart = page.locator('.analytics-chart').first()
+  await chart.scrollIntoViewIfNeeded()
+  await expect(chart.getByText('怎么看', { exact: true })).toBeVisible()
+  await expect(chart.getByRole('heading', { level: 3 })).toHaveText('主领域')
+  await expect(chart.locator('.analytics-chart__reading')).toContainText('未知信息仍计入分母')
+  const toggle = chart.getByRole('button', { name: '查看数据', exact: true })
+  await toggle.click()
+  await expect(chart.getByRole('button', { name: '收起数据' })).toHaveAttribute('aria-expanded', 'true')
+  await expect(chart.getByRole('columnheader', { name: '占比', exact: true })).toBeVisible()
+  await expect(chart.getByRole('columnheader', { name: '样本总数', exact: true })).toBeVisible()
+  await expect(chart.locator('tbody tr').first()).toContainText('%')
+  await expect(chart.locator('tbody tr').first()).not.toContainText('productivity')
+  const chartBounds = await chart.boundingBox()
+  expect(chartBounds!.x + chartBounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+  await page.screenshot({ path: testInfo.outputPath('chart-reading.png') })
+})
+
+test('overview preserves a readable responsive entry point', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('需求与趋势')
+  await expect(page.getByRole('heading', { name: '当前样本快照' })).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: testInfo.outputPath('overview.png') })
+})

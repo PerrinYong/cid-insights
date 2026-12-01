@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import json
 import urllib.error
 import urllib.request
@@ -9,6 +10,10 @@ from typing import Any
 import pytest
 from cid_insights_api import client
 from cid_insights_api.client import _request_timeout_seconds
+from cid_insights_api.contracts import (
+    ServingDocumentSubmission,
+    WebReleaseDocumentBatchSubmission,
+)
 
 
 class FakeResponse:
@@ -69,6 +74,46 @@ def test_submit_retries_transient_network_error(monkeypatch: pytest.MonkeyPatch)
     assert result == {"resource_id": "analysis-test"}
     assert calls == 3
     assert delays == [0.25, 0.5]
+
+
+def test_submit_gzip_compresses_large_contracts(monkeypatch: pytest.MonkeyPatch) -> None:
+    opened_requests: list[urllib.request.Request] = []
+
+    def urlopen(request: urllib.request.Request, **_kwargs: Any) -> FakeResponse:
+        opened_requests.append(request)
+        return FakeResponse({"resource_id": "analysis-test"})
+
+    monkeypatch.setattr(client.urllib.request, "urlopen", urlopen)
+    payload = {"content": "可压缩内容" * 1000}
+
+    client.submit(
+        api_base_url="https://cidi.example",
+        token="test-token",
+        route="/api/v1/submissions/project-insights",
+        idempotency_key="analysis-test",
+        payload=payload,
+    )
+
+    request = opened_requests[0]
+    assert request.headers["Content-encoding"] == "gzip"
+    assert json.loads(gzip.decompress(request.data or b"")) == payload
+
+
+def test_web_release_batch_idempotency_key_is_content_addressed() -> None:
+    first = WebReleaseDocumentBatchSubmission(
+        release_id="web-release-data-test",
+        documents=[ServingDocumentSubmission(path="overview.json", content='{"value":1}')],
+    )
+    second = WebReleaseDocumentBatchSubmission(
+        release_id="web-release-data-test",
+        documents=[ServingDocumentSubmission(path="overview.json", content='{"value":2}')],
+    )
+
+    first_key = client._web_release_batch_idempotency_key(first)
+
+    assert first_key == client._web_release_batch_idempotency_key(first)
+    assert first_key != client._web_release_batch_idempotency_key(second)
+    assert len(first_key) <= 160
 
 
 def test_submit_does_not_retry_contract_error(monkeypatch: pytest.MonkeyPatch) -> None:

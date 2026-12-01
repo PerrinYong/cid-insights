@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 from typing import Any
 
 from cid_insights_api.app import create_app
@@ -70,6 +71,19 @@ class FakeStore:
             "replayed": False,
         }
 
+    def plan_web_release(self, request: Any) -> dict[str, Any]:
+        total_byte_count = sum(item.byte_count for item in request.manifest.files)
+        return {
+            "schema_version": "1.0",
+            "release_id": request.release_id,
+            "document_count": len(request.manifest.files),
+            "total_byte_count": total_byte_count,
+            "upload_documents": request.manifest.files,
+            "upload_byte_count": total_byte_count,
+            "reusable_document_count": 0,
+            "reusable_byte_count": 0,
+        }
+
 
 def test_health_and_public_documents_are_readable_without_writer_auth() -> None:
     client = TestClient(create_app(store=FakeStore()))
@@ -115,6 +129,7 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/api/v1/submissions/project-insights",
         "/api/v1/submissions/analytics",
         "/api/v1/submissions/reports",
+        "/api/v1/submissions/web-release-plan",
         "/api/v1/submissions/web-release-documents",
         "/api/v1/submissions/web-releases",
     }
@@ -133,6 +148,11 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         )
         assert idempotency_header["in"] == "header"
         assert idempotency_header["required"] is True
+
+    plan_parameters = schema["paths"]["/api/v1/submissions/web-release-plan"]["post"].get(
+        "parameters", []
+    )
+    assert all(parameter["name"] != "Idempotency-Key" for parameter in plan_parameters)
 
 
 def test_unsafe_web_release_document_paths_are_rejected() -> None:
@@ -267,3 +287,55 @@ def test_authenticated_web_release_document_batch_is_staged() -> None:
     assert response.status_code == 201
     assert response.json()["submission_kind"] == "web_release_document_batch"
     assert store.submissions == [("web-release-data-test", "web-release-data-test-documents-0001")]
+
+
+def test_authenticated_gzip_submission_is_decompressed_before_validation() -> None:
+    store = FakeStore()
+    settings = ApiSettings(
+        mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
+        write_token="a" * 32,
+        admin_token="b" * 32,
+        cors_origins=(),
+    )
+    client = TestClient(create_app(store=store, settings=settings))
+    payload = gzip.compress(
+        b'{"release_id":"web-release-data-test","documents":'
+        b'[{"path":"overview.json","content":"{\\"ok\\":true}"}]}'
+    )
+
+    response = client.post(
+        "/api/v1/submissions/web-release-documents",
+        headers={
+            "Authorization": f"Bearer {'a' * 32}",
+            "Content-Type": "application/json",
+            "Content-Encoding": "gzip",
+            "Idempotency-Key": "web-release-data-test-documents-0001",
+        },
+        content=payload,
+    )
+
+    assert response.status_code == 201
+    assert store.submissions == [("web-release-data-test", "web-release-data-test-documents-0001")]
+
+
+def test_gzip_submission_limit_applies_to_decompressed_content() -> None:
+    settings = ApiSettings(
+        mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),
+        write_token="a" * 32,
+        admin_token="b" * 32,
+        cors_origins=(),
+        max_upload_bytes=100,
+    )
+    client = TestClient(create_app(store=FakeStore(), settings=settings))
+
+    response = client.post(
+        "/api/v1/submissions/raw-snapshots",
+        headers={
+            "Authorization": f"Bearer {'a' * 32}",
+            "Content-Encoding": "gzip",
+            "Idempotency-Key": "snapshot-test",
+        },
+        content=gzip.compress(b"x" * 101),
+    )
+
+    assert response.status_code == 413

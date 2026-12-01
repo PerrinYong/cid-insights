@@ -191,17 +191,17 @@ export async function loadProjects(): Promise<ProjectIndexPayload> {
     projectSearchPromise,
     async () => {
       const catalog = await loadProjectCatalog()
-      const projects: ServingProject[] = []
-      for (let index = 0; index < catalog.search_shard_count; index += 1) {
-        const shard = await versionedDataUrl(
-          `projects/search/${String(index + 1).padStart(3, '0')}.json`,
-        ).then((url) => fetchJson<{ projects: ServingProject[] }>(url))
-        projects.push(...shard.projects)
-      }
+      const shards = await Promise.all(
+        Array.from({ length: catalog.search_shard_count }, (_value, index) =>
+          versionedDataUrl(
+            `projects/search/${String(index + 1).padStart(3, '0')}.json`,
+          ).then((url) => fetchJson<{ projects: ServingProject[] }>(url)),
+        ),
+      )
       return {
         schema_version: '1.0',
         meta: catalog.meta,
-        projects,
+        projects: shards.flatMap((shard) => shard.projects),
       }
     },
     () => {

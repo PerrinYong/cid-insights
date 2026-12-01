@@ -44,6 +44,17 @@ function dataset(rows: Array<Record<string, unknown>>): ResearchChartDataset {
 }
 
 describe('research chart adapter', () => {
+  it('keeps source numbers and identities while formatting readable labels and tooltip values', () => {
+    const data = dataset([{ category: 'productivity', share: 0.2055, count: 597 }])
+    data.dataset_id = 'chart-dataset-snapshot-primary_domain'
+    const option = researchChartOption(spec({ family: 'bar', x: { field: 'share', type: 'quantitative', unit: 'percent' } }), data)
+    const tooltip = option.tooltip as { renderMode: string; formatter: (event: unknown) => string }
+    expect(tooltip.renderMode).toBe('richText')
+    expect(tooltip.formatter({ data: data.rows[0] })).toContain('类别：效率工具')
+    expect(tooltip.formatter({ data: data.rows[0] })).toContain('占比：20.6%')
+    expect(data.rows[0]).toEqual({ category: 'productivity', share: 0.2055, count: 597 })
+    expect(option.animation).toBe(false)
+  })
   it('renders program-provided confidence spans for trend charts', () => {
     const option = researchChartOption(
       spec({ family: 'trend', variant: 'line_with_interval' }),

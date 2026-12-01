@@ -21,6 +21,8 @@ from cid_insights_api.contracts import (
     SubmissionReceipt,
     WebReleaseDocumentBatchSubmission,
     WebReleaseSubmission,
+    WebReleaseUploadPlan,
+    WebReleaseUploadPlanRequest,
     canonical_json_bytes,
 )
 from cid_insights_api.database.mysql import (
@@ -36,6 +38,7 @@ RETRYABLE_TRANSACTION_ERROR_CODES = {1205, 1213}
 TRANSACTION_ATTEMPT_LIMIT = 4
 TRANSACTION_RETRY_BASE_DELAY_SECONDS = 0.05
 COMPILED_DOCUMENT_FRAGMENT_BYTES = 4_000_000
+WEB_RELEASE_BLOB_LOOKUP_BATCH_SIZE = 500
 
 
 @dataclass(frozen=True)
@@ -70,6 +73,7 @@ class ApiStore(Protocol):
     def submit_web_release_documents(
         self, submission: WebReleaseDocumentBatchSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt: ...
+    def plan_web_release(self, request: WebReleaseUploadPlanRequest) -> WebReleaseUploadPlan: ...
     def current_web_release(self) -> dict[str, Any] | None: ...
     def current_web_release_document(self, path: str) -> WebReleaseDocument | None: ...
     def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None: ...
@@ -1229,6 +1233,75 @@ class MySqlApiStore:
             metadata={"document_count": len(submission.documents)},
         )
 
+    def plan_web_release(self, request: WebReleaseUploadPlanRequest) -> WebReleaseUploadPlan:
+        manifest_files = request.manifest.files
+        expected_documents = {item.path: (item.sha256, item.byte_count) for item in manifest_files}
+        expected_blob_sizes = {item.sha256: item.byte_count for item in manifest_files}
+        unique_hashes = sorted({item.sha256 for item in manifest_files})
+        available_hashes: set[str] = set()
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            for offset in range(0, len(unique_hashes), WEB_RELEASE_BLOB_LOOKUP_BATCH_SIZE):
+                hash_batch = unique_hashes[offset : offset + WEB_RELEASE_BLOB_LOOKUP_BATCH_SIZE]
+                placeholders = ",".join("%s" for _ in hash_batch)
+                cursor.execute(
+                    f"""
+                    SELECT sha256, byte_count
+                    FROM web_release_document_blobs
+                    WHERE sha256 IN ({placeholders})
+                    """,
+                    tuple(hash_batch),
+                )
+                for row in cursor.fetchall():
+                    if expected_blob_sizes[row["sha256"]] != row["byte_count"]:
+                        raise SubmissionConflict(
+                            f"stored Web Release blob {row['sha256']} has invalid byte count"
+                        )
+                    available_hashes.add(row["sha256"])
+            cursor.execute(
+                """
+                SELECT source_path, sha256, byte_count
+                FROM web_release_staged_documents
+                WHERE release_id=%s
+                """,
+                (request.release_id,),
+            )
+            staged_documents = {
+                row["source_path"]: (row["sha256"], row["byte_count"]) for row in cursor.fetchall()
+            }
+        unexpected_paths = set(staged_documents) - set(expected_documents)
+        mismatched_paths = {
+            path
+            for path, identity in staged_documents.items()
+            if expected_documents.get(path) != identity
+        }
+        if unexpected_paths or mismatched_paths:
+            raise SubmissionConflict(
+                "staged Web Release documents conflict with the upload plan "
+                f"(unexpected={len(unexpected_paths)}, mismatched={len(mismatched_paths)})"
+            )
+        available_hashes.update(identity[0] for identity in staged_documents.values())
+        planned_hashes: set[str] = set()
+        upload_documents = []
+        for item in manifest_files:
+            if item.sha256 in available_hashes or item.sha256 in planned_hashes:
+                continue
+            upload_documents.append(item)
+            planned_hashes.add(item.sha256)
+        upload_paths = {item.path for item in upload_documents}
+        upload_byte_count = sum(item.byte_count for item in upload_documents)
+        reusable_byte_count = sum(
+            item.byte_count for item in manifest_files if item.path not in upload_paths
+        )
+        return WebReleaseUploadPlan(
+            release_id=request.release_id,
+            document_count=len(manifest_files),
+            total_byte_count=upload_byte_count + reusable_byte_count,
+            upload_documents=upload_documents,
+            upload_byte_count=upload_byte_count,
+            reusable_document_count=len(manifest_files) - len(upload_documents),
+            reusable_byte_count=reusable_byte_count,
+        )
+
     def submit_web_release(
         self, submission: WebReleaseSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt:
@@ -1277,18 +1350,63 @@ class MySqlApiStore:
                     row["source_path"]: (row["sha256"], row["byte_count"])
                     for row in cursor.fetchall()
                 }
-                if staged_documents != expected_documents:
-                    missing_count = len(set(expected_documents) - set(staged_documents))
-                    unexpected_count = len(set(staged_documents) - set(expected_documents))
-                    mismatched_count = sum(
-                        staged_documents.get(path) != identity
-                        for path, identity in expected_documents.items()
-                        if path in staged_documents
+                unexpected_count = len(set(staged_documents) - set(expected_documents))
+                mismatched_count = sum(
+                    staged_documents.get(path) != identity
+                    for path, identity in expected_documents.items()
+                    if path in staged_documents
+                )
+                available_hashes: dict[str, int] = {}
+                expected_blob_sizes = {
+                    sha256: byte_count for sha256, byte_count in expected_documents.values()
+                }
+                invalid_blob_count = 0
+                unique_hashes = sorted({identity[0] for identity in expected_documents.values()})
+                for offset in range(0, len(unique_hashes), WEB_RELEASE_BLOB_LOOKUP_BATCH_SIZE):
+                    hash_batch = unique_hashes[offset : offset + WEB_RELEASE_BLOB_LOOKUP_BATCH_SIZE]
+                    placeholders = ",".join("%s" for _ in hash_batch)
+                    cursor.execute(
+                        f"""
+                        SELECT sha256, byte_count
+                        FROM web_release_document_blobs
+                        WHERE sha256 IN ({placeholders})
+                        """,
+                        tuple(hash_batch),
+                    )
+                    for row in cursor.fetchall():
+                        if expected_blob_sizes[row["sha256"]] != row["byte_count"]:
+                            invalid_blob_count += 1
+                        available_hashes[row["sha256"]] = row["byte_count"]
+                available_hashes.update(
+                    {sha256: byte_count for sha256, byte_count in staged_documents.values()}
+                )
+                missing_hashes = {
+                    sha256
+                    for sha256, _byte_count in expected_documents.values()
+                    if sha256 not in available_hashes
+                }
+                invalid_byte_count = sum(
+                    available_hashes.get(sha256) != byte_count
+                    for sha256, byte_count in expected_documents.values()
+                    if sha256 in available_hashes
+                )
+                if (
+                    unexpected_count
+                    or mismatched_count
+                    or missing_hashes
+                    or invalid_byte_count
+                    or invalid_blob_count
+                ):
+                    missing_count = sum(
+                        sha256 in missing_hashes
+                        for sha256, _byte_count in expected_documents.values()
                     )
                     raise ResourceDependencyMissing(
-                        "staged Web Release documents do not match the manifest "
+                        "staged or reusable Web Release documents do not match the manifest "
                         f"(missing={missing_count}, unexpected={unexpected_count}, "
-                        f"mismatched={mismatched_count})"
+                        "mismatched="
+                        f"{mismatched_count}, invalid_size="
+                        f"{invalid_byte_count + invalid_blob_count})"
                     )
                 cursor.execute(
                     "SELECT payload_sha256 FROM web_releases WHERE release_id=%s",
@@ -1332,16 +1450,23 @@ class MySqlApiStore:
                     """,
                     (submission.release_id,),
                 )
-                cursor.execute(
+                document_values = [
+                    (
+                        submission.release_id,
+                        item.path,
+                        *_document_identity(item.path),
+                        item.sha256,
+                    )
+                    for item in manifest.files
+                ]
+                cursor.executemany(
                     """
                     INSERT INTO web_release_documents
                         (release_id, source_path, document_type, document_key, sha256)
-                    SELECT release_id, source_path, document_type, document_key, sha256
-                    FROM web_release_staged_documents
-                    WHERE release_id=%s
+                    VALUES (%s,%s,%s,%s,%s)
                     ON DUPLICATE KEY UPDATE sha256=VALUES(sha256)
                     """,
-                    (submission.release_id,),
+                    document_values,
                 )
                 cursor.execute("DELETE FROM web_current_documents")
                 cursor.execute(
@@ -1349,12 +1474,13 @@ class MySqlApiStore:
                     INSERT INTO web_current_documents
                         (source_path, release_id, document_type, document_key,
                          sha256, byte_count, payload)
-                    SELECT source_path, %s, document_type, document_key,
-                           sha256, byte_count, payload
-                    FROM web_release_staged_documents
-                    WHERE release_id=%s
+                    SELECT d.source_path, d.release_id, d.document_type, d.document_key,
+                           d.sha256, b.byte_count, b.payload
+                    FROM web_release_documents d
+                    JOIN web_release_document_blobs b ON b.sha256=d.sha256
+                    WHERE d.release_id=%s
                     """,
-                    (submission.release_id, submission.release_id),
+                    (submission.release_id,),
                 )
                 cursor.execute(
                     """

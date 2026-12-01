@@ -267,7 +267,7 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
 
 - 公开 GET 接口只读取当前 Web Release 引用的项目、统计和报告；
 - 受认证 POST 接口分别接收原始变化、规范变化、Project Insight、Analytics、Report，以及
-  Web Release 的有界文档批次和轻量提交记录；
+  Web Release 的内容寻址上传计划、有界文档批次和轻量提交记录；
 - 每次提交携带 `Idempotency-Key`，数据库记录内容哈希、资源 ID 和提交回执；
 - 不执行 LLM，不重新计算本地统计，不接受缺少 GPT-5.6 模型来源的 Insight；
 - 原始、规范、Project Insight、Analytics、Report 和 Web Release 按依赖顺序提交。
@@ -305,8 +305,8 @@ client.py ────────────→ submission_artifacts.py ──
 `/api/v1/web-releases/current` 通过 ETag 校验最新指针，再使用
 `/api/v1/web-releases/{release_id}/documents/{path}` 在一次候选提交内读取内容寻址文档；旧的
 current document 路径只保留迁移期兼容读取。写入只接受 Raw、Normalized、Project
-Insight、Analytics、Report 与 Web Release；Web Release 文档先分批暂存，再以 Manifest 原子
-提交，不存在整包 Publication 或数据库直写旁路。
+Insight、Analytics、Report 与 Web Release；Web Release 先用 Manifest 对账已有 SHA-256 Blob，
+只分批暂存缺失正文，再以 Manifest 原子提交，不存在整包 Publication 或数据库直写旁路。
 
 `ApiStore` 是数据库无关端口，`MySqlApiStore` 是当前唯一适配器。这个边界允许未来新增
 PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容别名。
@@ -317,7 +317,8 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 - 完整 Analytics 进入 RDS Analytics 层；Web Release 只包含页面可用的 Browser Projection；
 - Release 文档正文按 SHA-256 校验和去重；新 Release 成为 current 后回收旧 Release—文档映射及
   不再被 current 引用的正文；
-- 文档按有界批次幂等暂存，完整校验路径、字节数和 SHA-256 后原子切换当前 Release；
+- 上传计划按 SHA-256 复用持久 Blob 与同一 Release 已暂存正文；缺失正文按有界批次幂等暂存，
+  完整校验路径、字节数和 SHA-256 后原子切换当前 Release；
 - 禁止完整 `canonical.json`、`projects.json`、observations 和 association rules，单文档上限 500 KB；
 - Serving Bundle 只用于本地预览与静态部署；新 Bundle 原子切换后删除旧 Bundle。
 
@@ -328,6 +329,8 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 - 浏览器只接收当前页面所需 Chart Dataset / Spec 与引用闭包；完整统计表留在 Serving / RDS，
   避免把科研计算资产作为每位访问者的页面载荷；
 - Overview、Trends、Landscape、项目分页、搜索分片、项目详情和 Chart Dataset 独立加载；
+- 项目搜索分片由浏览器并发读取并保持 Manifest 顺序合并；版本化公开文档由 Web Nginx 使用有界
+  磁盘缓存吸收跨用户重复读取，current 与管理员路径不进入该缓存；
 - current 指针使用条件请求，当前内容可按哈希缓存；缓存内容先呈现，后台检查并切换新 Release；
 - 统一处理加载、错误、部分可用、过期和空状态；
 - 重要结果显示来源和限制。

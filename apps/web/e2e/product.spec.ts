@@ -218,7 +218,7 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   await page.goto('/')
 
   await expect(page).toHaveTitle('CID Insights · 中国独立开发者洞察')
-  await expect(page.getByRole('heading', { name: '看见项目，也看见项目背后的需求与趋势。' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /^看见项目，\s*也看见背后的需求与趋势。$/ })).toBeVisible()
   await expect(page.locator('.hero__facts').getByText(new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size), { exact: true })).toBeVisible()
   await expect(page.getByText(visibleProject, { exact: true }).first()).toBeVisible()
   await expect(page.getByText(/框架演示数据/)).toHaveCount(0)
@@ -1463,7 +1463,7 @@ test('slow secondary data does not block the overview shell', async ({ page }) =
   try {
     await expect(page.getByText('趋势信号正在单独加载…')).toBeVisible()
     await expect(page.getByText('正式报告正在单独加载…')).toBeVisible()
-    await expect(page.getByRole('heading', { name: '当前生态快照' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '当前样本快照' })).toBeVisible()
   } finally {
     releaseSecondaryRequests()
   }

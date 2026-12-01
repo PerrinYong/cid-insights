@@ -36,6 +36,6 @@ const chartIds = ['chart-snapshot-primary_domain', 'chart-snapshot-target_user',
 </template>
 
 <style scoped>
-.chart-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }.complete-data { display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 24px; }.complete-data h2 { margin-bottom: 4px; }.complete-data p { margin: 0; color: var(--ink-soft); }
-@media (max-width: 880px) { .chart-list { grid-template-columns: 1fr; }.complete-data { align-items: flex-start; flex-direction: column; } }
+.chart-list > div { min-width: 0; }.chart-list { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }.complete-data { display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 24px; }.complete-data h2 { margin-bottom: 4px; }.complete-data p { margin: 0; color: var(--ink-soft); }
+@media (max-width: 880px) { .chart-list { grid-template-columns: minmax(0,1fr); }.complete-data { align-items: flex-start; flex-direction: column; } }
 </style>

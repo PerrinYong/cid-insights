@@ -28,6 +28,7 @@
 
 ## 数据
 
+- [分析过程与真实结果导读](data/analysis-walkthrough.md)：原始记录、两次 LLM、统计公式、图表读法，以及当前数据与报告的实际结论和限制。
 - [数据模型](data/data-model.md)：核心实体、字段组和版本原则。
 - [DuckDB / Parquet 分析快照](data/analytical-snapshot.md)：持久分析层、关系表、SQL 对账与查询方式。
 - [研究统计与 Macro Insight](data/research-analytics.md)：测量口径、统计推断、冻结研究包、报告门禁与图表契约。

@@ -262,6 +262,16 @@ def test_web_release_document_batch_uses_set_lookup_and_batched_upsert() -> None
     assert "cursor.fetchall()" in source
 
 
+def test_web_release_commit_reuses_content_addressed_blobs_and_maps_the_full_manifest() -> None:
+    source = inspect.getsource(MySqlApiStore.submit_web_release)
+
+    assert "FROM web_release_document_blobs" in source
+    assert "available_hashes" in source
+    assert "cursor.executemany(" in source
+    assert "for item in manifest.files" in source
+    assert "JOIN web_release_document_blobs b ON b.sha256=d.sha256" in source
+
+
 def test_domain_migration_covers_incremental_source_project_and_insight_layers() -> None:
     migration = DEFAULT_MIGRATIONS_ROOT.joinpath("0001_domain.sql").read_text(encoding="utf-8")
 
