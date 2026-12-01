@@ -101,6 +101,7 @@ INSIGHT_REFRESH_CODEX_TIMEOUT_SECONDS = 130 * 60
 INCREMENTAL_RESEARCH_CODEX_TIMEOUT_SECONDS = 40 * 60
 INSIGHT_REFRESH_PROJECT_MAX_ATTEMPTS = 3
 INCREMENTAL_RESEARCH_MAX_WORKERS = 10
+INCREMENTAL_RESEARCH_FAILURE_STREAK_LIMIT = 3
 ATOMIC_REPLACE_MAX_ATTEMPTS = 20
 ATOMIC_REPLACE_INITIAL_DELAY_SECONDS = 0.05
 ATOMIC_REPLACE_MAX_DELAY_SECONDS = 0.5
@@ -2536,18 +2537,34 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
         target_jobs = jobs_needing_research[:research_limit]
         worker_count = min(INCREMENTAL_RESEARCH_MAX_WORKERS, len(target_jobs))
         failures: list[str] = []
+        started_count = 0
+        failure_streak = 0
+        refill_stopped = False
+        queued_jobs = iter(target_jobs)
         with ThreadPoolExecutor(
             max_workers=worker_count,
             thread_name_prefix="cid-incremental-research",
         ) as executor:
-            futures = {
-                executor.submit(
-                    run_automated_incremental_research_job,
-                    run_id=run_id,
-                    job_directory=job_directory,
-                ): job_directory
-                for job_directory in target_jobs
-            }
+            futures = {}
+
+            def refill() -> None:
+                nonlocal started_count
+                if refill_stopped:
+                    return
+                while len(futures) < worker_count:
+                    job_directory = next(queued_jobs, None)
+                    if job_directory is None:
+                        return
+                    futures[
+                        executor.submit(
+                            run_automated_incremental_research_job,
+                            run_id=run_id,
+                            job_directory=job_directory,
+                        )
+                    ] = job_directory
+                    started_count += 1
+
+            refill()
             while futures:
                 completed, _ = wait(futures, return_when=FIRST_COMPLETED)
                 for future in completed:
@@ -2557,13 +2574,23 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
                     except (ControlPlaneError, OSError, subprocess.SubprocessError) as error:
                         failures.append(f"{job_directory.name}: {error}")
                         print(f"Incremental research failed: {job_directory.name}: {error}")
+                        failure_streak += 1
+                        if failure_streak >= INCREMENTAL_RESEARCH_FAILURE_STREAK_LIMIT:
+                            refill_stopped = True
                     else:
+                        failure_streak = 0
                         print(f"Incremental research finished: {job_directory.name}")
+                if refill_stopped:
+                    print(
+                        "Research refill stopped after repeated Worker failures; "
+                        "draining active Workers."
+                    )
+                refill()
         summary = (
-            f"Program-managed incremental research finished: {len(target_jobs) - len(failures)} "
+            f"Program-managed incremental research finished: {started_count - len(failures)} "
             f"succeeded, {len(failures)} failed, "
-            f"{len(jobs_needing_research) - len(target_jobs)} "
-            "not selected in this invocation."
+            f"{len(jobs_needing_research) - started_count} "
+            "not started in this invocation."
         )
         scoped_summary_path.write_text(summary + "\n", encoding="utf-8")
         AGENT_SUMMARY_PATH.write_text(summary + "\n", encoding="utf-8")

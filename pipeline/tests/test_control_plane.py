@@ -2206,6 +2206,38 @@ def test_execute_research_uses_one_program_managed_worker_per_selected_job(
     assert "11 succeeded" in (tmp_path / "summary.md").read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize("intermittent", [False, True])
+def test_execute_research_drains_workers_after_repeated_failures(
+    monkeypatch, tmp_path, intermittent
+) -> None:
+    run_id = "maintenance-failure-streak"
+    pending_root = tmp_path / "data/runs" / run_id / "jobs/pending"
+    for index in range(20):
+        (pending_root / f"job-{index:02d}").mkdir(parents=True)
+    executed = []
+
+    def fail_job(*, run_id, job_directory):
+        executed.append(job_directory)
+        if not intermittent or len(executed) % 3:
+            raise cid_insights.ControlPlaneError("Worker unavailable")
+
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(cid_insights, "RESEARCH_HANDOFF_PATH", tmp_path / "latest.md")
+    monkeypatch.setattr(cid_insights, "AGENT_SUMMARY_PATH", tmp_path / "summary.md")
+    monkeypatch.setattr(cid_insights, "INCREMENTAL_RESEARCH_MAX_WORKERS", 1)
+    monkeypatch.setattr(cid_insights, "incremental_research_job_needs_execution", lambda _: True)
+    monkeypatch.setattr(cid_insights, "run_automated_incremental_research_job", fail_job)
+    with pytest.raises(cid_insights.ControlPlaneError, match="Workers failed"):
+        cid_insights.phase_research(run_id, limit=20, execute_agent=True)
+    assert len(executed) == (20 if intermittent else 3)
+    expected = (
+        "6 succeeded, 14 failed, 0 not started"
+        if intermittent
+        else ("0 succeeded, 3 failed, 17 not started")
+    )
+    assert expected in (tmp_path / "summary.md").read_text()
+
+
 def test_execute_research_skips_jobs_with_complete_worker_bundles(monkeypatch, tmp_path) -> None:
     run_id = "maintenance-resume"
     pending_root = tmp_path / "data/runs" / run_id / "jobs/pending"
