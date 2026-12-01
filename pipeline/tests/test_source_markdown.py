@@ -2,6 +2,7 @@ import hashlib
 import shutil
 from pathlib import Path
 
+from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record_input
 from cid_insights.contracts.source import IssueSeverity, SourceFileSnapshot, UpstreamSnapshot
 from cid_insights.source_markdown import parse_upstream_snapshot
 
@@ -12,6 +13,40 @@ SOURCE_DEFINITIONS = [
     ("game", "pages/README-Game.md", "game", False),
     ("archive_2018_2020", "pages/README-2018-2020.md", "general", True),
 ]
+
+
+def test_upstream_file_relocation_preserves_project_identity_and_research_inputs(
+    tmp_path: Path,
+) -> None:
+    snapshot, snapshots_root = _fixture_snapshot(tmp_path)
+    before = parse_upstream_snapshot(snapshot=snapshot, snapshots_root=snapshots_root)
+    paths = {
+        "programmer": ".github/pages/README-Programmer-Edition.md",
+        "game": ".github/pages/README-Game.md",
+        "archive_2018_2020": ".github/pages/README-Earlier-Projects.md",
+    }
+    files = []
+    for item in snapshot.files:
+        new_path = paths.get(item.source_id, item.source_path)
+        destination = snapshots_root / snapshot.snapshot_id / "files" / new_path
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        original = snapshots_root / snapshot.snapshot_id / item.storage_path
+        if destination != original:
+            shutil.copyfile(original, destination)
+        files.append(
+            item.model_copy(update={"source_path": new_path, "storage_path": f"files/{new_path}"})
+        )
+    after = parse_upstream_snapshot(
+        snapshot=snapshot.model_copy(update={"files": files}), snapshots_root=snapshots_root
+    )
+
+    def research_inputs(parsed):
+        return sorted(
+            (record.project_id, analysis_input_fingerprint(source_record_input(record)))
+            for record in parsed.records
+        )
+
+    assert research_inputs(after) == research_inputs(before)
 
 
 def _fixture_snapshot(tmp_path: Path) -> tuple[UpstreamSnapshot, Path]:

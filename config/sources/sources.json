@@ -11,19 +11,19 @@
     },
     {
       "id": "programmer",
-      "path": "pages/README-Programmer-Edition.md",
+      "path": ".github/pages/README-Programmer-Edition.md",
       "audience": "developer",
       "archived": false
     },
     {
       "id": "game",
-      "path": "pages/README-Game.md",
+      "path": ".github/pages/README-Game.md",
       "audience": "game",
       "archived": false
     },
     {
       "id": "archive_2018_2020",
-      "path": "pages/README-2018-2020.md",
+      "path": ".github/pages/README-Earlier-Projects.md",
       "audience": "general",
       "archived": true
     }
