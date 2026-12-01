@@ -28,6 +28,32 @@ ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY_PATH = Path(__file__).resolve().parents[2] / "config" / "quality" / "defaults.json"
 
 
+@pytest.mark.parametrize(
+    "relative_path",
+    [
+        "pending/job/output/project-analysis.json",
+        "pending/job/research-attempts.json",
+        "validated/job/analysis-job.json",
+        "failed/job/analysis-job.json",
+    ],
+)
+def test_reprepare_refuses_started_or_processed_jobs(tmp_path: Path, relative_path: str) -> None:
+    target = tmp_path / "jobs" / relative_path
+    target.parent.mkdir(parents=True)
+    target.write_text("{}", encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot re-prepare"):
+        daily_workflow._check_daily_reprepare_is_unstarted(tmp_path)
+    assert target.read_text(encoding="utf-8") == "{}"
+
+
+def test_reprepare_allows_only_unstarted_pending_jobs(tmp_path: Path) -> None:
+    target = tmp_path / "jobs/pending/job/analysis-job.json"
+    target.parent.mkdir(parents=True)
+    target.write_text("{}", encoding="utf-8")
+    (target.parent / "output").mkdir()
+    daily_workflow._check_daily_reprepare_is_unstarted(tmp_path)
+
+
 def _write_analysis_run(
     analysis_root: Path,
     record: SourceRecord,
@@ -148,6 +174,28 @@ def _prepare(
         local_repository=repository,
     )
     return PreparedRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+
+
+def test_reprepare_archives_unstarted_queue_before_replacing_it(tmp_path: Path) -> None:
+    repository, manifest_path = _create_source_repository(tmp_path)
+    runs_root = tmp_path / "runs"
+    arguments = dict(
+        runs_root=runs_root, run_id="repair", repository=repository, manifest_path=manifest_path
+    )
+    first = _prepare(**arguments)
+    pending = runs_root / "repair/jobs/pending"
+    obsolete = pending / "obsolete/analysis-job.json"
+    obsolete.parent.mkdir()
+    obsolete.write_text("{}", encoding="utf-8")
+    second = _prepare(**arguments)
+    assert second.analysis_job_count == first.analysis_job_count
+    assert len(list(pending.iterdir())) == second.analysis_job_count
+    assert not obsolete.exists()
+    archived = list(
+        (runs_root / "repair/logs").glob("reprepared-pending-*/pending/obsolete/analysis-job.json")
+    )
+    assert len(archived) == 1
+    assert archived[0].read_text(encoding="utf-8") == "{}"
 
 
 def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(

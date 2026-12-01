@@ -510,16 +510,17 @@ def test_control_parser_accepts_desktop_worker_session_binding() -> None:
     assert arguments.worker_session == ["worker-01=thread-a"]
 
 
-def test_prepare_retries_the_same_created_run(monkeypatch) -> None:
+@pytest.mark.parametrize("identity_repair", [False, True])
+def test_prepare_retries_the_same_created_run(monkeypatch, identity_repair) -> None:
     running = {
         "safe_to_start_daily_run": False,
         "active_run_count": 1,
-        "operator_attention_required": False,
+        "operator_attention_required": identity_repair,
         "runs": [
             {
                 "run_id": "maintenance-test",
                 "recommended_action": "prepare",
-                "issues": [],
+                "issues": [{"code": "stale_source_identity_decisions"}] if identity_repair else [],
             }
         ],
     }

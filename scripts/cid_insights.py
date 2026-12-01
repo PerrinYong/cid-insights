@@ -1660,7 +1660,15 @@ def phase_prepare(run_id: str) -> None:
             and matching_run.get("recommended_action") == "prepare"
             and not matching_run.get("issues")
         )
-        if not retrying_same_created_run:
+        repairing_same_identity_run = (
+            matching_run is not None
+            and inspection.get("active_run_count") == 1
+            and {issue["code"] for issue in matching_run.get("issues", [])}
+            == {"stale_source_identity_decisions"}
+        )
+        # The pipeline additionally refuses re-prepare once any research output,
+        # Attempt ledger or validated/review/failed Job exists.
+        if not (retrying_same_created_run or repairing_same_identity_run):
             raise ControlPlaneError(
                 "A new daily run is not safe. Run Inspect and resolve the active run or "
                 "operator issue."

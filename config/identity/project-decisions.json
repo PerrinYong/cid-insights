@@ -1,7 +1,75 @@
 {
   "schema_version": "1.0",
-  "policy_version": "2026.2",
+  "policy_version": "2026.3",
   "decisions": [
+    {
+      "decision_id": "identity-decision-c78e6677545add02adbf",
+      "disposition": "keep_separate",
+      "status": "active",
+      "project_ids": [
+        "project-056606d0339a4349e7c5",
+        "project-932cb0b116f98a23641b"
+      ],
+      "canonical_project_id": null,
+      "reason": "上游区分 Pake 开源 Rust 构建工具与无需安装开发环境、按额度买断的桌面 App 打包服务。共享品牌和开发者不等于同一交付产品，保留两者的产品与商业边界。",
+      "evidence_urls": [
+        "https://pake.run/",
+        "https://github.com/tw93/pake"
+      ],
+      "decided_at": "2026-12-01T20:23:00Z",
+      "decided_by": "codex-maintenance-20261202"
+    },
+    {
+      "decision_id": "identity-decision-8111512b0c59fe663a4e",
+      "disposition": "keep_separate",
+      "status": "active",
+      "project_ids": [
+        "project-067c5c1a45c5b65507e4",
+        "project-99467c03e4fe2e941dac"
+      ],
+      "canonical_project_id": null,
+      "reason": "上游分别描述开源命令行 mo 工具与一次买断的原生清理产品。共享品牌和开发者，但交付形态与商业边界不同，保持独立，避免将开源许可或付费能力互相归属。",
+      "evidence_urls": [
+        "https://github.com/tw93/mole",
+        "https://mole.fit/"
+      ],
+      "decided_at": "2026-12-01T20:23:00Z",
+      "decided_by": "codex-maintenance-20261202"
+    },
+    {
+      "decision_id": "identity-decision-eda432df49812fed77cb",
+      "disposition": "merge",
+      "status": "active",
+      "project_ids": [
+        "project-3e334b3792e0c6bb6e48",
+        "project-f270816f7de3ee1900cc"
+      ],
+      "canonical_project_id": "project-f270816f7de3ee1900cc",
+      "reason": "同一开发者、同名社区导航站、相同插件目录与功能；源码记录明确链接当前线上站点。合并源码与部署入口，保留已有网站项目身份。",
+      "evidence_urls": [
+        "https://github.com/the-beating-light-of-the-nail/dsh-meme-hub-site",
+        "https://dsh-meme-hub.cdqyfdbymn.me/"
+      ],
+      "decided_at": "2026-12-01T20:23:00Z",
+      "decided_by": "codex-maintenance-20261202"
+    },
+    {
+      "decision_id": "identity-decision-e9055f73fb43bab9d7c4",
+      "disposition": "merge",
+      "status": "active",
+      "project_ids": [
+        "project-4053379e3b078b4e2ae5",
+        "project-a76066c36883b36ae835"
+      ],
+      "canonical_project_id": "project-4053379e3b078b4e2ae5",
+      "reason": "同一域名的英语路径与根路径，开发者身份相同，均提供公开视频链接下载；新增记录扩展支持站点描述，保留已有项目身份。",
+      "evidence_urls": [
+        "https://easydown.org/en",
+        "https://easydown.org/"
+      ],
+      "decided_at": "2026-12-01T20:23:00Z",
+      "decided_by": "codex-maintenance-20261202"
+    },
     {
       "decision_id": "identity-decision-becc4c6fbaec8ba5ac00",
       "disposition": "merge",
@@ -93,17 +161,109 @@
   ],
   "source_record_decisions": [
     {
+      "decision_id": "source-identity-decision-11e2977bd58177aa4dd1",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://flowaivideo.org/",
+      "assignments": [
+        {
+          "source_record_id": "record-11e2977bd58177aa4dd1",
+          "project_id": "project-6f1374c980d6ddc6b63a"
+        },
+        {
+          "source_record_id": "record-4b7f8b61c9cda29cbae6",
+          "project_id": "project-6f1374c980d6ddc6b63a"
+        }
+      ],
+      "reason": "同一网址、相同名称，均描述文字或图片生成视频；投稿人展示差异不构成不同产品，合并记录但不据此验证开发者归属。",
+      "evidence_urls": [
+        "https://flowaivideo.org/",
+        "https://github.com/1c7/chinese-independent-developer/tree/0996e9081ffc4fc0907aaa9a7cbe06a6f8fa5ca8"
+      ],
+      "decided_at": "2026-12-01T20:23:00Z",
+      "decided_by": "codex-maintenance-20261202"
+    },
+    {
+      "decision_id": "source-identity-decision-5a914e6f3349a0f29989",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://github.com/ethanyoq/whisper-input",
+      "assignments": [
+        {
+          "source_record_id": "record-5a914e6f3349a0f29989",
+          "project_id": "project-c49db8abb615043375ca"
+        },
+        {
+          "source_record_id": "record-eab3290f3449455a83a7",
+          "project_id": "project-c49db8abb615043375ca"
+        }
+      ],
+      "reason": "同一开发者的同一仓库，英文名和中文品牌名均描述全局快捷键语音转文本与模型可选能力；保留一个产品身份。",
+      "evidence_urls": [
+        "https://github.com/ethanyoq/whisper-input",
+        "https://github.com/1c7/chinese-independent-developer/tree/0996e9081ffc4fc0907aaa9a7cbe06a6f8fa5ca8"
+      ],
+      "decided_at": "2026-12-01T20:23:00Z",
+      "decided_by": "codex-maintenance-20261202"
+    },
+    {
+      "decision_id": "source-identity-decision-bee6b0c398fdc0f40f4a",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://upscayl.app/",
+      "assignments": [
+        {
+          "source_record_id": "record-bee6b0c398fdc0f40f4a",
+          "project_id": "project-c88d35489c6f8bf4b039"
+        },
+        {
+          "source_record_id": "record-c6395f9aa68f1d99277a",
+          "project_id": "project-c88d35489c6f8bf4b039"
+        }
+      ],
+      "reason": "同一网址且图片放大、增强清晰度的核心任务一致；名称后缀和投稿人差异不构成不同产品，不将其等同于其他同名开源项目。",
+      "evidence_urls": [
+        "https://upscayl.app/",
+        "https://github.com/1c7/chinese-independent-developer/tree/0996e9081ffc4fc0907aaa9a7cbe06a6f8fa5ca8"
+      ],
+      "decided_at": "2026-12-01T20:23:00Z",
+      "decided_by": "codex-maintenance-20261202"
+    },
+    {
+      "decision_id": "source-identity-decision-c3ab50748eb138c0842f",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://wheelpage.com/zh",
+      "assignments": [
+        {
+          "source_record_id": "record-c3ab50748eb138c0842f",
+          "project_id": "project-15b4e0e05a3dbffdb5b9"
+        },
+        {
+          "source_record_id": "record-cbad6cfa5173fc0864ac",
+          "project_id": "project-15b4e0e05a3dbffdb5b9"
+        }
+      ],
+      "reason": "同一中文入口，两条记录均描述配置选项后用转盘抽签或决策；开发者展示名差异不构成独立产品。",
+      "evidence_urls": [
+        "https://wheelpage.com/zh",
+        "https://github.com/1c7/chinese-independent-developer/tree/0996e9081ffc4fc0907aaa9a7cbe06a6f8fa5ca8"
+      ],
+      "decided_at": "2026-12-01T20:23:00Z",
+      "decided_by": "codex-maintenance-20261202"
+    },
+    {
       "decision_id": "source-identity-decision-ec71dc3cdc2200444ecc",
       "disposition": "keep_separate",
       "status": "active",
       "canonical_project_url": "https://xujingyichang.top/",
       "assignments": [
         {
-          "source_record_id": "record-eb1d3f921718be5a0f60",
+          "source_record_id": "record-2e71c54517fe1bfd22d1",
           "project_id": "project-15f09c503e9c39bdd955"
         },
         {
-          "source_record_id": "record-cfac39ba70ad808d6a43",
+          "source_record_id": "record-9dfd2e42aa001cc0b735",
           "project_id": "project-4e25341f1de5351b4965"
         }
       ],
@@ -122,11 +282,11 @@
       "canonical_project_url": "https://svgviewer.app/svg-converter",
       "assignments": [
         {
-          "source_record_id": "record-ad8f2a0249696b42c6d9",
+          "source_record_id": "record-955e82360c9d9ca2dd68",
           "project_id": "project-85e6f13f17c988ada069"
         },
         {
-          "source_record_id": "record-a8258638c01c14c6a800",
+          "source_record_id": "record-21eb61a028a9dcd54d4e",
           "project_id": "project-ec09de1e7d639a16a560"
         }
       ],
@@ -145,11 +305,11 @@
       "canonical_project_url": "https://viewpre.com/",
       "assignments": [
         {
-          "source_record_id": "record-a1402feba25c0d99d560",
+          "source_record_id": "record-f392e4d6e6a308a39b47",
           "project_id": "project-90c56dfad472a85574bb"
         },
         {
-          "source_record_id": "record-13c78f5972c71fc555ac",
+          "source_record_id": "record-6befccad433615079e81",
           "project_id": "project-f881adc523e35ce146e7"
         }
       ],
@@ -168,11 +328,11 @@
       "canonical_project_url": "https://github.com/vioao",
       "assignments": [
         {
-          "source_record_id": "record-9dd441ccfb685a7c1b52",
+          "source_record_id": "record-3a68d48c9ede80ffc70b",
           "project_id": "project-1316ee4f8267447c3bac"
         },
         {
-          "source_record_id": "record-3141a2c58da91eecf0de",
+          "source_record_id": "record-56e075f1aa1456d97169",
           "project_id": "project-b9464f73e6e565fdcf27"
         }
       ],
@@ -191,11 +351,11 @@
       "canonical_project_url": "https://91huajian.cn/",
       "assignments": [
         {
-          "source_record_id": "record-03689409a5d1f0ad4845",
+          "source_record_id": "record-bf3e52e4bbb6c234deb6",
           "project_id": "project-4f5c6585085cd1e2baca"
         },
         {
-          "source_record_id": "record-5dab3d9b269c6f0cd297",
+          "source_record_id": "record-541708f12bc18b0f5a76",
           "project_id": "project-4f5c6585085cd1e2baca"
         }
       ],
@@ -214,11 +374,11 @@
       "canonical_project_url": "https://aiclonevoicefree.com/",
       "assignments": [
         {
-          "source_record_id": "record-4a19c12e6026f285a9e6",
+          "source_record_id": "record-63d7bb742476ff3175ec",
           "project_id": "project-b71aec75e72ee0a9f514"
         },
         {
-          "source_record_id": "record-e50c5eb2bc5ba4430740",
+          "source_record_id": "record-52ce69c9b1e54233d4e4",
           "project_id": "project-b71aec75e72ee0a9f514"
         }
       ],
@@ -238,11 +398,11 @@
       "canonical_project_url": "https://aiteach.tools/",
       "assignments": [
         {
-          "source_record_id": "record-cca3eb9cee42a5bc31a3",
+          "source_record_id": "record-ef20ffb88f1972a252e0",
           "project_id": "project-ff68dc8c12fd7e542a2b"
         },
         {
-          "source_record_id": "record-237ce3ecca5ea64a507a",
+          "source_record_id": "record-c018e396d995308ff0cd",
           "project_id": "project-ff68dc8c12fd7e542a2b"
         }
       ],
@@ -261,11 +421,11 @@
       "canonical_project_url": "https://apps.apple.com/cn/app/id6448924181",
       "assignments": [
         {
-          "source_record_id": "record-658dbe2c6828a21e632f",
+          "source_record_id": "record-293360cbc4be23ed98b1",
           "project_id": "project-244537381b341ee1798d"
         },
         {
-          "source_record_id": "record-7ec116100afc54670d13",
+          "source_record_id": "record-bde15584e146e7d8b3b5",
           "project_id": "project-244537381b341ee1798d"
         }
       ],
@@ -285,11 +445,11 @@
       "canonical_project_url": "https://asmrvideo.ai/",
       "assignments": [
         {
-          "source_record_id": "record-6f19af8da4024b827b46",
+          "source_record_id": "record-491864b4fa9f024d6434",
           "project_id": "project-771d1b115f58c9b5e99f"
         },
         {
-          "source_record_id": "record-f5f30fcd4761a925baf5",
+          "source_record_id": "record-51cb6d8107d844ec79a3",
           "project_id": "project-771d1b115f58c9b5e99f"
         }
       ],
@@ -308,11 +468,11 @@
       "canonical_project_url": "https://github.com/bistutu/fluentread",
       "assignments": [
         {
-          "source_record_id": "record-249dfefd65134290359d",
+          "source_record_id": "record-c4db2104efe23d3b164f",
           "project_id": "project-21adc4bdedf87d6eca9f"
         },
         {
-          "source_record_id": "record-660365dbde3b0a3d4283",
+          "source_record_id": "record-a27fdca86a3d75fc8a21",
           "project_id": "project-21adc4bdedf87d6eca9f"
         }
       ],
@@ -332,7 +492,7 @@
       "canonical_project_url": "https://github.com/ethanyoq/agent-xiaohongshu-workbench",
       "assignments": [
         {
-          "source_record_id": "record-fb80220ad1613133c3c1",
+          "source_record_id": "record-041ec4838fda9df82b1d",
           "project_id": "project-4ed91ce77a11a51b7e39"
         },
         {
@@ -356,11 +516,11 @@
       "canonical_project_url": "https://headset.xin/mypassword",
       "assignments": [
         {
-          "source_record_id": "record-7728591af172c65d67ba",
+          "source_record_id": "record-d7732d1004b7da8ed670",
           "project_id": "project-0443c632aabbca6db97b"
         },
         {
-          "source_record_id": "record-16602e4c14c37c0a021f",
+          "source_record_id": "record-ad41c926b50867001942",
           "project_id": "project-0443c632aabbca6db97b"
         }
       ],
@@ -401,7 +561,7 @@
       "canonical_project_url": "https://intent-leads.com/",
       "assignments": [
         {
-          "source_record_id": "record-e6de581dc55d066749c0",
+          "source_record_id": "record-04d1f785bcc5dce9ed31",
           "project_id": "project-f77e0475237be5c62431"
         },
         {
@@ -425,11 +585,11 @@
       "canonical_project_url": "https://kestrel-task.cn/",
       "assignments": [
         {
-          "source_record_id": "record-adb1a495d8dbbb93fba4",
+          "source_record_id": "record-93f1cf56f34ba46c69d4",
           "project_id": "project-9265fc9689a20043f390"
         },
         {
-          "source_record_id": "record-87069d3848d306e9633b",
+          "source_record_id": "record-8fdbec48d1cdc952a145",
           "project_id": "project-9265fc9689a20043f390"
         }
       ],
@@ -448,11 +608,11 @@
       "canonical_project_url": "https://mkdirs.com/",
       "assignments": [
         {
-          "source_record_id": "record-25f3a816b48f3f0fe022",
+          "source_record_id": "record-741a74baadcbeb07dd1f",
           "project_id": "project-4d76b3812317c48d5f15"
         },
         {
-          "source_record_id": "record-d415e274cd842d9c58c1",
+          "source_record_id": "record-aad77733e47357cba76d",
           "project_id": "project-4d76b3812317c48d5f15"
         }
       ],
@@ -471,11 +631,11 @@
       "canonical_project_url": "https://mksaas.com/",
       "assignments": [
         {
-          "source_record_id": "record-af3140b152319adf2df1",
+          "source_record_id": "record-31db3de70dc1c3d28f7a",
           "project_id": "project-5f3690b16d4095893304"
         },
         {
-          "source_record_id": "record-98794e1bc97d84a0fc2d",
+          "source_record_id": "record-1336c06f633d88ce1d8b",
           "project_id": "project-5f3690b16d4095893304"
         }
       ],
@@ -494,11 +654,11 @@
       "canonical_project_url": "https://photog.art/",
       "assignments": [
         {
-          "source_record_id": "record-5a93ca7af604d04f1ee7",
+          "source_record_id": "record-a39730ca47105248b3e2",
           "project_id": "project-1ee8e49241301f32af6f"
         },
         {
-          "source_record_id": "record-c33d82bfeeb99109b547",
+          "source_record_id": "record-afd02bfc8effbcbd2e2d",
           "project_id": "project-1ee8e49241301f32af6f"
         }
       ],
@@ -518,11 +678,11 @@
       "canonical_project_url": "https://ruanzhu.pro/",
       "assignments": [
         {
-          "source_record_id": "record-bf234734b24133804ae3",
+          "source_record_id": "record-bfc39a77311243f77b2a",
           "project_id": "project-e707eb69b2b66f6679f6"
         },
         {
-          "source_record_id": "record-b73edea152e0ebba5470",
+          "source_record_id": "record-344643c04af7bd4499b5",
           "project_id": "project-e707eb69b2b66f6679f6"
         }
       ],
@@ -541,11 +701,11 @@
       "canonical_project_url": "https://runwayaleph.net/",
       "assignments": [
         {
-          "source_record_id": "record-cd05e1110934b3f0bc70",
+          "source_record_id": "record-f9206c4beba0fb1c4476",
           "project_id": "project-27820dae0777baf7e659"
         },
         {
-          "source_record_id": "record-14d34240f9a5ed845700",
+          "source_record_id": "record-561a0e00f6b705bf151d",
           "project_id": "project-27820dae0777baf7e659"
         }
       ],
@@ -565,11 +725,11 @@
       "canonical_project_url": "https://samtts.com/",
       "assignments": [
         {
-          "source_record_id": "record-f55d1ebae68d091dfd44",
+          "source_record_id": "record-15e293d919001e855e72",
           "project_id": "project-3a47668a2150b7c25e55"
         },
         {
-          "source_record_id": "record-d92723ed08c5275c27e7",
+          "source_record_id": "record-63e51e92aec63ed45984",
           "project_id": "project-3a47668a2150b7c25e55"
         }
       ],
@@ -613,7 +773,7 @@
       "canonical_project_url": "https://tradersignal.org/",
       "assignments": [
         {
-          "source_record_id": "record-76870113b8106a7a180d",
+          "source_record_id": "record-5257124b801b65087d83",
           "project_id": "project-0e91854bfc2dffe144a1"
         },
         {
@@ -637,11 +797,11 @@
       "canonical_project_url": "https://yft.design/",
       "assignments": [
         {
-          "source_record_id": "record-66f5a3f729c08bff1efb",
+          "source_record_id": "record-470ebda3a48c8adf1afd",
           "project_id": "project-f78377558773e5ed2ffe"
         },
         {
-          "source_record_id": "record-539a35e8a460f031cc33",
+          "source_record_id": "record-ed996e469123c6388b8a",
           "project_id": "project-f78377558773e5ed2ffe"
         }
       ],

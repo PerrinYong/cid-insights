@@ -854,6 +854,22 @@ def prepare_content_quality_refresh_run(
     return summary_path
 
 
+def _check_daily_reprepare_is_unstarted(run_directory: Path) -> None:
+    jobs_root = run_directory / "jobs"
+    if not jobs_root.is_dir():
+        return
+    for path in jobs_root.rglob("*"):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(jobs_root)
+        if (
+            len(relative.parts) != 3
+            or relative.parts[0] != "pending"
+            or path.name != "analysis-job.json"
+        ):
+            raise ValueError("cannot re-prepare a run with research output or Attempt state")
+
+
 def prepare_daily_run(
     *,
     runs_root: Path,
@@ -880,6 +896,7 @@ def prepare_daily_run(
             raise ValueError(f"daily run {run_id!r} is already completed; use a new run_id")
 
     run_directory = create_daily_run_workspace(runs_root, run_id)
+    _check_daily_reprepare_is_unstarted(run_directory)
     source_manifest = load_source_manifest(source_manifest_path)
     source_snapshot = capture_upstream_snapshot(
         manifest=source_manifest,
@@ -968,8 +985,15 @@ def prepare_daily_run(
         job.project_id not in analyzed_project_ids and job.project_id in queued_project_ids
         for job in candidate_jobs
     )
+    # Reconcile the complete candidate queue after an identity repair. Keep the
+    # unstarted prior manifests for audit; no outputs or Attempt state may move.
+    pending_directory = run_directory / "jobs" / "pending"
+    if any(pending_directory.iterdir()):
+        archive = Path(tempfile.mkdtemp(prefix="reprepared-pending-", dir=run_directory / "logs"))
+        shutil.move(str(pending_directory), str(archive / "pending"))
+        pending_directory.mkdir()
     for job in jobs:
-        job_directory = run_directory / "jobs" / "pending" / job.job_id
+        job_directory = pending_directory / job.job_id
         _write_contract(job_directory / "analysis-job.json", job)
         (job_directory / "output").mkdir(parents=True, exist_ok=True)
 
