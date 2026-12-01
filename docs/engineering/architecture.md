@@ -179,7 +179,8 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
   程序释放预约、加入有界项目重试队列并立即补位，只有重试耗尽才汇总为 attention；Main Session
   只监督低频心跳、系统性异常和语义检查点；
 - 程序化单项目 Worker 忽略桌面用户配置与用户/项目 execpolicy rules，并禁用 Apps、插件/MCP、
-  code-mode host、多 Agent、Goals、Hooks、多媒体和工作区依赖等无关宿主，只保留内置文件/Shell
+  多 Agent、Goals、Hooks、多媒体和工作区依赖等无关宿主；保留 GPT-6.2 Sol 的 `code_mode_only`
+  必需 code-mode host，以提供内置文件/Shell
   与 live Web Search。Windows Worker 显式使用 `unelevated` workspace-write 沙箱，避免忽略用户
   配置后退化为只读；共享仓库可读，写权限仍限于当前单项目 Run。监督器的
   确定性 Pipeline 子命令直接复用当前 Python，避免每项校验和晋级再派生 `uv run` 进程及共享缓存竞争；

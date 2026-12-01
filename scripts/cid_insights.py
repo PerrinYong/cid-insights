@@ -149,8 +149,6 @@ PROGRAM_MANAGED_CODEX_DISABLED_FEATURES = (
     "browser_use",
     "browser_use_external",
     "browser_use_full_cdp_access",
-    "code_mode",
-    "code_mode_host",
     "computer_use",
     "goals",
     "hooks",
@@ -1975,7 +1973,7 @@ def run_codex_research(
     program_managed_worker: bool = False,
     timeout_seconds: int | None = None,
 ) -> None:
-    executable = shutil.which("codex")
+    executable = os.environ.get("CID_INSIGHTS_CODEX_EXECUTABLE") or shutil.which("codex")
     if executable is None:
         raise ControlPlaneError(
             "Codex CLI is unavailable. Install or expose 'codex', then retry; "
@@ -1985,11 +1983,15 @@ def run_codex_research(
     if program_managed_worker:
         # Single-project Workers only need the built-in shell/file tools and live
         # web search. Avoid loading the desktop user's plugins, MCP servers,
-        # collaboration surfaces, code-mode host, and multimedia runtimes once
+        # collaboration surfaces and multimedia runtimes once
         # per slot; those helpers otherwise multiply process and memory use. The
         # controlled Run sandbox replaces user/project execpolicy rules so a
         # personal allow-list cannot silently block the required shell tools.
         arguments.extend(("--ignore-user-config", "--ignore-rules"))
+        # GPT-6.2 Sol's catalog declares code_mode_only: this host is required
+        # for file/Shell tools, not an optional plugin surface.
+        arguments.extend(("--enable", "code_mode", "--enable", "code_mode_host"))
+        arguments.extend(("--config", "project_doc_max_bytes=65536"))
         for feature in PROGRAM_MANAGED_CODEX_DISABLED_FEATURES:
             arguments.extend(("--disable", feature))
     arguments.extend(
@@ -2263,6 +2265,11 @@ def run_automated_incremental_research_job(*, run_id: str, job_directory: Path) 
         program_managed_worker=True,
         timeout_seconds=INCREMENTAL_RESEARCH_CODEX_TIMEOUT_SECONDS,
     )
+    if incremental_research_job_needs_execution(job_directory):
+        raise ControlPlaneError(
+            f"Worker exited without a complete research bundle: {job_directory.name}; "
+            "inspect agent-last-message.md and codex-events.jsonl before retrying."
+        )
 
 
 def incremental_research_job_needs_execution(job_directory: Path) -> bool:
@@ -2378,7 +2385,7 @@ def run_codex_macro_insight(
     handoff_path: Path,
     agent_summary_path: Path,
 ) -> None:
-    executable = shutil.which("codex")
+    executable = os.environ.get("CID_INSIGHTS_CODEX_EXECUTABLE") or shutil.which("codex")
     if executable is None:
         raise ControlPlaneError(
             f"Codex CLI is unavailable. The macro Prompt remains at {handoff_path}."

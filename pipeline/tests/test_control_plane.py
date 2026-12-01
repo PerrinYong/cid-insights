@@ -791,6 +791,13 @@ def test_automated_codex_project_research_is_ephemeral_and_machine_readable(
     }
     assert disabled_features == set(cid_insights.PROGRAM_MANAGED_CODEX_DISABLED_FEATURES)
     assert "shell_tool" not in disabled_features
+    assert "code_mode_host" not in disabled_features
+    enabled_features = {
+        captured_arguments[index + 1]
+        for index, value in enumerate(captured_arguments[:-1])
+        if value == "--enable"
+    }
+    assert {"code_mode", "code_mode_host"} <= enabled_features
     assert 'web_search="live"' in captured_arguments
     if os.name == "nt":
         assert (
@@ -801,6 +808,35 @@ def test_automated_codex_project_research_is_ephemeral_and_machine_readable(
     assert captured_options["cwd"] == job_directory
     assert captured_arguments[captured_arguments.index("--cd") + 1] == str(job_directory)
     assert captured_communicate["timeout"] == cid_insights.INSIGHT_REFRESH_CODEX_TIMEOUT_SECONDS
+
+
+@pytest.mark.parametrize("missing_bundle", [True, False])
+def test_incremental_worker_requires_bundle_not_just_zero_exit(
+    monkeypatch, tmp_path, missing_bundle
+):
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    job_directory = tmp_path / "data/runs/test/jobs/pending/job"
+    job_directory.mkdir(parents=True)
+    (job_directory / "analysis-job.json").write_text(
+        json.dumps({"output_directory": "data/runs/test/jobs/pending/job/output"}), encoding="utf-8"
+    )
+    monkeypatch.setattr(cid_insights, "render_research_handoff", lambda **kwargs: "Research")
+    monkeypatch.setattr(cid_insights, "research_launch_environment", lambda **kwargs: {})
+    monkeypatch.setattr(cid_insights, "run_codex_research", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        cid_insights, "incremental_research_job_needs_execution", lambda _: missing_bundle
+    )
+    if missing_bundle:
+        with pytest.raises(
+            cid_insights.ControlPlaneError, match="without a complete research bundle"
+        ):
+            cid_insights.run_automated_incremental_research_job(
+                run_id="test", job_directory=job_directory
+            )
+    else:
+        cid_insights.run_automated_incremental_research_job(
+            run_id="test", job_directory=job_directory
+        )
 
 
 def test_content_refresh_starts_supported_automatic_worker_count(monkeypatch) -> None:
