@@ -26,6 +26,10 @@ def test_publication_policy_requires_gpt_5_6_or_later() -> None:
         provenance_policy,
     )
     assert analysis_run_meets_provenance_policy(
+        run.model_copy(update={"model": "gpt-6.2-sol"}),
+        provenance_policy,
+    )
+    assert analysis_run_meets_provenance_policy(
         run.model_copy(update={"model": "gpt-6"}),
         provenance_policy,
     )
@@ -62,7 +66,7 @@ def test_local_automation_matches_daily_schedule_and_model_policy() -> None:
     local_automation = schedule["local_automation"]
     prepare_phase = next(item for item in schedule["cadence"] if item["phase"] == "prepare")
 
-    assert schedule["version"] == "1.5"
+    assert schedule["version"] == "1.6"
     assert local_automation["automation_id"] == "cid-insights"
     assert local_automation["execution_environment"] == "local"
     assert local_automation["at"] == prepare_phase["at"]

@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import PurePosixPath
 from typing import Any, Literal
 
+from cid_insights.analysis_provenance import model_meets_minimum_family
 from cid_insights.contracts.analysis import (
     AgentRun,
     AnalysisExecutionRecord,
@@ -142,7 +143,7 @@ class ProjectInsightSubmission(ContractModel):
             raise ValueError("project_id must match throughout a project Insight submission")
         if self.analysis.schema_version != "2.2":
             raise ValueError("online project Insight submissions require Project Analysis 2.2")
-        if not self.agent_run.model.lower().startswith("gpt-5.6"):
+        if not model_meets_minimum_family(self.agent_run.model, "gpt-5.6"):
             raise ValueError("online project Insight submissions require GPT-5.6 or later")
         if (
             self.analysis_job is not None
@@ -390,7 +391,7 @@ class MacroInsightSubmission(ContractModel):
             evidence=self.evidence,
             run=self.agent_run,
         )
-        if not self.agent_run.model.lower().startswith("gpt-5.6"):
+        if not model_meets_minimum_family(self.agent_run.model, "gpt-5.6"):
             raise ValueError("online Macro Insight submissions require GPT-5.6 or later")
         if self.agent_run.reasoning_effort != "medium":
             raise ValueError("online Macro Insight submissions require medium reasoning")

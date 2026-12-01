@@ -300,7 +300,7 @@ def _write_macro_output(job_path: Path) -> Path:
             "report_id": job["report_id"],
             "data_version": job["data_version"],
             "agent": "codex",
-            "model": "gpt-5.6-sol",
+            "model": "gpt-6.2-sol",
             "execution_surface": "codex_cli",
             "reasoning_effort": "medium",
             "service_tier": "standard",
@@ -352,7 +352,7 @@ def test_macro_job_and_bundle_are_idempotent_and_reproducible(tmp_path: Path) ->
     )
 
     assert repeated_job_path == job_path
-    assert bundle.job.required_model == "gpt-5.6-sol"
+    assert bundle.job.required_model == "gpt-6.2-sol"
     assert bundle.job.required_reasoning_effort == "medium"
     assert bundle.job.required_service_tier == "standard"
     assert bundle.job.prompt_version == "macro-insight-2.8"

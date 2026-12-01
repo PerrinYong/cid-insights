@@ -56,7 +56,7 @@ Analysis Artifact。默认由程序保证项目不重复、写入不冲突、Wor
 
 ## 约束
 
-- 单项目模型固定为 `gpt-5.6-terra`、`medium`、Standard（非 Fast）。
+- 单项目模型固定为 `gpt-6.2-sol`、`medium`、Standard（非 Fast）。
 - Job、来源指纹、活动 Attempt 与正式资产是去重依据；Main Session 和 Worker 不自行猜测队列。
 - 当前 Job 如提供 prior analysis，只把它作为只读研究上下文；仍须产出符合当前 Schema、Prompt、
   Evidence 和 Taxonomy 的完整结果。入口 Prompt 不描述历史版本迁移。

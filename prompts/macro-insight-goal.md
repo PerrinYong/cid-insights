@@ -25,7 +25,7 @@ Agent 只承担不可确定的语义解释。Main Session 负责启动和监督�
    - 总体结构：使用 `topic`，主题为“总体结构”，周期覆盖启动消息指定的完整观察范围。
 4. 运行 `MacroResearch -RunId <macro-job-id>` 生成运行独占的 `agent-request.md`，并完整执行它。
    该请求继续加载 `prompts/macro-insight-run.md`、`prompts/macro-insight.md`、Job 和 Schema。
-5. Agent 使用 `gpt-5.6-sol`、`medium`、Standard（非 Fast），只解释 Job 冻结的统计输入；所有
+5. Agent 使用 `gpt-6.2-sol`、`medium`、Standard（非 Fast），只解释 Job 冻结的统计输入；所有
    Claim 绑定 Metric、Matrix 或 Insight Candidate，不联网补数、不重新计算或修改数字。
    每项结论还必须说明具体维度或群体、实际观察/变化、周期或比较窗口及其含义；可套用于其他
    指标的模板话术不构成 Claim，没有具体证据支持时应省略而不是填充。

@@ -11,7 +11,7 @@
 
 硬约束：
 
-1. 使用 `gpt-5.6-sol`、`medium`、Standard（非 Fast）；不符合时停止，不伪造记录。
+1. 使用 `gpt-6.2-sol`、`medium`、Standard（非 Fast）；不符合时停止，不伪造记录。
 2. 只解释 Research Analytics 2.0；不联网、不计数、不重算、不修改统计。
 3. 业务、技术和跨视角结论必须同时存在；Claim 区分观察、解释、假设和行动含义。
 4. 数字只使用 typed metric reference；每个引用在 Evidence Map 中解析到精确标量。

@@ -1,5 +1,5 @@
 {
-  "version": "1.5",
+  "version": "1.6",
   "timezone": "Asia/Shanghai",
   "automation_prompt": "prompts/daily-production.md",
   "research_budget_per_cycle": 8,
@@ -18,13 +18,13 @@
     "automation_id": "cid-insights",
     "execution_environment": "local",
     "at": "01:00",
-    "configured_model": "gpt-5.6-terra",
+    "configured_model": "gpt-6.2-sol",
     "reasoning_effort": "medium",
     "service_tier": "standard",
     "notification_policy": "failed_runs_only"
   },
   "macro_insight": {
-    "configured_model": "gpt-5.6-sol",
+    "configured_model": "gpt-6.2-sol",
     "reasoning_effort": "medium",
     "service_tier": "standard",
     "report_types": [

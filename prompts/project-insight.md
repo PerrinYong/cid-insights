@@ -215,7 +215,7 @@ Claim 与 Evidence 支撑；无法确认的信息必须保留边界：Schema 明
   并将 `orchestration_prompt` 记录为
   `CID_INSIGHTS_ORCHESTRATION_PROMPT` 对应的工程内相对路径；Desktop 执行时从编排
   Prompt 的声明读取这些字段。当前标准执行配置是
-  `gpt-5.6-terra` + `medium` + `standard`；运行产物必须记录实际值，不能
+  `gpt-6.2-sol` + `medium` + `standard`；运行产物必须记录实际值，不能
   机械复制日程配置，也不得根据界面名称猜测模型、推理强度或服务档位。旧 Agent Run
   缺少这些字段时保持未记录，不做猜测性回填。
 

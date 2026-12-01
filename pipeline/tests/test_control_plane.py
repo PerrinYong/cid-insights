@@ -86,7 +86,7 @@ def test_research_handoff_uses_one_absolute_root_and_relative_project_paths() ->
     assert "data/runs/analysis-selected-test/jobs/pending/" in handoff
     assert "prompts/project-insight.md" in handoff
     assert "chatgpt_desktop_session" in handoff
-    assert "gpt-5.6-terra" in handoff
+    assert "gpt-6.2-sol" in handoff
     assert "medium" in handoff
     assert "standard" in handoff
     assert "project-research-2.18" in handoff
@@ -149,7 +149,7 @@ def test_desktop_workers_request_contains_isolated_run_assignments() -> None:
     assert "backfill-goal-wave-001-worker-01" in request
     assert "thread-a" in request
     assert "优先复用" in request
-    assert "gpt-5.6-terra" in request
+    assert "gpt-6.2-sol" in request
     assert "{{" not in request
 
 
@@ -670,7 +670,7 @@ def test_codex_launch_environment_exposes_workspace_input_and_output_paths(
     assert environment["CID_INSIGHTS_RUN_ID"] == "backfill-test"
     assert environment["CID_INSIGHTS_RESEARCH_LIMIT"] == "3"
     assert environment["CID_INSIGHTS_EXECUTION_SURFACE"] == "codex_cli"
-    assert environment["CID_INSIGHTS_AGENT_MODEL"] == "gpt-5.6-terra"
+    assert environment["CID_INSIGHTS_AGENT_MODEL"] == "gpt-6.2-sol"
     assert environment["CID_INSIGHTS_REASONING_EFFORT"] == "medium"
     assert environment["CID_INSIGHTS_SERVICE_TIER"] == "standard"
     assert environment["CID_INSIGHTS_PYTHON"] == cid_insights.sys.executable
@@ -728,7 +728,7 @@ def test_codex_project_research_uses_terra_medium_standard(monkeypatch, tmp_path
         agent_summary_path=summary_path,
     )
 
-    assert captured_arguments[captured_arguments.index("--model") + 1] == "gpt-5.6-terra"
+    assert captured_arguments[captured_arguments.index("--model") + 1] == "gpt-6.2-sol"
     assert 'model_reasoning_effort="medium"' in captured_arguments
     assert 'service_tier="standard"' in captured_arguments
 

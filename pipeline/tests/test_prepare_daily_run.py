@@ -175,7 +175,7 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     assert first_job["output_directory"].startswith((runs_root / "initial").as_posix())
     assert first_job["schema_version"] == "1.4"
     assert first_job["analysis_mode"] == "full_research"
-    assert first_job["required_model"] == "gpt-5.6-terra"
+    assert first_job["required_model"] == "gpt-6.2-sol"
     assert first_job["required_reasoning_effort"] == "medium"
     assert first_job["required_service_tier"] == "standard"
     assert first_job["trigger_mode"] == "incremental_change"

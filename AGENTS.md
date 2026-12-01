@@ -219,10 +219,11 @@ Owner。删除或跳过重复步骤前必须确认它对研究质量、证据完
 3. Agent 只写 Job 指定的 `output/`；`Finalize` 负责校验和晋级。
    Worker 必须执行带 `--job` 的 `validate-bundle`；该前置门禁同时校验受控 Taxonomy，失败时在
    同一 Attempt 内修正，不能把确定性错误推迟给协调器。
-4. 单项目 Insight 使用 `gpt-5.6-terra`、`medium`、Standard（非 Fast）；周报、月报、
-   趋势及其他宏观 Insight 使用 `gpt-5.6-sol`、`medium`、Standard。实际 Agent、精确模型、
+4. 单项目 Insight 使用 `gpt-6.2-sol`、`medium`、Standard（非 Fast）；周报、月报、
+   趋势及其他宏观 Insight 使用 `gpt-6.2-sol`、`medium`、Standard。实际 Agent、精确模型、
    推理强度、服务档位、执行界面、Prompt 版本、时间与结果路径必须写入运行记录。
-5. DeepSeek 和不满足当前模型门槛的旧结论不计为正式覆盖。
+5. DeepSeek 和不满足当前模型门槛的旧结论不计为正式覆盖。新 Job 的执行模型与既有结果的
+   合格门槛分开管理；切换至 GPT-6.2 Sol 不会使来源未变化且仍合格的 GPT-5.6 结果重新入队。
 6. 事实、代码事实、推断和编辑判断必须分离；关键 Claim 必须绑定公开 Evidence。
 7. 单项目 Agent 必须形成业务与技术双视角：业务侧研究现实领域与问题、场景、需求来源、人类需要、
    产品机制和商业模式；技术侧研究技术栈事实/推断、技术问题、技术范畴、技术层级和实现方式。

@@ -18,7 +18,7 @@
   host、多 Agent、Goals、Hooks、多媒体和工作区依赖，只保留项目文件/Shell 与 live Web Search；
   Windows 显式使用 `unelevated` workspace-write 沙箱，确保共享仓库可读、单 Run 可写且 Shell 可执行；
 - 确定性子进程：监督器复用当前 Python 执行 Pipeline 校验、Finalize 和状态读取，不嵌套 `uv run`；
-- 单项目模型：`gpt-5.6-terra`、`medium`、Standard（禁止 Fast）；
+- 单项目模型：`gpt-6.2-sol`、`medium`、Standard（禁止 Fast）；
 - Project Prompt：`project-research-2.18`；
 - 内容策略：`content-quality-refresh-1.7`；
 - Pilot：10 个唯一项目；Pilot 只验证执行契约与内容分布，不替代全量任务；

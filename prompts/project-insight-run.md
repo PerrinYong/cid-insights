@@ -28,7 +28,7 @@ CLI 会提供 `CID_INSIGHTS_*` 环境变量；Desktop Session 没有环境变量
 
 约束：
 
-1. 实际使用 `gpt-5.6-terra`、`medium`、Standard（非 Fast）；上述控制面参数或 Job 要求不符合时
+1. 实际使用 `gpt-6.2-sol`、`medium`、Standard（非 Fast）；上述控制面参数或 Job 要求不符合时
    停止，不得伪造运行记录。
 2. 只处理 `data/runs/{{RUN_ID}}/jobs/pending/`，不创建运行、不重算已分析项目。
    当前进程已经是 Research Worker；不得再次调用 `Research`、`Analyze`、`DesktopWorkers`、

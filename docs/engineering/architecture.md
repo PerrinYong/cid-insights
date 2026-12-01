@@ -278,8 +278,8 @@ LLM Insight。后台程序维护的隔离 Codex Worker 是大型 Campaign 的默
 Desktop 内置独立子 Session 是小范围交互与恢复入口。两者共用工程 Prompt、Job、Schema 与校验器，产物
 通过认证 API 上传。服务器不执行 LLM，Windows Agent 不持有数据库凭据。
 
-模型按任务角色固定：单项目 Insight 使用 `gpt-5.6-terra` / `medium` / Standard；周报、
-月报、趋势和其他宏观 Insight 使用 `gpt-5.6-sol` / `medium` / Standard。Standard 表示 Fast
+模型按任务角色固定：单项目 Insight 使用 `gpt-6.2-sol` / `medium` / Standard；周报、
+月报、趋势和其他宏观 Insight 使用 `gpt-6.2-sol` / `medium` / Standard。Standard 表示 Fast
 关闭；Job 记录期望策略，Agent Run 记录实际策略，Finalize 和 API 提交均校验二者一致。
 
 实现内部保持单向依赖：

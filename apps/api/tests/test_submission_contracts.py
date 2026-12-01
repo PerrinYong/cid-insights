@@ -15,6 +15,7 @@ from cid_insights_api.client import (
     web_release_submission,
 )
 from cid_insights_api.contracts import (
+    ProjectInsightSubmission,
     ServingDocumentSubmission,
     WebReleaseDocumentBatchSubmission,
 )
@@ -22,9 +23,29 @@ from cid_insights_api.store import _json_text
 from cid_insights_api.submission_artifacts import (
     iter_web_release_document_batches,
     load_analytics_submission,
+    load_project_insight_submission,
     load_raw_snapshot_submission,
     load_web_release_submission,
 )
+
+
+@pytest.mark.parametrize("model", ["gpt-5.6-terra", "gpt-5.6-sol", "gpt-6.2-sol"])
+def test_project_submission_accepts_models_at_or_above_floor(model: str) -> None:
+    payload = load_project_insight_submission(Path("tests/fixtures/analysis-bundle")).model_dump(
+        mode="json"
+    )
+    payload["agent_run"]["model"] = model
+    assert ProjectInsightSubmission.model_validate(payload).agent_run.model == model
+
+
+@pytest.mark.parametrize("model", ["gpt-5.5-sol", "deepseek-chat", "unknown"])
+def test_project_submission_rejects_models_below_floor(model: str) -> None:
+    payload = load_project_insight_submission(Path("tests/fixtures/analysis-bundle")).model_dump(
+        mode="json"
+    )
+    payload["agent_run"]["model"] = model
+    with pytest.raises(ValueError, match="GPT-5.6 or later"):
+        ProjectInsightSubmission.model_validate(payload)
 
 
 def test_submission_builder_aliases_match_their_loaders() -> None:

@@ -23,7 +23,7 @@ Python / DuckDB 生成并冻结；Trend Agent 只解释这些结果。Main Sessi
    ```
 
 4. 运行 `MacroResearch -RunId <macro-job-id>` 并完整执行生成的运行级 `agent-request.md`。实际模型
-   为 `gpt-5.6-sol`、`medium`、Standard（非 Fast）。
+   为 `gpt-6.2-sol`、`medium`、Standard（非 Fast）。
 5. 只解释冻结统计。所有变化结论必须给出当前值、对照值、样本量、覆盖率、代表项目和限制；
    无有效对照窗口时不得生成强趋势结论。
    结论必须直接点明发生变化的具体维度/群体、方向、窗口和含义；“呈现变化”“值得关注”或
