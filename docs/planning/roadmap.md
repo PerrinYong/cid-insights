@@ -110,7 +110,7 @@ MySQL 增量存储、周期 Report 绑定和轻量 Web Release 已实现并完�
 **当前状态：核心产品框架已完成并上线公开 Beta。** Overview、Discover、Projects、
 Project、Trends、Landscape、Reports 和 Methodology 均消费真实版本化数据，已具备搜索、
 筛选、详情、证据下钻、图表数据表、错误恢复、移动端和键盘回归。公开 Beta 已发布到
-Project Owner 个人博客子域名 `cidi.pystone.net`，由 ECS 上的 Nginx、FastAPI 和 Vue Web
+Project Owner 个人博客子域名 `cidi.perrinyong.com`，由 ECS 上的 Nginx、FastAPI 和 Vue Web
 提供服务。本地下一版已经按 [Web 数据成果呈现实施方案](web-presentation-implementation.md)完成
 四域导航、普通语言、模块地图、渐进阅读、Macro 报告中心、项目商业模块、趋势/图谱详情、完整
 研究入口和确定性 coverage manifest；尚未执行生产发布，下一步是发布验收和真实用户理解验证。

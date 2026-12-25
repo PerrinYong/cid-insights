@@ -6,7 +6,7 @@
 
 ## 背景
 
-`cidi.pystone.net` 需要由 DNS 按访问来源解析到中国大陆与海外两个源站。两个源站拥有独立的
+`cidi.perrinyong.com` 需要由 DNS 按访问来源解析到中国大陆与海外两个源站。两个源站拥有独立的
 Linux 主机、MySQL、运行配置和故障域，但必须展示同一套已验证的 CID Insights 产品数据与分析
 结果。原控制面只读取 `.local/production.env` 并操作单个 ECS/RDS，无法明确选择源站，也没有
 双目标发布的构建前门禁、定向验证和失败补偿。
@@ -18,7 +18,7 @@ Linux 主机、MySQL、运行配置和故障域，但必须展示同一套已验
    API Token、MySQL 和 current Web Release。原 `.local/production.env` 继续作为 `cn` 兼容入口。
 3. 所有产品控制步骤接受 `-Target cn|global|all`。数据提交账本以区域和 API URL 共同区分目标；
    `CID_API_CONNECT_IP` / `CID_WEB_ORIGIN_IP` 只改变连接地址，TLS SNI 与 HTTP Host 始终保持
-   `cidi.pystone.net`。
+   `cidi.perrinyong.com`。
 4. 应用构建固定为 `linux/amd64`。每个目标产生包含区域、源码 revision、镜像 Tag、入口模式和
    SHA-256 的不可变 Release；区域没有前端功能差异时允许镜像内容相同，但 Manifest 和运行配置
    仍独立。

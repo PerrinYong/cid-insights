@@ -26,7 +26,7 @@ CID Insights 是私有生产仓库。数据链路为：
 - `public/chinese-independent-developer-insights/`：公开成果子模块，不得包含私有实现或完整数据。
 
 部署边界：中国大陆与海外 Linux 源站分别以 Docker Compose 隔离运行 FastAPI 与 Nginx/Vue Web，
-并用一次性 Migration 容器访问本区域独立 MySQL；GeoDNS 将同一 `cidi.pystone.net` 分流到两地；
+并用一次性 Migration 容器访问本区域独立 MySQL；GeoDNS 将同一 `cidi.perrinyong.com` 分流到两地；
 Windows 本机执行项目级、宏观 LLM Insight 及数据编译。Agent 不直连数据库，线上数据只通过
 认证 API 提交。
 

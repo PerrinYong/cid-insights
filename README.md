@@ -110,7 +110,7 @@ CID Insights 将项目事实、研究证据和确定性统计连接起来，使�
 - **管理员数据与方法**：质量、版本、Coverage 和内部方法位于受 Bearer Token 保护的 `/admin/`，
   不属于公开导航。
 
-公开 Beta 已部署在 [cidi.pystone.net](https://cidi.pystone.net)。本地与线上 current Web Release
+公开 Beta 已部署在 [cidi.perrinyong.com](https://cidi.perrinyong.com)。本地与线上 current Web Release
 当前都指向 `data-5d5e8ad8dc54b244a6bc`；数据 Release 与 ECS 应用 Release 独立发布，因此“数据
 已经更新”和“最新前端代码已经部署”是两个不同状态，实时部署事实以
 [当前状态](docs/planning/current-state.md)和控制面检查为准。周期宏观报告必须通过引用、方向、
@@ -136,7 +136,7 @@ CID Insights 将项目事实、研究证据和确定性统计连接起来，使�
 - [完整文档导航](docs/README.md)
 
 本项目以长期、稳定、可追溯的数据积累为目标。Web 产品入口为
-[cidi.pystone.net](https://cidi.pystone.net)，公开成果仓库为
+[cidi.perrinyong.com](https://cidi.perrinyong.com)，公开成果仓库为
 [`chinese-independent-developer-insights`](https://github.com/PerrinYong/chinese-independent-developer-insights)；
 两者均只呈现经过发布边界筛选的公开结果。
 

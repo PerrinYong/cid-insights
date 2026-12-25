@@ -506,7 +506,7 @@ RDS 使用私网地址、IP 白名单和 TLS；数据库 DSN、密码和 CA 路�
 6. 应用回滚不改写 current 数据；数据需要修复时从当前真实 Source 与指定有效契约重建并重新提交。
 
 当前产品以前端/API/数据库完全隔离的 `cn` 与 `global` 两个目标部署。GeoDNS 将同一个
-`cidi.pystone.net` 按访问来源解析到对应源站；每个源站使用 Docker Compose 运行 FastAPI 与
+`cidi.perrinyong.com` 按访问来源解析到对应源站；每个源站使用 Docker Compose 运行 FastAPI 与
 Vue/Nginx Web，系统 Nginx 公开 80/443，并只把精确域名转发到 `127.0.0.1:18080`。API 只暴露到
 Compose 内部网络并访问本区域 MySQL。两个目标使用同一应用契约、独立 Release Manifest、数据库、
 Token 与 current Web Release；发布验证必须以固定源站 IP 保持真实 Host/SNI 分别执行，不能把

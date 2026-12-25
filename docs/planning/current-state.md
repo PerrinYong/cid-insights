@@ -71,7 +71,7 @@ Migration 均已应用；当前存有 2,906 个 Project 记录和 2,905 个合�
 记录属于存储历史/身份关系，不能当作当前统计分母。
 
 ECS 当前仍运行应用 Release `20260816T130008Z`；API、Web 容器、共享 Nginx、HTTPS 和非 CID Host
-隔离均健康，根目录可用空间约 20 GB。证书覆盖 `cidi.pystone.net`，有效期至 2026-10-29。此前
+隔离均健康，根目录可用空间约 20 GB。证书覆盖 `cidi.perrinyong.com`，有效期至 2026-10-29。此前
 Chromium 的 `ERR_SSL_UNRECOGNIZED_NAME_ALERT` 已确认来自工作站 `127.0.0.1:7890` 代理链路而非
 源站证书；将该域名加入精确直连旁路后，Chromium 直连 `182.92.109.59:443` 返回 200。当前完整
 `EcsSmoke` 尚未全绿：运行中的旧应用 Release 缺少当前工作树新增的页面内容，且真实链路 LCP 有

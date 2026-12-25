@@ -36,7 +36,7 @@
 - 凭据只从区域隔离的 `.local/production.<target>.env` 读取，不打印、提交或写入日志；CN 兼容
   `.local/production.env`。
 - 双区域默认使用 `-Target all`；上传客户端按固定源站 IP 连接，但必须保持
-  `cidi.pystone.net` 的 TLS SNI 与 HTTP Host，并按 region + API URL 隔离本地提交账本。
+  `cidi.perrinyong.com` 的 TLS SNI 与 HTTP Host，并按 region + API URL 隔离本地提交账本。
 - 先确认目标 API、Owner 授权和待提交版本；任一项不明确时停止。
 - 上传失败保留本地产物与幂等键，可安全重试；不得删除账本以制造“刷新”。
 - Web Release 由客户端自动分批暂存文档，再以轻量 Manifest 原子提交；不要退回整包上传，也不要
