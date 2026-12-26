@@ -106,6 +106,12 @@ def test_archive_excludes_private_and_runtime_directories() -> None:
     assert not any(path.startswith("public/") for path in paths)
 
 
+def test_web_image_excludes_local_projections_and_env_files() -> None:
+    root = Path(__file__).resolve().parents[2]
+    ignore = (root / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert {"apps/web/public/data", "apps/web/.env*", ".local", "data"}.issubset(ignore)
+
+
 def test_source_tree_fingerprint_changes_with_tracked_content(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
@@ -285,6 +291,39 @@ def test_tls_configuration_requires_https_domain_and_restricted_destinations(
     migrated["CID_API_BASE_URL"] = "https://cidi.pystone.net"
     with pytest.raises(deployment.DeploymentError):
         deployment.TlsConfiguration.from_environment(migrated)
+
+
+@pytest.mark.parametrize("failure", [None, "hostname", "expiry", "key"])
+def test_tls_preflight_checks_hostname_expiry_and_key_separately(
+    monkeypatch: pytest.MonkeyPatch, failure: str | None
+) -> None:
+    deployment = _load_deployment_module()
+    config = deployment.TlsConfiguration(
+        "cidinsight.cn", Path("site.pem"), Path("site.key"), Path("remote.pem"), Path("remote.key")
+    )
+    checks = []
+
+    def run(command, **kwargs):
+        result = deployment.subprocess.CompletedProcess
+        if "-checkhost" in command:
+            assert "-checkend" not in command and command[-1] == "cidinsight.cn"
+            checks.append("hostname")
+            match = "does NOT match" if failure == "hostname" else "does match"
+            return result(command, 0, f"Hostname cidinsight.cn {match} certificate")
+        if "-checkend" in command:
+            assert command[-1] == "604800"
+            checks.append("expiry")
+            return result(command, int(failure == "expiry"))
+        return result(command, 0, b"other" if failure == "key" and "pkey" in command else b"pk")
+
+    monkeypatch.setattr(deployment.shutil, "which", lambda name: name)
+    monkeypatch.setattr(deployment.subprocess, "run", run)
+    if failure:
+        with pytest.raises(deployment.DeploymentError):
+            deployment.validate_tls_material(config)
+    else:
+        deployment.validate_tls_material(config)
+        assert checks == ["hostname", "expiry"]
 
 
 def test_nginx_configuration_redirects_http_and_serves_https(tmp_path: Path) -> None:

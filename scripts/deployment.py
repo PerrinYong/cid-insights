@@ -557,27 +557,19 @@ def validate_tls_material(configuration: TlsConfiguration) -> None:
     openssl = shutil.which("openssl")
     if openssl is None:
         raise DeploymentError("required local executable is unavailable: openssl")
-    certificate_check = subprocess.run(
-        [
-            openssl,
-            "x509",
-            "-in",
-            str(configuration.local_certificate),
-            "-noout",
-            "-checkhost",
-            configuration.public_domain,
-            "-checkend",
-            "604800",
-        ],
+    # OpenSSL 3.0 returns early on -checkend when both checks share a command.
+    x509 = [openssl, "x509", "-in", str(configuration.local_certificate), "-noout"]
+    hostname = subprocess.run(
+        [*x509, "-checkhost", configuration.public_domain],
         capture_output=True,
         text=True,
     )
     # openssl x509 -checkhost can report a mismatch with a zero exit status.
-    matched = "does match certificate" in certificate_check.stdout
-    if certificate_check.returncode != 0 or not matched:
-        raise DeploymentError(
-            "TLS certificate does not cover the public domain or expires within seven days"
-        )
+    if hostname.returncode != 0 or "does match certificate" not in hostname.stdout:
+        raise DeploymentError("TLS certificate does not cover the public domain")
+    expiry = subprocess.run([*x509, "-checkend", "604800"], capture_output=True)
+    if expiry.returncode != 0:
+        raise DeploymentError("TLS certificate expires within seven days")
     certificate_public_key = subprocess.run(
         [openssl, "x509", "-in", str(configuration.local_certificate), "-pubkey", "-noout"],
         check=True,
@@ -684,6 +676,7 @@ def build_release_archive(
     nginx_configuration: str,
     rds_ca_path: PurePosixPath | None,
     deployment_region: str,
+    icp_number: str = "",
 ) -> None:
     with tempfile.TemporaryDirectory(prefix="cid-insights-release-") as directory:
         bundle_root = Path(directory) / "bundle"
@@ -716,6 +709,8 @@ def build_release_archive(
                     str(WEB_DOCKERFILE_PATH),
                     "--build-arg",
                     f"VITE_CID_API_BASE_URL={api_url}",
+                    "--build-arg",
+                    f"VITE_CID_ICP_NUMBER={icp_number}",
                     "--tag",
                     web_image,
                     ".",
@@ -761,6 +756,7 @@ def build_release_archive(
                     "release_id": release_id,
                     "deployment_region": deployment_region,
                     "api_url": api_url,
+                    "icp_number": icp_number,
                     "source_revision": source_revision,
                     "source_tree_sha256": source_fingerprint,
                     "source_dirty": source_dirty,
@@ -912,6 +908,7 @@ def build_target_release(
         nginx_configuration=render_nginx_configuration(tls_configuration),
         rds_ca_path=remote_ca_path,
         deployment_region=environment["CID_DEPLOY_REGION"],
+        icp_number=environment.get("VITE_CID_ICP_NUMBER", "").strip(),
     )
 
 

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import TopNav from '@/components/layout/TopNav.vue'
+
+const icpNumber = import.meta.env.VITE_CID_ICP_NUMBER?.trim()
 </script>
 
 <template>
@@ -15,6 +17,9 @@ import TopNav from '@/components/layout/TopNav.vue'
         <span>看见项目，也看见项目背后的需求与趋势。</span>
       </div>
       <div class="footer__links">
+        <a v-if="icpNumber" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
+          {{ icpNumber }}
+        </a>
         <RouterLink to="/analytics">数据与趋势</RouterLink>
         <RouterLink to="/reports">分析报告</RouterLink>
         <a href="https://github.com/1c7/chinese-independent-developer" target="_blank" rel="noreferrer">
@@ -58,6 +63,7 @@ import TopNav from '@/components/layout/TopNav.vue'
 
 .footer__links {
   display: flex;
+  flex-wrap: wrap;
   gap: 18px;
 }
 

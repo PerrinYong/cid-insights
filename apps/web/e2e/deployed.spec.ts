@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 const deployedBaseUrl = process.env.CID_WEB_BASE_URL?.replace(/\/$/, '')
 const configuredLcpBudget = process.env.CID_WEB_LCP_BUDGET_MS?.trim()
@@ -10,14 +10,40 @@ if (
   throw new Error('CID_WEB_LCP_BUDGET_MS must be a positive integer when configured.')
 }
 
+// Playwright's Node request fixture does not use Chromium's pinned origin IP.
+// Keep both GET and POST checks on the same verified Host/SNI as the page.
+async function originRequest(page: Page) {
+  const health = await page.goto('/healthz')
+  expect(health?.status()).toBe(200)
+  expect((await health!.text()).trim()).toBe('ok')
+  expect(new URL(page.url()).origin).toBe(new URL(deployedBaseUrl!).origin)
+  if (process.env.CID_WEB_ORIGIN_IP) {
+    expect((await health!.serverAddr())?.ipAddress).toBe(process.env.CID_WEB_ORIGIN_IP.trim())
+  }
+  async function send(path: string, init: RequestInit) {
+    const result = await page.evaluate(async ({ path, init }) => {
+      const response = await fetch(path, { ...init, cache: 'no-store', redirect: 'error', mode: 'same-origin' })
+      return { status: response.status, headers: Object.fromEntries(response.headers), body: await response.text() }
+    }, { path, init })
+    return {
+      status: () => result.status,
+      ok: () => result.status >= 200 && result.status < 300,
+      headers: () => result.headers,
+      json: () => JSON.parse(result.body),
+    }
+  }
+  return {
+    get: (path: string, init: RequestInit = {}) => send(path, init),
+    post: (path: string) => send(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }),
+  }
+}
+
 test.describe('deployed CID Insights smoke tests', () => {
   test.skip(!deployedBaseUrl, 'CID_WEB_BASE_URL is required for deployed smoke tests')
   test.describe.configure({ timeout: 120_000 })
 
-  test('API exposes one internally consistent Web Release', async ({ request }) => {
-    const healthResponse = await request.get('/healthz')
-    expect(healthResponse.ok()).toBe(true)
-    expect((await healthResponse.text()).trim()).toBe('ok')
+  test('API exposes one internally consistent Web Release', async ({ page }) => {
+    const request = await originRequest(page)
 
     const releaseResponse = await request.get('/api/v1/web-releases/current')
     expect(releaseResponse.ok()).toBe(true)
@@ -101,6 +127,9 @@ test.describe('deployed CID Insights smoke tests', () => {
         `${route} must render its content after production data loads`,
       ).toBeVisible({ timeout: 15_000 })
       await expect(page.getByText(/加载失败|无法加载/)).toHaveCount(0)
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', new URL(route, deployedBaseUrl).href)
+      const icp = process.env.VITE_CID_ICP_NUMBER?.trim()
+      if (icp) await expect(page.locator('footer a[href="https://beian.miit.gov.cn/"]')).toHaveText(icp)
     }
 
     expect(consoleErrors).toEqual([])
@@ -191,12 +220,9 @@ test.describe('deployed CID Insights smoke tests', () => {
     await expect(page.getByText('当前收录', { exact: true })).toBeVisible({ timeout: 15_000 })
   })
 
-  test('production write boundary rejects unauthenticated submissions', async ({
-    request,
-  }) => {
-    const response = await request.post('/api/v1/submissions/project-insights', {
-      data: {},
-    })
+  test('production write boundary rejects unauthenticated submissions', async ({ page }) => {
+    const request = await originRequest(page)
+    const response = await request.post('/api/v1/submissions/project-insights')
     expect(response.status()).toBe(401)
   })
 })

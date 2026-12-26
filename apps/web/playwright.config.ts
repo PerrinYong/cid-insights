@@ -20,7 +20,11 @@ if (originIp && !deployedUrl) {
 const originHostname = deployedUrl ? new URL(deployedUrl).hostname : undefined
 const chromiumArgs =
   originIp && originHostname
-    ? [`--host-resolver-rules=MAP ${originHostname} ${originIp},EXCLUDE localhost`]
+    ? [
+        '--proxy-server=direct://',
+        `--proxy-bypass-list=${originHostname}`,
+        `--host-resolver-rules=MAP ${originHostname} ${originIp},EXCLUDE localhost`,
+      ]
     : []
 
 export default defineConfig({

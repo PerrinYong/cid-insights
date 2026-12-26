@@ -7,6 +7,8 @@
 **/__pycache__
 **/*.pyc
 apps/web/dist
+apps/web/public/data
+apps/web/.env*
 apps/web/node_modules
 apps/web/playwright-report
 apps/web/test-results
