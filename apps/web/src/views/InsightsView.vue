@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { comparisonQuestion, metricName } from '@/content/metric-labels'
 import { computed, onMounted, ref } from 'vue'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -63,14 +64,21 @@ const routes = [
 <template>
   <div class="page analytics-home">
     <SectionNav section="analytics" />
-    <header class="page-header"><div><p class="eyebrow">Data & trends</p><h1 class="page-title">数据与趋势</h1><p class="page-lede">从当前样本全貌开始，继续查看完整月份的新增、跨月变化，以及用户、产品和技术之间的共同出现关系。</p></div></header>
+    <header class="page-header"><div><p class="eyebrow">Data & trends</p><h1 class="page-title">数据与趋势</h1><p class="page-lede">先看项目解决了什么问题，再比较最近收录的项目有哪些不同。每个数字都可以回到相应的样本范围。</p></div></header>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!overview || !signals || !matrices || !reports" message="正在组织当前统计、趋势和报告…" />
 
     <template v-if="overview && signals && matrices && reports">
       <TimeScope scope="snapshot" :as-of="snapshotDate" :sample-count="overview.meta.sample_size" :data-updated-at="overview.meta.generated_at" />
 
-      <AnalysisPrimer />
+      <section>
+        <header class="section-heading"><div><p class="eyebrow">Explore</p><h2>你想了解什么？</h2><p>选一个问题，查看统计和对应的项目。</p></div></header>
+        <nav class="analytics-routes" aria-label="数据与趋势模块入口">
+          <RouterLink v-for="item in routes" :key="item.to" :class="`analytics-route analytics-route--${item.tone} panel`" :to="item.to">
+            <span aria-hidden="true"></span><div><h3>{{ item.name }}</h3><p>{{ item.summary }}</p><strong>{{ item.action }} <span aria-hidden="true">→</span></strong></div>
+          </RouterLink>
+        </nav>
+      </section>
 
       <section class="analytics-lead panel">
         <div><p class="eyebrow">Current data</p><h2>先看当前样本，再看变化</h2><p>当前共有 {{ overview.meta.sample_size.toLocaleString('zh-CN') }} 个项目样本；{{ overview.meta.analyzed_sample_size.toLocaleString('zh-CN') }} 个已完成当前标准的产品与技术分析。最新完整月份为 {{ latestCompleteMonth?.month ?? '尚无' }}，当月新增收录 {{ latestCompleteMonth?.count ?? 0 }} 个项目。</p></div>
@@ -82,6 +90,7 @@ const routes = [
         </dl>
       </section>
 
+      <AnalysisPrimer />
       <section>
         <header class="section-heading"><div><p class="eyebrow">Main composition</p><h2>主要构成</h2><p>截至当前的三个直观分布，完整图表和表格在总体统计页。</p></div><RouterLink class="text-link" to="/analytics/overview">查看完整总体统计 →</RouterLink></header>
         <div class="composition-grid">
@@ -93,10 +102,10 @@ const routes = [
       </section>
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Published signals</p><h2>重要趋势</h2><p>所有变化都以收录月份为时间轴，并标明当前值、对照值和百分点变化。</p></div><RouterLink class="text-link" to="/analytics/trends">查看全部 {{ signals.total }} 条趋势 →</RouterLink></header>
+        <header class="section-heading"><div><p class="eyebrow">Published signals</p><h2>重要趋势</h2><p>比较近期和此前新收录的项目。每条趋势都标明比较时段、占比变化和证据强弱。</p></div><RouterLink class="text-link" to="/analytics/trends">查看全部 {{ signals.total }} 条趋势 →</RouterLink></header>
         <div class="signal-list">
           <RouterLink v-for="signal in leadingSignals" :key="signal.insight_id" class="signal-row panel" :to="`/analytics/trends/${signal.insight_id}`">
-            <div><span>{{ signal.evidence_grade === 'strong' ? '强证据' : signal.evidence_grade === 'moderate' ? '中等证据' : '观察信号' }}</span><h3>{{ signal.metric_name }}</h3><p>{{ signal.question }}</p></div>
+            <div><span>{{ signal.evidence_grade === 'strong' ? '强证据' : signal.evidence_grade === 'moderate' ? '中等证据' : '观察信号' }}</span><h3>{{ metricName(signal) }}</h3><p>{{ comparisonQuestion(signal.metric_id) }}</p></div>
             <dl><div><dt>当前</dt><dd>{{ percent(signal.recent_share) }}</dd></div><div><dt>对照</dt><dd>{{ percent(signal.baseline_share) }}</dd></div><div><dt>变化</dt><dd>{{ signal.share_change_pp > 0 ? '+' : '' }}{{ signal.share_change_pp.toFixed(1) }} 个百分点</dd></div></dl>
             <strong>查看完整趋势 <span aria-hidden="true">→</span></strong>
           </RouterLink>
@@ -110,14 +119,7 @@ const routes = [
 
       <MeaningBoundary />
 
-      <section>
-        <header class="section-heading"><div><p class="eyebrow">Explore</p><h2>选择分析内容</h2><p>从你想回答的问题出发，进入对应的统计和案例。</p></div></header>
-        <nav class="analytics-routes" aria-label="数据与趋势模块入口">
-          <RouterLink v-for="item in routes" :key="item.to" :class="`analytics-route analytics-route--${item.tone} panel`" :to="item.to">
-            <span aria-hidden="true"></span><div><h3>{{ item.name }}</h3><p>{{ item.summary }}</p><strong>{{ item.action }} <span aria-hidden="true">→</span></strong></div>
-          </RouterLink>
-        </nav>
-      </section>
+
 
       <aside class="coverage panel"><div><p class="eyebrow">Results coverage</p><h2>{{ coverage?.complete ? '继续核对完整图表与数据' : '探索更多研究结果' }}</h2><p>查看图表背后的数值、统计口径和对应项目。默认页面展示重点，完整数据入口供进一步核对。</p></div><RouterLink class="button" to="/analytics/research/charts">浏览完整研究图表</RouterLink></aside>
     </template>

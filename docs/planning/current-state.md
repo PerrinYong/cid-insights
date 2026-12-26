@@ -1,6 +1,6 @@
 # 当前状态
 
-> 更新时间：2026-09-08
+> 数据快照记录于 2026-09-08，部署状态更新于 2026-12-27
 > 实施基线：Project Analysis 2.2 / Taxonomy 2026.2 / Research Analytics 2.0 / Macro Insight 2.8
 
 本文记录当前已经实现并在真实数据上验证的能力、最近一次明确发布快照和仍需推进的长期工作。
@@ -22,7 +22,7 @@ CID Insights 已经完成从公开项目资料到线上洞察产品的纵向闭�
   → FastAPI 公开读取 → Vue Web
 ```
 
-当前 2,905 个规范项目全部具有来源对齐、符合当前模型和质量策略的正式 Project Insight；全量
+已发布快照中的 2,905 个规范项目全部具有来源对齐、符合当前模型和质量策略的正式 Project Insight；全量
 内容质量刷新、最终语义抽样、一次性 Compile、历史周报、月报、趋势报告、认证 API 提交、Web Release
 切换和 ECS 验收均已完成。系统已从“初始全量回填”进入“增量维护、周期内容和产品运营”阶段。
 
@@ -70,12 +70,14 @@ Serving / Browser Projection 的 `data-5d5e8ad8dc54b244a6bc` 一致。RDS MySQL 
 Migration 均已应用；当前存有 2,906 个 Project 记录和 2,905 个合格 current Insight，额外 Project
 记录属于存储历史/身份关系，不能当作当前统计分母。
 
-ECS 当前仍运行应用 Release `20260816T130008Z`；API、Web 容器、共享 Nginx、HTTPS 和非 CID Host
-隔离均健康，根目录可用空间约 20 GB。证书覆盖 `cidi.pystone.net`，有效期至 2026-10-29。此前
-Chromium 的 `ERR_SSL_UNRECOGNIZED_NAME_ALERT` 已确认来自工作站 `127.0.0.1:7890` 代理链路而非
-源站证书；将该域名加入精确直连旁路后，Chromium 直连 `182.92.109.59:443` 返回 200。当前完整
-`EcsSmoke` 尚未全绿：运行中的旧应用 Release 缺少当前工作树新增的页面内容，且真实链路 LCP 有
-一次轻微超限。因此数据发布已经完成，当前前端实现的 ECS 切换和最终 7/7 冒烟仍是独立待办。
+2026-12-27 复核时，原先国内与海外两个源站的数据 Release 一致。海外 CIDI 已停服，
+专属应用、配置与镜像已清理，主机归档、镜像和公开数据已在工作站校验。独立托管的海外
+MySQL 不在主机备份或清理范围内。后续仅使用中国大陆阿里云，控制面只允许 `cn`。
+
+国内 ECS 仍运行 `20260911T061219Z-cn`，API 和 Web 容器健康，旧域名 `cidi.pystone.net`
+证书于 2026-10-29 到期，公网 HTTPS 检查未通过。新域名 `cidinsight.cn` 已用于本地生产构建，
+尚无有效解析和本地证书，未切换国内应用。旧域名海外解析仍指向已停服的源站，需移除。
+切换及验收按[构建与部署](../operations/构建与部署.md#411-单源站发布和独立域名切换)执行。
 
 ## 3. 分析与质量基线
 
@@ -172,8 +174,8 @@ Apps、插件/MCP、code-mode host、多 Agent、Goals、Hooks、多媒体与工
 - 24 张 DuckDB 关系表与 15 项对账；
 - 三个真实 Macro / Trend Job 的研究、第二遍语义审读、确定性 Finalize 和 API 发布；
 - RDS 增量项目提交、Analytics / Report 提交、分块 Web Release 与 current 原子切换；
-- ECS API / Web 部署、MySQL Migration、健康检查和生产 Chromium 冒烟；当前源站 TLS 与浏览器直连
-  已恢复，最新工作树对应的 ECS 应用 Release 仍待部署验收；
+- ECS API / Web 部署、MySQL Migration、健康检查和生产 Chromium 冒烟；独立域名 TLS 和新应用
+  Release 待部署验收；
 - 最近一次完整 Verify：442 个 Python 测试通过、1 个按契约跳过；17 个 Web 单元测试通过；50 个
   本地浏览器测试通过、16 个按契约跳过。最终 TLS 控制面相关回归为 112 项通过。
 

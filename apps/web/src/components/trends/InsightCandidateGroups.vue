@@ -4,7 +4,8 @@ import { computed } from 'vue'
 import type { InsightCandidate } from '@/data/serving'
 
 type ProjectReference = { project_id: string; project_name: string }
-import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
+import { topicName } from '@/content/metric-labels'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 const props = defineProps<{
   candidates: InsightCandidate[]
@@ -81,12 +82,12 @@ function representativeProjects(candidate: InsightCandidate): ProjectReference[]
   <section class="insight-candidates">
     <header class="insight-candidates__header">
       <div>
-        <p class="eyebrow">Evidence-qualified changes</p>
-        <h2>达到样本门槛的语义变化</h2>
+        <p class="eyebrow">初步观察</p>
+        <h2>近期收录的项目有哪些变化？</h2>
         <p>
-          共 {{ candidates.length }} 条待验证信号，按
-          {{ candidateGroups.length }} 个分析维度组织。横线比较对照期与近期占比，
-          项目入口只指向近期窗口中的代表样本。
+          共 {{ candidates.length }} 条初步观察，分为
+          {{ candidateGroups.length }} 类。横线连接此前和近期的占比，
+          下方项目均选自近期。这些变化还需更多证据确认。
         </p>
       </div>
       <dl class="comparison-key">
@@ -111,8 +112,8 @@ function representativeProjects(candidate: InsightCandidate): ProjectReference[]
       >
         <header class="insight-group__header">
           <div>
-            <p class="eyebrow">{{ group.dimension }}</p>
-            <h3>{{ labelDimension(group.dimension) }}</h3>
+            <p class="eyebrow">两期占比对比</p>
+            <h3>{{ topicName(group.dimension) }}</h3>
           </div>
           <span>{{ group.candidates.length }} 条信号</span>
         </header>

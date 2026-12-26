@@ -13,7 +13,8 @@ import {
   type MatrixIndexItem,
   type ResearchResultPage,
 } from '@/data/serving'
-import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
+import { topicName } from '@/content/metric-labels'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 const route = useRoute()
 const matrix = ref<MatrixIndexItem>()
@@ -78,15 +79,15 @@ function formatPercent(value: number): string {
       <header class="page-header">
         <div>
           <p class="eyebrow">Complete matrix</p>
-          <h1 class="page-title">{{ labelDimension(matrix.x_dimension) }} × {{ labelDimension(matrix.y_dimension) }}</h1>
-          <p class="page-lede">在 {{ matrix.sample_size }} 个项目中，这两个维度如何共同出现？当前矩阵共 {{ matrix.cell_count }} 个单元格，全部按页保留。</p>
+          <h1 class="page-title">{{ topicName(matrix.x_dimension) }} × {{ topicName(matrix.y_dimension) }}</h1>
+          <p class="page-lede">在 {{ matrix.sample_size }} 个项目中，共观察到 {{ matrix.cell_count }} 种组合。打开一组项目，看看两类特征如何同时出现。</p>
         </div>
       </header>
 
       <section class="matrix-explainer panel">
         <div><strong>项目数</strong><span>这个组合实际包含多少项目</span></div>
         <div><strong>行内占比</strong><span>同一行分类中有多少属于这个组合</span></div>
-        <div><strong>Lift</strong><span>大于 1 表示比独立出现时更常共同出现</span></div>
+        <div><strong>共现倍数</strong><span>大于 1 表示比独立出现时更常共同出现</span></div>
         <p>共同出现只描述样本关系，不证明一个因素导致另一个因素。</p>
       </section>
 
@@ -94,12 +95,12 @@ function formatPercent(value: number): string {
         <article v-for="cell in sortedCells" :key="`${text(cell, 'x_value')}-${text(cell, 'y_value')}`" class="cell-card panel">
           <header>
             <div>
-              <span>{{ labelDimension(matrix.x_dimension) }}</span>
+              <span>{{ topicName(matrix.x_dimension) }}</span>
               <strong>{{ labelDimensionValue(matrix.x_dimension, text(cell, 'x_value')) }}</strong>
             </div>
             <span aria-hidden="true">×</span>
             <div>
-              <span>{{ labelDimension(matrix.y_dimension) }}</span>
+              <span>{{ topicName(matrix.y_dimension) }}</span>
               <strong>{{ labelDimensionValue(matrix.y_dimension, text(cell, 'y_value')) }}</strong>
             </div>
           </header>
@@ -107,7 +108,7 @@ function formatPercent(value: number): string {
             <div><dt>项目数</dt><dd>{{ number(cell, 'count') }}</dd></div>
             <div><dt>行内占比</dt><dd>{{ formatPercent(number(cell, 'row_share')) }}</dd></div>
             <div><dt>列内占比</dt><dd>{{ formatPercent(number(cell, 'column_share')) }}</dd></div>
-            <div><dt>Lift</dt><dd>{{ number(cell, 'lift').toFixed(2) }}</dd></div>
+            <div><dt>共现倍数</dt><dd>{{ number(cell, 'lift').toFixed(2) }}</dd></div>
           </dl>
           <ResearchDetails :title="`查看 ${projectIds(cell).length} 个项目`" summary="项目用于解释这个组合，不代表质量或商业成功">
             <div class="project-links">

@@ -1,9 +1,23 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 const props = defineProps<{ section: 'analytics' | 'reports'; showTopic?: boolean }>()
 const route = useRoute()
+const navigation = ref<HTMLElement>()
+
+function revealCurrentItem() {
+  const nav = navigation.value
+  const item = nav?.querySelector<HTMLElement>('.section-nav__active')
+  if (!nav || !item) return
+  const left = item.offsetLeft - nav.scrollLeft
+  if (left < 0 || left + item.offsetWidth > nav.clientWidth) {
+    nav.scrollLeft = item.offsetLeft - (nav.clientWidth - item.offsetWidth) / 2
+  }
+}
+
+onMounted(revealCurrentItem)
+watch(() => route.fullPath, revealCurrentItem, { flush: 'post' })
 
 const items = computed(() =>
   props.section === 'analytics'
@@ -13,6 +27,8 @@ const items = computed(() =>
         { label: '月度观察', to: '/analytics/monthly' },
         { label: '趋势分析', to: '/analytics/trends' },
         { label: '关系图谱', to: '/analytics/relationships' },
+        { label: '图表目录', to: '/analytics/research/charts' },
+        { label: '指标说明', to: '/analytics/research/metric-definitions' },
       ]
     : [
         { label: '全部报告', to: '/reports' },
@@ -35,7 +51,7 @@ function isCurrent(to: string): boolean {
 </script>
 
 <template>
-  <nav class="section-nav" :aria-label="section === 'analytics' ? '数据与趋势导航' : '分析报告导航'">
+  <nav ref="navigation" class="section-nav" :aria-label="section === 'analytics' ? '数据与趋势导航' : '分析报告导航'">
     <RouterLink
       v-for="item in items"
       :key="item.to"

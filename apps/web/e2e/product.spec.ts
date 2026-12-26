@@ -222,7 +222,7 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
   await expect(page.locator('.hero__facts').getByText(new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size), { exact: true })).toBeVisible()
   await expect(page.getByText(visibleProject, { exact: true }).first()).toBeVisible()
   await expect(page.getByText(/框架演示数据/)).toHaveCount(0)
-  await expect(page.getByRole('heading', { name: '四个模块，一条清楚的阅读路径' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '从你关心的问题开始' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '关键数据结论' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '近期趋势' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '最新分析报告' })).toBeVisible()
@@ -258,7 +258,7 @@ test('four product domains expose every compiled result family', async ({ page }
 
   await page.goto('/analytics/trends')
   await expect(page.getByRole('heading', { name: '完整趋势信号' })).toBeVisible()
-  await expect(page.getByText(`共 ${signals.total} 条；筛选只改变当前视图，不删除或隐藏正式结果。`)).toBeVisible()
+  await expect(page.getByText(`共 ${signals.total} 条。按类别或证据强弱筛选，点开名称查看具体时段和项目。`)).toBeVisible()
 
   await page.goto('/analytics/relationships')
   await expect(page.getByRole('heading', { name: `全部 ${matrices.total} 个关系矩阵` })).toBeVisible()
@@ -309,12 +309,12 @@ test('data pages distinguish loading from empty or insufficient samples', async 
     {
       path: '/trends',
       message: '正在读取趋势与比较窗口…',
-      prematureConclusion: '语义样本不足，暂不发布“增长最快领域”或“最大占比变化”。',
+      prematureConclusion: '已分析的项目还不够，暂时无法比较变化。',
     },
     {
       path: '/landscape',
       message: '正在读取图谱与样本门槛…',
-      prematureConclusion: '用户 × Job To Be Done 图谱尚未达到发布门槛。',
+      prematureConclusion: '目前还没有足够的项目来比较用户和任务。',
     },
     {
       path: '/reports',
@@ -797,8 +797,8 @@ test('advanced project filters and sorting remain URL-addressable', async ({ pag
   )
 
   await expect(page.getByText('已启用 2 项')).toBeVisible()
-  await expect(page.getByLabel('交付方式')).toHaveValue(deliveryMode)
-  await expect(page.getByLabel('明确技术')).toHaveValue(technology)
+  await expect(page.getByLabel('运行方式')).toHaveValue(deliveryMode)
+  await expect(page.getByLabel('已确认的技术')).toHaveValue(technology)
   await expect(page.locator('.explorer__summary')).toContainText(
     `找到 ${expectedProjects.length} 个项目`,
   )
@@ -833,7 +833,7 @@ test('landscape publishes only matrix cells that meet the sample guardrail', asy
   if (!publishedCell) {
     await expect(
       page.getByRole('heading', {
-        name: '用户 × Job To Be Done 图谱尚未达到发布门槛。',
+        name: '目前还没有足够的项目来比较用户和任务。',
       }),
     ).toBeVisible()
     await expect(page.getByText(`${userTaskMatrix.suppressed_cell_count} 个低样本单元格`)).toBeVisible()
@@ -887,7 +887,7 @@ test('trend candidates compare both windows and link to representative projects'
   if (!candidate) {
     await expect(
       page.getByRole('heading', {
-        name: '语义样本不足，暂不发布“增长最快领域”或“最大占比变化”。',
+        name: '已分析的项目还不够，暂时无法比较变化。',
       }),
     ).toBeVisible()
     await expect(page.locator('.signal-row')).toHaveCount(0)
@@ -939,14 +939,14 @@ test('trend numbers remain available when representative project lookup fails', 
   if (!analytics.insight_candidates.length) {
     await expect(
       page.getByRole('heading', {
-        name: '语义样本不足，暂不发布“增长最快领域”或“最大占比变化”。',
+        name: '已分析的项目还不够，暂时无法比较变化。',
       }),
     ).toBeVisible()
     await expect(page.locator('.signal-row')).toHaveCount(0)
     return
   }
   await expect(
-    page.getByRole('heading', { name: '达到样本门槛的语义变化' }),
+    page.getByRole('heading', { name: '近期收录的项目有哪些变化？' }),
   ).toBeVisible()
   await expect(page.locator('.signal-row').first()).toBeVisible()
   await expect(page.locator('.project-index-error')).toContainText(

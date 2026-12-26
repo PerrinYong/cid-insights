@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { comparisonQuestion, metricName, topicName } from '@/content/metric-labels'
 import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onMounted, ref } from 'vue'
 
@@ -23,7 +24,7 @@ import {
   type ProjectReferencePayload,
   type SignalIndexPayload,
 } from '@/data/serving'
-import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()
@@ -84,7 +85,7 @@ const statusRows = computed(() => {
     (item) => item.dimension === 'status',
   )
   return (distribution?.items ?? []).map((item) => ({
-    status: item.label,
+    status: labelDimensionValue('status', item.value),
     count: item.count,
   }))
 })
@@ -190,7 +191,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
     yAxis: {
       type: 'category',
       inverse: true,
-      data: items.map((item) => item.label),
+      data: items.map((item) => labelDimensionValue('status', item.value)),
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: '#4d5a57' },
@@ -220,29 +221,6 @@ const statusOption = computed<EChartsCoreOption>(() => {
           哪些需求、产品、商业和技术方向持续增长、减弱或发生结构变化？每条信号都保留两期样本、代表项目与解释边界。
         </p>
       </div>
-      <div class="period-switch">
-        <button
-          :class="{ 'period-switch__active': selectedMonths === 12 }"
-          type="button"
-          @click="selectedMonths = 12"
-        >
-          近 12 个月
-        </button>
-        <button
-          :class="{ 'period-switch__active': selectedMonths === 24 }"
-          type="button"
-          @click="selectedMonths = 24"
-        >
-          近 24 个月
-        </button>
-        <button
-          :class="{ 'period-switch__active': selectedMonths === 0 }"
-          type="button"
-          @click="selectedMonths = 0"
-        >
-          全部
-        </button>
-      </div>
     </header>
 
     <DataLoadErrorNotice
@@ -257,7 +235,6 @@ const statusOption = computed<EChartsCoreOption>(() => {
       scope="trend"
       :period-start="trendPeriodStart"
       :period-end="trendPeriodEnd"
-      :sample-count="overview.meta.analyzed_sample_size"
       :data-updated-at="overview.meta.generated_at"
     />
     <MeaningBoundary v-if="overview" />
@@ -269,7 +246,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
       <span class="trend-callout__number">{{ overview?.meta.analyzed_sample_size ?? '—' }}</span>
       <div>
         <p class="eyebrow">Interpretation threshold</p>
-        <h2>语义样本不足，暂不发布“增长最快领域”或“最大占比变化”。</h2>
+        <h2>已分析的项目还不够，暂时无法比较变化。</h2>
         <p>
           每个对比窗口至少需要
           {{ analytics?.guardrails.minimum_projects_per_period ?? 10 }}
@@ -297,7 +274,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
       <header class="section-heading">
         <div>
           <p class="eyebrow">Validated research signals</p>
-          <h2>效应、不确定性和敏感性共同决定结论强度</h2>
+          <h2>哪些变化有较充分的证据？</h2>
         </div>
         <p>{{ analytics.research.temporal_semantics.public_interpretation }}</p>
       </header>
@@ -309,10 +286,10 @@ const statusOption = computed<EChartsCoreOption>(() => {
           :to="`/analytics/trends/${signal.insight_id}`"
         >
           <EvidenceGrade :grade="signal.evidence_grade" />
-          <h3>{{ signal.metric_name }}</h3>
-          <p>{{ signal.question }}</p>
+          <h3>{{ metricName(signal) }}</h3>
+          <p>{{ comparisonQuestion(signal.metric_id) }}</p>
           <p>
-            近期 {{ percentage.format(signal.recent_share) }}；基线
+            近期 {{ percentage.format(signal.recent_share) }}；对照期
             {{ percentage.format(signal.baseline_share) }}；变化
             {{ signal.share_change_pp.toFixed(1) }} 个百分点。
           </p>
@@ -329,7 +306,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
         <div>
           <p class="eyebrow">Complete signal catalog</p>
           <h2 id="signal-catalog-title">完整趋势信号</h2>
-          <p>共 {{ signalIndex?.total }} 条；筛选只改变当前视图，不删除或隐藏正式结果。</p>
+          <p>共 {{ signalIndex?.total }} 条。按类别或证据强弱筛选，点开名称查看具体时段和项目。</p>
         </div>
       </header>
       <div class="signal-filters panel">
@@ -338,7 +315,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
           <select v-model="signalDimension" @change="resetSignalPage">
             <option value="all">全部维度</option>
             <option v-for="dimension in signalDimensions" :key="dimension" :value="dimension">
-              {{ labelDimension(dimension) }}（{{ signalIndex?.dimension_counts[dimension] }}）
+              {{ topicName(dimension) }}（{{ signalIndex?.dimension_counts[dimension] }}）
             </option>
           </select>
         </label>
@@ -355,13 +332,13 @@ const statusOption = computed<EChartsCoreOption>(() => {
       </div>
       <div class="signal-table-wrap panel">
         <table class="signal-table">
-          <thead><tr><th>信号</th><th>维度</th><th>近期 / 基线</th><th>变化</th><th>证据</th></tr></thead>
+          <thead><tr><th>信号</th><th>维度</th><th>近期 / 对照期</th><th>变化</th><th>证据</th></tr></thead>
           <tbody>
             <tr v-for="signal in visibleSignals" :key="signal.insight_id">
-              <th scope="row"><RouterLink :to="`/analytics/trends/${signal.insight_id}`">{{ signal.metric_name }}</RouterLink></th>
-              <td>{{ labelDimension(signal.dimension ?? 'not_applicable') }}<small v-if="signal.dimension_value">{{ labelDimensionValue(signal.dimension ?? '', signal.dimension_value) }}</small></td>
+              <th scope="row"><RouterLink :to="`/analytics/trends/${signal.insight_id}`">{{ metricName(signal) }}</RouterLink></th>
+              <td>{{ topicName(signal.dimension ?? 'not_applicable') }}<small v-if="signal.dimension_value">{{ labelDimensionValue(signal.dimension ?? '', signal.dimension_value) }}</small></td>
               <td>{{ percentage.format(signal.recent_share) }} / {{ percentage.format(signal.baseline_share) }}</td>
-              <td :class="signal.share_change_pp >= 0 ? 'positive' : 'negative'">{{ signal.share_change_pp >= 0 ? '+' : '' }}{{ signal.share_change_pp.toFixed(1) }} pp</td>
+              <td :class="signal.share_change_pp >= 0 ? 'positive' : 'negative'">{{ signal.share_change_pp >= 0 ? '+' : '' }}{{ signal.share_change_pp.toFixed(1) }} 个百分点</td>
               <td><EvidenceGrade :grade="signal.evidence_grade" /></td>
             </tr>
           </tbody>
@@ -389,7 +366,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
     >
       <header>
         <p class="eyebrow">Comparison readiness</p>
-        <h2 id="trend-coverage-title">语义趋势的时间窗口覆盖</h2>
+        <h2 id="trend-coverage-title">两个时段的样本是否足够？</h2>
         <p>
           覆盖率分母是该收录窗口内的全部项目，分子是已通过审核的项目分析。两个窗口都达到门槛后，
           且各 30 天分段不存在时间偏置时，程序才会生成占比变化候选。
@@ -439,11 +416,37 @@ const statusOption = computed<EChartsCoreOption>(() => {
       </div>
     </section>
 
+    <header v-if="dataReady" class="section-heading">
+      <h2>每月收录了多少项目？</h2>
+      <div class="period-switch">
+        <button
+          :class="{ 'period-switch__active': selectedMonths === 12 }"
+          type="button"
+          @click="selectedMonths = 12"
+        >
+          近 12 个月
+        </button>
+        <button
+          :class="{ 'period-switch__active': selectedMonths === 24 }"
+          type="button"
+          @click="selectedMonths = 24"
+        >
+          近 24 个月
+        </button>
+        <button
+          :class="{ 'period-switch__active': selectedMonths === 0 }"
+          type="button"
+          @click="selectedMonths = 0"
+        >
+          全部
+        </button>
+      </div>
+    </header>
     <div v-if="dataReady" class="chart-grid">
       <ChartPanel
         class="span-7"
         title="每月项目收录量"
-        :subtitle="`所选时间范围 · 去重项目 n=${overview?.meta.sample_size ?? 0}`"
+        :subtitle="`${visiblePoints[0]?.month ?? '—'} 至 ${visiblePoints.at(-1)?.month ?? '—'} · 按收录日期去重统计`"
         :option="trendOption"
         :data-columns="collectionColumns"
         :data-rows="collectionRows"
@@ -452,7 +455,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
       <ChartPanel
         class="span-5"
         title="当前项目状态构成"
-        :subtitle="`上游状态符号 · 去重项目 n=${overview?.meta.sample_size ?? 0}`"
+        :subtitle="`按名录记录的状态统计 · 全部项目 ${overview?.meta.sample_size ?? 0}`"
         :option="statusOption"
         :data-columns="statusColumns"
         :data-rows="statusRows"

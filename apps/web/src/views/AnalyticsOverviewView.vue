@@ -21,7 +21,7 @@ const chartIds = ['chart-snapshot-primary_domain', 'chart-snapshot-target_user',
 <template>
   <div class="page analytics-overview">
     <SectionNav section="analytics" /><Breadcrumbs current="总体统计" />
-    <header class="page-header"><div><p class="eyebrow">Overall statistics</p><h1 class="page-title">总体统计</h1><p class="page-lede">截至当前数据快照，完整查看项目样本在产品领域、用户、产品形态、需求、商业和技术方向上的构成。</p></div></header>
+    <header class="page-header"><div><p class="eyebrow">Overall statistics</p><h1 class="page-title">总体统计</h1><p class="page-lede">这些项目面向谁，解决什么问题，用了哪些技术？每张图的百分比都以已分析项目为基础。</p></div></header>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!overview" message="正在读取总体统计…" />
     <template v-if="overview">
@@ -30,7 +30,7 @@ const chartIds = ['chart-snapshot-primary_domain', 'chart-snapshot-target_user',
       <section class="chart-list" aria-label="总体统计图表">
         <div v-for="chartId in chartIds" :key="chartId"><DeferredAnalyticsChart :chart-id="chartId" /></div>
       </section>
-      <aside class="complete-data panel"><div><h2>完整数据与表格</h2><p>所有正式图表都保留可访问摘要、表格替代、CSV 下载和项目下钻；浏览器未重算任何统计数字。</p></div><RouterLink class="button" to="/analytics/research/charts">打开完整研究图表目录</RouterLink></aside>
+      <aside class="complete-data panel"><div><h2>完整数据与表格</h2><p>想看更多分类？进入图表目录搜索主题，展开表格或下载 CSV 进行比较。</p></div><RouterLink class="button" to="/analytics/research/charts">打开完整研究图表目录</RouterLink></aside>
     </template>
   </div>
 </template>

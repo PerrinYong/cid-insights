@@ -23,8 +23,8 @@ const labels = {
   gap: 7px;
   align-items: center;
   color: var(--ink-soft);
-  font-family: var(--font-mono);
-  font-size: 10px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.04em;
 }

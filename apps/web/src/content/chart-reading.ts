@@ -1,11 +1,12 @@
 import type { ResearchChartSpec } from '@/data/serving'
-import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
+import { topicName } from './metric-labels'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 export function chartDisplayText(text: string): string {
   return text.replaceAll('__', ' × ').replace(/\b[a-z][a-z_]*\b/g, (word) => {
     if (word === 'unknown') return '未知信息'
     if (word === 'lift') return '共现倍数'
-    return labelDimension(word)
+    return topicName(word)
   })
 }
 
@@ -14,12 +15,11 @@ export function chartCategoryText(value: string, dimension: string): string {
 }
 
 export function chartMetricText(value: string): string {
-  const parts = value.split('.')
-  if (parts.length !== 4 || parts[3] !== 'share') return value
-  const grains: Record<string, string> = { snapshot: '当前', calendar_month: '月度', iso_week: '周度' }
-  const grain = grains[parts[0] ?? '']
-  if (!grain) return value
-  return `${grain} · ${labelDimension(parts[1]!)}：${chartCategoryText(parts[2]!, parts[1]!)}占比`
+  const match = /^(snapshot|calendar_month|iso_week)\.([a-z_]+)\.(.+)\.share$/s.exec(value)
+  if (!match) return value
+  const [, grain, dimension, category] = match
+  const period = grain === 'snapshot' ? '当前' : grain === 'calendar_month' ? '月度' : '周度'
+  return `${period} · ${topicName(dimension)}：${chartCategoryText(category, dimension)}占比`
 }
 
 export function chartCellText(column: string, value: unknown, datasetId: string): string {
@@ -50,7 +50,7 @@ const columnLabels: Record<string, string> = {
   total_project_count: '收录项目数', analyzed_project_count: '已分析项目数',
   analysis_coverage: '分析覆盖率', developer_count: '开发者数',
   repeat_developer_count: '重复出现的开发者数', repeat_developer_share: '重复开发者占比',
-  source_board_project_counts: '各来源板面项目数', project_ids: '对应项目',
+  source_board_project_counts: '各收录板块的项目数', project_ids: '对应项目',
   metric_id: '指标', comparison_id: '比较编号',
   share_change_pp: '占比变化（百分点）', ci_low_pp: '变化区间下限（百分点）',
   ci_high_pp: '变化区间上限（百分点）', evidence_grade: '证据等级',
@@ -67,7 +67,17 @@ const states: Record<string, string> = {
   strong: '强证据', moderate: '中等证据', watch: '观察信号', insufficient: '证据不足',
 }
 
-export function chartColumnLabel(column: string): string {
+export function chartColumnLabel(column: string, datasetId = ''): string {
+  const matrix = datasetId.match(/^chart-dataset-matrix-(.+)__(.+)$/)
+  if (matrix) {
+    const x = topicName(matrix[1]!)
+    const y = topicName(matrix[2]!)
+    if (column === 'x') return x
+    if (column === 'y') return y
+    if (column === 'row_share') return '占同类' + x + '的比例'
+    if (column === 'column_share') return '占同类' + y + '的比例'
+  }
+  if (column === 'coverage' && datasetId) return '资料可确认的比例'
   return columnLabels[column] ?? column
 }
 
@@ -83,13 +93,20 @@ export function chartValueText(column: string, value: unknown): string {
   if ((column === 'period_status' || column === 'evidence_grade') && typeof value === 'string') {
     return states[value] ?? value
   }
-  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+  if (column === 'source_board_project_counts' && typeof value === 'object') {
+    return Object.entries(value).map(([key, count]) =>
+      `${labelDimensionValue('source_board', key)} ${count} 个`).join('、') || '—'
+  }
+  if (column === 'comparison_id') return '两期占比对比'
+  if (column === 'project_ids' && Array.isArray(value)) return `${value.length} 个项目`
+  if (column === 'period' && typeof value === 'string') return value.replace(/^(\d{4})-W(\d+)$/, '$1 年第 $2 周')
+  return String(value)
 }
 
 export function chartReadingGuide(spec: Pick<ResearchChartSpec, 'family' | 'variant'>): string {
-  if (spec.family === 'bar') return '条形越长，这类项目在已分析样本中的占比越高。多标签可以重叠；未知信息仍计入分母，未画出未知类别不等于没有未知。'
+  if (spec.family === 'bar') return '条形越长，这类项目占比越高。可多选的分类会有重叠。未知信息仍计入分母。'
   if (spec.variant === 'source_activity') return '横轴是上游收录时间，纵轴是当期项目数。收录峰值可能来自集中补录；它不等于产品在那时发布，也不代表用户增长。'
-  if (spec.family === 'trend') return '线表示每个收录周期内的类别占比，阴影表示程序计算的 95% 置信区间。先看样本量和未知信息，再看持续方向；模型区间不能消除来源选择偏差。'
+  if (spec.family === 'trend') return '线表示当期新收录项目中各类项目的占比。阴影越宽，估计越不确定。95% 置信区间无法消除来源选择偏差。'
   if (spec.family === 'forest' || spec.family === 'comparison') return '点表示两期占比相差多少个百分点，横线表示差值的 95% 置信区间。右侧是增加、左侧是减少；区间跨过 0 时，该次差异方向仍不确定。'
   if (spec.family === 'matrix') return '一个格子对应同时具有两类特征的项目，颜色深浅表示项目数。共现倍数大于 1 表示比独立假设下更常一起出现；请同时看数量，关联不能证明因果。'
   return '先确认样本、时间和分母，再阅读数值；可展开数据表核对图形中的具体结果。'

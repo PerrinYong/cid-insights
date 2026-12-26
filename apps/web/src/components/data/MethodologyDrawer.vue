@@ -18,7 +18,7 @@ const open = ref(false)
     <div v-if="open" class="methodology__body">
       <dl>
         <div>
-          <dt>分母</dt>
+          <dt>样本范围（分母）</dt>
           <dd>{{ denominatorDescription }}</dd>
         </div>
         <div>
@@ -39,7 +39,8 @@ const open = ref(false)
   color: var(--blue);
   background: transparent;
   cursor: pointer;
-  font-size: 11px;
+  min-height: 44px;
+  font-size: 14px;
   font-weight: 700;
 }
 

@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 
 type ScopeType = 'snapshot' | 'cumulative' | 'monthly_increment' | 'trend'
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   scope: ScopeType
   asOf?: string | null
   periodStart?: string | null
@@ -11,7 +11,7 @@ const props = defineProps<{
   denominator?: number | null
   dataUpdatedAt?: string | null
   completePeriod?: boolean
-}>()
+}>(), { completePeriod: undefined })
 
 const formatter = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'Asia/Shanghai' })
 function date(value?: string | null): string {
@@ -20,6 +20,7 @@ function date(value?: string | null): string {
     const [year, month] = value.split('-')
     return `${year}年${Number(month)}月`
   }
+  if (/^\d{4}-W\d{2}$/.test(value)) return value.replace(/^(\d{4})-W(\d+)$/, '$1 年第 $2 周')
   const parsed = new Date(value)
   return Number.isNaN(parsed.getTime()) ? value : formatter.format(parsed)
 }

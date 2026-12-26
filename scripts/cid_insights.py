@@ -87,7 +87,6 @@ DEPLOYMENT_CONTROL_PATH = REPOSITORY_ROOT / "scripts/deployment.py"
 LOCAL_PRODUCTION_ENV_PATH = REPOSITORY_ROOT / ".local/production.env"
 PRODUCTION_TARGET_ENV_PATHS = {
     "cn": REPOSITORY_ROOT / ".local/production.cn.env",
-    "global": REPOSITORY_ROOT / ".local/production.global.env",
 }
 PRODUCTION_TARGETS = tuple(PRODUCTION_TARGET_ENV_PATHS)
 QUALITY_POLICY_PATH = REPOSITORY_ROOT / "config/quality/defaults.json"
@@ -208,13 +207,16 @@ def production_target_environment(target: str):
             raise ControlPlaneError(f"Invalid environment entry at {path}:{line_number}")
         name, value = line.split("=", 1)
         values[name.strip()] = value.strip()
-    if target != "cn" and not values.get("CID_DEPLOY_REGION", "").strip():
-        raise ControlPlaneError(f"CID_DEPLOY_REGION is required in {path}")
     configured_region = values.get("CID_DEPLOY_REGION", target).lower()
     if configured_region != target:
         raise ControlPlaneError(f"CID_DEPLOY_REGION in {path} must be {target}")
     values["CID_DEPLOY_REGION"] = target
     values["CID_API_TARGET_ID"] = target
+    # Legacy CN environments only pinned the browser. Pin writes to that origin too.
+    if target == "cn" and values.get("CID_WEB_ORIGIN_IP"):
+        if values.get("CID_API_CONNECT_IP") not in (None, "", values["CID_WEB_ORIGIN_IP"]):
+            raise ControlPlaneError("CN API and Web must use the same origin IP.")
+        values["CID_API_CONNECT_IP"] = values["CID_WEB_ORIGIN_IP"]
     previous = {name: os.environ.get(name) for name in values}
     os.environ.update(values)
     try:
@@ -5349,7 +5351,9 @@ def require_online_submission_environment() -> None:
 
 
 def selected_production_targets(target: str) -> tuple[str, ...]:
-    return PRODUCTION_TARGETS if target == "all" else (target,)
+    if target != "cn":
+        raise ControlPlaneError("Only the CN production origin is enabled.")
+    return ("cn",)
 
 
 def phase_ecs_smoke(target: str | None = None) -> None:
@@ -5708,7 +5712,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--step", type=str.lower)
     parser.add_argument("--layer", choices=("analysis", "product"))
-    parser.add_argument("--target", choices=(*PRODUCTION_TARGETS, "all"), default="cn")
+    parser.add_argument("--target", choices=PRODUCTION_TARGETS, default="cn")
     parser.add_argument("--json", action="store_true", dest="json_output")
     parser.add_argument("--run-id", default=None)
     parser.add_argument("--job-id")

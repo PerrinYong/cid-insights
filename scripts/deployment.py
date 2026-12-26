@@ -22,7 +22,6 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 LOCAL_ENV_PATH = REPOSITORY_ROOT / ".local/production.env"
 TARGET_ENV_PATHS = {
     "cn": REPOSITORY_ROOT / ".local/production.cn.env",
-    "global": REPOSITORY_ROOT / ".local/production.global.env",
 }
 DEPLOYMENT_TARGETS = tuple(TARGET_ENV_PATHS)
 BOOTSTRAP_SCRIPT_PATH = REPOSITORY_ROOT / "deploy/bootstrap-ecs.sh"
@@ -101,8 +100,6 @@ def target_environment_path(target: str) -> Path:
 def load_target_environment(target: str) -> dict[str, str]:
     path = target_environment_path(target)
     environment = load_environment(path)
-    if target != "cn" and not environment.get("CID_DEPLOY_REGION", "").strip():
-        raise DeploymentError(f"CID_DEPLOY_REGION is required in {path}")
     configured_region = environment.get("CID_DEPLOY_REGION", target).strip().lower()
     if configured_region != target:
         raise DeploymentError(
@@ -184,19 +181,19 @@ class TlsConfiguration:
         remote_certificate = resolve_tls_destination(
             environment,
             "CID_DEPLOY_TLS_CERTIFICATE_DESTINATION",
-            "/etc/cid-insights/tls/cidi.pystone.net.pem",
+            f"/etc/cid-insights/tls/{public_domain}.pem",
         )
         remote_private_key = resolve_tls_destination(
             environment,
             "CID_DEPLOY_TLS_PRIVATE_KEY_DESTINATION",
-            "/etc/cid-insights/tls/cidi.pystone.net.key",
+            f"/etc/cid-insights/tls/{public_domain}.key",
         )
         if remote_certificate == remote_private_key:
             raise DeploymentError("TLS certificate and private key destinations must differ")
 
         api_url = public_api_url(environment)
         parsed_api_url = urlparse(api_url)
-        if parsed_api_url.scheme != "https" or parsed_api_url.hostname != public_domain:
+        if parsed_api_url.scheme != "https" or api_url != f"https://{public_domain}":
             raise DeploymentError(
                 "VITE_CID_API_BASE_URL must use HTTPS and CID_DEPLOY_PUBLIC_DOMAIN"
             )
@@ -346,7 +343,7 @@ def configure_tls_ingress(
 
     run_ssh_script(
         connection,
-        f"install -d -m 0700 -o root -g root {shlex.quote(remote_upload_directory)}\n",
+        f"mkdir -m 0700 -- {shlex.quote(remote_upload_directory)}\n",
     )
     with tempfile.TemporaryDirectory(prefix="cid-insights-tls-") as directory:
         configuration_path = Path(directory) / "cid-insights.conf"
@@ -575,7 +572,9 @@ def validate_tls_material(configuration: TlsConfiguration) -> None:
         capture_output=True,
         text=True,
     )
-    if certificate_check.returncode != 0:
+    # openssl x509 -checkhost can report a mismatch with a zero exit status.
+    matched = "does match certificate" in certificate_check.stdout
+    if certificate_check.returncode != 0 or not matched:
         raise DeploymentError(
             "TLS certificate does not cover the public domain or expires within seven days"
         )
@@ -991,7 +990,6 @@ def activate_staged_release(
     *,
     release_id: str,
     release_root: str,
-    retain_previous: bool,
 ) -> None:
     api_environment = render_remote_api_environment(environment)
     migration_environment = render_remote_migration_environment(environment)
@@ -1034,7 +1032,19 @@ def activate_staged_release(
             f"install -m 0644 -o root -g root {shlex.quote(remote_ca_upload)} "
             f"{shlex.quote(str(certificate_paths[1]))}"
         )
-    retain_previous_value = "true" if retain_previous else "false"
+    managed_paths = [
+        "/etc/nginx/conf.d/cid-insights.conf",
+        "/etc/cid-insights/api.env",
+        "/etc/cid-insights/migration.env",
+        "/etc/cid-insights/public-domain",
+        "/etc/cid-insights/deployment-region",
+        "/etc/cid-insights/regression-hosts",
+        str(tls_configuration.remote_certificate),
+        str(tls_configuration.remote_private_key),
+    ]
+    if certificate_paths is not None:
+        managed_paths.append(str(certificate_paths[1]))
+    managed_files = shlex.join(managed_paths)
     deployment_region = shlex.quote(environment["CID_DEPLOY_REGION"])
     regression_host_values = deployment_regression_hosts(environment)
     regression_hosts = " ".join(shlex.quote(host) for host in regression_host_values)
@@ -1042,10 +1052,57 @@ def activate_staged_release(
     script = f"""set -eu
 {cleanup_script}
 {compose_function}
-cleanup_uploads() {{
-  rm -rf {shlex.quote(remote_upload_directory)}
+upload_dir={shlex.quote(remote_upload_directory)}
+previous_release=$(readlink -f {shlex.quote(service_root)}/current 2>/dev/null || true)
+edge_configuration=/etc/nginx/conf.d/cid-insights.conf
+backup_dir="$upload_dir/backup"
+committed=false
+switch_started=false
+restore_configuration() {{
+  for file in {managed_files}; do
+    if [ -f "$backup_dir$file" ]; then
+      cp -a "$backup_dir$file" "$file"
+    else
+      rm -f -- "$file"
+    fi
+  done
 }}
-trap cleanup_uploads EXIT INT TERM
+finish_activation() {{
+  status=$?
+  trap - EXIT INT TERM
+  if [ "$committed" = false ] && [ -f "$backup_dir/ready" ]; then
+    if [ "$switch_started" = true ]; then
+      compose {shlex.quote(release_root)} down --remove-orphans >/dev/null 2>&1 || true
+    fi
+    restore_configuration
+    if [ "$switch_started" = true ]; then
+      if [ -f "$previous_release/compose.production.yml" ]; then
+        compose "$previous_release" up --detach --remove-orphans api web || \\
+          echo 'CID restore failed' >&2
+      fi
+      nginx -t && systemctl reload nginx
+    fi
+  fi
+  rm -rf -- "$upload_dir"
+  exit "$status"
+}}
+trap finish_activation EXIT
+trap 'exit 1' INT TERM
+if [ -f "$previous_release/compose.production.yml" ] \\
+  && ! grep -q '127.0.0.1:18080:80' "$previous_release/compose.production.yml"; then
+  echo 'Existing release must use shared Nginx before deploying' >&2
+  exit 1
+fi
+for file in {managed_files}; do
+  test ! -L "$file"
+  if [ -e "$file" ]; then
+    test -f "$file"
+    mkdir -p "$backup_dir$(dirname "$file")"
+    cp -a "$file" "$backup_dir$file"
+  fi
+done
+mkdir -p "$backup_dir"
+touch "$backup_dir/ready"
 install -d -m 0750 -o root -g cid-insights /etc/cid-insights
 {ca_install_script}
 install -d -m 0700 -o root -g root {shlex.quote(str(TLS_DIRECTORY))}
@@ -1056,85 +1113,16 @@ install -m 0600 -o root -g root {shlex.quote(remote_tls_private_key_upload)} \
 install -m 0600 -o root -g root {shlex.quote(remote_api_environment)} /etc/cid-insights/api.env
 install -m 0600 -o root -g root {shlex.quote(remote_migration_environment)} \
   /etc/cid-insights/migration.env
-previous_release=$(readlink -f {shlex.quote(service_root)}/current 2>/dev/null || true)
-edge_configuration=/etc/nginx/conf.d/cid-insights.conf
-edge_backup={shlex.quote(remote_upload_directory)}/previous-cid-insights.conf
-main_configuration=/etc/nginx/nginx.conf
-main_backup={shlex.quote(remote_upload_directory)}/previous-nginx.conf
-edge_existed=false
-main_migrated=false
-legacy_active=false
-if systemctl is-active --quiet nginx || systemctl is-active --quiet cid-insights-api; then
-  legacy_active=true
-fi
-if [ -f "$edge_configuration" ]; then
-  cp -a "$edge_configuration" "$edge_backup"
-  edge_existed=true
-fi
-restore_edge_configuration() {{
-  if [ "$edge_existed" = true ]; then
-    cp -a "$edge_backup" "$edge_configuration"
-  else
-    rm -f "$edge_configuration"
-  fi
-  if [ "$main_migrated" = true ]; then
-    cp -a "$main_backup" "$main_configuration"
-  fi
-}}
-if grep -q 'root /srv/cid-insights/current/web;' "$main_configuration" \
-  && grep -q 'server_name {tls_configuration.public_domain};' "$main_configuration"; then
-  if [ ! -f /etc/nginx/nginx.conf.pre-cid-insights ]; then
-    echo 'CID-owned legacy Nginx main configuration has no recoverable shared base' >&2
-    exit 1
-  fi
-  cp -a "$main_configuration" "$main_backup"
-  install -m 0644 -o root -g root /etc/nginx/nginx.conf.pre-cid-insights \
-    "$main_configuration"
-  main_migrated=true
-fi
 install -d -m 0755 -o root -g root /etc/nginx/conf.d
-install -m 0644 -o root -g root {shlex.quote(release_root)}/edge-nginx.conf \
-  "$edge_configuration"
-if ! nginx -t; then
-  restore_edge_configuration
-  exit 1
-fi
-previous_uses_shared_edge=false
-if [ -n "$previous_release" ] && [ -f "$previous_release/compose.production.yml" ] \
-  && grep -q '127.0.0.1:18080:80' "$previous_release/compose.production.yml"; then
-  previous_uses_shared_edge=true
-fi
-rollback() {{
-  compose {shlex.quote(release_root)} down --remove-orphans >/dev/null 2>&1 || true
-  restore_edge_configuration
-  if [ -n "$previous_release" ] && [ -f "$previous_release/compose.production.yml" ]; then
-    if [ "$previous_uses_shared_edge" = true ]; then
-      compose "$previous_release" up --detach --remove-orphans api web || true
-      systemctl enable --now nginx >/dev/null 2>&1 || true
-      nginx -t >/dev/null 2>&1 && systemctl reload nginx >/dev/null 2>&1 || true
-    else
-      systemctl stop nginx >/dev/null 2>&1 || true
-      compose "$previous_release" up --detach --remove-orphans api web || true
-    fi
-  elif [ "$legacy_active" = true ]; then
-    systemctl enable nginx cid-insights-api >/dev/null 2>&1 || true
-    systemctl restart cid-insights-api nginx || true
-  fi
-}}
-compose {shlex.quote(release_root)} run --rm --no-deps --interactive=false -T \
+install -m 0644 -o root -g root {shlex.quote(release_root)}/edge-nginx.conf "$edge_configuration"
+nginx -t
+compose {shlex.quote(release_root)} run --rm --no-deps --interactive=false -T \\
   migration cid-insights-product database-migrate
-if ! compose {shlex.quote(release_root)} up --detach --remove-orphans api web; then
-  rollback
-  exit 1
-fi
-if ! systemctl enable --now nginx; then
-  rollback
-  exit 1
-fi
-if ! nginx -t || ! systemctl reload nginx; then
-  rollback
-  exit 1
-fi
+switch_started=true
+compose {shlex.quote(release_root)} up --detach --remove-orphans api web
+systemctl enable --now nginx
+nginx -t
+systemctl reload nginx
 healthy=false
 for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
   api_health=$(docker inspect --format {shlex.quote(container_health_template)} \
@@ -1154,7 +1142,6 @@ done
 if [ "$healthy" != true ]; then
   compose {shlex.quote(release_root)} ps >&2 || true
   compose {shlex.quote(release_root)} logs --tail 50 api web >&2 || true
-  rollback
   exit 1
 fi
 for non_cid_host in {regression_hosts}; do
@@ -1163,7 +1150,6 @@ for non_cid_host in {regression_hosts}; do
   if [ -z "$response_headers" ] \
     || printf '%s' "$response_headers" | grep -qi '^X-CID-Insights:'; then
     echo "non-CID hostname routed to CID: $non_cid_host" >&2
-    rollback
     exit 1
   fi
 done
@@ -1171,29 +1157,21 @@ unknown_http_status=$(curl -sS -o /dev/null -w '%{{http_code}}' --max-time 5 \
   -H 'Host: {UNKNOWN_REGRESSION_HOST}' http://127.0.0.1/ 2>/dev/null || true)
 if [ "$unknown_http_status" != 000 ] && [ "$unknown_http_status" != 444 ]; then
   echo 'shared Nginx did not reject an unknown HTTP Host' >&2
-  rollback
   exit 1
 fi
 if curl -ksS -o /dev/null --max-time 5 \
   --resolve {UNKNOWN_REGRESSION_HOST}:443:127.0.0.1 \
   https://{UNKNOWN_REGRESSION_HOST}/ 2>/dev/null; then
   echo 'shared Nginx did not reject an unknown HTTPS SNI' >&2
-  rollback
   exit 1
 fi
-if [ {retain_previous_value} = true ] && [ -n "$previous_release" ]; then
-  ln -sfnT "$previous_release" {shlex.quote(service_root)}/previous
-else
-  rm -f {shlex.quote(service_root)}/previous
-fi
-ln -sfnT {shlex.quote(release_root)} {shlex.quote(service_root)}/current
 printf '%s\n' {public_domain} > /etc/cid-insights/public-domain
 printf '%s\n' {deployment_region} > /etc/cid-insights/deployment-region
 printf '%s\n' {regression_hosts_file} > /etc/cid-insights/regression-hosts
 chmod 0644 /etc/cid-insights/public-domain
 chmod 0644 /etc/cid-insights/deployment-region /etc/cid-insights/regression-hosts
-systemctl enable nginx >/dev/null 2>&1 || true
-systemctl disable --now cid-insights-api >/dev/null 2>&1 || true
+ln -sfnT {shlex.quote(release_root)} {shlex.quote(service_root)}/current
+committed=true
 rm -f {shlex.quote(service_root)}/staged
 cleanup_superseded_cid_assets
 printf 'release={release_id} deployed\n'
@@ -1203,120 +1181,16 @@ printf 'release={release_id} deployed\n'
 
 def deploy_release(connection: EcsConnection, environment: dict[str, str]) -> None:
     require_clean_repository_for_deployment()
+    if environment.get("CID_DEPLOY_REGION") != "cn":
+        raise DeploymentError("Only the CN production origin is enabled.")
+    ecs_preflight(connection)
     release_id, release_root = stage_release(connection, environment)
     activate_staged_release(
         connection,
         environment,
         release_id=release_id,
         release_root=release_root,
-        retain_previous=False,
     )
-
-
-def finalize_transaction(connection: EcsConnection) -> None:
-    cleanup_script = render_remote_asset_cleanup(connection.service_root)
-    service_root = shlex.quote(str(connection.service_root))
-    run_ssh_script(
-        connection,
-        f"""set -eu
-{cleanup_script}
-rm -f {service_root}/previous {service_root}/staged
-cleanup_superseded_cid_assets
-printf 'deployment transaction finalized\n'
-""",
-    )
-
-
-def rollback_transaction(connection: EcsConnection) -> None:
-    compose_function = render_remote_compose_function()
-    service_root = shlex.quote(str(connection.service_root))
-    public_domain_path = "/etc/cid-insights/public-domain"
-    script = f"""set -eu
-{compose_function}
-test -L {service_root}/previous
-previous_release=$(readlink -f {service_root}/previous)
-current_release=$(readlink -f {service_root}/current)
-test -f "$previous_release/compose.production.yml"
-compose "$current_release" down --remove-orphans >/dev/null 2>&1 || true
-install -m 0644 -o root -g root "$previous_release/edge-nginx.conf" \
-  /etc/nginx/conf.d/cid-insights.conf
-compose "$previous_release" up --detach --remove-orphans api web
-nginx -t
-systemctl enable --now nginx
-systemctl reload nginx
-public_domain=$(cat {public_domain_path})
-healthy=false
-for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-  if curl -fsS --max-time 5 --resolve "$public_domain:443:127.0.0.1" \
-    "https://$public_domain/healthz" >/dev/null; then
-    healthy=true
-    break
-  fi
-  sleep 2
-done
-test "$healthy" = true
-ln -sfnT "$previous_release" {service_root}/current
-rm -f {service_root}/previous {service_root}/staged
-printf 'release=%s restored\n' "$(basename "$previous_release")"
-"""
-    run_ssh_script(connection, script)
-
-
-def deploy_all_targets(targets: dict[str, tuple[EcsConnection, dict[str, str]]]) -> None:
-    if tuple(targets) != DEPLOYMENT_TARGETS:
-        raise DeploymentError("dual-region deployment requires cn and global targets")
-    require_clean_repository_for_deployment()
-    batch_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    staged: dict[str, tuple[str, str]] = {}
-    for _target, (connection, _environment) in targets.items():
-        ecs_preflight(connection)
-    with tempfile.TemporaryDirectory(prefix="cid-insights-dual-region-") as directory:
-        archives: dict[str, Path] = {}
-        for target, (_connection, environment) in targets.items():
-            release_id = f"{batch_id}-{target}"
-            archive_path = Path(directory) / f"{release_id}.tar.gz"
-            build_target_release(
-                environment,
-                release_id=release_id,
-                destination=archive_path,
-            )
-            archives[target] = archive_path
-        for target, (connection, _environment) in targets.items():
-            staged[target] = stage_built_release(
-                connection,
-                release_id=f"{batch_id}-{target}",
-                archive_path=archives[target],
-            )
-
-    activated: list[str] = []
-    try:
-        for target, (connection, environment) in targets.items():
-            release_id, release_root = staged[target]
-            activate_staged_release(
-                connection,
-                environment,
-                release_id=release_id,
-                release_root=release_root,
-                retain_previous=True,
-            )
-            activated.append(target)
-    except Exception as deployment_error:
-        rollback_failures: list[str] = []
-        for target in reversed(activated):
-            try:
-                rollback_transaction(targets[target][0])
-            except Exception:
-                rollback_failures.append(target)
-        if rollback_failures:
-            raise DeploymentError(
-                "dual-region deployment failed and compensation requires attention: "
-                + ", ".join(rollback_failures)
-            ) from deployment_error
-        raise
-
-    for connection, _environment in targets.values():
-        finalize_transaction(connection)
-    print(f"dual-region release batch={batch_id} deployed and finalized")
 
 
 def origin_smoke(connection: EcsConnection, environment: dict[str, str]) -> None:
@@ -1399,56 +1273,48 @@ def create_argument_parser() -> argparse.ArgumentParser:
             "database-status",
         ),
     )
-    parser.add_argument("--target", choices=(*DEPLOYMENT_TARGETS, "all"), default="cn")
+    parser.add_argument("--target", choices=DEPLOYMENT_TARGETS, default="cn")
     return parser
 
 
 def main() -> int:
     arguments = create_argument_parser().parse_args()
-    selected_targets = DEPLOYMENT_TARGETS if arguments.target == "all" else (arguments.target,)
-    targets: dict[str, tuple[EcsConnection, dict[str, str]]] = {}
-    for target in selected_targets:
-        environment = load_target_environment(target)
-        targets[target] = (EcsConnection.from_environment(environment), environment)
-
-    if arguments.action == "deploy" and arguments.target == "all":
-        deploy_all_targets(targets)
-        return 0
+    target = arguments.target
+    environment = load_target_environment(target)
+    connection = EcsConnection.from_environment(environment)
     if arguments.action == "build":
         batch_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        for target, (_connection, environment) in targets.items():
-            release_id = f"{batch_id}-{target}"
-            destination = REPOSITORY_ROOT / ".local/releases" / f"{release_id}.tar.gz"
-            build_target_release(
-                environment,
-                release_id=release_id,
-                destination=destination,
-            )
-            print(f"target={target} release={release_id} artifact={destination}")
+        release_id = f"{batch_id}-{target}"
+        destination = REPOSITORY_ROOT / ".local/releases" / f"{release_id}.tar.gz"
+        build_target_release(
+            environment,
+            release_id=release_id,
+            destination=destination,
+        )
+        print(f"target={target} release={release_id} artifact={destination}")
         return 0
 
-    for target, (connection, environment) in targets.items():
-        print(f"target={target} action={arguments.action}")
-        if arguments.action == "preflight":
-            deployment_doctor(connection, environment)
-        elif arguments.action == "bootstrap":
-            ecs_bootstrap(connection)
-        elif arguments.action == "configure-tls":
-            configure_tls_ingress(connection, environment)
-        elif arguments.action == "stage":
-            stage_release(connection, environment)
-        elif arguments.action == "deploy":
-            deploy_release(connection, environment)
-        elif arguments.action == "status":
-            ecs_status(connection)
-        elif arguments.action == "smoke":
-            origin_smoke(connection, environment)
-        elif arguments.action == "migrate":
-            database_migrate(connection)
-        elif arguments.action == "database-status":
-            database_status(connection)
-        else:
-            raise AssertionError(f"unhandled deployment action: {arguments.action}")
+    print(f"target={target} action={arguments.action}")
+    if arguments.action == "preflight":
+        deployment_doctor(connection, environment)
+    elif arguments.action == "bootstrap":
+        ecs_bootstrap(connection)
+    elif arguments.action == "configure-tls":
+        configure_tls_ingress(connection, environment)
+    elif arguments.action == "stage":
+        stage_release(connection, environment)
+    elif arguments.action == "deploy":
+        deploy_release(connection, environment)
+    elif arguments.action == "status":
+        ecs_status(connection)
+    elif arguments.action == "smoke":
+        origin_smoke(connection, environment)
+    elif arguments.action == "migrate":
+        database_migrate(connection)
+    elif arguments.action == "database-status":
+        database_status(connection)
+    else:
+        raise AssertionError(f"unhandled deployment action: {arguments.action}")
     return 0
 
 

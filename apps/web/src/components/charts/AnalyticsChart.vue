@@ -5,11 +5,13 @@ import { computed, ref } from 'vue'
 import VChart from 'vue-echarts'
 
 import { chartCellText, chartColumnLabel, chartDisplayText, chartReadingGuide, chartSourceRowIndex } from '@/content/chart-reading'
+import { chartFamilyName, chartTopic, timeBasisText } from '@/content/metric-labels'
 import { researchChartOption } from '@/charts/research-chart'
 import MethodologyDrawer from '@/components/data/MethodologyDrawer.vue'
 import { downloadCsv, type CsvRow, type CsvValue } from '@/data/csv'
 import {
   loadAnalyticsDrilldown,
+  loadProjectReferences,
   type ResearchChartDataset,
   type ResearchChartSpec,
 } from '@/data/serving'
@@ -23,6 +25,10 @@ const props = defineProps<{
 }>()
 
 const tableVisible = ref(false)
+const topic = computed(() => chartTopic(props.dataset.dataset_id))
+const projectNames = ref(new Map<string, string>())
+const columns = computed(() => props.dataset.columns.filter(key => !['comparison_id', 'ci_span', 'project_ids'].includes(key)))
+const first = computed(() => props.dataset.rows[0])
 const selectedProjectIds = ref<string[]>([])
 const drilldownError = ref('')
 const option = computed(() => researchChartOption(props.spec, props.dataset))
@@ -55,6 +61,8 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
       rowIndex,
       props.drilldownShardSize,
     )
+    const references = await loadProjectReferences()
+    projectNames.value = new Map(references.projects.map(project => [project.project_id, project.project_name]))
     const row = payload.rows.find((item) => item.row_index === rowIndex)
     selectedProjectIds.value = row?.project_ids.slice(0, 12) ?? []
   } catch (error) {
@@ -66,11 +74,15 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
 <template>
   <section class="analytics-chart panel">
     <header>
-      <p class="eyebrow">{{ chartDisplayText(spec.question) }}</p>
-      <h3>{{ chartDisplayText(spec.title) }}</h3>
-      <p>{{ chartDisplayText(spec.subtitle) }}</p>
+      <p class="eyebrow">{{ chartFamilyName(spec.family) }} · {{ topic.title }}</p>
+      <h3>{{ topic.question }}</h3>
+      <p v-if="spec.family === 'bar' && first">共 {{ chartCellText('denominator', first.denominator, dataset.dataset_id) }} 个已分析项目，其中 {{ chartCellText('unknown_count', first.unknown_count, dataset.dataset_id) }} 个缺少这项信息。</p>
+      <p v-else-if="spec.family === 'trend'">{{ timeBasisText(spec.time_basis) }}。尚未结束的周期不参与正式比较。</p>
+      <p v-else>{{ chartDisplayText(spec.subtitle) }}</p>
+      <p v-if="dataset.dataset_id.includes('pricing_model')">收费方式保留资料中的不同表述，含义相近的条目可能分别列出。</p>
     </header>
     <p class="analytics-chart__reading"><strong>怎么看</strong>{{ chartReadingGuide(spec) }}</p>
+    <p v-if="spec.family === 'trend' && spec.variant !== 'source_activity'" class="chart-hint">图中最多显示 8 类。点选图例可隐藏或恢复一条线。</p>
     <VChart
       class="analytics-chart__canvas"
       :option="option"
@@ -91,7 +103,7 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
         :key="projectId"
         :to="`/projects/${projectId}`"
       >
-        项目 {{ index + 1 }}
+        {{ projectNames.get(projectId) ?? `项目 ${index + 1}` }}
       </RouterLink>
     </aside>
     <p v-else-if="drilldownError" class="analytics-chart__drilldown-error" role="status">
@@ -99,8 +111,8 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
     </p>
     <footer>
       <MethodologyDrawer
-        :denominator-description="spec.denominator_description"
-        :time-basis="spec.time_basis"
+        :denominator-description="spec.denominator_description.replace('通过当前质量门禁的项目级 Insight', '已完成分析并通过审核的项目').replace('通过质量门禁项目', '已审核项目')"
+        :time-basis="timeBasisText(spec.time_basis)"
         :limitations="spec.limitations"
       />
       <div>
@@ -112,11 +124,11 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
     </footer>
     <div v-if="tableVisible" class="analytics-chart__table">
       <table>
-        <caption class="sr-only">{{ chartDisplayText(spec.title) }}数据表</caption>
-        <thead><tr><th v-for="column in dataset.columns" :key="column">{{ chartColumnLabel(column) }}</th></tr></thead>
+        <caption class="sr-only">{{ topic.title }}数据表</caption>
+        <thead><tr><th v-for="column in columns" :key="column">{{ chartColumnLabel(column, dataset.dataset_id) }}</th></tr></thead>
         <tbody>
           <tr v-for="(row, index) in dataset.rows" :key="index">
-            <td v-for="column in dataset.columns" :key="column">{{ chartCellText(column, row[column], dataset.dataset_id) }}</td>
+            <td v-for="column in columns" :key="column">{{ chartCellText(column, row[column], dataset.dataset_id) }}</td>
           </tr>
         </tbody>
       </table>
@@ -129,9 +141,10 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
 .analytics-chart > header { padding: 20px 22px 0; }
 .analytics-chart h3 { margin: 3px 0 5px; font-size: 21px; }
 .analytics-chart header > p:last-child { color: var(--ink-faint); font-size: 13px; }
-.analytics-chart__canvas { width: 100%; height: 400px; }
+.analytics-chart__canvas { width: 100%; height: 430px; }
 .analytics-chart__reading { margin: 16px 22px 0; padding: 12px 14px; border-radius: 8px; color: var(--ink-soft); background: var(--blue-soft); font-size: 14px; }
-.analytics-chart__reading strong { display: block; margin-bottom: 3px; color: var(--ink); }
+.chart-hint { margin: 10px 22px; color: var(--ink-soft); font-size: 13px; }
+.analytics-chart__reading strong { margin-right: 10px; color: var(--ink); }
 .analytics-chart__drilldown {
   display: flex;
   flex-wrap: wrap;
@@ -159,6 +172,7 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
 .analytics-chart__table { max-height: 320px; overflow: auto; border-top: 1px solid var(--line); }
 .analytics-chart table { width: 100%; border-collapse: collapse; }
 .analytics-chart th, .analytics-chart td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; font-size: 13px; }
+.analytics-chart td, .analytics-chart th { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .analytics-chart th { position: sticky; top: 0; background: var(--surface); }
 @media (max-width: 680px) {
   .analytics-chart__canvas { height: 360px; }

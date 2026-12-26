@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { comparisonQuestion, metricName, topicName } from '@/content/metric-labels'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -11,7 +12,7 @@ import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import { loadSignal, type SignalDetailPayload } from '@/data/serving'
-import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 const route = useRoute()
 const detail = ref<SignalDetailPayload>()
@@ -34,7 +35,7 @@ const plainConclusion = computed(() => {
   if (!detail.value) return ''
   const comparison = detail.value.comparison
   const direction = comparison.share_change_pp > 0 ? '上升' : comparison.share_change_pp < 0 ? '下降' : '基本不变'
-  return `${detail.value.metric.public_name}在近期新增收录样本中为 ${percentage.format(comparison.recent_share)}，相较基线 ${percentage.format(comparison.baseline_share)}${direction} ${Math.abs(comparison.share_change_pp).toFixed(1)} 个百分点。`
+  return `${metricName(detail.value.metric)}在近期新增收录样本中为 ${percentage.format(comparison.recent_share)}，相较对照期的 ${percentage.format(comparison.baseline_share)}${direction} ${Math.abs(comparison.share_change_pp).toFixed(1)} 个百分点。`
 })
 </script>
 
@@ -45,7 +46,7 @@ const plainConclusion = computed(() => {
     <DataLoadingNotice v-else-if="!detail" message="正在核对信号、比较和指标口径…" />
 
     <template v-else>
-      <Breadcrumbs :current="detail.metric.public_name" />
+      <Breadcrumbs :current="metricName(detail.metric)" />
       <TimeScope
         scope="trend"
         :period-start="detail.comparison.baseline_period_ids[0]"
@@ -57,14 +58,15 @@ const plainConclusion = computed(() => {
       <header class="signal-hero panel">
         <div>
           <EvidenceGrade :grade="detail.candidate.evidence_grade" />
-          <p class="eyebrow">{{ labelDimension(detail.metric.dimension ?? '研究指标') }}</p>
-          <h1>{{ detail.metric.public_name }}</h1>
+          <p class="eyebrow">{{ topicName(detail.metric.dimension ?? '研究指标') }}</p>
+          <h1>{{ metricName(detail.metric) }}</h1>
           <p class="signal-hero__conclusion">{{ plainConclusion }}</p>
-          <p>{{ detail.metric.public_description }}</p>
+          <p>近期为 {{ detail.comparison.recent_period_ids[0] }} 至 {{ detail.comparison.recent_period_ids.at(-1) }}，对照期为 {{ detail.comparison.baseline_period_ids[0] }} 至 {{ detail.comparison.baseline_period_ids.at(-1) }}。</p>
+          <p>读数示例：占比从 20% 变到 25%，就是增加 5 个百分点。</p>
         </div>
         <dl>
           <div><dt>近期</dt><dd>{{ percentage.format(detail.comparison.recent_share) }}</dd></div>
-          <div><dt>基线</dt><dd>{{ percentage.format(detail.comparison.baseline_share) }}</dd></div>
+          <div><dt>对照期</dt><dd>{{ percentage.format(detail.comparison.baseline_share) }}</dd></div>
           <div><dt>变化</dt><dd>{{ detail.comparison.share_change_pp >= 0 ? '+' : '' }}{{ detail.comparison.share_change_pp.toFixed(1) }} 个百分点</dd></div>
         </dl>
       </header>
@@ -72,7 +74,7 @@ const plainConclusion = computed(() => {
       <section class="meaning-grid">
         <article class="panel">
           <p class="eyebrow">这意味着什么</p>
-          <h2>{{ detail.candidate.question }}</h2>
+          <h2>{{ comparisonQuestion(detail.metric.metric_id) }}</h2>
           <p>{{ detail.metric.interpretation_boundary.represents }}</p>
         </article>
         <article class="panel meaning-grid__boundary">
@@ -97,10 +99,10 @@ const plainConclusion = computed(() => {
       <ResearchDetails title="完整比较与统计门槛" summary="样本、精度、多重比较、趋势一致性和限制">
         <div class="research-grid">
           <dl>
-            <div><dt>指标 ID</dt><dd>{{ detail.metric.metric_id }}</dd></div>
+            <div><dt>统计频率</dt><dd>{{ detail.metric.metric_id.startsWith('iso_week.') ? '按周' : '按月' }}</dd></div>
             <div><dt>分类值</dt><dd>{{ labelDimensionValue(detail.metric.dimension ?? '', detail.metric.dimension_value ?? '') }}</dd></div>
             <div><dt>近期样本</dt><dd>{{ detail.comparison.recent_count }} / {{ detail.comparison.recent_denominator }}</dd></div>
-            <div><dt>基线样本</dt><dd>{{ detail.comparison.baseline_count }} / {{ detail.comparison.baseline_denominator }}</dd></div>
+            <div><dt>对照期样本</dt><dd>{{ detail.comparison.baseline_count }} / {{ detail.comparison.baseline_denominator }}</dd></div>
             <div><dt>q 值</dt><dd>{{ detail.comparison.q_value?.toFixed(4) ?? '不适用' }}</dd></div>
             <div><dt>可比较</dt><dd>{{ detail.comparison.comparable ? '是' : '否' }}</dd></div>
             <div><dt>精度门槛</dt><dd>{{ detail.comparison.precision_met ? '通过' : '未通过' }}</dd></div>

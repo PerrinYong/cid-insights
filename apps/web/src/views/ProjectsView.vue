@@ -25,6 +25,7 @@ import {
   type ProjectFilters,
   type ProjectSort,
 } from '@/projects/project-explorer'
+import { topicName } from '@/content/metric-labels'
 import { labelDimensionValue } from '@/taxonomy/labels'
 
 const route = useRoute()
@@ -79,24 +80,24 @@ const projectExportColumns = [
   { key: 'project_name', label: '项目名称' },
   { key: 'developer_name', label: '开发者' },
   { key: 'primary_url', label: '项目地址' },
-  { key: 'status', label: '项目状态' },
+  { key: 'status', label: topicName('status') },
   { key: 'analysis_status', label: '分析状态' },
   { key: 'collected_on', label: '收录日期' },
-  { key: 'primary_domain', label: '主领域' },
-  { key: 'primary_jtbd', label: '主要用户任务' },
-  { key: 'target_users', label: '目标用户' },
+  { key: 'primary_domain', label: topicName('primary_domain') },
+  { key: 'primary_jtbd', label: topicName('primary_jtbd') },
+  { key: 'target_users', label: topicName('target_user') },
   { key: 'usage_contexts', label: '使用场景' },
-  { key: 'product_forms', label: '产品形态' },
-  { key: 'ai_role', label: 'AI 角色' },
-  { key: 'human_needs', label: '人类需要' },
-  { key: 'capabilities', label: '核心能力' },
-  { key: 'delivery_modes', label: '交付方式' },
-  { key: 'monetization_status', label: '商业化状态' },
-  { key: 'pricing_models', label: '定价模式' },
-  { key: 'technical_domains', label: '技术范畴' },
-  { key: 'technical_layers', label: '技术层级' },
-  { key: 'technologies', label: '明确技术' },
-  { key: 'open_source', label: '开源状态' },
+  { key: 'product_forms', label: topicName('product_form') },
+  { key: 'ai_role', label: topicName('ai_role') },
+  { key: 'human_needs', label: topicName('human_need') },
+  { key: 'capabilities', label: topicName('capability') },
+  { key: 'delivery_modes', label: topicName('delivery_mode') },
+  { key: 'monetization_status', label: topicName('monetization_status') },
+  { key: 'pricing_models', label: topicName('pricing_model') },
+  { key: 'technical_domains', label: topicName('technical_domain') },
+  { key: 'technical_layers', label: topicName('technical_layer') },
+  { key: 'technologies', label: topicName('technology') },
+  { key: 'open_source', label: topicName('open_source') },
   { key: 'one_sentence', label: '一句话说明' },
 ]
 
@@ -386,9 +387,9 @@ async function exportFilteredProjects(): Promise<void> {
     <header class="page-header">
       <div>
         <p class="eyebrow">Projects</p>
-        <h1 class="page-title">从真实收录记录查找项目。</h1>
+        <h1 class="page-title">项目库</h1>
         <p class="page-lede">
-          所有项目均来自固定上游快照；完成 Agent 研究的项目会额外显示用户、机制、证据和分析状态。
+          从具体任务开始搜索，例如“转录会议”或“压缩图片”。再按用户、功能和平台缩小范围，打开项目查看做法和依据。
         </p>
       </div>
     </header>
@@ -448,7 +449,7 @@ async function exportFilteredProjects(): Promise<void> {
       </div>
       <div class="filter-row" aria-label="组合筛选">
         <label>
-          <span>领域</span>
+          <span>{{ topicName('primary_domain') }}</span>
           <select v-model="domainFilter">
             <option value="">全部</option>
             <option v-for="value in domainOptions" :key="value" :value="value">
@@ -457,7 +458,7 @@ async function exportFilteredProjects(): Promise<void> {
           </select>
         </label>
         <label>
-          <span>用户</span>
+          <span>{{ topicName('target_user') }}</span>
           <select v-model="userFilter">
             <option value="">全部</option>
             <option v-for="value in userOptions" :key="value" :value="value">
@@ -466,7 +467,7 @@ async function exportFilteredProjects(): Promise<void> {
           </select>
         </label>
         <label>
-          <span>用户任务</span>
+          <span>{{ topicName('primary_jtbd') }}</span>
           <select v-model="jtbdFilter">
             <option value="">全部</option>
             <option v-for="value in jtbdOptions" :key="value" :value="value">
@@ -475,7 +476,7 @@ async function exportFilteredProjects(): Promise<void> {
           </select>
         </label>
         <label>
-          <span>产品形态</span>
+          <span>{{ topicName('product_form') }}</span>
           <select v-model="formFilter">
             <option value="">全部</option>
             <option v-for="value in formOptions" :key="value" :value="value">
@@ -484,7 +485,7 @@ async function exportFilteredProjects(): Promise<void> {
           </select>
         </label>
         <label>
-          <span>AI 角色</span>
+          <span>{{ topicName('ai_role') }}</span>
           <select v-model="aiRoleFilter">
             <option value="">全部</option>
             <option v-for="value in aiRoleOptions" :key="value" :value="value">
@@ -500,11 +501,11 @@ async function exportFilteredProjects(): Promise<void> {
           <strong v-if="activeAdvancedFilterCount">
             已启用 {{ activeAdvancedFilterCount }} 项
           </strong>
-          <small v-else>来源、状态、交付方式、能力与技术</small>
+          <small v-else>来源、状态、运行方式、功能与技术</small>
         </summary>
         <div class="advanced-filters__grid" aria-label="高级组合筛选">
           <label>
-            <span>项目状态</span>
+            <span>{{ topicName('status') }}</span>
             <select v-model="statusFilter">
               <option value="">全部</option>
               <option v-for="value in statusOptions" :key="value" :value="value">
@@ -513,7 +514,7 @@ async function exportFilteredProjects(): Promise<void> {
             </select>
           </label>
           <label>
-            <span>来源板面</span>
+            <span>{{ topicName('source_board') }}</span>
             <select v-model="sourceBoardFilter">
               <option value="">全部</option>
               <option v-for="value in sourceBoardOptions" :key="value" :value="value">
@@ -522,7 +523,7 @@ async function exportFilteredProjects(): Promise<void> {
             </select>
           </label>
           <label>
-            <span>交付方式</span>
+            <span>{{ topicName('delivery_mode') }}</span>
             <select v-model="deliveryModeFilter">
               <option value="">全部</option>
               <option v-for="value in deliveryModeOptions" :key="value" :value="value">
@@ -531,7 +532,7 @@ async function exportFilteredProjects(): Promise<void> {
             </select>
           </label>
           <label>
-            <span>核心能力</span>
+            <span>{{ topicName('capability') }}</span>
             <select v-model="capabilityFilter">
               <option value="">全部</option>
               <option v-for="value in capabilityOptions" :key="value" :value="value">
@@ -540,7 +541,7 @@ async function exportFilteredProjects(): Promise<void> {
             </select>
           </label>
           <label>
-            <span>明确技术</span>
+            <span>{{ topicName('technology') }}</span>
             <select v-model="technologyFilter">
               <option value="">全部</option>
               <option v-for="value in technologyOptions" :key="value" :value="value">
@@ -549,23 +550,23 @@ async function exportFilteredProjects(): Promise<void> {
             </select>
           </label>
           <label>
-            <span>人类需要</span>
+            <span>{{ topicName('human_need') }}</span>
             <select v-model="humanNeedFilter"><option value="">全部</option><option v-for="value in humanNeedOptions" :key="value" :value="value">{{ labelDimensionValue('human_need', value) }}</option></select>
           </label>
           <label>
-            <span>技术范畴</span>
+            <span>{{ topicName('technical_domain') }}</span>
             <select v-model="technicalDomainFilter"><option value="">全部</option><option v-for="value in technicalDomainOptions" :key="value" :value="value">{{ labelDimensionValue('technical_domain', value) }}</option></select>
           </label>
           <label>
-            <span>商业化状态</span>
+            <span>{{ topicName('monetization_status') }}</span>
             <select v-model="monetizationFilter"><option value="">全部</option><option v-for="value in monetizationOptions" :key="value" :value="value">{{ labelDimensionValue('monetization_status', value) }}</option></select>
           </label>
           <label>
-            <span>定价模式</span>
+            <span>{{ topicName('pricing_model') }}</span>
             <select v-model="pricingModelFilter"><option value="">全部</option><option v-for="value in pricingModelOptions" :key="value" :value="value">{{ labelDimensionValue('pricing_model', value) }}</option></select>
           </label>
           <label>
-            <span>开源状态</span>
+            <span>{{ topicName('open_source') }}</span>
             <select v-model="openSourceFilter"><option value="">全部</option><option v-for="value in openSourceOptions" :key="value" :value="value">{{ labelDimensionValue('open_source', value) }}</option></select>
           </label>
         </div>
@@ -604,7 +605,7 @@ async function exportFilteredProjects(): Promise<void> {
               <th>项目与说明</th>
               <th>领域</th>
               <th>产品形态</th>
-              <th>AI 角色</th>
+              <th>{{ topicName('ai_role') }}</th>
               <th>状态</th>
               <th>分析状态</th>
               <th>收录时间</th>

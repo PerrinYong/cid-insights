@@ -82,7 +82,9 @@ input, select { max-width: 100%; }
   outline-offset: 3px;
 }
 
+.page > *, .charts > *, .section-heading > div { min-width: 0; }
 .page {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 28px;
 }
@@ -98,8 +100,8 @@ input, select { max-width: 100%; }
 .eyebrow {
   margin-bottom: 8px;
   color: var(--blue);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-family: var(--font-sans);
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;

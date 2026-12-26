@@ -106,7 +106,7 @@ function evidenceUrl(evidenceIds: string[]): string | undefined {
 }
 
 function commercialStatusLabel(value: string): string {
-  return ({ confirmed: '已确认', indicated: '有公开迹象', absent: '未发现商业化', unknown: '公开信息不足' } as Record<string, string>)[value] ?? formatReaderText(value)
+  return labelDimensionValue('monetization_status', value)
 }
 
 async function loadCurrentProject(): Promise<void> {
@@ -145,7 +145,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
       <Breadcrumbs :current="projectItem.project_name" />
       <header class="project-hero">
         <div>
-          <p class="eyebrow">Project / {{ projectItem.collected_on ?? '日期未知' }}</p>
+          <p class="eyebrow">收录于 {{ projectItem.collected_on ?? '日期未知' }}</p>
           <h1>{{ projectItem.project_name }}</h1>
           <p>{{ projectItem.one_sentence || '上游未提供项目说明。' }}</p>
           <div class="project-hero__meta">
@@ -185,7 +185,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
       </header>
 
       <section class="panel project-tag-overview">
-        <div><p class="eyebrow">Analysis labels</p><h2>项目分析标签</h2><p>从产品、用户、商业、技术和状态五组快速理解项目；详情正文保留完整语义与证据。</p></div>
+        <div><p class="eyebrow">Analysis labels</p><h2>项目分析标签</h2><p>先看它适合谁、能做什么。下方会分别列出公开事实、分析推断和未确认的信息。</p></div>
         <ProjectTagGroups :project="projectItem" />
       </section>
 
@@ -213,7 +213,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
         class="data-notice data-notice--warning"
         role="status"
       >
-        上游分析输入已经变化。以下历史分析保留用于复核，但不会进入当前聚合指标。
+        公开资料已有变化。以下分析基于旧资料，当前统计未计入这份分析。
       </div>
 
       <div v-if="analysis" class="project-layout">
@@ -278,7 +278,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 {{ formatReaderText(origin) }}
               </li>
               <li v-for="need in analysis.taxonomy.human_need_tags ?? []" :key="need">
-                人类需要：{{ labelDimensionValue('human_need', need) }}
+                用户需求：{{ labelDimensionValue('human_need', need) }}
               </li>
             </ul>
             <div class="perspective-grid">
@@ -316,7 +316,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
           </section>
           <section v-if="analysis.business_and_technology.technical_implementation">
             <p class="eyebrow">Technical perspective</p>
-            <h2>技术问题、范围与实现层级</h2>
+            <h2>它解决了什么技术问题？</h2>
             <p>
               {{
                 analysis.business_and_technology.technical_implementation.technical_problem ??
@@ -328,7 +328,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 v-for="domain in analysis.taxonomy.technical_domain_tags ?? []"
                 :key="`technical-domain-${domain}`"
               >
-                技术范畴：{{ labelDimensionValue('technical_domain', domain) }}
+                技术领域：{{ labelDimensionValue('technical_domain', domain) }}
               </li>
               <li
                 v-for="layer in analysis.taxonomy.technical_layer_tags ?? []"
@@ -340,7 +340,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
                 v-for="fact in analysis.business_and_technology.technology_facts"
                 :key="`technology-fact-${fact.name}-${fact.category}`"
               >
-                技术事实：{{ fact.name }}（{{ formatReaderText(fact.category) }}）
+                技术事实：{{ fact.name }}
               </li>
               <li
                 v-for="inference in analysis.business_and_technology.technology_inferences"
@@ -406,6 +406,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
           <section class="panel">
             <p class="eyebrow">Evidence</p>
             <h3>事实、推断与编辑判断</h3>
+            <p>百分比表示分析时对这条判断的把握程度。点击来源可核对原文。</p>
             <div v-for="claim in analysis.claims" :key="claim.claim_id" class="evidence-item">
               <EvidenceBadge
                 :state="evidenceState(claim.kind)"
@@ -428,7 +429,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 
       <section v-else class="unanalysed panel">
         <p class="eyebrow">Analysis pending</p>
-        <h2>这个项目尚未完成证据约束的 Agent 研究。</h2>
+        <h2>这个项目尚未完成分析。</h2>
         <p>
           当前只显示上游提供的项目说明。平台不会把未经验证的推断包装成完整项目档案。
         </p>

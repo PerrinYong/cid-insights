@@ -19,7 +19,8 @@ import {
   type OverviewPayload,
   type MatrixIndexPayload,
 } from '@/data/serving'
-import { labelDimension, labelDimensionValue } from '@/taxonomy/labels'
+import { topicName } from '@/content/metric-labels'
+import { labelDimensionValue } from '@/taxonomy/labels'
 
 const overview = ref<OverviewPayload>()
 const analytics = ref<AnalyticsPayload>()
@@ -95,7 +96,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
         <p class="eyebrow">Landscape</p>
         <h1 class="page-title">关系图谱</h1>
         <p class="page-lede">
-          图谱只使用通过质量审查的用户、任务、能力和产品形态标签，不从项目名称猜测关系。
+          例如，哪些工具常被创作者用来处理媒体？选择用户和任务，查看同时符合两个条件的项目。
         </p>
       </div>
     </header>
@@ -110,14 +111,14 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
     <MeaningBoundary v-if="overview" />
 
     <section v-if="dataReady && !eligibleCells.length" class="landscape-empty panel">
-      <span class="landscape-empty__index">MATRIX / PENDING</span>
+      <span class="landscape-empty__index">样本不足</span>
       <div>
         <p class="eyebrow">Sample guardrail</p>
-        <h2>用户 × Job To Be Done 图谱尚未达到发布门槛。</h2>
+        <h2>目前还没有足够的项目来比较用户和任务。</h2>
         <p>
           当前仅有 {{ overview?.meta.analyzed_sample_size ?? 0 }} 个项目具备审核后的语义标签。
           当前计算得到 {{ userTaskMatrix?.suppressed_cell_count ?? 0 }} 个低样本单元格，
-          均被确定性门槛抑制。
+          因样本太少，暂不展示这些组合。
         </p>
         <RouterLink class="button" :to="{ path: '/projects', query: { analysis: 'approved' } }">查看已分析项目</RouterLink>
       </div>
@@ -127,7 +128,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
       <div class="section-heading">
         <div>
           <p class="eyebrow">Business × Technology</p>
-          <h2>从人类需要下钻到技术范畴与实现层级</h2>
+          <h2>为满足不同需求，项目用到了哪些技术？</h2>
         </div>
         <p>每个格子保留共同出现的项目数、分类内占比和共现倍数；关联不等于因果。</p>
       </div>
@@ -141,12 +142,12 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
     <section v-if="dataReady && eligibleCells.length" class="matrix-panel panel">
       <header>
         <div>
-          <p class="eyebrow">User × Job To Be Done</p>
+          <p class="eyebrow">用户与任务</p>
           <h2>用户任务聚集</h2>
           <p>哪些目标用户与任务经常在同一批项目中共同出现？</p>
         </div>
         <p>
-          仅展示 n≥{{ analytics?.guardrails.minimum_projects_per_cell }} 的单元格；
+          仅展示至少有 {{ analytics?.guardrails.minimum_projects_per_cell }} 个项目的组合；
           数字是项目数，颜色越深表示共同出现的项目越多。
         </p>
       </header>
@@ -196,7 +197,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
         <div>
           <p class="eyebrow">Complete relationship catalog</p>
           <h2>全部 {{ matrixIndex?.total }} 个关系矩阵</h2>
-          <p>摘要用于快速选择问题；每个矩阵的全部单元格通过分页详情保留。</p>
+          <p>选择两类特征，查看同时具备两者的项目。</p>
         </div>
         <RouterLink class="button" to="/analytics/relationships/associations">
           查看 {{ associationIndex?.total }} 条规则的结构汇总
@@ -210,9 +211,9 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
           :to="`/analytics/relationships/${matrix.matrix_id}`"
         >
           <span>{{ matrix.cell_count }} 个单元格</span>
-          <h3>{{ labelDimension(matrix.x_dimension) }} × {{ labelDimension(matrix.y_dimension) }}</h3>
+          <h3>{{ topicName(matrix.x_dimension) }} × {{ topicName(matrix.y_dimension) }}</h3>
           <p>在当前 {{ matrix.sample_size }} 个项目样本中，这两个维度如何共同出现？</p>
-          <small>查看完整矩阵与项目下钻 →</small>
+          <small>查看全部组合和项目 →</small>
         </RouterLink>
       </div>
     </section>

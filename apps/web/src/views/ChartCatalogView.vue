@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
+import { useRoute } from 'vue-router'
+import { chartFamilyName, chartTopic } from '@/content/metric-labels'
 import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
@@ -8,12 +10,18 @@ import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
 import { loadChartIndex, type ChartIndexPayload } from '@/data/serving'
 
+const route = useRoute()
+const search = ref('')
 const index = ref<ChartIndexPayload>()
 const loadError = ref('')
 const family = ref('all')
 const page = ref(1)
 const families = computed(() => [...new Set(index.value?.charts.map((chart) => chart.family) ?? [])])
-const filtered = computed(() => (index.value?.charts ?? []).filter((chart) => family.value === 'all' || chart.family === family.value))
+const filtered = computed(() => (index.value?.charts ?? []).filter((chart) => {
+  const topic = chartTopic(chart.dataset_id)
+  return (family.value === 'all' || chart.family === family.value)
+    && (topic.title + topic.question).toLowerCase().includes(search.value.trim().toLowerCase())
+}))
 const visible = computed(() => filtered.value.slice((page.value - 1) * 8, page.value * 8))
 const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / 8)))
 
@@ -22,29 +30,48 @@ async function loadPageData(): Promise<void> {
   try { index.value = await loadChartIndex() } catch (error) { loadError.value = error instanceof Error ? error.message : '无法读取研究图表目录。' }
 }
 onMounted(loadPageData)
-function changeFamily(): void { page.value = 1 }
+watch([family, search], () => { page.value = 1 }, { flush: 'sync' })
+watch([index, () => route.hash], async () => {
+  const id = route.hash.slice(1)
+  const position = index.value?.charts.findIndex(chart => chart.chart_id === id) ?? -1
+  if (position < 0) return
+  family.value = 'all'
+  search.value = ''
+  page.value = Math.floor(position / 8) + 1
+  await nextTick()
+  document.getElementById(id)?.scrollIntoView()
+})
+function turnPage(offset: number) {
+  page.value += offset
+  document.getElementById('chart-filter')?.scrollIntoView()
+}
 </script>
 
 <template>
   <div class="page chart-catalog">
     <SectionNav section="analytics" />
     <Breadcrumbs current="完整研究图表" />
-    <header class="page-header"><div><p class="eyebrow">Research charts</p><h1 class="page-title">完整研究图表目录</h1><p class="page-lede">共 {{ index?.total ?? '—' }} 张正式图表。每张图都保留问题、口径、限制、数据表和 CSV 下载，不依赖悬停才能理解。</p></div></header>
-    <div v-if="index" class="chart-filter panel"><label>图表类型<select v-model="family" @change="changeFamily"><option value="all">全部类型</option><option v-for="item in families" :key="item" :value="item">{{ item }}</option></select></label><span>{{ filtered.length }} 张图</span></div>
+    <header class="page-header"><div><p class="eyebrow">数据与趋势</p><h1 class="page-title">完整研究图表目录</h1><p class="page-lede">从 {{ index?.total ?? '—' }} 张图里找一个问题。选择图表类型或输入“用户”“收费”“技术”等关键词，再展开数据核对具体项目。</p></div></header>
+    <div v-if="index" id="chart-filter" class="chart-filter panel">
+      <label>想了解什么？<input v-model="search" type="search" placeholder="搜索图表主题或问题" /></label>
+      <label>图表类型<select v-model="family"><option value="all">全部类型</option><option v-for="item in families" :key="item" :value="item">{{ chartFamilyName(item) }}</option></select></label>
+      <span role="status">{{ filtered.length ? filtered.length + ' 张图' : '没有匹配的图表，请更换关键词或类型。' }}</span>
+    </div>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!index" message="正在读取图表目录…" />
-    <section v-else class="charts"><div v-for="chart in visible" :id="chart.chart_id" :key="chart.chart_id" class="chart-entry"><div><p class="eyebrow">{{ chart.family }}</p><h2>{{ chart.question }}</h2></div><DeferredAnalyticsChart :chart-id="chart.chart_id" /></div></section>
-    <nav v-if="index" class="pagination" aria-label="图表分页"><button :disabled="page === 1" @click="page -= 1">上一页</button><span>第 {{ page }} / {{ pageCount }} 页</span><button :disabled="page === pageCount" @click="page += 1">下一页</button></nav>
+    <section v-else class="charts"><div v-for="chart in visible" :id="chart.chart_id" :key="chart.chart_id" class="chart-entry"><h2 class="sr-only">{{ chartTopic(chart.dataset_id).title }}</h2><DeferredAnalyticsChart :chart-id="chart.chart_id" /></div></section>
+    <nav v-if="index && filtered.length" class="pagination" aria-label="图表分页"><button :disabled="page === 1" @click="turnPage(-1)">上一页</button><span>第 {{ page }} / {{ pageCount }} 页</span><button :disabled="page === pageCount" @click="turnPage(1)">下一页</button></nav>
   </div>
 </template>
 
 <style scoped>
-.chart-filter { display: flex; gap: 20px; align-items: end; justify-content: space-between; padding: 14px 18px; }
+.chart-filter { scroll-margin-top: 140px; display: flex; flex-wrap: wrap; gap: 20px; align-items: end; justify-content: space-between; padding: 14px 18px; }
 .chart-filter label { display: grid; gap: 4px; color: var(--ink-faint); font-size: 12px; }
-.chart-filter select { min-width: 180px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.chart-filter label:first-child { flex: 1 1 260px; }
+.chart-filter input, .chart-filter select { min-height: 44px; font-size: 16px; color: var(--ink); min-width: 180px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .chart-filter span { color: var(--ink-faint); font-size: 12px; }
 .charts { display: grid; gap: 28px; }
-.chart-entry { scroll-margin-top: 84px; }
+.chart-entry { min-width: 0; scroll-margin-top: 140px; }
 .chart-entry > div:first-child { margin-bottom: 10px; }
 .chart-entry h2 { font-size: 20px; }
 .pagination { display: flex; gap: 14px; align-items: center; justify-content: center; }

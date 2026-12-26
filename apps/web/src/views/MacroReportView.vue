@@ -34,7 +34,7 @@ const sections = computed(() => {
   if (!report) return []
   return [
     { id: 'business', label: '业务与商业', description: '用户问题、产品机会与商业约束', claims: report.business_findings },
-    { id: 'technology', label: '技术与实现', description: '能力、技术范畴与实现层级', claims: report.technology_findings },
+    { id: 'technology', label: '技术与实现', description: '能力、技术领域与实现层级', claims: report.technology_findings },
     { id: 'cross', label: '跨视角发现', description: '业务任务与技术机制如何共同出现', claims: report.cross_perspective_findings },
     { id: 'social', label: '社会与使用情境', description: '需要、边界与使用环境', claims: report.social_findings },
     { id: 'watch', label: '后续观察信号', description: '尚不足以形成稳定结论的方向', claims: report.watch_signals },
@@ -89,7 +89,7 @@ function reportTypeLabel(type: string): string {
       <TimeScope :scope="detail.report.report_type === 'monthly' ? 'monthly_increment' : 'trend'" :period-start="detail.report.period_start" :period-end="detail.report.period_end" :data-updated-at="detail.report.generated_at" />
       <header class="report-header panel">
         <div>
-          <p class="eyebrow">{{ reportTypeLabel(detail.report.report_type) }} · 已通过确定性校验</p>
+          <p class="eyebrow">{{ reportTypeLabel(detail.report.report_type) }} · 统计引用已核对</p>
           <h1>{{ detail.report.title }}</h1>
           <p>{{ detail.report.executive_summary }}</p>
         </div>
@@ -102,8 +102,8 @@ function reportTypeLabel(type: string): string {
 
       <section v-if="detail.report.data_health_summary" class="data-health panel"><p class="eyebrow">先看数据边界</p><h2>这份报告建立在什么数据上</h2><p>{{ detail.report.data_health_summary }}</p></section>
 
-      <section v-for="section in sections" :key="section.id" class="report-section">
-        <header class="section-heading"><div><p class="eyebrow">{{ section.id }}</p><h2>{{ section.label }}</h2><p>{{ section.description }}</p></div></header>
+      <section v-for="(section, index) in sections" :key="section.id" class="report-section">
+        <header class="section-heading"><div><p class="eyebrow">发现 {{ index + 1 }}</p><h2>{{ section.label }}</h2><p>{{ section.description }}</p></div></header>
         <article v-for="claim in section.claims" :key="claim.claim_id" class="claim-card panel">
           <div class="claim-card__main">
             <EvidenceGrade v-if="claim.evidence_grade" :grade="claim.evidence_grade" />
@@ -111,7 +111,7 @@ function reportTypeLabel(type: string): string {
             <p>{{ claim.statement }}</p>
           </div>
           <div class="claim-card__references">
-            <span>确定性统计引用</span>
+            <span>支持这条结论的数据</span>
             <component
               :is="referenceRoute(reference.source_kind, reference.source_id) ? 'RouterLink' : 'span'"
               v-for="reference in claimEvidence(claim)"
@@ -123,7 +123,7 @@ function reportTypeLabel(type: string): string {
             </component>
           </div>
           <div v-if="claim.project_ids.length" class="claim-projects">
-            <RouterLink v-for="projectId in claim.project_ids" :key="projectId" :to="`/projects/${projectId}`">代表项目 →</RouterLink>
+            <RouterLink v-for="(projectId, projectIndex) in claim.project_ids" :key="projectId" :to="`/projects/${projectId}`">代表项目 {{ projectIndex + 1 }} →</RouterLink>
           </div>
           <ResearchDetails title="替代解释与限制" summary="置信度、反例和不能外推的边界">
             <div class="claim-boundaries">

@@ -33,7 +33,7 @@ const typeTitle = computed(() => ({ monthly: '月度报告', trend: '长期趋�
 <template>
   <div class="page reports-page">
     <SectionNav section="reports" :show-topic="publicReports.some((item) => item.report_type === 'topic')" />
-    <header class="page-header"><div><p class="eyebrow">Analysis reports</p><h1 class="page-title">分析报告</h1><p class="page-lede">从数据中看到了什么，它可能意味着什么，还有哪些其他解释？结合真实项目，阅读有证据边界的月度与长期观察。</p></div></header>
+    <header class="page-header"><div><p class="eyebrow">Analysis reports</p><h1 class="page-title">分析报告</h1><p class="page-lede">想知道最近新出现了哪些做法，读月报。想判断变化是否持续，读长期趋势报告。</p></div></header>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!macroReports || !digests" message="正在读取经过验证的报告…" />
 
@@ -43,7 +43,7 @@ const typeTitle = computed(() => ({ monthly: '月度报告', trend: '长期趋�
       <section class="report-intro panel"><div><p class="eyebrow">Published results</p><h2>{{ publicReports.length }} 份公开正式报告</h2><p>月度报告以一个完整自然月为主题，也会引用多月比较；长期趋势报告观察更长时间的结构。阅读每条结论时，请以正文标明的实际统计窗口为准。</p></div><dl><div><dt>月度报告</dt><dd>{{ publicReports.filter((item) => item.report_type === 'monthly').length }}</dd></div><div><dt>长期趋势</dt><dd>{{ publicReports.filter((item) => item.report_type === 'trend').length }}</dd></div><div><dt>专题研究</dt><dd>{{ publicReports.filter((item) => item.report_type === 'topic').length }}</dd></div></dl></section>
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Report library</p><h2>{{ typeTitle }}</h2><p>每份报告显示分析窗口、执行摘要和结论数量；进入详情后可回到引用的数据和项目。</p></div></header>
+        <header class="section-heading"><div><p class="eyebrow">Report library</p><h2>{{ typeTitle }}</h2><p>先读摘要，再点开你关心的结论，查看支持它的数据、项目和其他可能的解释。</p></div></header>
         <div v-if="visibleReports.length" class="report-grid"><ReportCard v-for="report in visibleReports" :key="report.report_id" :report="report" /></div>
         <div v-else class="empty-report panel"><h3>当前没有这一类型的正式报告</h3><p>可以先阅读已有的月度与长期趋势报告。</p><RouterLink class="button" to="/reports">查看全部报告</RouterLink></div>
       </section>

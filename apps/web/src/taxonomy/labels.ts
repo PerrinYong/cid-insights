@@ -1,3 +1,5 @@
+import { reactive } from 'vue'
+
 const domainLabels: Record<string, string> = {
   ai_tools: 'AI 工具',
   content_creation: '内容创作',
@@ -149,7 +151,7 @@ const technicalLayerLabels: Record<string, string> = {
   unknown: '待判断',
 }
 
-const dimensionLabels: Record<string, Record<string, string>> = {
+const dimensionLabels = reactive<Record<string, Record<string, string>>>({
   primary_domain: domainLabels,
   product_form: productFormLabels,
   ai_role: aiRoleLabels,
@@ -210,17 +212,41 @@ const dimensionLabels: Record<string, Record<string, string>> = {
   technical_layer: technicalLayerLabels,
   technology: technologyLabels,
   pricing_model: {
+    one_time_purchase: '一次购买', credits: '积分', free_trial: '免费试用', in_app_purchase: '应用内购买',
+    credit_based: '按积分计费', paid: '付费使用', free_tier: '免费档', credit_pack: '积分包',
+    free_credits: '免费积分', free_distribution: '免费分发', free_with_in_app_purchase: '免费下载，可在应用内购买',
+    commercial_license: '商业授权', non_commercial: '非商业用途', one_time_credit_pack: '一次性积分包',
+    one_time_paid: '一次性付费', consulting: '咨询服务', lifetime_license: '永久授权',
+    monthly_subscription: '按月订阅', paid_plans: '付费套餐', ai_credits: 'AI 积分',
+    advertising_supported_inference: '由广告支持的模型推理', annual_subscription: '按年订阅',
+    api_usage: '接口调用', bring_your_own_api_key: '自备接口密钥', bring_your_own_provider: '自选服务商',
+    bundle: '组合套餐', commercial: '商业用途', commercial_license_unknown: '商业授权信息未知',
+    community_supported: '社区支持', credit_packs: '积分包', credit_based_usage: '按积分用量计费',
+    credit_based_ai_usage: 'AI 使用消耗积分', custom_services: '定制服务', enterprise: '企业版',
+    external_data_or_model_services_may_cost: '外部数据或模型服务可能收费',
+    free_claim: '项目方称免费', free_credit: '免费积分', free_entry: '免费入门', free_for_noncommercial_use: '非商业用途免费',
+    free_open_source: '免费开源', lifetime_purchase: '买断使用', membership: '会员制',
+    noncommercial_license: '非商业许可', one_time_credits: '一次性积分', one_time_unlock: '一次付费解锁',
+    paid_app: '付费应用', paid_custom_service: '付费定制', paid_license: '付费授权', paid_plan: '付费方案',
+    paid_service: '付费服务', paid_subscription: '付费订阅', paid_support: '付费支持', paid_tier: '付费档',
+    paid_tiers_unspecified: '付费档位未披露', pay_as_you_go: '按用量付费', pay_per_use: '按次付费',
+    per_project: '按项目计费', premium: '高级版', pricing_details_unknown: '价格细节未知',
+    professional_model_upgrade: '升级专业模型', self_hostable: '支持自行部署', service: '服务',
+    sponsorship: '赞助', subscription_tiers: '分档订阅', subscription_or_paid_custom_generation: '订阅或付费定制生成',
+    subscription_tiered: '分级订阅', usage_based_word_and_credit_limits: '按用量计费，限制字数和积分',
+    usage_credits: '使用积分', voluntary_sponsorship: '自愿赞助', 'free trial (claimed)': '项目方称可免费试用',
     free: '免费', freemium: '免费增值', one_time: '一次性付费', subscription: '订阅',
     usage_based: '按用量付费', open_source: '开源', donation: '捐赠', advertising: '广告', unknown: '待判断',
   },
   monetization_status: {
+    confirmed: '已确认商业化', indicated: '有商业化迹象', absent: '未发现商业化',
     commercial: '商业化', non_commercial: '非商业化', pre_commercial: '商业化准备阶段',
     monetized: '已商业化', planned: '计划商业化', not_monetized: '暂未商业化', unknown: '待判断',
   },
   open_source: { yes: '开源', no: '闭源', partial: '部分开源', unknown: '待判断' },
-}
+})
 
-const dimensionNameLabels: Record<string, string> = {
+const dimensionNameLabels = reactive<Record<string, string>>({
   primary_domain: '主领域',
   product_form: '产品形态',
   ai_role: 'AI 角色',
@@ -237,7 +263,7 @@ const dimensionNameLabels: Record<string, string> = {
   pricing_model: '定价模式',
   monetization_status: '商业化状态',
   open_source: '开源状态',
-}
+})
 
 const claimKindLabels: Record<string, string> = {
   source_fact: '来源事实',
@@ -252,7 +278,9 @@ export function labelDimension(dimension: string): string {
 }
 
 export function labelDimensionValue(dimension: string, value: string): string {
-  return dimensionLabels[dimension]?.[value] ?? value
+  const labels = dimensionLabels[dimension]
+  const key = dimension === 'pricing_model' ? value.toLowerCase().replace(/[ -]/g, '_') : value
+  return labels?.[value] ?? labels?.[key] ?? value
 }
 
 export function labelClaimKind(kind: string): string {

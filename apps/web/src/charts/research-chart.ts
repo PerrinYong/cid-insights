@@ -1,11 +1,11 @@
 import type { EChartsCoreOption } from 'echarts/core'
 import type { CustomSeriesRenderItem } from 'echarts'
 
-import { chartCategoryText, chartCellText, chartColumnLabel, chartDisplayText, chartMetricText, chartValueText } from '@/content/chart-reading'
+import { chartCellText, chartColumnLabel, chartDisplayText, chartMetricText, chartValueText } from '@/content/chart-reading'
 import type { ResearchChartDataset, ResearchChartSpec } from '@/data/serving'
 
 function dimensions(dataset: ResearchChartDataset) {
-  return dataset.columns.map((name) => ({ name, displayName: chartColumnLabel(name) }))
+  return dataset.columns.map((name) => ({ name, displayName: chartColumnLabel(name, dataset.dataset_id) }))
 }
 
 // Rich text keeps source strings out of HTML while presenting the original values.
@@ -20,9 +20,13 @@ function readableTooltip(trigger: 'axis' | 'item', dataset: ResearchChartDataset
         const item = entry as { data?: unknown }
         const data = Array.isArray(item?.data) ? item.data[3] : item?.data
         if (!data || typeof data !== 'object' || Array.isArray(data)) return ''
+        if (trigger === 'axis' && entries.length > 1 && 'category' in data && 'share' in data) {
+          const row = data as Record<string, unknown>
+          return `${row.period}  ${chartCellText('category', row.category, dataset.dataset_id)}  ${chartValueText('share', row.share)}（${row.count}/${row.denominator}）`
+        }
         return Object.entries(data)
           .filter(([key]) => !['project_ids', 'comparison_id', 'ci_span'].includes(key))
-          .map(([key, value]) => `${chartColumnLabel(key)}：${chartCellText(key, value, dataset.dataset_id)}`)
+          .map(([key, value]) => `${chartColumnLabel(key, dataset.dataset_id)}：${chartCellText(key, value, dataset.dataset_id)}`)
           .join('\n')
       }).filter(Boolean))].join('\n\n')
     },
@@ -38,13 +42,23 @@ const axis = {
 
 const researchPalette = ['#245bcc', '#b06a16', '#23806b', '#8a4fb0', '#b23a48', '#4c6f91', '#6e7139', '#875c43']
 
+function categoryScroll(count: number, limit: number, axis: 'x' | 'y') {
+  if (count <= limit) return []
+  return [{
+    type: 'slider', showDetail: false, filterMode: 'none', startValue: 0, endValue: limit - 1,
+    brushSelect: false, zoomLock: true,
+    ...(axis === 'x' ? { xAxisIndex: 0, bottom: 46, height: 14 } : { yAxisIndex: 0, right: 4, width: 16 }),
+  }]
+}
+
 function barOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): EChartsCoreOption {
   return {
     animation: false,
     aria: { show: true, description: chartDisplayText(spec.accessibility_summary) },
     dataset: { dimensions: dimensions(dataset), source: dataset.rows },
     tooltip: readableTooltip('axis', dataset),
-    grid: { top: 22, right: 36, bottom: 38, left: 14, containLabel: true },
+    dataZoom: categoryScroll(dataset.rows.length, 12, 'y'),
+    grid: { top: 22, right: 66, bottom: 38, left: 14, containLabel: true },
     xAxis: { ...axis, type: 'value', axisLabel: {
       ...axis.axisLabel,
       formatter: (value: number) => spec.x?.unit === 'percent' ? chartValueText('share', value) : String(value),
@@ -56,6 +70,8 @@ function barOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): ECha
         encode: { x: spec.x?.field, y: spec.y?.field, tooltip: dataset.columns },
         itemStyle: { color: '#245bcc', borderRadius: 3 },
         barMaxWidth: 16,
+        label: { show: true, position: 'right', color: '#33435e', formatter: (item: { data: Record<string, unknown> }) =>
+          chartValueText(spec.x?.field ?? 'share', item.data[spec.x?.field ?? 'share']) },
       },
     ],
   }
@@ -104,7 +120,7 @@ function trendOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): EC
     animation: false,
     aria: { show: true, description: chartDisplayText(spec.accessibility_summary) },
     dataset: datasets,
-    legend: { top: 0, type: 'scroll', data: categories, formatter: (value: string) => chartCategoryText(value, dataset.metric_ids[0]?.split('.')[1] ?? '') },
+    legend: { top: 0, type: 'scroll', data: categories, formatter: (value: string) => chartCellText('category', value, dataset.dataset_id) },
     tooltip: readableTooltip('axis', dataset),
     dataZoom: spec.zoom ? [{ type: 'inside' }, { type: 'slider', height: 18 }] : undefined,
     grid: { top: 48, right: 28, bottom: spec.zoom ? 72 : 42, left: 58 },
@@ -191,14 +207,15 @@ function forestOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): E
     aria: { show: true, description: chartDisplayText(spec.accessibility_summary) },
     dataset: { dimensions: dimensions(dataset), source: dataset.rows },
     tooltip: readableTooltip('item', dataset),
-    grid: { top: 24, right: 24, bottom: 44, left: 12, containLabel: true },
+    dataZoom: categoryScroll(dataset.rows.length, 9, 'y'),
+    grid: { top: 24, right: 38, bottom: 44, left: 12, containLabel: true },
     xAxis: { ...axis, type: 'value', axisLabel: { formatter: '{value}' }, name: '百分点', nameLocation: 'middle', nameGap: 28 },
     yAxis: {
       ...axis,
       type: 'category',
       inverse: true,
       data: dataset.rows.map((row) => row.metric_id),
-      axisLabel: { ...axis.axisLabel, width: 120, overflow: 'truncate', formatter: chartMetricText },
+      axisLabel: { ...axis.axisLabel, width: 142, overflow: 'truncate', formatter: (id: string) => chartMetricText(id).replace('：', '\n').replace(/占比$/, '') },
     },
     series: [
       {
@@ -227,13 +244,18 @@ function matrixOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): E
     animation: false,
     aria: { show: true, description: chartDisplayText(spec.accessibility_summary) },
     tooltip: readableTooltip('item', dataset),
-    grid: { top: 24, right: 26, bottom: 90, left: 110 },
-    xAxis: { ...axis, type: 'category', data: xValues, axisLabel: { ...axis.axisLabel, rotate: 35, formatter: (value: string) => chartCellText('x', value, dataset.dataset_id) } },
+    dataZoom: [...categoryScroll(xValues.length, 6, 'x'), ...categoryScroll(yValues.length, 10, 'y')],
+    grid: { top: 16, right: 32, bottom: 146, left: 104 },
+    xAxis: { ...axis, type: 'category', data: xValues, axisLabel: { ...axis.axisLabel, rotate: 42, width: 83, overflow: 'truncate', formatter: (value: string) => chartCellText('x', value, dataset.dataset_id) } },
     yAxis: { ...axis, type: 'category', data: yValues, axisLabel: { ...axis.axisLabel, width: 95, overflow: 'truncate', formatter: (value: string) => chartCellText('y', value, dataset.dataset_id) } },
     visualMap: {
       min: 0,
+      dimension: 2,
       max: Math.max(1, ...dataset.rows.map((row) => Number(row.count))),
-      calculable: true,
+      calculable: false,
+      text: ['项目多', '少'],
+      itemHeight: 96,
+      itemWidth: 10,
       orient: 'horizontal',
       left: 'center',
       bottom: 4,
@@ -248,7 +270,7 @@ function matrixOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): E
           Number(row.count),
           row,
         ]),
-        label: { show: true },
+        label: { show: true, formatter: (item: { value: number[] }) => String(item.value[2]) },
       },
     ],
   }

@@ -6,6 +6,8 @@ import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
+import { directionText, researchFields } from '@/content/research-fields'
+import { chartMetricText, chartValueText } from '@/content/chart-reading'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import {
   loadProjectReferences,
@@ -69,41 +71,21 @@ watch(collection, () => { page.value = 1; void loadPageData() }, { immediate: tr
 watch(page, () => { void loadPageData() })
 
 function recordTitle(item: Record<string, unknown>): string {
-  if (typeof item.public_name === 'string') return item.public_name
-  const metric = typeof item.metric_id === 'string' ? item.metric_id : undefined
-  const period = item.period && typeof item.period === 'object' && 'period_id' in item.period
-    ? String((item.period as Record<string, unknown>).period_id)
-    : typeof item.end_period_id === 'string' ? item.end_period_id : undefined
-  return [metric, period].filter(Boolean).join(' · ') ||
-    String(item.comparison_id ?? item.trend_id ?? item.series_id ?? item.rolling_window_id ?? '研究对象')
+  if (typeof item.metric_id === 'string') return chartMetricText(item.metric_id)
+  const period = item.period as { period_id?: string } | undefined
+  return period?.period_id ? chartValueText('period', period.period_id) + '收录情况' : '项目统计'
 }
 
 function recordSummary(item: Record<string, unknown>): string {
-  if (typeof item.public_description === 'string') return item.public_description
-  if (typeof item.share_change_pp === 'number') return `近期相对基线变化 ${item.share_change_pp >= 0 ? '+' : ''}${item.share_change_pp.toFixed(1)} 个百分点。`
-  if (typeof item.direction === 'string') return `趋势方向：${item.direction}；证据等级：${String(item.evidence_grade ?? '未分级')}。`
-  if (typeof item.count === 'number' && typeof item.denominator === 'number') return `计数 ${item.count} / 分母 ${item.denominator}。`
-  return '展开查看完整字段、样本、口径和引用。'
+  if (typeof item.share_change_pp === 'number') return `占比从 ${chartValueText('share', item.baseline_share)} 变为 ${chartValueText('share', item.recent_share)}，相差 ${Math.abs(item.share_change_pp).toFixed(1)} 个百分点。`
+  if (typeof item.direction === 'string') return `${directionText(item.direction)} · ${chartValueText('evidence_grade', item.evidence_grade)}`
+  if (typeof item.count === 'number') return `共 ${item.denominator} 个项目，其中 ${item.count} 个属于此类。`
+  if (typeof item.total_project_count === 'number') return `共收录 ${item.total_project_count} 个项目，涉及 ${item.developer_count} 位开发者。`
+  if (Array.isArray(item.observation_ids)) return `共记录 ${item.observation_ids.length} 期数据。`
+  return '展开查看哪些项目会被计入，以及信息不完整时怎样计算。'
 }
 
-const fieldLabels: Record<string, string> = {
-  metric_id: '指标', period: '周期', value: '指标值', count: '计数', denominator: '分母',
-  unknown_count: '未知数', coverage: '分析覆盖率', uncertainty: '不确定性', project_ids: '项目下钻',
-  limitations: '限制', direction: '方向', evidence_grade: '证据等级', q_value: 'q 值',
-  comparable: '可比较', precision_met: '达到精度门槛', material_effect: '达到实际幅度门槛',
-  interpretation_boundary: '解释边界', numerator_definition: '分子定义', denominator_definition: '分母定义',
-}
-
-function fieldLabel(key: string): string { return fieldLabels[key] ?? key.replaceAll('_', ' ') }
 function projectIds(item: Record<string, unknown>): string[] { return Array.isArray(item.project_ids) ? item.project_ids.map(String) : [] }
-function otherEntries(item: Record<string, unknown>) { return Object.entries(item).filter(([key]) => key !== 'project_ids') }
-function formatted(value: unknown): string {
-  if (typeof value === 'number') return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 6 }).format(value)
-  if (typeof value === 'boolean') return value ? '是' : '否'
-  if (value == null) return '无'
-  if (typeof value === 'string') return value
-  return JSON.stringify(value, null, 2)
-}
 </script>
 
 <template>
@@ -111,20 +93,19 @@ function formatted(value: unknown): string {
     <SectionNav section="analytics" />
     <Breadcrumbs :current="meta?.label ?? '研究数据'" />
     <header class="page-header">
-      <div><p class="eyebrow">Research details</p><h1 class="page-title">{{ meta?.label ?? '研究目录' }}</h1><p class="page-lede">{{ meta?.summary }} 当前共 {{ catalogItem?.total ?? '—' }} 个正式对象。<template v-if="browserPagesAvailable">按浏览器载荷预算分页，不抽样、不截断。</template><template v-else>完整底表保留在研究存储，Web 公开其口径、汇总结果和解释边界。</template></p></div>
+      <div><p class="eyebrow">数据与趋势</p><h1 class="page-title">{{ meta?.label ?? '研究目录' }}</h1><p class="page-lede">{{ meta?.summary }} 共 {{ catalogItem?.total ?? '—' }} 条记录。</p></div>
     </header>
     <nav v-if="catalog" class="catalog-nav" aria-label="研究目录分类">
       <RouterLink v-for="item in catalog.collections" :key="item.collection" :to="item.route">{{ collectionMeta[item.collection]?.label ?? item.collection }}<span>{{ item.total }}</span></RouterLink>
         <RouterLink to="/analytics/research/charts">研究图表<span>→</span></RouterLink>
     </nav>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
-    <DataLoadingNotice v-else-if="!catalog || (browserPagesAvailable && !resultPage)" message="正在读取完整研究对象页…" />
+    <DataLoadingNotice v-else-if="!catalog || (browserPagesAvailable && !resultPage)" message="正在读取统计详情…" />
     <section v-else-if="!browserPagesAvailable" class="publication-boundary panel">
-      <p class="eyebrow">Analytics-only detail</p>
-      <h2>完整观测底表不进入浏览器 Web Release。</h2>
+      <p class="eyebrow">统计说明</p>
+      <h2>如何查看各期的统计结果？</h2>
       <p>
-        {{ catalogItem?.total.toLocaleString('zh-CN') }} 个正式观测仍完整保存在当前 Analytics、DuckDB / Parquet 与 RDS；
-        Web 通过指标定义、周期总体、比较、趋势、图表和报告呈现这些计算的公开结果，不复制逐行研究底表。
+        {{ catalogItem?.total.toLocaleString('zh-CN') }} 条观测用于计算汇总结果。选择下方入口，查看指标含义、各期差异或图表。
       </p>
       <div class="boundary-links">
         <RouterLink to="/analytics/research/metric-definitions">查看指标口径</RouterLink>
@@ -135,9 +116,9 @@ function formatted(value: unknown): string {
     <section v-else-if="resultPage" class="record-list">
       <article v-for="(item, index) in resultPage.items" :key="`${resultPage.page}-${index}`" class="record-card panel">
         <div><span>{{ (resultPage.page - 1) * resultPage.items.length + index + 1 }}</span><h2>{{ recordTitle(item) }}</h2><p>{{ recordSummary(item) }}</p></div>
-        <ResearchDetails title="完整研究字段" summary="保留程序输出的完整当前对象">
-          <dl class="field-list"><div v-for="([key, value]) in otherEntries(item)" :key="key"><dt>{{ fieldLabel(key) }}</dt><dd><pre v-if="typeof value === 'object' && value !== null">{{ formatted(value) }}</pre><template v-else>{{ formatted(value) }}</template></dd></div></dl>
-          <div v-if="projectIds(item).length" class="project-links"><strong>项目下钻（{{ projectIds(item).length }}）</strong><div><RouterLink v-for="projectId in projectIds(item)" :key="projectId" :to="`/projects/${projectId}`">{{ projectNames.get(projectId) ?? '项目详情' }} →</RouterLink></div></div>
+        <ResearchDetails title="统计详情" summary="查看样本范围、统计方法与限制">
+          <dl class="field-list"><div v-for="([label, value], fieldIndex) in researchFields(item)" :key="fieldIndex"><dt>{{ label }}</dt><dd>{{ value }}</dd></div></dl>
+          <div v-if="projectIds(item).length" class="project-links"><strong>相关项目（{{ projectIds(item).length }}）</strong><div><RouterLink v-for="projectId in projectIds(item)" :key="projectId" :to="`/projects/${projectId}`">{{ projectNames.get(projectId) ?? '项目详情' }} →</RouterLink></div></div>
         </ResearchDetails>
       </article>
     </section>
@@ -163,7 +144,7 @@ function formatted(value: unknown): string {
 .field-list { margin: 0; }
 .field-list > div { display: grid; grid-template-columns: minmax(130px, 0.3fr) minmax(0, 1fr); gap: 18px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .field-list dt { color: var(--ink-faint); font-size: 12px; }
-.field-list dd { margin: 0; overflow-wrap: anywhere; }
+.field-list dd { white-space: pre-line; margin: 0; overflow-wrap: anywhere; }
 .field-list pre { max-height: 360px; margin: 0; overflow: auto; white-space: pre-wrap; font-size: 11px; }
 .project-links { margin-top: 18px; }
 .project-links > div { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }

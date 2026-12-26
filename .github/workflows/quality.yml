@@ -127,7 +127,7 @@ jobs:
       - name: Build production Web image
         uses: docker/build-push-action@v6
         with:
-          build-args: VITE_CID_API_BASE_URL=https://cidi.pystone.net
+          build-args: VITE_CID_API_BASE_URL=https://cidinsight.cn
           context: .
           file: deploy/docker/web.Dockerfile
           load: true

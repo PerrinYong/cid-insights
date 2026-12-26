@@ -9,7 +9,7 @@ param(
     [ValidateSet("analysis", "product")]
     [string]$Layer,
 
-    [ValidateSet("cn", "global", "all")]
+    [ValidateSet("cn")]
     [string]$Target,
 
     [switch]$Json,

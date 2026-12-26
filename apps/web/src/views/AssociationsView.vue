@@ -7,7 +7,7 @@ import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import { loadAssociationIndex, type AssociationIndexPayload } from '@/data/serving'
-import { labelDimension } from '@/taxonomy/labels'
+import { topicName } from '@/content/metric-labels'
 
 const index = ref<AssociationIndexPayload>()
 const loadError = ref('')
@@ -34,8 +34,7 @@ onMounted(loadPageData)
         <h1 class="page-title">关联组合</h1>
         <p class="page-lede">哪些分析维度经常形成共同出现的组合？共现只表示同一项目中同时出现，不代表因果关系。</p>
         <p class="page-lede">
-          当前 {{ index?.total ?? '—' }} 条正式关联规则全部参与下面的维度组合汇总；Web 不复制完整规则底表，
-          以免把研究存储变成浏览器下载包。
+          下方按类别汇总 {{ index?.total ?? '—' }} 条关联规则。
         </p>
       </div>
     </header>
@@ -48,10 +47,9 @@ onMounted(loadPageData)
       <section class="boundary panel">
         <div>
           <p class="eyebrow">Public boundary</p>
-          <h2>完整计算已保留，公开 Web 提供聚合后的关系地图。</h2>
+          <h2>怎样读懂一组关联？</h2>
           <p>
-            每条规则及其项目集合继续保存在当前 Analytics、DuckDB / Parquet 和 RDS 中；这里汇总每组
-            “前项维度 → 后项维度”包含的规则数与涉及项目数，既保留工作量，也避免发布完整研究底表。
+            沿箭头看，先选定一类特征，再看另一类特征是否经常同时出现。同一项目可能出现在多组里，请勿将项目数相加。
           </p>
         </div>
         <strong>{{ index.total.toLocaleString('zh-CN') }}</strong>
@@ -60,9 +58,9 @@ onMounted(loadPageData)
       <section class="pair-grid" aria-label="关联维度组合">
         <article v-for="pair in index.pair_summaries" :key="`${pair.antecedent_dimension}-${pair.consequent_dimension}`" class="pair-card panel">
           <div class="pair-card__statement">
-            <strong>{{ labelDimension(pair.antecedent_dimension) }}</strong>
+            <strong>{{ topicName(pair.antecedent_dimension) }}</strong>
             <span aria-label="更常共同出现">→</span>
-            <strong>{{ labelDimension(pair.consequent_dimension) }}</strong>
+            <strong>{{ topicName(pair.consequent_dimension) }}</strong>
           </div>
           <dl>
             <div><dt>参与汇总的规则</dt><dd>{{ pair.rule_count.toLocaleString('zh-CN') }}</dd></div>
@@ -73,8 +71,7 @@ onMounted(loadPageData)
 
       <ResearchDetails title="这份汇总没有公开什么？" summary="研究底表边界">
         <p>
-          Web Release 不包含逐条支持度、置信度、Lift 和项目 ID 集合。需要复算或审计时，以同一数据版本的
-          Analytics、DuckDB / Parquet 或 RDS 当前对象为准；关系矩阵和真实项目详情仍可在 Web 中继续下钻。
+          这里只展示汇总，未逐条列出关联强度和项目清单。想看具体例子，可以在关系图谱中打开对应的组合。
         </p>
       </ResearchDetails>
     </template>

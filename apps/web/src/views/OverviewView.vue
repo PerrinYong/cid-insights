@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { comparisonQuestion, metricName } from '@/content/metric-labels'
 import { computed, onMounted, ref } from 'vue'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -25,6 +26,7 @@ const signals = ref<SignalIndexPayload>()
 const reports = ref<MacroReportIndexPayload>()
 const loadError = ref('')
 
+const projectQuery = ref('')
 const modules: PresentationModule[] = [
   { module_id: 'overview', label: '总览', route: '/', summary: '认识产品定位，先看当前全貌、近期变化和最新收录。', tasks: ['认识产品', '把握全貌', '发现更新'] },
   { module_id: 'projects', label: '项目库', route: '/projects', summary: '搜索、筛选和比较真实项目，阅读完整产品与技术档案。', tasks: ['找项目', '看标签', '读完整分析'] },
@@ -85,8 +87,12 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
         <div class="hero__copy">
           <p class="eyebrow">Chinese Independent Developer Insights</p>
           <h1>看见项目，<br />也看见背后的<span>需求与趋势。</span></h1>
-          <p>从真实的独立开发项目出发，发现人们在解决什么问题、怎样构建产品，再用数据理解正在发生的变化。</p>
-          <div class="hero__actions"><RouterLink class="button button--primary" to="/projects">浏览项目</RouterLink><RouterLink class="button" to="/analytics">查看数据与趋势</RouterLink></div>
+          <p>想做一个工具，先看看谁遇到了同样的问题、已有产品怎么解决，以及最近又出现了哪些做法。</p>
+          <form class="hero-search" role="search" @submit.prevent="$router.push({ path: '/projects', query: { q: projectQuery.trim() || undefined } })">
+            <input v-model="projectQuery" type="search" aria-label="搜索项目库" placeholder="试试翻译、记账、图片压缩" />
+            <button class="button button--primary">查找项目</button>
+          </form>
+          <div class="hero__actions"><RouterLink to="/projects">浏览项目 →</RouterLink><RouterLink to="/analytics">查看数据与趋势 →</RouterLink><RouterLink to="/reports">读报告 →</RouterLink></div>
         </div>
         <dl class="hero__facts">
           <div><dt>当前收录</dt><dd>{{ metric('projects_total')?.value.toLocaleString('zh-CN') }}</dd><dd class="hero__note">个独立开发项目</dd></div>
@@ -99,7 +105,7 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
       <TimeScope scope="snapshot" :as-of="snapshotDate" :sample-count="overview.meta.sample_size" :data-updated-at="overview.meta.generated_at" />
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Website map</p><h2>四个模块，一条清楚的阅读路径</h2><p>先建立全局认识，再按项目、数据或综合报告继续下钻。</p></div></header>
+        <header class="section-heading"><div><p class="eyebrow">快速入口</p><h2>从你关心的问题开始</h2><p>找同类产品可以从项目库开始。想判断某个方向是否更常见，可以先看数据，再读报告。</p></div></header>
         <ModuleMap :modules="modules" compact />
       </section>
 
@@ -108,7 +114,7 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
         <div class="snapshot-grid">
           <article class="snapshot-card panel"><span>分析覆盖</span><strong>{{ percent(metric('analysis_coverage')?.value ?? 0) }}</strong><p>{{ overview.meta.analyzed_sample_size.toLocaleString('zh-CN') }} / {{ overview.meta.sample_size.toLocaleString('zh-CN') }} 个项目已形成当前分析。</p></article>
           <article class="snapshot-card panel"><span>最主要领域</span><strong>{{ topDomain ? labelDimensionValue('primary_domain', topDomain.value) : '暂无' }}</strong><p>{{ topDomain?.count.toLocaleString('zh-CN') ?? 0 }} 个项目，占已分析样本 {{ percent(topDomain?.share ?? 0) }}。</p></article>
-          <article class="snapshot-card panel"><span>活跃项目</span><strong>{{ active?.count.toLocaleString('zh-CN') ?? 0 }}</strong><p>占当前项目样本 {{ percent(active?.share ?? 0) }}；状态来自公开记录。</p></article>
+          <article class="snapshot-card panel"><span>标记为已上线</span><strong>{{ active?.count.toLocaleString('zh-CN') ?? 0 }}</strong><p>占当前项目样本 {{ percent(active?.share ?? 0) }}；状态来自公开记录。</p></article>
           <article class="snapshot-card panel"><span>明确使用 AI</span><strong>{{ aiApplied.count.toLocaleString('zh-CN') }}</strong><p>辅助、核心与 Agent 工作流合计占已分析样本 {{ percent(aiApplied.share) }}。</p></article>
         </div>
       </section>
@@ -117,7 +123,7 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
         <header class="section-heading"><div><p class="eyebrow">Key findings</p><h2>关键数据结论</h2><p>从完整分布中精选的当前构成；每一项都可进入完整统计与数据表。</p></div></header>
         <div class="distribution-grid">
           <article v-for="item in keyDistributions" :key="item.dimension" class="distribution-card panel">
-            <h3>{{ item.dimension === 'primary_domain' ? '项目领域构成' : item.dimension === 'ai_role' ? 'AI 在产品中的角色' : '项目公开状态' }}</h3>
+            <h3>{{ item.dimension === 'primary_domain' ? '项目领域构成' : item.dimension === 'ai_role' ? 'AI 在产品中的角色' : '名录记录的项目状态' }}</h3>
             <p>截至当前，基于 {{ item.sample_size.toLocaleString('zh-CN') }} 个项目样本。</p>
             <ol><li v-for="entry in item.items.slice(0, 5)" :key="entry.value"><span>{{ labelDimensionValue(item.dimension, entry.value) }}</span><span class="distribution-card__bar"><i :style="{ width: `${entry.share * 100}%` }"></i></span><strong>{{ percent(entry.share) }}</strong></li></ol>
             <RouterLink class="text-link" to="/analytics/overview">查看完整统计与图表 →</RouterLink>
@@ -126,13 +132,13 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
       </section>
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Recent trends</p><h2>近期趋势</h2><p>比较完整窗口中的占比变化，并同时显示证据等级和代表项目。</p></div><RouterLink class="text-link" to="/analytics/trends">查看全部趋势 →</RouterLink></header>
+        <header class="section-heading"><div><p class="eyebrow">Recent trends</p><h2>近期趋势</h2><p>从 20% 升至 25%，就是增加 5 个百分点。点开趋势可查看比较日期、样本数和项目。</p></div><RouterLink class="text-link" to="/analytics/trends">查看全部趋势 →</RouterLink></header>
         <DataLoadingNotice v-if="!signals" message="趋势信号正在单独加载…" />
         <div v-else-if="leadingSignals.length" class="signal-grid">
           <RouterLink v-for="signal in leadingSignals" :key="signal.insight_id" class="signal-card panel" :to="`/analytics/trends/${signal.insight_id}`">
             <div><span>{{ signal.evidence_grade === 'strong' ? '强证据' : signal.evidence_grade === 'moderate' ? '中等证据' : '观察信号' }}</span><strong>{{ signal.direction === 'increasing' ? '↑' : signal.direction === 'decreasing' ? '↓' : '→' }} {{ points(signal.share_change_pp) }}</strong></div>
-            <h3>{{ signal.metric_name }}</h3><p>{{ signal.question }}</p>
-            <dl><div><dt>当前窗口</dt><dd>{{ percent(signal.recent_share) }}</dd></div><div><dt>对照窗口</dt><dd>{{ percent(signal.baseline_share) }}</dd></div></dl>
+            <h3>{{ metricName(signal) }}</h3><p>{{ comparisonQuestion(signal.metric_id) }}</p>
+            <dl><div><dt>近期占比</dt><dd>{{ percent(signal.recent_share) }}</dd></div><div><dt>此前占比</dt><dd>{{ percent(signal.baseline_share) }}</dd></div></dl>
             <small>代表项目：{{ signal.representative_projects.slice(0, 3).map((item) => item.project_name).join('、') || '暂无公开项目' }}</small>
             <b>查看完整趋势 <span aria-hidden="true">→</span></b>
           </RouterLink>
@@ -171,7 +177,11 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
 .hero h1 { max-width: 900px; margin: 0 0 22px; font-size: clamp(38px, 4.3vw, 62px); line-height: 1.22; letter-spacing: -0.045em; }
 .hero h1 span { color: var(--blue); }
 .hero__copy > p:not(.eyebrow) { max-width: 790px; color: var(--ink-soft); font-size: 18px; }
-.hero__actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 28px; }
+.hero-search { display: flex; gap: 8px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 12px; background: white; }
+.hero-search:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
+.hero-search input { flex: 1; min-width: 0; padding: 4px 10px; border: 0; }
+.hero-search button { white-space: nowrap; }
+.hero__actions { display: flex; gap: 8px 20px; flex-wrap: wrap; margin-top: 15px; color: var(--blue); font-size: 14px; font-weight: 600; }
 .hero__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .hero__facts > div { display: grid; align-content: center; min-height: 142px; padding: 18px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .hero__facts dt, .snapshot-card span { color: var(--ink-faint); font-size: 13px; }

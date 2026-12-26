@@ -26,13 +26,13 @@ const analysisCoverage = computed(() => {
       </span>
       <span aria-hidden="true">·</span>
       <span>
-        已审核语义样本
+        已完成分析
         <strong>{{ meta.analyzed_sample_size.toLocaleString('zh-CN') }}</strong>
         个（{{ analysisCoverage }}）
       </span>
       <span aria-hidden="true">·</span>
       <span>
-        来源快照
+        名录更新于
         {{
           meta.source_snapshot_generated_at
             ? formatGeneratedAt(meta.source_snapshot_generated_at)

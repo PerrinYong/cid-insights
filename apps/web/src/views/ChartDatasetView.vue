@@ -6,6 +6,7 @@ import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
+import { chartTopic } from '@/content/metric-labels'
 import { chartCellText, chartColumnLabel } from '@/content/chart-reading'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import {
@@ -33,7 +34,7 @@ const rows = computed(() =>
   ),
 )
 const columns = computed(() => [
-  ...new Set(rows.value.flatMap((row) => Object.keys(row).filter((key) => key !== 'project_ids'))),
+  ...new Set(rows.value.flatMap((row) => Object.keys(row).filter((key) => !['project_ids', 'comparison_id', 'ci_span'].includes(key)))),
 ])
 
 async function loadPageData(): Promise<void> {
@@ -63,13 +64,13 @@ function projectIds(row: Record<string, unknown>): string[] { return Array.isArr
   <div class="page chart-dataset">
     <SectionNav section="analytics" />
     <Breadcrumbs current="完整图表数据" />
-    <header class="page-header"><div><p class="eyebrow">Complete chart dataset</p><h1 class="page-title">完整图表数据</h1><p class="page-lede">图表为可读性可以只绘制部分行；这里按页保留数据集的全部当前行和项目下钻。</p></div></header>
+    <header class="page-header"><div><p class="eyebrow">图表明细</p><h1 class="page-title">完整图表数据</h1><p class="page-lede">{{ chartTopic(datasetId).question }} 查看各项数值和对应项目，核对图中没有展开的部分。</p></div></header>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!resultPage" message="正在读取完整图表数据页…" />
     <template v-else>
-      <div class="dataset-meta panel"><span>数据集</span><strong>{{ datasetId }}</strong><span>文件页 {{ serverPage }} / {{ resultPage.page_count }}</span></div>
-      <section class="dataset-table panel"><table><thead><tr><th v-for="column in columns" :key="column">{{ chartColumnLabel(column) }}</th><th>项目</th></tr></thead><tbody><tr v-for="(row, index) in rows" :key="index"><td v-for="column in columns" :key="column">{{ chartCellText(column, row[column], datasetId) }}</td><td><ResearchDetails v-if="projectIds(row).length" :title="`${projectIds(row).length} 个项目`" summary="查看项目"><div class="project-links"><RouterLink v-for="projectId in projectIds(row)" :key="projectId" :to="`/projects/${projectId}`">{{ projectNames.get(projectId) ?? '项目详情' }} →</RouterLink></div></ResearchDetails><span v-else>—</span></td></tr></tbody></table></section>
-      <nav class="pagination" aria-label="数据集分页"><button :disabled="serverPage === 1 && localPage === 1" @click="localPage > 1 ? localPage -= 1 : serverPage -= 1">上一页</button><span>文件 {{ serverPage }} / {{ resultPage.page_count }} · 表格 {{ localPage }} / {{ localPageCount }}</span><button :disabled="serverPage === resultPage.page_count && localPage === localPageCount" @click="localPage < localPageCount ? localPage += 1 : serverPage += 1">下一页</button></nav>
+      <div class="dataset-meta panel"><span>主题</span><strong>{{ chartTopic(datasetId).title }}</strong><span>第 {{ serverPage }} / {{ resultPage.page_count }}</span></div>
+      <section class="dataset-table panel"><table><thead><tr><th v-for="column in columns" :key="column">{{ chartColumnLabel(column, datasetId) }}</th><th>项目</th></tr></thead><tbody><tr v-for="(row, index) in rows" :key="index"><td v-for="column in columns" :key="column">{{ chartCellText(column, row[column], datasetId) }}</td><td><ResearchDetails v-if="projectIds(row).length" :title="`${projectIds(row).length} 个项目`" summary="查看项目"><div class="project-links"><RouterLink v-for="projectId in projectIds(row)" :key="projectId" :to="`/projects/${projectId}`">{{ projectNames.get(projectId) ?? '项目详情' }} →</RouterLink></div></ResearchDetails><span v-else>—</span></td></tr></tbody></table></section>
+      <nav class="pagination" aria-label="数据集分页"><button :disabled="serverPage === 1 && localPage === 1" @click="localPage > 1 ? localPage -= 1 : serverPage -= 1">上一页</button><span>分组 {{ serverPage }} / {{ resultPage.page_count }} · 页码 {{ localPage }} / {{ localPageCount }}</span><button :disabled="serverPage === resultPage.page_count && localPage === localPageCount" @click="localPage < localPageCount ? localPage += 1 : serverPage += 1">下一页</button></nav>
     </template>
   </div>
 </template>

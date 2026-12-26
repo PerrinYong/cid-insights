@@ -270,6 +270,22 @@ def test_tls_configuration_requires_https_domain_and_restricted_destinations(
     assert configuration.public_domain == "cidi.pystone.net"
     assert str(configuration.remote_private_key) == "/etc/cid-insights/tls/cidi.key"
 
+    domain = "insights.example.org"
+    migrated = {
+        name: value.replace("cidi.pystone.net", domain)
+        for name, value in environment.items()
+        if not name.endswith("_DESTINATION")
+    }
+    config = deployment.TlsConfiguration.from_environment(migrated)
+    assert config.remote_certificate.name == f"{domain}.pem"
+    assert config.remote_private_key.name == f"{domain}.key"
+    rendered = deployment.render_nginx_configuration(config)
+    assert f"server_name {domain};" in rendered
+    assert "cidi.pystone.net" not in rendered
+    migrated["CID_API_BASE_URL"] = "https://cidi.pystone.net"
+    with pytest.raises(deployment.DeploymentError):
+        deployment.TlsConfiguration.from_environment(migrated)
+
 
 def test_nginx_configuration_redirects_http_and_serves_https(tmp_path: Path) -> None:
     deployment = _load_deployment_module()
@@ -372,7 +388,8 @@ def test_deployment_migrates_and_health_checks_before_switching_release() -> Non
     assert deployment_block.index("healthy=false") < deployment_block.index(
         "ln -sfnT {shlex.quote(release_root)}"
     )
-    assert "rollback" in deployment_block
+    assert "trap finish_activation EXIT" in deployment_block
+    assert "restore_configuration" in deployment_block
 
 
 def test_remote_asset_cleanup_keeps_transaction_previous_current_and_staged() -> None:
@@ -472,10 +489,11 @@ def test_deployment_preserves_shared_nginx_and_installs_only_cid_vhost() -> None
     deployment_script = (repository_root / "scripts/deployment.py").read_text(encoding="utf-8")
 
     assert "/etc/nginx/conf.d/cid-insights.conf" in deployment_script
-    assert "/etc/nginx/nginx.conf.pre-cid-insights" in deployment_script
+    assert "/etc/nginx/nginx.conf" not in deployment_script
     assert "systemctl enable --now nginx" in deployment_script
     assert "systemctl disable nginx" not in deployment_script
-    assert "systemctl stop nginx cid-insights-api" not in deployment_script
+    assert "systemctl stop nginx" not in deployment_script
+    assert "systemctl restart" not in deployment_script
     assert "rm -f /etc/nginx/conf.d/*.conf" not in deployment_script
 
 
@@ -541,122 +559,71 @@ def test_bootstrap_supports_rpm_and_debian_hosts() -> None:
     assert bootstrap.count(docker_guard) == 2
 
 
-def test_dual_region_parser_defaults_to_compatible_cn_target() -> None:
+def test_deployment_accepts_only_cn() -> None:
     deployment = _load_deployment_module()
 
     parser = deployment.create_argument_parser()
 
     assert parser.parse_args(["status"]).target == "cn"
-    assert parser.parse_args(["deploy", "--target", "all"]).target == "all"
+    for target in ("global", "all"):
+        with pytest.raises(SystemExit):
+            parser.parse_args(["deploy", "--target", target])
 
 
-def test_dual_region_deploy_builds_and_stages_both_before_activation(
+def test_retired_origin_cannot_load_configuration_or_deploy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     deployment = _load_deployment_module()
-    events: list[str] = []
-    targets = {
-        region: (
-            deployment.EcsConnection(
-                host=f"{region}.example",
-                port=22,
-                user="root",
-                private_key=Path("private-key"),
-                known_hosts=Path("known-hosts"),
-                service_root=deployment.PurePosixPath("/srv/cid-insights"),
-            ),
-            {"CID_DEPLOY_REGION": region},
-        )
-        for region in deployment.DEPLOYMENT_TARGETS
-    }
-
-    monkeypatch.setattr(
-        deployment,
-        "ecs_preflight",
-        lambda connection: events.append(f"preflight:{connection.host}"),
-    )
     monkeypatch.setattr(deployment, "require_clean_repository_for_deployment", lambda: None)
-    monkeypatch.setattr(
-        deployment,
-        "build_target_release",
-        lambda environment, **_kwargs: events.append(f"build:{environment['CID_DEPLOY_REGION']}"),
-    )
-
-    def stage(connection, *, release_id, archive_path):
-        events.append(f"stage:{connection.host}")
-        return release_id, f"/srv/cid-insights/releases/{release_id}"
-
-    monkeypatch.setattr(deployment, "stage_built_release", stage)
-    monkeypatch.setattr(
-        deployment,
-        "activate_staged_release",
-        lambda connection, _environment, **_kwargs: events.append(f"activate:{connection.host}"),
-    )
-    monkeypatch.setattr(
-        deployment,
-        "finalize_transaction",
-        lambda connection: events.append(f"finalize:{connection.host}"),
-    )
-
-    deployment.deploy_all_targets(targets)
-
-    first_activation = min(
-        index for index, event in enumerate(events) if event.startswith("activate")
-    )
-    assert all(
-        index < first_activation
-        for index, event in enumerate(events)
-        if event.startswith(("build", "stage"))
-    )
-    assert events[-2:] == ["finalize:cn.example", "finalize:global.example"]
+    for target in ("global", "all"):
+        with pytest.raises(deployment.DeploymentError, match="unsupported deployment target"):
+            deployment.load_target_environment(target)
+        with pytest.raises(deployment.DeploymentError, match="Only the CN"):
+            deployment.deploy_release(None, {"CID_DEPLOY_REGION": target})
 
 
-def test_dual_region_deploy_compensates_an_activated_target(
-    monkeypatch: pytest.MonkeyPatch,
+def test_cn_activation_restores_config_on_failure_before_switch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     deployment = _load_deployment_module()
-    rolled_back: list[str] = []
-    targets = {
-        region: (
-            deployment.EcsConnection(
-                host=f"{region}.example",
-                port=22,
-                user="root",
-                private_key=Path("private-key"),
-                known_hosts=Path("known-hosts"),
-                service_root=deployment.PurePosixPath("/srv/cid-insights"),
-            ),
-            {"CID_DEPLOY_REGION": region},
-        )
-        for region in deployment.DEPLOYMENT_TARGETS
+    scripts: list[str] = []
+    connection = deployment.EcsConnection(
+        host="cn.example",
+        port=22,
+        user="root",
+        private_key=tmp_path / "ssh-key",
+        known_hosts=tmp_path / "known-hosts",
+        service_root=deployment.PurePosixPath("/srv/cid-insights"),
+    )
+    environment = {
+        "CID_DEPLOY_REGION": "cn",
+        "CID_DEPLOY_PUBLIC_DOMAIN": "cidinsight.cn",
+        "CID_DEPLOY_TLS_CERTIFICATE_FILE": __file__,
+        "CID_DEPLOY_TLS_PRIVATE_KEY_FILE": __file__,
+        "VITE_CID_API_BASE_URL": "https://cidinsight.cn",
+        "CID_API_BASE_URL": "https://cidinsight.cn",
+        "CID_API_CORS_ORIGINS": "https://cidinsight.cn",
     }
-    monkeypatch.setattr(deployment, "ecs_preflight", lambda _connection: None)
-    monkeypatch.setattr(deployment, "require_clean_repository_for_deployment", lambda: None)
-    monkeypatch.setattr(deployment, "build_target_release", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(
-        deployment,
-        "stage_built_release",
-        lambda _connection, *, release_id, archive_path: (
-            release_id,
-            f"/srv/cid-insights/releases/{release_id}",
-        ),
+    monkeypatch.setattr(deployment, "render_remote_api_environment", lambda env: "api")
+    monkeypatch.setattr(deployment, "render_remote_migration_environment", lambda env: "migration")
+    monkeypatch.setattr(deployment, "rds_certificate_paths", lambda env: None)
+    monkeypatch.setattr(deployment, "copy_to_ecs", lambda *args: None)
+    monkeypatch.setattr(deployment, "run_ssh_script", lambda conn, script: scripts.append(script))
+    deployment.activate_staged_release(
+        connection,
+        environment,
+        release_id="test-cn",
+        release_root="/srv/cid-insights/releases/test-cn",
     )
-
-    def activate(_connection, environment, **_kwargs):
-        if environment["CID_DEPLOY_REGION"] == "global":
-            raise deployment.DeploymentError("global activation failed")
-
-    monkeypatch.setattr(deployment, "activate_staged_release", activate)
-    monkeypatch.setattr(
-        deployment,
-        "rollback_transaction",
-        lambda connection: rolled_back.append(connection.host),
-    )
-
-    with pytest.raises(deployment.DeploymentError, match="global activation failed"):
-        deployment.deploy_all_targets(targets)
-
-    assert rolled_back == ["cn.example"]
+    script = scripts[-1]
+    assert script.index("trap finish_activation EXIT") < script.index("database-migrate")
+    assert script.index("database-migrate") < script.index("switch_started=true")
+    assert script.index("restore_configuration") < script.index('compose "$previous_release" up')
+    assert script.index("committed=true") > script.index("ln -sfnT")
+    assert "/etc/cid-insights/tls/cidinsight.cn.pem" in script
+    assert "/etc/cid-insights/tls/cidinsight.cn.key" in script
+    assert "/etc/cid-insights/api.env" in script
+    assert "/etc/cid-insights/migration.env" in script
 
 
 def test_github_quality_keeps_private_data_checks_conditional() -> None:
