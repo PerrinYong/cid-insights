@@ -299,6 +299,22 @@ def test_nginx_caches_only_immutable_versioned_web_documents() -> None:
     assert "location ~ ^/api/v1/web-releases/[^/]+/documents/" in nginx_configuration
     assert "proxy_cache cid_data;" in nginx_configuration
     assert "location /api/v1/web-releases/" in nginx_configuration
+    # Both the HTML subrequest and the public API must avoid filling tmpfs on a crawl.
+    policy = nginx_configuration.split("map $cid_public_key $cid_skip_cache {", 1)[1]
+    policy = policy.split("}", 1)[0]
+    assert "volatile;" in policy and "default 1;" in policy
+    assert "projects/catalog" in policy and "overview" in policy
+    assert "project-" not in policy and "current" not in policy
+    for rule in (
+        "proxy_cache_key $cid_public_key;",
+        "proxy_cache_bypass $cid_skip_cache $is_args;",
+        "proxy_no_cache $cid_skip_cache $is_args;",
+    ):
+        assert nginx_configuration.count(rule) == 2
+    assert "max_size=16m min_free=12m" in nginx_configuration
+    internal = nginx_configuration.split("location ^~ /_cid_public/ {", 1)[1].split("}", 1)[0]
+    assert "proxy_buffers 8 64k;" in internal
+    assert "proxy_max_temp_file_size 0;" not in internal
 
 
 def test_tls_configuration_requires_https_domain_and_restricted_destinations(
