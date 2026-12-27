@@ -48,3 +48,68 @@ test('English pages link to the same edition and fit the viewport', async ({ pag
   await expect(page.locator('.en-edition form')).toBeVisible({ timeout: 15000 })
   await expect(page.locator('.en-edition svg')).toHaveCount(0)
 })
+
+test('English directory paging keeps results below the sticky header through history', async ({ page, isMobile }) => {
+  await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1280, height: 720 })
+  const pager = page.locator('.en-pager')
+  const first = page.locator('.en-body article h3 a').first()
+  const navigate = (name: string) => pager.getByRole('link', { name, exact: true }).click()
+  async function atResults(number: number) {
+    await expect(pager).toContainText('Page ' + number + ' of')
+    await expect.poll(() => page.evaluate(() => {
+      const nav = document.querySelector('.top-nav')!.getBoundingClientRect()
+      const count = document.querySelector('.en-body section h2')!.getBoundingClientRect()
+      const title = document.querySelector('.en-body article h3 a')!.getBoundingClientRect()
+      return count.top >= nav.bottom && count.top < nav.bottom + 48 &&
+        title.top >= count.bottom && title.bottom <= innerHeight
+    })).toBe(true)
+  }
+
+  const path = '/en/projects?domain=productivity&user=developers'
+  await page.goto(path)
+  await expect(pager).toContainText('Page 1 of')
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  const one = await first.innerText()
+  await navigate('Next')
+  await atResults(2)
+  expect(new URL(page.url()).search).toBe('?domain=productivity&user=developers&page=2')
+  const two = await first.innerText()
+  expect(two).not.toBe(one)
+  await page.goBack()
+  await atResults(1)
+  await expect(first).toHaveText(one)
+  await page.goForward()
+  await atResults(2)
+  await expect(first).toHaveText(two)
+  await navigate('Previous')
+  await atResults(1)
+  await expect(first).toHaveText(one)
+
+  await page.goto(path + '&sort=name_asc&page=2')
+  await expect(pager).toContainText('Page 2 of')
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await navigate('Previous')
+  await atResults(1)
+  expect(new URL(page.url()).search).toBe('?domain=productivity&user=developers&sort=name_asc')
+
+  await page.goto('/en/projects')
+  await pager.locator('summary').click()
+  let release!: () => void
+  const hold = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/projects/pages/010.json', async route => {
+    await hold
+    await route.continue()
+  })
+  try {
+    const pending = page.waitForRequest('**/projects/pages/010.json')
+    await navigate('10')
+    await pending
+    await expect(page.locator('.en-edition')).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await atResults(10)
+  await page.locator('.nav-links a[href="/en/reports"]').click()
+  await expect(page.locator('.en-body article').first()).toBeVisible()
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+})

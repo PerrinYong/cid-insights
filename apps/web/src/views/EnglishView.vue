@@ -8,7 +8,7 @@ import { directoryQuery, matchingProjects } from '@/english/projects'
 import { resolveEnglish } from '@/english/resolve'
 import { notFoundEn, unavailableEn } from '@/english/catalog'
 import { applyHead } from '@/seo/head'
-import { missing, type Page } from '@/seo/pages'
+import { missing, pagination, type Page } from '@/seo/pages'
 import '@/english/edition.css'
 
 const router = useRouter()
@@ -46,7 +46,21 @@ function read<T>(name: string): Promise<T | null> {
 }
 
 const root = import.meta.env.BASE_URL + 'en'
-watch(() => route.fullPath, async (_, __, onCleanup) => {
+function pagedDirectory(previous?: string) {
+  if (!previous || route.name !== 'projects') return false
+  const from = router.resolve(previous)
+  if (from.name !== 'projects' || pagination('/projects', from.query) === pagination('/projects', route.query)) return false
+  // A search or a sort can also reset the page number.
+  const filters = (path: string) => {
+    const params = new URL(path, location.origin).searchParams
+    params.delete('page')
+    params.sort()
+    return params.toString()
+  }
+  return filters(previous) === filters(route.fullPath)
+}
+
+watch(() => route.fullPath, async (_, previous, onCleanup) => {
   let stale = false
   const controller = new AbortController()
   onCleanup(() => { stale = true; controller.abort() })
@@ -67,7 +81,14 @@ watch(() => route.fullPath, async (_, __, onCleanup) => {
   }
   applyHead(route, result.value.page)
   await nextTick()
-  if (!stale && route.hash) document.getElementById(route.hash.slice(1))?.scrollIntoView()
+  if (stale) return
+  if (route.hash) document.getElementById(route.hash.slice(1))?.scrollIntoView()
+  else if (pagedDirectory(previous)) {
+    // Router scroll restoration runs while only the loading notice exists.
+    const count = document.querySelector('.en-body > section > h2')
+    const header = document.querySelector('.top-nav')?.getBoundingClientRect().bottom ?? 0
+    if (count) window.scrollBy({ top: count.getBoundingClientRect().top - header - 12 })
+  }
 }, { immediate: true })
 
 function navigate(event: MouseEvent) {
