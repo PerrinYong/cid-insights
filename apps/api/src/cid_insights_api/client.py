@@ -126,14 +126,19 @@ def submit(
         else raw_payload
     )
     content_encoding = "gzip" if encoded_payload is not raw_payload else "identity"
+    archive = (
+        route == "/api/v1/submissions/analytics"
+        and content_encoding == "gzip"
+        and os.environ.get("CID_ANALYTICS_GZIP_ARCHIVE") == "1"
+    )
     request = urllib.request.Request(
         f"{api_base_url.rstrip('/')}{route}",
         data=encoded_payload,
         method="POST",
         headers={
             "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json; charset=utf-8",
-            "Content-Encoding": content_encoding,
+            "Content-Type": "application/gzip" if archive else "application/json; charset=utf-8",
+            "Content-Encoding": "identity" if archive else content_encoding,
             "Idempotency-Key": idempotency_key,
             "User-Agent": "cid-insights-upload/1.0",
         },
