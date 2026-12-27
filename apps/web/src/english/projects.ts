@@ -42,7 +42,7 @@ function searchForm(index: ProjectCatalogPayload, query: Query) {
     '><summary>More filters and sorting</summary><div>' + controls.slice(4).join('') + '</div></details></form>'
 }
 
-export function matchingProjects(query: Query, projects: ServingProject[]) {
+export function directoryQuery(query: Query) {
   const get = (k: string) => single(query, k)
   const filters: ProjectFilters = {
     search: get('q'), analysis: (get('analysis') || 'all') as ProjectFilters['analysis'], domain: get('domain'),
@@ -51,13 +51,21 @@ export function matchingProjects(query: Query, projects: ServingProject[]) {
     humanNeed: get('need'), technicalDomain: get('technicalDomain'), pricingModel: get('pricing'),
     monetizationStatus: get('monetization'), openSource: get('openSource'),
   }
+  const order = get('sort')
+  const sort: ProjectSort = order === 'name_asc' || order === 'name_desc' || order === 'collected_asc'
+    ? order : 'collected_desc'
+  return { filters, sort }
+}
+
+export function matchingProjects(query: Query, projects: ServingProject[]) {
+  const { filters, sort } = directoryQuery(query)
   const matches = filterProjects(projects, filters, item => searchableProjectText(item) + ' ' +
     (introduction(item.project_id, item.one_sentence) + ' ' + terms([item.primary_domain || '', ...item.user_tags,
       ...item.technology_tags, ...item.capability_tags, ...item.product_forms])).toLowerCase())
-  return sortProjects(matches, (get('sort') || 'collected_desc') as ProjectSort)
+  return sortProjects(matches, sort)
 }
 
-export async function directory(query: Query, n: number, read: ReadDocument, search?: () => Promise<ServingProject[]>) {
+export async function directory(query: Query, n: number, read: ReadDocument, search?: (n: number) => Promise<ProjectPagePayload>) {
   const path = '/projects'
   const page = catalogEn[path]
   const index = await required<ProjectCatalogPayload>(read, 'projects/index')
@@ -67,9 +75,9 @@ export async function directory(query: Query, n: number, read: ReadDocument, sea
   let total = index.total
   if (filtered(path, query)) {
     if (!search) return { page, body: form + paragraph('Enable JavaScript to search the full directory.') }
-    const matches = matchingProjects(query, await search())
-    total = matches.length
-    rows = matches.slice((n - 1) * index.page_size, n * index.page_size)
+    const result = await search(n)
+    total = result.total
+    rows = result.projects
   } else {
     const data = await required<ProjectPagePayload>(read, 'projects/pages/' + String(n).padStart(3, '0'))
     if (data.page !== n || data.total !== total || !data.projects.length) throw new Error('Incomplete page')

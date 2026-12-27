@@ -313,6 +313,21 @@ Insight、Analytics、Report 与 Web Release；Web Release 先用 Manifest 对�
 `ApiStore` 是数据库无关端口，`MySqlApiStore` 是当前唯一适配器。这个边界允许未来新增
 PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容别名。
 
+#### 项目库查询
+
+API 1.2 的两个公开 GET 接口都以 `/api/v1/web-releases/{release_id}/projects/` 为前缀。
+`catalog` 返回项目目录的轻量版，定价选项仅保留枚举，中文高级筛选展开时再按需取完整目录。
+`search` 接收 `ProjectQuery`（与 Web 的 `ProjectFilters` 同名，另有 `language`、`sort`、
+从 1 开始的 `page`），返回 `ProjectPagePayload`。总数为所有条件的交集，页大小沿用发布目录。
+关键词匹配原文和标签，英文版还匹配通过来源指纹检查的英文简介。收录日期缺失排最后，
+同日按中文 ICU 名称和项目 ID 排序。CSV 只在点击后按同一查询分批取全量，校验总数与 ID。
+
+API 启动或发布后在后台从同一版本的公开目录、展示词表和搜索分片预热。每进程只保留一份
+完整索引，构建时校验项目数、ID 唯一性与数据版本，再原子切换。复用分类倒排表、四种排序
+的序号和最近 16 个查询的命中序号。关键词首次查找仍扫描候选文本，内存随项目数增长。
+过期版本未命中缓存返回 409，残缺索引返回 503。生产页面不自动回退到全量下载。
+静态预览继续使用原分片。无需修改数据库或重发分析数据，发布时先确保新版 API 可用。
+
 #### Web release
 
 - 引用当前 Source Revision、Project Dataset、Analytics Run 和已发布报告；

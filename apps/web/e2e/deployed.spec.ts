@@ -42,6 +42,22 @@ test.describe('deployed CID Insights smoke tests', () => {
   test.skip(!deployedBaseUrl, 'CID_WEB_BASE_URL is required for deployed smoke tests')
   test.describe.configure({ timeout: 120_000 })
 
+  test('first filtered page reads one page and no full search shards', async ({ page }) => {
+    const paths: string[] = []
+    page.on('request', request => paths.push(new URL(request.url()).pathname))
+    await page.goto('/analytics')
+    const row = page.locator('.distribution-grid article').first().getByRole('link').first()
+    const expected = (await row.locator('i + span').innerText()).replace(' 个', '')
+    const result = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/projects/search'))
+    await row.click()
+    await expect(page.locator('.explorer__summary strong')).toHaveText(expected)
+    const payload = await (await result).json()
+    expect(payload.projects.length).toBe(Math.min(payload.total, payload.page_size))
+    expect(await page.locator('tbody tr').count()).toBe(payload.projects.length)
+    expect(paths.filter(p => p.endsWith('/projects/search'))).toHaveLength(1)
+    expect(paths.some(p => p.includes('/documents/projects/search/'))).toBe(false)
+  })
+
   test('API exposes one internally consistent Web Release', async ({ page }) => {
     const request = await originRequest(page)
 

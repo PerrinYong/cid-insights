@@ -1,6 +1,6 @@
 import type { ReadDocument } from '@/seo/render'
 import { missing, pagination, type Query } from '@/seo/pages'
-import type { MacroReportDetailPayload, MacroReportIndexPayload, OverviewPayload, ProjectReferencePayload, ServingProject, SignalDetailPayload, SignalIndexPayload } from '@/types/serving'
+import type { MacroReportDetailPayload, MacroReportIndexPayload, OverviewPayload, ProjectReferencePayload, ProjectPagePayload, SignalDetailPayload, SignalIndexPayload } from '@/types/serving'
 import { catalogEn, label, page } from './catalog'
 import { claimGroups, edition, hasTranslation } from './editions'
 import { card, esc, external, facts, grid, link, original, paragraph, percent, required, section } from './html'
@@ -154,7 +154,7 @@ async function trends(id: string | undefined, read: ReadDocument) {
   return { page: page(heading, summary, heading, !['strong', 'moderate'].includes(row.evidence_grade)), body }
 }
 
-export async function resolveEnglish(path: string, query: Query, read: ReadDocument, search?: () => Promise<ServingProject[]>) {
+export async function resolveEnglish(path: string, query: Query, read: ReadDocument, search?: (n: number) => Promise<ProjectPagePayload>) {
   const n = pagination(path, query)
   if (!n) return absent
   if (['/', '/analytics', '/analytics/overview', '/analytics/monthly'].includes(path))

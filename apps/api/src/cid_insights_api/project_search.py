@@ -1,0 +1,227 @@
+"""Read-only search over a single published Browser Projection, never analysis tables."""
+
+import json
+import os
+import re
+import zlib
+from array import array
+from collections import defaultdict
+from functools import lru_cache
+from pathlib import Path
+from threading import Lock
+from typing import Literal
+
+import duckdb
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+from pydantic_core import from_json, to_json
+
+from cid_insights_api.store import ApiStore
+
+_ASSETS = Path(
+    os.environ.get("CID_SEARCH_ASSETS", Path(__file__).resolve().parents[4] / "apps/web/src")
+)
+_ZH = json.loads((_ASSETS / "taxonomy/values.json").read_bytes())
+_EN = json.loads((_ASSETS / "english/values.json").read_bytes())
+_INTROS = json.loads((_ASSETS / "english/introductions.json").read_bytes())
+
+# Order mirrors searchableProjectText, including values that have no separate filter.
+_FIELDS = {
+    "domain": ("primary_domain", "primary_domain"),
+    "jtbd": ("primary_jtbd", "primary_jtbd"),
+    "user": ("user_tags", "target_user"),
+    "productForm": ("product_forms", "product_form"),
+    "capability": ("capability_tags", "capability"),
+    "deliveryMode": ("delivery_modes", "delivery_mode"),
+    "technology": ("technology_tags", "technology"),
+    "humanNeed": ("human_need_tags", "human_need"),
+    "technicalDomain": ("technical_domain_tags", "technical_domain"),
+    "technicalLayer": ("technical_layer_tags", "technical_layer"),
+    "pricingModel": ("pricing_models", "pricing_model"),
+    "monetizationStatus": ("monetization_status", "monetization_status"),
+    "openSource": ("open_source", "open_source"),
+    "aiRole": ("ai_role", "ai_role"),
+    "status": ("status", "status"),
+    "sourceBoard": ("source_boards", "source_board"),
+}
+
+
+class ProjectQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_max_length=2048, frozen=True)
+
+    page: int = Field(1, ge=1, le=10_000_000)
+    sort: Literal["collected_desc", "collected_asc", "name_asc", "name_desc"] = "collected_desc"
+    language: Literal["zh", "en"] = "zh"
+    search: str = ""
+    analysis: str = "all"
+    domain: str = ""
+    user: str = ""
+    jtbd: str = ""
+    productForm: str = ""
+    aiRole: str = ""
+    status: str = ""
+    sourceBoard: str = ""
+    deliveryMode: str = ""
+    capability: str = ""
+    technology: str = ""
+    humanNeed: str = ""
+    technicalDomain: str = ""
+    pricingModel: str = ""
+    monetizationStatus: str = ""
+    openSource: str = ""
+
+
+def _english_text(row: dict) -> str:
+    intro = ""
+    entry = _INTROS.get(row["project_id"])
+    if entry and row.get("one_sentence"):
+        fingerprint = 0
+        for char in row["one_sentence"]:
+            fingerprint = (fingerprint * 31 + ord(char)) & 0xFFFFFFFF
+        if fingerprint == entry[0]:
+            intro = entry[1]
+    tags = [row.get("primary_domain") or ""]
+    for key in ("user_tags", "technology_tags", "capability_tags", "product_forms"):
+        tags.extend(row.get(key, []))
+    terms = ", ".join(_EN.get(tag) or re.sub("[_-]+", " ", tag) or "Unknown" for tag in tags)
+    return f" {intro} {terms}".lower()
+
+
+def _orders(names: list[str], dates: list[str], ids: list[str]) -> dict[str, array]:
+    # ICU is bundled with DuckDB. Compute collation keys only once per release.
+    with duckdb.connect(config={"threads": 1}) as db:
+        keys = db.execute(
+            "SELECT icu_sort_key(unnest, 'zh_CN') FROM unnest(?::VARCHAR[])", [names]
+        ).fetchall()
+    by_name = sorted(range(len(ids)), key=lambda i: (keys[i], ids[i]))
+    dated = [i for i in by_name if dates[i]]
+    missing = [i for i in by_name if not dates[i]]
+    orders = {
+        "name_asc": by_name,
+        "name_desc": reversed(by_name),
+        "collected_asc": sorted(dated, key=dates.__getitem__) + missing,
+        "collected_desc": sorted(dated, key=dates.__getitem__, reverse=True) + missing,
+    }
+    ranks = {}
+    for sort, order in orders.items():
+        rank = array("I", [0]) * len(ids)
+        for position, i in enumerate(order):
+            rank[i] = position
+        ranks[sort] = rank
+    return ranks
+
+
+class ProjectDirectory:
+    def __init__(self, store: ApiStore, release_id: str):
+        self.release_id = release_id
+
+        def read(path: str) -> dict:
+            doc = store.web_release_document(release_id, path)
+            if doc is None or doc.release_id != release_id:
+                raise ValueError("Missing project document")
+            return from_json(doc.content)
+
+        catalog = read("projects/index.json")
+        self.meta = catalog["meta"]
+        self.size = catalog["page_size"]
+        if not 1 <= self.size <= 100:
+            raise ValueError("Invalid page size")
+        labels = {k: dict(v) for k, v in _ZH.items()}
+        for key, values in read("presentation.json")["value_labels"].items():
+            labels.setdefault(key, {}).update(values)
+        self.rows: list[bytes] = []
+        self.words: list[bytes] = []
+        self.english: list[bytes] = []
+        self.postings = defaultdict(lambda: array("I"))
+        names, dates, ids = [], [], []
+        for shard in store.project_shards(release_id, catalog["search_shard_count"]):
+            for row in from_json(shard)["projects"]:
+                i = len(self.rows)
+                names.append(row["project_name"])
+                dates.append(row.get("collected_on") or "")
+                ids.append(row["project_id"])
+                self.postings["analysis", row["analysis_status"]].append(i)
+                words = [
+                    names[-1],
+                    row["developer_name"],
+                    row["one_sentence"],
+                    *row["usage_contexts"],
+                ]
+                for field, (key, dimension) in _FIELDS.items():
+                    raw = row.get(key)
+                    lookup = labels.get(dimension, {})
+                    for value in raw if isinstance(raw, list) else [raw]:
+                        if not value:
+                            continue
+                        self.postings[field, value].append(i)
+                        alias = value
+                        if field == "pricingModel":
+                            alias = re.sub("[ -]", "_", value.lower())
+                        words.extend((value, lookup.get(value) or lookup.get(alias) or value))
+                self.words.append(" ".join(words).lower().encode())
+                self.english.append(_english_text(row).encode())
+                self.rows.append(zlib.compress(to_json(row), level=1))
+        if len(ids) != catalog["total"] or len(set(ids)) != len(ids):
+            raise ValueError("Incomplete project directory")
+        self.ranks = _orders(names, dates, ids)
+        # Only row ordinals, never another copy of the matching projects. Cache is release-local.
+        self.matches = lru_cache(maxsize=16)(self._matches)
+
+    def _matches(self, query: ProjectQuery) -> array:
+        lists = [
+            self.postings.get((key, value), ())
+            for key, value in query.model_dump(exclude_defaults=True).items()
+            if key in _FIELDS or key == "analysis"
+        ]
+        if lists:
+            first, *others = sorted(lists, key=len)
+            candidates = set(first)
+            for posting in others:
+                candidates.intersection_update(posting)
+        else:
+            candidates = range(len(self.rows))
+        needle = query.search.strip().lower().encode()
+        if needle:
+            en = query.language == "en"
+            if en:
+                candidates = [i for i in candidates if needle in self.words[i] + self.english[i]]
+            else:
+                candidates = [i for i in candidates if needle in self.words[i]]
+        return array("I", sorted(candidates, key=self.ranks[query.sort].__getitem__))
+
+    def page(self, query: ProjectQuery) -> dict:
+        candidates = self.matches(query.model_copy(update={"page": 1}))
+        start = (query.page - 1) * self.size
+        rows = candidates[start : start + self.size]
+        return {
+            "schema_version": "1.0",
+            "meta": self.meta,
+            "page": query.page,
+            "page_size": self.size,
+            "total": len(candidates),
+            "projects": [from_json(zlib.decompress(self.rows[i])) for i in rows],
+        }
+
+
+class DirectoryCache:
+    """Single flight. Never replace a warm current index with a historical URL."""
+
+    def __init__(self):
+        self.current: ProjectDirectory | None = None
+        self.lock = Lock()
+
+    def get(self, store: ApiStore, release_id: str) -> ProjectDirectory:
+        cached = self.current
+        if cached and cached.release_id == release_id:
+            return cached
+        with self.lock:
+            if self.current and self.current.release_id == release_id:
+                return self.current
+            release = store.current_web_release()
+            if not release or release["release_id"] != release_id:
+                raise HTTPException(409, "Reload the directory for the current release")
+            directory = ProjectDirectory(store, release_id)
+            if directory.meta["data_version"] != release["data_version"]:
+                raise ValueError("Wrong directory version")
+            self.current = directory
+            return directory

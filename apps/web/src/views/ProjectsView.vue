@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { projectJumps } from '@/seo/pages'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -12,10 +12,12 @@ import { downloadCsv } from '@/data/csv'
 import {
   loadProjectCatalog,
   loadProjectPage,
-  loadProjects,
+  loadDirectoryCatalog,
+  searchDirectory,
+  exportDirectory,
+  type ServingProject,
   toProjectSummary,
   type ProjectCatalogPayload,
-  type ProjectIndexPayload,
   type ProjectPagePayload,
 } from '@/data/serving'
 import {
@@ -32,9 +34,23 @@ import { labelDimensionValue } from '@/taxonomy/labels'
 
 const route = useRoute()
 const router = useRouter()
-const catalog = ref<ProjectCatalogPayload>()
-const currentPage = ref<ProjectPagePayload>()
-const projectIndex = ref<ProjectIndexPayload>()
+const catalog = shallowRef<ProjectCatalogPayload>()
+const currentPage = shallowRef<ProjectPagePayload>()
+const advancedOpen = ref(false)
+const fullPricing = shallowRef<string[]>()
+const pricingError = ref(false)
+const exporting = ref(false)
+const exportError = ref(false)
+async function expandFilters(event: Event) {
+  advancedOpen.value = (event.currentTarget as HTMLDetailsElement).open
+  if (!advancedOpen.value || fullPricing.value) return
+  pricingError.value = false
+  try {
+    fullPricing.value = (await loadProjectCatalog()).facets.pricing_model ?? []
+  } catch {
+    pricingError.value = true
+  }
+}
 const loadingProjects = ref(true)
 const loadError = ref('')
 const showFilters = ref(false)
@@ -106,24 +122,7 @@ const projectExportColumns = [
   { key: 'one_sentence', label: '一句话说明' },
 ]
 
-async function loadPageData(): Promise<void> {
-  loadError.value = ''
-  loadingProjects.value = true
-  try {
-    catalog.value = await loadProjectCatalog()
-    if (page.value > catalog.value.page_count) {
-      page.value = 1
-      await router.replace({ query: { ...route.query, page: undefined } })
-    }
-    await refreshProjectData()
-    if (!loadingProjects.value && page.value > pageCount.value) page.value = 1
-  } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '无法读取项目数据。'
-    loadingProjects.value = false
-  }
-}
-
-onMounted(loadPageData)
+onMounted(refreshProjectData)
 
 watch(
   [
@@ -146,7 +145,7 @@ watch(
     openSourceFilter,
     sort,
   ],
-  () => {
+  ([nextQuery], [previousQuery]) => {
     page.value = 1
     void router.replace({
       query: {
@@ -170,7 +169,7 @@ watch(
         ...(sort.value !== 'collected_desc' ? { sort: sort.value } : {}),
       },
     })
-    void refreshProjectData()
+    scheduleRefresh(nextQuery !== previousQuery && !!query.value.trim())
   },
 )
 
@@ -188,7 +187,7 @@ function changePage(next: number) {
   if (loadingProjects.value || next < 1 || next > pageCount.value) return
   page.value = next
   void router.push(pageLocation(next))
-  if (!hasActiveQuery.value) void refreshProjectData()
+  void refreshProjectData()
   resultBar.value?.scrollIntoView({ block: 'start' })
 }
 
@@ -201,38 +200,67 @@ watch(() => route.query.page, value => {
   const next = Number(value ?? 1)
   if (!Number.isSafeInteger(next) || next < 1 || next > pageCount.value || next === page.value) return
   page.value = next
-  if (!hasActiveQuery.value) void refreshProjectData()
+  void refreshProjectData()
 })
 
-async function ensureSearchIndex(): Promise<void> {
-  if (projectIndex.value) return
-  projectIndex.value = await loadProjects()
+let pending: AbortController | undefined
+let timer: ReturnType<typeof setTimeout> | undefined
+function cancelRefresh() {
+  clearTimeout(timer)
+  pending?.abort()
+}
+onBeforeUnmount(cancelRefresh)
+
+function scheduleRefresh(delay: boolean) {
+  cancelRefresh()
+  loadingProjects.value = true
+  if (delay) timer = setTimeout(refreshProjectData, 180)
+  else void refreshProjectData()
 }
 
-let latestRequest = 0
+const localSearch = new WeakMap<ServingProject, string>()
+function searchText(item: ServingProject) {
+  let text = localSearch.get(item)
+  if (text === undefined) {
+    text = searchableProjectText(item)
+    localSearch.set(item, text)
+  }
+  return text
+}
+
 async function refreshProjectData(): Promise<void> {
-  if (!catalog.value) return
-  const request = ++latestRequest
+  cancelRefresh()
+  pending = new AbortController()
+  const { signal } = pending
   loadError.value = ''
   loadingProjects.value = true
   try {
-    if (hasActiveQuery.value) {
-      await ensureSearchIndex()
-    } else {
-      const next = await loadProjectPage(page.value)
-      if (request === latestRequest) currentPage.value = next
+    const selection = filters.value
+    const order = sort.value
+    const n = page.value
+    const catalogRequest = loadDirectoryCatalog()
+    const [index, result] = await Promise.all([
+      catalogRequest,
+      hasActiveQuery.value
+        ? searchDirectory(selection, order, n, 'zh', signal,
+          rows => sortProjects(filterProjects(rows, selection, searchText), order))
+        : n === 1 ? loadProjectPage(1) : catalogRequest.then(c => loadProjectPage(n > c.page_count ? 1 : n)),
+    ])
+    if (signal.aborted) return
+    catalog.value = index
+    if (n > 1 && (n - 1) * index.page_size >= result.total) {
+      page.value = 1
+      void router.replace(pageLocation(1))
+      return refreshProjectData()
     }
+    currentPage.value = result
   } catch (error) {
-    if (request === latestRequest) loadError.value = error instanceof Error ? error.message : '无法读取项目列表。'
+    if (signal.aborted) return
+    loadError.value = error instanceof Error ? error.message : '无法读取项目列表。'
   } finally {
-    if (request === latestRequest) loadingProjects.value = false
+    if (!signal.aborted) loadingProjects.value = false
   }
 }
-
-// Keep the translated index lazy. Rebuild it only when the release or label registry changes.
-const searchIndex = computed(() => new Map(
-  projectIndex.value?.projects.map(project => [project.project_id, searchableProjectText(project)]),
-))
 
 const filters = computed<ProjectFilters>(() => ({
   search: query.value,
@@ -253,18 +281,6 @@ const filters = computed<ProjectFilters>(() => ({
   monetizationStatus: monetizationFilter.value,
   openSource: openSourceFilter.value,
 }))
-function matchingProjects() {
-  return filterProjects(projectIndex.value?.projects ?? [], filters.value, item => searchIndex.value.get(item.project_id) ?? '')
-}
-const filteredProjects = computed(() => {
-  return hasActiveQuery.value
-    ? matchingProjects()
-    : currentPage.value?.projects ?? []
-})
-// Published pages already have a release-wide order. Only sort complete filtered results.
-const orderedProjects = computed(() => hasActiveQuery.value
-  ? sortProjects(filteredProjects.value, sort.value) : filteredProjects.value)
-
 const facet = (name: string): string[] => catalog.value?.facets[name] ?? []
 const domainOptions = computed(() => facet('primary_domain'))
 const userOptions = computed(() => facet('user'))
@@ -278,7 +294,11 @@ const capabilityOptions = computed(() => facet('capability'))
 const technologyOptions = computed(() => facet('technology'))
 const humanNeedOptions = computed(() => facet('human_need'))
 const technicalDomainOptions = computed(() => facet('technical_domain'))
-const pricingModelOptions = computed(() => facet('pricing_model'))
+const pricingModelOptions = computed(() => {
+  const values = fullPricing.value ?? facet('pricing_model')
+  const active = pricingModelFilter.value
+  return active && !values.includes(active) ? [active, ...values] : values
+})
 const monetizationOptions = computed(() => facet('monetization_status'))
 const openSourceOptions = computed(() => facet('open_source'))
 const primaryFilters = [
@@ -306,23 +326,10 @@ function clearFilters(): void {
   sort.value = 'collected_desc'
 }
 
-const pageCount = computed(() =>
-  hasActiveQuery.value
-    ? Math.max(1, Math.ceil(filteredProjects.value.length / pageSize.value))
-    : catalog.value?.page_count ?? 1,
-)
-const totalResults = computed(() =>
-  hasActiveQuery.value ? filteredProjects.value.length : catalog.value?.total ?? 0,
-)
+const totalResults = computed(() => currentPage.value?.total ?? 0)
+const pageCount = computed(() => Math.max(1, Math.ceil(totalResults.value / pageSize.value)))
 const visibleProjects = computed(() =>
-  (hasActiveQuery.value
-    ? orderedProjects.value.slice(
-        (page.value - 1) * pageSize.value,
-        page.value * pageSize.value,
-      )
-    : orderedProjects.value
-  )
-    .map((project) => ({
+  (currentPage.value?.projects ?? []).map((project) => ({
       project,
       summary: toProjectSummary(project),
       matchedUsageContexts: matchingUsageContexts(project, query.value),
@@ -330,8 +337,22 @@ const visibleProjects = computed(() =>
 )
 
 async function exportFilteredProjects(): Promise<void> {
-  await ensureSearchIndex()
-  const projects = sortProjects(matchingProjects(), sort.value)
+  exporting.value = true
+  exportError.value = false
+  const selection = filters.value
+  const order = sort.value
+  try {
+    const projects = await exportDirectory(selection, order, 'zh',
+      rows => sortProjects(filterProjects(rows, selection, searchText), order))
+    saveCsv(projects)
+  } catch {
+    exportError.value = true
+  } finally {
+    exporting.value = false
+  }
+}
+
+function saveCsv(projects: ServingProject[]) {
   const dataVersion = catalog.value?.meta.data_version ?? 'current'
   downloadCsv(
     `cid-insights-projects-${dataVersion}.csv`,
@@ -379,7 +400,7 @@ async function exportFilteredProjects(): Promise<void> {
     <DataLoadErrorNotice
       v-if="loadError"
       :message="loadError"
-      @retry="loadPageData"
+      @retry="refreshProjectData"
     />
     <DataLoadingNotice v-else-if="!catalog" message="项目目录正在准备" />
     <DataScopeNotice v-else :meta="catalog.meta" />
@@ -458,7 +479,7 @@ async function exportFilteredProjects(): Promise<void> {
           </label>
           <button class="button" type="button" @click="clearFilters">清除筛选</button>
         </div>
-        <details class="advanced-filters" :open="activeAdvancedFilterCount > 0">
+        <details class="advanced-filters" @toggle="expandFilters" :open="activeAdvancedFilterCount > 0">
           <summary>
             <span>更多筛选</span>
             <strong v-if="activeAdvancedFilterCount">
@@ -466,7 +487,7 @@ async function exportFilteredProjects(): Promise<void> {
             </strong>
             <small v-else>来源、状态、运行方式、功能与技术</small>
           </summary>
-          <div class="advanced-filters__grid" aria-label="高级组合筛选">
+          <div v-if="advancedOpen || activeAdvancedFilterCount" class="advanced-filters__grid" aria-label="高级组合筛选">
             <label>
               <span>{{ topicName('status') }}</span>
               <select v-model="statusFilter">
@@ -526,6 +547,7 @@ async function exportFilteredProjects(): Promise<void> {
             </label>
             <label>
               <span>{{ topicName('pricing_model') }}</span>
+              <small v-if="pricingError" role="alert">详细定价加载失败，请收起后重试。</small>
               <select v-model="pricingModelFilter"><option value="">全部</option><option v-for="value in pricingModelOptions" :key="value" :value="value">{{ labelDimensionValue('pricing_model', value) }}</option></select>
             </label>
             <label>
@@ -558,11 +580,12 @@ async function exportFilteredProjects(): Promise<void> {
         <button
           class="export-button"
           type="button"
-          :disabled="!totalResults || loadingProjects || Boolean(loadError)"
+          :disabled="exporting || !totalResults || loadingProjects || Boolean(loadError)"
           @click="exportFilteredProjects"
         >
-          导出筛选结果 CSV
+          {{ exporting ? '正在准备 CSV…' : '导出筛选结果 CSV' }}
         </button>
+        <span v-if="exportError" role="alert">导出失败，请重试。</span>
         <div class="pagination">
           <button type="button" :disabled="loadingProjects || page <= 1" @click="changePage(page - 1)">上一页</button>
           <button type="button" :disabled="loadingProjects || page >= pageCount" @click="changePage(page + 1)">下一页</button>

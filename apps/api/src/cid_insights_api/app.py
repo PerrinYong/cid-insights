@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import gzip
 import json
 import logging
@@ -7,12 +8,13 @@ import os
 import re
 import zlib
 from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import PurePosixPath
 from threading import Lock
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -39,6 +41,7 @@ from cid_insights_api.dependencies import (
     WriteAuthorizationDependency,
 )
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
+from cid_insights_api.project_search import DirectoryCache, ProjectQuery
 from cid_insights_api.settings import ApiSettings
 from cid_insights_api.sitemap import build as build_sitemap
 from cid_insights_api.store import ApiStore, MySqlApiStore, WebReleaseDocument
@@ -124,9 +127,30 @@ def create_app(
     if store is None and settings is not None:
         store = MySqlApiStore(settings.mysql)
 
+    directories = DirectoryCache()
+
+    def warm_projects() -> None:
+        if not isinstance(store, MySqlApiStore):
+            return
+        try:
+            current = store.current_web_release()
+            if current:
+                directories.get(store, current["release_id"])
+        except Exception:
+            logging.exception("Project index warmup failed; the next query will retry")
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        task = asyncio.create_task(asyncio.to_thread(warm_projects))
+        try:
+            yield
+        finally:
+            await task
+
     application = FastAPI(
+        lifespan=lifespan,
         title="CID Insights API",
-        version="1.1.0",
+        version="1.2.0",
         description=("Public read API and authenticated submission boundary for CID Insights."),
     )
     application.state.store = store
@@ -326,6 +350,37 @@ def create_app(
         if document is None:
             raise HTTPException(status_code=404, detail="Web Release document not found")
         return _web_document_response(request, document, immutable=True)
+
+    @application.get("/api/v1/web-releases/{release_id}/projects/catalog")
+    def project_catalog(
+        release_id: str,
+        configured_store: ApiStoreDependency,
+    ) -> Response:
+        """Keep long free-form pricing descriptions out of the initial controls."""
+        doc = configured_store.web_release_document(release_id, "projects/index.json")
+        if not doc:
+            raise HTTPException(404, "Missing project catalog")
+        catalog = from_json(doc.content)
+        facets = catalog["facets"]
+        facets["pricing_model"] = [
+            v for v in facets.get("pricing_model", []) if re.fullmatch("[a-z_]+", v)
+        ]
+        return JSONResponse(catalog, headers={"Cache-Control": "public, max-age=86400"})
+
+    @application.get("/api/v1/web-releases/{release_id}/projects/search")
+    def search_projects(
+        release_id: str,
+        configured_store: ApiStoreDependency,
+        query: Annotated[ProjectQuery, Query()],
+    ) -> Response:
+        """One page of public projects, with the total before pagination."""
+        try:
+            directory = directories.get(configured_store, release_id)
+        except (KeyError, ValueError, TypeError) as exc:
+            raise HTTPException(503, "Incomplete project index") from exc
+        return JSONResponse(
+            directory.page(query), headers={"Cache-Control": "private, max-age=300"}
+        )
 
     @application.get("/api/v1/web-releases/{release_id}/reports/{report_id}/projects")
     def report_projects(
@@ -555,14 +610,17 @@ def create_app(
     )
     def submit_web_release(
         submission: WebReleaseSubmission,
+        background: BackgroundTasks,
         idempotency_key: IdempotencyKey,
         _writer: WriteAuthorizationDependency,
         configured_store: ApiStoreDependency,
     ) -> SubmissionReceipt:
-        return configured_store.submit_web_release(
+        receipt = configured_store.submit_web_release(
             submission,
             idempotency_key=idempotency_key,
         )
+        background.add_task(warm_projects)
+        return receipt
 
     return application
 
