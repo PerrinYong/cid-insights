@@ -1452,13 +1452,31 @@ def deploy_release(connection: EcsConnection, environment: dict[str, str]) -> No
     promote_release(connection, environment, release_id)
 
 
-def origin_smoke(connection: EcsConnection, environment: dict[str, str]) -> None:
+def origin_smoke(
+    connection: EcsConnection, environment: dict[str, str], release_id: str | None = None
+) -> None:
     public_domain = shlex.quote(required_value(environment, "CID_DEPLOY_PUBLIC_DOMAIN"))
     expected_region = shlex.quote(environment["CID_DEPLOY_REGION"])
     service_root = shlex.quote(str(connection.service_root))
+    checks = []
+    if release_id:
+        pins = check_archive(release_path(release_id), release_id, environment, production=True)
+        root = shlex.quote(str(connection.service_root / "releases" / release_id))
+        checks = [
+            f'test "$(readlink -f {service_root}/current)" = {root}',
+            remote_image_checks(release_id, pins),
+        ]
+        for name, tag in image_tags(release_id).items():
+            container = f"{COMPOSE_PROJECT}-{name}-1"
+            checks.append(f"""running=$(docker inspect -f '{{{{.Image}}}}' {container})
+test "$running" = "$(docker image inspect -f '{{{{.Id}}}}' {tag})"
+test "$(docker inspect -f '{{{{.Config.Image}}}}' {container})" = {tag}
+test "$(docker inspect -f '{{{{.State.Health.Status}}}}' {container})" = healthy""")
+        checks.append(f"echo verified_release={release_id}")
     script = f"""set -eu
 test "$(cat /etc/cid-insights/deployment-region)" = {expected_region}
 test -L {service_root}/current
+{chr(10).join(checks)}
 curl -fsS --max-time 10 --resolve {public_domain}:443:127.0.0.1 \
   https://{public_domain}/healthz >/dev/null
 curl -fsS --max-time 10 --resolve {public_domain}:443:127.0.0.1 \
@@ -1549,7 +1567,7 @@ def main() -> int:
     release_id = arguments.release_id
     local_actions = {"build", "build-api", "build-web", "package", "check"}
     if release_id is not None:
-        if action not in local_actions | {"stage", "activate"}:
+        if action not in local_actions | {"stage", "activate", "smoke"}:
             raise DeploymentError("Unexpected --release-id for this operation")
         release_path(release_id)
     elif action == "build":
@@ -1586,6 +1604,11 @@ def main() -> int:
         configure_tls_ingress(connection, environment)
     elif arguments.action == "stage":
         require_clean_repository_for_deployment()
+        if (
+            os.environ.get("CID_REQUIRE_SMOKE") == "1"
+            and not environment.get("CID_WEB_ORIGIN_IP", "").strip()
+        ):
+            raise DeploymentError("Set CID_WEB_ORIGIN_IP before staging for release smoke tests")
         deployment_doctor(connection, environment)
         stage_release(connection, environment, release_id=release_id)
     elif arguments.action == "activate":
@@ -1596,7 +1619,7 @@ def main() -> int:
     elif arguments.action == "status":
         ecs_status(connection)
     elif arguments.action == "smoke":
-        origin_smoke(connection, environment)
+        origin_smoke(connection, environment, release_id)
     elif arguments.action == "migrate":
         database_migrate(connection)
     elif arguments.action == "database-status":

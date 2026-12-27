@@ -36,6 +36,71 @@ def test_every_step_has_a_standalone_dry_run():
         assert json.loads(output.splitlines()[0])["steps"] == [name]
 
 
+def test_deploy_entry_requires_existing_id_and_never_rebuilds():
+    entry = [sys.executable, str(ROOT / "scripts/cicd/deploy.py"), "--jenkins", "--dry-run"]
+    assert subprocess.run(entry, capture_output=True).returncode == 2
+    output = subprocess.check_output([*entry, "--release-id", RID], text=True)
+    assert json.loads(output.splitlines()[0])["steps"] == [
+        "check",
+        "stage",
+        "activate",
+        "status",
+        "smoke",
+    ]
+    assert "ecsbuild" not in output and "ecsdeploy" not in output
+    assert output.splitlines()[-1].endswith(f"ecssmoke --target cn --release-id {RID}")
+    assert runner.plan(["smoke"], None)[1][0][-1] == "cn"
+    assert runner.plan(["smoke"], RID)[1][0][-1] == RID
+
+
+def test_pipeline_separates_secrets_and_pins_archive():
+    pipeline = (ROOT / "Jenkinsfile").read_text(encoding="utf-8")
+    assert "name: 'DEPLOY_CN', defaultValue: false" in pipeline
+    assert "disableConcurrentBuilds()" in pipeline
+    assert "disableRestartFromStage()" in pipeline
+    build, delivery = pipeline.split("stage('Deploy and verify CN')")
+    assert "withCredentials" not in build
+    assert "archiveArtifacts artifacts: env.CID_ARCHIVE" in build
+    assert "submitter: 'cid-release-managers'" in build
+    assert "refs/remotes/origin/main" in delivery
+    assert "build.py" not in delivery
+    assert delivery.index("unarchive ") < delivery.index("sha256sum --check")
+    assert delivery.index("sha256sum --check") < delivery.index("withCredentials")
+    assert delivery.index("withCredentials") < delivery.index("scripts/cicd/deploy.py")
+    for variable in runner.JENKINS_FILES:
+        assert f"variable: '{variable}'" in delivery
+
+
+def test_jenkins_file_bindings_fail_closed_and_restore(tmp_path, monkeypatch):
+    workspace = tmp_path / "checkout"
+    local = workspace / ".local"
+    local.mkdir(parents=True)
+    monkeypatch.setattr(runner, "ROOT", workspace)
+    for variable in runner.JENKINS_FILES:
+        source = tmp_path / variable
+        source.write_text("fixture")
+        monkeypatch.setenv(variable, str(source))
+    # Symlinks may require Developer Mode on a Windows workstation.
+    probe = local / "probe"
+    try:
+        probe.symlink_to(source)
+    except OSError:
+        pytest.skip("Agent lacks symlink permission")
+    probe.unlink()
+    with pytest.raises(RuntimeError, match="stage failed"), runner.jenkins_files():
+        assert all((local / name).is_symlink() for name in runner.JENKINS_FILES.values())
+        raise RuntimeError("stage failed")
+    assert not list(local.iterdir())
+    existing = local / "known_hosts"
+    existing.write_text("keep")
+    with pytest.raises(ValueError, match="occupied"), runner.jenkins_files():
+        pytest.fail("Must preserve existing files")
+    assert list(local.iterdir()) == [existing] and existing.read_text() == "keep"
+    monkeypatch.delenv("CID_PRODUCTION_FILE")
+    with pytest.raises(ValueError, match="binding"), runner.jenkins_files():
+        pytest.fail("Missing binding must not use local defaults")
+
+
 def test_plan_uses_only_registered_phases_and_one_release():
     catalog = json.loads((ROOT / "scripts/control-steps.json").read_text(encoding="utf-8"))
     assert set(runner.PHASES.values()) <= {step["id"] for step in catalog["steps"]}
@@ -61,6 +126,9 @@ def test_plan_uses_only_registered_phases_and_one_release():
         ("stage", None),
         ("activate", None),
         ("stage", "../bad-cn"),
+        ("smoke", "../bad-cn"),
+        ("stage smoke", RID),
+        ("smoke activate", RID),
         ("activate", "web-global"),
         ("build build-api", RID),
         ("package build-web", RID),
@@ -200,6 +268,22 @@ def test_dirty_or_stale_build_never_uploaded(build, monkeypatch):
     monkeypatch.setattr(deploy, "repository_is_dirty", lambda: True)
     with pytest.raises(deploy.DeploymentError, match="clean Git"):
         deploy.promote_release(None, build.env, RID)
+
+
+def test_smoke_checks_current_pointer_and_both_running_images(build, monkeypatch):
+    deploy.package_images(build.env, RID, build.path)
+    scripts = []
+    monkeypatch.setattr(deploy, "run_ssh_script", lambda _, script: scripts.append(script))
+    connection = SimpleNamespace(service_root=deploy.PurePosixPath("/srv/cid-insights"))
+    deploy.origin_smoke(connection, build.env, RID)
+    script = scripts[0]
+    assert f'readlink -f /srv/cid-insights/current)" = /srv/cid-insights/releases/{RID}' in script
+    for name in ("api", "web"):
+        assert f"cid-insights/{name}:{RID}" in script
+        assert f"docker inspect -f '{{{{.Image}}}}' cid-insights-{name}-1" in script
+    assert script.count("{{.State.Health.Status}}") == 2
+    assert script.index("verified_release=") < script.index("smoke=healthy")
+    assert "docker load" not in script and "database-migrate" not in script
 
 
 def test_package_rejects_mixed_images(build):

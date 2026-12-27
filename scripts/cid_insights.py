@@ -5567,7 +5567,7 @@ def selected_production_targets(target: str) -> tuple[str, ...]:
     return ("cn",)
 
 
-def phase_ecs_smoke(target: str | None = None) -> None:
+def phase_ecs_smoke(target: str | None = None, release_id: str | None = None) -> None:
     """Exercise the deployed read product and unauthenticated write boundary."""
     if target is None:
         load_local_production_environment()
@@ -5591,7 +5591,7 @@ def phase_ecs_smoke(target: str | None = None) -> None:
         )
         return
     for selected_target in selected_production_targets(target):
-        run_deployment("smoke", selected_target)
+        run_deployment("smoke", selected_target, release_id)
         with production_target_environment(selected_target):
             base_url = (
                 os.environ.get("VITE_CID_API_BASE_URL", "").strip()
@@ -5602,16 +5602,27 @@ def phase_ecs_smoke(target: str | None = None) -> None:
                     "VITE_CID_API_BASE_URL or CID_API_BASE_URL is required "
                     "for deployed smoke tests."
                 )
-            os.environ["CID_WEB_BASE_URL"] = base_url.rstrip("/")
-            run_command(
-                "npm",
-                "--prefix",
-                "apps/web",
-                "run",
-                "test:e2e:deployed",
-                "--",
-                "--retries=2",
-            )
+            browser_env = {
+                key: os.environ[key]
+                for key in ("CID_WEB_ORIGIN_IP", "CID_WEB_LCP_BUDGET_MS", "VITE_CID_ICP_NUMBER")
+                if key in os.environ
+            }
+            browser_env["CID_WEB_BASE_URL"] = base_url.rstrip("/")
+            if release_id and not browser_env.get("CID_WEB_ORIGIN_IP"):
+                raise ControlPlaneError("Release smoke requires CID_WEB_ORIGIN_IP.")
+        # Keep the deployment DSNs, tokens and Jenkins file bindings out of npm.
+        browser_env.update(
+            {k: v for k, v in os.environ.items() if not k.startswith(("CID_", "VITE_"))}
+        )
+        npm = shutil.which("npm")
+        if npm is None:
+            raise ControlPlaneError("Required command is unavailable: npm")
+        subprocess.run(
+            [npm, "--prefix", "apps/web", "run", "test:e2e:deployed", "--", "--retries=2"],
+            cwd=REPOSITORY_ROOT,
+            env=browser_env,
+            check=True,
+        )
 
 
 def current_raw_snapshot_manifest() -> Path:
@@ -5915,6 +5926,14 @@ def phase_api_verify() -> None:
     )
 
 
+def phase_ci_verify() -> None:
+    """The Git checkout has no private Serving projection or local preview dataset."""
+    phase_api_verify()
+    run_command("npm", "--prefix", "apps/web", "test")
+    # npm run build includes vue-tsc. The image build also compiles the HTML renderer.
+    run_command("npm", "--prefix", "apps/web", "run", "build")
+
+
 def phase_web_verify() -> None:
     run_command("npm", "--prefix", "apps/web", "test")
     run_command("npm", "--prefix", "apps/web", "run", "test:previews")
@@ -6038,6 +6057,7 @@ def control_task_type(phase: str) -> str:
             "datacompact",
             "analysisverify",
             "apiverify",
+            "civerify",
             "webverify",
             "productverify",
             "verify",
@@ -6128,9 +6148,9 @@ def main() -> int:
         "ecsbuild": "build",
         "ecsstage": "stage",
     }
-    if arguments.release_id is not None and arguments.phase not in release_actions:
+    if arguments.release_id is not None and arguments.phase not in {*release_actions, "ecssmoke"}:
         raise ControlPlaneError("--release-id requires a release phase. Use EcsActivate.")
-    if arguments.phase in release_actions:
+    if arguments.phase in release_actions or arguments.release_id is not None:
         if arguments.release_id is None and arguments.phase == "ecsbuild":
             arguments.release_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ-cn")
         if arguments.release_id is None and arguments.phase != "ecsstage":
@@ -6370,9 +6390,10 @@ def main() -> int:
         "ecsdeploy": lambda: run_deployment("deploy", arguments.target),
         "ecsdatabasemigrate": lambda: run_deployment("migrate", arguments.target),
         "ecsstatus": lambda: run_deployment("status", arguments.target),
-        "ecssmoke": lambda: phase_ecs_smoke(arguments.target),
+        "ecssmoke": lambda: phase_ecs_smoke(arguments.target, arguments.release_id),
         "analysisverify": phase_analysis_verify,
         "apiverify": phase_api_verify,
+        "civerify": phase_ci_verify,
         "webverify": phase_web_verify,
         "productverify": phase_product_verify,
         "verify": phase_verify,

@@ -1,4 +1,5 @@
 scripts/*.sh text eol=lf
+Jenkinsfile text eol=lf
 scripts/*.bat text eol=crlf
 scripts/*.ps1 text eol=crlf
 tests/fixtures/** text eol=lf

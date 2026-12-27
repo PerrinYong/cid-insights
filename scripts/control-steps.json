@@ -358,6 +358,15 @@
       "arguments": ""
     },
     {
+      "id": "civerify",
+      "layers": ["product"],
+      "category": "quality",
+      "execution": "deterministic_program",
+      "purpose": "在无私有数据的干净检出中检查 API、部署脚本、Web 单测、类型和生产构建。",
+      "phase": "CiVerify",
+      "arguments": ""
+    },
+    {
       "id": "webverify",
       "layers": ["product"],
       "category": "quality",
@@ -465,7 +474,7 @@
       "execution": "remote_inspection",
       "purpose": "按区域直连源站验证 Release、当前 Web 数据、TLS Host/SNI 和写入认证门禁，再使用真实浏览器验证主要页面与移动端布局。",
       "phase": "EcsSmoke",
-      "arguments": "[--target cn]"
+      "arguments": "[--target cn] [--release-id <id-cn>]"
     },
     {
       "id": "analysisverify",

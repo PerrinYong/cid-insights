@@ -24,7 +24,9 @@ jobs:
       - name: Install locked pipeline environment
         run: uv sync --extra dev --locked
       - name: Validate release plan without production access
-        run: uv run python scripts/cicd/run.py build-api build-web package check stage activate status smoke --dry-run
+        run: |
+          uv run python scripts/cicd/run.py build-api build-web package check stage activate status smoke --dry-run
+          uv run python scripts/cicd/deploy.py --release-id ci-${{ github.run_id }}-cn --dry-run
       - name: Export contracts
         run: uv run python -m cid_insights export-schemas
       - name: Check generated contracts
