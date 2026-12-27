@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 const props = defineProps<{ section: 'analytics' | 'reports'; showTopic?: boolean; reportType?: string }>()
@@ -9,14 +9,23 @@ const navigation = ref<HTMLElement>()
 function revealCurrentItem() {
   const nav = navigation.value
   const item = nav?.querySelector<HTMLElement>('.section-nav__active')
-  if (!nav || !item) return
+  if (!nav || !item || !nav.clientWidth) return
   const left = item.offsetLeft - nav.scrollLeft
   if (left < 0 || left + item.offsetWidth > nav.clientWidth) {
     nav.scrollLeft = item.offsetLeft - (nav.clientWidth - item.offsetWidth) / 2
   }
 }
 
-onMounted(revealCurrentItem)
+// The first-response summary can hide this nav until the page data arrives.
+// Observe its own width so revealing the page or rotating the phone restores the active tab.
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  revealCurrentItem()
+  if (!navigation.value || !('ResizeObserver' in window)) return
+  observer = new ResizeObserver(revealCurrentItem)
+  observer.observe(navigation.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
 watch([() => route.fullPath, () => props.reportType, () => props.showTopic], revealCurrentItem, { flush: 'post' })
 
 const items = computed(() =>

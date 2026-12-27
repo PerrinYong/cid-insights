@@ -2,7 +2,6 @@
 import { nextTick, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { exportDirectory, loadDirectoryCatalog, searchDirectory, loadProjectNames, loadReportProjects, readPublicDocument } from '@/data/serving-client'
-import { downloadCsv } from '@/data/csv'
 import { label, terms } from '@/english/catalog'
 import { directoryQuery, matchingProjects } from '@/english/projects'
 import { resolveEnglish } from '@/english/resolve'
@@ -22,7 +21,7 @@ async function exportMatches() {
   exportFailed.value = false
   try {
     const { filters, sort } = directoryQuery(query)
-    const { meta } = await loadDirectoryCatalog()
+    const [{ meta }, { downloadCsv }] = await Promise.all([loadDirectoryCatalog(), import('@/data/csv')])
     const projects = await exportDirectory(filters, sort, 'en', rows => matchingProjects(query, rows))
     const rows = projects.map(p => ({
       name: p.project_name, developer: p.developer_name, status: label(p.status), listed: p.collected_on,

@@ -110,6 +110,40 @@ test('English directory paging keeps results below the sticky header through his
   }
   await atResults(10)
   await page.locator('.nav-links a[href="/en/reports"]').click()
+  // Both pages have articles. Wait for the destination before measuring its scroll position.
+  await expect(page.locator('.en-edition h1')).toHaveText('Research reports')
   await expect(page.locator('.en-body article').first()).toBeVisible()
   expect(await page.evaluate(() => scrollY)).toBe(0)
+})
+
+test('English research tables explain how to reach project examples by keyboard', async ({ page }) => {
+  await page.goto('/en/analytics/relationships/human_need__technical_domain')
+  const table = page.getByRole('region', { name: 'User need × Technology area', exact: true })
+  await expect(table).toBeVisible()
+  await expect(page.getByText('Scroll right for project examples.', { exact: false })).toBeVisible()
+  await table.focus()
+  await page.keyboard.press('Tab')
+  const first = table.getByRole('link').first()
+  await expect(first).toBeFocused()
+  await expect(first).toBeInViewport()
+  await expect(first).toHaveAttribute('href', /^\/en\/projects\/project-/)
+})
+
+test('Back from an English project restores the selected card on the same filtered page', async ({ page }) => {
+  const path = '/en/projects?domain=productivity&user=developers&page=2'
+  await page.goto(path)
+  const link = page.locator('.en-body article h3 a').nth(8)
+  await link.evaluate(el => el.scrollIntoView({ block: 'center' }))
+  const top = (await link.boundingBox())!.y
+  const title = await link.innerText()
+  await link.click()
+  await expect(page.locator('.en-edition h1')).toContainText(title)
+  await page.route('**/projects/search?*', async route => {
+    await new Promise(resolve => setTimeout(resolve, 350))
+    await route.continue()
+  })
+  await page.goBack()
+  await expect(page).toHaveURL(path)
+  await expect(link).toHaveText(title)
+  await expect.poll(async () => Math.abs((await link.boundingBox())!.y - top)).toBeLessThan(3)
 })

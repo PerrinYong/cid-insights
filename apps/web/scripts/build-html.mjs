@@ -46,6 +46,7 @@ await build({
     outDir: process.env.CID_HTML_OUT || 'node_modules/.tmp/cid-html',
     target: 'es2020',
     lib: { entry: 'scripts/nginx-html.js', formats: ['es'], fileName: () => 'pages.js' },
-    rollupOptions: { external: ['fs'] },
+    // QuickJS loads one module. Only the browser should split off route-specific translations.
+    rollupOptions: { external: ['fs'], output: { inlineDynamicImports: true } },
   },
 })

@@ -4,7 +4,6 @@ import { filtered, missing, type Query } from '@/seo/pages'
 import type { ReadDocument } from '@/seo/render'
 import { catalogEn, label, page, terms } from './catalog'
 import { introduction } from './introductions'
-import { reviewedProfile } from './profiles'
 import { card, esc, external, facts, grid, link, original, pager, paragraph, required, section, single } from './html'
 
 export function projectCard(row: ServingProject) {
@@ -90,7 +89,9 @@ export async function directory(query: Query, n: number, read: ReadDocument, sea
 }
 
 export async function project(id: string, read: ReadDocument) {
-  const data = await read<ProjectDetailPayload>('projects/' + id)
+  const [data, { reviewedProfile }] = await Promise.all([
+    read<ProjectDetailPayload>('projects/' + id), import('./profiles'),
+  ])
   if (!data) {
     const refs = await required<ProjectReferencePayload>(read, 'project-reference/' + id)
     if (refs.projects.some(p => p.project_id === id)) throw new Error('Project detail missing')

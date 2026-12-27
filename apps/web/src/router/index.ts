@@ -11,14 +11,19 @@ const router = createRouter({
   routes: english ? routes.filter(row => !row.path.startsWith('/admin/')).map(row =>
     row.redirect ? row : { path: row.path, name: row.name, meta: row.meta, component: () => import('@/views/EnglishView.vue') }) : routes,
   async scrollBehavior(to, from, savedPosition) {
-    if (english) return savedPosition ?? { top: 0 }
+    // EnglishView replaces the page with a loading notice during navigation. A saved
+    // scroll offset would be clamped to zero until the destination is rendered.
+    // Same-directory paging and fragment links are positioned by EnglishView.
+    if (english && (!savedPosition || to.hash || to.path === from.path)) {
+      return savedPosition ?? { top: 0 }
+    }
     const readers = {
       overview: ['.overview-page', '.hero', 90],
       'macro-report': ['.macro-report', '.reading-column', 150],
       project: ['.project-detail', '.project-hero', 90],
       projects: ['.library', 'tbody tr, .no-results', 90],
     } as const
-    const reader = readers[to.name as keyof typeof readers]
+    const reader = english ? ['#main-content', '.en-edition', 0] as const : readers[to.name as keyof typeof readers]
     if (reader && (savedPosition || to.hash)) {
       // Wait for the real content before restoring scroll or following a shared section link.
       const [container, content, offset] = reader

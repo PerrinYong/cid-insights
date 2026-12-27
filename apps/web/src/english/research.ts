@@ -6,8 +6,8 @@ import { card, esc, grid, link, pager, paragraph, percent, required, section, si
 
 const absent = { page: missing, body: '' }
 
-function table(headers: string[], rows: string[][]) {
-  return '<div class="en-table" tabindex="0"><table><thead><tr>' +
+function table(title: string, headers: string[], rows: string[][]) {
+  return '<div class="en-table" role="region" aria-label="' + esc(title) + '" tabindex="0"><table><thead><tr>' +
     headers.map(name => '<th scope="col">' + esc(name) + '</th>').join('') +
     '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(cell => '<td>' + cell + '</td>').join('') +
       '</tr>').join('') + '</tbody></table></div>'
@@ -57,14 +57,15 @@ async function records(path: string, query: Query, read: ReadDocument, doc: stri
   })
   const info = keys.includes('lift') ? 'Lift above 1 means the pair occurs more often than expected under independence. It cannot establish a cause.' :
     'Coverage measures how often the attribute could be identified. Multiple tags can apply to one project.'
-  const body = table(headers, rows) + pager(path, query, n, pages)
+  const hint = names.size ? '<p class="en-table-hint">Scroll right for project examples. Select a name to read its analysis.</p>' : ''
+  const body = hint + table(title, headers, rows) + pager(path, query, n, pages)
   return { page: page(title, count + ' records. ' + info, undefined, true), body }
 }
 
 export async function research(path: string, id: string, query: Query, n: number, read: ReadDocument) {
   if (path === '/analytics/relationships/associations') {
     const index = await required<AssociationIndexPayload>(read, 'analytics/associations/index')
-    return { page: catalogEn[path], body: table(['First feature', 'Second feature', 'Projects', 'Combinations'],
+    return { page: catalogEn[path], body: table(catalogEn[path].title, ['First feature', 'Second feature', 'Projects', 'Combinations'],
       index.pair_summaries.map(r => [esc(label(r.antecedent_dimension)), esc(label(r.consequent_dimension)),
         esc(r.project_count), esc(r.rule_count)])) }
   }

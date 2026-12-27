@@ -2,7 +2,6 @@ import type { ReadDocument } from '@/seo/render'
 import { missing, pagination, type Query } from '@/seo/pages'
 import type { MacroReportDetailPayload, MacroReportIndexPayload, OverviewPayload, ProjectReferencePayload, ProjectPagePayload, SignalDetailPayload, SignalIndexPayload } from '@/types/serving'
 import { catalogEn, label, page } from './catalog'
-import { claimGroups, edition, hasTranslation } from './editions'
 import { card, esc, external, facts, grid, link, original, paragraph, percent, required, section } from './html'
 import { directory, project, projectCard } from './projects'
 import { research } from './research'
@@ -46,7 +45,9 @@ function overview(path: string, data: OverviewPayload) {
 }
 
 async function reports(id: string | undefined, query: Query, read: ReadDocument) {
-  const index = await required<MacroReportIndexPayload>(read, 'macro-reports/index')
+  const [index, { claimGroups, edition, hasTranslation }] = await Promise.all([
+    required<MacroReportIndexPayload>(read, 'macro-reports/index'), import('./editions'),
+  ])
   const visible = index.reports.filter(r => r.report_type !== 'weekly')
   if (!id) {
     const filters = ['all', ...new Set(visible.map(row => row.report_type))]

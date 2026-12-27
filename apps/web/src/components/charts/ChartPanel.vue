@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { EChartsCoreOption } from 'echarts/core'
-import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
-import type VChart from 'vue-echarts'
+import { ref } from 'vue'
+import { useChartRenderer } from '@/charts/use-chart-renderer'
 
 import {
   downloadCsv,
@@ -30,30 +30,7 @@ const props = withDefaults(
 )
 
 const dataTableVisible = ref(false)
-const plot = ref<HTMLElement>()
-const renderer = shallowRef<typeof VChart>()
-const failed = ref(false)
-let observer: IntersectionObserver | undefined
-
-async function loadPlot() {
-  observer?.disconnect()
-  failed.value = false
-  try {
-    const chart = await import('@/charts/renderer')
-    renderer.value = chart.default
-  } catch {
-    failed.value = true
-  }
-}
-
-onMounted(() => {
-  if (!('IntersectionObserver' in window)) return void loadPlot()
-  observer = new IntersectionObserver(entries => {
-    if (entries.some(entry => entry.isIntersecting)) void loadPlot()
-  }, { rootMargin: '600px 0px' })
-  if (plot.value) observer.observe(plot.value)
-})
-onBeforeUnmount(() => observer?.disconnect())
+const { plot, renderer, failed, reloadPage } = useChartRenderer('600px 0px')
 
 function downloadChartData(): void {
   downloadCsv(props.downloadName, props.dataColumns, props.dataRows)
@@ -70,7 +47,10 @@ function downloadChartData(): void {
     </header>
     <div ref="plot" class="chart" :style="{ height }">
       <component :is="renderer" v-if="renderer" :option="option" autoresize />
-      <button v-else-if="failed" type="button" @click="loadPlot">图表加载失败，点击重试</button>
+      <div v-else-if="failed" class="chart-error">
+        <p role="status">图表加载失败。</p>
+        <button type="button" @click="reloadPage">重新加载页面</button>
+      </div>
     </div>
     <footer class="chart-panel__footer">
       <span>{{ note || '真实发布数据 · 收录日期不等于项目发布日期' }}</span>
@@ -108,6 +88,8 @@ function downloadChartData(): void {
 </template>
 
 <style scoped>
+.chart-error { text-align: center; padding: 16px; color: var(--ink-soft); }
+.chart-error button { min-height: 44px; color: var(--blue); background: transparent; font-weight: 700; cursor: pointer; }
 .chart-panel {
   min-width: 0;
   overflow: hidden;

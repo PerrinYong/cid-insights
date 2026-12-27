@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import VChart from '@/charts/renderer'
+import { computed, nextTick, ref } from 'vue'
+import { useChartRenderer } from '@/charts/use-chart-renderer'
 
 import { chartCellText, chartColumnLabel, chartDisplayText, chartReadingGuide, chartSourceRowIndex } from '@/content/chart-reading'
 import { chartFamilyName, chartTopic, timeBasisText } from '@/content/metric-labels'
@@ -22,6 +22,7 @@ const props = defineProps<{
   dataPageCount: number
 }>()
 
+const { plot, renderer, failed, reloadPage } = useChartRenderer()
 const tableVisible = ref(false)
 const topic = computed(() => chartTopic(props.dataset.dataset_id))
 const projectNames = ref<ReadonlyMap<string, string>>(new Map())
@@ -29,7 +30,10 @@ let drilldownRequest = 0
 const columns = computed(() => props.dataset.columns.filter(key => !['comparison_id', 'ci_span', 'project_ids'].includes(key)))
 const first = computed(() => props.dataset.rows[0])
 const selectedProjectIds = ref<string[]>([])
-const drilldownError = ref('')
+const drilldownLoading = ref(false)
+const drilldownFailed = ref(false)
+const drilldown = ref<HTMLElement>()
+const selectedRow = ref(-1)
 const option = computed(() => researchChartOption(props.spec, props.dataset))
 const initOptions = computed(() => ({ renderer: props.spec.renderer }))
 
@@ -50,12 +54,20 @@ function downloadData(): void {
   )
 }
 
+async function openTableRow(row: Record<string, unknown>) {
+  void showProjectDrilldown({ data: row })
+  await nextTick()
+  drilldown.value?.focus()
+}
+
 async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
   const rowIndex = chartSourceRowIndex(props.dataset.rows, event.data)
   if (!props.spec.drilldown || rowIndex < 0) return
   const request = ++drilldownRequest
   selectedProjectIds.value = []
-  drilldownError.value = ''
+  selectedRow.value = rowIndex
+  drilldownFailed.value = false
+  drilldownLoading.value = true
   try {
     const payload = await loadAnalyticsDrilldown(
       props.dataset.dataset_id,
@@ -69,9 +81,10 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
     if (request !== drilldownRequest) return
     projectNames.value = names
     selectedProjectIds.value = ids
-  } catch (error) {
-    if (request !== drilldownRequest) return
-    drilldownError.value = error instanceof Error ? error.message : '项目下钻暂时不可用。'
+  } catch {
+    if (request === drilldownRequest) drilldownFailed.value = true
+  } finally {
+    if (request === drilldownRequest) drilldownLoading.value = false
   }
 }
 </script>
@@ -88,21 +101,34 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
     </header>
     <p class="analytics-chart__reading"><strong>怎么看</strong>{{ chartReadingGuide(spec) }}</p>
     <p v-if="spec.family === 'trend' && spec.variant !== 'source_activity'" class="chart-hint">图中最多显示 8 类。点选图例可隐藏或恢复一条线。</p>
-    <VChart
-      class="analytics-chart__canvas"
-      :option="option"
-      :init-options="initOptions"
-      autoresize
-      @click="showProjectDrilldown"
-    />
+    <div ref="plot" class="analytics-chart__canvas">
+      <component
+        :is="renderer"
+        v-if="renderer"
+        :option="option"
+        :init-options="initOptions"
+        autoresize
+        @click="showProjectDrilldown"
+      />
+      <div v-else-if="failed" class="chart-error">
+        <p role="status">图表加载失败。你仍可在下方查看数据或下载 CSV。</p>
+        <button type="button" @click="reloadPage">重新加载页面</button>
+      </div>
+      <span v-else>正在加载图表…</span>
+    </div>
     <div v-if="fullRowCount > dataset.rows.length" class="analytics-chart__scope">
       图形为保证可读性展示 {{ dataset.rows.length }} / {{ fullRowCount }} 行；
       <RouterLink :to="`/analytics/research/chart-datasets/${dataset.dataset_id}`">
         查看完整数据集 →
       </RouterLink>
     </div>
-    <aside v-if="selectedProjectIds.length" class="analytics-chart__drilldown" aria-live="polite">
-      <strong>对应项目</strong>
+    <aside v-if="selectedRow >= 0" ref="drilldown" tabindex="-1" aria-label="对应项目" class="analytics-chart__drilldown" aria-live="polite">
+      <span v-if="drilldownLoading">正在读取对应项目…</span>
+      <button v-else-if="drilldownFailed" type="button" @click="showProjectDrilldown({ data: dataset.rows[selectedRow] })">
+        项目加载失败，点击重试
+      </button>
+      <strong v-else-if="selectedProjectIds.length">对应项目</strong>
+      <span v-else>这项数据没有关联项目。</span>
       <RouterLink
         v-for="(projectId, index) in selectedProjectIds"
         :key="projectId"
@@ -111,9 +137,6 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
         {{ projectNames.get(projectId) ?? `项目 ${index + 1}` }}
       </RouterLink>
     </aside>
-    <p v-else-if="drilldownError" class="analytics-chart__drilldown-error" role="status">
-      {{ drilldownError }}
-    </p>
     <footer>
       <MethodologyDrawer
         :denominator-description="spec.denominator_description.replace('通过当前质量门禁的项目级 Insight', '已完成分析并通过审核的项目').replace('通过质量门禁项目', '已审核项目')"
@@ -127,12 +150,20 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
         <button type="button" @click="downloadData">下载 CSV</button>
       </div>
     </footer>
-    <div v-if="tableVisible" class="analytics-chart__table">
+    <div v-if="tableVisible" class="analytics-chart__table" role="region" :aria-label="`${topic.title}数据表`" tabindex="0">
       <table>
         <caption class="sr-only">{{ topic.title }}数据表</caption>
-        <thead><tr><th v-for="column in columns" :key="column">{{ chartColumnLabel(column, dataset.dataset_id) }}</th></tr></thead>
+        <thead><tr><th v-if="spec.drilldown">对应项目</th><th v-for="column in columns" :key="column">{{ chartColumnLabel(column, dataset.dataset_id) }}</th></tr></thead>
         <tbody>
           <tr v-for="(row, index) in dataset.rows" :key="index">
+            <td v-if="spec.drilldown">
+              <button
+                type="button"
+                :aria-label="`查看第 ${index + 1} 行对应项目`"
+                :aria-pressed="selectedRow === index"
+                @click="openTableRow(row)"
+              >查看项目</button>
+            </td>
             <td v-for="column in columns" :key="column">{{ chartCellText(column, row[column], dataset.dataset_id) }}</td>
           </tr>
         </tbody>
@@ -142,15 +173,17 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
 </template>
 
 <style scoped>
+.chart-error { text-align: center; padding: 16px; color: var(--ink-soft); }
 .analytics-chart { min-width: 0; max-width: 100%; overflow: hidden; scroll-margin-top: 144px; }
 .analytics-chart > header { padding: 20px 22px 0; }
 .analytics-chart h3 { margin: 3px 0 5px; font-size: 21px; }
 .analytics-chart header > p:last-child { color: var(--ink-faint); font-size: 13px; }
-.analytics-chart__canvas { width: 100%; height: 430px; }
+.analytics-chart__canvas { display: grid; grid-template: 100% / 100%; place-items: center; color: var(--ink-soft); font-size: 14px; width: 100%; height: 430px; }
 .analytics-chart__reading { margin: 16px 22px 0; padding: 12px 14px; border-radius: 8px; color: var(--ink-soft); background: var(--blue-soft); font-size: 14px; }
 .chart-hint { margin: 10px 22px; color: var(--ink-soft); font-size: 13px; }
 .analytics-chart__reading strong { margin-right: 10px; color: var(--ink); }
 .analytics-chart__drilldown {
+  scroll-margin-top: 144px;
   display: flex;
   flex-wrap: wrap;
   gap: 8px 14px;
@@ -160,7 +193,6 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
   font-size: 13px;
 }
 .analytics-chart__drilldown a { color: var(--blue); font-weight: 700; }
-.analytics-chart__drilldown-error { margin: 0; padding: 10px 20px; color: var(--ink-soft); font-size: 13px; }
 .analytics-chart__scope { padding: 10px 20px; border-top: 1px solid var(--line); color: var(--ink-faint); font-size: 13px; }
 .analytics-chart__scope a { color: var(--blue); font-weight: 700; }
 .analytics-chart > footer {
@@ -174,6 +206,7 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
 }
 .analytics-chart footer > div:last-child { display: flex; gap: 14px; }
 .analytics-chart button { min-height: 44px; padding: 6px 8px; color: var(--blue); background: transparent; cursor: pointer; font-size: 13px; font-weight: 700; }
+.analytics-chart__table button[aria-pressed="true"] { background: var(--blue-soft); }
 .analytics-chart__table { max-height: 320px; overflow: auto; border-top: 1px solid var(--line); }
 .analytics-chart table { width: 100%; border-collapse: collapse; }
 .analytics-chart th, .analytics-chart td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; font-size: 13px; }
