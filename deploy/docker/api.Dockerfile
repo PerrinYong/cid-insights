@@ -22,6 +22,10 @@ RUN groupadd --gid 10001 cid-insights \
     && useradd --uid 10001 --gid cid-insights --no-create-home --shell /usr/sbin/nologin cid-insights
 COPY --from=builder /opt/cid-insights/venv /opt/cid-insights/venv
 
+# The sitemap and HTML renderer must check the same reviewed English editions.
+COPY apps/web/src/english/reports.json /opt/cid-insights/reports.json
+ENV CID_REPORT_EDITIONS=/opt/cid-insights/reports.json
+
 USER 10001:10001
 EXPOSE 8080
 CMD ["uvicorn", "cid_insights_api.app:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--proxy-headers", "--forwarded-allow-ips", "*"]

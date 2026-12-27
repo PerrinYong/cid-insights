@@ -1,23 +1,32 @@
+import { english } from '@/locale'
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { hasAdminToken } from '@/data/admin-auth'
-import {
-  DEFAULT_DOCUMENT_DESCRIPTION,
-  DEFAULT_DOCUMENT_TITLE,
-  routes,
-} from '@/router/routes'
+import { routes } from '@/router/routes'
+import { routeHead } from '@/seo/head'
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
-  routes,
-  async scrollBehavior(to, _from, savedPosition) {
-    if (to.name === 'macro-report' && (savedPosition || to.hash)) {
-      // A loading placeholder cannot accommodate a saved reading position.
-      const report = document.querySelector('.macro-report')
-      if (report && !report.querySelector('.reading-column, [role="alert"]')) {
+  history: createWebHistory(import.meta.env.BASE_URL + (english ? 'en/' : '')),
+  routes: english ? routes.filter(row => !row.path.startsWith('/admin/')).map(row =>
+    row.redirect ? row : { path: row.path, name: row.name, meta: row.meta, component: () => import('@/views/EnglishView.vue') }) : routes,
+  async scrollBehavior(to, from, savedPosition) {
+    if (english) return savedPosition ?? { top: 0 }
+    const readers = {
+      overview: ['.overview-page', '.hero', 90],
+      'macro-report': ['.macro-report', '.reading-column', 150],
+      project: ['.project-detail', '.project-hero', 90],
+      projects: ['.library', 'tbody tr, .no-results', 90],
+    } as const
+    const reader = readers[to.name as keyof typeof readers]
+    if (reader && (savedPosition || to.hash)) {
+      // Wait for the real content before restoring scroll or following a shared section link.
+      const [container, content, offset] = reader
+      const root = document.querySelector(container)
+      const ready = () => root?.querySelector(content + ', [role="alert"]')
+      if (root && !ready()) {
         await new Promise<void>(resolve => {
           const observer = new MutationObserver(() => {
-            if (!report.isConnected || report.querySelector('.reading-column, [role="alert"]')) finish()
+            if (!root.isConnected || ready()) finish()
           })
           const timeout = window.setTimeout(finish, 8000)
           function finish() {
@@ -29,8 +38,9 @@ const router = createRouter({
         })
       }
       if (router.currentRoute.value.fullPath !== to.fullPath) return false
-      return savedPosition ?? { el: to.hash, top: 150 }
+      return savedPosition ?? { el: to.hash, top: offset }
     }
+    if (to.name === 'projects' && from.name === 'projects' && !to.hash && !savedPosition) return false
     return savedPosition ?? (to.hash ? { el: to.hash, top: 120 } : { top: 0 })
   },
 })
@@ -41,30 +51,10 @@ router.beforeEach((route) => {
   }
 })
 
-router.afterEach((route) => {
-  document.title =
-    typeof route.meta.title === 'string' ? route.meta.title : DEFAULT_DOCUMENT_TITLE
-  document
-    .querySelector<HTMLMetaElement>('meta[name="description"]')
-    ?.setAttribute(
-      'content',
-      typeof route.meta.description === 'string'
-        ? route.meta.description
-        : DEFAULT_DOCUMENT_DESCRIPTION,
-    )
-  // A deployment sets its public HTTPS origin. Local previews use their own origin.
-  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
-  if (route.meta.noIndex) {
-    canonical?.remove()
-  } else {
-    const link = canonical ?? document.createElement('link')
-    link.rel = 'canonical'
-    const origin = import.meta.env.VITE_CID_API_BASE_URL || window.location.origin
-    link.href = new URL(router.resolve({ path: route.path }).href, origin).href
-    if (!canonical) document.head.append(link)
-  }
-  const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
-  robots?.setAttribute('content', route.meta.noIndex ? 'noindex,nofollow' : 'index,follow,max-image-preview:large')
+router.afterEach((route, from, failure) => {
+  if (failure) return
+  if (from.matched.length) delete document.documentElement.dataset.cidPath
+  routeHead(route)
 })
 
 export default router

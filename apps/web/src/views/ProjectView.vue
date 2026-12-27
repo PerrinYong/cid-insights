@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useDetailHead } from '@/seo/head'
+import { projectPage } from '@/seo/pages'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
@@ -130,6 +132,11 @@ async function loadCurrentProject(): Promise<void> {
 }
 
 watch(() => route.params.id, loadCurrentProject, { immediate: true })
+
+useDetailHead(
+  () => projectItem.value?.project_id === route.params.id && detail.value ? projectPage(detail.value.project) : undefined,
+  () => loadError.value,
+)
 </script>
 
 <template>
@@ -150,6 +157,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
           <p>{{ projectItem.one_sentence || '上游未提供项目说明。' }}</p>
           <div class="project-hero__meta">
             <span>开发者 {{ projectItem.developer_name }}</span>
+            <span>{{ summary.status }}</span>
             <span>{{ summary.domain }}</span>
             <span>{{ summary.form }}</span>
             <span>AI 的作用 · {{ summary.aiRole }}</span>
@@ -184,30 +192,6 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
         </div>
       </header>
 
-      <section class="panel project-tag-overview">
-        <div><p class="eyebrow">Analysis labels</p><h2>项目分析标签</h2><p>先看它适合谁、能做什么。下方会分别列出公开事实、分析推断和未确认的信息。</p></div>
-        <ProjectTagGroups :project="projectItem" />
-      </section>
-
-      <section class="project-facts">
-        <div><span>开发者</span><strong>{{ projectItem.developer_name }}</strong></div>
-        <div><span>项目状态</span><strong>{{ summary.status }}</strong></div>
-        <div>
-          <span>分析日期</span>
-          <strong>{{ analysis?.analyzed_at.slice(0, 10) ?? '待分析' }}</strong>
-        </div>
-        <div>
-          <span>证据覆盖率</span>
-          <strong>
-            {{
-              projectItem.evidence_coverage == null
-                ? '待分析'
-                : `${Math.round(projectItem.evidence_coverage * 100)}%`
-            }}
-          </strong>
-        </div>
-      </section>
-
       <div
         v-if="projectItem.analysis_status === 'stale'"
         class="data-notice data-notice--warning"
@@ -216,10 +200,53 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
         公开资料已有变化。以下分析基于旧资料，当前统计未计入这份分析。
       </div>
 
+      <section v-if="analysis" class="takeaways panel">
+        <div>
+          <h2>为什么值得关注？</h2>
+          <p>{{ formatReaderText(analysis.editorial.why_it_matters) }}</p>
+        </div>
+        <div v-if="analysis.editorial.key_takeaways.length">
+          <h2>可以借鉴什么？</h2>
+          <ul>
+            <li v-for="item in analysis.editorial.key_takeaways" :key="item">{{ formatReaderText(item) }}</li>
+          </ul>
+        </div>
+        <nav aria-label="项目阅读目录">
+          <RouterLink to="#problem">用户痛点</RouterLink>
+          <RouterLink to="#workflow">产品流程</RouterLink>
+          <RouterLink v-if="analysis.business_and_technology.commercial_model" to="#business">收费与成本</RouterLink>
+          <RouterLink v-if="analysis.business_and_technology.technical_implementation" to="#technology">技术实现</RouterLink>
+          <RouterLink to="#limits">局限与风险</RouterLink>
+          <RouterLink to="#evidence">核对来源</RouterLink>
+        </nav>
+      </section>
+
+      <details class="panel project-tag-overview">
+        <summary>查看项目标签、分析日期与证据覆盖率</summary>
+        <section class="project-facts">
+          <div><span>开发者</span><strong>{{ projectItem.developer_name }}</strong></div>
+          <div><span>项目状态</span><strong>{{ summary.status }}</strong></div>
+          <div>
+            <span>分析日期</span>
+            <strong>{{ analysis?.analyzed_at.slice(0, 10) ?? '待分析' }}</strong>
+          </div>
+          <div>
+            <span>证据覆盖率</span>
+            <strong>
+                {{
+                  projectItem.evidence_coverage == null
+                    ? '待分析'
+                    : `${Math.round(projectItem.evidence_coverage * 100)}%`
+                }}
+            </strong>
+          </div>
+        </section>
+        <ProjectTagGroups :project="projectItem" />
+      </details>
+
       <div v-if="analysis" class="project-layout">
         <article class="project-story">
-          <section>
-            <p class="eyebrow">Problem</p>
+          <section id="problem" tabindex="-1">
             <h2>它解决什么问题</h2>
             <ul>
               <li v-for="painPoint in analysis.problem_model.pain_points" :key="painPoint">
@@ -235,7 +262,6 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             </ResearchDetails>
           </section>
           <section v-if="relatedProjects.length">
-            <p class="eyebrow">Comparable projects</p>
             <h2>相似项目</h2>
             <div class="related-projects">
               <RouterLink
@@ -252,7 +278,6 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             </div>
           </section>
           <section>
-            <p class="eyebrow">Users & context</p>
             <h2>谁会使用它</h2>
             <ul>
               <li v-for="targetUser in analysis.problem_model.target_users" :key="targetUser">
@@ -261,7 +286,6 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             </ul>
           </section>
           <section v-if="analysis.business_and_technology.business_perspective">
-            <p class="eyebrow">Business perspective</p>
             <h2>现实问题与需求来源</h2>
             <p>
               {{
@@ -288,8 +312,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
               <div><h3>业务风险</h3><ul><li v-for="item in analysis.business_and_technology.business_perspective.business_risks" :key="item">{{ formatReaderText(item) }}</li></ul></div>
             </div>
           </section>
-          <section v-if="analysis.business_and_technology.commercial_model" class="commercial-section">
-            <p class="eyebrow">Commercial model</p>
+          <section v-if="analysis.business_and_technology.commercial_model" class="commercial-section" id="business" tabindex="-1">
             <h2>它可能如何形成可持续业务</h2>
             <div class="commercial-status"><span>商业化状态</span><strong>{{ commercialStatusLabel(analysis.business_and_technology.commercial_model.monetization_status) }}</strong></div>
             <div class="commercial-grid">
@@ -299,8 +322,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
               <div><h3>规模化约束</h3><ul><li v-for="item in analysis.business_and_technology.commercial_model.scalability_constraints" :key="item">{{ formatReaderText(item) }}</li></ul></div>
             </div>
           </section>
-          <section>
-            <p class="eyebrow">Product mechanism</p>
+          <section id="workflow" tabindex="-1">
             <h2>产品如何完成任务</h2>
             <ol>
               <li v-for="(step, index) in analysis.product_model.workflow" :key="step">
@@ -314,8 +336,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
               <div><h3>交付与隐私</h3><ul><li v-for="item in [...analysis.product_model.delivery_mode.map((value) => labelDimensionValue('delivery_mode', value)), ...analysis.product_model.privacy_characteristics]" :key="item">{{ formatReaderText(item) }}</li></ul></div>
             </div>
           </section>
-          <section v-if="analysis.business_and_technology.technical_implementation">
-            <p class="eyebrow">Technical perspective</p>
+          <section id="technology" tabindex="-1" v-if="analysis.business_and_technology.technical_implementation">
             <h2>它解决了什么技术问题？</h2>
             <p>
               {{
@@ -364,28 +385,13 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
             </ResearchDetails>
           </section>
           <section>
-            <p class="eyebrow">Differentiation</p>
             <h2>它与替代方案有什么不同</h2>
             <ul><li v-for="item in analysis.differentiation.distinctive_points" :key="item">{{ formatReaderText(item) }}</li></ul>
             <ResearchDetails v-if="analysis.differentiation.comparable_projects.length" title="分析中提及的可比较项目" summary="这些名称来自项目研究，不等同于相似度模型结果">
               <ul><li v-for="item in analysis.differentiation.comparable_projects" :key="item">{{ formatReaderText(item) }}</li></ul>
             </ResearchDetails>
           </section>
-          <section class="highlight-section">
-            <p class="eyebrow">Why it matters</p>
-            <h2>{{ analysis.editorial.why_it_matters }}</h2>
-          </section>
-          <section>
-            <p class="eyebrow">Reusable patterns</p>
-            <h2>值得独立开发者借鉴</h2>
-            <ul>
-              <li v-for="takeaway in analysis.editorial.key_takeaways" :key="takeaway">
-                {{ takeaway }}
-              </li>
-            </ul>
-          </section>
-          <section>
-            <p class="eyebrow">Tradeoffs & unknowns</p>
+          <section id="limits" tabindex="-1">
             <h2>权衡、限制与未知信息</h2>
             <ul>
               <li
@@ -402,9 +408,8 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
           </section>
         </article>
 
-        <aside class="evidence-rail">
+        <aside class="evidence-rail" id="evidence" tabindex="-1">
           <section class="panel">
-            <p class="eyebrow">Evidence</p>
             <h3>事实、推断与编辑判断</h3>
             <p>百分比表示分析时对这条判断的把握程度。点击来源可核对原文。</p>
             <div v-for="claim in analysis.claims" :key="claim.claim_id" class="evidence-item">
@@ -440,9 +445,20 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 </template>
 
 <style scoped>
-.project-tag-overview { display: grid; grid-template-columns: minmax(220px,.35fr) minmax(0,1fr); gap: 28px; padding: 22px; }
-.project-tag-overview h2 { margin-bottom: 5px; }
-.project-tag-overview p:last-child { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.takeaways { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 18px 5%; padding: clamp(16px, 2vw, 28px); border-left: 3px solid var(--accent); }
+.takeaways h2 { margin: 0 0 10px; font-size: 19px; }
+.takeaways p, .takeaways ul { margin: 0; line-height: 1.85; color: var(--ink-soft); }
+.takeaways ul { padding-inline-start: 1.2em; }
+.takeaways li + li { margin-top: 6px; }
+.takeaways li::marker { color: var(--blue); }
+.takeaways nav { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: 0 24px; border-top: 1px solid var(--line); padding-top: 10px; }
+.takeaways a { display: flex; min-height: 42px; align-items: center; color: var(--blue); font-size: 14px; }
+.takeaways a::after { content: '↓'; margin-left: 5px; }
+.takeaways a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.project-tag-overview { padding: 12px 20px; }
+.project-tag-overview summary { cursor: pointer; font-size: 14px; color: var(--ink-soft); }
+.project-tag-overview[open] summary { margin-bottom: 16px; }
+.project-facts { margin-bottom: 16px; }
 .project-detail {
   max-width: 1220px;
   margin-inline: auto;
@@ -453,13 +469,12 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 30px;
   align-items: end;
-  padding: 56px 0 34px;
-  border-bottom: 1px solid var(--line-strong);
+  padding: 12px 0 0;
 }
 
 .project-hero h1 {
   margin-bottom: 14px;
-  font-size: clamp(42px, 6vw, 72px);
+  font-size: clamp(34px, 4vw, 52px);
   font-weight: 580;
 }
 
@@ -641,11 +656,6 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 .technical-groups { margin-top: 0; }
 .technical-groups p { color: var(--ink-soft); }
 
-.highlight-section {
-  padding-inline: 28px !important;
-  border-left: 3px solid var(--blue);
-  background: var(--blue-soft);
-}
 
 .related-projects {
   display: grid;
@@ -735,10 +745,12 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 
 @media (max-width: 900px) {
   .project-story { font-size: 17px; }
-  .project-hero { padding-block: 26px; }
+  .project-hero { padding-block: 0; gap: 14px; }
   .project-hero h1 { font-size: 36px; }
   .project-facts div { min-width: 0; overflow-wrap: anywhere; }
-  .project-tag-overview { grid-template-columns: 1fr; }
+  .takeaways { grid-template-columns: 1fr; }
+  .takeaways nav { gap: 0 14px; }
+  .project-tag-overview { padding: 12px; }
   .project-hero,
   .project-layout {
     grid-template-columns: 1fr;

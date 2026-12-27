@@ -77,6 +77,7 @@ class ApiStore(Protocol):
     def current_web_release(self) -> dict[str, Any] | None: ...
     def current_web_release_document(self, path: str) -> WebReleaseDocument | None: ...
     def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None: ...
+    def web_release_paths(self, release_id: str) -> set[str]: ...
     def current_insight_reports(self) -> list[dict[str, Any]]: ...
     def insight_report(self, report_id: str) -> dict[str, Any] | None: ...
 
@@ -1578,6 +1579,19 @@ class MySqlApiStore:
             )
             row = cursor.fetchone()
         return self._web_release_document(row)
+
+    def web_release_paths(self, release_id: str) -> set[str]:
+        """Check deliverability in one query without reading thousands of project bodies."""
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT d.source_path FROM web_release_documents d
+                JOIN web_release_document_blobs b ON b.sha256=d.sha256
+                WHERE d.release_id=%s AND b.byte_count>0
+                """,
+                (release_id,),
+            )
+            return {row["source_path"] for row in cursor.fetchall()}
 
     def current_insight_reports(self) -> list[dict[str, Any]]:
         release = self.current_web_release()

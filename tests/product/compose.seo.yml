@@ -1,0 +1,31 @@
+# Local acceptance only. Does not connect to the production server or MySQL.
+name: cid-seo-check
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/api.Dockerfile
+    environment:
+      CID_API_BASE_URL: http://127.0.0.1:43881
+    volumes:
+      - ./seo_fixture.py:/fixture/seo_fixture.py:ro
+      - ../../apps/web/public/data:/fixture/data:ro
+      - ../../.local/seo-check:/fixture/state:ro
+    command: ["uvicorn", "--app-dir", "/fixture", "seo_fixture:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"]
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/web.Dockerfile
+      args:
+        VITE_CID_API_BASE_URL: http://127.0.0.1:43881
+    depends_on: [api]
+    ports: ["127.0.0.1:43881:80"]
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    volumes:
+      - ../../deploy/nginx.conf:/etc/nginx/nginx.conf:ro
+    read_only: true
+    mem_limit: 128m
+    tmpfs:
+      - /var/cache/nginx:size=32m,mode=0755
+      - /var/run:size=8m,mode=0755
+      - /tmp:size=16m,mode=1777

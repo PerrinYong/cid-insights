@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { collections as collectionMeta } from '@/seo/pages'
 import { useRoute } from 'vue-router'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -24,15 +25,6 @@ const projectNames = ref(new Map<string, string>())
 const page = ref(1)
 const loadError = ref('')
 
-const collectionMeta: Record<string, { label: string; summary: string }> = {
-  'metric-definitions': { label: '指标定义', summary: '每个指标计算什么、分母是什么，以及不能代表什么。' },
-  'period-populations': { label: '周期总体', summary: '每个完整周/月包含多少项目、开发者和分析覆盖。' },
-  observations: { label: '指标观测', summary: '指标在具体周期中的计数、分母、占比与不确定性。' },
-  series: { label: '时间序列', summary: '把同一指标的周期观测组织成可复算序列。' },
-  'rolling-windows': { label: '滚动窗口', summary: '跨多个完整周期形成的平滑观察窗口。' },
-  comparisons: { label: '周期比较', summary: '近期与基线的计数、占比变化、精度和多重比较结果。' },
-  trends: { label: '趋势模型', summary: '方向、证据等级、敏感性冲突和混杂提醒。' },
-}
 
 const collection = computed(() => String(route.params.collection))
 const meta = computed(() => collectionMeta[collection.value])

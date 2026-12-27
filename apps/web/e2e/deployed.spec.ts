@@ -123,7 +123,7 @@ test.describe('deployed CID Insights smoke tests', () => {
       expect(response?.status(), `${route} must return a successful document`).toBe(200)
       await expect(page.locator('main'), `${route} must render the application shell`).toBeVisible()
       await expect(
-        page.locator('h1').first(),
+        page.locator('#main-content .page h1').first(),
         `${route} must render its content after production data loads`,
       ).toBeVisible({ timeout: 15_000 })
       await expect(page.getByText(/加载失败|无法加载/)).toHaveCount(0)
@@ -214,7 +214,10 @@ test.describe('deployed CID Insights smoke tests', () => {
     })
     const navigation = page.goto('/', { waitUntil: 'domcontentloaded' })
     await expect(page.locator('header').first()).toBeVisible({ timeout: 5_000 })
-    await expect(page.getByTestId('data-loading')).toBeVisible({ timeout: 5_000 })
+    // Signals and reports have independent skeletons. A fast cached overview can
+    // also finish before the first assertion on a throttled connection.
+    await expect(page.locator('#main-content [data-testid="data-loading"]:visible, #main-content .hero h1:visible').first())
+      .toBeVisible({ timeout: 5_000 })
     await navigation
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 })
     const sample = page.getByRole('complementary', { name: '时间和样本范围' })

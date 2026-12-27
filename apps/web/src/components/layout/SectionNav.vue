@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-const props = defineProps<{ section: 'analytics' | 'reports'; showTopic?: boolean }>()
+const props = defineProps<{ section: 'analytics' | 'reports'; showTopic?: boolean; reportType?: string }>()
 const route = useRoute()
 const navigation = ref<HTMLElement>()
 
@@ -17,7 +17,7 @@ function revealCurrentItem() {
 }
 
 onMounted(revealCurrentItem)
-watch(() => route.fullPath, revealCurrentItem, { flush: 'post' })
+watch([() => route.fullPath, () => props.reportType, () => props.showTopic], revealCurrentItem, { flush: 'post' })
 
 const items = computed(() =>
   props.section === 'analytics'
@@ -40,6 +40,10 @@ const items = computed(() =>
 
 function isCurrent(to: string): boolean {
   const [path, query] = to.split('?')
+  if (props.section === 'reports' && props.reportType) {
+    const selected = ['monthly', 'trend', 'topic'].includes(props.reportType) ? props.reportType : null
+    return new URLSearchParams(query).get('type') === selected
+  }
   if (props.section === 'analytics' && path !== '/analytics') {
     if (route.path !== path && !route.path.startsWith(`${path}/`)) return false
   } else if (props.section === 'reports' && !query) {

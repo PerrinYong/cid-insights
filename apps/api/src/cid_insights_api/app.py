@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import gzip
 import json
+import logging
+import os
 import re
 import zlib
 from collections.abc import Awaitable, Callable
 from io import BytesIO
 from pathlib import PurePosixPath
+from threading import Lock
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -35,6 +38,7 @@ from cid_insights_api.dependencies import (
 )
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
 from cid_insights_api.settings import ApiSettings
+from cid_insights_api.sitemap import build as build_sitemap
 from cid_insights_api.store import ApiStore, MySqlApiStore, WebReleaseDocument
 
 
@@ -218,6 +222,52 @@ def create_app(
     @application.get("/health")
     def health(configured_store: ApiStoreDependency) -> dict[str, Any]:
         return configured_store.health()
+
+    # Per-worker single-entry cache. Read the pointer on every request, including HEAD.
+    sitemap_lock = Lock()
+    sitemap_cache: tuple[tuple[str, str], bytes] | None = None
+    public_origin = os.environ.get("CID_API_BASE_URL", "").rstrip("/")
+
+    @application.api_route("/sitemap.xml", methods=["GET", "HEAD"], include_in_schema=False)
+    def sitemap(request: Request, configured_store: ApiStoreDependency) -> Response:
+        nonlocal sitemap_cache
+        try:
+            with sitemap_lock:
+                current = configured_store.current_web_release()
+                if not current:
+                    raise ValueError("No public Web Release")
+                rid = current["release_id"]
+                key = (rid, current["data_version"])
+                if sitemap_cache is None or sitemap_cache[0] != key:
+
+                    def read(path: str) -> dict:
+                        if path == "current":
+                            return configured_store.current_web_release() or {}
+                        prefix = f"{rid}/documents/"
+                        if not path.startswith(prefix):
+                            raise ValueError("Release changed")
+                        doc = configured_store.web_release_document(rid, path[len(prefix) :])
+                        if doc is None or doc.release_id != rid:
+                            raise ValueError("Missing or inconsistent public document")
+                        return json.loads(doc.content)
+
+                    available = configured_store.web_release_paths(rid)
+                    sitemap_cache = key, build_sitemap(public_origin, read, available=available)
+                xml = sitemap_cache[1]
+        except Exception as exc:
+            logging.getLogger(__name__).exception("Public sitemap unavailable")
+            raise HTTPException(
+                status_code=503,
+                detail="Sitemap unavailable",
+                headers={"Retry-After": "60", "Cache-Control": "no-store"},
+            ) from exc
+        headers = {"Cache-Control": "no-cache, must-revalidate", "X-CID-Release": rid}
+        headers["Content-Length"] = str(len(xml))
+        return Response(
+            content=xml if request.method == "GET" else b"",
+            media_type="application/xml",
+            headers=headers,
+        )
 
     @application.get("/api/v1/web-releases/current")
     def current_web_release(

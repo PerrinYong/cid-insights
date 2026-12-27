@@ -517,10 +517,15 @@ def test_container_nginx_proxies_to_compose_api_without_recomputing_web_data() -
 
     assert "root /usr/share/nginx/html;" in nginx_configuration
     assert "proxy_pass http://api:8080;" in nginx_configuration
-    assert "try_files $uri $uri/ /index.html;" in nginx_configuration
+    assert "try_files $uri $uri/ /index.html;" not in nginx_configuration
+    assert "js_content pages.html;" in nginx_configuration
+    assert "location ^~ /_cid_public/ {" in nginx_configuration
+    assert "proxy_pass http://api:8080/api/v1/web-releases/;" in nginx_configuration
 
     web_dockerfile = (repository_root / "deploy/docker/web.Dockerfile").read_text(encoding="utf-8")
     assert "find dist -type f -name '*.map' -delete" in web_dockerfile
+    assert "node scripts/build-html.mjs" in web_dockerfile
+    assert "/etc/nginx/cid/pages.js" in web_dockerfile
 
 
 def test_deployment_preserves_shared_nginx_and_installs_only_cid_vhost() -> None:

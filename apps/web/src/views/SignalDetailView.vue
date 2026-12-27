@@ -2,6 +2,8 @@
 import { comparisonQuestion, metricName, topicName } from '@/content/metric-labels'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useDetailHead } from '@/seo/head'
+import { signalPage } from '@/seo/pages'
 
 import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -37,6 +39,11 @@ const plainConclusion = computed(() => {
   const direction = comparison.share_change_pp > 0 ? '上升' : comparison.share_change_pp < 0 ? '下降' : '基本不变'
   return `${metricName(detail.value.metric)}在近期新增收录样本中为 ${percentage.format(comparison.recent_share)}，相较对照期的 ${percentage.format(comparison.baseline_share)}${direction} ${Math.abs(comparison.share_change_pp).toFixed(1)} 个百分点。`
 })
+
+useDetailHead(
+  () => detail.value?.candidate.insight_id === route.params.insightId && detail.value ? signalPage(detail.value) : undefined,
+  () => loadError.value,
+)
 </script>
 
 <template>

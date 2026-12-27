@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useDetailHead } from '@/seo/head'
+import { datasetPage } from '@/seo/pages'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
@@ -58,6 +60,11 @@ watch(datasetId, () => { serverPage.value = 1; localPage.value = 1; void loadPag
 watch(serverPage, () => { localPage.value = 1; void loadPageData() })
 
 function projectIds(row: Record<string, unknown>): string[] { return Array.isArray(row.project_ids) ? row.project_ids.map(String) : [] }
+
+useDetailHead(
+  () => resultPage.value ? datasetPage(datasetId.value) : undefined,
+  () => loadError.value,
+)
 </script>
 
 <template>

@@ -494,6 +494,8 @@ def render_remote_api_environment(environment: dict[str, str]) -> str:
         raise DeploymentError("CID_API_ADMIN_TOKEN must differ from CID_API_WRITE_TOKEN")
     validate_mysql_tls_environment(environment)
     entries = [(name, environment[name]) for name in REMOTE_API_ENV_KEYS]
+    if environment.get("CID_API_BASE_URL"):
+        entries.append(("CID_API_BASE_URL", environment["CID_API_BASE_URL"]))
     if environment.get("CID_MYSQL_SSLROOTCERT", "").strip():
         entries.append(("CID_MYSQL_SSLROOTCERT", environment["CID_MYSQL_SSLROOTCERT"]))
     return render_environment_entries(entries)
