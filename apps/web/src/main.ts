@@ -2,6 +2,7 @@ import { english } from '@/locale'
 import { createApp } from 'vue'
 
 import App from './App.vue'
+import { installAnalytics } from './analytics'
 import router from './router'
 import { loadPresentation } from './data/serving'
 import { installPresentationLabels } from './taxonomy/labels'
@@ -12,6 +13,7 @@ import './styles/base.css'
 document.documentElement.lang = english ? 'en' : 'zh-CN'
 const summary = document.querySelector<HTMLElement>('#app > .cid-summary')
 summary?.remove()
+if (__CID_FORMAMI__) installAnalytics(router, english)
 createApp(App).use(router).mount('#app')
 if (summary) {
   const original = location.pathname + location.search

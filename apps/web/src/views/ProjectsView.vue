@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { projectJumps } from '@/seo/pages'
+import { recordDownload } from '@/analytics'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -337,6 +338,7 @@ const visibleProjects = computed(() =>
 )
 
 async function exportFilteredProjects(): Promise<void> {
+  recordDownload()
   exporting.value = true
   exportError.value = false
   const selection = filters.value

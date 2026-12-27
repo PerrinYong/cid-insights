@@ -210,6 +210,25 @@ def build(tmp_path, monkeypatch):
     return SimpleNamespace(env=env, path=deploy.release_path(RID), calls=calls, labels=labels)
 
 
+def test_formami_build_inputs_are_public_and_bound_to_release(build):
+    website = "18cddd3b-a9ca-4d27-bb8b-73ec0817b8ae"
+    assert build.env["CID_FORMAMI_PRODUCTION_ID"] == website
+    env = dict(build.env, FORMAMI_API_TOKEN="private-test")
+    with pytest.raises(deploy.DeploymentError, match="Formami"):
+        deploy.build_image("web", RID, dict(env, CID_FORMAMI_PRODUCTION_ID="wrong"))
+    with pytest.raises(deploy.DeploymentError, match="Formami"):
+        deploy.formami_website(dict(env, VITE_CID_API_BASE_URL="https://example.org"))
+    disabled = dict(env, CID_FORMAMI_PRODUCTION_ID="")
+    deploy.build_image("web", RID, disabled)
+    assert not any("CID_FORMAMI_" in arg for arg in build.calls[0])
+    deploy.build_target_release(env, release_id=RID, destination=build.path)
+    assert f"CID_FORMAMI_PRODUCTION_ID={website}" in build.calls[2]
+    assert "CID_FORMAMI_VERSION=" + "a" * 40 in build.calls[2]
+    assert "private-test" not in repr(build.calls)
+    with pytest.raises(deploy.DeploymentError, match="settings"):
+        deploy.check_archive(build.path, RID, disabled, production=False)
+
+
 def test_build_check_and_promote_do_not_rebuild(build, monkeypatch):
     deploy.build_target_release(build.env, release_id=RID, destination=build.path)
     assert [cmd[1] for cmd in build.calls[:3]] == ["build", "build", "save"]

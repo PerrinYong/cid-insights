@@ -3,6 +3,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDetailHead } from '@/seo/head'
 import { projectPage } from '@/seo/project-page'
+import { recordOutbound } from '@/analytics'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
@@ -170,6 +171,7 @@ useDetailHead(
               v-if="primaryLinkIsSafe"
               class="button button--primary"
               :href="projectItem.primary_url"
+              @click="recordOutbound($event, 'project')"
               target="_blank"
               rel="noreferrer"
             >
@@ -182,6 +184,7 @@ useDetailHead(
               v-if="analysis?.identity.repository_url"
               class="button"
               :href="analysis.identity.repository_url"
+              @click="recordOutbound($event, 'project')"
               target="_blank"
               rel="noreferrer"
             >
@@ -421,6 +424,7 @@ useDetailHead(
               <a
                 v-if="evidenceUrl(claim.evidence_ids)"
                 :href="evidenceUrl(claim.evidence_ids)"
+                @click="recordOutbound($event, 'evidence')"
                 target="_blank"
                 rel="noreferrer"
               >

@@ -9,6 +9,7 @@ import { notFoundEn, unavailableEn } from '@/english/catalog'
 import { applyHead } from '@/seo/head'
 import { missing, pagination, type Page } from '@/seo/pages'
 import '@/english/edition.css'
+import { recordDownload, recordOutbound } from '@/analytics'
 
 const router = useRouter()
 const route = useRoute()
@@ -16,6 +17,7 @@ const result = shallowRef<{ page: Page; body: string }>()
 const exporting = ref(false)
 const exportFailed = ref(false)
 async function exportMatches() {
+  recordDownload()
   const query = route.query
   exporting.value = true
   exportFailed.value = false
@@ -97,8 +99,13 @@ watch(() => route.fullPath, async (_, previous, onCleanup) => {
 }, { immediate: true })
 
 function navigate(event: MouseEvent) {
-  if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   const a = (event.target as Element).closest('a')
+  if (a && a.origin !== location.origin) {
+    if (route.name === 'project') recordOutbound(event, a.closest('nav') ? 'project' : 'evidence')
+    if (route.name === 'reports') recordOutbound(event, 'author')
+    return
+  }
+  if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   if (!a || a.origin !== location.origin || !a.pathname.startsWith(root + '/')) return
   event.preventDefault()
   void router.push(a.pathname.slice(root.length) + a.search + a.hash)

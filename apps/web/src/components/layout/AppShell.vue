@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { english } from '@/locale'
 import TopNav from '@/components/layout/TopNav.vue'
+import { defineAsyncComponent } from 'vue'
+import { useRoute } from 'vue-router'
+import { recordOutbound } from '@/analytics'
+import { allowedOrigin, publicPage } from '@/analytics/policy'
+
+const route = useRoute()
+const Privacy = __CID_FORMAMI__ && allowedOrigin(__CID_FORMAMI__.environment, location)
+  ? defineAsyncComponent(() => import('@/analytics/ConsentSettings.vue')) : undefined
 
 const icpNumber = import.meta.env.VITE_CID_ICP_NUMBER?.trim()
 </script>
@@ -23,9 +31,10 @@ const icpNumber = import.meta.env.VITE_CID_ICP_NUMBER?.trim()
         </a>
         <RouterLink to="/analytics">{{ english ? 'Data & trends' : '数据与趋势' }}</RouterLink>
         <RouterLink to="/reports">{{ english ? 'Reports' : '分析报告' }}</RouterLink>
-        <a href="https://github.com/1c7/chinese-independent-developer" target="_blank" rel="noreferrer">
+        <a href="https://github.com/1c7/chinese-independent-developer" target="_blank" rel="noreferrer" @click="recordOutbound($event, 'directory')">
           {{ english ? 'Source directory' : '上游项目' }} ↗
         </a>
+        <Privacy v-if="Privacy && publicPage(route.name, english)" />
       </div>
     </footer>
   </div>

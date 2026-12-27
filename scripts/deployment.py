@@ -784,6 +784,17 @@ def image_tags(release_id: str) -> dict[str, str]:
     return {name: f"cid-insights/{name}:{release_id}" for name in ("api", "web")}
 
 
+def formami_website(environment: dict[str, str]) -> str:
+    # Validate before printing or passing any public build arguments to Docker.
+    website = environment.get("CID_FORMAMI_PRODUCTION_ID", "")
+    if website and (
+        website != "18cddd3b-a9ca-4d27-bb8b-73ec0817b8ae"
+        or environment.get("VITE_CID_API_BASE_URL") != "https://cidinsight.cn"
+    ):
+        raise DeploymentError("Invalid CID Insights production Formami configuration")
+    return website
+
+
 def image_labels(environment: dict[str, str]) -> dict[str, str]:
     url, icp, _ = build_settings(environment)
     return {
@@ -792,6 +803,7 @@ def image_labels(environment: dict[str, str]) -> dict[str, str]:
         "cid.dirty": str(repository_is_dirty()).lower(),
         "cid.origin": url,
         "cid.icp": icp,
+        "cid.formami": formami_website(environment) or "off",
     }
 
 
@@ -812,6 +824,15 @@ def build_image(name: str, release_id: str, environment: dict[str, str]) -> None
                 f"VITE_CID_ICP_NUMBER={labels['cid.icp']}",
             ]
         )
+        if labels["cid.formami"] != "off":
+            command.extend(
+                [
+                    "--build-arg",
+                    f"CID_FORMAMI_PRODUCTION_ID={labels['cid.formami']}",
+                    "--build-arg",
+                    f"CID_FORMAMI_VERSION={labels['org.opencontainers.image.revision']}",
+                ]
+            )
     run_local([*command, "--tag", image_tags(release_id)[name], "."])
 
 
@@ -896,6 +917,7 @@ def package_images(environment: dict[str, str], release_id: str, destination: Pa
                     "deployment_region": deployment_region,
                     "api_url": api_url,
                     "icp_number": icp,
+                    "formami_website": expected["cid.formami"],
                     "source_revision": expected["org.opencontainers.image.revision"],
                     "source_tree_sha256": expected["cid.source"],
                     "source_dirty": expected["cid.dirty"] == "true",
@@ -1104,7 +1126,11 @@ def check_archive(
             "upstream": "127.0.0.1:18080",
         },
     }
-    if not isinstance(manifest, dict) or any(manifest.get(k) != v for k, v in required.items()):
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("formami_website", "off") != (formami_website(environment) or "off")
+        or any(manifest.get(k) != v for k, v in required.items())
+    ):
         raise DeploymentError("Release ID, target or build settings do not match")
     ids = manifest.get("image_ids")
     if (

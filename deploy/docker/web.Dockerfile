@@ -6,9 +6,13 @@ RUN npm ci
 COPY apps/web ./
 ARG VITE_CID_API_BASE_URL=https://cidinsight.cn
 ARG VITE_CID_ICP_NUMBER
+ARG CID_FORMAMI_PRODUCTION_ID
+ARG CID_FORMAMI_VERSION
 ENV VITE_CID_API_BASE_URL=${VITE_CID_API_BASE_URL}
 ENV VITE_CID_ICP_NUMBER=${VITE_CID_ICP_NUMBER}
-RUN npm run build \
+RUN if [ -n "$CID_FORMAMI_PRODUCTION_ID" ]; then \
+        npm run build:formami-production && mv node_modules/.tmp/formami-production dist; \
+    else npm run build; fi \
     && node scripts/build-html.mjs \
     && find dist -type f -name '*.map' -delete
 
