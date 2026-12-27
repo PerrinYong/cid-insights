@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { exportDirectory, loadDirectoryCatalog, searchDirectory, loadReportProjects, readPublicDocument } from '@/data/serving-client'
+import { exportDirectory, loadDirectoryCatalog, searchDirectory, loadProjectNames, loadReportProjects, readPublicDocument } from '@/data/serving-client'
 import { downloadCsv } from '@/data/csv'
 import { label, terms } from '@/english/catalog'
 import { directoryQuery, matchingProjects } from '@/english/projects'
@@ -40,6 +40,12 @@ async function exportMatches() {
   }
 }
 function read<T>(name: string): Promise<T | null> {
+  if (name.startsWith('project-reference/')) {
+    const id = name.slice('project-reference/'.length)
+    return loadProjectNames([id]).then(names => ({
+      projects: names.has(id) ? [{ project_id: id, project_name: names.get(id) }] : [],
+    }) as T)
+  }
   if (name === 'projects/index') return loadDirectoryCatalog() as Promise<T>
   if (name.startsWith('report-projects/')) return loadReportProjects(name.slice('report-projects/'.length)) as Promise<T>
   return readPublicDocument<T>(name)

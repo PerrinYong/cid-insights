@@ -290,7 +290,12 @@ test('matrix project links are created only after expansion', async ({ request, 
   const { release_id } = await (await request.get('/api/v1/web-releases/current')).json()
   const { matrices } = await (await request.get('/api/v1/web-releases/' + release_id + '/documents/analytics/matrices/index.json')).json()
   const reads: string[] = []
-  page.on('request', req => { if (req.url().endsWith('/projects/references.json')) reads.push(req.url()) })
+  const batches: string[][] = []
+  page.on('request', req => {
+    const url = new URL(req.url())
+    if (url.pathname.endsWith('/projects/references.json')) reads.push(req.url())
+    if (url.pathname.endsWith('/projects/names')) batches.push(url.searchParams.getAll('ids'))
+  })
   await page.goto('/analytics/relationships/' + matrices[0].matrix_id)
   const cell = page.locator('.cell-card details').first()
   await expect(cell).toBeVisible()
@@ -299,5 +304,28 @@ test('matrix project links are created only after expansion', async ({ request, 
   await cell.locator('summary').click()
   await expect(cell.locator('a').first()).toBeVisible()
   expect(await cell.locator('a').count()).toBeLessThanOrEqual(40)
-  expect(reads).toHaveLength(1)
+  expect(reads).toHaveLength(0)
+  expect(batches).toHaveLength(1)
+  expect(batches[0].length).toBeLessThanOrEqual(40)
+})
+
+test('English research pages keep table content and request no full project index', async ({ page }) => {
+  const reads: string[] = []
+  page.on('request', request => reads.push(new URL(request.url()).pathname))
+  for (const [path, group] of [
+    ['/en/analytics/relationships/target_user__primary_jtbd', 'matrices'],
+    ['/en/analytics/research/chart-datasets/chart-dataset-snapshot-technology', 'chart-datasets'],
+  ]) {
+    const response = await page.goto(path)
+    const table = page.locator('.en-body table')
+    await expect(table.locator('a').first()).toBeVisible()
+    const snapshot = await table.evaluate((node, html) => {
+      const initial = new DOMParser().parseFromString(html, 'text/html').querySelector('.cid-summary table')
+      return [initial?.innerHTML === node.innerHTML, node.querySelectorAll('tbody tr').length]
+    }, await response!.text())
+    expect(snapshot[0]).toBe(true)
+    expect(Number(snapshot[1])).toBeGreaterThan(0)
+    expect(reads.filter(path => path.includes('/research-pages/' + group + '/'))).toHaveLength(1)
+  }
+  expect(reads.filter(path => /\/projects\/(references\.json|search|pages|names|project-)/.test(path))).toEqual([])
 })

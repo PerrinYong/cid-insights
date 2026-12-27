@@ -76,7 +76,7 @@ function overview(path: string, data: OverviewPayload) {
 async function project(id: string, read: ReadDocument): Promise<Result> {
   const data = await read<ProjectDetailPayload>('projects/' + id)
   if (!data) {
-    const refs = required(await read<ProjectReferencePayload>('projects/references'))
+    const refs = required(await read<ProjectReferencePayload>('project-reference/' + id))
     if (refs.projects.some(row => row.project_id === id)) throw new Error('Project detail missing')
     return notFound
   }

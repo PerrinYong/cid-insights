@@ -157,6 +157,16 @@ async function versionedDataUrl(relativePath: string): Promise<string> {
 // Same release pin as the Chinese views. Only the page resolver constructs document paths.
 export async function readPublicDocument<T>(path: string): Promise<T | null> {
   if (!/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(path)) throw new Error('Invalid document path')
+  if (path.startsWith('research-pages/')) {
+    if (!apiBaseUrl) return staticResearchPage(path) as Promise<T>
+    const { release_id, data_version } = await loadCurrentVersion()
+    if (!release_id) throw new Error('Missing release')
+    const url = `${apiBaseUrl}/api/v1/web-releases/${encodeURIComponent(release_id)}/${path}`
+    const page = await fetchJson<ResearchResultPage & { release_id: string }>(url)
+    if (page.release_id !== release_id || page.data_version !== data_version) throw new Error('Mixed releases')
+    return page as T
+  }
+  if (apiBaseUrl && path === 'projects/references') throw new Error('Use scoped project names')
   const response = await fetch(await versionedDataUrl(path + '.json'))
   if (response.status === 404) return null
   if (!response.ok) throw new Error('Document unavailable')
@@ -294,7 +304,9 @@ export async function loadProjects(): Promise<ProjectIndexPayload> {
   return projectSearchPromise
 }
 
-export async function loadProjectReferences(): Promise<ProjectReferencePayload> {
+// Static Serving has no API. Never use this path as an error fallback in production.
+async function loadProjectReferences(): Promise<ProjectReferencePayload> {
+  if (apiBaseUrl) throw new Error('Static references unavailable in API mode')
   projectReferencesPromise = cacheUntilRejected(
     projectReferencesPromise,
     () =>
@@ -309,10 +321,46 @@ export async function loadProjectReferences(): Promise<ProjectReferencePayload> 
 }
 
 let projectNames: Promise<ReadonlyMap<string, string>> | undefined
-export function loadProjectNames() {
+async function staticResearchPage(path: string) {
+  const [, group, id, page] = path.split('/')
+  const folder = group === 'research' ? group : 'analytics/' + group
+  const data = await readPublicDocument<ResearchResultPage>(folder + '/' + id + '/pages/' + page.padStart(3, '0'))
+  if (!data) return null
+  const names: Record<string, string> = {}
+  const ids = data.items.flatMap(row => {
+    if (!Array.isArray(row.project_ids)) return []
+    const examples = row.project_ids.slice(0, 3)
+    row.example_project_ids = examples
+    delete row.project_ids
+    return examples
+  })
+  if (ids.length) {
+    const index = await staticProjectNames()
+    for (const id of ids) if (index.has(id)) names[id] = index.get(id)!
+  }
+  return { ...data, example_names: names }
+}
+
+async function staticProjectNames() {
   return projectNames ??= loadProjectReferences()
     .then(({ projects }) => new Map(projects.map(item => [item.project_id, item.project_name])))
     .catch(error => { projectNames = undefined; throw error })
+}
+
+export async function loadProjectNames(ids: string[]): Promise<ReadonlyMap<string, string>> {
+  const unique = [...new Set(ids)]
+  if (!unique.length) return new Map()
+  if (unique.length > 40) throw new Error('Too many project names')
+  if (!apiBaseUrl) return staticProjectNames()
+  const params = new URLSearchParams()
+  for (const id of unique) params.append('ids', id)
+  const current = await loadCurrentVersion()
+  const data = await fetchJson<{ release_id: string; data_version: string; names: Record<string, string> }>(
+    await directoryUrl('names?' + params),
+  )
+  if (data.release_id !== current.release_id || data.data_version !== current.data_version)
+    throw new Error('Mixed releases')
+  return new Map(Object.entries(data.names))
 }
 
 export async function loadPresentation(): Promise<PresentationPayload> {
@@ -474,13 +522,11 @@ export async function loadTrendProjects(): Promise<ProjectReferencePayload> {
 }
 
 async function loadScopedProjects(scope: string): Promise<ProjectReferencePayload> {
-  if (!apiBaseUrl || projectReferencesPromise) return loadProjectReferences()
+  if (!apiBaseUrl) return loadProjectReferences()
   const { release_id: releaseId } = await loadCurrentVersion()
   if (!releaseId) throw new Error('无法确认当前数据版本。')
   const url = `${apiBaseUrl}/api/v1/web-releases/${encodeURIComponent(releaseId)}/${scope}/projects`
   const response = await fetch(url)
-  // Older servers only expose the existing release-wide public reference index.
-  if (response.status === 404) return loadProjectReferences()
   if (!response.ok) throw new Error('暂时无法读取代表项目名称。')
   return response.json()
 }

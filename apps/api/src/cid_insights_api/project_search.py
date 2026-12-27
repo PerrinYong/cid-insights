@@ -163,6 +163,7 @@ class ProjectDirectory:
                 self.rows.append(zlib.compress(to_json(row), level=1))
         if len(ids) != catalog["total"] or len(set(ids)) != len(ids):
             raise ValueError("Incomplete project directory")
+        self.names = dict(zip(ids, names, strict=True))
         self.ranks = _orders(names, dates, ids)
         # Only row ordinals, never another copy of the matching projects. Cache is release-local.
         self.matches = lru_cache(maxsize=16)(self._matches)

@@ -92,7 +92,7 @@ export async function directory(query: Query, n: number, read: ReadDocument, sea
 export async function project(id: string, read: ReadDocument) {
   const data = await read<ProjectDetailPayload>('projects/' + id)
   if (!data) {
-    const refs = await required<ProjectReferencePayload>(read, 'projects/references')
+    const refs = await required<ProjectReferencePayload>(read, 'project-reference/' + id)
     if (refs.projects.some(p => p.project_id === id)) throw new Error('Project detail missing')
     return { page: missing, body: '' }
   }

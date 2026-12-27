@@ -315,12 +315,24 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 
 #### 项目库查询
 
-API 1.2 的两个公开 GET 接口都以 `/api/v1/web-releases/{release_id}/projects/` 为前缀。
+API 1.2 增加的两个公开 GET 接口都以 `/api/v1/web-releases/{release_id}/projects/` 为前缀。
 `catalog` 返回项目目录的轻量版，定价选项仅保留枚举，中文高级筛选展开时再按需取完整目录。
 `search` 接收 `ProjectQuery`（与 Web 的 `ProjectFilters` 同名，另有 `language`、`sort`、
 从 1 开始的 `page`），返回 `ProjectPagePayload`。总数为所有条件的交集，页大小沿用发布目录。
 关键词匹配原文和标签，英文版还匹配通过来源指纹检查的英文简介。收录日期缺失排最后，
 同日按中文 ICU 名称和项目 ID 排序。CSV 只在点击后按同一查询分批取全量，校验总数与 ID。
+
+API 1.3 在 `/api/v1/web-releases/{release_id}/` 下新增两个只读 GET 接口，复用已校验的
+项目目录 ID → 名称映射，不修改分析数据或数据库。版本号和数据版本随响应返回，浏览器与
+HTML 渲染器都校验版本。索引切换后未命中的旧版请求返回 409，不借用其他版本的名称。
+
+- `research-pages/{group}/{collection}/{page}` 只投影公开矩阵、图表数据集和可公开研究分页。
+  页码自 1 开始。保留原分页的统计字段、证据、分母和行序。将每行非空的 `project_ids`
+  替换为原顺序的前 3 个 `example_project_ids`，`example_names` 只含当前页可解析的示例。
+  未解析的 ID 不编造名称。原始完整成员仍由中文明细页通过原数据路径按需读取。
+- `projects/names?ids=project-…&ids=project-…` 接收 1 至 40 个项目 ID，`names` 仅含存在的
+  项目。中文明细每次展开 40 个，图表下钻最多 12 个。请求失败可重试，不回退到全量名称表。
+  仅无 API 的静态 Serving 预览保留原始文件兼容路径。
 
 API 启动或发布后在后台从同一版本的公开目录、展示词表和搜索分片预热。每进程只保留一份
 完整索引，构建时校验项目数、ID 唯一性与数据版本，再原子切换。复用分类倒排表、四种排序

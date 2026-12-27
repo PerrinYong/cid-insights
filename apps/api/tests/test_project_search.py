@@ -109,3 +109,63 @@ def test_single_flight_and_atomic_version_switch():
     store.incomplete = False
     assert client.get(path.format("r2")).json()["meta"]["data_version"] == "r2"
     assert client.get(path.format("r1")).status_code == 409
+
+
+def test_project_names_and_example_pages_are_bounded_and_release_scoped():
+    class ExampleStore(PublicStore):
+        version = "r1"
+
+        def project_shards(self, release_id, count):
+            self.reads += 1
+            yield json.dumps({"projects": [row(key, None) for key in "abcd"]})
+
+        def web_release_document(self, release_id, path):
+            if path != "analytics/matrices/users/pages/002.json":
+                return super().web_release_document(release_id, path)
+            payload = {
+                "schema_version": "1.0",
+                "data_version": self.version,
+                "page": 2,
+                "page_count": 3,
+                "collection": "users",
+                "items": [
+                    {
+                        "count": 4,
+                        "row_denominator": 51,
+                        "evidence_grade": "strong",
+                        "project_ids": ["project-c", "project-missing", "project-a", "project-d"],
+                    },
+                    {"count": 1, "project_ids": ["project-c"]},
+                    {"count": 0},
+                ],
+            }
+            return WebReleaseDocument(release_id, path, "test", 0, json.dumps(payload))
+
+    store = ExampleStore()
+    client = TestClient(create_app(store=store))
+    base = "/api/v1/web-releases/r1/"
+    names = base + "projects/names"
+    result = client.get(names, params={"ids": ["project-b", "project-b", "project-missing"]})
+    assert result.json() == {"names": {"project-b": "b"}, "release_id": "r1", "data_version": "r1"}
+    assert client.get(names, params={"ids": ["project-a"] * 41}).status_code == 422
+    assert client.get(names, params={"ids": "invalid"}).status_code == 400
+    assert client.get(names).status_code == 422
+    url = base + "research-pages/matrices/users/2"
+    page = client.get(url).json()
+    assert page["example_names"] == {"project-c": "c", "project-a": "a"}
+    assert page["items"][0] == {
+        "count": 4,
+        "row_denominator": 51,
+        "evidence_grade": "strong",
+        "example_project_ids": ["project-c", "project-missing", "project-a"],
+    }
+    assert page["items"][2] == {"count": 0}
+    assert store.reads == 1
+    assert client.get(base + "research-pages/research/observations/1").status_code == 404
+    assert client.get(base + "research-pages/matrices/users/0").status_code == 404
+    store.version = "r2"
+    assert client.get(url).status_code == 503
+    store.release = "r2"
+    assert client.get(url.replace("r1", "r2")).json()["release_id"] == "r2"
+    assert client.get(names + "?ids=project-b").status_code == 409
+    assert client.get(url).status_code == 409

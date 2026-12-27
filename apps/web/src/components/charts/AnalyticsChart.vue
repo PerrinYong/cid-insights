@@ -9,7 +9,7 @@ import MethodologyDrawer from '@/components/data/MethodologyDrawer.vue'
 import { downloadCsv, type CsvRow, type CsvValue } from '@/data/csv'
 import {
   loadAnalyticsDrilldown,
-  loadProjectReferences,
+  loadProjectNames,
   type ResearchChartDataset,
   type ResearchChartSpec,
 } from '@/data/serving'
@@ -24,7 +24,8 @@ const props = defineProps<{
 
 const tableVisible = ref(false)
 const topic = computed(() => chartTopic(props.dataset.dataset_id))
-const projectNames = ref(new Map<string, string>())
+const projectNames = ref<ReadonlyMap<string, string>>(new Map())
+let drilldownRequest = 0
 const columns = computed(() => props.dataset.columns.filter(key => !['comparison_id', 'ci_span', 'project_ids'].includes(key)))
 const first = computed(() => props.dataset.rows[0])
 const selectedProjectIds = ref<string[]>([])
@@ -52,6 +53,8 @@ function downloadData(): void {
 async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
   const rowIndex = chartSourceRowIndex(props.dataset.rows, event.data)
   if (!props.spec.drilldown || rowIndex < 0) return
+  const request = ++drilldownRequest
+  selectedProjectIds.value = []
   drilldownError.value = ''
   try {
     const payload = await loadAnalyticsDrilldown(
@@ -59,11 +62,15 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
       rowIndex,
       props.drilldownShardSize,
     )
-    const references = await loadProjectReferences()
-    projectNames.value = new Map(references.projects.map(project => [project.project_id, project.project_name]))
+    if (request !== drilldownRequest) return
     const row = payload.rows.find((item) => item.row_index === rowIndex)
-    selectedProjectIds.value = row?.project_ids.slice(0, 12) ?? []
+    const ids = row?.project_ids.slice(0, 12) ?? []
+    const names = await loadProjectNames(ids)
+    if (request !== drilldownRequest) return
+    projectNames.value = names
+    selectedProjectIds.value = ids
   } catch (error) {
+    if (request !== drilldownRequest) return
     drilldownError.value = error instanceof Error ? error.message : '项目下钻暂时不可用。'
   }
 }

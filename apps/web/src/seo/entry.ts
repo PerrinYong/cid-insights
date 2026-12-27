@@ -33,9 +33,17 @@ function entry(path: string, args: Query, english: boolean): [string, ...string[
   if (path === '/analytics/trends/' + id && id.startsWith('insight-'))
     return english ? ['SignalDetail', 'analytics/signals/index', 'analytics/signals/' + id]
       : ['SignalDetail', 'analytics/signals/' + id]
-  if (path === '/analytics/relationships/' + id) return ['MatrixDetail', 'analytics/matrices/index']
+  const number = Number(args.page ?? 1)
+  const table = (group: string, index: string): [string, ...string[]] => {
+    const files: [string, ...string[]] = ['English', index]
+    if (Number.isSafeInteger(number) && number > 0 && number <= 999999)
+      files.push('@research-pages/' + group + '/' + id + '/' + number)
+    return files
+  }
+  if (path === '/analytics/relationships/' + id)
+    return english ? table('matrices', 'analytics/matrices/index') : ['MatrixDetail', 'analytics/matrices/index']
   if (path === '/analytics/research/chart-datasets/' + id)
-    return english ? ['ChartDataset', 'analytics/charts/index'] : ['ChartDataset', 'analytics/chart-datasets/' + id + '/pages/001']
+    return english ? table('chart-datasets', 'analytics/charts/index') : ['ChartDataset', 'analytics/chart-datasets/' + id + '/pages/001']
   if (path === '/analytics/research/' + id) return ['ResearchCatalog', 'research/index']
 }
 

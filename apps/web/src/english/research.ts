@@ -1,6 +1,6 @@
 import type { ReadDocument } from '@/seo/render'
 import { chartPageSize, collections, missing, type Query } from '@/seo/pages'
-import type { AssociationIndexPayload, ChartIndexPayload, MatrixIndexPayload, ProjectReferencePayload, ResearchCatalogPayload, ResearchResultPage } from '@/types/serving'
+import type { AssociationIndexPayload, ChartIndexPayload, MatrixIndexPayload, ResearchCatalogPayload, ResearchResultPage } from '@/types/serving'
 import { catalogEn, label, chartName, page } from './catalog'
 import { card, esc, grid, link, pager, paragraph, percent, required, section, single } from './html'
 
@@ -40,19 +40,18 @@ function format(key: string, value: unknown) {
 async function records(path: string, query: Query, read: ReadDocument, doc: string, title: string, count: number, pages: number) {
   const n = query.page === undefined ? 1 : Number(single(query, 'page'))
   if (!Number.isSafeInteger(n) || n < 1 || n > pages) return absent
-  const data = await required<ResearchResultPage>(read, doc + '/pages/' + String(n).padStart(3, '0'))
-  if (data.page !== n || data.page_count !== pages) throw new Error('Incomplete research page')
+  const data = await required<ResearchResultPage & { example_names: Record<string, string> }>(
+    read, 'research-pages/' + doc + '/' + n,
+  )
+  if (data.page !== n || data.page_count !== pages || data.collection !== doc.split('/')[1])
+    throw new Error('Incomplete research page')
   const keys = Object.keys(columns).filter(key => data.items.some(row => key in row))
-  const names = new Map<string, string>()
-  if (data.items.some(row => Array.isArray(row.project_ids) && row.project_ids.length)) {
-    const refs = await required<ProjectReferencePayload>(read, 'projects/references')
-    for (const p of refs.projects) names.set(p.project_id, p.project_name)
-  }
+  const names = new Map(Object.entries(data.example_names))
   const headers = keys.map(k => columns[k])
   if (names.size) headers.push('Examples')
   const rows = data.items.map(item => {
     const cells = keys.map(key => format(key, item[key]))
-    if (names.size) cells.push(((item.project_ids || []) as string[]).slice(0, 3)
+    if (names.size) cells.push(((item.example_project_ids || []) as string[])
       .filter(id => names.has(id)).map(id => link('/projects/' + id, names.get(id)!)).join(' · ') || '—')
     return cells
   })
@@ -76,7 +75,7 @@ export async function research(path: string, id: string, query: Query, n: number
       card(path + '/' + m.matrix_id, name(m), m.cell_count + ' pairs across ' + m.sample_size + ' projects.'))) +
       link(path + '/associations', 'Browse feature combinations') }
     const m = index.matrices.find(row => row.matrix_id === id)
-    return m ? records(path, query, read, 'analytics/matrices/' + id, name(m), m.cell_count, m.page_count) : absent
+    return m ? records(path, query, read, 'matrices/' + id, name(m), m.cell_count, m.page_count) : absent
   }
   if (path === '/analytics/research/charts' || path === '/analytics/research/chart-datasets/' + id) {
     const index = await required<ChartIndexPayload>(read, 'analytics/charts/index')
@@ -93,7 +92,7 @@ export async function research(path: string, id: string, query: Query, n: number
           link('/analytics/research/' + key, label(key))).join('') + '</nav>') }
     }
     const c = index.charts.find(row => row.dataset_id === id)
-    return c ? records(path, query, read, 'analytics/chart-datasets/' + id, chartName(id), c.row_count, c.data_page_count) : absent
+    return c ? records(path, query, read, 'chart-datasets/' + id, chartName(id), c.row_count, c.data_page_count) : absent
   }
   if (path === '/analytics/research/' + id && Object.prototype.hasOwnProperty.call(collections, id)) {
     const index = await required<ResearchCatalogPayload>(read, 'research/index')

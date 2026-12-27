@@ -41,7 +41,7 @@ from cid_insights_api.dependencies import (
     WriteAuthorizationDependency,
 )
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
-from cid_insights_api.project_search import DirectoryCache, ProjectQuery
+from cid_insights_api.project_search import DirectoryCache, ProjectDirectory, ProjectQuery
 from cid_insights_api.settings import ApiSettings
 from cid_insights_api.sitemap import build as build_sitemap
 from cid_insights_api.store import ApiStore, MySqlApiStore, WebReleaseDocument
@@ -152,7 +152,7 @@ def create_app(
     application = FastAPI(
         lifespan=lifespan,
         title="CID Insights API",
-        version="1.2.0",
+        version="1.3.0",
         description=("Public read API and authenticated submission boundary for CID Insights."),
     )
     application.state.store = store
@@ -369,6 +369,83 @@ def create_app(
         ]
         return JSONResponse(catalog, headers={"Cache-Control": "public, max-age=86400"})
 
+    def public_directory(store: ApiStore, release_id: str) -> ProjectDirectory:
+        try:
+            return directories.get(store, release_id)
+        except (KeyError, ValueError, TypeError) as exc:
+            raise HTTPException(503, "Incomplete project index") from exc
+
+    @application.get("/api/v1/web-releases/{release_id}/projects/names")
+    def selected_project_names(
+        release_id: str,
+        configured_store: ApiStoreDependency,
+        ids: Annotated[list[str], Query(min_length=1, max_length=40)],
+    ) -> Response:
+        """Resolve one visible batch of project links, without project bodies."""
+        if any(not re.fullmatch(r"project-[A-Za-z0-9_-]{1,120}", key) for key in ids):
+            raise HTTPException(400, "Invalid project ID")
+        directory = public_directory(configured_store, release_id)
+        return JSONResponse(
+            {
+                "release_id": release_id,
+                "data_version": directory.meta["data_version"],
+                "names": {key: directory.names[key] for key in ids if key in directory.names},
+            },
+            headers={"Cache-Control": "private, max-age=86400, immutable"},
+        )
+
+    @application.get("/api/v1/web-releases/{release_id}/research-pages/{group}/{collection}/{page}")
+    def research_page(
+        release_id: str,
+        group: str,
+        collection: str,
+        page: int,
+        configured_store: ApiStoreDependency,
+    ) -> Response:
+        """English table projection. The original page keeps its full project membership."""
+        if not 1 <= page <= 999999 or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", collection):
+            raise HTTPException(404, "Unknown research page")
+        if group in {"matrices", "chart-datasets"}:
+            folder = f"analytics/{group}"
+        elif group == "research" and collection in {
+            "metric-definitions",
+            "period-populations",
+            "series",
+            "rolling-windows",
+            "comparisons",
+            "trends",
+        }:
+            folder = "research"
+        else:
+            raise HTTPException(404, "Unknown research collection")
+        path = f"{folder}/{collection}/pages/{page:03d}.json"
+        doc = configured_store.web_release_document(release_id, path)
+        if not doc:
+            raise HTTPException(404, "Missing research page")
+        data = from_json(doc.content)
+        if (
+            doc.release_id != release_id
+            or data.get("collection") != collection
+            or data.get("page") != page
+        ):
+            raise HTTPException(503, "Inconsistent research page")
+        examples: dict[str, str] = {}
+        directory = None
+        for row in data["items"]:
+            if not row.get("project_ids"):
+                continue
+            if directory is None:
+                directory = public_directory(configured_store, release_id)
+                if directory.meta["data_version"] != data["data_version"]:
+                    raise HTTPException(503, "Inconsistent project directory")
+            row["example_project_ids"] = row.pop("project_ids")[:3]
+            for key in row["example_project_ids"]:
+                if key in directory.names:
+                    examples[key] = directory.names[key]
+        data["example_names"] = examples
+        data["release_id"] = release_id
+        return JSONResponse(data, headers={"Cache-Control": "public, max-age=86400, immutable"})
+
     @application.get("/api/v1/web-releases/{release_id}/projects/search")
     def search_projects(
         release_id: str,
@@ -376,10 +453,7 @@ def create_app(
         query: Annotated[ProjectQuery, Query()],
     ) -> Response:
         """One page of public projects, with the total before pagination."""
-        try:
-            directory = directories.get(configured_store, release_id)
-        except (KeyError, ValueError, TypeError) as exc:
-            raise HTTPException(503, "Incomplete project index") from exc
+        directory = public_directory(configured_store, release_id)
         return JSONResponse(
             directory.page(query), headers={"Cache-Control": "private, max-age=300"}
         )

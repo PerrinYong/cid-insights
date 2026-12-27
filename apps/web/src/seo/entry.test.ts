@@ -24,3 +24,11 @@ it('never hints unfiltered pages on a search or interpolates visitor text', () =
   expect(entryLinks('/projects', { page: '3' }, false, 'web-release-1', views)).toContain('projects/pages/003.json')
   expect(entryLinks('/analytics/trends', {}, false, 'web-release-1', views)).toContain('analytics/trends.json')
 })
+
+it('preloads only the requested English table projection on deep links', () => {
+  const links = entryLinks('/analytics/relationships/users', { page: '2' }, true, 'web-release-1', views)
+  expect(links).toContain('web-release-1/research-pages/matrices/users/2"')
+  expect(links).not.toContain('references')
+  expect(entryLinks('/analytics/research/chart-datasets/stack', {}, true, 'web-release-1', views))
+    .toContain('/research-pages/chart-datasets/stack/1"')
+})

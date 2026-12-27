@@ -7,8 +7,8 @@ import { unavailable } from '../src/seo/pages'
 const shell = fs.readFileSync('/usr/share/nginx/html/index.html', 'utf8')
 const origin = __CID_ORIGIN__
 
-async function json(request, path) {
-  const response = await request.subrequest('/_cid_public/' + path, { method: 'GET', args: '' })
+async function json(request, path, args = '') {
+  const response = await request.subrequest('/_cid_public/' + path, { method: 'GET', args })
   if (response.status === 404) return null
   if (response.status !== 200) throw new Error('Public API status ' + response.status)
   return JSON.parse(response.responseText)
@@ -28,10 +28,23 @@ async function html(request) {
       if (!/^data-[a-zA-Z0-9_-]+$/.test(current?.data_version) || !/^web-release-[A-Za-z0-9_-]+$/.test(current.release_id))
         throw new Error('Missing release')
     }
+    if (name.startsWith('project-reference/')) {
+      const id = name.slice('project-reference/'.length)
+      const data = await json(request, current.release_id + '/projects/names', 'ids=' + encodeURIComponent(id))
+      if (data?.release_id !== current.release_id || data.data_version !== current.data_version)
+        throw new Error('Mixed releases')
+      return { projects: data.names[id] ? [{ project_id: id, project_name: data.names[id] }] : [] }
+    }
     if (name.startsWith('report-projects/')) {
       const id = name.slice('report-projects/'.length)
       const refs = await json(request, current.release_id + '/reports/' + id + '/projects')
-      return refs || read('projects/references')
+      return refs
+    }
+    if (name.startsWith('research-pages/')) {
+      const page = await json(request, current.release_id + '/' + name)
+      if (page?.release_id !== current.release_id || page.data_version !== current.data_version)
+        throw new Error('Missing or mixed research page')
+      return page
     }
     const data = await json(request, current.release_id + (name === 'projects/index'
       ? '/projects/catalog' : '/documents/' + name + '.json'))

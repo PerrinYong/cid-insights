@@ -146,6 +146,6 @@ API 增加独立 `CID_API_ADMIN_TOKEN`，要求至少 32 字符且不得与 `CID
 
 首页以标题、项目搜索和关键读数为主，不使用装饰插图或密集点阵。领域选项取自 `overview.json` 的 `primary_domain`，可与关键词组合，通过 `domain` 和 `q` 进入项目库。
 
-FastAPI 1.1 新增只读 `GET /api/v1/web-releases/{release_id}/reports/{report_id}/projects`。读取同一版本的公开报告证据及 `projects/references.json`，仅返回引用的项目 ID 和名称，沿用 ProjectReferencePayload 1.0。ETag 同时绑定两份文档，版本路径允许不可变缓存。报告不存在、周报或引用索引缺失时返回 404。本地静态预览和旧 API 沿用公开项目索引，读取失败时保留编号链接。无需数据库迁移、重新分析或重发数据。
+FastAPI 1.1 新增只读 `GET /api/v1/web-releases/{release_id}/reports/{report_id}/projects`。读取同一版本的公开报告证据及 `projects/references.json`，仅返回引用的项目 ID 和名称，沿用 ProjectReferencePayload 1.0。ETag 同时绑定两份文档，版本路径允许不可变缓存。报告不存在、周报或引用索引缺失时返回 404。仅本地无 API 静态预览沿用公开项目索引。API 1.3 起生产页面不再通过全量名称表兜底，研究表格由分页接口附带当前行示例，中文展开项按批读取项目名称。无需数据库迁移、重新分析或重发数据。
 
 验收时检查 1440、390、320 px 和减少动态偏好。切换主题后核对图例和读数，按领域进入项目库，从章节访问代表项目后返回，确认恢复阅读位置。对照报告正文抽查占比、百分点、方向及极小的 q 值。

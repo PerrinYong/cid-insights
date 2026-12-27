@@ -168,6 +168,8 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/api/v1/web-releases/{release_id}/documents/{document_path}",
         "/api/v1/web-releases/{release_id}/projects/search",
         "/api/v1/web-releases/{release_id}/projects/catalog",
+        "/api/v1/web-releases/{release_id}/projects/names",
+        "/api/v1/web-releases/{release_id}/research-pages/{group}/{collection}/{page}",
         "/api/v1/web-releases/{release_id}/reports/{report_id}/projects",
         "/api/v1/web-releases/{release_id}/trends/projects",
         "/api/v1/admin/web-releases/current/documents/{document_path}",

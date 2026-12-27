@@ -39,7 +39,7 @@ describe('public document responses', () => {
 
   it('distinguishes an unknown ID from an incomplete published project', async () => {
     const path = '/projects/project-demo'
-    const refs = (projects: unknown[]) => documents({ 'projects/references': { projects } })
+    const refs = (projects: unknown[]) => documents({ 'project-reference/project-demo': { projects } })
     expect((await resolvePage(path, {}, refs([]))).page).toBe(missing)
     await expect(resolvePage(path, {}, refs([{ project_id: 'project-demo' }]))).rejects.toThrow()
     for (const page of [missing, unavailable]) {
