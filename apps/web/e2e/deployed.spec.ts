@@ -217,7 +217,9 @@ test.describe('deployed CID Insights smoke tests', () => {
     await expect(page.getByTestId('data-loading')).toBeVisible({ timeout: 5_000 })
     await navigation
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText('当前收录', { exact: true })).toBeVisible({ timeout: 15_000 })
+    const sample = page.getByRole('complementary', { name: '时间和样本范围' })
+    await expect(sample.getByText('收录项目', { exact: true })).toBeVisible({ timeout: 15_000 })
+    await expect(sample.locator('dd').first()).toHaveText(/^[1-9][\d,]*$/)
   })
 
   test('production write boundary rejects unauthenticated submissions', async ({ page }) => {
