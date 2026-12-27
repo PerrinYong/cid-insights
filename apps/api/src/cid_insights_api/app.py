@@ -346,18 +346,38 @@ def create_app(
         report = payload.get("report", {})
         if report.get("report_id") != report_id or not _public_report(report):
             raise HTTPException(status_code=404, detail="Report not found")
-        references = configured_store.web_release_document(release_id, "projects/references.json")
-        if references is None:
-            raise HTTPException(status_code=404, detail="Project references not found")
-        etag = _weak_etag(f"names-v1-{document.sha256}-{references.sha256}")
-        headers = {"Cache-Control": "public, max-age=31536000, immutable", "ETag": etag}
-        if _etag_matches(request, etag):
-            return Response(status_code=304, headers=headers)
         ids = {
             project_id
             for claim in payload["evidence"]["claims"]
             for project_id in claim["project_ids"]
         }
+        return project_names(request, configured_store, document, ids)
+
+    @application.get("/api/v1/web-releases/{release_id}/trends/projects")
+    def trend_projects(
+        release_id: str, request: Request, configured_store: ApiStoreDependency
+    ) -> Response:
+        """Names for the representative projects in this release's trend candidates."""
+        document = configured_store.web_release_document(release_id, "analytics/trends.json")
+        if document is None or document.release_id != release_id:
+            raise HTTPException(status_code=404, detail="Trends not found")
+        ids = {
+            pid
+            for candidate in json.loads(document.content)["insight_candidates"]
+            for pid in candidate["representative_project_ids"]
+        }
+        return project_names(request, configured_store, document, ids)
+
+    def project_names(
+        request: Request, store: ApiStore, document: WebReleaseDocument, ids: set[str]
+    ) -> Response:
+        references = store.web_release_document(document.release_id, "projects/references.json")
+        if references is None or references.release_id != document.release_id:
+            raise HTTPException(status_code=404, detail="Project references not found")
+        etag = _weak_etag(f"names-v1-{document.sha256}-{references.sha256}")
+        headers = {"Cache-Control": "public, max-age=31536000, immutable", "ETag": etag}
+        if _etag_matches(request, etag):
+            return Response(status_code=304, headers=headers)
         projects = [
             {"project_id": item["project_id"], "project_name": item["project_name"]}
             for item in json.loads(references.content)["projects"]

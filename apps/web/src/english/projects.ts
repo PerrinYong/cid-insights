@@ -4,23 +4,8 @@ import { filtered, missing, type Query } from '@/seo/pages'
 import type { ReadDocument } from '@/seo/render'
 import { catalogEn, label, page, terms } from './catalog'
 import { introduction } from './editions'
+import { reviewedProfile } from './profiles'
 import { card, esc, external, facts, grid, link, original, pager, paragraph, required, section, single } from './html'
-
-// More detailed translations depend on the full approved analysis, not just the catalog line.
-const profiles: Record<string, [string, string]> = {
-  'analysis-0c1446ab737b1cbd13cb-20261227-072719': [
-    'The December 26 listing suggests searching for 小猫地图 in WeChat. A map entry preserves the location of a chance encounter, while a pet profile can hold a continuing record of life with one cat. The community feed gives owners a place to share updates.',
-    'The project site could not be reached during review. The WeChat search and features were not independently verified. The listing does not say whether a map entry can be linked to an existing profile.',
-  ],
-  'analysis-0d87980994c148308f7c-20261227T072808': [
-    'Explore 22 Chinese joints, a 14-piece stool and a 30-piece chair on a phone or computer. The chair comes apart in 21 steps. When a part sticks, the viewer highlights the obstruction. Move the cutting plane to inspect the fit or download a 3MF print layout.',
-    'The stool and chair require a 210 mm print bed, and the curved armrest needs supports. The author checked that the files could be sliced. The fit of the physical parts still needs testing.',
-  ],
-  'analysis-2a810d11fe4025cd15e0-20261227T075835Z': [
-    'The Windows and Mac listing describes support for 13 platforms, including Douyin, Xiaohongshu and Bilibili. A creator profile defines the initial archive. A subscription follows new posts, and spoken material can be transcribed.',
-    'The listing describes free processing for individual posts and membership for batches. The website was unavailable during review. Current pricing, platform coverage, update delays and transcription terms remain unverified.',
-  ],
-}
 
 export function projectCard(row: ServingProject) {
   const approved = row.analysis_status === 'approved'
@@ -107,6 +92,7 @@ export async function project(id: string, read: ReadDocument) {
   if (p.project_id !== id) throw new Error('Wrong project')
   const a = p.analysis_status === 'approved' && p.latest_analysis
   const title = [p.project_name, p.developer_name, label(p.status)].join(' · ')
+  const profile = reviewedProfile(p)
   const summary = a ? introduction(id, a.editorial.one_sentence) ||
     [label(a.taxonomy.primary_domain), label(a.taxonomy.primary_jtbd), terms(a.product_model.product_forms)].join(' · ')
     : 'This listing has no current approved analysis.'
@@ -122,9 +108,10 @@ export async function project(id: string, read: ReadDocument) {
       ['Delivery', terms(a.product_model.delivery_mode)], ['Commercial status', label(b.commercial_model?.monetization_status)],
       ['Open source', label(b.open_source)], ['Role of AI', label(a.product_model.ai_role)],
     ]))
-    const profile = profiles[a.analysis_id]
-    if (profile && introduction(id, a.editorial.one_sentence)) {
-      body += section('How it works', paragraph(profile[0])) + section('What to check', paragraph(profile[1]))
+    if (profile) {
+      body += section('How it works', paragraph(profile.workflow)) +
+        section('Implementation and data handling', paragraph(profile.technology)) +
+        section('Costs and limits', paragraph(profile.limit))
     }
     body += section('Technology', facts([['Technology areas', terms(t.technical_domain_tags)], ['Layers', terms(t.technical_layer_tags)],
       ['Stack tags', terms(t.technology_tags)]]) + paragraph('Stack tags can include inferences. Only explicitly documented technologies are listed below.') +
@@ -140,6 +127,6 @@ export async function project(id: string, read: ReadDocument) {
   }
   body += section('Similar projects', (data.similar_projects || []).map(x =>
     '<p>' + link('/projects/' + x.similar_project_id, x.similar_project_name || 'Related project') + '</p>').join(''))
-  // A structured English profile does not claim to be a full translation of the analysis.
-  return { page: page(p.project_name, summary, title, true), body }
+  const paired = profile?.index === true
+  return { page: { ...page(p.project_name, summary, profile?.title || title, !paired), bilingual: paired }, body }
 }

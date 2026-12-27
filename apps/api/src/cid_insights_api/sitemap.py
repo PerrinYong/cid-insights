@@ -27,6 +27,8 @@ _EDITION_FILE = (
     else Path(__file__).resolve().parents[4] / "apps/web/src/english/reports.json"
 )
 _EDITIONS = json.loads(_EDITION_FILE.read_bytes()) if _EDITION_FILE.is_file() else {}
+_PROFILE_FILE = _EDITION_FILE.with_name("profiles.json")
+_PROFILES = json.loads(_PROFILE_FILE.read_bytes()) if _PROFILE_FILE.is_file() else {}
 
 
 def _fingerprint(fields: list) -> int:
@@ -35,6 +37,37 @@ def _fingerprint(fields: list) -> int:
     for char in json.dumps(fields, ensure_ascii=False, separators=(",", ":")):
         value = (value * 31 + ord(char)) & 0xFFFFFFFF
     return value
+
+
+def _reviewed_profile(pid: str, project: dict) -> bool:
+    entry = _PROFILES.get(pid, {})
+    analysis = project.get("latest_analysis") or {}
+    editorial = analysis.get("editorial") or {}
+    evidence = project.get("evidence") or {}
+    if (
+        entry.get("index") is not True
+        or not all(
+            entry.get(key, "").strip() for key in ("title", "workflow", "technology", "limit")
+        )
+        or project.get("project_id") != pid
+        or project.get("analysis_status") != "approved"
+        or not (editorial.get("one_sentence") or "").strip()
+        or (project.get("primary_link_health") or {}).get("status") == "unsafe"
+        or evidence.get("project_id") != pid
+        or not evidence.get("evidence")
+    ):
+        return False
+    sources = [[e["source_type"], e["source_url"], e["excerpt"]] for e in evidence["evidence"]]
+    fields = [
+        project["project_name"],
+        project["status"],
+        project["primary_url"],
+        analysis["analysis_id"],
+        editorial["one_sentence"],
+        editorial["short_summary"],
+        sources,
+    ]
+    return entry["fingerprint"] == _fingerprint(fields)
 
 
 def _translated(report: dict) -> bool:
@@ -118,6 +151,10 @@ def build(origin: str, get: Callable[[str], dict], *, available: set[str] | None
             if row["analysis_status"] == "approved" and (row.get("one_sentence") or "").strip():
                 paths.append("/projects/" + project)
                 required.add(f"projects/{project}.json")
+                if _PROFILES.get(project, {}).get("index") is True and _reviewed_profile(
+                    project, document("projects/" + project)["project"]
+                ):
+                    paths.append("/en/projects/" + project)
     if len(seen) != count:
         raise ValueError("Incomplete projects")
     for report in catalog("macro-reports/index", "reports"):

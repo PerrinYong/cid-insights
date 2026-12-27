@@ -81,7 +81,7 @@ const routes = [
 
       <section v-if="latestReport">
         <header class="section-heading"><div><h2>最新综合分析</h2><p>数据与趋势回答“观察到了什么”，报告进一步解释这些观察可能意味着什么。</p></div><RouterLink class="text-link" to="/reports">进入分析报告 →</RouterLink></header>
-        <ReportCard :report="latestReport" />
+        <ReportCard :report="latestReport" :version="reports?.data_version" />
       </section>
 
       <AnalysisPrimer />

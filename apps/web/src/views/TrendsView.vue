@@ -16,7 +16,7 @@ import EvidenceGrade from '@/components/data/EvidenceGrade.vue'
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
 import {
-  loadProjectReferences,
+  loadTrendProjects,
   loadOverview,
   loadSignalIndex,
   loadTrendsAnalytics,
@@ -56,7 +56,7 @@ async function loadPageData(): Promise<void> {
     .catch((error: unknown) => {
       loadError.value = error instanceof Error ? error.message : '无法读取趋势数据。'
     })
-  void loadProjectReferences()
+  void loadTrendProjects()
     .then((payload) => { projectIndex.value = payload })
     .catch((error: unknown) => {
       projectIndexError.value =

@@ -26,6 +26,7 @@ COPY --from=builder /opt/cid-insights/venv /opt/cid-insights/venv
 
 # The sitemap and HTML renderer must check the same reviewed English editions.
 COPY apps/web/src/english/reports.json /opt/cid-insights/reports.json
+COPY apps/web/src/english/profiles.json /opt/cid-insights/profiles.json
 ENV CID_REPORT_EDITIONS=/opt/cid-insights/reports.json
 
 USER 10001:10001

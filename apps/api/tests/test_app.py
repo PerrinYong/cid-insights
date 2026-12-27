@@ -123,6 +123,8 @@ def test_report_projects_are_release_scoped_filtered_and_cacheable() -> None:
                     '{"projects":[{"project_id":"a","project_name":"项目甲","extra":"omit"},'
                     '{"project_id":"b","project_name":"乙"}]}'
                 )
+            elif path == "analytics/trends.json":
+                content = '{"insight_candidates":[{"representative_project_ids":["b","b"]}]}'
             elif path == "macro-reports/macro-report-test.json":
                 content = (
                     '{"report":{"report_id":"macro-report-test","report_type":"monthly"},'
@@ -147,6 +149,13 @@ def test_report_projects_are_release_scoped_filtered_and_cacheable() -> None:
     assert client.get(url.replace("r1", "r2")).status_code == 404
     assert client.get(url.replace("-test", "-week")).status_code == 404
     assert client.get(url.replace("macro-report-test", "index")).status_code == 404
+    trend_url = "/api/v1/web-releases/r1/trends/projects"
+    trends = client.get(trend_url)
+    assert trends.json()["projects"] == [{"project_id": "b", "project_name": "乙"}]
+    assert (
+        client.get(trend_url, headers={"If-None-Match": trends.headers["etag"]}).status_code == 304
+    )
+    assert client.get(trend_url.replace("r1", "r2")).status_code == 404
 
 
 def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> None:
@@ -158,6 +167,7 @@ def test_openapi_keeps_the_public_routes_and_submission_header_contract() -> Non
         "/api/v1/web-releases/current/documents/{document_path}",
         "/api/v1/web-releases/{release_id}/documents/{document_path}",
         "/api/v1/web-releases/{release_id}/reports/{report_id}/projects",
+        "/api/v1/web-releases/{release_id}/trends/projects",
         "/api/v1/admin/web-releases/current/documents/{document_path}",
         "/api/v1/reports",
         "/api/v1/reports/{report_id}",

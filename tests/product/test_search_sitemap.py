@@ -163,6 +163,44 @@ def test_missing_public_detail_is_not_advertised(documents):
         build("https://example.org", documents.__getitem__, available=set())
 
 
+def test_english_project_requires_matching_reviewed_sources(documents, monkeypatch):
+    from cid_insights_api import sitemap
+
+    pid = "project-1"
+    source = ["official_readme", "https://example.org/source", "Reviewed excerpt"]
+    project = {
+        "project_id": pid,
+        "project_name": "Demo",
+        "primary_url": "https://example.org/",
+        "status": "active",
+        "analysis_status": "approved",
+        "latest_analysis": {
+            "analysis_id": "a1",
+            "editorial": {"one_sentence": "正文", "short_summary": "摘要"},
+        },
+        "evidence": {
+            "project_id": pid,
+            "evidence": [dict(zip(("source_type", "source_url", "excerpt"), source, strict=True))],
+        },
+    }
+    documents["web-release-a/documents/projects/project-1.json"] = {"project": project}
+    entry = {
+        "fingerprint": sitemap._fingerprint(
+            ["Demo", "active", "https://example.org/", "a1", "正文", "摘要", [source]]
+        ),
+        "index": True,
+        "title": "Title",
+        "workflow": "Workflow",
+        "technology": "Technology",
+        "limit": "Limit",
+    }
+    monkeypatch.setitem(sitemap._PROFILES, pid, entry)
+    url = b"https://example.org/en/projects/project-1"
+    assert url in build("https://example.org", documents.__getitem__)
+    project["evidence"]["evidence"][0]["excerpt"] = "changed"
+    assert url not in build("https://example.org", documents.__getitem__)
+
+
 def test_english_report_sitemap_follows_reviewed_claims(documents, monkeypatch):
     from cid_insights_api import sitemap
 

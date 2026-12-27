@@ -1,5 +1,6 @@
 """Opt-in full URL audit of the loopback test stack, never the production host."""
 
+import os
 import re
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -8,7 +9,11 @@ from xml.etree import ElementTree as ET
 
 import httpx
 
-ORIGIN = "http://127.0.0.1:43881"
+ORIGIN = (
+    "http://127.0.0.1:43882"
+    if os.environ.get("CID_WEB_BASE_URL") == "http://127.0.0.1:43882"
+    else "http://127.0.0.1:43881"
+)
 
 
 def check() -> None:

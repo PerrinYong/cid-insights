@@ -1,7 +1,52 @@
 import { expect, test } from '@playwright/test'
 
-const origin = 'http://127.0.0.1:43881'
+const origin = process.env.CID_WEB_BASE_URL === 'http://127.0.0.1:43882'
+  ? 'http://127.0.0.1:43882' : 'http://127.0.0.1:43881'
 test.skip(process.env.CID_WEB_BASE_URL !== origin, 'Requires the local SEO test containers')
+
+test('reviewed report topics, English project evidence and scoped trend references', async ({ page, request }) => {
+  const current = await (await request.get('/api/v1/web-releases/current')).json()
+  test.skip(current.data_version !== 'data-5967e3a000c356516a17', 'Reviewed edition fixture')
+  const reports = [
+    ['26e58c4aad9d7b863620', '创作者工具工作流'], ['d23b16cdc783704769aa', '独立开发项目效率需求变化'],
+    ['1547e1091275e49470d6', '独立开发项目内容创作趋势'], ['5515b7e0871d6f5eac56', '2026年11月独立开发者月报'],
+  ]
+  const list = await (await page.goto('/reports'))!.text()
+  for (const [, topic] of reports) {
+    expect(list).toContain(topic)
+    await expect(page.locator('.report-topic').filter({ hasText: topic })).toHaveCount(1)
+  }
+  for (const [id, topic] of reports) {
+    const html = await (await page.goto('/reports/macro-report-' + id))!.text()
+    const title = html.match(/<title>([^<]+)<\/title>/)![1]
+    expect(title).toContain(topic)
+    expect(html).toContain('property="og:title" content="' + title + '"')
+    await expect(page.locator('.report-header .eyebrow')).toContainText(topic)
+    await expect(page).toHaveTitle(title)
+    await expect(page.locator('.report-header h1')).toHaveText(html.match(/<h1>([^<]+)<\/h1>/)![1])
+  }
+  const xml = await (await request.get('/sitemap.xml')).text()
+  for (const id of ['1e20ed78942043718789', '0d87980994c148308f7c', '0bdd0346f0e4b3c08fa7',
+    'f34ead4b74ff0f698149', '4abd17624a19874aaa43', '0c1446ab737b1cbd13cb', '2a810d11fe4025cd15e0']) {
+    const indexed = ['1e20ed78942043718789', '0d87980994c148308f7c'].includes(id)
+    const path = '/projects/project-' + id
+    const html = await (await page.goto('/en' + path))!.text()
+    expect(html).toContain('Costs and limits')
+    await expect(page.locator('.en-edition')).toContainText('Costs and limits')
+    expect(xml.includes(origin + '/en' + path)).toBe(indexed)
+    expect(html.includes('rel="canonical"')).toBe(indexed)
+    await expect(page.locator('link[hreflang]')).toHaveCount(indexed ? 2 : 0)
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', indexed ? /^index,/ : /^noindex,/)
+    const zh = await (await request.get(path)).text()
+    expect(zh.includes('hreflang="en" href="' + origin + '/en' + path)).toBe(indexed)
+  }
+  const requests: string[] = []
+  page.on('request', r => requests.push(r.url()))
+  await page.goto('/analytics/trends')
+  await expect(page.locator('.representative-projects a').first()).toBeAttached()
+  expect(requests.some(url => url.endsWith('/trends/projects'))).toBeTruthy()
+  expect(requests.some(url => url.endsWith('/projects/references.json'))).toBeFalsy()
+})
 
 test('first response remains readable without scripts and through a failed Vue data request', async ({ browser, page }) => {
   const reader = await browser.newPage({ javaScriptEnabled: false, viewport: page.viewportSize()! })

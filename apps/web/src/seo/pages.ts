@@ -1,4 +1,6 @@
 import { edition } from '@/english/editions'
+import { reviewedProfile } from '@/english/profiles'
+import { reportTopic } from './report-topics'
 import { chartTopic, metricName, topicName } from '@/content/metric-labels'
 import type { MacroReport, MatrixIndexItem, ProjectDetailPayload, SignalDetailPayload } from '@/types/serving'
 
@@ -8,6 +10,7 @@ export interface Page {
   description: string
   exclude?: boolean
   bilingual?: boolean
+  topic?: string
 }
 
 function page(heading: string, title: string, description: string, exclude = false): Page {
@@ -44,15 +47,17 @@ export function projectPage(project: ProjectDetailPayload['project']) {
   const scope = project.status === 'closed' ? '已关闭项目回顾'
     : project.status === 'developing' ? '开发中项目介绍'
     : approved ? '产品与技术分析' : '项目简介'
-  return page(name, [name, context, scope].filter(Boolean).join('｜'),
+  const result = page(name, [name, context, scope].filter(Boolean).join('｜'),
     editorial?.one_sentence || project.source_records[0]?.project_description || name, !approved)
+  return { ...result, bilingual: reviewedProfile(project)?.index === true }
 }
 
 export function reportPage(report: MacroReport) {
   const period = report.report_type === 'monthly' ? report.period_start.slice(0, 7) + ' 月报' : '独立开发者研究'
-  const result = page(report.title, report.title + '｜' + period, report.executive_summary,
+  const topic = reportTopic(report, report.data_version)
+  const result = page(report.title, topic || report.title + '｜' + period, report.executive_summary,
     report.report_type === 'weekly' || report.validation_status !== 'validated' || !report.executive_summary.trim())
-  return { ...result, bilingual: !!edition(report) }
+  return { ...result, topic, bilingual: !!edition(report) }
 }
 
 export function signalPage(detail: SignalDetailPayload) {

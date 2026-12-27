@@ -393,10 +393,18 @@ export async function loadMacroReportIndex(): Promise<MacroReportIndexPayload> {
 }
 
 export async function loadReportProjects(reportId: string): Promise<ProjectReferencePayload> {
+  return loadScopedProjects(`reports/${encodeURIComponent(reportId)}`)
+}
+
+export async function loadTrendProjects(): Promise<ProjectReferencePayload> {
+  return loadScopedProjects('trends')
+}
+
+async function loadScopedProjects(scope: string): Promise<ProjectReferencePayload> {
   if (!apiBaseUrl || projectReferencesPromise) return loadProjectReferences()
   const { release_id: releaseId } = await loadCurrentVersion()
-  if (!releaseId) throw new Error('无法确认当前报告的数据版本。')
-  const url = `${apiBaseUrl}/api/v1/web-releases/${encodeURIComponent(releaseId)}/reports/${encodeURIComponent(reportId)}/projects`
+  if (!releaseId) throw new Error('无法确认当前数据版本。')
+  const url = `${apiBaseUrl}/api/v1/web-releases/${encodeURIComponent(releaseId)}/${scope}/projects`
   const response = await fetch(url)
   // Older servers only expose the existing release-wide public reference index.
   if (response.status === 404) return loadProjectReferences()
