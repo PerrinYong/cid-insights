@@ -1,9 +1,12 @@
 <script setup lang="ts">
-withDefaults(
+import { ref } from 'vue'
+
+const props = withDefaults(
   defineProps<{
     title?: string
     summary?: string
     open?: boolean
+    lazy?: boolean
   }>(),
   {
     title: '研究详情',
@@ -11,10 +14,14 @@ withDefaults(
     open: false,
   },
 )
+const expanded = ref(props.open)
+function toggle(event: Event) {
+  expanded.value = (event.currentTarget as HTMLDetailsElement).open
+}
 </script>
 
 <template>
-  <details class="research-details panel" :open="open">
+  <details class="research-details panel" :open="open" @toggle="toggle">
     <summary>
       <span>
         <strong>{{ title }}</strong>
@@ -22,7 +29,7 @@ withDefaults(
       </span>
       <span aria-hidden="true"><span class="expand">展开</span><span class="collapse">收起</span></span>
     </summary>
-    <div class="research-details__content"><slot /></div>
+    <div v-if="!lazy || expanded" class="research-details__content"><slot /></div>
   </details>
 </template>
 

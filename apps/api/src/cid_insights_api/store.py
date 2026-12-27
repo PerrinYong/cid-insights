@@ -33,6 +33,7 @@ from cid_insights_api.database.mysql import (
     upsert_core_snapshot,
     upsert_metrics_from_document,
 )
+from cid_insights_api.database.public_reads import PublicReads
 from cid_insights_api.errors import ResourceDependencyMissing, SubmissionConflict
 
 RETRYABLE_TRANSACTION_ERROR_CODES = {1205, 1213}
@@ -246,6 +247,10 @@ class MySqlApiStore:
 
     def __init__(self, settings: MySqlSettings):
         self._settings = settings
+        self._public_reads = PublicReads(settings)
+
+    def close_public_reads(self) -> None:
+        self._public_reads.close()
 
     def health(self) -> dict[str, Any]:
         with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
@@ -1533,7 +1538,7 @@ class MySqlApiStore:
         )
 
     def current_web_release(self) -> dict[str, Any] | None:
-        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+        with self._public_reads.connection() as connection, connection.cursor() as cursor:
             cursor.execute(
                 """
                 SELECT r.release_id, r.released_at, r.source_revision, r.data_version,
@@ -1571,7 +1576,7 @@ class MySqlApiStore:
         )
 
     def current_web_release_document(self, path: str) -> WebReleaseDocument | None:
-        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+        with self._public_reads.connection() as connection, connection.cursor() as cursor:
             cursor.execute(
                 """
                 SELECT release_id, source_path, sha256, byte_count, payload
@@ -1583,7 +1588,7 @@ class MySqlApiStore:
         return self._web_release_document(row)
 
     def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None:
-        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+        with self._public_reads.connection() as connection, connection.cursor() as cursor:
             cursor.execute(
                 """
                 SELECT d.release_id, d.source_path, d.sha256, b.byte_count, b.payload

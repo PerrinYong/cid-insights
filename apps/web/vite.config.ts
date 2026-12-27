@@ -31,6 +31,8 @@ export default defineConfig({
     port: resolvePort('CID_WEB_PREVIEW_PORT', 43_173),
   },
   build: {
+    // The HTML renderer needs the actual hashed route files only in API-backed builds.
+    manifest: Boolean(process.env.VITE_CID_API_BASE_URL),
     sourcemap: true,
     chunkSizeWarningLimit: 850,
   },

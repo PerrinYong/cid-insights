@@ -1,22 +1,6 @@
-import entries from './introductions.json'
+import { fingerprint } from './fingerprint'
 import translations from './reports.json'
 import type { MacroReport } from '@/types/serving'
-
-// Translations belong to the public edition. Never apply old copy after the source changes.
-const introductions: Record<string, (string | number)[]> = entries
-
-export function introduction(id: string, source?: string) {
-  const entry = introductions[id]
-  if (!entry || !source) return ''
-  return fingerprint(source) === entry[0] ? String(entry[1]) : ''
-}
-
-// Detect changed editorial text, including non-BMP characters, in both runtimes.
-export function fingerprint(source: string) {
-  let value = 0
-  for (const char of source) value = (value * 31 + char.codePointAt(0)!) >>> 0
-  return value
-}
 
 interface Edition {
   generated: string

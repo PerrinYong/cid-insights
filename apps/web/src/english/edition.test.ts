@@ -1,6 +1,7 @@
 import type { MacroReport } from '@/types/serving'
 import { describe, expect, it } from 'vitest'
-import { edition, introduction } from './editions'
+import { edition } from './editions'
+import { introduction } from './introductions'
 import { catalogEn } from './catalog'
 import { esc, external } from './html'
 import { periodRange } from './resolve'

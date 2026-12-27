@@ -53,11 +53,15 @@ async function reports(id: string | undefined, query: Query, read: ReadDocument)
     const navigation = '<nav>' + filters.map(k => link('/reports' + (k === 'all' ? '' : '?type=' + k), label(k))).join('') + '</nav>'
     const rows = visible.filter(r => !query.type || query.type === 'all' || query.type === r.report_type)
     const cards: string[] = []
-    for (const r of rows) {
+    // Preserve the index order and cap the number of concurrent SSR subrequests.
+    const renderCard = async (r: typeof rows[number]) => {
       const detail = hasTranslation(r.report_id) ? await required<MacroReportDetailPayload>(read, 'macro-reports/' + r.report_id) : null
       const copy = detail?.report.report_id === r.report_id ? edition(detail.report) : undefined
-      cards.push(card('/reports/' + r.report_id, copy?.heading || label(r.report_type) + ' · ' + r.period_start,
-        copy?.summary || 'Original report available in Chinese.', label(r.report_type) + ' · ' + r.period_start + ' – ' + r.period_end))
+      return card('/reports/' + r.report_id, copy?.heading || label(r.report_type) + ' · ' + r.period_start,
+        copy?.summary || 'Original report available in Chinese.', label(r.report_type) + ' · ' + r.period_start + ' – ' + r.period_end)
+    }
+    for (let start = 0; start < rows.length; start += 4) {
+      cards.push(...await Promise.all(rows.slice(start, start + 4).map(renderCard)))
     }
     const about = section('About CID Insights', paragraph('CID Insights is built and maintained by Perrin Yong (石心), a cross-platform software engineer and product builder focused on developer tools and reliable AI agent systems.') +
       external('https://perrinyong.com/', 'Read Perrin’s blog'))

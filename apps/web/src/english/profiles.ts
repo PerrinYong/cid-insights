@@ -1,5 +1,5 @@
 import type { ProjectDetailPayload } from '@/types/serving'
-import { fingerprint } from './editions'
+import { fingerprint } from './fingerprint'
 import entries from './profiles.json'
 
 interface Profile {

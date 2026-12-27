@@ -7,11 +7,11 @@ import { matrixPage } from '@/seo/pages'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
+import RelatedProjects from '@/components/projects/RelatedProjects.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import {
   loadMatrixIndex,
   loadMatrixPage,
-  loadProjectReferences,
   type MatrixIndexItem,
   type ResearchResultPage,
 } from '@/data/serving'
@@ -23,17 +23,13 @@ const matrix = ref<MatrixIndexItem>()
 const resultPage = ref<ResearchResultPage>()
 const page = ref(1)
 const loadError = ref('')
-const projectNames = ref(new Map<string, string>())
 
 async function loadMatrix(): Promise<void> {
   loadError.value = ''
   resultPage.value = undefined
   try {
     const matrixId = String(route.params.matrixId)
-    const [index, references] = await Promise.all([loadMatrixIndex(), loadProjectReferences()])
-    projectNames.value = new Map(
-      references.projects.map((project) => [project.project_id, project.project_name]),
-    )
+    const index = await loadMatrixIndex()
     matrix.value = index.matrices.find((item) => item.matrix_id === matrixId)
     if (!matrix.value) throw new Error('未找到这个关系矩阵。')
     resultPage.value = await loadMatrixPage(matrixId, page.value)
@@ -117,10 +113,8 @@ useDetailHead(
             <div><dt>列内占比</dt><dd>{{ formatPercent(number(cell, 'column_share')) }}</dd></div>
             <div><dt>共现倍数</dt><dd>{{ number(cell, 'lift').toFixed(2) }}</dd></div>
           </dl>
-          <ResearchDetails :title="`查看 ${projectIds(cell).length} 个项目`" summary="项目用于解释这个组合，不代表质量或商业成功">
-            <div class="project-links">
-              <RouterLink v-for="projectId in projectIds(cell)" :key="projectId" :to="`/projects/${projectId}`">{{ projectNames.get(projectId) ?? '项目详情' }} →</RouterLink>
-            </div>
+          <ResearchDetails lazy :title="`查看 ${projectIds(cell).length} 个项目`" summary="项目用于解释这个组合，不代表质量或商业成功">
+            <RelatedProjects :ids="projectIds(cell)" />
           </ResearchDetails>
         </article>
       </section>
@@ -151,8 +145,7 @@ useDetailHead(
 .cell-card dl > div { padding: 12px 6px; }
 .cell-card dt { color: var(--ink-faint); font-size: 10px; }
 .cell-card dd { margin: 2px 0 0; font-family: var(--font-mono); }
-.project-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
-.project-links a { overflow: hidden; color: var(--blue); font-family: var(--font-mono); font-size: 11px; text-overflow: ellipsis; }
+
 .pagination { display: flex; gap: 14px; justify-content: center; align-items: center; }
 .pagination button { padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .pagination button:disabled { opacity: 0.45; }

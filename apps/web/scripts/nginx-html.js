@@ -1,3 +1,4 @@
+import { entryLinks } from '../src/seo/entry'
 import { resolveEnglish } from '../src/english/resolve'
 import fs from 'fs'
 import { render, resolvePage } from '../src/seo/render'
@@ -32,7 +33,8 @@ async function html(request) {
       const refs = await json(request, current.release_id + '/reports/' + id + '/projects')
       return refs || read('projects/references')
     }
-    const data = await json(request, current.release_id + '/documents/' + name + '.json')
+    const data = await json(request, current.release_id + (name === 'projects/index'
+      ? '/projects/catalog' : '/documents/' + name + '.json'))
     if (!data) return null
     // The names-only reference list has no version field. Its URL is release-pinned.
     const versions = [data, data.meta, data.report].filter(item => item && 'data_version' in item)
@@ -44,6 +46,10 @@ async function html(request) {
     const page = await (english ? resolveEnglish : resolvePage)(path, args, read)
     const result = render(shell, path, args, origin, page, current, english)
     if (current) request.headersOut['X-CID-Release'] = current.release_id
+    if (result.status === 200 && current) {
+      const links = entryLinks(path, args, english, current.release_id, __CID_VIEWS__)
+      result.html = result.html.replace('</head>', () => links + '</head>')
+    }
     if (result.status === 404 || path.startsWith('/admin/')) request.headersOut['X-Robots-Tag'] = 'noindex'
     request.return(result.status, result.html)
   } catch (error) {

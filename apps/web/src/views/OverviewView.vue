@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { metricName, shareChangeText } from '@/content/metric-labels'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 
 import EvidenceGrade from '@/components/data/EvidenceGrade.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -20,9 +20,9 @@ import {
 } from '@/data/serving'
 import { labelDimensionValue } from '@/taxonomy/labels'
 
-const overview = ref<OverviewPayload>()
-const signals = ref<SignalIndexPayload>()
-const reports = ref<MacroReportIndexPayload>()
+const overview = shallowRef<OverviewPayload>()
+const signals = shallowRef<SignalIndexPayload>()
+const reports = shallowRef<MacroReportIndexPayload>()
 const loadError = ref('')
 const signalError = ref('')
 const reportError = ref('')
@@ -65,13 +65,15 @@ async function loadPageData(): Promise<void> {
   loadError.value = ''
   try {
     overview.value = await loadOverview()
-    void loadSignals()
-    void loadReports()
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取总览数据。'
   }
 }
-onMounted(loadPageData)
+onMounted(() => {
+  void loadPageData()
+  void loadSignals()
+  void loadReports()
+})
 
 const metric = (id: string) => overview.value?.metrics.find((item) => item.metric_id === id)
 const calendarDate = (date: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date(date))

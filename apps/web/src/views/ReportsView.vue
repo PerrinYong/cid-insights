@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 import { useRoute } from 'vue-router'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -15,11 +15,24 @@ import {
 } from '@/data/serving'
 
 const route = useRoute()
-const macroReports = ref<MacroReportIndexPayload>()
-const digests = ref<ReportsPayload>()
+const macroReports = shallowRef<MacroReportIndexPayload>()
+const digests = shallowRef<ReportsPayload>()
 const loadError = ref('')
-async function loadPageData(): Promise<void> { loadError.value = ''; try { [macroReports.value, digests.value] = await Promise.all([loadMacroReportIndex(), loadReports()]) } catch (error) { loadError.value = error instanceof Error ? error.message : '无法读取分析报告。' } }
-onMounted(loadPageData)
+const digestError = ref('')
+async function loadPageData() {
+  loadError.value = ''
+  try { macroReports.value = await loadMacroReportIndex() }
+  catch { loadError.value = '暂时无法读取报告目录。' }
+}
+async function loadDigest() {
+  digestError.value = ''
+  try { digests.value = await loadReports() }
+  catch { digestError.value = '近期项目观察暂时无法读取。' }
+}
+onMounted(() => {
+  void loadPageData()
+  void loadDigest()
+})
 
 const selectedType = computed(() => typeof route.query.type === 'string' ? route.query.type : 'all')
 const publicReports = computed(() => (macroReports.value?.reports ?? []).filter((report) => report.report_type !== 'weekly'))
@@ -33,9 +46,9 @@ const typeTitle = computed(() => ({ monthly: '月度报告', trend: '长期趋�
     <SectionNav section="reports" :show-topic="publicReports.some((item) => item.report_type === 'topic')" />
     <header class="page-header"><div><h1 class="page-title">分析报告</h1><p class="page-lede">读月报了解当月新增，读趋势报告比较前后变化。先看结论，再核对案例和依据。</p></div></header>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
-    <DataLoadingNotice v-else-if="!macroReports || !digests" message="正在读取经过验证的报告…" />
+    <DataLoadingNotice v-else-if="!macroReports" message="正在读取经过验证的报告…" />
 
-    <template v-if="macroReports && digests">
+    <template v-if="macroReports">
       <section>
         <aside class="report-intro" aria-label="时间和样本范围">
           <h2>{{ typeTitle }}</h2>
@@ -45,7 +58,8 @@ const typeTitle = computed(() => ({ monthly: '月度报告', trend: '长期趋�
         <div v-else class="empty-report panel"><h3>当前没有这一类型的正式报告</h3><p>可以先阅读已有的月度与长期趋势报告。</p><RouterLink class="button" to="/reports">查看全部报告</RouterLink></div>
       </section>
 
-      <section v-if="digest" class="digest panel">
+      <div v-if="digestError"><DataLoadErrorNotice :message="digestError" @retry="loadDigest" /></div>
+      <section v-else-if="digest" class="digest panel">
         <div><h2>近期项目观察</h2><p>{{ digest.summary }}</p><small>{{ digest.selection_note }}</small></div>
         <dl><div><dt>项目</dt><dd>{{ digest.project_count }}</dd></div><div><dt>结论</dt><dd>{{ digest.claim_count }}</dd></div><div><dt>证据覆盖</dt><dd>{{ new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 }).format(digest.evidence_coverage) }}</dd></div></dl>
         <div class="digest__projects"><RouterLink v-for="project in digest.projects.slice(0,6)" :key="project.project_id" :to="`/projects/${project.project_id}`">{{ project.project_name }} <span aria-hidden="true">→</span></RouterLink></div>

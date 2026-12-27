@@ -10,16 +10,15 @@ import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
 import { chartTopic } from '@/content/metric-labels'
 import { chartCellText, chartColumnLabel } from '@/content/chart-reading'
+import RelatedProjects from '@/components/projects/RelatedProjects.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import {
   loadChartDatasetPage,
-  loadProjectReferences,
   type ResearchResultPage,
 } from '@/data/serving'
 
 const route = useRoute()
 const resultPage = ref<ResearchResultPage>()
-const projectNames = ref(new Map<string, string>())
 const serverPage = ref(1)
 const localPage = ref(1)
 const loadError = ref('')
@@ -43,14 +42,8 @@ async function loadPageData(): Promise<void> {
   loadError.value = ''
   resultPage.value = undefined
   try {
-    const [payload, references] = await Promise.all([
-      loadChartDatasetPage(datasetId.value, serverPage.value),
-      loadProjectReferences(),
-    ])
+    const payload = await loadChartDatasetPage(datasetId.value, serverPage.value)
     resultPage.value = payload
-    projectNames.value = new Map(
-      references.projects.map((project) => [project.project_id, project.project_name]),
-    )
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取完整图表数据。'
   }
@@ -76,7 +69,7 @@ useDetailHead(
     <DataLoadingNotice v-else-if="!resultPage" message="正在读取完整图表数据页…" />
     <template v-else>
       <div class="dataset-meta panel"><span>主题</span><strong>{{ chartTopic(datasetId).title }}</strong><span>第 {{ serverPage }} / {{ resultPage.page_count }}</span></div>
-      <section class="dataset-table panel"><table><thead><tr><th v-for="column in columns" :key="column">{{ chartColumnLabel(column, datasetId) }}</th><th>项目</th></tr></thead><tbody><tr v-for="(row, index) in rows" :key="index"><td v-for="column in columns" :key="column">{{ chartCellText(column, row[column], datasetId) }}</td><td><ResearchDetails v-if="projectIds(row).length" :title="`${projectIds(row).length} 个项目`" summary="查看项目"><div class="project-links"><RouterLink v-for="projectId in projectIds(row)" :key="projectId" :to="`/projects/${projectId}`">{{ projectNames.get(projectId) ?? '项目详情' }} →</RouterLink></div></ResearchDetails><span v-else>—</span></td></tr></tbody></table></section>
+      <section class="dataset-table panel"><table><thead><tr><th v-for="column in columns" :key="column">{{ chartColumnLabel(column, datasetId) }}</th><th>项目</th></tr></thead><tbody><tr v-for="(row, index) in rows" :key="index"><td v-for="column in columns" :key="column">{{ chartCellText(column, row[column], datasetId) }}</td><td><ResearchDetails lazy v-if="projectIds(row).length" :title="`${projectIds(row).length} 个项目`" summary="查看项目"><RelatedProjects :ids="projectIds(row)" /></ResearchDetails><span v-else>—</span></td></tr></tbody></table></section>
       <nav class="pagination" aria-label="数据集分页"><button :disabled="serverPage === 1 && localPage === 1" @click="localPage > 1 ? localPage -= 1 : serverPage -= 1">上一页</button><span>分组 {{ serverPage }} / {{ resultPage.page_count }} · 页码 {{ localPage }} / {{ localPageCount }}</span><button :disabled="serverPage === resultPage.page_count && localPage === localPageCount" @click="localPage < localPageCount ? localPage += 1 : serverPage += 1">下一页</button></nav>
     </template>
   </div>
@@ -90,8 +83,7 @@ useDetailHead(
 .dataset-table table { width: 100%; min-width: 900px; border-collapse: collapse; }
 .dataset-table th, .dataset-table td { padding: 9px 11px; border-bottom: 1px solid var(--line); text-align: left; font-size: 13px; vertical-align: top; }
 .dataset-table th { position: sticky; top: 0; color: var(--ink-faint); background: var(--surface); }
-.project-links { display: grid; gap: 5px; min-width: 180px; }
-.project-links a { color: var(--blue); }
+
 .pagination { display: flex; gap: 14px; align-items: center; justify-content: center; }
 .pagination button { padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .pagination button:disabled { opacity: 0.45; }

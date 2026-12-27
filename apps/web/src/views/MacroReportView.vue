@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch, watchEffect } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDetailHead } from '@/seo/head'
-import { reportPage } from '@/seo/pages'
+import { reportPage } from '@/seo/report-page'
 import { reportTopic } from '@/seo/report-topics'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -24,7 +24,7 @@ onMounted(async () => {
     // A direct link to a report remains readable without its catalogue.
   }
 })
-const detail = ref<MacroReportDetailPayload>()
+const detail = shallowRef<MacroReportDetailPayload>()
 const loadError = ref('')
 const projectNames = ref(new Map<string, string>())
 let requestNumber = 0

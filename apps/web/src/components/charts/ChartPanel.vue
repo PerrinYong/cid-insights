@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import '@/charts/echarts'
-
 import type { EChartsCoreOption } from 'echarts/core'
-import { ref } from 'vue'
-import VChart from 'vue-echarts'
+import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import type VChart from 'vue-echarts'
 
 import {
   downloadCsv,
@@ -32,6 +30,30 @@ const props = withDefaults(
 )
 
 const dataTableVisible = ref(false)
+const plot = ref<HTMLElement>()
+const renderer = shallowRef<typeof VChart>()
+const failed = ref(false)
+let observer: IntersectionObserver | undefined
+
+async function loadPlot() {
+  observer?.disconnect()
+  failed.value = false
+  try {
+    const chart = await import('@/charts/renderer')
+    renderer.value = chart.default
+  } catch {
+    failed.value = true
+  }
+}
+
+onMounted(() => {
+  if (!('IntersectionObserver' in window)) return void loadPlot()
+  observer = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) void loadPlot()
+  }, { rootMargin: '600px 0px' })
+  if (plot.value) observer.observe(plot.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
 
 function downloadChartData(): void {
   downloadCsv(props.downloadName, props.dataColumns, props.dataRows)
@@ -46,7 +68,10 @@ function downloadChartData(): void {
         <p>{{ subtitle }}</p>
       </div>
     </header>
-    <VChart class="chart" :option="option" :style="{ height }" autoresize />
+    <div ref="plot" class="chart" :style="{ height }">
+      <component :is="renderer" v-if="renderer" :option="option" autoresize />
+      <button v-else-if="failed" type="button" @click="loadPlot">图表加载失败，点击重试</button>
+    </div>
     <footer class="chart-panel__footer">
       <span>{{ note || '真实发布数据 · 收录日期不等于项目发布日期' }}</span>
       <div v-if="dataRows.length" class="chart-panel__actions">

@@ -3,7 +3,7 @@ import { filterProjects, searchableProjectText, sortProjects, type ProjectFilter
 import { filtered, missing, type Query } from '@/seo/pages'
 import type { ReadDocument } from '@/seo/render'
 import { catalogEn, label, page, terms } from './catalog'
-import { introduction } from './editions'
+import { introduction } from './introductions'
 import { reviewedProfile } from './profiles'
 import { card, esc, external, facts, grid, link, original, pager, paragraph, required, section, single } from './html'
 

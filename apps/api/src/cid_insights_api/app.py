@@ -146,6 +146,8 @@ def create_app(
             yield
         finally:
             await task
+            if isinstance(store, MySqlApiStore):
+                await asyncio.to_thread(store.close_public_reads)
 
     application = FastAPI(
         lifespan=lifespan,

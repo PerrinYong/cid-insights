@@ -1,3 +1,5 @@
+import { projectPage } from './project-page'
+import { reportPage } from './report-page'
 import { catalogEn, notFoundEn, unavailableEn } from '@/english/catalog'
 import type {
   AssociationIndexPayload, ChartIndexPayload, MacroReportDetailPayload, MacroReportIndexPayload, MatrixIndexPayload,
@@ -9,7 +11,7 @@ import { labelDimensionValue } from '@/taxonomy/labels'
 import { reportTopic } from './report-topics'
 import {
   catalog, chartPageSize, collectionPage, datasetPage, filtered, matrixPage, metadata, missing,
-  pagination, projectJumps, projectPage, reportPage, signalPage, unavailable, type Page, type Query,
+  pagination, projectJumps, signalPage, unavailable, type Page, type Query,
 } from './pages'
 
 export type ReadDocument = <T>(path: string) => Promise<T | null>

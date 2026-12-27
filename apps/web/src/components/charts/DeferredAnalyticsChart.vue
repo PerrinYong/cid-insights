@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
-import AnalyticsChart from '@/components/charts/AnalyticsChart.vue'
+import type AnalyticsChart from '@/components/charts/AnalyticsChart.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import { loadAnalyticsChart, type AnalyticsChartModule } from '@/data/serving'
 
 const props = defineProps<{ chartId: string }>()
 const host = ref<HTMLElement>()
-const module = ref<AnalyticsChartModule>()
+const module = shallowRef<AnalyticsChartModule>()
+const renderer = shallowRef<typeof AnalyticsChart>()
 const loadError = ref('')
 let observer: IntersectionObserver | undefined
 
@@ -15,13 +16,19 @@ async function loadChart(): Promise<void> {
   if (module.value) return
   loadError.value = ''
   try {
-    module.value = await loadAnalyticsChart(props.chartId)
+    const [data, component] = await Promise.all([
+      loadAnalyticsChart(props.chartId),
+      import('@/components/charts/AnalyticsChart.vue'),
+    ])
+    renderer.value = component.default
+    module.value = data
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '图表暂时不可用。'
   }
 }
 
 onMounted(() => {
+  if (!('IntersectionObserver' in window)) return void loadChart()
   observer = new IntersectionObserver(
     (entries) => {
       if (!entries.some((entry) => entry.isIntersecting)) return
@@ -38,8 +45,9 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <div ref="host" class="deferred-chart">
-    <AnalyticsChart
-      v-if="module"
+    <component
+      :is="renderer"
+      v-if="module && renderer"
       :spec="module.spec"
       :dataset="module.dataset"
       :drilldown-shard-size="module.drilldown_shard_size"

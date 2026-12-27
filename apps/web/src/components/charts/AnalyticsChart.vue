@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import '@/charts/echarts'
-
 import { computed, ref } from 'vue'
-import VChart from 'vue-echarts'
+import VChart from '@/charts/renderer'
 
 import { chartCellText, chartColumnLabel, chartDisplayText, chartReadingGuide, chartSourceRowIndex } from '@/content/chart-reading'
 import { chartFamilyName, chartTopic, timeBasisText } from '@/content/metric-labels'

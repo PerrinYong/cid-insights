@@ -2,7 +2,7 @@
 import { chartTheme } from '@/theme'
 import { comparisonQuestion, metricName, topicName } from '@/content/metric-labels'
 import type { EChartsCoreOption } from 'echarts/core'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, shallowRef } from 'vue'
 
 import ChartPanel from '@/components/charts/ChartPanel.vue'
 import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.vue'
@@ -27,10 +27,10 @@ import {
 } from '@/data/serving'
 import { labelDimensionValue } from '@/taxonomy/labels'
 
-const overview = ref<OverviewPayload>()
-const analytics = ref<AnalyticsPayload>()
-const projectIndex = ref<ProjectReferencePayload>()
-const signalIndex = ref<SignalIndexPayload>()
+const overview = shallowRef<OverviewPayload>()
+const analytics = shallowRef<AnalyticsPayload>()
+const projectIndex = shallowRef<ProjectReferencePayload>()
+const signalIndex = shallowRef<SignalIndexPayload>()
 const loadError = ref('')
 const projectIndexError = ref('')
 const selectedMonths = ref<12 | 24 | 0>(12)

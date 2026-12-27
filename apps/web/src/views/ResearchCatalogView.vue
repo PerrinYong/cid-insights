@@ -9,9 +9,9 @@ import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
 import { directionText, researchFields } from '@/content/research-fields'
 import { chartMetricText, chartValueText } from '@/content/chart-reading'
+import RelatedProjects from '@/components/projects/RelatedProjects.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import {
-  loadProjectReferences,
   loadResearchCatalog,
   loadResearchPage,
   type ResearchCatalogPayload,
@@ -21,10 +21,8 @@ import {
 const route = useRoute()
 const catalog = ref<ResearchCatalogPayload>()
 const resultPage = ref<ResearchResultPage>()
-const projectNames = ref(new Map<string, string>())
 const page = ref(1)
 const loadError = ref('')
-
 
 const collection = computed(() => String(route.params.collection))
 const meta = computed(() => collectionMeta[collection.value])
@@ -37,14 +35,8 @@ async function loadPageData(): Promise<void> {
   loadError.value = ''
   resultPage.value = undefined
   try {
-    const [catalogPayload, references] = await Promise.all([
-      loadResearchCatalog(),
-      loadProjectReferences(),
-    ])
+    const catalogPayload = await loadResearchCatalog()
     catalog.value = catalogPayload
-    projectNames.value = new Map(
-      references.projects.map((project) => [project.project_id, project.project_name]),
-    )
     const selectedCollection = catalogPayload.collections.find(
       (item) => item.collection === collection.value,
     )
@@ -108,9 +100,9 @@ function projectIds(item: Record<string, unknown>): string[] { return Array.isAr
     <section v-else-if="resultPage" class="record-list">
       <article v-for="(item, index) in resultPage.items" :key="`${resultPage.page}-${index}`" class="record-card panel">
         <div><span>{{ (resultPage.page - 1) * resultPage.items.length + index + 1 }}</span><h2>{{ recordTitle(item) }}</h2><p>{{ recordSummary(item) }}</p></div>
-        <ResearchDetails title="统计详情" summary="查看样本范围、统计方法与限制">
+        <ResearchDetails lazy title="统计详情" summary="查看样本范围、统计方法与限制">
           <dl class="field-list"><div v-for="([label, value], fieldIndex) in researchFields(item)" :key="fieldIndex"><dt>{{ label }}</dt><dd>{{ value }}</dd></div></dl>
-          <div v-if="projectIds(item).length" class="project-links"><strong>相关项目（{{ projectIds(item).length }}）</strong><div><RouterLink v-for="projectId in projectIds(item)" :key="projectId" :to="`/projects/${projectId}`">{{ projectNames.get(projectId) ?? '项目详情' }} →</RouterLink></div></div>
+          <div v-if="projectIds(item).length" class="project-links"><strong>相关项目（{{ projectIds(item).length }}）</strong><RelatedProjects :ids="projectIds(item)" /></div>
         </ResearchDetails>
       </article>
     </section>
@@ -139,8 +131,7 @@ function projectIds(item: Record<string, unknown>): string[] { return Array.isAr
 .field-list dd { white-space: pre-line; margin: 0; overflow-wrap: anywhere; }
 .field-list pre { max-height: 360px; margin: 0; overflow: auto; white-space: pre-wrap; font-size: 11px; }
 .project-links { margin-top: 18px; }
-.project-links > div { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
-.project-links a { padding: 4px 7px; border: 1px solid var(--line); border-radius: 5px; color: var(--blue); font-size: 11px; }
+
 .pagination { display: flex; gap: 14px; align-items: center; justify-content: center; }
 .pagination button { padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .pagination button:disabled { opacity: 0.45; }

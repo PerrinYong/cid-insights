@@ -1,4 +1,4 @@
-import { fingerprint } from '@/english/editions'
+import { fingerprint } from '@/english/fingerprint'
 import type { MacroReport } from '@/types/serving'
 
 type Header = Pick<MacroReport, 'report_id' | 'report_type' | 'title' | 'executive_summary'

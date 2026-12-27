@@ -1,6 +1,7 @@
 import { english } from '@/locale'
 import { createRouter, createWebHistory } from 'vue-router'
 
+import { loadMacroReport, loadMacroReportIndex, loadOverview, loadProject, loadSignalIndex, loadTrendsAnalytics } from '@/data/serving-client'
 import { hasAdminToken } from '@/data/admin-auth'
 import { routes } from '@/router/routes'
 import { routeHead } from '@/seo/head'
@@ -45,9 +46,27 @@ const router = createRouter({
   },
 })
 
-router.beforeEach((route) => {
+router.beforeEach((route, from) => {
   if (route.meta.requiresAdmin && !hasAdminToken()) {
     return { path: '/admin/login', query: { redirect: route.fullPath } }
+  }
+  // HTML covers deep links. Start SPA reads before Vue Router resolves the view chunk.
+  if (english || !from.matched.length || from.path === route.path) return
+  const start = (request: Promise<unknown>) => { void request.catch(() => {}) }
+  switch (route.name) {
+    case 'project': start(loadProject(String(route.params.id))); break
+    case 'macro-report': start(loadMacroReport(String(route.params.reportId))); break
+    case 'reports': start(loadMacroReportIndex()); break
+    case 'trends':
+      start(loadTrendsAnalytics())
+      start(loadSignalIndex())
+      start(loadOverview())
+      break
+    case 'overview':
+    case 'analytics':
+    case 'analytics-overview':
+    case 'analytics-monthly':
+      start(loadOverview())
   }
 })
 

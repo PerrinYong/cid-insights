@@ -240,7 +240,7 @@ test('the initial summary stays readable until the directory is complete', async
     await route.continue()
   })
   try {
-    await page.goto('/projects')
+    await page.goto('/projects', { waitUntil: 'domcontentloaded' })
     await expect(page.locator('.library[aria-busy=true]')).toBeAttached()
     await expect(page.locator('.cid-summary h1')).toBeVisible()
     await expect(page.locator('.footer')).not.toBeVisible()
@@ -254,4 +254,44 @@ test('the initial summary stays readable until the directory is complete', async
   expect(entry).toContain('从问题出发')
   expect(overview).toContain('产品领域分布')
   expect(overview).not.toContain('从问题出发')
+})
+
+test('primary data is hinted once and secondary content cannot block the first view', async ({ page }) => {
+  for (const [path, primary, secondary, selector] of [
+    ['/analytics', 'overview.json', 'analytics/signals/index.json', '.distribution-grid article'],
+    ['/reports', 'macro-reports/index.json', 'reports.json', '.report-card'],
+  ]) {
+    let release!: () => void
+    const hold = new Promise<void>(resolve => { release = resolve })
+    const pattern = '**/documents/' + secondary
+    await page.route(pattern, async route => { await hold; await route.continue() })
+    try {
+      const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
+      const url = '/api/v1/web-releases/' + response!.headers()['x-cid-release'] + '/documents/' + primary
+      expect(await response!.text()).toContain('as="fetch" crossorigin href="' + url + '"')
+      await expect(page.locator(selector).first()).toBeVisible()
+      await expect(page.locator('.cid-summary')).toHaveCount(0)
+      const reads = await page.evaluate(key => performance.getEntriesByName(location.origin + key).length, url)
+      expect(reads).toBe(1)
+    } finally {
+      release()
+      await page.unroute(pattern)
+    }
+  }
+})
+
+test('matrix project links are created only after expansion', async ({ request, page }) => {
+  const { release_id } = await (await request.get('/api/v1/web-releases/current')).json()
+  const { matrices } = await (await request.get('/api/v1/web-releases/' + release_id + '/documents/analytics/matrices/index.json')).json()
+  const reads: string[] = []
+  page.on('request', req => { if (req.url().endsWith('/projects/references.json')) reads.push(req.url()) })
+  await page.goto('/analytics/relationships/' + matrices[0].matrix_id)
+  const cell = page.locator('.cell-card details').first()
+  await expect(cell).toBeVisible()
+  await expect(cell.locator('a')).toHaveCount(0)
+  expect(reads).toHaveLength(0)
+  await cell.locator('summary').click()
+  await expect(cell.locator('a').first()).toBeVisible()
+  expect(await cell.locator('a').count()).toBeLessThanOrEqual(40)
+  expect(reads).toHaveLength(1)
 })

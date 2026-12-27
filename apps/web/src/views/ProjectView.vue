@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDetailHead } from '@/seo/head'
-import { projectPage } from '@/seo/pages'
+import { projectPage } from '@/seo/project-page'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
@@ -23,7 +23,7 @@ import { labelClaimKind, labelDimensionValue, labelSimilaritySignal } from '@/ta
 import type { EvidenceState } from '@/types/view-models'
 
 const route = useRoute()
-const detail = ref<ProjectDetailPayload>()
+const detail = shallowRef<ProjectDetailPayload>()
 const loadError = ref('')
 const loading = ref(true)
 let latestProjectLoadSequence = 0

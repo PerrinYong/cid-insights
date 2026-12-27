@@ -308,6 +308,13 @@ export async function loadProjectReferences(): Promise<ProjectReferencePayload> 
   return projectReferencesPromise
 }
 
+let projectNames: Promise<ReadonlyMap<string, string>> | undefined
+export function loadProjectNames() {
+  return projectNames ??= loadProjectReferences()
+    .then(({ projects }) => new Map(projects.map(item => [item.project_id, item.project_name])))
+    .catch(error => { projectNames = undefined; throw error })
+}
+
 export async function loadPresentation(): Promise<PresentationPayload> {
   presentationPromise = cacheUntilRejected(
     presentationPromise,
@@ -478,13 +485,29 @@ async function loadScopedProjects(scope: string): Promise<ProjectReferencePayloa
   return response.json()
 }
 
+// Concurrent navigation and view requests share one parse of each versioned detail.
+function recentDetails<T>(limit: number) {
+  const entries = new Map<string, Promise<T>>()
+  return (url: string) => {
+    const cached = entries.get(url)
+    if (cached) return cached
+    const request = fetchJson<T>(url)
+    entries.set(url, request)
+    if (entries.size > limit) entries.delete(entries.keys().next().value!)
+    void request.catch(() => { if (entries.get(url) === request) entries.delete(url) })
+    return request
+  }
+}
+const projectDetail = recentDetails<ProjectDetailPayload>(6)
+const reportDetail = recentDetails<MacroReportDetailPayload>(3)
+
 export async function loadMacroReport(
   reportId: string,
 ): Promise<MacroReportDetailPayload> {
   const url = await versionedDataUrl(
     `macro-reports/${encodeURIComponent(reportId)}.json`,
   )
-  return fetchJson<MacroReportDetailPayload>(url)
+  return reportDetail(url)
 }
 
 async function loadAnalyticsProjection(name: string): Promise<AnalyticsPayload> {
@@ -643,5 +666,5 @@ export function loadAdminVersionHistory(): Promise<VersionHistoryPayload> {
 
 export async function loadProject(projectId: string): Promise<ProjectDetailPayload> {
   const url = await versionedDataUrl(`projects/${encodeURIComponent(projectId)}.json`)
-  return fetchJson<ProjectDetailPayload>(url)
+  return projectDetail(url)
 }
