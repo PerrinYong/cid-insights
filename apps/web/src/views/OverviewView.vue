@@ -178,7 +178,7 @@ const percent = (value: number) => new Intl.NumberFormat('zh-CN', { style: 'perc
         <header class="section-heading"><div><h2>最新分析报告</h2><p>先读结论，再从报告里的案例核对它适用于哪些场景。</p></div><RouterLink class="text-link" to="/reports">查看全部报告 →</RouterLink></header>
         <DataLoadErrorNotice v-if="reportError" :message="reportError" @retry="loadReports" />
         <DataLoadingNotice v-else-if="!reports" message="正式报告正在单独加载…" />
-        <div v-else-if="publicReports.length" class="report-grid"><ReportCard v-for="report in publicReports" :key="report.report_id" :report="report" /></div>
+        <div v-else-if="publicReports.length" class="report-grid"><ReportCard v-for="report in publicReports" :key="report.report_id" :report="report" :version="reports?.data_version" /></div>
         <div v-else class="panel empty-block">暂时没有可阅读的报告。</div>
       </section>
 

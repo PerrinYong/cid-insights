@@ -1,3 +1,4 @@
+import type { ProjectFilters, ProjectSort } from '@/projects/project-explorer'
 import { getAdminToken } from '@/data/admin-auth'
 import type {
   AnalysisHealthPayload,
@@ -39,6 +40,7 @@ const apiBaseUrl = import.meta.env.VITE_CID_API_BASE_URL?.trim().replace(/\/+$/,
 let currentVersionPromise: Promise<CurrentServingVersion> | undefined
 let currentVersionRefreshPromise: Promise<CurrentServingVersion> | undefined
 let overviewPromise: Promise<OverviewPayload> | undefined
+let compactCatalog: Promise<ProjectCatalogPayload> | undefined
 let projectCatalogPromise: Promise<ProjectCatalogPayload> | undefined
 let projectSearchPromise: Promise<ProjectIndexPayload> | undefined
 let projectReferencesPromise: Promise<ProjectReferencePayload> | undefined
@@ -176,6 +178,70 @@ export async function loadOverview(): Promise<OverviewPayload> {
   return overviewPromise
 }
 
+async function directoryUrl(path: string) {
+  const { release_id } = await loadCurrentVersion()
+  if (!release_id) throw new Error('当前 Web Release 缺少版本标识。')
+  return `${apiBaseUrl}/api/v1/web-releases/${encodeURIComponent(release_id)}/projects/${path}`
+}
+
+export function loadDirectoryCatalog(): Promise<ProjectCatalogPayload> {
+  if (!apiBaseUrl) return loadProjectCatalog()
+  compactCatalog = cacheUntilRejected(compactCatalog, async () => {
+    const data = await fetchJson<ProjectCatalogPayload>(await directoryUrl('catalog'))
+    if (data.meta.data_version !== (await loadCurrentVersion()).data_version) throw new Error('Mixed releases')
+    return data
+  }, () => { compactCatalog = undefined })
+  return compactCatalog
+}
+
+// The static preview has no API. Production must never fan out to all search shards on failure.
+export async function searchDirectory(
+  filters: ProjectFilters, sort: ProjectSort, page: number, language: 'zh' | 'en',
+  signal: AbortSignal, localMatches: (rows: ServingProject[]) => ServingProject[],
+): Promise<ProjectPagePayload> {
+  if (!apiBaseUrl) {
+    const [catalog, index] = await Promise.all([loadProjectCatalog(), loadProjects()])
+    signal.throwIfAborted()
+    const matches = localMatches(index.projects)
+    const size = catalog.page_size
+    return { schema_version: '1.0', meta: catalog.meta, total: matches.length, page, page_size: size,
+      projects: matches.slice((page - 1) * size, page * size) }
+  }
+  const params = new URLSearchParams({ page: String(page), sort, language })
+  for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value)
+  const response = await fetch(await directoryUrl('search?' + params), { signal })
+  if (response.status === 409) throw new Error('项目库已更新，请刷新页面。')
+  if (!response.ok) throw new Error(`项目查询失败（${response.status}），请重试。`)
+  const data = await response.json() as ProjectPagePayload
+  if (data.page !== page || data.meta.data_version !== (await loadCurrentVersion()).data_version ||
+      data.projects.length > data.page_size) throw new Error('项目页与当前版本不一致，请刷新页面。')
+  return data
+}
+
+export async function exportDirectory(
+  filters: ProjectFilters, sort: ProjectSort, language: 'zh' | 'en',
+  localMatches: (rows: ServingProject[]) => ServingProject[],
+): Promise<ServingProject[]> {
+  if (!apiBaseUrl) return localMatches((await loadProjects()).projects)
+  const controller = new AbortController()
+  const read = (page: number) => searchDirectory(filters, sort, page, language, controller.signal, localMatches)
+  try {
+    const first = await read(1)
+    const rows = first.projects.slice()
+    const last = Math.ceil(first.total / first.page_size)
+    for (let page = 2; page <= last; page += 4) {
+      const pages = await Promise.all(Array.from({ length: Math.min(4, last - page + 1) },
+        (_, offset) => read(page + offset)))
+      for (const result of pages) rows.push(...result.projects)
+    }
+    if (rows.length !== first.total || new Set(rows.map(p => p.project_id)).size !== first.total)
+      throw new Error('Incomplete project export')
+    return rows
+  } finally {
+    controller.abort()
+  }
+}
+
 export async function loadProjectCatalog(): Promise<ProjectCatalogPayload> {
   projectCatalogPromise = cacheUntilRejected(
     projectCatalogPromise,
@@ -196,9 +262,10 @@ export async function loadProjectPage(page: number): Promise<ProjectPagePayload>
   const request = versionedDataUrl(`projects/pages/${String(page).padStart(3, '0')}.json`)
     .then((url) => fetchJson<ProjectPagePayload>(url))
     .catch((error) => {
-      projectPagePromises.delete(page)
+      if (projectPagePromises.get(page) === request) projectPagePromises.delete(page)
       throw error
     })
+  if (projectPagePromises.size >= 8) projectPagePromises.delete(projectPagePromises.keys().next().value!)
   projectPagePromises.set(page, request)
   return request
 }
@@ -208,18 +275,17 @@ export async function loadProjects(): Promise<ProjectIndexPayload> {
     projectSearchPromise,
     async () => {
       const catalog = await loadProjectCatalog()
-      const shards = await Promise.all(
-        Array.from({ length: catalog.search_shard_count }, (_value, index) =>
-          versionedDataUrl(
-            `projects/search/${String(index + 1).padStart(3, '0')}.json`,
-          ).then((url) => fetchJson<{ projects: ServingProject[] }>(url)),
-        ),
-      )
-      return {
-        schema_version: '1.0',
-        meta: catalog.meta,
-        projects: shards.flatMap((shard) => shard.projects),
+      const projects: ServingProject[] = []
+      for (let start = 1; start <= catalog.search_shard_count; start += 4) {
+        const count = Math.min(4, catalog.search_shard_count - start + 1)
+        const batch = await Promise.all(Array.from({ length: count }, async (_, offset) => {
+          const url = await versionedDataUrl(`projects/search/${String(start + offset).padStart(3, '0')}.json`)
+          return fetchJson<{ projects: ServingProject[] }>(url)
+        }))
+        for (const shard of batch) projects.push(...shard.projects)
       }
+      if (projects.length !== catalog.total) throw new Error('项目数据不完整，请重试。')
+      return { schema_version: '1.0', meta: catalog.meta, projects }
     },
     () => {
       projectSearchPromise = undefined
@@ -393,10 +459,18 @@ export async function loadMacroReportIndex(): Promise<MacroReportIndexPayload> {
 }
 
 export async function loadReportProjects(reportId: string): Promise<ProjectReferencePayload> {
+  return loadScopedProjects(`reports/${encodeURIComponent(reportId)}`)
+}
+
+export async function loadTrendProjects(): Promise<ProjectReferencePayload> {
+  return loadScopedProjects('trends')
+}
+
+async function loadScopedProjects(scope: string): Promise<ProjectReferencePayload> {
   if (!apiBaseUrl || projectReferencesPromise) return loadProjectReferences()
   const { release_id: releaseId } = await loadCurrentVersion()
-  if (!releaseId) throw new Error('无法确认当前报告的数据版本。')
-  const url = `${apiBaseUrl}/api/v1/web-releases/${encodeURIComponent(releaseId)}/reports/${encodeURIComponent(reportId)}/projects`
+  if (!releaseId) throw new Error('无法确认当前数据版本。')
+  const url = `${apiBaseUrl}/api/v1/web-releases/${encodeURIComponent(releaseId)}/${scope}/projects`
   const response = await fetch(url)
   // Older servers only expose the existing release-wide public reference index.
   if (response.status === 404) return loadProjectReferences()

@@ -1,3 +1,4 @@
+import values from './values.json'
 import type { Page } from '@/seo/pages'
 
 export function page(heading: string, description: string, title = heading, exclude = false): Page {
@@ -39,26 +40,7 @@ export const catalogEn: Record<string, Page> = {
 export const notFoundEn = page('Page not found', 'This address is missing from the current public edition. Try the project directory or reports.', undefined, true)
 export const unavailableEn = page('Data temporarily unavailable', 'Please try loading this page again in a moment.', undefined, true)
 
-const labels: Record<string, string> = {
-  ai_rewrite: 'AI rewriting', voice_qa: 'Voice Q&A', official_readme: 'Official README',
-  primary_domain: 'Product category', primary_jtbd: 'Main task', ai_role: 'Role of AI', ai_model: 'AI model',
-  target_user: 'Audience', user: 'Audience', human_need: 'User need', source_board: 'Directory section',
-  status: 'Listing status', capability: 'Feature', delivery_mode: 'Delivery', product_form: 'Product format',
-  technical_domain: 'Technology area', technology: 'Technology', technical_layer: 'Technology layer',
-  monetization_status: 'Commercial status', pricing_model: 'Pricing', open_source: 'Open source',
-  ai_tools: 'AI tools', cli: 'Command line', api: 'API', service_and_api: 'Services and APIs',
-  general_users: 'General users', web: 'Web app', local_first: 'Local-first', self_hosted: 'Self-hosted',
-  active: 'Active', developing: 'In development', closed: 'Closed', unknown: 'Unknown', none: 'None',
-  javascript: 'JavaScript', typescript: 'TypeScript', nodejs: 'Node.js', nextjs: 'Next.js', sqlite: 'SQLite',
-  mysql: 'MySQL', postgresql: 'PostgreSQL', react_native: 'React Native', fastapi: 'FastAPI', ffmpeg: 'FFmpeg',
-  ocr: 'OCR', webassembly: 'WebAssembly', hardware_and_iot: 'Hardware and IoT', marketing_growth: 'Marketing and growth',
-  social_entertainment: 'Social and entertainment', iso_week: 'Weekly', calendar_month: 'Monthly',
-  snapshot: 'Snapshot', matrix: 'Cross-tabulation', 'source-activity': 'Directory activity',
-  'validated-signals': 'Trend comparisons', watch: 'Watchlist', insufficient: 'Insufficient evidence',
-  moderate: 'Moderate evidence', strong: 'Strong evidence', approved: 'Analyzed', stale: 'Needs an update',
-  not_analyzed: 'Awaiting analysis', topic: 'In depth', trend: 'Trend report', monthly: 'Monthly report',
-  'metric-definitions': 'Metric definitions', 'period-populations': 'Period samples', 'rolling-windows': 'Rolling windows',
-}
+const labels: Record<string, string> = values
 export function label(value?: string | null): string {
   if (!value) return 'Unknown'
   if (Object.prototype.hasOwnProperty.call(labels, value)) return labels[value]

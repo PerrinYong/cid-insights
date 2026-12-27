@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { nextTick, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { loadProjects, loadReportProjects, readPublicDocument } from '@/data/serving-client'
+import { exportDirectory, loadDirectoryCatalog, searchDirectory, loadReportProjects, readPublicDocument } from '@/data/serving-client'
 import { downloadCsv } from '@/data/csv'
 import { label, terms } from '@/english/catalog'
-import { matchingProjects } from '@/english/projects'
+import { directoryQuery, matchingProjects } from '@/english/projects'
 import { resolveEnglish } from '@/english/resolve'
 import { notFoundEn, unavailableEn } from '@/english/catalog'
 import { applyHead } from '@/seo/head'
@@ -21,8 +21,10 @@ async function exportMatches() {
   exporting.value = true
   exportFailed.value = false
   try {
-    const { meta, projects } = await loadProjects()
-    const rows = matchingProjects(query, projects).map(p => ({
+    const { filters, sort } = directoryQuery(query)
+    const { meta } = await loadDirectoryCatalog()
+    const projects = await exportDirectory(filters, sort, 'en', rows => matchingProjects(query, rows))
+    const rows = projects.map(p => ({
       name: p.project_name, developer: p.developer_name, status: label(p.status), listed: p.collected_on,
       category: label(p.primary_domain), task: label(p.primary_jtbd), audience: terms(p.user_tags),
       formats: terms(p.product_forms), features: terms(p.capability_tags), technologies: terms(p.technology_tags),
@@ -38,6 +40,7 @@ async function exportMatches() {
   }
 }
 function read<T>(name: string): Promise<T | null> {
+  if (name === 'projects/index') return loadDirectoryCatalog() as Promise<T>
   if (name.startsWith('report-projects/')) return loadReportProjects(name.slice('report-projects/'.length)) as Promise<T>
   return readPublicDocument<T>(name)
 }
@@ -45,12 +48,17 @@ function read<T>(name: string): Promise<T | null> {
 const root = import.meta.env.BASE_URL + 'en'
 watch(() => route.fullPath, async (_, __, onCleanup) => {
   let stale = false
-  onCleanup(() => { stale = true })
+  const controller = new AbortController()
+  onCleanup(() => { stale = true; controller.abort() })
   result.value = undefined
   exportFailed.value = false
   const path = route.path.replace(/\/+$/, '') || '/'
   try {
-    const value = await resolveEnglish(path, route.query, read, async () => (await loadProjects()).projects)
+    const query = route.query
+    const value = await resolveEnglish(path, query, read, n => {
+      const { filters, sort } = directoryQuery(query)
+      return searchDirectory(filters, sort, n, 'en', controller.signal, rows => matchingProjects(query, rows))
+    })
     if (stale) return
     result.value = value.page === missing ? { page: notFoundEn, body: '' } : value
   } catch {

@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDetailHead } from '@/seo/head'
 import { reportPage } from '@/seo/pages'
+import { reportTopic } from '@/seo/report-topics'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
@@ -130,7 +131,7 @@ useDetailHead(
       <Breadcrumbs :current="detail.report.title" />
       <header class="report-header panel">
         <div>
-          <p class="eyebrow">{{ reportTypeLabel(detail.report.report_type) }} · 核心发现</p>
+          <p class="eyebrow">{{ reportTopic(detail.report, detail.report.data_version) || reportTypeLabel(detail.report.report_type) + ' · 核心发现' }}</p>
           <h1>{{ detail.report.title }}</h1>
           <p>{{ detail.report.executive_summary }}</p>
         </div>

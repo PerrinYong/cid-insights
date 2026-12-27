@@ -1,0 +1,111 @@
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+from cid_insights_api.app import create_app
+from cid_insights_api.project_search import DirectoryCache
+from cid_insights_api.store import WebReleaseDocument
+from fastapi.testclient import TestClient
+
+
+def row(name, date, domain="developer_tools"):
+    return {
+        "project_id": "project-" + name,
+        "project_name": name,
+        "developer_name": "Maker",
+        "collected_on": date,
+        "primary_domain": domain,
+        "analysis_status": "approved",
+        "user_tags": ["developers", "developers"],
+        "technology_tags": ["javascript"],
+        "product_forms": ["cli"],
+        "capability_tags": ["convert_files"],
+        "pricing_models": ["free", "仅个人免费"],
+        "one_sentence": "处理用户上传的图片",
+        "usage_contexts": ["批量转换文件格式"],
+        "status": "active",
+    }
+
+
+class PublicStore:
+    release = "r1"
+    reads = 0
+    incomplete = False
+
+    def current_web_release(self):
+        return {"release_id": self.release, "data_version": self.release}
+
+    def web_release_document(self, release_id, path):
+        assert release_id == self.release
+        payload = {
+            "projects/index.json": {
+                "total": 4,
+                "page_size": 2,
+                "search_shard_count": 2,
+                "meta": {"data_version": release_id},
+                "facets": {"pricing_model": ["free", "仅个人免费"]},
+            },
+            "presentation.json": {"value_labels": {"status": {"active": "线上可用"}}},
+        }[path]
+        content = json.dumps(payload)
+        return WebReleaseDocument(release_id, path, "test", len(content), content)
+
+    def project_shards(self, release_id, count):
+        assert release_id == self.release and count == 2
+        self.reads += 1
+        yield json.dumps({"projects": [row("中", "2026-02-01"), row("波", None)]})
+        if not self.incomplete:
+            yield json.dumps(
+                {"projects": [row("安", "2026-02-01"), row("丁", "2024-01-01", "other")]}
+            )
+
+
+def test_directory_query_contract_and_parity():
+    store = PublicStore()
+    client = TestClient(create_app(store=store))
+    base = "/api/v1/web-releases/r1/projects/"
+    assert client.get(base + "catalog").json()["facets"]["pricing_model"] == ["free"]
+    assert store.reads == 0
+
+    def search(**params):
+        response = client.get(base + "search", params=params)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["meta"]["data_version"] == "r1"
+        assert data["page"] == params.get("page", 1)
+        assert len(data["projects"]) <= data["page_size"] == 2
+        return data["total"], "".join(r["project_name"] for r in data["projects"])
+
+    filters = dict(analysis="approved", user="developers", domain="developer_tools")
+    assert search(**filters) == (3, "安中")
+    assert search(**filters, page=2) == (3, "波")
+    assert search(**filters, page=3) == (3, "")
+    assert search(sort="collected_asc") == (4, "丁安")
+    assert search(sort="name_asc") == (4, "安波")
+    assert search(sort="name_desc") == (4, "中丁")
+    assert search(technology="javascript", pricingModel="仅个人免费") == (4, "安中")
+    assert search(technology="python") == (0, "")
+    for text in ["  mAkEr ", "批量转换", "开发工具", "线上可用", "developer_tools"]:
+        assert search(search=text)[0] > 0
+    assert search(search="command line", language="en")[0] == 4
+    assert search(search="command line")[0] == 0
+    for params in [{"page": 0}, {"sort": "invalid"}, {"private": "x"}, {"search": "x" * 2049}]:
+        assert client.get(base + "search", params=params).status_code == 422
+    assert store.reads == 1
+
+
+def test_single_flight_and_atomic_version_switch():
+    store = PublicStore()
+    cache = DirectoryCache()
+    with ThreadPoolExecutor(4) as pool:
+        results = list(pool.map(lambda _: cache.get(store, "r1"), range(8)))
+    assert all(r is results[0] for r in results) and store.reads == 1
+    client = TestClient(create_app(store=store))
+    path = "/api/v1/web-releases/{}/projects/search"
+    assert client.get(path.format("r1")).status_code == 200
+    store.release = "r2"
+    store.incomplete = True
+    assert client.get(path.format("r2")).status_code == 503
+    assert client.get(path.format("r1")).json()["meta"]["data_version"] == "r1"
+    store.incomplete = False
+    assert client.get(path.format("r2")).json()["meta"]["data_version"] == "r2"
+    assert client.get(path.format("r1")).status_code == 409

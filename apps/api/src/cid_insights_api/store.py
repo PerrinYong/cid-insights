@@ -78,6 +78,7 @@ class ApiStore(Protocol):
     def current_web_release(self) -> dict[str, Any] | None: ...
     def current_web_release_document(self, path: str) -> WebReleaseDocument | None: ...
     def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None: ...
+    def project_shards(self, release_id: str, count: int) -> Iterator[str]: ...
     def web_release_paths(self, release_id: str) -> set[str]: ...
     def current_insight_reports(self) -> list[dict[str, Any]]: ...
     def insight_report(self, report_id: str) -> dict[str, Any] | None: ...
@@ -1594,6 +1595,23 @@ class MySqlApiStore:
             )
             row = cursor.fetchone()
         return self._web_release_document(row)
+
+    def project_shards(self, release_id: str, count: int) -> Iterator[str]:
+        """One connection, bounded batches, no historical or private documents."""
+        paths = (f"projects/search/{n:03}.json" for n in range(1, count + 1))
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            for batch in batched(paths, 4):
+                cursor.execute(
+                    """
+                    SELECT d.source_path, b.payload FROM web_release_documents d
+                    JOIN web_release_document_blobs b ON b.sha256=d.sha256
+                    WHERE d.release_id=%s AND d.source_path IN %s
+                    """,
+                    (release_id, batch),
+                )
+                documents = {r["source_path"]: r["payload"] for r in cursor.fetchall()}
+                for path in batch:
+                    yield documents[path]
 
     def web_release_paths(self, release_id: str) -> set[str]:
         """Check deliverability in one query without reading thousands of project bodies."""

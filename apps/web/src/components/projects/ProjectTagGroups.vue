@@ -1,10 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 import type { ServingProject } from '@/data/serving'
 import { topicName } from '@/content/metric-labels'
 import { labelDimensionValue } from '@/taxonomy/labels'
 
+const expanded = ref(false)
+function toggle(event: Event) {
+  expanded.value = (event.currentTarget as HTMLDetailsElement).open
+}
 const props = defineProps<{ project: ServingProject; compact?: boolean }>()
 type Tag = { label: string; value: string }
 type Group = { name: string; tags: Tag[] }
@@ -57,9 +61,9 @@ const summary = computed(() => {
     <div v-if="summary.length" class="project-tags__summary" aria-label="主要分析标签">
       <span v-for="tag in summary" :key="`${tag.label}-${tag.value}`" class="chip"><small>{{ tag.label }}</small>{{ tag.value }}</span>
     </div>
-    <details v-if="total > summary.length" class="project-tags__details">
+    <details v-if="total > summary.length" class="project-tags__details" @toggle="toggle">
       <summary>查看全部 {{ total }} 项标签</summary>
-      <div class="project-tags__groups">
+      <div v-if="expanded" class="project-tags__groups">
         <section v-for="group in groups" :key="group.name">
           <h4>{{ group.name }}</h4>
           <div><span v-for="tag in group.tags" :key="`${tag.label}-${tag.value}`"><small>{{ tag.label }}</small>{{ tag.value }}</span></div>

@@ -1,0 +1,53 @@
+{
+  "project-0bdd0346f0e4b3c08fa7": {
+    "fingerprint": 1302484914,
+    "title": "回棚单 · Checking revised dubbing scripts before a pickup session",
+    "workflow": "A director cuts a line and adds another elsewhere. The script still has the same number of lines, so a line count alone would miss both edits. The directory describes a browser tool that matches stable line IDs, flags wording, casting and punctuation changes, and lets the coordinator decide which lines each actor needs to record again.",
+    "technology": "The listing describes offline use in a desktop browser. It credits OpenAI Codex as a development tool. That does not establish that a model processes the script.",
+    "limit": "The listing offered a free sample and quoted a one-time price of CNY 9.90 to use your own scripts. Current terms and the handling of duplicate or renumbered IDs remain unverified."
+  },
+  "project-f34ead4b74ff0f698149": {
+    "fingerprint": 2389368481,
+    "title": "AI Room Design · Comparing a renovation with the original room photo",
+    "workflow": "For an occupied room, start with the furniture already in the photo. For an empty room, try virtual staging. The directory lists six styles, including Japandi and Scandinavian. Drag the divider over the image to see which furnishings and finishes changed.",
+    "technology": "The listing documents photo input and a comparison slider. The underlying model, photo retention period and accuracy of room dimensions are unknown. Treat the output as a visual concept when checking whether furniture fits.",
+    "limit": "The directory quoted $9.99 for 60 generations or $19.99 for 200, with no subscription or credit expiry. The review could not confirm those offers on the product site."
+  },
+  "project-1e20ed78942043718789": {
+    "fingerprint": 1107769061,
+    "index": true,
+    "title": "Magpie Insights · Where did my Claude Code and Codex budget go?",
+    "workflow": "Install Insights in magpie 0.1.2836 or later. When costs rise, put project folders on one axis of the pivot table and models on the other. Compare the busiest combinations with each account’s quota window and reset time. If a request failed, the failure view groups retries by cause and indicates whether you need to intervene.",
+    "technology": "The plugin README says it keeps a local copy of request records for up to 366 days. Asking the optional assistant a question sends the conversation, a text snapshot of the current view and data read by its tools to the chosen model through magpie. Review the visible project and account information before asking.",
+    "limit": "A forecast can help you decide which account to check first. A change in workload can move the predicted exhaustion date. The repository lists an MIT license and the directory calls the plugin free. Neither establishes the price of model requests."
+  },
+  "project-4abd17624a19874aaa43": {
+    "fingerprint": 2746856965,
+    "title": "StorySongGift · Turning a shared memory into a song and gift card",
+    "workflow": "For a wedding or birthday, describe a shared memory, revise the draft lyrics and mark the pronunciation of names before ordering. The listing says a recipient can scan the digital record card to hear the finished song.",
+    "technology": "The directory credits AI assistance and describes delivery by scannable card. It does not identify the generation model or say how long the link will work. A buyer may want to confirm how to keep a copy.",
+    "limit": "The submission described free lyric editing and a one-time purchase starting at $14.99 for personal gifting. Commercial use, current prices and delivery times were not verified."
+  },
+  "project-0c1446ab737b1cbd13cb": {
+    "fingerprint": 3181628715,
+    "title": "小猫地图 · Mapping street cat encounters in WeChat",
+    "workflow": "The directory suggests searching for 小猫地图 in WeChat. A map entry marks where you saw a street cat. A pet profile records life with your own cat, while the community feed lets owners share updates.",
+    "technology": "The listing identifies a WeChat mini program. It does not describe how duplicate sightings are resolved, whether map entries connect to pet profiles or who can see precise locations.",
+    "limit": "The review could not confirm the features in WeChat. Check location visibility before posting a sighting. The submitted description gives no pricing information."
+  },
+  "project-0d87980994c148308f7c": {
+    "fingerprint": 4038227994,
+    "index": true,
+    "title": "榫卯 · How to take apart a Chinese wood joint in 3D",
+    "workflow": "Choose one of 22 joints, a 14-piece stool or a 30-piece Ming-style chair. Drag a part until the viewer highlights the piece blocking it. Move the cutting plane through the joint, then try moving the obstruction first. The chair comes apart in 21 steps.",
+    "technology": "The author describes testing pairs of solid parts along six directions for collisions at half-millimetre intervals. The viewer runs in HTML, CSS and JavaScript. Editing the models requires Node.js 22 or later and Manifold. A 3MF download lays out the named parts with 0.25 mm clearance between mating surfaces.",
+    "limit": "The stool and chair need a 210 mm print bed and the curved armrest needs supports. The author checked slicing. The fit of printed parts still needs testing. The site can be explored without registration. No sales or download revenue is documented."
+  },
+  "project-2a810d11fe4025cd15e0": {
+    "fingerprint": 3277471156,
+    "title": "悠米X · Following a creator’s video archive on Windows and Mac",
+    "workflow": "The listing describes pasting a creator’s profile link to save existing posts, then subscribing to collect new uploads. Spoken material can be transcribed. It names 13 platforms including Douyin, Xiaohongshu and Bilibili.",
+    "technology": "The directory says videos are stored on the computer. It does not say where transcription runs or how quickly a subscription picks up new posts.",
+    "limit": "The listing describes free processing for individual posts and membership for batches. The website was unavailable during review. Current prices, platform coverage and transcription terms remain unverified."
+  }
+}

@@ -6,6 +6,7 @@ import type {
 } from '@/types/serving'
 import { chartTopic, metricName, topicName } from '@/content/metric-labels'
 import { labelDimensionValue } from '@/taxonomy/labels'
+import { reportTopic } from './report-topics'
 import {
   catalog, chartPageSize, collectionPage, datasetPage, filtered, matrixPage, metadata, missing,
   pagination, projectJumps, projectPage, reportPage, signalPage, unavailable, type Page, type Query,
@@ -96,7 +97,8 @@ async function reports(id: string | undefined, query: Query, read: ReadDocument)
   const visible = index.reports.filter(row => row.report_type !== 'weekly')
   if (!id) return { page: catalog['/reports'], body: list(visible
     .filter(row => !query.type || query.type === 'all' || row.report_type === query.type)
-    .map(row => link('/reports/' + row.report_id, row.title) + paragraph(row.executive_summary))) }
+    .map(row => paragraph(reportTopic(row, index.data_version)) +
+      link('/reports/' + row.report_id, row.title) + paragraph(row.executive_summary))) }
   if (!visible.some(row => row.report_id === id)) return notFound
   const { report } = required(await read<MacroReportDetailPayload>('macro-reports/' + id))
   if (report.report_id !== id || report.report_type === 'weekly' || report.validation_status !== 'validated')
@@ -206,7 +208,8 @@ export function render(shell: string, path: string, query: Query, base: string, 
   }
   const menu = english ? catalogEn : catalog
   const ui = '<main class="cid-summary"><nav>' + Object.keys(menu).filter(key => !menu[key].exclude)
-    .map(key => link((english ? '/en' : '') + key, menu[key].heading)).join(' · ') + '</nav><h1>' + escape(page.heading) +
+    .map(key => link((english ? '/en' : '') + key, menu[key].heading)).join(' · ') + '</nav>' +
+    paragraph(page.topic) + '<h1>' + escape(page.heading) +
     '</h1>' + paragraph(page.description) + body + '</main>'
   const html = shell.replace(/<title>[^<]*<\/title>/, () => '<title>' + escape(head.title) + '</title>' + extra)
     .replace(/(<meta\s+(?:name|property)="([^"]+)"\s+content=")[^"]*"/g,

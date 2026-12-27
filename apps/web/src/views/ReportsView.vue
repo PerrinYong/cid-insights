@@ -41,7 +41,7 @@ const typeTitle = computed(() => ({ monthly: '月度报告', trend: '长期趋�
           <h2>{{ typeTitle }}</h2>
           <p>{{ visibleReports.length }} 份公开正式报告 · 每份报告单独标明收录时段，具体比较范围见各条结论。</p>
         </aside>
-        <div v-if="visibleReports.length" class="report-grid"><ReportCard v-for="report in visibleReports" :key="report.report_id" :report="report" /></div>
+        <div v-if="visibleReports.length" class="report-grid"><ReportCard v-for="report in visibleReports" :key="report.report_id" :report="report" :version="macroReports.data_version" /></div>
         <div v-else class="empty-report panel"><h3>当前没有这一类型的正式报告</h3><p>可以先阅读已有的月度与长期趋势报告。</p><RouterLink class="button" to="/reports">查看全部报告</RouterLink></div>
       </section>
 

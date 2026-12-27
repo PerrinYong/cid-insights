@@ -13,6 +13,10 @@ DATA = ROOT / VERSION
 
 
 class Fixture:
+    def project_shards(self, release_id, count):
+        for n in range(1, count + 1):
+            yield self.web_release_document(release_id, f"projects/search/{n:03}.json").content
+
     def web_release_paths(self, release_id):
         paths = {path.relative_to(DATA).as_posix() for path in DATA.rglob("*.json")}
         if release_id == "web-release-incomplete":
