@@ -256,29 +256,35 @@ test('the initial summary stays readable until the directory is complete', async
   expect(overview).not.toContain('从问题出发')
 })
 
-test('primary data is hinted once and secondary content cannot block the first view', async ({ page }) => {
-  for (const [path, primary, secondary, selector] of [
-    ['/analytics', 'overview.json', 'analytics/signals/index.json', '.distribution-grid article'],
-    ['/reports', 'macro-reports/index.json', 'reports.json', '.report-card'],
-  ]) {
+for (const [path, primary, secondary, selector] of [
+  ['/analytics', 'overview.json', 'analytics/signals/index.json', '.distribution-grid article'],
+  ['/reports', 'macro-reports/index.json', 'reports.json', '.report-card'],
+]) {
+  test('primary data loads once while secondary content is pending on ' + path, async ({ page }) => {
     let release!: () => void
     const hold = new Promise<void>(resolve => { release = resolve })
     const pattern = '**/documents/' + secondary
-    await page.route(pattern, async route => { await hold; await route.continue() })
+    let intercepted = false
+    await page.route(pattern, async route => {
+      intercepted = true
+      await hold
+      await route.continue()
+    })
     try {
       const response = await page.goto(path, { waitUntil: 'domcontentloaded' })
       const url = '/api/v1/web-releases/' + response!.headers()['x-cid-release'] + '/documents/' + primary
       expect(await response!.text()).toContain('as="fetch" crossorigin href="' + url + '"')
       await expect(page.locator(selector).first()).toBeVisible()
       await expect(page.locator('.cid-summary')).toHaveCount(0)
+      await expect.poll(() => intercepted).toBe(true)
       const reads = await page.evaluate(key => performance.getEntriesByName(location.origin + key).length, url)
       expect(reads).toBe(1)
     } finally {
       release()
-      await page.unroute(pattern)
+      await page.unrouteAll({ behavior: 'wait' })
     }
-  }
-})
+  })
+}
 
 test('matrix project links are created only after expansion', async ({ request, page }) => {
   const { release_id } = await (await request.get('/api/v1/web-releases/current')).json()
