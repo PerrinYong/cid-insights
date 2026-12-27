@@ -78,7 +78,7 @@ const icpNumber = import.meta.env.VITE_CID_ICP_NUMBER?.trim()
   left: 8px;
   padding: 8px 12px;
   border-radius: 6px;
-  color: #fff;
+  color: var(--canvas);
   background: var(--ink);
   transform: translateY(-150%);
 }

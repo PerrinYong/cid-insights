@@ -3,6 +3,7 @@ import { topicName } from './metric-labels'
 import { labelDimensionValue } from '@/taxonomy/labels'
 
 const labels: Record<string, string> = {
+  sample_size: '样本数',
   period_id: '收录周期', end_period_id: '最后一个周期', period_ids: '包含的周期', start: '起始日期',
   end: '结束日期', status: '周期状态', grain: '统计频率', observed_days: '观察天数', total_days: '总天数',
   window_size: '合并的周期数', observation_ids: '观测记录数', value: '项目占比', coverage: '资料可确认的比例',
@@ -41,9 +42,22 @@ const codes: Record<string, string> = {
   increasing: '上升', decreasing: '下降', stable: '平稳', insufficient: '证据不足',
 }
 const ratios = new Set(['coverage', 'analysis_coverage', 'repeat_developer_share', 'value', 'relative_share_change', 'confidence_level', 'baseline_share', 'recent_share',
-  'recent_coverage', 'baseline_coverage', 'low', 'high'])
+  'recent_coverage', 'baseline_coverage', 'row_share', 'column_share', 'support', 'share', 'low', 'high'])
 const internal = new Set(['analytics_run_id', 'comparison_id', 'rolling_window_id', 'series_id',
   'trend_id', 'project_ids', 'public_name', 'public_description'])
+
+export function reportStatistic(path: string, value: string | number | boolean | null): string {
+  const key = path.split('.').pop() ?? ''
+  const label = labels[key] ?? chartColumnLabel(key)
+  const name = label === key ? '统计值' : label
+  if (typeof value === 'number' && ['q_value', 'p_value'].includes(key) && value > 0 && value < 0.001) {
+    return name + ' ' + value.toExponential(2)
+  }
+  if (key === 'share_change_pp' && typeof value === 'number') {
+    return '占比变化 ' + (value > 0 ? '+' : '') + chartValueText(key, value) + ' 个百分点'
+  }
+  return name + ' ' + fieldText(key, value, {})
+}
 
 export function directionText(direction: string): string {
   return codes[direction] ?? '方向未确定'

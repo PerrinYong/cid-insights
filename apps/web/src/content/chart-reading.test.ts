@@ -1,8 +1,17 @@
-import { researchFields } from './research-fields'
+import { reportStatistic, researchFields } from './research-fields'
 import { describe, expect, it } from 'vitest'
 import { chartCellText, chartColumnLabel, chartDisplayText, chartMetricText, chartReadingGuide, chartSourceRowIndex, chartValueText } from './chart-reading'
 
 describe('chart reading presentation', () => {
+  it('keeps report units, nonzero q values and evidence language intact', () => {
+    expect(reportStatistic('recent_share', .3234)).toBe('近期占比 32.3%')
+    expect(reportStatistic('cells.0.row_share', .25)).toContain('25%')
+    expect(reportStatistic('share_change_pp', 16.111)).toBe('占比变化 +16.1 个百分点')
+    expect(reportStatistic('q_value', 5.77e-9)).toContain('5.77e-9')
+    expect(reportStatistic('comparable', false)).toBe('是否可比 否')
+    expect(reportStatistic('source_adjusted_direction', 'increasing')).toContain('上升')
+    expect(reportStatistic('recent_coverage', null)).toContain('暂无数据')
+  })
   it('labels dimensions and categories without mutating their underlying identifiers', () => {
     expect(chartDisplayText('primary_domain__product_form')).toBe('项目领域 × 产品形态')
     expect(chartCellText('category', 'productivity', 'chart-dataset-snapshot-primary_domain')).toBe('效率工具')

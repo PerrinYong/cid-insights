@@ -79,7 +79,7 @@ onMounted(loadPageData)
 </template>
 
 <style scoped>
-.causal-warning { padding: 14px 18px; border-left: 3px solid var(--gold); color: #6e4a13; background: #fbf4e7; }
+.causal-warning { padding: 14px 18px; border-left: 3px solid var(--gold); color: var(--gold-strong); background: var(--gold-soft); }
 .boundary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; align-items: center; padding: 24px; }
 .boundary h2 { margin: 4px 0 8px; }
 .boundary p { margin-bottom: 0; color: var(--ink-soft); }

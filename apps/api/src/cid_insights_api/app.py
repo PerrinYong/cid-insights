@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import gzip
+import json
+import re
 import zlib
 from collections.abc import Awaitable, Callable
 from io import BytesIO
@@ -118,7 +120,7 @@ def create_app(
 
     application = FastAPI(
         title="CID Insights API",
-        version="1.0.0",
+        version="1.1.0",
         description=("Public read API and authenticated submission boundary for CID Insights."),
     )
     application.state.store = store
@@ -265,6 +267,46 @@ def create_app(
         if document is None:
             raise HTTPException(status_code=404, detail="Web Release document not found")
         return _web_document_response(request, document, immutable=True)
+
+    @application.get("/api/v1/web-releases/{release_id}/reports/{report_id}/projects")
+    def report_projects(
+        release_id: str,
+        report_id: str,
+        request: Request,
+        configured_store: ApiStoreDependency,
+    ) -> Response:
+        """Return only the public names used by this report, pinned to one release."""
+        if not re.fullmatch(r"macro-report-[A-Za-z0-9_-]{1,100}", report_id):
+            raise HTTPException(status_code=404, detail="Report not found")
+        document = configured_store.web_release_document(
+            release_id, f"macro-reports/{report_id}.json"
+        )
+        if document is None:
+            raise HTTPException(status_code=404, detail="Report not found")
+        payload = json.loads(document.content)
+        report = payload.get("report", {})
+        if report.get("report_id") != report_id or not _public_report(report):
+            raise HTTPException(status_code=404, detail="Report not found")
+        references = configured_store.web_release_document(release_id, "projects/references.json")
+        if references is None:
+            raise HTTPException(status_code=404, detail="Project references not found")
+        etag = _weak_etag(f"names-v1-{document.sha256}-{references.sha256}")
+        headers = {"Cache-Control": "public, max-age=31536000, immutable", "ETag": etag}
+        if _etag_matches(request, etag):
+            return Response(status_code=304, headers=headers)
+        ids = {
+            project_id
+            for claim in payload["evidence"]["claims"]
+            for project_id in claim["project_ids"]
+        }
+        projects = [
+            {"project_id": item["project_id"], "project_name": item["project_name"]}
+            for item in json.loads(references.content)["projects"]
+            if item["project_id"] in ids
+        ]
+        return JSONResponse(
+            content={"schema_version": "1.0", "projects": projects}, headers=headers
+        )
 
     @application.get("/api/v1/admin/web-releases/current/documents/{document_path:path}")
     def administrator_web_release_document(

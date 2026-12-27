@@ -21,7 +21,7 @@ defineProps<{
   align-content: space-between;
   padding: 18px;
   border-top: 2px solid var(--ink);
-  background: rgb(251 250 247 / 0.58);
+  background: var(--surface);
 }
 
 .metric-card--blue {

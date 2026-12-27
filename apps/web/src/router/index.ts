@@ -10,7 +10,29 @@ import {
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,
-  scrollBehavior: (to, _from, savedPosition) => savedPosition ?? (to.hash ? { el: to.hash, top: 120 } : { top: 0 }),
+  async scrollBehavior(to, _from, savedPosition) {
+    if (to.name === 'macro-report' && (savedPosition || to.hash)) {
+      // A loading placeholder cannot accommodate a saved reading position.
+      const report = document.querySelector('.macro-report')
+      if (report && !report.querySelector('.reading-column, [role="alert"]')) {
+        await new Promise<void>(resolve => {
+          const observer = new MutationObserver(() => {
+            if (!report.isConnected || report.querySelector('.reading-column, [role="alert"]')) finish()
+          })
+          const timeout = window.setTimeout(finish, 8000)
+          function finish() {
+            observer.disconnect()
+            window.clearTimeout(timeout)
+            resolve()
+          }
+          observer.observe(document.getElementById('main-content')!, { childList: true, subtree: true })
+        })
+      }
+      if (router.currentRoute.value.fullPath !== to.fullPath) return false
+      return savedPosition ?? { el: to.hash, top: 150 }
+    }
+    return savedPosition ?? (to.hash ? { el: to.hash, top: 120 } : { top: 0 })
+  },
 })
 
 router.beforeEach((route) => {

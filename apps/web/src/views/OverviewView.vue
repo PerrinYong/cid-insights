@@ -5,7 +5,6 @@ import { computed, onMounted, ref } from 'vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import MeaningBoundary from '@/components/data/MeaningBoundary.vue'
-import TimeScope from '@/components/data/TimeScope.vue'
 import ModuleMap from '@/components/presentation/ModuleMap.vue'
 import ProjectTagGroups from '@/components/projects/ProjectTagGroups.vue'
 import ReportCard from '@/components/reports/ReportCard.vue'
@@ -25,8 +24,23 @@ const overview = ref<OverviewPayload>()
 const signals = ref<SignalIndexPayload>()
 const reports = ref<MacroReportIndexPayload>()
 const loadError = ref('')
+const signalError = ref('')
+const reportError = ref('')
+
+async function loadSignals() {
+  signalError.value = ''
+  try { signals.value = await loadSignalIndex() }
+  catch { signalError.value = '暂时无法读取近期趋势，其他内容仍可浏览。' }
+}
+
+async function loadReports() {
+  reportError.value = ''
+  try { reports.value = await loadMacroReportIndex() }
+  catch { reportError.value = '暂时无法读取报告目录，请稍后重试。' }
+}
 
 const projectQuery = ref('')
+const selectedDomain = ref('')
 const modules: PresentationModule[] = [
   { module_id: 'overview', label: '总览', route: '/', summary: '认识产品定位，先看当前全貌、近期变化和最新收录。', tasks: ['认识产品', '把握全貌', '发现更新'] },
   { module_id: 'projects', label: '项目库', route: '/projects', summary: '搜索、筛选和比较真实项目，阅读完整产品与技术档案。', tasks: ['找项目', '看标签', '读完整分析'] },
@@ -38,11 +52,8 @@ async function loadPageData(): Promise<void> {
   loadError.value = ''
   try {
     overview.value = await loadOverview()
-    const recordError = (error: unknown): void => {
-      if (!loadError.value) loadError.value = error instanceof Error ? error.message : '部分数据暂时不可用。'
-    }
-    void loadSignalIndex().then((payload) => { signals.value = payload }).catch(recordError)
-    void loadMacroReportIndex().then((payload) => { reports.value = payload }).catch(recordError)
+    void loadSignals()
+    void loadReports()
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取总览数据。'
   }
@@ -50,14 +61,16 @@ async function loadPageData(): Promise<void> {
 onMounted(loadPageData)
 
 const metric = (id: string) => overview.value?.metrics.find((item) => item.metric_id === id)
+const calendarDate = (date: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai' }).format(new Date(date))
 const snapshotDate = computed(() => overview.value?.meta.source_snapshot_generated_at ?? overview.value?.meta.generated_at)
 const latestCompleteMonth = computed(() => {
   if (!overview.value || !snapshotDate.value) return undefined
-  const snapshotMonth = snapshotDate.value.slice(0, 7)
+  const snapshotMonth = calendarDate(snapshotDate.value).slice(0, 7)
   return [...overview.value.monthly_collection].reverse().find((item) => item.month < snapshotMonth)
 })
 const distribution = (name: string): Distribution | undefined => overview.value?.distributions.find((item) => item.dimension === name)
-const topDomain = computed(() => distribution('primary_domain')?.items[0])
+const domains = computed(() => distribution('primary_domain'))
+const topDomain = computed(() => domains.value?.items[0])
 const active = computed(() => distribution('status')?.items.find((item) => item.value === 'active'))
 const aiApplied = computed(() => {
   const items = distribution('ai_role')?.items ?? []
@@ -80,37 +93,51 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
 <template>
   <div class="page overview-page">
     <DataLoadErrorNotice v-if="loadError && !overview" :message="loadError" @retry="loadPageData" />
-    <DataLoadingNotice v-if="!overview" message="正在读取当前项目样本…" />
+    <DataLoadingNotice v-else-if="!overview" message="正在读取当前项目样本…" />
 
     <template v-if="overview">
-      <section class="hero panel">
+      <section class="hero">
         <div class="hero__copy">
-          <p class="eyebrow">Chinese Independent Developer Insights</p>
-          <h1>看见项目，<br />也看见背后的<span>需求与趋势。</span></h1>
-          <p>想做一个工具，先看看谁遇到了同样的问题、已有产品怎么解决，以及最近又出现了哪些做法。</p>
-          <form class="hero-search" role="search" @submit.prevent="$router.push({ path: '/projects', query: { q: projectQuery.trim() || undefined } })">
-            <input v-model="projectQuery" type="search" aria-label="搜索项目库" placeholder="试试翻译、记账、图片压缩" />
-            <button class="button button--primary">查找项目</button>
-          </form>
-          <div class="hero__actions"><RouterLink to="/projects">浏览项目 →</RouterLink><RouterLink to="/analytics">查看数据与趋势 →</RouterLink><RouterLink to="/reports">读报告 →</RouterLink></div>
+          <h1>项目总览</h1>
+          <p>查看中国独立开发者的项目分布与需求变化。</p>
         </div>
+        <form class="hero-search" role="search" @submit.prevent="$router.push({
+          path: '/projects',
+          query: { domain: selectedDomain || undefined, q: projectQuery.trim() || undefined },
+        })">
+          <select v-if="domains?.items.length" v-model="selectedDomain" aria-label="选择项目领域">
+            <option value="">全部领域</option>
+            <option v-for="item in domains.items" :key="item.value" :value="item.value">
+              {{ labelDimensionValue('primary_domain', item.value) }}
+            </option>
+          </select>
+          <input v-model="projectQuery" type="search" aria-label="搜索项目库" placeholder="搜索项目、需求或技术" />
+          <button class="button button--primary">查找项目</button>
+        </form>
+      </section>
+
+      <aside aria-label="时间和样本范围">
         <dl class="hero__facts">
-          <div><dt>当前收录</dt><dd>{{ metric('projects_total')?.value.toLocaleString('zh-CN') }}</dd><dd class="hero__note">个独立开发项目</dd></div>
-          <div><dt>开发者</dt><dd>{{ metric('developers_total')?.value.toLocaleString('zh-CN') }}</dd><dd class="hero__note">位公开记录中的开发者</dd></div>
-          <div><dt>数据快照</dt><dd class="hero__date">{{ snapshotDate?.slice(0, 10) }}</dd><dd class="hero__note">截至该日的当前样本</dd></div>
-          <div><dt>最新完整月份</dt><dd class="hero__date">{{ latestCompleteMonth?.month ?? '尚无' }}</dd><dd class="hero__note">{{ latestCompleteMonth?.count ?? 0 }} 个当月新增收录</dd></div>
+          <div><dt>收录项目</dt><dd>{{ overview.meta.sample_size.toLocaleString('zh-CN') }}</dd></div>
+          <div><dt>开发者</dt><dd>{{ metric('developers_total')?.value.toLocaleString('zh-CN') ?? '暂无' }}</dd></div>
+          <div><dt>{{ latestCompleteMonth?.month }} 新增收录</dt><dd>{{ latestCompleteMonth?.count ?? '暂无' }}</dd></div>
+          <div><dt>名录更新日期</dt><dd>{{ snapshotDate ? calendarDate(snapshotDate) : '暂无' }}</dd></div>
         </dl>
-      </section>
-
-      <TimeScope scope="snapshot" :as-of="snapshotDate" :sample-count="overview.meta.sample_size" :data-updated-at="overview.meta.generated_at" />
+      </aside>
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">快速入口</p><h2>从你关心的问题开始</h2><p>找同类产品可以从项目库开始。想判断某个方向是否更常见，可以先看数据，再读报告。</p></div></header>
-        <ModuleMap :modules="modules" compact />
+        <header class="section-heading"><div><h2>项目构成</h2><p>按项目占比排序，每组最多展示五项。</p></div><RouterLink class="text-link" to="/analytics/overview">完整统计与图表 →</RouterLink></header>
+        <div class="distribution-grid">
+          <article v-for="item in keyDistributions" :key="item.dimension" class="distribution-card panel">
+            <h3>{{ item.dimension === 'primary_domain' ? '主要领域' : item.dimension === 'ai_role' ? 'AI 在产品中的角色' : '项目状态' }}</h3>
+            <p>样本 {{ item.sample_size.toLocaleString('zh-CN') }} 个项目</p>
+            <ol><li v-for="entry in item.items.slice(0, 5)" :key="entry.value"><span>{{ labelDimensionValue(item.dimension, entry.value) }}</span><span class="distribution-card__bar"><i :style="{ width: `${entry.share * 100}%` }"></i></span><strong>{{ percent(entry.share) }}</strong></li></ol>
+          </article>
+        </div>
       </section>
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Current snapshot</p><h2>当前样本快照</h2><p>以下结果描述当前收录样本，不代表完整市场总体。</p></div><RouterLink class="text-link" to="/analytics/overview">查看完整总体统计 →</RouterLink></header>
+        <header class="section-heading"><div><h2>当前样本快照</h2><p>数据更新于 {{ calendarDate(overview.meta.generated_at) }}，仅描述收录样本，不能代表整个市场。</p></div></header>
         <div class="snapshot-grid">
           <article class="snapshot-card panel"><span>分析覆盖</span><strong>{{ percent(metric('analysis_coverage')?.value ?? 0) }}</strong><p>{{ overview.meta.analyzed_sample_size.toLocaleString('zh-CN') }} / {{ overview.meta.sample_size.toLocaleString('zh-CN') }} 个项目已形成当前分析。</p></article>
           <article class="snapshot-card panel"><span>最主要领域</span><strong>{{ topDomain ? labelDimensionValue('primary_domain', topDomain.value) : '暂无' }}</strong><p>{{ topDomain?.count.toLocaleString('zh-CN') ?? 0 }} 个项目，占已分析样本 {{ percent(topDomain?.share ?? 0) }}。</p></article>
@@ -120,20 +147,9 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
       </section>
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Key findings</p><h2>关键数据结论</h2><p>从完整分布中精选的当前构成；每一项都可进入完整统计与数据表。</p></div></header>
-        <div class="distribution-grid">
-          <article v-for="item in keyDistributions" :key="item.dimension" class="distribution-card panel">
-            <h3>{{ item.dimension === 'primary_domain' ? '项目领域构成' : item.dimension === 'ai_role' ? 'AI 在产品中的角色' : '名录记录的项目状态' }}</h3>
-            <p>截至当前，基于 {{ item.sample_size.toLocaleString('zh-CN') }} 个项目样本。</p>
-            <ol><li v-for="entry in item.items.slice(0, 5)" :key="entry.value"><span>{{ labelDimensionValue(item.dimension, entry.value) }}</span><span class="distribution-card__bar"><i :style="{ width: `${entry.share * 100}%` }"></i></span><strong>{{ percent(entry.share) }}</strong></li></ol>
-            <RouterLink class="text-link" to="/analytics/overview">查看完整统计与图表 →</RouterLink>
-          </article>
-        </div>
-      </section>
-
-      <section>
-        <header class="section-heading"><div><p class="eyebrow">Recent trends</p><h2>近期趋势</h2><p>从 20% 升至 25%，就是增加 5 个百分点。点开趋势可查看比较日期、样本数和项目。</p></div><RouterLink class="text-link" to="/analytics/trends">查看全部趋势 →</RouterLink></header>
-        <DataLoadingNotice v-if="!signals" message="趋势信号正在单独加载…" />
+        <header class="section-heading"><div><h2>近期趋势</h2><p>从 20% 升至 25%，就是增加 5 个百分点。点开趋势可查看比较日期、样本数和项目。</p></div><RouterLink class="text-link" to="/analytics/trends">查看全部趋势 →</RouterLink></header>
+        <DataLoadErrorNotice v-if="signalError" :message="signalError" @retry="loadSignals" />
+        <DataLoadingNotice v-else-if="!signals" message="趋势信号正在单独加载…" />
         <div v-else-if="leadingSignals.length" class="signal-grid">
           <RouterLink v-for="signal in leadingSignals" :key="signal.insight_id" class="signal-card panel" :to="`/analytics/trends/${signal.insight_id}`">
             <div><span>{{ signal.evidence_grade === 'strong' ? '强证据' : signal.evidence_grade === 'moderate' ? '中等证据' : '观察信号' }}</span><strong>{{ signal.direction === 'increasing' ? '↑' : signal.direction === 'decreasing' ? '↓' : '→' }} {{ points(signal.share_change_pp) }}</strong></div>
@@ -149,14 +165,20 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
       <MeaningBoundary />
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Latest reports</p><h2>最新分析报告</h2><p>阅读月度与长期观察：发生了什么，证据支持什么，还有哪些其他解释。</p></div><RouterLink class="text-link" to="/reports">查看全部报告 →</RouterLink></header>
-        <DataLoadingNotice v-if="!reports" message="正式报告正在单独加载…" />
+        <header class="section-heading"><div><h2>从你关心的问题开始</h2></div></header>
+        <ModuleMap :modules="modules" compact />
+      </section>
+
+      <section>
+        <header class="section-heading"><div><h2>最新分析报告</h2><p>阅读月度与长期观察：发生了什么，证据支持什么，还有哪些其他解释。</p></div><RouterLink class="text-link" to="/reports">查看全部报告 →</RouterLink></header>
+        <DataLoadErrorNotice v-if="reportError" :message="reportError" @retry="loadReports" />
+        <DataLoadingNotice v-else-if="!reports" message="正式报告正在单独加载…" />
         <div v-else-if="publicReports.length" class="report-grid"><ReportCard v-for="report in publicReports" :key="report.report_id" :report="report" /></div>
         <div v-else class="panel empty-block">当前没有可公开的月度、趋势或专题报告。</div>
       </section>
 
       <section>
-        <header class="section-heading"><div><p class="eyebrow">Recently collected</p><h2>最新收录项目</h2><p>“最新收录”表示最近进入当前项目样本，不等于项目最近发布。</p></div><RouterLink class="text-link" to="/projects">浏览完整项目库 →</RouterLink></header>
+        <header class="section-heading"><div><h2>最新收录项目</h2><p>“最新收录”表示最近进入当前项目样本，不等于项目最近发布。</p></div><RouterLink class="text-link" to="/projects">浏览完整项目库 →</RouterLink></header>
         <div class="latest-projects">
           <article v-for="project in latestProjects" :key="project.project_id" class="latest-project panel">
             <div class="latest-project__meta"><span>收录于 {{ project.collected_on ?? '时间未知' }}</span><span>{{ project.developer_name }}</span></div>
@@ -172,33 +194,52 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
 </template>
 
 <style scoped>
-.overview-page { gap: 42px; }
-.hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(310px, .75fr); gap: clamp(28px, 4vw, 64px); margin-top: 28px; padding: clamp(28px, 4vw, 56px); border: 1px solid #d5e0f5; background: linear-gradient(120deg, #fff 50%, #eef3ff); }
-.hero h1 { max-width: 900px; margin: 0 0 22px; font-size: clamp(38px, 4.3vw, 62px); line-height: 1.22; letter-spacing: -0.045em; }
-.hero h1 span { color: var(--blue); }
-.hero__copy > p:not(.eyebrow) { max-width: 790px; color: var(--ink-soft); font-size: 18px; }
-.hero-search { display: flex; gap: 8px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 12px; background: white; }
-.hero-search:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
-.hero-search input { flex: 1; min-width: 0; padding: 4px 10px; border: 0; }
-.hero-search button { white-space: nowrap; }
-.hero__actions { display: flex; gap: 8px 20px; flex-wrap: wrap; margin-top: 15px; color: var(--blue); font-size: 14px; font-weight: 600; }
-.hero__facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-.hero__facts > div { display: grid; align-content: center; min-height: 142px; padding: 18px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.overview-page { gap: clamp(32px, 3vw, 42px); }
+.hero {
+  display: grid;
+  grid-template-columns: 1.25fr minmax(390px, 1fr);
+  gap: 32px;
+  align-items: center;
+  padding-top: clamp(28px, 3.5vw, 48px);
+}
+.hero h1 { margin: 0 0 6px; font-size: clamp(28px, 2.5vw, 34px); font-weight: 650; }
+.hero__copy p { margin: 0; color: var(--ink-soft); }
+.hero-search {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+.hero-search:focus-within { border-color: var(--focus); }
+.hero-search input, .hero-search select { border: 0; background: var(--surface); font-size: 15px; }
+.hero-search select { max-width: 32%; height: 44px; padding-inline: 8px; cursor: pointer; }
+.hero-search input { flex: 1; min-width: 0; padding: 4px 12px; }
+.hero-search select + input { margin-left: 6px; border-left: 1px solid var(--line); }
+.hero-search input::placeholder { color: var(--ink-faint); }
+.hero-search button { white-space: nowrap; padding-inline: 20px; }
+.hero__facts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); margin: 0; padding-block: 24px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-soft); }
+.hero__facts > div { padding-left: clamp(18px, 2vw, 30px); border-left: 1px solid var(--line); }
+.hero__facts > div:first-child { border-left: 0; }
 .hero__facts dt, .snapshot-card span { color: var(--ink-faint); font-size: 13px; }
-.hero__facts dd { margin: 4px 0 0; font-family: var(--font-mono); font-size: 32px; font-weight: 800; }
-.hero__facts .hero__note { margin: 0; color: var(--ink-faint); font-family: inherit; font-size: 13px; font-weight: 400; }
-.hero__facts .hero__date { font-size: 18px; }
+.hero__facts dd { margin: 7px 0 0; font: 600 clamp(22px, 2vw, 30px)/1.3 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
 .snapshot-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
-.snapshot-card { padding: 20px; }
-.snapshot-card strong { display: block; margin: 8px 0; font-size: 29px; }
+.snapshot-card { padding: 16px 18px; border: 0; border-radius: 0; border-left: 2px solid var(--line-strong); background: transparent; }
+.snapshot-card strong { display: block; margin: 8px 0; font-size: 24px; }
 .snapshot-card p { margin: 0; color: var(--ink-soft); font-size: 13px; }
 .distribution-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
-.distribution-card { padding: 22px; }
+.distribution-card { padding: 20px 24px; }
+.distribution-card h3 { margin-bottom: 4px; font-size: 16px; font-weight: 600; }
+.distribution-card strong { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+.section-heading h2 { font-size: 22px; }
+.section-heading p, .section-heading a { font-size: 14px; }
 .distribution-card > p { color: var(--ink-faint); font-size: 13px; }
-.distribution-card ol { display: grid; gap: 10px; padding: 0; list-style: none; }
-.distribution-card li { display: grid; grid-template-columns: minmax(86px,.8fr) minmax(80px,1fr) 48px; gap: 8px; align-items: center; font-size: 13px; }
-.distribution-card__bar { height: 7px; overflow: hidden; border-radius: 99px; background: var(--surface-muted); }
-.distribution-card__bar i { display: block; height: 100%; background: var(--blue); }
+.distribution-card ol { display: grid; gap: 14px; padding: 0; margin: 20px 0 4px; list-style: none; }
+.distribution-card li { display: grid; grid-template-columns: minmax(86px,.8fr) minmax(80px,1fr) 48px; gap: 8px; align-items: center; font-size: 14px; }
+.distribution-card__bar { height: 6px; overflow: hidden; border-radius: 2px; background: var(--surface-muted); }
+.distribution-card__bar i { display: block; height: 100%; background: var(--accent); }
 .signal-grid, .report-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
 .signal-card { display: grid; gap: 12px; padding: 22px; transition: border-color 160ms ease, transform 160ms ease; }
 .signal-card:hover { border-color: var(--blue); transform: translateY(-2px); }
@@ -216,6 +257,31 @@ const points = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(1)} �
 .latest-project h3 { margin: 0; font-size: 23px; }
 .latest-project > p { margin: 0; color: var(--ink-soft); }
 .empty-block { padding: 24px; color: var(--ink-soft); }
-@media (max-width: 1000px) { .hero, .distribution-grid { grid-template-columns: 1fr; } .snapshot-grid { grid-template-columns: 1fr 1fr; } }
-@media (max-width: 680px) { .overview-page { gap: 30px; } .hero { grid-template-columns: 1fr; } .hero h1 { font-size: 36px; } .hero__facts { grid-template-columns: 1fr 1fr; } .snapshot-grid, .signal-grid, .report-grid, .latest-projects { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) {
+  .hero { grid-template-columns: 1fr; gap: 22px; }
+  .hero-search { max-width: 600px; }
+  .distribution-grid { grid-template-columns: 1fr; }
+  .snapshot-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 820px) {
+  .hero__facts { grid-template-columns: 1fr 1fr; row-gap: 20px; }
+  .hero__facts > div:nth-child(odd) { border-left: 0; }
+  .hero__facts > div { padding-left: 14px; }
+  .hero__facts dd { font-size: clamp(18px, 5vw, 22px); }
+}
+@media (max-width: 680px) {
+  .overview-page { gap: 26px; }
+  .snapshot-grid, .signal-grid, .report-grid, .latest-projects { grid-template-columns: 1fr; }
+  .hero h1 { font-size: clamp(24px, 7vw, 30px); text-wrap: wrap; }
+  .hero__copy p { font-size: 15px; text-wrap: balance; }
+  .hero-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 0; background: transparent; border: none; box-shadow: none; }
+  .hero-search select { grid-column: 1 / -1; max-width: none; width: 100%; }
+  .hero-search input, .hero-search select, .hero-search select + input {
+    margin: 0; height: 44px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  }
+  .hero-search button { padding-inline: 12px; }
+  .section-heading { gap: 8px; }
+  .distribution-card { padding: 18px; }
+  .distribution-card li { grid-template-columns: minmax(80px, 1fr) 1fr 45px; }
+}
 </style>

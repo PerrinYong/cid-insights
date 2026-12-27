@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isLight, switchTheme } from '@/theme'
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 
@@ -15,9 +16,13 @@ const currentSection = computed(() => route.meta.navSection)
 <template>
   <header class="top-nav">
     <div class="top-nav__inner">
-      <RouterLink class="brand" to="/" aria-label="CID Insights 首页">
-        <span class="brand__mark">CID</span>
-        <span class="brand__name">CID Insights<small>中国独立开发者洞察</small></span>
+      <RouterLink class="brand" to="/" aria-label="中国独立开发者洞察首页">
+        <svg class="brand__mark" viewBox="0 0 32 32" aria-hidden="true">
+          <path fill="currentColor" d="M2 9 16 1l14 8-6.5 3.7L16 8.4 8.5 12.7V21L2 17.3z"/>
+          <path fill="currentColor" d="M2 20.7 16 29l14-8.3v-7.5L16 21.4 2 13.2z"/>
+          <path fill="currentColor" opacity=".65" d="m10.4 15.1 5.6-3.3 5.6 3.3-5.6 3.3z"/>
+        </svg>
+        <span class="brand__name">中国独立开发者洞察</span>
       </RouterLink>
 
       <nav class="nav-links" aria-label="主要导航">
@@ -33,6 +38,10 @@ const currentSection = computed(() => route.meta.navSection)
       </nav>
 
       <div class="nav-actions">
+        <button class="icon-button" type="button" :aria-label="isLight ? '切换到深色模式' : '切换到浅色模式'" :title="isLight ? '深色模式' : '浅色模式'" @click="switchTheme">
+          <svg v-if="isLight" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z"/></svg>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
         <RouterLink class="icon-button" to="/projects" aria-label="搜索项目">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
         </RouterLink>
@@ -47,8 +56,7 @@ const currentSection = computed(() => route.meta.navSection)
   z-index: 20;
   top: 0;
   border-bottom: 1px solid var(--line);
-  background: rgb(255 255 255 / 0.96);
-  backdrop-filter: blur(16px);
+  background: var(--surface);
 }
 
 .top-nav__inner {
@@ -64,39 +72,26 @@ const currentSection = computed(() => route.meta.navSection)
 .brand {
   display: inline-flex;
   min-width: 0;
-  gap: 11px;
+  width: fit-content;
+  gap: 10px;
   align-items: center;
 }
 
-.brand__mark {
-  display: inline-flex;
-  width: 38px;
-  height: 28px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 7px;
-  color: #fff;
-  background: var(--blue);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
+.brand__mark { width: 32px; height: 32px; color: var(--accent); flex-shrink: 0; }
+.icon-button:hover { color: var(--blue); background: var(--surface-muted); }
 
 .brand__name {
   overflow: hidden;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.brand__name small { display: block; color: var(--ink-faint); font-size: 11px; font-weight: 400; letter-spacing: 0.06em; }
-
 .nav-links {
   display: flex;
   height: 64px;
-  gap: 28px;
+  gap: clamp(24px, 3vw, 44px);
   align-items: stretch;
 }
 
@@ -106,7 +101,7 @@ const currentSection = computed(() => route.meta.navSection)
   align-items: center;
   color: var(--ink-soft);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .nav-links a::after {
@@ -121,16 +116,17 @@ const currentSection = computed(() => route.meta.navSection)
 
 .nav-links a:hover,
 .nav-links a.nav-link--active {
-  color: var(--ink);
+  color: var(--blue);
 }
 
 .nav-links a.nav-link--active::after {
-  background: var(--blue);
+  background: var(--accent);
 }
 
 .nav-actions {
   display: flex;
-  gap: 12px;
+  color: var(--ink-soft);
+  gap: 4px;
   align-items: center;
   justify-content: flex-end;
 }
@@ -141,8 +137,7 @@ const currentSection = computed(() => route.meta.navSection)
   height: 44px;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--line);
-  border-radius: 50%;
+  border-radius: var(--radius-sm);
   background: transparent;
   cursor: pointer;
 }
@@ -174,21 +169,10 @@ const currentSection = computed(() => route.meta.navSection)
 }
 
 @media (max-width: 640px) {
-  .top-nav__inner {
-    width: min(calc(100% - 24px), var(--page-width));
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 14px;
-  }
-
-  .nav-links {
-    justify-content: flex-start;
-    gap: 16px;
-  }
-
-  .nav-links a { flex-shrink: 0; }
-
-  .nav-actions {
-    display: none;
-  }
+  .top-nav__inner { width: calc(100% - 16px); grid-template-columns: auto 1fr 40px; gap: 6px; }
+  .brand__mark { width: 27px; }
+  .nav-actions a { display: none; }
+  .nav-links { gap: 0; justify-content: space-evenly; }
+  .nav-links a { flex-shrink: 0; font-size: clamp(12px, 3.5vw, 14px); padding: 0 3px; }
 }
 </style>

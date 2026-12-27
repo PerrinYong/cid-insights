@@ -129,7 +129,7 @@ const routes = [
 <style scoped>
 .analytics-home { gap: 34px; }
 .analytics-lead { display: grid; grid-template-columns: 1.1fr .9fr; gap: 36px; padding: clamp(24px,4vw,44px); border-top: 3px solid var(--blue); }
-.analytics-lead h2 { font-size: 34px; }
+.analytics-lead h2 { font-size: clamp(24px, 3vw, 32px); }
 .analytics-lead > div > p:last-child { color: var(--ink-soft); font-size: 16px; }
 .analytics-lead dl { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .analytics-lead dl div { padding: 16px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -152,9 +152,9 @@ const routes = [
 .signal-row dd { margin: 0; font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
 .signal-row > strong { color: var(--blue); font-size: 13px; }
 .analytics-routes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-.analytics-route { display: grid; grid-template-columns: 10px 1fr; gap: 16px; min-height: 180px; padding: 23px; transition: transform 160ms ease, border-color 160ms ease; }
+.analytics-route { display: grid; grid-template-columns: 10px 1fr; gap: 16px; min-height: 148px; padding: 23px; transition: transform 160ms ease, border-color 160ms ease; }
 .analytics-route:hover { border-color: var(--blue); transform: translateY(-2px); }
-.analytics-route > span { width: 8px; height: 42px; border-radius: 99px; background: var(--blue); }
+.analytics-route > span { width: 2px; height: 32px; background: var(--blue); }
 .analytics-route--gold > span { background: var(--gold); }.analytics-route--ink > span { background: var(--ink); }.analytics-route--olive > span { background: var(--olive); }
 .analytics-route h3 { margin: 0; font-size: 23px; }.analytics-route p { color: var(--ink-soft); }.analytics-route strong { color: var(--blue); font-size: 13px; }
 .coverage { display: flex; gap: 24px; align-items: center; justify-content: space-between; padding: 24px; }.coverage h2 { margin-bottom: 5px; }.coverage p:last-child { margin: 0; color: var(--ink-soft); }

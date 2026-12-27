@@ -38,8 +38,8 @@ const labels = {
 
 .evidence-grade--strong { color: var(--blue); }
 .evidence-grade--strong > span { background: currentcolor; }
-.evidence-grade--moderate { color: #4d6d63; }
+.evidence-grade--moderate { color: var(--olive); }
 .evidence-grade--moderate > span { background: currentcolor; }
-.evidence-grade--watch { color: #93681c; }
+.evidence-grade--watch { color: var(--gold-strong); }
 .evidence-grade--insufficient { color: var(--ink-faint); }
 </style>

@@ -19,12 +19,12 @@ function typeLabel(type: Report['report_type']): string {
 </template>
 
 <style scoped>
-.report-card { display: grid; min-height: 250px; gap: 14px; align-content: start; padding: 22px; transition: border-color 160ms ease, transform 160ms ease; }
+.report-card { display: grid; grid-template-rows: auto auto 1fr auto; min-height: 250px; gap: 14px; align-content: start; padding: 22px; transition: border-color 160ms ease, transform 160ms ease; }
 .report-card:hover { border-color: var(--blue); transform: translateY(-2px); }
-.report-card__meta, .report-card footer { display: flex; gap: 12px; justify-content: space-between; color: var(--ink-faint); font-size: 13px; }
+.report-card__meta, .report-card footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; color: var(--ink-faint); font-size: 13px; }
 .report-card__meta span:first-child { color: var(--blue); font-weight: 700; }
-.report-card h3 { margin: 0; font-size: 21px; }
-.report-card p { display: -webkit-box; overflow: hidden; margin: 0; color: var(--ink-soft); -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
+.report-card h3 { margin: 0; font-size: 22px; }
+.report-card p { display: -webkit-box; overflow: hidden; margin: 0; color: var(--ink-soft); -webkit-box-orient: vertical; -webkit-line-clamp: 4; font: 17px/1.85 var(--font-reading); }
 .report-card footer { align-self: end; padding-top: 12px; border-top: 1px solid var(--line); }
 .report-card footer strong { color: var(--blue); }
 </style>

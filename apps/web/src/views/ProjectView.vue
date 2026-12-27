@@ -149,10 +149,10 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
           <h1>{{ projectItem.project_name }}</h1>
           <p>{{ projectItem.one_sentence || '上游未提供项目说明。' }}</p>
           <div class="project-hero__meta">
-            <span>{{ projectItem.developer_name }}</span>
+            <span>开发者 {{ projectItem.developer_name }}</span>
             <span>{{ summary.domain }}</span>
             <span>{{ summary.form }}</span>
-            <span>{{ summary.aiRole }}</span>
+            <span>AI 的作用 · {{ summary.aiRole }}</span>
             <StatusPill :state="summary.analysisState" />
           </div>
         </div>
@@ -517,9 +517,30 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 
 .project-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 790px) minmax(290px, 1fr);
   gap: 52px;
   align-items: start;
+}
+
+.project-story {
+  min-width: 0;
+  font: 18px/1.85 var(--font-reading);
+  color: var(--ink-soft);
+}
+
+.project-story :is(h2, h3) {
+  color: var(--ink);
+  font-family: var(--font-sans);
+}
+
+.project-story h2::before {
+  display: inline-block;
+  content: '';
+  width: 22px;
+  height: 2px;
+  margin-right: 10px;
+  vertical-align: middle;
+  background: var(--gold);
 }
 
 .project-story > section {
@@ -529,13 +550,13 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 
 .project-story h2 {
   margin-bottom: 12px;
-  font-size: 27px;
+  font-size: clamp(22px, 2vw, 27px);
 }
 
 .project-story li {
   margin-bottom: 8px;
   color: var(--ink-soft);
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .project-story ol {
@@ -603,7 +624,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 .commercial-section {
   padding-inline: 24px !important;
   border-left: 3px solid var(--gold);
-  background: #fbf4e7;
+  background: var(--gold-soft);
 }
 
 .commercial-status {
@@ -612,7 +633,7 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
   align-items: baseline;
   justify-content: space-between;
   padding: 12px 0;
-  border-block: 1px solid #dfc698;
+  border-block: 1px solid var(--line-strong);
 }
 
 .commercial-status span { color: var(--ink-faint); font-size: 12px; }
@@ -713,6 +734,10 @@ watch(() => route.params.id, loadCurrentProject, { immediate: true })
 }
 
 @media (max-width: 900px) {
+  .project-story { font-size: 17px; }
+  .project-hero { padding-block: 26px; }
+  .project-hero h1 { font-size: 36px; }
+  .project-facts div { min-width: 0; overflow-wrap: anywhere; }
   .project-tag-overview { grid-template-columns: 1fr; }
   .project-hero,
   .project-layout {

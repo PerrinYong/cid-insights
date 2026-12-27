@@ -338,7 +338,7 @@ function representativeProjects(candidate: InsightCandidate): ProjectReference[]
 }
 
 .signal-change--down {
-  color: #8a5d08;
+  color: var(--gold-strong);
 }
 
 .share-track {

@@ -31,7 +31,7 @@
 .analysis-primer__steps p { color: var(--ink-soft); font-size: 14px; }
 .analysis-primer a { color: var(--blue); font-size: 14px; font-weight: 650; }
 .analysis-primer a:hover { text-decoration: underline; }
-.analysis-primer__terms { border-top: 1px solid var(--line); background: #f8faff; }
+.analysis-primer__terms { border-top: 1px solid var(--line); background: var(--surface-muted); }
 .analysis-primer__terms summary { min-height: 48px; padding: 12px 28px; color: var(--blue); cursor: pointer; font-size: 14px; font-weight: 650; }
 .analysis-primer__terms dl { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; margin: 0; padding: 6px 28px 24px; }
 .analysis-primer dt { font-size: 14px; font-weight: 700; }

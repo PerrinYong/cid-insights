@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { chartTheme } from '@/theme'
 import { comparisonQuestion, metricName, topicName } from '@/content/metric-labels'
 import type { EChartsCoreOption } from 'echarts/core'
 import { computed, onMounted, ref } from 'vue'
@@ -145,31 +146,32 @@ const trendOption = computed<EChartsCoreOption>(() => ({
     show: true,
     description: '按上游收录月份展示项目数量；收录日期不等同于项目发布日期。',
   },
-  tooltip: { trigger: 'axis', valueFormatter: (value: unknown) => `${value} 个项目` },
+  animation: false,
+  tooltip: { ...chartTheme.value.tooltip, trigger: 'axis', valueFormatter: (value: unknown) => `${value} 个项目` },
   grid: { top: 34, right: 34, bottom: 44, left: 50 },
   xAxis: {
     type: 'category',
     boundaryGap: false,
     data: visiblePoints.value.map((point) => point.month),
-    axisLine: { lineStyle: { color: '#bbb9b0' } },
+    axisLine: { lineStyle: { color: chartTheme.value.grid } },
     axisTick: { show: false },
-    axisLabel: { color: '#59635f', fontSize: 11 },
+    axisLabel: { color: chartTheme.value.text, fontSize: 11 },
   },
   yAxis: {
     type: 'value',
     min: 0,
     axisLine: { show: false },
     axisTick: { show: false },
-    axisLabel: { color: '#59635f', fontSize: 11 },
-    splitLine: { lineStyle: { color: '#e7e4dc' } },
+    axisLabel: { color: chartTheme.value.text, fontSize: 11 },
+    splitLine: { lineStyle: { color: chartTheme.value.grid } },
   },
   series: [
     {
       type: 'line',
       data: visiblePoints.value.map((point) => point.count),
       showSymbol: false,
-      lineStyle: { color: '#2359c4', width: 3 },
-      areaStyle: { color: 'rgba(35,89,196,.08)' },
+      lineStyle: { color: chartTheme.value.palette[0], width: 3 },
+      areaStyle: { color: chartTheme.value.palette[0], opacity: .08 },
     },
   ],
 }))
@@ -181,12 +183,13 @@ const statusOption = computed<EChartsCoreOption>(() => {
   const items = distribution?.items ?? []
   return {
     aria: { show: true, description: '按上游状态符号展示项目构成。' },
-    tooltip: { trigger: 'axis' },
+    animation: false,
+    tooltip: { ...chartTheme.value.tooltip, trigger: 'axis' },
     grid: { top: 20, right: 50, bottom: 35, left: 90 },
     xAxis: {
       type: 'value',
-      splitLine: { lineStyle: { color: '#e7e4dc' } },
-      axisLabel: { color: '#59635f' },
+      splitLine: { lineStyle: { color: chartTheme.value.grid } },
+      axisLabel: { color: chartTheme.value.text },
     },
     yAxis: {
       type: 'category',
@@ -194,15 +197,15 @@ const statusOption = computed<EChartsCoreOption>(() => {
       data: items.map((item) => labelDimensionValue('status', item.value)),
       axisLine: { show: false },
       axisTick: { show: false },
-      axisLabel: { color: '#4d5a57' },
+      axisLabel: { color: chartTheme.value.text },
     },
     series: [
       {
         type: 'bar',
         data: items.map((item) => item.count),
         barWidth: 14,
-        itemStyle: { color: '#2359c4', borderRadius: 3 },
-        label: { show: true, position: 'right', color: '#17201f' },
+        itemStyle: { color: chartTheme.value.palette[0], borderRadius: 3 },
+        label: { show: true, position: 'right', color: chartTheme.value.text },
       },
     ],
   }
@@ -484,7 +487,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
 }
 
 .period-switch__active {
-  color: #fff !important;
+  color: var(--canvas) !important;
   background: var(--ink) !important;
 }
 
@@ -554,13 +557,13 @@ const statusOption = computed<EChartsCoreOption>(() => {
   padding: 5px 9px;
   border: 1px solid var(--gold);
   border-radius: 999px;
-  color: #765814;
+  color: var(--gold-strong);
   font-size: 12px;
 }
 
 .trend-window__status--ready {
-  border-color: #80a69a;
-  color: #256152;
+  border-color: var(--olive);
+  color: var(--olive);
 }
 
 .trend-window__period,
@@ -633,8 +636,8 @@ const statusOption = computed<EChartsCoreOption>(() => {
 .signal-table tbody th a { color: var(--blue); }
 .signal-table td { font-family: var(--font-mono); font-size: 12px; }
 .signal-table td small { display: block; color: var(--ink-faint); font-family: var(--font-sans); }
-.positive { color: #256152; }
-.negative { color: #8a493f; }
+.positive { color: var(--olive); }
+.negative { color: var(--orange); }
 .pagination { display: flex; gap: 14px; align-items: center; justify-content: center; }
 .pagination button { min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .pagination button:disabled { opacity: 0.45; cursor: not-allowed; }

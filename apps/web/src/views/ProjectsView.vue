@@ -35,6 +35,7 @@ const currentPage = ref<ProjectPagePayload>()
 const projectIndex = ref<ProjectIndexPayload>()
 const loadingProjects = ref(true)
 const loadError = ref('')
+const showFilters = ref(Object.keys(route.query).some(key => !['q', 'sort'].includes(key)))
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const analysisFilter = ref<AnalysisFilter>(
   route.query.analysis === 'approved' ||
@@ -281,6 +282,9 @@ const activeAdvancedFilterCount = computed(
     ].filter(Boolean).length,
 )
 
+const filterCount = computed(() => activeAdvancedFilterCount.value +
+  [domainFilter, userFilter, jtbdFilter, formFilter, aiRoleFilter].filter(filter => filter.value).length)
+
 function clearFilters(): void {
   query.value = ''
   analysisFilter.value = 'all'
@@ -389,7 +393,7 @@ async function exportFilteredProjects(): Promise<void> {
         <p class="eyebrow">Projects</p>
         <h1 class="page-title">项目库</h1>
         <p class="page-lede">
-          从具体任务开始搜索，例如“转录会议”或“压缩图片”。再按用户、功能和平台缩小范围，打开项目查看做法和依据。
+          搜索“转录会议”或“压缩图片”，按用户、功能和平台筛选项目。
         </p>
       </div>
     </header>
@@ -417,6 +421,7 @@ async function exportFilteredProjects(): Promise<void> {
         <button
           class="button"
           :class="{ 'button--active': analysisFilter === 'stale' }"
+          :aria-pressed="analysisFilter === 'stale'"
           type="button"
           @click="analysisFilter = 'stale'"
         >
@@ -425,6 +430,7 @@ async function exportFilteredProjects(): Promise<void> {
         <button
           class="button"
           :class="{ 'button--active': analysisFilter === 'all' }"
+          :aria-pressed="analysisFilter === 'all'"
           type="button"
           @click="analysisFilter = 'all'"
         >
@@ -433,6 +439,7 @@ async function exportFilteredProjects(): Promise<void> {
         <button
           class="button"
           :class="{ 'button--active': analysisFilter === 'approved' }"
+          :aria-pressed="analysisFilter === 'approved'"
           type="button"
           @click="analysisFilter = 'approved'"
         >
@@ -441,136 +448,144 @@ async function exportFilteredProjects(): Promise<void> {
         <button
           class="button"
           :class="{ 'button--active': analysisFilter === 'not_analyzed' }"
+          :aria-pressed="analysisFilter === 'not_analyzed'"
           type="button"
           @click="analysisFilter = 'not_analyzed'"
         >
           待分析
         </button>
       </div>
-      <div class="filter-row" aria-label="组合筛选">
-        <label>
-          <span>{{ topicName('primary_domain') }}</span>
-          <select v-model="domainFilter">
-            <option value="">全部</option>
-            <option v-for="value in domainOptions" :key="value" :value="value">
-              {{ labelDimensionValue('primary_domain', value) }}
-            </option>
-          </select>
-        </label>
-        <label>
-          <span>{{ topicName('target_user') }}</span>
-          <select v-model="userFilter">
-            <option value="">全部</option>
-            <option v-for="value in userOptions" :key="value" :value="value">
-              {{ labelDimensionValue('target_user', value) }}
-            </option>
-          </select>
-        </label>
-        <label>
-          <span>{{ topicName('primary_jtbd') }}</span>
-          <select v-model="jtbdFilter">
-            <option value="">全部</option>
-            <option v-for="value in jtbdOptions" :key="value" :value="value">
-              {{ labelDimensionValue('primary_jtbd', value) }}
-            </option>
-          </select>
-        </label>
-        <label>
-          <span>{{ topicName('product_form') }}</span>
-          <select v-model="formFilter">
-            <option value="">全部</option>
-            <option v-for="value in formOptions" :key="value" :value="value">
-              {{ labelDimensionValue('product_form', value) }}
-            </option>
-          </select>
-        </label>
-        <label>
-          <span>{{ topicName('ai_role') }}</span>
-          <select v-model="aiRoleFilter">
-            <option value="">全部</option>
-            <option v-for="value in aiRoleOptions" :key="value" :value="value">
-              {{ labelDimensionValue('ai_role', value) }}
-            </option>
-          </select>
-        </label>
-        <button class="button" type="button" @click="clearFilters">清除筛选</button>
-      </div>
-      <details class="advanced-filters" :open="activeAdvancedFilterCount > 0">
-        <summary>
-          <span>更多筛选</span>
-          <strong v-if="activeAdvancedFilterCount">
-            已启用 {{ activeAdvancedFilterCount }} 项
-          </strong>
-          <small v-else>来源、状态、运行方式、功能与技术</small>
-        </summary>
-        <div class="advanced-filters__grid" aria-label="高级组合筛选">
+      <button class="filter-toggle" type="button" aria-controls="project-filters" :aria-expanded="showFilters" @click="showFilters = !showFilters">
+        {{ showFilters ? '收起筛选' : '按领域、用户或功能筛选' }}
+        <strong v-if="!showFilters && filterCount">{{ filterCount }} 项已选</strong>
+        <span aria-hidden="true">{{ showFilters ? '−' : '+' }}</span>
+      </button>
+      <div id="project-filters" :class="{ 'filters-closed': !showFilters }">
+        <div class="filter-row" aria-label="组合筛选">
           <label>
-            <span>{{ topicName('status') }}</span>
-            <select v-model="statusFilter">
+            <span>{{ topicName('primary_domain') }}</span>
+            <select v-model="domainFilter">
               <option value="">全部</option>
-              <option v-for="value in statusOptions" :key="value" :value="value">
-                {{ labelDimensionValue('status', value) }}
+              <option v-for="value in domainOptions" :key="value" :value="value">
+                {{ labelDimensionValue('primary_domain', value) }}
               </option>
             </select>
           </label>
           <label>
-            <span>{{ topicName('source_board') }}</span>
-            <select v-model="sourceBoardFilter">
+            <span>{{ topicName('target_user') }}</span>
+            <select v-model="userFilter">
               <option value="">全部</option>
-              <option v-for="value in sourceBoardOptions" :key="value" :value="value">
-                {{ labelDimensionValue('source_board', value) }}
+              <option v-for="value in userOptions" :key="value" :value="value">
+                {{ labelDimensionValue('target_user', value) }}
               </option>
             </select>
           </label>
           <label>
-            <span>{{ topicName('delivery_mode') }}</span>
-            <select v-model="deliveryModeFilter">
+            <span>{{ topicName('primary_jtbd') }}</span>
+            <select v-model="jtbdFilter">
               <option value="">全部</option>
-              <option v-for="value in deliveryModeOptions" :key="value" :value="value">
-                {{ labelDimensionValue('delivery_mode', value) }}
+              <option v-for="value in jtbdOptions" :key="value" :value="value">
+                {{ labelDimensionValue('primary_jtbd', value) }}
               </option>
             </select>
           </label>
           <label>
-            <span>{{ topicName('capability') }}</span>
-            <select v-model="capabilityFilter">
+            <span>{{ topicName('product_form') }}</span>
+            <select v-model="formFilter">
               <option value="">全部</option>
-              <option v-for="value in capabilityOptions" :key="value" :value="value">
-                {{ labelDimensionValue('capability', value) }}
+              <option v-for="value in formOptions" :key="value" :value="value">
+                {{ labelDimensionValue('product_form', value) }}
               </option>
             </select>
           </label>
           <label>
-            <span>{{ topicName('technology') }}</span>
-            <select v-model="technologyFilter">
+            <span>{{ topicName('ai_role') }}</span>
+            <select v-model="aiRoleFilter">
               <option value="">全部</option>
-              <option v-for="value in technologyOptions" :key="value" :value="value">
-                {{ labelDimensionValue('technology', value) }}
+              <option v-for="value in aiRoleOptions" :key="value" :value="value">
+                {{ labelDimensionValue('ai_role', value) }}
               </option>
             </select>
           </label>
-          <label>
-            <span>{{ topicName('human_need') }}</span>
-            <select v-model="humanNeedFilter"><option value="">全部</option><option v-for="value in humanNeedOptions" :key="value" :value="value">{{ labelDimensionValue('human_need', value) }}</option></select>
-          </label>
-          <label>
-            <span>{{ topicName('technical_domain') }}</span>
-            <select v-model="technicalDomainFilter"><option value="">全部</option><option v-for="value in technicalDomainOptions" :key="value" :value="value">{{ labelDimensionValue('technical_domain', value) }}</option></select>
-          </label>
-          <label>
-            <span>{{ topicName('monetization_status') }}</span>
-            <select v-model="monetizationFilter"><option value="">全部</option><option v-for="value in monetizationOptions" :key="value" :value="value">{{ labelDimensionValue('monetization_status', value) }}</option></select>
-          </label>
-          <label>
-            <span>{{ topicName('pricing_model') }}</span>
-            <select v-model="pricingModelFilter"><option value="">全部</option><option v-for="value in pricingModelOptions" :key="value" :value="value">{{ labelDimensionValue('pricing_model', value) }}</option></select>
-          </label>
-          <label>
-            <span>{{ topicName('open_source') }}</span>
-            <select v-model="openSourceFilter"><option value="">全部</option><option v-for="value in openSourceOptions" :key="value" :value="value">{{ labelDimensionValue('open_source', value) }}</option></select>
-          </label>
+          <button class="button" type="button" @click="clearFilters">清除筛选</button>
         </div>
-      </details>
+        <details class="advanced-filters" :open="activeAdvancedFilterCount > 0">
+          <summary>
+            <span>更多筛选</span>
+            <strong v-if="activeAdvancedFilterCount">
+              已启用 {{ activeAdvancedFilterCount }} 项
+            </strong>
+            <small v-else>来源、状态、运行方式、功能与技术</small>
+          </summary>
+          <div class="advanced-filters__grid" aria-label="高级组合筛选">
+            <label>
+              <span>{{ topicName('status') }}</span>
+              <select v-model="statusFilter">
+                <option value="">全部</option>
+                <option v-for="value in statusOptions" :key="value" :value="value">
+                  {{ labelDimensionValue('status', value) }}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span>{{ topicName('source_board') }}</span>
+              <select v-model="sourceBoardFilter">
+                <option value="">全部</option>
+                <option v-for="value in sourceBoardOptions" :key="value" :value="value">
+                  {{ labelDimensionValue('source_board', value) }}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span>{{ topicName('delivery_mode') }}</span>
+              <select v-model="deliveryModeFilter">
+                <option value="">全部</option>
+                <option v-for="value in deliveryModeOptions" :key="value" :value="value">
+                  {{ labelDimensionValue('delivery_mode', value) }}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span>{{ topicName('capability') }}</span>
+              <select v-model="capabilityFilter">
+                <option value="">全部</option>
+                <option v-for="value in capabilityOptions" :key="value" :value="value">
+                  {{ labelDimensionValue('capability', value) }}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span>{{ topicName('technology') }}</span>
+              <select v-model="technologyFilter">
+                <option value="">全部</option>
+                <option v-for="value in technologyOptions" :key="value" :value="value">
+                  {{ labelDimensionValue('technology', value) }}
+                </option>
+              </select>
+            </label>
+            <label>
+              <span>{{ topicName('human_need') }}</span>
+              <select v-model="humanNeedFilter"><option value="">全部</option><option v-for="value in humanNeedOptions" :key="value" :value="value">{{ labelDimensionValue('human_need', value) }}</option></select>
+            </label>
+            <label>
+              <span>{{ topicName('technical_domain') }}</span>
+              <select v-model="technicalDomainFilter"><option value="">全部</option><option v-for="value in technicalDomainOptions" :key="value" :value="value">{{ labelDimensionValue('technical_domain', value) }}</option></select>
+            </label>
+            <label>
+              <span>{{ topicName('monetization_status') }}</span>
+              <select v-model="monetizationFilter"><option value="">全部</option><option v-for="value in monetizationOptions" :key="value" :value="value">{{ labelDimensionValue('monetization_status', value) }}</option></select>
+            </label>
+            <label>
+              <span>{{ topicName('pricing_model') }}</span>
+              <select v-model="pricingModelFilter"><option value="">全部</option><option v-for="value in pricingModelOptions" :key="value" :value="value">{{ labelDimensionValue('pricing_model', value) }}</option></select>
+            </label>
+            <label>
+              <span>{{ topicName('open_source') }}</span>
+              <select v-model="openSourceFilter"><option value="">全部</option><option v-for="value in openSourceOptions" :key="value" :value="value">{{ labelDimensionValue('open_source', value) }}</option></select>
+            </label>
+          </div>
+        </details>
+      </div>
 
       <div class="explorer__summary">
         <span>找到 <strong>{{ totalResults.toLocaleString('zh-CN') }}</strong> 个项目</span>
@@ -598,7 +613,12 @@ async function exportFilteredProjects(): Promise<void> {
         </div>
       </div>
 
-      <div class="table-wrap">
+      <DataLoadingNotice v-if="catalog && loadingProjects && !visibleProjects.length" message="正在读取匹配的项目…" />
+      <div v-else-if="catalog && !loadError && !totalResults" class="no-results" role="status">
+        <strong>没有找到匹配的项目</strong>
+        <p>试试更短的关键词，或减少筛选条件。</p>
+      </div>
+      <div v-else class="table-wrap">
         <table>
           <thead>
             <tr>
@@ -658,7 +678,7 @@ async function exportFilteredProjects(): Promise<void> {
   display: grid;
   gap: 4px;
   color: var(--ink-faint);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .filter-row select {
@@ -715,7 +735,7 @@ async function exportFilteredProjects(): Promise<void> {
   display: grid;
   gap: 4px;
   color: var(--ink-faint);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .advanced-filters__grid select,
@@ -739,16 +759,18 @@ async function exportFilteredProjects(): Promise<void> {
 
 .search {
   display: flex;
-  min-width: min(420px, 100%);
+  flex: 1 1 min(380px, 100%);
+  min-width: 0;
   min-height: 40px;
   gap: 8px;
   align-items: center;
   padding: 0 13px;
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--surface-strong);
 }
 
+.search:focus-within { border-color: var(--focus); }
 .search input {
   width: 100%;
   border: 0;
@@ -756,9 +778,10 @@ async function exportFilteredProjects(): Promise<void> {
   background: transparent;
 }
 
-.button--active {
+.button--active,
+.button--active:hover {
   border-color: var(--ink);
-  color: #fff;
+  color: var(--canvas);
   background: var(--ink);
 }
 
@@ -839,7 +862,7 @@ th {
 
 td {
   color: var(--ink-soft);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 td:first-child {
@@ -855,7 +878,7 @@ td:first-child small {
 td:first-child strong {
   margin-bottom: 5px;
   color: var(--ink);
-  font-size: 15px;
+  font-size: 17px;
 }
 
 td:first-child span {
@@ -872,8 +895,8 @@ td:first-child span {
   line-height: 1.5;
 }
 
-tbody tr:hover {
-  background: #fff;
+tbody tr:hover, tbody tr:focus-within {
+  background: var(--surface-muted);
 }
 
 .mono {
@@ -881,7 +904,28 @@ tbody tr:hover {
   font-size: 11px;
 }
 
+.filter-toggle { display: none; }
+.no-results { padding: 40px 18px; text-align: center; }
+.no-results p { margin: 6px 0; color: var(--ink-soft); }
 @media (max-width: 980px) {
+  .explorer__summary { flex-wrap: wrap; gap: 10px 16px; }
+  .search { flex-basis: 100%; }
+  .explorer__toolbar .button { flex: 1; padding-inline: 5px; }
+  table, tbody { display: block; min-width: 0; }
+  thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 22px 16px; border-bottom: 1px solid var(--line); }
+  td { padding: 0; border: 0; font-size: 13px; }
+  td:first-child { width: 100%; }
+  td:first-child span { display: block; font-size: 16px; margin-bottom: 12px; }
+  td:first-child strong { font-size: 19px; }
+  td:last-child { align-self: center; }
+  td:nth-child(4)::before { content: 'AI 的作用 · '; color: var(--ink-faint); }
+  td:last-child::before { content: '收录于 '; }
+  .pagination button { min-height: 42px; }
+  .explorer__toolbar { gap: 5px; padding: 12px; }
+  .filter-row { padding: 12px; }
+  .filter-row label, .filter-row select { min-width: 0; width: 100%; }
+  .filter-row select { padding-inline: 5px; }
   .filter-row,
   .advanced-filters__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -893,21 +937,18 @@ tbody tr:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .filter-row .button {
-    grid-column: 1 / -1;
-  }
+  .filter-row .button { align-self: end; min-height: 38px; }
+  .advanced-filters summary small, .filters-closed { display: none; }
+  .filter-toggle { display: flex; width: 100%; min-height: 44px; padding: 10px 14px; justify-content: space-between; color: var(--blue); background: var(--surface); font-size: 14px; cursor: pointer; }
+  .explorer__summary { align-items: center; padding: 12px; gap: 8px 12px; }
+  .sort-control { order: 1; }
+  .export-button { order: 2; }
+  .pagination { gap: 2px; margin-left: auto; }
+  .pagination button { padding-inline: 2px; }
 
   .advanced-filters__grid {
     grid-template-columns: 1fr;
   }
 
-  .explorer__summary {
-    flex-wrap: wrap;
-  }
-
-  .pagination {
-    width: 100%;
-    margin-left: 0;
-  }
 }
 </style>

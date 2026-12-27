@@ -74,7 +74,7 @@ function cacheUntilRejected<T>(
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init)
   if (!response.ok) {
-    throw new Error(`数据请求失败（${response.status}）：${url}`)
+    throw new Error(`数据请求失败（${response.status}），请稍后重试。`)
   }
   return (await response.json()) as T
 }
@@ -373,6 +373,18 @@ export async function loadMacroReportIndex(): Promise<MacroReportIndexPayload> {
     },
   )
   return macroReportIndexPromise
+}
+
+export async function loadReportProjects(reportId: string): Promise<ProjectReferencePayload> {
+  if (!apiBaseUrl || projectReferencesPromise) return loadProjectReferences()
+  const { release_id: releaseId } = await loadCurrentVersion()
+  if (!releaseId) throw new Error('无法确认当前报告的数据版本。')
+  const url = `${apiBaseUrl}/api/v1/web-releases/${encodeURIComponent(releaseId)}/reports/${encodeURIComponent(reportId)}/projects`
+  const response = await fetch(url)
+  // Older servers only expose the existing release-wide public reference index.
+  if (response.status === 404) return loadProjectReferences()
+  if (!response.ok) throw new Error('暂时无法读取代表项目名称。')
+  return response.json()
 }
 
 export async function loadMacroReport(

@@ -1,3 +1,4 @@
+import { chartTheme, isLight } from '@/theme'
 import type { EChartsCoreOption } from 'echarts/core'
 import type { CustomSeriesRenderItem } from 'echarts'
 
@@ -11,6 +12,7 @@ function dimensions(dataset: ResearchChartDataset) {
 // Rich text keeps source strings out of HTML while presenting the original values.
 function readableTooltip(trigger: 'axis' | 'item', dataset: ResearchChartDataset) {
   return {
+    ...chartTheme.value.tooltip,
     trigger,
     renderMode: 'richText' as const,
     confine: true,
@@ -33,15 +35,6 @@ function readableTooltip(trigger: 'axis' | 'item', dataset: ResearchChartDataset
   }
 }
 
-const axis = {
-  axisLine: { lineStyle: { color: '#adbcd0' } },
-  axisTick: { show: false },
-  axisLabel: { color: '#59635f', fontSize: 12 },
-  splitLine: { lineStyle: { color: '#e5ebf2' } },
-}
-
-const researchPalette = ['#245bcc', '#b06a16', '#23806b', '#8a4fb0', '#b23a48', '#4c6f91', '#6e7139', '#875c43']
-
 function categoryScroll(count: number, limit: number, axis: 'x' | 'y') {
   if (count <= limit) return []
   return [{
@@ -52,6 +45,7 @@ function categoryScroll(count: number, limit: number, axis: 'x' | 'y') {
 }
 
 function barOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): EChartsCoreOption {
+  const { axis, palette, text } = chartTheme.value
   return {
     animation: false,
     aria: { show: true, description: chartDisplayText(spec.accessibility_summary) },
@@ -68,9 +62,9 @@ function barOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): ECha
       {
         type: 'bar',
         encode: { x: spec.x?.field, y: spec.y?.field, tooltip: dataset.columns },
-        itemStyle: { color: '#245bcc', borderRadius: 3 },
+        itemStyle: { color: palette[0], borderRadius: 3 },
         barMaxWidth: 16,
-        label: { show: true, position: 'right', color: '#33435e', formatter: (item: { data: Record<string, unknown> }) =>
+        label: { show: true, position: 'right', color: text, formatter: (item: { data: Record<string, unknown> }) =>
           chartValueText(spec.x?.field ?? 'share', item.data[spec.x?.field ?? 'share']) },
       },
     ],
@@ -78,12 +72,13 @@ function barOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): ECha
 }
 
 function trendOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): EChartsCoreOption {
+  const { axis, palette: researchPalette } = chartTheme.value
   if (spec.variant === 'source_activity') {
     return {
       animation: false,
       aria: { show: true, description: chartDisplayText(spec.accessibility_summary) },
       dataset: { dimensions: dimensions(dataset), source: dataset.rows },
-      legend: { top: 0 },
+      legend: { textStyle: { color: chartTheme.value.text }, pageTextStyle: { color: chartTheme.value.text }, top: 0 },
       tooltip: readableTooltip('axis', dataset),
       dataZoom: spec.zoom ? [{ type: 'inside' }, { type: 'slider', height: 18 }] : undefined,
       grid: { top: 48, right: 28, bottom: spec.zoom ? 72 : 42, left: 58 },
@@ -120,7 +115,7 @@ function trendOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): EC
     animation: false,
     aria: { show: true, description: chartDisplayText(spec.accessibility_summary) },
     dataset: datasets,
-    legend: { top: 0, type: 'scroll', data: categories, formatter: (value: string) => chartCellText('category', value, dataset.dataset_id) },
+    legend: { textStyle: { color: chartTheme.value.text }, pageTextStyle: { color: chartTheme.value.text }, top: 0, type: 'scroll', data: categories, formatter: (value: string) => chartCellText('category', value, dataset.dataset_id) },
     tooltip: readableTooltip('axis', dataset),
     dataZoom: spec.zoom ? [{ type: 'inside' }, { type: 'slider', height: 18 }] : undefined,
     grid: { top: 48, right: 28, bottom: spec.zoom ? 72 : 42, left: 58 },
@@ -130,7 +125,7 @@ function trendOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): EC
       type: 'value',
       min: 0,
       max: 1,
-      axisLabel: { formatter: (value: number) => `${Math.round(value * 100)}%` },
+      axisLabel: { ...axis.axisLabel, formatter: (value: number) => `${Math.round(value * 100)}%` },
     },
     series: categories.flatMap((category, index) => {
       const color = researchPalette[index % researchPalette.length]
@@ -177,6 +172,7 @@ function trendOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): EC
 }
 
 function forestOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): EChartsCoreOption {
+  const { axis, palette, text } = chartTheme.value
   const renderInterval: CustomSeriesRenderItem = (_params, api) => {
     const low = api.coord([api.value(0), api.value(2)])
     const high = api.coord([api.value(1), api.value(2)])
@@ -187,17 +183,17 @@ function forestOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): E
         {
           type: 'line',
           shape: { x1: low[0], y1: low[1], x2: high[0], y2: high[1] },
-          style: { stroke: '#59635f', lineWidth: 1.5 },
+          style: { stroke: text, lineWidth: 1.5 },
         },
         {
           type: 'line',
           shape: { x1: low[0], y1: low[1] - cap, x2: low[0], y2: low[1] + cap },
-          style: { stroke: '#59635f', lineWidth: 1.5 },
+          style: { stroke: text, lineWidth: 1.5 },
         },
         {
           type: 'line',
           shape: { x1: high[0], y1: high[1] - cap, x2: high[0], y2: high[1] + cap },
-          style: { stroke: '#59635f', lineWidth: 1.5 },
+          style: { stroke: text, lineWidth: 1.5 },
         },
       ],
     }
@@ -209,7 +205,7 @@ function forestOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): E
     tooltip: readableTooltip('item', dataset),
     dataZoom: categoryScroll(dataset.rows.length, 9, 'y'),
     grid: { top: 24, right: 38, bottom: 44, left: 12, containLabel: true },
-    xAxis: { ...axis, type: 'value', axisLabel: { formatter: '{value}' }, name: '百分点', nameLocation: 'middle', nameGap: 28 },
+    xAxis: { ...axis, type: 'value', axisLabel: { ...axis.axisLabel, formatter: '{value}' }, name: '百分点', nameLocation: 'middle', nameGap: 28 },
     yAxis: {
       ...axis,
       type: 'category',
@@ -230,7 +226,7 @@ function forestOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): E
         type: 'scatter',
         encode: { x: 'share_change_pp', y: 'metric_id', tooltip: dataset.columns },
         symbolSize: 11,
-        itemStyle: { color: '#245bcc' },
+        itemStyle: { color: palette[0] },
         markLine: { silent: true, symbol: 'none', data: [{ xAxis: 0 }] },
       },
     ],
@@ -238,6 +234,7 @@ function forestOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): E
 }
 
 function matrixOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): EChartsCoreOption {
+  const { axis, text } = chartTheme.value
   const xValues = [...new Set(dataset.rows.map((row) => String(row.x)))]
   const yValues = [...new Set(dataset.rows.map((row) => String(row.y)))]
   return {
@@ -259,7 +256,8 @@ function matrixOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): E
       orient: 'horizontal',
       left: 'center',
       bottom: 4,
-      inRange: { color: ['#eef3fb', '#245bcc'] },
+      textStyle: { color: text },
+      inRange: { color: isLight.value ? ['#edf3fd', '#83aeef'] : ['#19273b', '#335b91'] },
     },
     series: [
       {
@@ -270,7 +268,7 @@ function matrixOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): E
           Number(row.count),
           row,
         ]),
-        label: { show: true, formatter: (item: { value: number[] }) => String(item.value[2]) },
+        label: { color: isLight.value ? '#101d34' : '#f1f5ff', show: true, formatter: (item: { value: number[] }) => String(item.value[2]) },
       },
     ],
   }

@@ -1,33 +1,60 @@
 :root {
   color-scheme: light;
-  --font-sans: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', system-ui, sans-serif;
+  --font-sans: Inter, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', system-ui, sans-serif;
   --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  --font-reading: var(--font-sans);
 
-  --canvas: #f5f7fa;
+  --canvas: #f5f7fb;
   --surface: #ffffff;
-  --surface-strong: #ffffff;
-  --surface-muted: #edf1f6;
-  --ink: #18283d;
-  --ink-soft: #475569;
-  --ink-faint: #58677c;
-  --line: #dce3ec;
-  --line-strong: #adbcd0;
+  --surface-strong: #f8faff;
+  --surface-muted: #edf1f7;
+  --ink: #101d34;
+  --ink-soft: #40516a;
+  --ink-faint: #56677e;
+  --line: #dce3ee;
+  --line-strong: #bdcadd;
+  --blue: #1854c6;
+  --blue-soft: #e9f0ff;
+  --accent: #225fe0;
+  --gold: #946010;
+  --gold-strong: #81500a;
+  --gold-soft: #fff6e5;
+  --olive: #146a58;
+  --olive-soft: #e4f5ef;
+  --orange: #a33824;
+  --orange-soft: #ffefec;
+  --pink: #9b395e;
+  --focus: var(--blue);
+  --shadow-soft: 0 2px 5px rgb(35 57 90 / 0.035);
+  --shadow-float: 0 10px 28px rgb(32 57 96 / 0.08);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --page-width: 1240px;
+}
 
-  --blue: #245bcc;
-  --blue-soft: #eaf0ff;
-  --gold: #a96c13;
-  --gold-strong: #85530d;
-  --gold-soft: #f6ead5;
-  --olive: #66733a;
-  --olive-soft: #e8ebdc;
-  --orange: #b44c24;
-  --orange-soft: #f7e5dc;
-  --pink: #a65370;
-
-  --shadow-soft: 0 3px 12px rgb(24 40 61 / 0.035);
-  --shadow-float: 0 16px 48px rgb(24 40 61 / 0.1);
-  --radius-sm: 8px;
-  --radius-md: 14px;
-  --radius-lg: 22px;
-  --page-width: 1320px;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #101827;
+  --surface: #182336;
+  --surface-strong: #202d42;
+  --surface-muted: #233149;
+  --ink: #f1f5ff;
+  --ink-soft: #c4d0e1;
+  --ink-faint: #a0b0c8;
+  --line: #2e3d56;
+  --line-strong: #465c7b;
+  --blue: #91bbff;
+  --blue-soft: #20395e;
+  --accent: #73a7ff;
+  --gold: #dfbb7e;
+  --gold-strong: #f3cb8b;
+  --gold-soft: #312b24;
+  --olive: #90d5c2;
+  --olive-soft: #193637;
+  --orange: #fca692;
+  --orange-soft: #37272a;
+  --pink: #e3a6bd;
+  --shadow-soft: none;
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 0.14);
 }

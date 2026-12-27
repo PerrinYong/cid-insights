@@ -44,7 +44,7 @@ const checkedAt = computed(() =>
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #7b8581;
+  background: var(--ink-faint);
   flex: 0 0 auto;
 }
 
@@ -54,7 +54,7 @@ const checkedAt = computed(() =>
 }
 
 .link-health--reachable .link-health__marker {
-  background: #2b7a4b;
+  background: var(--olive);
 }
 
 .link-health--restricted .link-health__marker,
@@ -64,12 +64,12 @@ const checkedAt = computed(() =>
 
 .link-health--confirmed_unreachable,
 .link-health--unsafe {
-  color: #7b2f28;
+  color: var(--orange);
 }
 
 .link-health--confirmed_unreachable .link-health__marker,
 .link-health--unsafe .link-health__marker {
-  background: #a3443e;
+  background: var(--orange);
 }
 
 @media (max-width: 640px) {

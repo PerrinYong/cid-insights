@@ -20,7 +20,7 @@ withDefaults(
         <strong>{{ title }}</strong>
         <small>{{ summary }}</small>
       </span>
-      <span aria-hidden="true">展开</span>
+      <span aria-hidden="true"><span class="expand">展开</span><span class="collapse">收起</span></span>
     </summary>
     <div class="research-details__content"><slot /></div>
   </details>
@@ -28,6 +28,8 @@ withDefaults(
 
 <style scoped>
 .research-details { overflow: hidden; }
+.research-details[open] .expand, .research-details:not([open]) .collapse { display: none; }
+.research-details summary:focus-visible { outline-offset: -3px; }
 .research-details summary {
   display: flex;
   min-height: 70px;

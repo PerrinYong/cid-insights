@@ -50,6 +50,6 @@ async function login(): Promise<void> {
 .admin-login p { margin: 0; color: var(--ink-soft); }
 .admin-login label { display: grid; gap: 7px; font-size: 13px; font-weight: 700; }
 .admin-login input { min-height: 44px; padding: 8px 11px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); }
-.admin-login__error { color: #7b2f28 !important; }
+.admin-login__error { color: var(--orange) !important; }
 .admin-login .text-link { width: fit-content; font-size: 13px; }
 </style>

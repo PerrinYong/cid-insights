@@ -43,7 +43,7 @@ const label = computed(() => {
 </template>
 
 <style scoped>
-.time-scope { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; padding: 12px 15px; border: 1px solid #c8d5ea; border-radius: var(--radius-sm); color: #33435e; background: #f1f5fb; font-size: 12px; }
+.time-scope { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; padding: 12px 15px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink-soft); background: var(--surface); font-size: 12px; }
 .time-scope strong { color: var(--ink); }
 .time-scope__warning { color: var(--gold-strong); font-weight: 700; }
 </style>

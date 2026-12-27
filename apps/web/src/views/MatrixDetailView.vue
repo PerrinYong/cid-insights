@@ -133,7 +133,7 @@ function formatPercent(value: number): string {
 .matrix-explainer { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; overflow: hidden; background: var(--line); }
 .matrix-explainer > div { display: grid; padding: 18px; background: var(--surface); }
 .matrix-explainer span { color: var(--ink-faint); font-size: 12px; }
-.matrix-explainer p { grid-column: 1 / -1; margin: 0; padding: 12px 18px; color: #765814; background: #fbf4e7; }
+.matrix-explainer p { grid-column: 1 / -1; margin: 0; padding: 12px 18px; color: var(--gold-strong); background: var(--gold-soft); }
 .cell-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .cell-card { display: grid; gap: 18px; align-content: start; padding: 20px; }
 .cell-card > header { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; }
