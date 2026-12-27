@@ -58,12 +58,28 @@ const typeTitle = computed(() => ({ monthly: '月度报告', trend: '长期趋�
       </section>
 
       <MeaningBoundary />
+
+      <aside class="about-project" aria-labelledby="about-project-title">
+        <div>
+          <h2 id="about-project-title">关于 CID Insights</h2>
+          <p>CID Insights 由石心（Perrin Yong）构建和维护。他是一名跨平台软件工程师与产品构建者，专注于开发者工具和可靠的 AI Agent 系统。</p>
+          <p>在这个项目里，他把社区名录中的公开资料整理成可检索、可比较的产品分析，让读者能从一条趋势回到具体项目，核对判断的依据。</p>
+        </div>
+        <a class="text-link" href="https://perrinyong.com/" target="_blank" rel="noopener noreferrer">
+          阅读石心的博客 <span aria-hidden="true">↗</span>
+        </a>
+      </aside>
     </template>
   </div>
 </template>
 
 <style scoped>
 .reports-page { gap: 26px; }
+.about-project { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; font-size: 14px; }
+.about-project > div { flex: 1 1 580px; min-width: 0; }
+.about-project h2 { margin: 0 0 6px; font-size: 16px; }
+.about-project p { margin: 0; color: var(--ink-soft); line-height: 1.75; }
+.about-project a { padding: 8px 0; }
 .report-intro { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: baseline; padding-block: 18px; border-block: 1px solid var(--line); }
 .report-intro h2 { margin: 0; font-size: 18px; }
 .report-intro p { margin: 0; color: var(--ink-soft); font-size: 14px; }
