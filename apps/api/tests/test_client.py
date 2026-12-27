@@ -98,6 +98,19 @@ def test_submit_gzip_compresses_large_contracts(monkeypatch: pytest.MonkeyPatch)
     assert request.headers["Content-encoding"] == "gzip"
     assert json.loads(gzip.decompress(request.data or b"")) == payload
 
+    monkeypatch.setenv("CID_ANALYTICS_GZIP_ARCHIVE", "1")
+    client.submit(
+        api_base_url="https://cidi.example",
+        token="test-token",
+        route="/api/v1/submissions/analytics",
+        idempotency_key="analytics-test",
+        payload=payload,
+    )
+    archive = opened_requests[1]
+    assert archive.headers["Content-type"] == "application/gzip"
+    assert archive.headers["Content-encoding"] == "identity"
+    assert json.loads(gzip.decompress(archive.data or b"")) == payload
+
 
 def test_web_release_batch_idempotency_key_is_content_addressed() -> None:
     first = WebReleaseDocumentBatchSubmission(

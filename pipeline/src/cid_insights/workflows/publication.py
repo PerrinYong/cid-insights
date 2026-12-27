@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,6 +11,7 @@ from cid_insights.analysis_catalog import (
     prune_project_analysis_directories,
     semantic_audit_allows_bundle,
 )
+from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
 from cid_insights.analytical_snapshot import build_analytical_snapshot
 from cid_insights.contracts.files import analysis_bundle_sha256, load_analysis_bundle
 from cid_insights.contracts.identity import IdentityReviewReport
@@ -74,19 +76,33 @@ def _promote_validated_analyses(
     for analysis_path in sorted(validated_root.glob("project-*/analysis-*/project-analysis.json")):
         source_directory = analysis_path.parent
         bundle = load_analysis_bundle(source_directory)
-        destination = analysis_root / bundle.analysis.project_id / bundle.analysis.analysis_id
+        project_root = analysis_root / bundle.analysis.project_id
+        if project_root.is_symlink() or project_root.is_junction():
+            raise ValueError(f"unsafe analysis project directory: {project_root}")
+        destination = project_root / bundle.analysis.analysis_id
+        current = project_root / "current"
+        if current.exists():
+            existing = load_analysis_bundle(current)
+            if existing.analysis.project_id != bundle.analysis.project_id:
+                raise ValueError(f"current analysis project mismatch: {current}")
+            if existing.analysis.analysis_id == bundle.analysis.analysis_id:
+                destination = current
+        if not analysis_bundle_meets_publication_policy(
+            bundle.run, bundle.analysis.schema_version, effective_quality_policy.analysis_provenance
+        ):
+            raise ValueError(f"validated analysis is not publication eligible: {source_directory}")
         if destination.exists():
             if not _same_analysis_bundle(source_directory, destination):
                 raise FileExistsError(f"analysis version has conflicting content: {destination}")
-            promoted_count += 1
         else:
-            temporary_destination = destination.with_name(f".{destination.name}.tmp")
-            if temporary_destination.exists():
-                shutil.rmtree(temporary_destination)
-            temporary_destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(source_directory, temporary_destination)
-            temporary_destination.replace(destination)
-            promoted_count += 1
+            project_root.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=project_root, prefix=".stage-") as staging:
+                temporary_destination = Path(staging) / "bundle"
+                shutil.copytree(source_directory, temporary_destination)
+                if not _same_analysis_bundle(source_directory, temporary_destination):
+                    raise ValueError(f"staged analysis differs from validated input: {destination}")
+                temporary_destination.rename(destination)
+        promoted_count += 1
 
         if semantic_audit_allows_bundle(bundle):
             prune_project_analysis_directories(

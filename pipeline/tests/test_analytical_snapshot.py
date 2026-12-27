@@ -102,7 +102,10 @@ def test_analytical_snapshot_is_queryable_reconciled_and_idempotent(
 
     assert len(manifest.relations) == 24
     assert all(check.passed for check in manifest.reconciliations)
-    assert (output_root / "current.json").is_file()
+    pointer = json.loads((output_root / "current.json").read_text(encoding="utf-8"))
+    assert pointer["manifest_path"] == "current/manifest.json"
+    assert manifest_path == output_root / pointer["manifest_path"]
+    assert pointer["data_version"] == manifest.data_version
     relation_names = {relation.relation_name for relation in manifest.relations}
     assert {
         "canonical_projects",

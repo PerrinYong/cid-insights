@@ -15,13 +15,13 @@ class AgentTaskModelPolicy:
 # Keep that floor in config/quality/defaults.json so unchanged, validated projects
 # are not re-enqueued solely because the execution model has been upgraded.
 PROJECT_INSIGHT_MODEL_POLICY = AgentTaskModelPolicy(
-    model="gpt-6.2-sol",
+    model="gpt-6.3-astra",
     reasoning_effort="medium",
     service_tier="standard",
 )
 
 MACRO_INSIGHT_MODEL_POLICY = AgentTaskModelPolicy(
-    model="gpt-6.2-sol",
+    model="gpt-6.3-astra",
     reasoning_effort="medium",
     service_tier="standard",
 )

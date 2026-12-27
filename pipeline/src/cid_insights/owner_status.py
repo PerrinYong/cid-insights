@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 
 from cid_insights.contracts.serving import AnalysisHealthMetric, CountMetric
-from cid_insights.document_blocks import synchronize_marked_block
+from cid_insights.document_blocks import format_summary_ratio, synchronize_marked_block
 from cid_insights.readme_summary import load_current_serving_payloads
 
 OWNER_STATUS_START_MARKER = "<!-- cid-insights:owner-status:start -->"
@@ -32,10 +32,6 @@ def _count(value: int | float) -> str:
     if int(value) != value:
         raise ValueError(f"Owner count must be an integer: {value}")
     return f"{int(value):,}"
-
-
-def _ratio(value: int | float) -> str:
-    return f"{float(value):.1%}"
 
 
 def render_owner_status(public_data_root: Path) -> str:
@@ -102,22 +98,23 @@ def render_owner_status(public_data_root: Path) -> str:
         ),
         (
             f"| 正式分析覆盖 | {_count(analyzed_count)} / {_count(project_count)}"
-            f"（{_ratio(analysis_coverage.value)}） | 只统计质量与输入新鲜度均合格的资产 |"
+            f"（{format_summary_ratio(analysis_coverage.value)}） | "
+            "只统计质量与输入新鲜度均合格的资产 |"
         ),
         (
             f"| 声明证据覆盖 | {_count(supported_claim_count)} / {_count(claim_count)}"
-            f"（{_ratio(evidence_coverage.value)}） | "
+            f"（{format_summary_ratio(evidence_coverage.value)}） | "
             f"{_count(evidence_items.value)} 条 Evidence |"
         ),
         (
             f"| 证据来源快照覆盖 | {_count(snapshotted_evidence_count)} / "
             f"{_count(snapshot_evidence_denominator)}"
-            f"（{_ratio(evidence_snapshot_coverage.value)}） | "
+            f"（{format_summary_ratio(evidence_snapshot_coverage.value)}） | "
             "保存并校验当时读取的来源内容 |"
         ),
         (
             f"| 链接检查覆盖 | {_count(checked_links)} / {_count(link_total)}"
-            f"（{_ratio(link_check_coverage.value)}） | "
+            f"（{format_summary_ratio(link_check_coverage.value)}） | "
             f"{_count(reachable_links)} / {_count(checked_link_denominator)} "
             "站点存在或限制自动检查；"
             f"{_count(provisional_unreachable_links.value)} 待复查 |"

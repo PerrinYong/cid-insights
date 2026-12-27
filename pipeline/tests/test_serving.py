@@ -339,6 +339,7 @@ def test_identity_review_is_published_as_data_health_and_versions_output(
         taxonomy_version="2026.1",
         quality_policy=QUALITY_POLICY,
     )
+    previous_version = json.loads(without_review.read_text(encoding="utf-8"))["data_version"]
     identity_review = IdentityReviewReport(
         source_snapshot_id=parsed_snapshot.source_snapshot_id,
         source_revision=parsed_snapshot.source_revision,
@@ -378,7 +379,8 @@ def test_identity_review_is_published_as_data_health_and_versions_output(
     )
     metrics = {metric.metric_id: metric for metric in data_health.metrics}
 
-    assert with_review.parent != without_review.parent
+    assert with_review == without_review
+    assert previous_version != data_health.meta.data_version
     assert metrics["identity_candidate_review_coverage"].value == 0.5
     assert metrics["unresolved_identity_candidates"].value == 1
     assert metrics["source_identity_conflicts"].value == 1
@@ -485,6 +487,40 @@ def _source_record(
         more_information_urls=[],
         raw_markdown=f"* {project_name}",
     )
+
+
+def test_drilldowns_bound_dense_later_shards_and_preserve_row_lookup() -> None:
+    rows = [{"row_index": i, "project_ids": ["project-" + "a" * 20] * 500} for i in range(100)]
+    for row in rows[:50]:
+        row["project_ids"] = []
+    assert serving_module._drilldown_shard_size(rows[:50]) == 50
+    size = serving_module._drilldown_shard_size(rows)
+    assert 0 < size < 50
+    for i, row in enumerate(rows):
+        start = i // size * size
+        shard = rows[start : start + size]
+        assert shard[i % size] == row
+        assert len(json.dumps(shard).encode()) < serving_module.BROWSER_MAX_DOCUMENT_BYTES
+
+
+def test_snapshot_preview_bounds_metadata_without_mutating_full_dataset() -> None:
+    ids = [f"snapshot.pricing_model.price-{index}.share" for index in range(4000)]
+    spec = {
+        "chart_id": "chart-snapshot-pricing_model",
+        "metric_ids": ids,
+        "provenance": {"metric_versions": dict.fromkeys(ids, 2), "analytics_run_id": "run"},
+    }
+    dataset = {"rows": [{"category": key} for key in ids], "metric_ids": ids}
+    preview = serving_module._chart_preview_spec(spec, dataset, 500)
+    assert preview["metric_ids"] == ids[:500]
+    assert list(preview["provenance"]["metric_versions"]) == ids[:500]
+    assert preview["provenance"]["analytics_run_id"] == "run"
+    assert len(spec["provenance"]["metric_versions"]) == len(dataset["rows"]) == 4000
+    assert serving_module._chart_preview_spec(spec, dataset, 4000) == spec
+    series = {**spec, "chart_id": "chart-series-pricing_model"}
+    assert serving_module._chart_preview_spec(series, dataset, 500) == series
+    with pytest.raises(ValueError, match="metric/row mismatch"):
+        serving_module._chart_preview_spec(spec, {**dataset, "rows": []}, 1)
 
 
 def test_serving_bundle_is_versioned_checksummed_and_idempotent(
@@ -691,6 +727,8 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     )
 
     assert manifest.data_version == current.data_version
+    assert current.manifest_path == "current/manifest.json"
+    assert manifest_path == serving_root / current.manifest_path
     assert overview.meta.sample_size == 2
     assert overview.meta.analyzed_sample_size == 1
     assert overview.meta.source_snapshot_generated_at == parsed_snapshot.parsed_at
@@ -965,6 +1003,38 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
     assert locked_version_directory.is_dir()
     monkeypatch.setattr(serving_module.shutil, "rmtree", real_rmtree)
 
+    # Reports arrive after the statistical snapshot. The same data version must
+    # refresh only the projection and keep its previous copy on a failed swap.
+    before_reports = browser_manifest_path.read_bytes()
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            serving_module,
+            "_load_macro_report_presentations",
+            lambda **kwargs: [{"report": {"report_type": "weekly"}}],
+        )
+        with monkeypatch.context() as failure:
+
+            def reject_swap(*args):
+                raise PermissionError("test swap failure")
+
+            failure.setattr(serving_module, "_promote_staged_directory", reject_swap)
+            with pytest.raises(PermissionError, match="test swap failure"):
+                publish_frontend_bundle(
+                    serving_manifest_path=manifest_path, public_data_root=public_data_root
+                )
+            assert browser_manifest_path.read_bytes() == before_reports
+        publish_frontend_bundle(
+            serving_manifest_path=manifest_path, public_data_root=public_data_root
+        )
+        assert browser_manifest_path.read_bytes() != before_reports
+        refreshed = json.loads(
+            (browser_manifest_path.parent / "presentation-coverage.json").read_text("utf-8")
+        )
+        assert any(
+            row["result_type"] == "archived_weekly_reports" and row["total"] == 1
+            for row in refreshed["entries"]
+        )
+
     changed_snapshot = parsed_snapshot.model_copy(deep=True)
     changed_snapshot.source_snapshot_id = "source-bbbbbbbbbbbbbbbb"
     changed_snapshot.source_revision = "b" * 40
@@ -996,7 +1066,8 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         (changed_manifest_path.parent / "analysis-health.json").read_text(encoding="utf-8")
     )
 
-    assert changed_manifest_path != manifest_path
+    assert changed_manifest_path == manifest_path
+    assert changed_projects.meta.data_version != current.data_version
     assert (
         next(
             project
@@ -1013,9 +1084,9 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         (changed_manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
     )
     assert [snapshot.data_version for snapshot in changed_version_history.versions] == [
-        changed_manifest_path.parent.name,
+        changed_projects.meta.data_version,
     ]
-    assert not manifest_path.parent.exists()
+    assert manifest_path.parent.name == "current"
     assert [snapshot.analyzed_project_count for snapshot in changed_version_history.versions] == [
         0,
     ]
@@ -1037,16 +1108,20 @@ def test_serving_bundle_is_versioned_checksummed_and_idempotent(
         quality_policy=quality_policy,
     )
 
-    assert next_generator_manifest_path.parent not in {
-        manifest_path.parent,
-        changed_manifest_path.parent,
-    }
+    assert next_generator_manifest_path == manifest_path
     assert len([path for path in serving_root.iterdir() if path.is_dir()]) == 1
     next_version_history = VersionHistoryPayload.model_validate_json(
         (next_generator_manifest_path.parent / "version-history.json").read_text(encoding="utf-8")
     )
     assert len(next_version_history.versions) == 1
-    assert next_version_history.current_data_version == next_generator_manifest_path.parent.name
+    assert next_version_history.current_data_version not in {
+        current.data_version,
+        changed_projects.meta.data_version,
+    }
+    assert (
+        next_version_history.current_data_version
+        == json.loads(next_generator_manifest_path.read_text(encoding="utf-8"))["data_version"]
+    )
 
 
 @pytest.mark.skipif(

@@ -26,6 +26,7 @@ from cid_insights.contracts.review import (
     HumanReviewResolution,
     ReviewDisposition,
 )
+from cid_insights.project_classifications import load_classifications
 from cid_insights.quality import (
     load_analysis_job,
     load_quality_policy,
@@ -310,6 +311,7 @@ def _update_run_state(
     *,
     run_directory: Path,
     approved_count: int,
+    classification_only_count: int,
     review_required_count: int,
     rejected_count: int,
     pending_count: int,
@@ -318,6 +320,8 @@ def _update_run_state(
     if not state_path.is_file():
         return
     run_state = DailyRunState.model_validate_json(state_path.read_text(encoding="utf-8"))
+    if classification_only_count:
+        run_state.job_counts["classification_only"] = classification_only_count
     run_state.job_counts.update(
         {
             "approved": approved_count,
@@ -379,13 +383,38 @@ def process_analysis_outputs(
     policy = load_quality_policy(quality_policy_path)
     taxonomy = load_taxonomy(taxonomy_path)
     pending_root = run_directory / "jobs" / "pending"
+    classifications = load_classifications(run_directory.parent.parent, taxonomy)
 
     for job_directory in sorted(path for path in pending_root.iterdir() if path.is_dir()):
         job_path = job_directory / "analysis-job.json"
         output_directory = job_directory / "output"
+        label = None
 
         try:
             job = load_analysis_job(job_path)
+            label = classifications.get(job.project_id)
+            if label:
+                label.check_source(job.source_record)
+                process_path = job_directory / "codex-process.json"
+                if (
+                    job.job_id != job_directory.name
+                    or job.run_id != run_directory.name
+                    or job.source_fingerprint != label.source_fingerprint
+                    or job.taxonomy_version != label.taxonomy_version
+                    or job.trigger_mode != "incremental_change"
+                    or job.analysis_mode != "full_research"
+                    or job.prior_analysis is not None
+                    or (job_directory / RESEARCH_ATTEMPT_LEDGER_FILENAME).exists()
+                    or (job_directory / "review-resolution.json").exists()
+                    or (
+                        process_path.exists()
+                        and json.loads(process_path.read_bytes()).get("status") != "exited"
+                    )
+                    or any(output_directory.iterdir())
+                ):
+                    raise ValueError("Classification cannot replace active or existing research")
+                _move_job(job_directory, run_directory / "jobs" / "classified")
+                continue
             if not analysis_output_is_complete(output_directory, job):
                 continue
             if not research_output_is_ready_for_processing(job_directory):
@@ -426,6 +455,9 @@ def process_analysis_outputs(
             OSError,
             RuntimeError,
         ) as error:
+            if label is not None:
+                # The Job may still be in use. Preserve it in place for inspection.
+                raise
             _write_json(
                 job_directory / "processing-error.json",
                 {
@@ -438,6 +470,9 @@ def process_analysis_outputs(
             _move_job(job_directory, run_directory / "jobs" / "failed")
 
     approved_count = len(list((run_directory / "jobs" / "completed").iterdir()))
+    classification_only_count = len(
+        list((run_directory / "jobs" / "classified").glob("*/analysis-job.json"))
+    )
     review_required_count = len(list((run_directory / "review-queue").iterdir()))
     rejected_count = len(list((run_directory / "jobs" / "failed").iterdir()))
     pending_count = len(list(pending_root.iterdir()))
@@ -445,6 +480,7 @@ def process_analysis_outputs(
         run_id=run_directory.name,
         processed_at=datetime.now(timezone.utc),
         approved_count=approved_count,
+        classification_only_count=classification_only_count,
         review_required_count=review_required_count,
         rejected_count=rejected_count,
         pending_count=pending_count,
@@ -454,6 +490,7 @@ def process_analysis_outputs(
     _update_run_state(
         run_directory=run_directory,
         approved_count=approved_count,
+        classification_only_count=classification_only_count,
         review_required_count=review_required_count,
         rejected_count=rejected_count,
         pending_count=pending_count,

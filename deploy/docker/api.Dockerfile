@@ -16,6 +16,8 @@ FROM python:3.12-slim-bookworm AS runtime
 
 ENV PATH="/opt/cid-insights/venv/bin:${PATH}" \
     PYTHONDONTWRITEBYTECODE=1 \
+    MALLOC_ARENA_MAX=2 \
+    MALLOC_TRIM_THRESHOLD_=131072 \
     PYTHONUNBUFFERED=1
 
 RUN groupadd --gid 10001 cid-insights \

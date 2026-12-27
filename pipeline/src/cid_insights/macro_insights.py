@@ -4,6 +4,8 @@ import hashlib
 import json
 import re
 import shutil
+import tempfile
+from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -673,6 +675,15 @@ def validate_macro_insight_bundle(
     source_documents: dict[str, Any] = {}
     for input_document in bundle.job.input_documents:
         document_path = repository_root / input_document.relative_path
+        # Jobs frozen before the layout migration still carry a versioned path.
+        # The original digest and byte count remain mandatory, even on fallback.
+        legacy_root = repository_root / "data/serving" / bundle.job.data_version
+        if (
+            not document_path.exists()
+            and document_path.parent == legacy_root
+            and document_path.name in {"overview.json", "reports.json", "analytics.json"}
+        ):
+            document_path = legacy_root.parent / "current" / document_path.name
         content = document_path.read_bytes()
         if len(content) != input_document.byte_count:
             raise ValueError(f"macro input byte_count changed: {input_document.relative_path}")
@@ -772,6 +783,122 @@ def validate_macro_insight_bundle(
     return bundle
 
 
+def macro_scope_key(
+    report_type: str, period_start: date | None, period_end: date | None, topic: str | None
+) -> str:
+    """A rolling report keeps its slot when its cutoff, input version or report ID changes."""
+    if report_type == "topic":
+        # Topics are free text, not trusted filesystem names.
+        return "topic-" + _sha256_bytes((topic or "").encode("utf-8"))[:20]
+    if report_type == "trend" and period_start and period_end:
+        if period_start.weekday() == 0 and period_end - period_start == timedelta(days=55):
+            return "trend-8w"
+        months = (period_end.year - period_start.year) * 12 + period_end.month - period_start.month
+        if (
+            period_start.day == 1
+            and months == 5
+            and period_end.day == monthrange(period_end.year, period_end.month)[1]
+        ):
+            return "trend-6m"
+    return report_type
+
+
+def macro_report_slot(report: MacroInsightReport) -> str:
+    return macro_scope_key(report.report_type, report.period_start, report.period_end, report.topic)
+
+
+def _validated_macro_reports(root: Path) -> dict[Path, MacroInsightReport]:
+    reports = {}
+    for path in sorted(root.glob("*/macro-insight.json")):
+        if path.parent.is_symlink() or path.parent.is_junction():
+            raise ValueError(f"macro report directory must not be a link: {path.parent}")
+        payload = _load_json(path)
+        if payload.get("validation_status") == "validated":
+            reports[path.parent] = MacroInsightReport.model_validate(payload)
+    return reports
+
+
+def _report_order(report: MacroInsightReport) -> tuple[date, datetime, str]:
+    return report.period_end, report.generated_at, report.report_id
+
+
+def current_macro_directories(root: Path) -> dict[str, Path]:
+    """Read both historical report-ID directories and current per-scope directories."""
+    reports = _validated_macro_reports(root)
+    current: dict[str, Path] = {}
+    for directory, report in reports.items():
+        slot = macro_report_slot(report)
+        previous = current.get(slot)
+        if previous is None or (_report_order(report), directory.name == slot) > (
+            _report_order(reports[previous]),
+            previous.name == slot,
+        ):
+            current[slot] = directory
+    return current
+
+
+def _preserve_research_pack(directory: Path, job_file: Path, pack: Path) -> None:
+    """Keep the frozen statistics with the report when the workspace is retired."""
+    target = directory / "research-pack.json"
+    if not pack.exists() and not target.exists():
+        return  # Legacy reports do not always have a frozen research pack.
+    job = MacroInsightJob.model_validate_json(job_file.read_bytes())
+    expected = next(doc for doc in job.input_documents if doc.document_type == "analytics")
+    source = target if target.exists() else pack
+    if source.is_symlink() or _sha256_bytes(source.read_bytes()) != expected.sha256:
+        raise ValueError(f"frozen research pack checksum mismatch: {source}")
+    if not target.exists():
+        try:
+            target.hardlink_to(pack)
+        except OSError:
+            with pack.open("rb") as src, target.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+
+
+def migrate_macro_directories(root: Path) -> dict[str, Path]:
+    """Rename only the current legacy objects; never overwrite or prune during migration."""
+    migrated = {}
+    for slot, directory in current_macro_directories(root).items():
+        job_id = _load_json(directory / "macro-insight.json")["macro_job_id"]
+        pack = root.parent / "macro-runs" / job_id / "input/research-pack.json"
+        _preserve_research_pack(directory, directory / MACRO_JOB_FILENAME, pack)
+        destination = root / slot
+        if destination.exists() or destination.is_symlink():
+            continue
+        if directory.name == _load_json(directory / "macro-insight.json")["report_id"]:
+            directory.rename(destination)
+            migrated[slot] = destination
+    return migrated
+
+
+def _install_macro_directory(destination: Path, content: dict[str, bytes]) -> None:
+    # Keep staging and rollback paths outside the scanned reports root.
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    workspace = Path(tempfile.mkdtemp(prefix=".macro-", dir=destination.parent.parent))
+    staged, previous = workspace / "staged", workspace / "previous"
+    try:
+        staged.mkdir()
+        for filename, payload in content.items():
+            (staged / filename).write_bytes(payload)
+        job_id = _load_json(staged / MACRO_JOB_FILENAME)["macro_job_id"]
+        pack = destination.parent.parent / "macro-runs" / job_id / "input/research-pack.json"
+        _preserve_research_pack(staged, staged / MACRO_JOB_FILENAME, pack)
+        if destination.exists():
+            destination.replace(previous)
+        try:
+            staged.replace(destination)
+        except BaseException:
+            if previous.exists() and not destination.exists():
+                previous.replace(destination)
+            raise
+        if previous.exists():
+            shutil.rmtree(previous)
+    finally:
+        # Preserve the only backup even if a failed rename could not be rolled back.
+        if not previous.exists():
+            shutil.rmtree(workspace)
+
+
 def promote_macro_insight_bundle(
     *,
     repository_root: Path,
@@ -785,7 +912,8 @@ def promote_macro_insight_bundle(
         output_directory=output_directory,
     )
     validated_report = bundle.report.model_copy(update={"validation_status": "validated"})
-    destination = destination_root / validated_report.report_id
+    slot = macro_report_slot(validated_report)
+    destination = destination_root / slot
     rendered_markdown = render_macro_report(validated_report)
     rendered_report = validated_report.model_dump_json(indent=2) + "\n"
     source_content = {
@@ -797,29 +925,28 @@ def promote_macro_insight_bundle(
         "agent-run.json": output_directory.joinpath("agent-run.json").read_bytes(),
         "macro-report.md": rendered_markdown.encode("utf-8"),
     }
-    if destination.exists():
-        for filename, content in source_content.items():
-            destination_path = destination / filename
-            if not destination_path.is_file() or content != destination_path.read_bytes():
-                raise ValueError(
-                    "macro report already exists with different content: "
-                    f"{validated_report.report_id}"
-                )
-    else:
-        destination.mkdir(parents=True)
-        for filename, content in source_content.items():
-            destination.joinpath(filename).write_bytes(content)
-
-    for candidate in sorted(destination_root.iterdir()):
-        if candidate == destination or not candidate.is_dir():
-            continue
-        report_path = candidate / "macro-insight.json"
-        if not report_path.is_file():
-            continue
-        existing = MacroInsightReport.model_validate_json(report_path.read_text(encoding="utf-8"))
-        if (
-            existing.report_type == validated_report.report_type
-            and existing.topic == validated_report.topic
+    reports = _validated_macro_reports(destination_root)
+    if destination.exists() and (
+        destination not in reports or macro_report_slot(reports[destination]) != slot
+    ):
+        raise ValueError(f"macro report slot is occupied by a different object: {destination}")
+    legacy = []
+    for directory, existing in reports.items():
+        if existing.report_id == validated_report.report_id and any(
+            not (directory / name).is_file() or (directory / name).read_bytes() != payload
+            for name, payload in source_content.items()
         ):
-            shutil.rmtree(candidate)
+            raise ValueError(
+                f"macro report already exists with different content: {existing.report_id}"
+            )
+        if macro_report_slot(existing) != slot:
+            continue
+        if _report_order(existing) > _report_order(validated_report):
+            raise ValueError(f"refusing to replace a newer macro report: {existing.report_id}")
+        if directory.name == existing.report_id:
+            legacy.append(directory)
+    if destination not in reports or reports[destination].report_id != validated_report.report_id:
+        _install_macro_directory(destination, source_content)
+    for directory in legacy:
+        shutil.rmtree(directory)
     return destination

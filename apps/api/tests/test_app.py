@@ -355,6 +355,24 @@ def test_authenticated_gzip_submission_is_decompressed_before_validation() -> No
     assert store.submissions == [("web-release-data-test", "web-release-data-test-documents-0001")]
 
 
+def test_analytics_archive_checks_auth_size_and_schema() -> None:
+    app = create_app(store=FakeStore())
+    app.state.write_token = "a" * 32
+    app.state.max_upload_bytes = 256
+    client = TestClient(app)
+    path = "/api/v1/submissions/analytics"
+    headers = {"Content-Type": "application/gzip", "Idempotency-Key": "analytics-sample"}
+    bomb = gzip.compress(b"x" * 4096)
+    assert client.post(path, headers=headers, content=bomb).status_code == 401
+    headers["Authorization"] = "Bearer " + "a" * 32
+    assert client.post(path, headers=headers, content=bomb).status_code == 413
+    assert client.post(path, headers=headers, content=b"invalid").status_code == 400
+    invalid = gzip.compress(b'{"private":"never-echo-this"}')
+    result = client.post(path, headers=headers, content=invalid)
+    assert result.status_code == 422
+    assert "never-echo-this" not in result.text
+
+
 def test_gzip_submission_limit_applies_to_decompressed_content() -> None:
     settings = ApiSettings(
         mysql=MySqlSettings(dsn="mysql://unused/cid_insights"),

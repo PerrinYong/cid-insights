@@ -167,6 +167,7 @@ def _prepare(
 ) -> PreparedRunSummary:
     summary_path = prepare_daily_run(
         runs_root=runs_root,
+        analysis_root=runs_root.parent / "analysis-artifacts",
         run_id=run_id,
         source_manifest_path=manifest_path,
         taxonomy_version="2026.1",
@@ -174,6 +175,31 @@ def _prepare(
         local_repository=repository,
     )
     return PreparedRunSummary.model_validate_json(summary_path.read_text(encoding="utf-8"))
+
+
+def test_frozen_upstream_reuses_checked_files_without_network(tmp_path: Path) -> None:
+    repository, manifest = _create_source_repository(tmp_path)
+    runs = tmp_path / "runs"
+    first = _prepare(runs_root=runs, run_id="first", repository=repository, manifest_path=manifest)
+    frozen = next((runs / "first/input/source-snapshots").iterdir())
+    arguments = dict(
+        runs_root=tmp_path / "fresh",
+        run_id="frozen",
+        source_manifest_path=manifest,
+        taxonomy_version="2026.1",
+        frozen_source=frozen,
+        analysis_root=tmp_path / "analysis-artifacts",
+    )
+    result = prepare_daily_run(**arguments)
+    assert (
+        PreparedRunSummary.model_validate_json(result.read_bytes()).source_revision
+        == first.source_revision
+    )
+    target = result.parent / "input/source-snapshots" / frozen.name
+    assert (target / "files/README.md").samefile(frozen / "files/README.md")
+    (frozen / "files/README.md").write_text("modified", encoding="utf-8")
+    with pytest.raises(ValueError, match="byte count|checksum"):
+        prepare_daily_run(**arguments)
 
 
 def test_reprepare_archives_unstarted_queue_before_replacing_it(tmp_path: Path) -> None:
@@ -223,7 +249,7 @@ def test_prepare_run_is_incremental_and_creates_only_changed_project_jobs(
     assert first_job["output_directory"].startswith((runs_root / "initial").as_posix())
     assert first_job["schema_version"] == "1.4"
     assert first_job["analysis_mode"] == "full_research"
-    assert first_job["required_model"] == "gpt-6.2-sol"
+    assert first_job["required_model"] == "gpt-6.3-astra"
     assert first_job["required_reasoning_effort"] == "medium"
     assert first_job["required_service_tier"] == "standard"
     assert first_job["trigger_mode"] == "incremental_change"
@@ -501,6 +527,7 @@ def test_prepare_run_rejects_completed_run_id_before_writing(tmp_path: Path) -> 
     with pytest.raises(ValueError, match="already completed; use a new run_id"):
         prepare_daily_run(
             runs_root=runs_root,
+            analysis_root=tmp_path / "analysis-artifacts",
             run_id="completed",
             source_manifest_path=manifest_path,
             taxonomy_version="2026.1",
@@ -732,6 +759,7 @@ def test_prepare_run_performs_bounded_link_checks_without_creating_false_changes
 
     summary_path = prepare_daily_run(
         runs_root=tmp_path / "runs",
+        analysis_root=tmp_path / "analysis-artifacts",
         run_id="link-health",
         source_manifest_path=manifest_path,
         taxonomy_version="2026.1",
@@ -794,6 +822,7 @@ def test_prepare_run_distinguishes_new_link_confirmations_from_total(
     def prepare_with_link_health(run_id: str) -> PreparedRunSummary:
         summary_path = prepare_daily_run(
             runs_root=tmp_path / "runs",
+            analysis_root=tmp_path / "analysis-artifacts",
             run_id=run_id,
             source_manifest_path=manifest_path,
             taxonomy_version="2026.1",

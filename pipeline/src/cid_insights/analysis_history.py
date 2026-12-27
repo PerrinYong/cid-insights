@@ -7,16 +7,13 @@ from typing import Literal
 
 from pydantic import Field, ValidationError
 
-from cid_insights.analysis_provenance import analysis_bundle_meets_publication_policy
+from cid_insights.analysis_catalog import load_latest_eligible_analysis_directories
 from cid_insights.contracts.analysis import (
     AnalysisExecutionRecord,
     AnalysisJob,
 )
 from cid_insights.contracts.base import ContractModel
-from cid_insights.contracts.files import (
-    analysis_bundle_relative_paths,
-    load_analysis_bundle,
-)
+from cid_insights.contracts.files import analysis_bundle_relative_paths
 from cid_insights.quality import load_quality_policy
 
 
@@ -50,17 +47,14 @@ def build_analysis_history(
     policy = load_quality_policy(quality_policy_path)
     jobs_by_id = _jobs_by_id(runs_root)
     executions: list[AnalysisExecutionRecord] = []
-    for analysis_path in sorted(analysis_root.glob("project-*/analysis-*/project-analysis.json")):
-        artifact_directory = analysis_path.parent
-        bundle = load_analysis_bundle(artifact_directory)
-        if not analysis_bundle_meets_publication_policy(
-            bundle.run,
-            bundle.analysis.schema_version,
-            policy.analysis_provenance,
-        ):
-            continue
+    current = load_latest_eligible_analysis_directories(analysis_root, policy)
+    for bundle, artifact_directory in current.values():
+        relative_directory = artifact_directory.relative_to(analysis_root).as_posix()
         if bundle.execution is not None:
-            executions.append(bundle.execution)
+            # Do not rewrite the immutable submitted payload when migrating the local path.
+            executions.append(
+                bundle.execution.model_copy(update={"artifact_directory": relative_directory})
+            )
             continue
         job = bundle.job or jobs_by_id.get(bundle.run.job_id)
         run_id = (
@@ -105,7 +99,7 @@ def build_analysis_history(
                 prompt_version=bundle.run.prompt_version,
                 started_at=bundle.run.started_at,
                 completed_at=bundle.run.completed_at,
-                artifact_directory=artifact_directory.relative_to(analysis_root).as_posix(),
+                artifact_directory=relative_directory,
                 result_files=[
                     relative_path.as_posix()
                     for relative_path in analysis_bundle_relative_paths(artifact_directory)

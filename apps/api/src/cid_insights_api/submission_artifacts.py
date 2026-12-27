@@ -31,6 +31,7 @@ from cid_insights.contracts.source import ParsedSourceSnapshot, UpstreamSnapshot
 from pydantic import BaseModel
 
 from cid_insights_api.contracts import (
+    AnalyticsDocumentSubmission,
     AnalyticsSubmission,
     InsightReportSubmission,
     MacroInsightSubmission,
@@ -123,11 +124,11 @@ def _serving_documents(
     manifest_path: Path,
     *,
     selected_paths: set[str] | None = None,
-) -> list[ServingDocumentSubmission]:
+) -> list[AnalyticsDocumentSubmission]:
     manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
     version_root = manifest_path.parent
     return [
-        ServingDocumentSubmission(
+        AnalyticsDocumentSubmission(
             path=manifest_file.path,
             content=_read_utf8_text(version_root / manifest_file.path),
         )

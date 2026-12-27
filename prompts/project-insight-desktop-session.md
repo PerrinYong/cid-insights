@@ -36,7 +36,7 @@
 
 约束：
 
-- 实际模型必须是 `gpt-6.2-sol`，Reasoning Effort 必须是 `medium`，并在界面中确认
+- 实际模型必须是 `gpt-6.3-astra`，Reasoning Effort 必须是 `medium`，并在界面中确认
   Fast 已关闭、使用 Standard；任一项不符合时停止。
 - 不绕过程序的去重、Attempt Ledger、Schema、证据或质量门禁。
 - 项目简介、摘要和结论必须保留具体任务、产品能力、问题及上游已知信息；可套用于无关项目的

@@ -1,34 +1,34 @@
 {
   "schema_version": "1.0",
-  "data_version": "data-5d5e8ad8dc54b244a6bc",
-  "source_revision": "cdd22364c7e922493d233e5e835990a16f36cfc2",
-  "data_generated_at": "2026-09-05T16:37:36.673678Z",
+  "data_version": "data-5967e3a000c356516a17",
+  "source_revision": "ab368bb4c047dac3cb2194537fa96aca37a3f729",
+  "data_generated_at": "2026-12-27T10:34:32.830868Z",
   "viewport": {
     "width": 1440,
     "height": 900,
     "device_scale_factor": 1
   },
   "preview_project": {
-    "project_id": "project-de60a3b8d871df25f465",
-    "project_name": "Gemini Omni",
+    "project_id": "project-9a6f92e468e1a10a4a42",
+    "project_name": "叙场 Inkstage",
     "analysis_agent": "codex",
-    "analysis_model": "gpt-5.6-terra"
+    "analysis_model": "gpt-6.3-astra"
   },
   "files": [
     {
       "file_name": "overview.png",
-      "byte_count": 154498,
-      "sha256": "70a90f89078a90ec878d464b5b31ff8cbac7d0b9681d7929b18cdfdcfc53971a"
+      "byte_count": 70081,
+      "sha256": "34f06eac3147a55fc817b0be647e7209e2fe45eaf2c7a3abb476a6b63ffee1fa"
     },
     {
       "file_name": "projects.png",
-      "byte_count": 150676,
-      "sha256": "eb98d56a7219fdcf650021a034f3cca1cf84703f940a1c7aed805cdc7959a22c"
+      "byte_count": 75967,
+      "sha256": "400d708b9c852c924d461ea973350dab6db367bb837554138cfb4ed34d222b47"
     },
     {
       "file_name": "project-detail.png",
-      "byte_count": 118634,
-      "sha256": "8a9e923359008e88d3470aac043413831e484d29292c8fdc591f7d084eca5311"
+      "byte_count": 85688,
+      "sha256": "91fa04af7263eaa94fd38138b8ab235849002439847741f3afda5815c32c1d14"
     }
   ]
 }

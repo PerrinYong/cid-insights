@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "policy_version": "2026.3",
+  "policy_version": "2026.4",
   "decisions": [
     {
       "decision_id": "identity-decision-c78e6677545add02adbf",
@@ -161,9 +161,244 @@
   ],
   "source_record_decisions": [
     {
-      "decision_id": "source-identity-decision-11e2977bd58177aa4dd1",
+      "decision_id": "source-identity-decision-0a9f30a5e053ace6535a",
       "disposition": "merge",
       "status": "active",
+      "canonical_project_url": "https://flowaivideo.org/",
+      "assignments": [
+        {
+          "source_record_id": "record-0a9f30a5e053ace6535a",
+          "project_id": "project-6f1374c980d6ddc6b63a"
+        },
+        {
+          "source_record_id": "record-4b7f8b61c9cda29cbae6",
+          "project_id": "project-6f1374c980d6ddc6b63a"
+        }
+      ],
+      "reason": "上游归档迁移，逐条比对名称、开发者、描述、网址和收录日期均未变化，沿用原判：同一网址、相同名称，均描述文字或图片生成视频；投稿人展示差异不构成不同产品，合并记录但不据此验证开发者归属。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L1994",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/README.md#L3550"
+      ],
+      "decided_at": "2026-12-26T19:04:08Z",
+      "decided_by": "codex-owner-confirmed-2026-12-27"
+    },
+    {
+      "decision_id": "source-identity-decision-ed088b343206f4a0e493",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://github.com/ethanyoq/agent-xiaohongshu-workbench",
+      "assignments": [
+        {
+          "source_record_id": "record-041ec4838fda9df82b1d",
+          "project_id": "project-4ed91ce77a11a51b7e39"
+        },
+        {
+          "source_record_id": "record-ed088b343206f4a0e493",
+          "project_id": "project-4ed91ce77a11a51b7e39"
+        }
+      ],
+      "reason": "上游归档迁移，逐条比对名称、开发者、描述、网址和收录日期均未变化，沿用原判：同一开发者和仓库分别在程序员版与普通版收录同一个小红书内容工作台；两个描述属于详细版与摘要版。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Programmer-Edition.md#L1298",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L732"
+      ],
+      "decided_at": "2026-12-26T19:04:08Z",
+      "decided_by": "codex-owner-confirmed-2026-12-27"
+    },
+    {
+      "decision_id": "source-identity-decision-b83122e69a2e50489a46",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://github.com/ethanyoq/whisper-input",
+      "assignments": [
+        {
+          "source_record_id": "record-b83122e69a2e50489a46",
+          "project_id": "project-c49db8abb615043375ca"
+        },
+        {
+          "source_record_id": "record-ccf44de516625d9a3295",
+          "project_id": "project-c49db8abb615043375ca"
+        }
+      ],
+      "reason": "上游归档迁移，逐条比对名称、开发者、描述、网址和收录日期均未变化，沿用原判：同一开发者的同一仓库，英文名和中文品牌名均描述全局快捷键语音转文本与模型可选能力；保留一个产品身份。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L360",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L731"
+      ],
+      "decided_at": "2026-12-26T19:04:08Z",
+      "decided_by": "codex-owner-confirmed-2026-12-27"
+    },
+    {
+      "decision_id": "source-identity-decision-d813fa7fef414f067692",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://imagepromptify.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-d813fa7fef414f067692",
+          "project_id": "project-2972fb89be8988d01a5b"
+        },
+        {
+          "source_record_id": "record-e67578b29449df64fff5",
+          "project_id": "project-2972fb89be8988d01a5b"
+        }
+      ],
+      "reason": "上游归档迁移，逐条比对名称、开发者、描述、网址和收录日期均未变化，沿用原判：同日两条记录都描述同一图片转文字提示工具，项目名称只有大小写与域名形式差异。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L1946",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L1934"
+      ],
+      "decided_at": "2026-12-26T19:04:08Z",
+      "decided_by": "codex-owner-confirmed-2026-12-27"
+    },
+    {
+      "decision_id": "source-identity-decision-c75b432c11b527fd7e78",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://intent-leads.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-04d1f785bcc5dce9ed31",
+          "project_id": "project-f77e0475237be5c62431"
+        },
+        {
+          "source_record_id": "record-c75b432c11b527fd7e78",
+          "project_id": "project-f77e0475237be5c62431"
+        }
+      ],
+      "reason": "上游归档迁移，逐条比对名称、开发者、描述、网址和收录日期均未变化，沿用原判：当前官网以 DevIntro 2.0 品牌继续提供基于行为与意向信号寻找高意向用户的同一线索产品；旧记录的 Intent-Leads 是此前品牌和更宽泛定位。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L2825",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L2127"
+      ],
+      "decided_at": "2026-12-26T19:04:08Z",
+      "decided_by": "codex-owner-confirmed-2026-12-27"
+    },
+    {
+      "decision_id": "source-identity-decision-4c51f45f9a8301bedca4",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://mediainsight360.com/",
+      "assignments": [
+        {
+          "source_record_id": "record-4c51f45f9a8301bedca4",
+          "project_id": "project-05cfcc100467ee345145"
+        },
+        {
+          "source_record_id": "record-cc0c16c5cde5e49a932e",
+          "project_id": "project-05cfcc100467ee345145"
+        }
+      ],
+      "reason": "同名、同官网与媒体文件格式解析任务，旧记录链接的 MediaInsightHub 属于新版列出的 duiniuluantanqin 账号；不据此推断署名者身份。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Programmer-Edition.md#L232",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L1128"
+      ],
+      "decided_at": "2026-12-26T19:04:08Z",
+      "decided_by": "codex-owner-confirmed-2026-12-27"
+    },
+    {
+      "decision_id": "source-identity-decision-3a37c25a1d0cee7a82f8",
+      "disposition": "keep_separate",
+      "status": "active",
+      "canonical_project_url": "https://mi9-tools.deed.page/",
+      "assignments": [
+        {
+          "source_record_id": "record-3a37c25a1d0cee7a82f8",
+          "project_id": "project-a261765cf99d05ecc876"
+        },
+        {
+          "source_record_id": "record-9188017a71d0da1bf09b",
+          "project_id": "project-5edfa8edf92fb365f2e1"
+        },
+        {
+          "source_record_id": "record-e3032e41a26e49d6d6a0",
+          "project_id": "project-3860f7e0c1ee8b5643b5"
+        }
+      ],
+      "reason": "米9 的 #sku、#photo、#gift 分别是供应商报价核对、商品图批处理、交互生日卡制作，入口与交付物不同，分别定价。同域名不代表同一产品。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/README.md#L871",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/README.md#L869",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/README.md#L870"
+      ],
+      "decided_at": "2026-12-26T19:04:08Z",
+      "decided_by": "codex-owner-confirmed-2026-12-27"
+    },
+    {
+      "decision_id": "source-identity-decision-04810a5b70a2c7e54a8e",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://seedance2.so/",
+      "assignments": [
+        {
+          "source_record_id": "record-04810a5b70a2c7e54a8e",
+          "project_id": "project-73438206a91114e30480"
+        },
+        {
+          "source_record_id": "record-863971706c9da44f6c74",
+          "project_id": "project-73438206a91114e30480"
+        }
+      ],
+      "reason": "上游归档迁移，逐条比对名称、开发者、描述、网址和收录日期均未变化，沿用原判：两条记录及当前官网均描述同一 Seedance 2.0 视频生成工作区；后续记录只是补充 1080p、同步音频、编辑和图像能力。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L2520",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L2406"
+      ],
+      "decided_at": "2026-12-26T19:04:08Z",
+      "decided_by": "codex-owner-confirmed-2026-12-27"
+    },
+    {
+      "decision_id": "source-identity-decision-fbfa75292784af3059f5",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://tradersignal.org/",
+      "assignments": [
+        {
+          "source_record_id": "record-5257124b801b65087d83",
+          "project_id": "project-0e91854bfc2dffe144a1"
+        },
+        {
+          "source_record_id": "record-fbfa75292784af3059f5",
+          "project_id": "project-0e91854bfc2dffe144a1"
+        }
+      ],
+      "reason": "上游归档迁移，逐条比对名称、开发者、描述、网址和收录日期均未变化，沿用原判：同一开发者重复收录 TradeSignal，后续记录补充桌面端、复盘看板、筛选、交易计划和组合管理等详细能力。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L2735",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L2321"
+      ],
+      "decided_at": "2026-12-26T19:04:08Z",
+      "decided_by": "codex-owner-confirmed-2026-12-27"
+    },
+    {
+      "decision_id": "source-identity-decision-be872f012bfeaa773cbf",
+      "disposition": "merge",
+      "status": "active",
+      "canonical_project_url": "https://upscayl.app/",
+      "assignments": [
+        {
+          "source_record_id": "record-be872f012bfeaa773cbf",
+          "project_id": "project-c88d35489c6f8bf4b039"
+        },
+        {
+          "source_record_id": "record-c6395f9aa68f1d99277a",
+          "project_id": "project-c88d35489c6f8bf4b039"
+        }
+      ],
+      "reason": "上游归档迁移，逐条比对名称、开发者、描述、网址和收录日期均未变化，沿用原判：同一网址且图片放大、增强清晰度的核心任务一致；名称后缀和投稿人差异不构成不同产品，不将其等同于其他同名开源项目。",
+      "evidence_urls": [
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/.github/pages/README-Earlier-Projects.md#L1995",
+        "https://github.com/1c7/chinese-independent-developer/blob/ab368bb4c047dac3cb2194537fa96aca37a3f729/README.md#L3552"
+      ],
+      "decided_at": "2026-12-26T19:04:08Z",
+      "decided_by": "codex-owner-confirmed-2026-12-27"
+    },
+    {
+      "decision_id": "source-identity-decision-11e2977bd58177aa4dd1",
+      "disposition": "merge",
+      "status": "reverted",
       "canonical_project_url": "https://flowaivideo.org/",
       "assignments": [
         {
@@ -186,7 +421,7 @@
     {
       "decision_id": "source-identity-decision-5a914e6f3349a0f29989",
       "disposition": "merge",
-      "status": "active",
+      "status": "reverted",
       "canonical_project_url": "https://github.com/ethanyoq/whisper-input",
       "assignments": [
         {
@@ -209,7 +444,7 @@
     {
       "decision_id": "source-identity-decision-bee6b0c398fdc0f40f4a",
       "disposition": "merge",
-      "status": "active",
+      "status": "reverted",
       "canonical_project_url": "https://upscayl.app/",
       "assignments": [
         {
@@ -488,7 +723,7 @@
     {
       "decision_id": "source-identity-decision-2d823274e3a92983f07f",
       "disposition": "merge",
-      "status": "active",
+      "status": "reverted",
       "canonical_project_url": "https://github.com/ethanyoq/agent-xiaohongshu-workbench",
       "assignments": [
         {
@@ -534,7 +769,7 @@
     {
       "decision_id": "source-identity-decision-72d8c134b59ca7d61e26",
       "disposition": "merge",
-      "status": "active",
+      "status": "reverted",
       "canonical_project_url": "https://imagepromptify.com/",
       "assignments": [
         {
@@ -557,7 +792,7 @@
     {
       "decision_id": "source-identity-decision-24d03f6682a021337e65",
       "disposition": "merge",
-      "status": "active",
+      "status": "reverted",
       "canonical_project_url": "https://intent-leads.com/",
       "assignments": [
         {
@@ -745,7 +980,7 @@
     {
       "decision_id": "source-identity-decision-066e0e7c3e081c137394",
       "disposition": "merge",
-      "status": "active",
+      "status": "reverted",
       "canonical_project_url": "https://seedance2.so/",
       "assignments": [
         {
@@ -769,7 +1004,7 @@
     {
       "decision_id": "source-identity-decision-95025499b54c4eec0707",
       "disposition": "merge",
-      "status": "active",
+      "status": "reverted",
       "canonical_project_url": "https://tradersignal.org/",
       "assignments": [
         {

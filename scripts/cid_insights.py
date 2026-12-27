@@ -7,6 +7,7 @@ import csv
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,7 @@ REPOSITORY_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPOSITORY_ROOT / "pipeline/src"))
 
 from cid_insights.analysis_catalog import (  # noqa: E402
+    iter_analysis_paths,
     load_content_quality_refresh_baseline_directories,
     load_latest_eligible_analysis_bundles,
     prune_project_analysis_directories,
@@ -48,10 +50,19 @@ from cid_insights.model_policy import (  # noqa: E402
     MACRO_INSIGHT_MODEL_POLICY,
     PROJECT_INSIGHT_MODEL_POLICY,
 )
+from cid_insights.project_classifications import (  # noqa: E402
+    current_classifications,
+    load_classifications,
+)
 from cid_insights.quality import (  # noqa: E402
     load_quality_policy,
     load_taxonomy,
     review_analysis_bundle,
+)
+from cid_insights.research_attempts import (  # noqa: E402
+    archive_failed_research_output,
+    finish_research_attempt,
+    load_research_attempt_ledger,
 )
 from cid_insights.source_records import representative_source_records  # noqa: E402
 from cid_insights.workflows.run_status import inspect_run_directory  # noqa: E402
@@ -99,7 +110,7 @@ INSIGHT_REFRESH_HEARTBEAT_SECONDS = 30
 INSIGHT_REFRESH_CODEX_TIMEOUT_SECONDS = 130 * 60
 INCREMENTAL_RESEARCH_CODEX_TIMEOUT_SECONDS = 40 * 60
 INSIGHT_REFRESH_PROJECT_MAX_ATTEMPTS = 3
-INCREMENTAL_RESEARCH_MAX_WORKERS = 10
+INCREMENTAL_RESEARCH_MAX_WORKERS = 20
 INCREMENTAL_RESEARCH_FAILURE_STREAK_LIMIT = 3
 ATOMIC_REPLACE_MAX_ATTEMPTS = 20
 ATOMIC_REPLACE_INITIAL_DELAY_SECONDS = 0.05
@@ -302,6 +313,8 @@ def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
     cli_arguments = step["arguments"]
     powershell_arguments = cli_arguments
     parameter_names = {
+        "--apply": "-Apply",
+        "--migrate-only": "-MigrateOnly",
         "--batch-count": "-BatchCount",
         "--completed-step": "-CompletedStep",
         "--execute-agent": "-ExecuteAgent",
@@ -314,6 +327,7 @@ def render_control_step_commands(step: dict[str, Any]) -> dict[str, str]:
         "--report-type": "-ReportType",
         "--review-note": "-ReviewNote",
         "--run-id": "-RunId",
+        "--release-id": "-ReleaseId",
         "--limit": "-Limit",
         "--topic": "-Topic",
         "--target": "-Target",
@@ -536,7 +550,7 @@ def online_target_identity() -> str:
     return f"{target_id}@{base_url}" if target_id else base_url
 
 
-def run_deployment(action: str, target: str = "cn") -> None:
+def run_deployment(action: str, target: str = "cn", release_id: str | None = None) -> None:
     run_command(
         "uv",
         "run",
@@ -545,6 +559,7 @@ def run_deployment(action: str, target: str = "cn") -> None:
         action,
         "--target",
         target,
+        *(["--release-id", release_id] if release_id else []),
     )
 
 
@@ -1019,6 +1034,9 @@ def build_progress_snapshot(
         "project_insight": {
             "project_count": coverage["project_count"],
             "eligible_analyzed_project_count": coverage["eligible_analyzed_project_count"],
+            "classification_only_project_count": coverage.get(
+                "classification_only_project_count", 0
+            ),
             "remaining_project_count": coverage["remaining_project_count"],
             "remaining_unqueued_project_count": coverage["remaining_unqueued_project_count"],
             "active_queued_project_count": coverage["active_queued_project_count"],
@@ -1128,6 +1146,7 @@ def render_progress_document(snapshot: dict[str, Any], events: list[dict[str, An
                 f"- 当前覆盖：{insight['eligible_analyzed_project_count']:,} / "
                 f"{insight['project_count']:,}（{coverage_percent:.2f}%）"
             ),
+            f"- 仅分类（非完整 Insight）：{insight.get('classification_only_project_count', 0):,}",
             f"- 剩余项目：{insight['remaining_project_count']:,}",
             "",
             "## 流程地图",
@@ -1531,6 +1550,7 @@ def phase_status() -> None:
         raise ControlPlaneError("Current normalized source snapshot is missing. Run Prepare first.")
     snapshot = ParsedSourceSnapshot.model_validate_json(snapshot_path.read_text(encoding="utf-8"))
     representative_records = representative_source_records(snapshot)
+    classifications = current_classifications(REPOSITORY_ROOT / "data", snapshot)
     source_boards_by_project: dict[str, set[str]] = {}
     for record in snapshot.records:
         source_boards_by_project.setdefault(record.project_id, set()).add(record.source_board)
@@ -1549,12 +1569,20 @@ def phase_status() -> None:
             if bundle is not None and bundle.run.source_fingerprint == current_fingerprint
             else None
         )
+        label = classifications.get(project_id) if current_bundle is None else None
         projects.append(
             {
                 "project_id": project_id,
                 "project_name": record.project_name,
                 "developer_name": record.developer_name,
-                "analysis_status": "approved" if current_bundle is not None else "pending",
+                "analysis_status": "approved"
+                if current_bundle is not None
+                else (label.scope if label else "pending"),
+                "classification_summary": label.source_summary if label else None,
+                "classification_inference": label.inference if label else None,
+                "observed_tags": json.dumps(label.observed_tags) if label else None,
+                "inferred_tags": json.dumps(label.inferred_tags) if label else None,
+                "unknown_fields": "|".join(label.unknown_fields) if label else None,
                 "analysis_agent": current_bundle.run.agent if current_bundle is not None else None,
                 "analysis_model": current_bundle.run.model if current_bundle is not None else None,
                 "analysis_prompt_version": (
@@ -1589,6 +1617,11 @@ def phase_status() -> None:
         "status",
         "primary_url",
         "source_boards",
+        "classification_summary",
+        "classification_inference",
+        "observed_tags",
+        "inferred_tags",
+        "unknown_fields",
     ]
     with inventory_path.open("w", encoding="utf-8-sig", newline="") as inventory_file:
         writer = csv.DictWriter(inventory_file, fieldnames=field_names)
@@ -1608,7 +1641,11 @@ def phase_status() -> None:
     print(json.dumps(coverage, ensure_ascii=False, indent=2))
     print(f"Exact project inventory: {inventory_path}")
     print(f"Approved Insight: {approved_count} / {len(projects)}")
-    print(f"Pending Insight: {len(projects) - approved_count}")
+    classified_count = sum(
+        project["analysis_status"] == "classification_only" for project in projects
+    )
+    print(f"Classification only: {classified_count}")
+    print(f"Pending Insight: {len(projects) - approved_count - classified_count}")
 
 
 def phase_review() -> None:
@@ -1625,7 +1662,7 @@ def phase_review() -> None:
     )
 
 
-def phase_data_compact(*, apply: bool) -> None:
+def phase_data_compact(*, apply: bool, migrate_only: bool = False) -> None:
     arguments = [
         "compact-data",
         "--repository-root",
@@ -1635,6 +1672,8 @@ def phase_data_compact(*, apply: bool) -> None:
     ]
     if apply:
         arguments.append("--apply")
+    if migrate_only:
+        arguments.append("--migrate-only")
     run_pipeline(*arguments)
 
 
@@ -1674,8 +1713,10 @@ def phase_prepare(run_id: str) -> None:
                 "A new daily run is not safe. Run Inspect and resolve the active run or "
                 "operator issue."
             )
+    frozen_source = os.environ.get("CID_INSIGHTS_FROZEN_SOURCE")
     run_pipeline(
         "prepare-run",
+        *(["--frozen-source", frozen_source] if frozen_source else []),
         "--run-id",
         run_id,
         "--sources",
@@ -1959,6 +2000,25 @@ def phase_desktop_worker_pool(worker_sessions: list[str]) -> None:
     print(json.dumps(payload, ensure_ascii=False, indent=2))
 
 
+class ResearchDeadlineReached(ControlPlaneError):
+    """Owner's absolute stop time has passed; do not refill or advance phases."""
+
+
+def incremental_research_deadline() -> float | None:
+    raw = os.environ.get("CID_INSIGHTS_RESEARCH_DEADLINE")
+    if raw is None:
+        return None
+    try:
+        cutoff = datetime.fromisoformat(raw)
+        if cutoff.tzinfo is None:
+            raise ValueError
+        return cutoff.timestamp()
+    except ValueError as error:
+        raise ControlPlaneError(
+            "Research deadline requires an ISO timestamp with offset"
+        ) from error
+
+
 def run_codex_research(
     handoff_path: Path,
     *,
@@ -1975,6 +2035,7 @@ def run_codex_research(
     working_directory: Path = REPOSITORY_ROOT,
     program_managed_worker: bool = False,
     timeout_seconds: int | None = None,
+    deadline: float | None = None,
 ) -> None:
     executable = os.environ.get("CID_INSIGHTS_CODEX_EXECUTABLE") or shutil.which("codex")
     if executable is None:
@@ -1991,7 +2052,7 @@ def run_codex_research(
         # controlled Run sandbox replaces user/project execpolicy rules so a
         # personal allow-list cannot silently block the required shell tools.
         arguments.extend(("--ignore-user-config", "--ignore-rules"))
-        # GPT-6.2 Sol's catalog declares code_mode_only: this host is required
+        # GPT-6.3 Astra's catalog declares code_mode_only: this host is required
         # for file/Shell tools, not an optional plugin surface.
         arguments.extend(("--enable", "code_mode", "--enable", "code_mode_host"))
         arguments.extend(("--config", "project_doc_max_bytes=65536"))
@@ -2017,16 +2078,15 @@ def run_codex_research(
             str(agent_summary_path),
         ]
     )
+    windows_sandbox = None
     if program_managed_worker and os.name == "nt":
         # --ignore-user-config also removes the Windows sandbox implementation.
-        # Restore the non-admin implementation explicitly so workspace-write is
-        # honored instead of being downgraded to read-only.
-        arguments.extend(
-            (
-                "--config",
-                f'windows.sandbox="{PROGRAM_MANAGED_CODEX_WINDOWS_SANDBOX}"',
-            )
+        windows_sandbox = environment.get(
+            "CID_INSIGHTS_WINDOWS_SANDBOX", PROGRAM_MANAGED_CODEX_WINDOWS_SANDBOX
         )
+        if windows_sandbox not in {"unelevated", "mxc"}:
+            raise ControlPlaneError("Unsupported CID Insights Windows sandbox")
+        arguments.extend(("--config", f'windows.sandbox="{windows_sandbox}"'))
     if ephemeral:
         arguments.append("--ephemeral")
     if events_path is not None:
@@ -2058,11 +2118,16 @@ def run_codex_research(
             error_log_path.parent.mkdir(parents=True, exist_ok=True)
             error_file = error_log_path.open("w", encoding="utf-8")
             popen_options["stderr"] = error_file
+        if deadline is not None and time.time() >= deadline:
+            raise ResearchDeadlineReached("Research deadline reached before Worker launch")
         process = subprocess.Popen(arguments, **popen_options)
         if process_metadata_path is not None:
+            # Attach before any disk I/O: launchers can immediately spawn children.
+            windows_job_handle = attach_process_to_parent_lifetime_job(process)
             save_managed_process_metadata(
                 process_metadata_path,
                 status="running",
+                windows_job_object=windows_job_handle is not None,
                 pid=process.pid,
                 owner_pid=os.getpid(),
                 campaign_id=campaign_id,
@@ -2080,36 +2145,45 @@ def run_codex_research(
                 ),
                 user_config_ignored=program_managed_worker,
                 execpolicy_rules_ignored=program_managed_worker,
-                windows_sandbox=(
-                    PROGRAM_MANAGED_CODEX_WINDOWS_SANDBOX
-                    if program_managed_worker and os.name == "nt"
-                    else None
-                ),
+                windows_sandbox=windows_sandbox,
                 started_at=_utc_timestamp(),
             )
-            windows_job_handle = attach_process_to_parent_lifetime_job(process)
-            if windows_job_handle is not None:
-                save_managed_process_metadata(
-                    process_metadata_path,
-                    status="running",
-                    windows_job_object=True,
-                )
         try:
+            wait_seconds: float | None = timeout_seconds
+            if deadline is not None:
+                remaining = max(0.0, deadline - time.time())
+                wait_seconds = remaining if wait_seconds is None else min(wait_seconds, remaining)
             process.communicate(
                 input=handoff_path.read_text(encoding="utf-8"),
-                timeout=timeout_seconds,
+                timeout=wait_seconds,
             )
         except subprocess.TimeoutExpired:
-            terminate_process_tree(process.pid)
+            cutoff = deadline is not None and time.time() >= deadline
+            # Stop by ancestry first: a launcher may have forked before Job attachment.
+            if process.poll() is None:
+                terminate_process_tree(process.pid)
+            if windows_job_handle is not None:
+                close_windows_handle(windows_job_handle)
+                windows_job_handle = None
             with suppress(subprocess.TimeoutExpired):
                 process.communicate(timeout=10)
             if process_metadata_path is not None:
                 save_managed_process_metadata(
                     process_metadata_path,
-                    status="timeout",
+                    status="interrupted" if cutoff else "timeout",
                     exit_code=process.returncode,
                     finished_at=_utc_timestamp(),
                 )
+            if cutoff and process.poll() is not None:
+                ledger = load_research_attempt_ledger(working_directory)
+                if ledger and ledger.has_active_attempt:
+                    finish_research_attempt(
+                        job_directory=working_directory,
+                        outcome="interrupted",
+                        failure_code="owner_deadline",
+                        failure_message="Research window ended; partial output preserved.",
+                    )
+                raise ResearchDeadlineReached("Worker stopped at the research deadline") from None
             raise
         if process.returncode:
             if process_metadata_path is not None:
@@ -2215,8 +2289,54 @@ def run_automated_codex_assignment(assignment: dict[str, Any]) -> None:
     )
 
 
+def reconcile_incremental_model(job_directory: Path) -> None:
+    """Apply the current execution policy only before a new incremental attempt."""
+    path = job_directory / "analysis-job.json"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    old_model = payload.get("required_model")
+    policy = PROJECT_INSIGHT_MODEL_POLICY
+    if old_model is None or old_model == policy.model:
+        return
+    job = AnalysisJob.model_validate(payload)
+    if (
+        job.trigger_mode not in {"incremental_change", "incremental_queue"}
+        or job.analysis_mode == "content_quality_refresh"
+        or job.job_id != job_directory.name
+        or job.prompt_version != PROJECT_INSIGHT_PROMPT_VERSION
+        or job.required_reasoning_effort != policy.reasoning_effort
+        or job.required_service_tier != policy.service_tier
+        or old_model != "gpt-6.2-sol"
+        or policy.model != "gpt-6.3-astra"
+    ):
+        raise ControlPlaneError(f"Model transition not authorized for {job.job_id}")
+    record = load_json_file(job_directory / "codex-process.json") or {}
+    ledger = load_research_attempt_ledger(job_directory)
+    if (
+        record.get("status") == "running"
+        or (
+            ledger and (ledger.has_active_attempt or ledger.succeeded or ledger.retry_limit_reached)
+        )
+        or any((job_directory / "output").glob("*"))
+    ):
+        raise ControlPlaneError(f"Cannot change a reserved or completed Job: {job.job_id}")
+    change = {
+        "job_id": job.job_id,
+        "previous_model": old_model,
+        "required_model": policy.model,
+        "prior_attempts": len(ledger.attempts) if ledger else 0,
+        "changed_at": _utc_timestamp(),
+    }
+    payload["required_model"] = policy.model
+    AnalysisJob.model_validate(payload)
+    atomic_write_text(job_directory / "model-transition.json", json.dumps(change, indent=2))
+    atomic_write_text(path, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+
+
 def run_automated_incremental_research_job(*, run_id: str, job_directory: Path) -> None:
     """Run one existing daily-run Job in an isolated minimal Codex worker."""
+    deadline = incremental_research_deadline()
+    if deadline is not None and time.time() >= deadline:
+        raise ResearchDeadlineReached("Research deadline reached before Job pickup")
     job_path = job_directory / "analysis-job.json"
     if not job_path.is_file():
         raise ControlPlaneError(f"Incremental research Job is missing: {job_path}")
@@ -2227,6 +2347,8 @@ def run_automated_incremental_research_job(*, run_id: str, job_directory: Path) 
             f"Incremental research Job output escapes its Job directory: {job_path}"
         )
 
+    archive_failed_research_output(job_directory)
+    reconcile_incremental_model(job_directory)
     handoff_path = job_directory / "agent-request.md"
     agent_summary_path = job_directory / "agent-last-message.md"
     handoff = render_research_handoff(
@@ -2240,6 +2362,16 @@ def run_automated_incremental_research_job(*, run_id: str, job_directory: Path) 
         "不得扫描、领取或写入其他 Job；不得再次调用 Research、Analyze、"
         "DesktopWorkers、InsightRefresh 或任何带 ExecuteAgent 的控制面。"
         "当前进程已经是执行研究的单项目 Worker，直接从 begin-research-attempt 开始。\n"
+        "Windows 沙箱的文件助手可能无响应。生成的研究数据请按文件用内置业务导入命令提交，"
+        "不要使用文件补丁工具写研究数据。PowerShell 示例（stdin 为 UTF-8 JSON 对象，"
+        "键为相对 output 的文件名，值为 JSON 对象或文本；一次一份，不拼接整个 Bundle）：\n"
+        "$OutputEncoding=[System.Text.UTF8Encoding]::new($false)\n"
+        '@\'\n{"project-brief.md":"替换为完整简报正文"}\n\'@ | '
+        "& $env:CID_INSIGHTS_PYTHON -m cid_insights.worker_data\n"
+        "来源正文文件名使用 source-snapshots/英文数字下划线.txt。先导入真实来源正文，"
+        "再导入 source-snapshots.json；程序按原文自动填写 byte_count 和 content_sha256。"
+        "导入不等于校验。校验和 Attempt 命令使用 CID_INSIGHTS_PYTHON。"
+        "若工具连续两次长时间无响应，停止重复调用并明确报告，不把失败当成成功。\n"
     )
     handoff_path.write_text(handoff, encoding="utf-8")
     environment = research_launch_environment(
@@ -2267,21 +2399,33 @@ def run_automated_incremental_research_job(*, run_id: str, job_directory: Path) 
         working_directory=job_directory,
         program_managed_worker=True,
         timeout_seconds=INCREMENTAL_RESEARCH_CODEX_TIMEOUT_SECONDS,
+        deadline=deadline,
     )
     if incremental_research_job_needs_execution(job_directory):
         raise ControlPlaneError(
             f"Worker exited without a complete research bundle: {job_directory.name}; "
             "inspect agent-last-message.md and codex-events.jsonl before retrying."
         )
+    ledger = load_research_attempt_ledger(job_directory)
+    if ledger is None or not ledger.succeeded:
+        raise ControlPlaneError(
+            f"Worker exited without a successful research attempt: {job_directory.name}"
+        )
 
 
 def incremental_research_job_needs_execution(job_directory: Path) -> bool:
-    """Return whether a pending Job still lacks a complete Worker bundle."""
+    """Match Inspect: failed output is not ready even if all files exist."""
     job_path = job_directory / "analysis-job.json"
     if not job_path.is_file():
         raise ControlPlaneError(f"Incremental research Job is missing: {job_path}")
     job = AnalysisJob.model_validate_json(job_path.read_text(encoding="utf-8"))
-    return not analysis_output_is_complete(job_directory / "output", job)
+    ledger = load_research_attempt_ledger(job_directory)
+    if ledger is not None and ledger.retry_limit_reached:
+        raise ControlPlaneError(f"Research retry limit reached: {job_directory.name}")
+    needs_execution = not analysis_output_is_complete(job_directory / "output", job) or (
+        ledger is not None and not (ledger.succeeded or ledger.has_active_attempt)
+    )
+    return needs_execution
 
 
 def current_serving_manifest_path() -> Path:
@@ -2491,7 +2635,45 @@ def phase_macro_finalize(macro_job_id: str) -> None:
     )
 
 
+def _available_worker_memory_mib() -> int | None:
+    if os.name != "nt":
+        return None
+    import ctypes
+
+    class MemoryStatus(ctypes.Structure):
+        _fields_ = [
+            ("length", ctypes.c_uint32),
+            ("load", ctypes.c_uint32),
+            ("total_phys", ctypes.c_uint64),
+            ("avail_phys", ctypes.c_uint64),
+            ("total_page_file", ctypes.c_uint64),
+            ("avail_page_file", ctypes.c_uint64),
+            ("total_virtual", ctypes.c_uint64),
+            ("avail_virtual", ctypes.c_uint64),
+            ("avail_extended_virtual", ctypes.c_uint64),
+        ]
+
+    status = MemoryStatus()
+    status.length = ctypes.sizeof(status)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        return None
+    return min(status.avail_phys, status.avail_page_file) // (1024 * 1024)
+
+
+def incremental_refill_target(max_workers: int, active: int) -> int:
+    """Budget only new workers; never interrupt a running job under pressure."""
+    available = _available_worker_memory_mib()
+    if available is None:
+        return max_workers
+    # Reserve 1.5 GiB for the desktop and 384 MiB per additional CLI/tool tree.
+    extra = max(0, (available - 1536) // 384)
+    return min(max_workers, max(1, active + extra))
+
+
 def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
+    deadline = incremental_research_deadline() if execute_agent else None
+    if deadline is not None and time.time() >= deadline:
+        raise ResearchDeadlineReached("Research window already closed")
     run_directory = REPOSITORY_ROOT / "data/runs" / run_id
     if not run_directory.is_dir():
         raise ControlPlaneError(f"Run directory does not exist: {run_directory}")
@@ -2502,6 +2684,12 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
     )
     if not pending_jobs:
         raise ControlPlaneError(f"Run '{run_id}' has no pending Insight jobs.")
+    classifications = load_classifications(REPOSITORY_ROOT / "data")
+    if classifications:
+        for directory in pending_jobs:
+            job = AnalysisJob.model_validate_json((directory / "analysis-job.json").read_bytes())
+            if job.project_id in classifications:
+                raise ControlPlaneError("Classification-only Job: run Finalize instead of Research")
 
     owner_directory = REPOSITORY_ROOT / "data/owner"
     owner_directory.mkdir(parents=True, exist_ok=True)
@@ -2536,11 +2724,17 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
         if not jobs_needing_research:
             print("All pending Jobs already contain complete Worker bundles; run Finalize next.")
             return
+        worker_cap = int(os.environ.get("CID_INSIGHTS_INCREMENTAL_WORKERS", "10"))
+        if not 1 <= worker_cap <= MAX_PARALLEL_BACKFILL_RUNS:
+            raise ControlPlaneError("CID_INSIGHTS_INCREMENTAL_WORKERS must be 1..20")
+        # Probe fresh work before consuming another retry on an already interrupted job.
+        jobs_needing_research.sort(key=lambda path: (path / "codex-process.json").exists())
         target_jobs = jobs_needing_research[:research_limit]
-        worker_count = min(INCREMENTAL_RESEARCH_MAX_WORKERS, len(target_jobs))
+        worker_count = min(worker_cap, INCREMENTAL_RESEARCH_MAX_WORKERS, len(target_jobs))
         failures: list[str] = []
         started_count = 0
         failure_streak = 0
+        interrupted_count = 0
         refill_stopped = False
         queued_jobs = iter(target_jobs)
         with ThreadPoolExecutor(
@@ -2553,7 +2747,12 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
                 nonlocal started_count
                 if refill_stopped:
                     return
-                while len(futures) < worker_count:
+                target = incremental_refill_target(worker_count, len(futures))
+                if target < worker_count:
+                    print(f"Memory-aware refill: {target}/{worker_count} incremental workers.")
+                while len(futures) < target:
+                    if deadline is not None and time.time() >= deadline:
+                        return
                     job_directory = next(queued_jobs, None)
                     if job_directory is None:
                         return
@@ -2573,6 +2772,9 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
                     job_directory = futures.pop(future)
                     try:
                         future.result()
+                    except ResearchDeadlineReached:
+                        interrupted_count += 1
+                        refill_stopped = True
                     except (ControlPlaneError, OSError, subprocess.SubprocessError) as error:
                         failures.append(f"{job_directory.name}: {error}")
                         print(f"Incremental research failed: {job_directory.name}: {error}")
@@ -2582,21 +2784,27 @@ def phase_research(run_id: str, limit: int, execute_agent: bool) -> None:
                     else:
                         failure_streak = 0
                         print(f"Incremental research finished: {job_directory.name}")
-                if refill_stopped:
+                if refill_stopped and not interrupted_count:
                     print(
                         "Research refill stopped after repeated Worker failures; "
                         "draining active Workers."
                     )
                 refill()
+        successful = started_count - len(failures) - interrupted_count
         summary = (
-            f"Program-managed incremental research finished: {started_count - len(failures)} "
+            f"Program-managed incremental research finished: {successful} "
             f"succeeded, {len(failures)} failed, "
             f"{len(jobs_needing_research) - started_count} "
             "not started in this invocation."
         )
+        stopped = interrupted_count > 0 or (deadline is not None and time.time() >= deadline)
+        if stopped:
+            summary += f" Deadline reached: {interrupted_count} interrupted."
         scoped_summary_path.write_text(summary + "\n", encoding="utf-8")
         AGENT_SUMMARY_PATH.write_text(summary + "\n", encoding="utf-8")
         print(summary)
+        if stopped:
+            raise ResearchDeadlineReached(summary)
         if failures:
             raise ControlPlaneError(
                 "One or more incremental research Workers failed; completed Workers were "
@@ -4285,6 +4493,9 @@ def restore_superseded_pilot_prior_baselines(
                     f"{prior_directory}"
                 )
             destination = analysis_root / project_id / analysis_id
+            current = destination.parent / "current"
+            if current.is_dir() and analysis_bundle_sha256(current) == expected_sha256:
+                continue
             if destination.exists():
                 if analysis_bundle_sha256(destination) != expected_sha256:
                     raise ControlPlaneError(
@@ -5446,9 +5657,7 @@ def phase_submit_current_once() -> None:
     quality_policy = load_quality_policy(QUALITY_POLICY_PATH)
     analyses: list[tuple[Any, Path, str]] = []
     skipped_analysis_count = 0
-    for analysis_path in (REPOSITORY_ROOT / "data/analysis-artifacts").glob(
-        "*/*/project-analysis.json"
-    ):
+    for analysis_path in iter_analysis_paths(REPOSITORY_ROOT / "data/analysis-artifacts"):
         bundle = load_analysis_bundle(analysis_path.parent)
         if bundle.analysis.project_id not in current_project_ids:
             continue
@@ -5485,6 +5694,17 @@ def phase_submit_current_once() -> None:
     )
 
 
+@contextmanager
+def submission_transport(flag: str):
+    if os.environ.get(flag) == "1":
+        from deployment import private_submission_channel
+
+        with private_submission_channel(dict(os.environ)):
+            yield
+    else:
+        yield
+
+
 def phase_submit_current(target: str | None = None) -> None:
     if target is None:
         phase_submit_current_once()
@@ -5492,7 +5712,8 @@ def phase_submit_current(target: str | None = None) -> None:
     for selected_target in selected_production_targets(target):
         with production_target_environment(selected_target):
             print(f"target={selected_target} phase=SubmitCurrent")
-            phase_submit_current_once()
+            with submission_transport("CID_SUBMIT_CURRENT_VIA_SSH"):
+                phase_submit_current_once()
 
 
 def phase_publish_online_once() -> None:
@@ -5609,7 +5830,8 @@ def phase_publish_online(target: str | None = None) -> None:
     for selected_target in selected_production_targets(target):
         with production_target_environment(selected_target):
             print(f"target={selected_target} phase=PublishOnline")
-            phase_publish_online_once()
+            with submission_transport("CID_PUBLISH_ONLINE_VIA_SSH"):
+                phase_publish_online_once()
 
 
 def assert_generated_contracts_current() -> None:
@@ -5657,7 +5879,7 @@ def phase_analysis_verify() -> None:
     run_command("uv", "run", "python", "-m", "pytest", "-q", "pipeline/tests")
 
 
-def phase_product_verify() -> None:
+def phase_api_verify() -> None:
     run_command(
         "uv",
         "run",
@@ -5667,6 +5889,7 @@ def phase_product_verify() -> None:
         "apps/api/tests",
         "tests/product",
         "scripts/deployment.py",
+        "scripts/cicd",
     )
     run_command(
         "uv",
@@ -5678,6 +5901,7 @@ def phase_product_verify() -> None:
         "apps/api/tests",
         "tests/product",
         "scripts/deployment.py",
+        "scripts/cicd",
     )
     run_command(
         "uv",
@@ -5689,11 +5913,19 @@ def phase_product_verify() -> None:
         "apps/api/tests",
         "tests/product",
     )
+
+
+def phase_web_verify() -> None:
     run_command("npm", "--prefix", "apps/web", "test")
     run_command("npm", "--prefix", "apps/web", "run", "test:previews")
     run_command("npm", "--prefix", "apps/web", "run", "typecheck")
     run_command("npm", "--prefix", "apps/web", "run", "build")
     run_command("npm", "--prefix", "apps/web", "run", "test:e2e")
+
+
+def phase_product_verify() -> None:
+    phase_api_verify()
+    phase_web_verify()
 
 
 def phase_verify() -> None:
@@ -5715,6 +5947,7 @@ def create_argument_parser() -> argparse.ArgumentParser:
     parser.add_argument("--target", choices=PRODUCTION_TARGETS, default="cn")
     parser.add_argument("--json", action="store_true", dest="json_output")
     parser.add_argument("--run-id", default=None)
+    parser.add_argument("--release-id")
     parser.add_argument("--job-id")
     parser.add_argument("--limit", type=int, choices=range(1, 10_001))
     parser.add_argument("--batch-count", type=int, choices=range(1, 101), default=1)
@@ -5744,7 +5977,9 @@ def create_argument_parser() -> argparse.ArgumentParser:
         default="success",
     )
     parser.add_argument("--progress-note")
-    parser.add_argument("--apply", action="store_true")
+    storage_mode = parser.add_mutually_exclusive_group()
+    storage_mode.add_argument("--apply", action="store_true")
+    storage_mode.add_argument("--migrate-only", action="store_true")
     return parser
 
 
@@ -5782,6 +6017,11 @@ def control_task_type(phase: str) -> str:
             "ecspreflight",
             "ecsbootstrap",
             "ecstlsconfigure",
+            "ecsbuildapi",
+            "ecsbuildweb",
+            "ecspackage",
+            "ecscheck",
+            "ecsactivate",
             "ecsbuild",
             "ecsstage",
             "ecsdeploy",
@@ -5797,6 +6037,8 @@ def control_task_type(phase: str) -> str:
             "progress",
             "datacompact",
             "analysisverify",
+            "apiverify",
+            "webverify",
             "productverify",
             "verify",
             "preview",
@@ -5815,7 +6057,16 @@ def control_task_parameters(arguments: argparse.Namespace, run_id: str) -> dict[
         "run_id": run_id,
         "limit": arguments.limit,
         "project_ids": sorted(arguments.project_id or []),
-        "worker_count": arguments.worker_count,
+        "worker_count": (
+            int(os.environ.get("CID_INSIGHTS_INCREMENTAL_WORKERS", "10"))
+            if arguments.phase == "research" and arguments.execute_agent
+            else arguments.worker_count
+        ),
+        "research_deadline": (
+            os.environ.get("CID_INSIGHTS_RESEARCH_DEADLINE")
+            if arguments.phase == "research"
+            else None
+        ),
         "batch_count": arguments.batch_count,
         "report_type": arguments.report_type,
         "period_start": arguments.period_start,
@@ -5824,6 +6075,7 @@ def control_task_parameters(arguments: argparse.Namespace, run_id: str) -> dict[
         "target": arguments.target,
         "execute_agent": bool(arguments.execute_agent),
         "apply": bool(arguments.apply),
+        "migrate_only": bool(arguments.migrate_only),
     }
 
 
@@ -5867,6 +6119,28 @@ def main() -> int:
     # anything else. This makes crash/reboot recovery a program invariant instead
     # of an operator or Agent memory requirement.
     reap_orphaned_managed_processes()
+    release_actions = {
+        "ecsbuildapi": "build-api",
+        "ecsbuildweb": "build-web",
+        "ecspackage": "package",
+        "ecscheck": "check",
+        "ecsactivate": "activate",
+        "ecsbuild": "build",
+        "ecsstage": "stage",
+    }
+    if arguments.release_id is not None and arguments.phase not in release_actions:
+        raise ControlPlaneError("--release-id requires a release phase. Use EcsActivate.")
+    if arguments.phase in release_actions:
+        if arguments.release_id is None and arguments.phase == "ecsbuild":
+            arguments.release_id = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ-cn")
+        if arguments.release_id is None and arguments.phase != "ecsstage":
+            raise ControlPlaneError("This release phase requires --release-id.")
+        if arguments.release_id is not None:
+            if arguments.run_id or not re.fullmatch(
+                r"[A-Za-z0-9][A-Za-z0-9_-]{0,60}-cn", arguments.release_id
+            ):
+                raise ControlPlaneError("Use a valid --release-id ending in -cn without --run-id.")
+            arguments.run_id = arguments.release_id
     if arguments.phase == "steps":
         task_type = control_task_type(arguments.phase)
         update_task_progress(
@@ -5959,6 +6233,8 @@ def main() -> int:
         raise ControlPlaneError("--worker-session is only valid with DesktopWorkerPool.")
     if arguments.apply and arguments.phase != "datacompact":
         raise ControlPlaneError("--apply is only valid with DataCompact.")
+    if arguments.migrate_only and arguments.phase != "datacompact":
+        raise ControlPlaneError("--migrate-only is only valid with DataCompact.")
     progress_arguments_used = (
         arguments.completed_step != "manual_check"
         or arguments.outcome != "success"
@@ -5993,7 +6269,9 @@ def main() -> int:
         "preflight": lambda: run_pipeline("inspect-production-readiness"),
         "inspect": lambda: run_pipeline("inspect-runs", "--active-only"),
         "status": phase_status,
-        "datacompact": lambda: phase_data_compact(apply=arguments.apply),
+        "datacompact": lambda: phase_data_compact(
+            apply=arguments.apply, migrate_only=arguments.migrate_only
+        ),
         "progress": lambda: phase_progress(
             completed_step=arguments.completed_step,
             run_id=arguments.run_id,
@@ -6083,13 +6361,19 @@ def main() -> int:
         "ecspreflight": lambda: run_deployment("preflight", arguments.target),
         "ecsbootstrap": lambda: run_deployment("bootstrap", arguments.target),
         "ecstlsconfigure": lambda: run_deployment("configure-tls", arguments.target),
-        "ecsbuild": lambda: run_deployment("build", arguments.target),
-        "ecsstage": lambda: run_deployment("stage", arguments.target),
+        **{
+            name: lambda action=action: run_deployment(
+                action, arguments.target, arguments.release_id
+            )
+            for name, action in release_actions.items()
+        },
         "ecsdeploy": lambda: run_deployment("deploy", arguments.target),
         "ecsdatabasemigrate": lambda: run_deployment("migrate", arguments.target),
         "ecsstatus": lambda: run_deployment("status", arguments.target),
         "ecssmoke": lambda: phase_ecs_smoke(arguments.target),
         "analysisverify": phase_analysis_verify,
+        "apiverify": phase_api_verify,
+        "webverify": phase_web_verify,
         "productverify": phase_product_verify,
         "verify": phase_verify,
         "preview": lambda: run_command(
@@ -6126,6 +6410,17 @@ def main() -> int:
     )
     try:
         phases[arguments.phase]()
+    except ResearchDeadlineReached as error:
+        update_task_progress(
+            task_type=task_type,
+            scope_id=scope_id,
+            phase=arguments.phase,
+            status="stopped",
+            parameters=task_parameters,
+            checkpoint_mutator=control_phase_checkpoint_mutator(arguments.phase, outcome="stopped"),
+            message=str(error),
+        )
+        raise
     except Exception as error:
         update_task_progress(
             task_type=task_type,

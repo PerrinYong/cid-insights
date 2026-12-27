@@ -14,6 +14,7 @@ from cid_insights.analysis_jobs import analysis_input_fingerprint, source_record
 from cid_insights.contracts.analysis import AnalysisBundle, AnalysisJob
 from cid_insights.contracts.base import ContractModel
 from cid_insights.contracts.source import ParsedSourceSnapshot
+from cid_insights.project_classifications import current_classifications
 from cid_insights.quality import load_quality_policy
 from cid_insights.source_records import representative_source_records
 
@@ -55,6 +56,7 @@ class AnalysisCoverageStatus(ContractModel):
     formal_analysis_project_count: int = Field(ge=0)
     provenance_eligible_formal_project_count: int = Field(ge=0)
     eligible_analyzed_project_count: int = Field(ge=0)
+    classification_only_project_count: int = Field(default=0, ge=0)
     ineligible_formal_project_count: int = Field(ge=0)
     stale_formal_project_count: int = Field(ge=0)
     active_queued_project_count: int = Field(ge=0)
@@ -245,7 +247,12 @@ def inspect_analysis_coverage(
     )
     stale_project_ids = provenance_eligible_project_ids - eligible_project_ids
     queued_project_ids = (active_queued_project_ids(runs_root) & project_ids) - eligible_project_ids
-    remaining_project_ids = project_ids - eligible_project_ids - queued_project_ids
+    classified_ids = (
+        set(current_classifications(runs_root.parent, baseline))
+        - eligible_project_ids
+        - queued_project_ids
+    )
+    remaining_project_ids = project_ids - eligible_project_ids - queued_project_ids - classified_ids
     capacity_settings = load_research_capacity_settings(schedule_path)
     research_budget = capacity_settings.research_budget_per_cycle
     remaining_project_count = len(queued_project_ids) + len(remaining_project_ids)
@@ -267,6 +274,7 @@ def inspect_analysis_coverage(
         formal_analysis_project_count=len(formal_project_ids),
         provenance_eligible_formal_project_count=len(provenance_eligible_project_ids),
         eligible_analyzed_project_count=len(eligible_project_ids),
+        classification_only_project_count=len(classified_ids),
         ineligible_formal_project_count=len(formal_project_ids - provenance_eligible_project_ids),
         stale_formal_project_count=len(stale_project_ids),
         active_queued_project_count=len(queued_project_ids),

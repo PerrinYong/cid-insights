@@ -4,15 +4,24 @@ import hashlib
 import json
 import shutil
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from cid_insights.analysis_catalog import load_latest_eligible_analysis_directories
+from cid_insights.analysis_catalog import (
+    iter_analysis_paths,
+    load_latest_eligible_analysis_directories,
+    migrate_project_analysis_directories,
+)
 from cid_insights.analytical_snapshot import validate_analytical_snapshot
 from cid_insights.contracts.files import load_analysis_bundle
-from cid_insights.contracts.macro import MacroInsightReport
 from cid_insights.contracts.source import ParsedSourceSnapshot
+from cid_insights.current_snapshot import migrate_current_snapshot, read_current_snapshot
+from cid_insights.macro_insights import (
+    current_macro_directories,
+    macro_scope_key,
+    migrate_macro_directories,
+)
 from cid_insights.quality import load_quality_policy
 from cid_insights.serving import validate_serving_bundle
 from cid_insights.source_storage import (
@@ -37,10 +46,9 @@ def _load_json(path: Path) -> dict[str, Any]:
 
 
 def _current_directory(root: Path) -> tuple[str, Path]:
-    pointer = _load_json(root / "current.json")
-    data_version = str(pointer["data_version"])
-    directory = root / data_version
-    if not directory.is_dir():
+    data_version, manifest = read_current_snapshot(root)
+    directory = manifest.parent
+    if not manifest.is_file():
         raise FileNotFoundError(f"current data directory is missing: {directory}")
     return data_version, directory
 
@@ -108,32 +116,82 @@ def _pending_campaign_closure(repository_root: Path) -> tuple[set[Path], set[Pat
                 / project_id
                 / bundle.analysis.analysis_id
             )
-            load_analysis_bundle(formal)
+            if not formal.exists():
+                formal = formal.parent / "current"
+            if load_analysis_bundle(formal).analysis.analysis_id != bundle.analysis.analysis_id:
+                raise ValueError(f"Protected analysis does not match candidate: {formal}")
             protected_analyses.add(formal.resolve())
     return protected_runs, protected_analyses, protected_campaign_ids
 
 
 def _latest_macro_directories(root: Path) -> set[Path]:
-    grouped: dict[tuple[str, str], list[tuple[MacroInsightReport, Path]]] = defaultdict(list)
-    if not root.is_dir():
-        return set()
-    for report_path in root.glob("*/macro-insight.json"):
-        raw_report = _load_json(report_path)
-        if raw_report.get("validation_status") != "validated":
+    return {path.resolve() for path in current_macro_directories(root).values()}
+
+
+def _completed_run(path: Path) -> bool:
+    state_path = path / "run-state.json"
+    if not state_path.is_file():
+        return False
+    state = _load_json(state_path)
+    return (
+        state.get("run_id") == path.name
+        and state.get("phase") == "completed"
+        and not any(
+            entry.is_dir()
+            for name in ("jobs/pending", "jobs/failed", "review-queue")
+            for entry in (path / name).glob("*")
+        )
+    )
+
+
+def _completed_macro_workspaces(root: Path, tasks: dict, retained: set[Path]) -> set[Path]:
+    completed = set()
+    current = {}
+
+    def scope(item: dict) -> str:
+        return macro_scope_key(
+            item["report_type"],
+            date.fromisoformat(item["period_start"]),
+            date.fromisoformat(item["period_end"]),
+            item.get("topic"),
+        )
+
+    for path in retained:
+        report = _load_json(path / "macro-insight.json")
+        pack = path / "research-pack.json"
+        if not pack.is_file():
             continue
-        report = MacroInsightReport.model_validate_json(report_path.read_text(encoding="utf-8"))
-        grouped[(str(report.report_type), report.topic or "")].append((report, report_path.parent))
-    return {
-        max(
-            candidates,
-            key=lambda item: (
-                item[0].period_end,
-                item[0].generated_at,
-                item[0].report_id,
-            ),
-        )[1].resolve()
-        for candidates in grouped.values()
-    }
+        manifest = _load_json(path / "macro-insight-job.json")
+        digest = hashlib.sha256(pack.read_bytes()).hexdigest()
+        if manifest["macro_job_id"] != report["macro_job_id"] or not any(
+            doc["document_type"] == "analytics" and doc["sha256"] == digest
+            for doc in manifest["input_documents"]
+        ):
+            raise ValueError(f"Current report has an inconsistent research pack: {path}")
+        current[scope(report)] = report
+    for job_path in root.glob("*/macro-insight-job.json"):
+        directory = job_path.parent
+        task = tasks.get(f"control.macro_insight:{directory.name}", {})
+        job = _load_json(job_path)
+        report = current.get(scope(job))
+        if (
+            report is not None
+            and (
+                report["macro_job_id"] == directory.name or report["period_end"] > job["period_end"]
+            )
+            and task.get("status") == "complete"
+            and task.get("phase") == "macrofinalize"
+            and task.get("checkpoint", {}).get("last_outcome") == "success"
+            and job.get("macro_job_id") == directory.name
+        ):
+            completed.add(directory)
+    return completed
+
+
+def _check_candidate(path: Path) -> None:
+    # Resolving a junction before checking its location could select a live object instead.
+    if path.resolve() != path.absolute() or path.is_symlink() or path.is_junction():
+        raise ValueError(f"refusing to compact a redirected directory: {path}")
 
 
 def _add_deletion(
@@ -141,6 +199,8 @@ def _add_deletion(
     category: str,
     candidates: list[Path] | set[Path],
 ) -> None:
+    for path in candidates:
+        _check_candidate(path)
     deletions[category].extend(sorted(set(candidates), key=lambda path: path.as_posix()))
 
 
@@ -162,13 +222,9 @@ def build_data_retention_plan(
         analysis_root,
         quality_policy,
     )
-    if set(current_analyses) != source_project_ids:
+    if not source_project_ids.issubset(current_analyses):
         missing = sorted(source_project_ids - set(current_analyses))
-        extra = sorted(set(current_analyses) - source_project_ids)
-        raise ValueError(
-            "current Analysis closure differs from the current Source: "
-            f"missing={missing[:5]}, extra={extra[:5]}"
-        )
+        raise ValueError(f"current Analysis missing from current Source: {missing[:5]}")
 
     protected_runs, protected_analyses, protected_campaign_ids = _pending_campaign_closure(
         repository_root
@@ -176,14 +232,18 @@ def build_data_retention_plan(
     current_analysis_directories = {
         directory.resolve() for _bundle, directory in current_analyses.values()
     }
+    # A removed listing is not evidence that the only analysis may be destroyed.
     retained_analyses = current_analysis_directories | protected_analyses
 
     serving_root = repository_root / "data/serving"
     serving_version, serving_directory = _current_directory(serving_root)
-    validate_serving_bundle(serving_directory / "manifest.json")
+    if validate_serving_bundle(serving_directory / "manifest.json").data_version != serving_version:
+        raise ValueError("Serving manifest differs from current pointer")
     analytical_root = repository_root / "data/analytical"
     analytical_version, analytical_directory = _current_directory(analytical_root)
-    validate_analytical_snapshot(analytical_directory / "manifest.json")
+    analytical_manifest = validate_analytical_snapshot(analytical_directory / "manifest.json")
+    if analytical_manifest.data_version != analytical_version:
+        raise ValueError("Analytical manifest differs from current pointer")
     if serving_version != analytical_version:
         raise ValueError("current Serving and Analytical data versions differ")
 
@@ -194,7 +254,9 @@ def build_data_retention_plan(
 
     deletions: dict[str, list[Path]] = defaultdict(list)
     all_analysis_directories = {
-        path.resolve() for path in analysis_root.glob("project-*/analysis-*") if path.is_dir()
+        path.parent
+        for path in iter_analysis_paths(analysis_root)
+        if path.parent.parent.name in current_analyses and path.parent.name != "current"
     }
     _add_deletion(
         deletions,
@@ -203,100 +265,57 @@ def build_data_retention_plan(
     )
 
     runs_root = repository_root / "data/runs"
-    all_runs = {path.resolve() for path in runs_root.iterdir() if path.is_dir()}
-    _add_deletion(deletions, "completed_or_abandoned_runs", all_runs - protected_runs)
-    protected_parsed_snapshots = {
-        path / "parsed/source-snapshot.json"
-        for path in protected_runs
-        if (path / "parsed/source-snapshot.json").is_file()
-    }
-    _add_deletion(
-        deletions,
-        "duplicate_protected_run_catalogs",
-        protected_parsed_snapshots,
-    )
+    all_runs = {path for path in runs_root.iterdir() if path.is_dir()}
+    protected_runs.update(path for path in all_runs if not _completed_run(path))
+    _add_deletion(deletions, "completed_runs", all_runs - protected_runs)
 
     _add_deletion(
         deletions,
         "superseded_serving_bundles",
         {
-            path.resolve()
+            path
             for path in serving_root.iterdir()
-            if path.is_dir() and path.resolve() != serving_directory.resolve()
+            if path.is_dir() and path.name.startswith("data-") and path != serving_directory
         },
     )
     _add_deletion(
         deletions,
         "superseded_analytical_snapshots",
         {
-            path.resolve()
+            path
             for path in analytical_root.iterdir()
-            if path.is_dir() and path.resolve() != analytical_directory.resolve()
+            if path.is_dir() and path.name.startswith("data-") and path != analytical_directory
         },
     )
     _add_deletion(
         deletions,
         "superseded_browser_projections",
         {
-            path.resolve()
+            path
             for path in public_root.iterdir()
-            if path.is_dir() and path.resolve() != public_directory.resolve()
+            if path.is_dir() and path.name.startswith("data-") and path != public_directory
         },
     )
 
     macro_root = repository_root / "data/macro-insights"
     retained_macro = _latest_macro_directories(macro_root)
-    all_macro = {path.resolve() for path in macro_root.iterdir() if path.is_dir()}
+    all_macro = {
+        path.parent
+        for path in macro_root.glob("macro-report-*/macro-insight.json")
+        if _load_json(path).get("validation_status") == "validated"
+    }
     _add_deletion(deletions, "superseded_macro_reports", all_macro - retained_macro)
     macro_runs_root = repository_root / "data/macro-runs"
+    progress_path = repository_root / "data/owner/task-progress.json"
+    tasks = _load_json(progress_path).get("tasks", {}) if progress_path.exists() else {}
     if macro_runs_root.is_dir():
         _add_deletion(
             deletions,
             "completed_macro_workspaces",
-            {path.resolve() for path in macro_runs_root.iterdir()},
+            _completed_macro_workspaces(macro_runs_root, tasks, retained_macro),
         )
 
-    campaigns_root = repository_root / "data/owner/desktop-worker-campaigns"
-    if campaigns_root.is_dir():
-        _add_deletion(
-            deletions,
-            "superseded_campaign_records",
-            {
-                path.resolve()
-                for path in campaigns_root.glob("*.json")
-                if path.stem not in protected_campaign_ids
-            },
-        )
-    supervisors_root = repository_root / "data/owner/insight-refresh-supervisors"
-    if supervisors_root.is_dir():
-        _add_deletion(
-            deletions,
-            "superseded_supervisor_records",
-            {
-                path.resolve()
-                for path in supervisors_root.glob("*.json")
-                if path.stem not in protected_campaign_ids
-            },
-        )
-
-    deprecated_analytical = repository_root / "data/analytical-snapshots"
-    if deprecated_analytical.exists():
-        _add_deletion(deletions, "deprecated_analytical_root", {deprecated_analytical.resolve()})
-    owner_temporary_names = {
-        "agent-last-message.md",
-        "analysis-run-request.md",
-        "desktop-workers-manifest.json",
-        "desktop-workers-request.md",
-        "macro-agent-last-message.md",
-        "macro-insight-request.md",
-        "project-insight-desktop-request.md",
-    }
-    owner_root = repository_root / "data/owner"
-    _add_deletion(
-        deletions,
-        "owner_convenience_outputs",
-        {owner_root / name for name in owner_temporary_names if (owner_root / name).exists()},
-    )
+    # Owner ledgers and recovery material are not redundant copies of formal results.
 
     current_source_directory = current_root / "source"
     source_migration_from: Path | None = None
@@ -338,7 +357,8 @@ def build_data_retention_plan(
         "source_snapshot_id": normalized.source_snapshot_id,
         "source_revision": normalized.source_revision,
         "project_count": len(source_project_ids),
-        "current_analysis_count": len(current_analysis_directories),
+        "current_analysis_count": len(source_project_ids),
+        "unlisted_analysis_ids_preserved": sorted(set(current_analyses) - source_project_ids),
         "protected_candidate_analysis_count": len(protected_analyses),
         "protected_run_count": len(protected_runs),
         "protected_campaign_ids": sorted(protected_campaign_ids),
@@ -355,6 +375,13 @@ def build_data_retention_plan(
         "categories": category_summary,
         "total_delete_count": sum(item["count"] for item in category_summary.values()),
         "total_delete_byte_count": sum(item["byte_count"] for item in category_summary.values()),
+        "migration_candidates": {
+            "projects": sum(d.name != "current" for d in current_analysis_directories),
+            "reports": sum(d.name.startswith("macro-report-") for d in retained_macro),
+            "serving": serving_directory.name != "current",
+            "analytical": analytical_directory.name != "current",
+        },
+        "_protected_analyses": protected_analyses,
         "_deletions": deletions,
     }
 
@@ -364,17 +391,47 @@ def compact_repository_data(
     repository_root: Path,
     quality_policy_path: Path,
     apply: bool,
+    migrate_only: bool = False,
 ) -> dict[str, Any]:
+    if apply and migrate_only:
+        raise ValueError("Migration and deletion must be separate operations")
+    repository_root = repository_root.resolve()
     plan = build_data_retention_plan(
         repository_root=repository_root,
         quality_policy_path=quality_policy_path,
     )
-    public_plan = {key: value for key, value in plan.items() if key != "_deletions"}
+    public_plan = {key: value for key, value in plan.items() if not key.startswith("_")}
+    if migrate_only:
+        if plan["protected_campaign_ids"]:
+            raise ValueError("A campaign still references the selected project directories")
+        data = repository_root / "data"
+        progress_path = data / "owner/task-progress.json"
+        tasks = _load_json(progress_path).get("tasks", {}) if progress_path.exists() else {}
+        if any(
+            task.get("status") == "running"
+            and task.get("phase") not in {"datacompact", "inspect", "progress", "status"}
+            for task in tasks.values()
+        ):
+            raise ValueError("Finish active analysis and publication work before migrating")
+        migrated = migrate_project_analysis_directories(
+            analysis_root=data / "analysis-artifacts",
+            quality_policy=load_quality_policy(quality_policy_path),
+            protected_directories=plan["_protected_analyses"],
+        )
+        reports = migrate_macro_directories(data / "macro-insights")
+        migrate_current_snapshot(data / "serving", validate_serving_bundle)
+        migrate_current_snapshot(data / "analytical", validate_analytical_snapshot)
+        return {
+            "mode": "migrate_only",
+            "projects_renamed": len(migrated),
+            "reports_renamed": sorted(reports),
+            "data_version": plan["serving_data_version"],
+            "deleted_count": 0,
+        }
     public_plan["mode"] = "apply" if apply else "dry_run"
     if not apply:
         return public_plan
 
-    repository_root = repository_root.resolve()
     migration = plan.get("source_migration_from")
     if migration is not None:
         promote_current_source_directory(
@@ -386,6 +443,7 @@ def compact_repository_data(
     deleted_count = 0
     for paths in plan["_deletions"].values():
         for path in paths:
+            _check_candidate(path)
             resolved = path.resolve()
             try:
                 resolved.relative_to(repository_root)

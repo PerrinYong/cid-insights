@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import shutil
+import tempfile
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -18,7 +19,6 @@ from cid_insights.contracts.analytical import (
     AnalyticalReconciliation,
     AnalyticalRelation,
     AnalyticalSnapshotManifest,
-    CurrentAnalyticalSnapshot,
 )
 from cid_insights.contracts.metrics import AnalyticsPayload
 from cid_insights.contracts.serving import (
@@ -29,6 +29,7 @@ from cid_insights.contracts.serving import (
     OverviewPayload,
     ReportsPayload,
 )
+from cid_insights.current_snapshot import promote_current_snapshot, reuse_current_snapshot
 from cid_insights.serving import validate_serving_bundle
 
 _RELATION_NAME = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -1256,32 +1257,6 @@ def validate_analytical_snapshot(manifest_path: Path) -> AnalyticalSnapshotManif
     return manifest
 
 
-def _write_current_snapshot(
-    *,
-    output_root: Path,
-    data_version: str,
-) -> None:
-    current = CurrentAnalyticalSnapshot(
-        data_version=data_version,
-        manifest_path=f"{data_version}/manifest.json",
-    )
-    _write_json(
-        output_root / "current.json",
-        current.model_dump(mode="json"),
-    )
-
-
-def _prune_obsolete_snapshots(*, output_root: Path, current_data_version: str) -> None:
-    for candidate in output_root.iterdir():
-        if candidate.name == current_data_version:
-            continue
-        if candidate.is_dir() and (
-            candidate.name.startswith("data-")
-            or (candidate.name.startswith(".data-") and candidate.name.endswith(".tmp"))
-        ):
-            shutil.rmtree(candidate)
-
-
 def build_analytical_snapshot(
     *,
     serving_manifest_path: Path,
@@ -1314,32 +1289,12 @@ def build_analytical_snapshot(
     )
 
     output_root.mkdir(parents=True, exist_ok=True)
-    version_directory = output_root / serving_manifest.data_version
-    manifest_path = version_directory / "manifest.json"
-    if manifest_path.is_file():
-        manifest = AnalyticalSnapshotManifest.model_validate_json(
-            manifest_path.read_text(encoding="utf-8")
-        )
-        _validate_snapshot(version_directory, manifest)
-        _write_current_snapshot(
-            output_root=output_root,
-            data_version=serving_manifest.data_version,
-        )
-        _prune_obsolete_snapshots(
-            output_root=output_root,
-            current_data_version=serving_manifest.data_version,
-        )
+    manifest_path = reuse_current_snapshot(
+        output_root, serving_manifest.data_version, validate_analytical_snapshot
+    )
+    if manifest_path is not None:
         return manifest_path
-    if version_directory.exists():
-        raise FileExistsError(
-            f"analytical version exists without a valid manifest: {version_directory}"
-        )
 
-    temporary_directory = output_root / f".{serving_manifest.data_version}.tmp"
-    if temporary_directory.exists():
-        shutil.rmtree(temporary_directory)
-    temporary_directory.mkdir(parents=True, exist_ok=False)
-    catalog_path = temporary_directory / "catalog.duckdb"
     relation_specs = [
         *_canonical_relations(dataset),
         *_enriched_relations(dataset),
@@ -1352,6 +1307,8 @@ def build_analytical_snapshot(
             data_health=data_health,
         ),
     ]
+    temporary_directory = Path(tempfile.mkdtemp(prefix=".staging-", dir=output_root))
+    catalog_path = temporary_directory / "catalog.duckdb"
     try:
         relations: list[AnalyticalRelation] = []
         with duckdb.connect(catalog_path.as_posix()) as connection:
@@ -1393,18 +1350,9 @@ def build_analytical_snapshot(
             temporary_directory / "manifest.json",
             manifest.model_dump(mode="json"),
         )
-        temporary_directory.replace(version_directory)
-    except Exception:
+        _validate_snapshot(temporary_directory, manifest)
+        return promote_current_snapshot(
+            output_root, temporary_directory, serving_manifest.data_version
+        )
+    finally:
         shutil.rmtree(temporary_directory, ignore_errors=True)
-        raise
-
-    _validate_snapshot(version_directory, manifest)
-    _write_current_snapshot(
-        output_root=output_root,
-        data_version=serving_manifest.data_version,
-    )
-    _prune_obsolete_snapshots(
-        output_root=output_root,
-        current_data_version=serving_manifest.data_version,
-    )
-    return manifest_path

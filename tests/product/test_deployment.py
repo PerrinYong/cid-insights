@@ -17,6 +17,55 @@ def _load_deployment_module():
     return module
 
 
+def test_private_ingestion_is_pinned_and_restores_origin(monkeypatch, tmp_path):
+    from io import BytesIO
+    from unittest.mock import MagicMock
+
+    deployment = _load_deployment_module()
+    settings = {
+        "CID_DEPLOY_REGION": "cn",
+        "CID_DEPLOY_PUBLIC_DOMAIN": "example.invalid",
+        "CID_API_BASE_URL": "https://example.invalid",
+        "CID_API_CONNECT_IP": "192.0.2.1",
+        "CID_WEB_ORIGIN_IP": "192.0.2.1",
+        "CID_DEPLOY_HOST": "192.0.2.1",
+        "CID_DEPLOY_USER": "test",
+        "CID_DEPLOY_KNOWN_HOSTS": str(tmp_path / "hosts"),
+        "CID_DEPLOY_SSH_KEY": str(tmp_path / "key"),
+    }
+    for name in ("hosts", "key"):
+        (tmp_path / name).touch()
+    monkeypatch.setenv("CID_API_CONNECT_IP", "192.0.2.1")
+    monkeypatch.setenv("CID_API_WRITE_TOKEN", "not-for-ssh")
+    popen = MagicMock()
+    channel = popen.return_value.__enter__.return_value
+    channel.stdout = BytesIO(b"ready\n")
+    channel.poll.return_value = None
+    monkeypatch.setattr(deployment.subprocess, "Popen", popen)
+    with (
+        pytest.raises(deployment.DeploymentError, match="matching CN"),
+        deployment.private_submission_channel({**settings, "CID_DEPLOY_HOST": "192.0.2.2"}),
+    ):
+        pytest.fail()
+    popen.assert_not_called()
+    with (
+        pytest.raises(RuntimeError, match="interrupted"),
+        deployment.private_submission_channel(settings),
+    ):
+        assert deployment.os.environ["CID_API_CONNECT_IP"] == "127.0.0.1"
+        raise RuntimeError("interrupted")
+    assert "127.0.0.1:443:127.0.0.1:443" in popen.call_args.args[0]
+    assert "StrictHostKeyChecking=yes" in popen.call_args.args[0]
+    assert "CID_API_WRITE_TOKEN" not in popen.call_args.kwargs["env"]
+    channel.stdin.close.assert_called_once()
+    assert deployment.os.environ["CID_API_CONNECT_IP"] == "192.0.2.1"
+    with (
+        pytest.raises(deployment.DeploymentError, match="Cannot establish"),
+        deployment.private_submission_channel(settings),
+    ):
+        pytest.fail()
+
+
 def test_remote_api_environment_contains_only_runtime_keys() -> None:
     deployment = _load_deployment_module()
     environment = {
@@ -497,6 +546,8 @@ def test_production_compose_isolates_api_web_and_migration() -> None:
 
     api_dockerfile = (repository_root / "deploy/docker/api.Dockerfile").read_text(encoding="utf-8")
     assert "UV_PROJECT_ENVIRONMENT=/opt/cid-insights/venv" in api_dockerfile
+    assert "MALLOC_ARENA_MAX=2" in api_dockerfile
+    assert "MALLOC_TRIM_THRESHOLD_=131072" in api_dockerfile
     assert "COPY --from=builder /opt/cid-insights/venv /opt/cid-insights/venv" in api_dockerfile
 
 
@@ -658,6 +709,7 @@ def test_cn_activation_restores_config_on_failure_before_switch(
         environment,
         release_id="test-cn",
         release_root="/srv/cid-insights/releases/test-cn",
+        pins={"sums": "a" * 64, "api": "sha256:" + "b" * 64, "web": "sha256:" + "c" * 64},
     )
     script = scripts[-1]
     assert script.index("trap finish_activation EXIT") < script.index("database-migrate")

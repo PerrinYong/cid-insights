@@ -48,9 +48,9 @@
       "layers": ["analysis"],
       "category": "data_lifecycle",
       "execution": "deterministic_program",
-      "purpose": "校验 current 数据闭包并列出或删除已被替换的本地正文、重复快照和完成工作区。",
+      "purpose": "默认只列出可回收项；MigrateOnly 只迁移正式对象路径，Apply 才清理已确认的冗余。",
       "phase": "DataCompact",
-      "arguments": "[--apply]"
+      "arguments": "[--migrate-only | --apply]"
     },
     {
       "id": "progress",
@@ -349,22 +349,86 @@
       "session_prompt": "prompts/web-deployment.md"
     },
     {
+      "id": "apiverify",
+      "layers": ["product"],
+      "category": "quality",
+      "execution": "deterministic_program",
+      "purpose": "运行 API 与部署脚本的静态检查和测试。",
+      "phase": "ApiVerify",
+      "arguments": ""
+    },
+    {
+      "id": "webverify",
+      "layers": ["product"],
+      "category": "quality",
+      "execution": "deterministic_program",
+      "purpose": "运行 Web 单测、预览资产校验、类型检查、构建和本地浏览器测试。",
+      "phase": "WebVerify",
+      "arguments": ""
+    },
+    {
+      "id": "ecsbuildapi",
+      "layers": ["product"],
+      "category": "operations",
+      "execution": "deterministic_program",
+      "purpose": "仅构建并标记 API 镜像，不接触服务器。",
+      "phase": "EcsBuildApi",
+      "arguments": "--release-id <id-cn> [--target cn]"
+    },
+    {
+      "id": "ecsbuildweb",
+      "layers": ["product"],
+      "category": "operations",
+      "execution": "deterministic_program",
+      "purpose": "仅构建并标记 Web 镜像，不接触服务器。",
+      "phase": "EcsBuildWeb",
+      "arguments": "--release-id <id-cn> [--target cn]"
+    },
+    {
+      "id": "ecspackage",
+      "layers": ["product"],
+      "category": "operations",
+      "execution": "deterministic_program",
+      "purpose": "复用同一 Release 的本机 API 和 Web 镜像打包，成功后回收临时标签。",
+      "phase": "EcsPackage",
+      "arguments": "--release-id <id-cn> [--target cn]"
+    },
+    {
+      "id": "ecscheck",
+      "layers": ["product"],
+      "category": "operations",
+      "execution": "deterministic_program",
+      "purpose": "离线检查指定归档的文件、校验和、来源与目标配置。",
+      "phase": "EcsCheck",
+      "arguments": "--release-id <id-cn> [--target cn]"
+    },
+    {
+      "id": "ecsactivate",
+      "layers": ["product"],
+      "category": "operations",
+      "execution": "remote_mutation",
+      "purpose": "仅激活指定已预置的 Release，核对文件和镜像，执行迁移、切换与健康检查。",
+      "phase": "EcsActivate",
+      "arguments": "--release-id <id-cn> [--target cn]",
+      "session_prompt": "prompts/web-deployment.md"
+    },
+    {
       "id": "ecsbuild",
       "layers": ["product"],
       "category": "operations",
       "execution": "deterministic_program",
       "purpose": "对选定区域执行本地隔离构建并生成带区域、源码和校验和的不可变 Release；不连接服务器、不写数据库。",
       "phase": "EcsBuild",
-      "arguments": "[--target cn]"
+      "arguments": "[--release-id <id-cn>] [--target cn]"
     },
     {
       "id": "ecsstage",
       "layers": ["product"],
       "category": "operations",
       "execution": "remote_mutation",
-      "purpose": "本地构建 API Wheel 与 Web 静态资产，上传并安装不可变 Release，不写数据库、不启动服务。",
+      "purpose": "指定 Release ID 时只校验并上传已有归档，不重建、不激活。省略 ID 时兼容原构建加预置流程。",
       "phase": "EcsStage",
-      "arguments": "[--target cn]"
+      "arguments": "[--release-id <id-cn>] [--target cn]"
     },
     {
       "id": "ecsdeploy",

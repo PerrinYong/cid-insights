@@ -6,6 +6,15 @@ from pathlib import Path
 from typing import Literal
 
 
+def format_summary_ratio(value: int | float) -> str:
+    """Avoid reporting complete coverage when a small gap rounds away."""
+    rounded = f"{value:.1%}"
+    if value < 1 and rounded == "100.0%":
+        precise = f"{value:.2%}"
+        return precise if precise != "100.00%" else ">99.99%"
+    return rounded
+
+
 def replace_marked_block(
     *,
     document_text: str,

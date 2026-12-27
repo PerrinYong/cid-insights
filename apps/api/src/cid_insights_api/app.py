@@ -17,6 +17,8 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
+from pydantic_core import from_json
 
 from cid_insights_api.contracts import (
     AnalyticsSubmission,
@@ -187,6 +189,13 @@ def create_app(
                         content={"detail": "submission exceeds the configured upload limit"},
                     )
                 request._body = decompressed_body  # noqa: SLF001
+                del decompressed_body
+                try:
+                    return await call_next(request)
+                finally:
+                    # Starlette can retain the middleware request until the next GC
+                    # cycle. Do not pin a full analytics body across periodic uploads.
+                    request._body = b""  # noqa: SLF001
         return await call_next(request)
 
     @application.exception_handler(SubmissionConflict)
@@ -451,11 +460,29 @@ def create_app(
         status_code=201,
     )
     def submit_analytics(
-        submission: AnalyticsSubmission,
+        request: Request,
+        submission: AnalyticsSubmission | bytes,
         idempotency_key: IdempotencyKey,
         _writer: WriteAuthorizationDependency,
         configured_store: ApiStoreDependency,
     ) -> SubmissionReceipt:
+        if isinstance(submission, bytes):
+            # The authenticated binary transport keeps only compressed bytes in
+            # Starlette. Release the decompressed envelope before validating documents.
+            if request.headers.get("content-type", "").split(";")[0] != "application/gzip":
+                raise HTTPException(status_code=415, detail="expected an analytics gzip archive")
+            limit = request.app.state.max_upload_bytes
+            if len(submission) > limit:
+                raise HTTPException(status_code=413, detail="analytics archive too large")
+            try:
+                payload = from_json(_decompress_gzip_with_limit(submission, byte_limit=limit))
+                submission = AnalyticsSubmission.model_validate(payload)
+            except OverflowError as error:
+                raise HTTPException(status_code=413, detail="archive too large") from error
+            except ValidationError as error:
+                raise RequestValidationError(error.errors(include_input=False)) from error
+            except (OSError, EOFError, zlib.error, ValueError) as error:
+                raise HTTPException(status_code=400, detail="invalid analytics archive") from error
         return configured_store.submit_analytics(submission, idempotency_key=idempotency_key)
 
     @application.post(

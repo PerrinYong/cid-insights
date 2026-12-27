@@ -24,7 +24,7 @@ Campaign 类型为 `{{CAMPAIGN_TYPE}}`。每个 Worker 还必须完整读取 `{{
 2. 对 `Session 动作=reuse` 的 Worker，使用 Desktop follow-up 接口向已登记 Thread 发送本轮
    请求；不要创建新 Session。仅为 `create_and_register` 或已确认不可恢复的失效 Thread 创建
    同项目、同工作目录的新 Session，并执行 `DesktopWorkerPool -WorkerSession
-   <worker-id>=<thread-id>` 更新登记。显式选择 `gpt-6.2-sol`、`medium`、Standard（关闭
+   <worker-id>=<thread-id>` 更新登记。显式选择 `gpt-6.3-astra`、`medium`、Standard（关闭
    Fast），一个 Session 同时只接收一个 Run。
 3. 向每个 Worker 发送：
 

@@ -81,7 +81,9 @@ def _write_quality_baselines(
     return link_health_path, identity_review_path
 
 
-def test_analysis_promotion_count_is_stable_when_publication_retries(tmp_path: Path) -> None:
+def test_analysis_promotion_count_is_stable_when_publication_retries(
+    tmp_path: Path, monkeypatch
+) -> None:
     validated_directory = (
         tmp_path / "validated" / "project-deadbeef" / "analysis-project-deadbeef-20260729"
     )
@@ -95,6 +97,9 @@ def test_analysis_promotion_count_is_stable_when_publication_retries(tmp_path: P
         )
         == 1
     )
+    project = analysis_root / "project-demo"
+    assert list(project.iterdir()) == [project / "current"]
+    monkeypatch.setattr(shutil, "copytree", lambda *_args, **_kwargs: pytest.fail("recopied"))
     assert (
         _promote_validated_analyses(
             validated_root=tmp_path / "validated",
@@ -102,6 +107,31 @@ def test_analysis_promotion_count_is_stable_when_publication_retries(tmp_path: P
         )
         == 1
     )
+    (validated_directory / "project-brief.md").write_text("Changed brief", encoding="utf-8")
+    with pytest.raises(FileExistsError, match="conflicting content"):
+        _promote_validated_analyses(
+            validated_root=tmp_path / "validated",
+            analysis_root=analysis_root,
+        )
+
+
+def test_promotion_replaces_current_without_reading_unrelated_projects(tmp_path: Path) -> None:
+    root = tmp_path / "analysis-artifacts"
+    project = root / "project-demo"
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, project / "current")
+    _write_json(root / "project-unrelated/current/project-analysis.json", {})
+    validated = tmp_path / "validated/project-demo/analysis-updated"
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, validated)
+    path = validated / "project-analysis.json"
+    analysis = json.loads(path.read_text(encoding="utf-8"))
+    analysis["analysis_id"] = "analysis-updated"
+    _write_json(path, analysis)
+
+    assert (
+        _promote_validated_analyses(validated_root=tmp_path / "validated", analysis_root=root) == 1
+    )
+    assert list(project.iterdir()) == [project / "current"]
+    assert (project / "current/project-analysis.json").read_bytes() == path.read_bytes()
 
 
 def test_publish_run_promotes_validated_data_and_is_restart_safe(
@@ -238,25 +268,10 @@ def test_publish_run_promotes_validated_data_and_is_restart_safe(
         (run_directory / "run-state.json").read_text(encoding="utf-8")
     )
     assert published_state.phase is DailyPhase.COMPLETED
-    assert (
-        analysis_root
-        / "project-deadbeef"
-        / "analysis-project-deadbeef-20260729"
-        / "project-analysis.json"
-    ).is_file()
-    assert (
-        analysis_root
-        / "project-deadbeef"
-        / "analysis-project-deadbeef-20260729"
-        / "review-resolution.json"
-    ).is_file()
-    assert (
-        analysis_root
-        / "project-deadbeef"
-        / "analysis-project-deadbeef-20260729"
-        / "source-snapshots"
-        / "source-example-home.md"
-    ).is_file()
+    formal = analysis_root / "project-deadbeef/current"
+    assert (formal / "project-analysis.json").is_file()
+    assert (formal / "review-resolution.json").is_file()
+    assert (formal / "source-snapshots/source-example-home.md").is_file()
     assert (
         baseline_path.read_bytes() == (run_directory / "parsed/source-snapshot.json").read_bytes()
     )
