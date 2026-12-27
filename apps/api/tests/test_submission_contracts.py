@@ -15,11 +15,14 @@ from cid_insights_api.client import (
     web_release_submission,
 )
 from cid_insights_api.contracts import (
+    AnalyticsDocumentSubmission,
+    AnalyticsSubmission,
     ProjectInsightSubmission,
     ServingDocumentSubmission,
     WebReleaseDocumentBatchSubmission,
+    canonical_json_bytes,
 )
-from cid_insights_api.store import _json_text
+from cid_insights_api.store import _json_text, _payload_sha256
 from cid_insights_api.submission_artifacts import (
     iter_web_release_document_batches,
     load_analytics_submission,
@@ -29,7 +32,18 @@ from cid_insights_api.submission_artifacts import (
 )
 
 
-@pytest.mark.parametrize("model", ["gpt-5.6-terra", "gpt-5.6-sol", "gpt-6.2-sol"])
+def test_large_analytics_contract_is_not_the_web_document_contract() -> None:
+    schema = AnalyticsSubmission.model_json_schema()
+    item = schema["properties"]["documents"]["items"]["$ref"].split("/")[-1]
+    assert item == AnalyticsDocumentSubmission.__name__
+    assert schema["$defs"][item]["properties"]["content"]["maxLength"] == 128_000_000
+    assert (
+        ServingDocumentSubmission.model_json_schema()["properties"]["content"]["maxLength"]
+        == 64_000_000
+    )
+
+
+@pytest.mark.parametrize("model", ["gpt-5.6-terra", "gpt-5.6-sol", "gpt-6.2-sol", "gpt-6.3-astra"])
 def test_project_submission_accepts_models_at_or_above_floor(model: str) -> None:
     payload = load_project_insight_submission(Path("tests/fixtures/analysis-bundle")).model_dump(
         mode="json"
@@ -126,7 +140,7 @@ def test_analytics_and_web_release_builders_separate_periodic_data_from_projecti
             },
             "metrics": [],
         },
-        "analytics.json": {"distributions": []},
+        "analytics.json": {"distributions": [], "note": '示例\n"汉字" 🚀'},
     }
     full_root = tmp_path / "full"
     full_root.mkdir()
@@ -186,6 +200,8 @@ def test_analytics_and_web_release_builders_separate_periodic_data_from_projecti
     )
 
     analytics = load_analytics_submission(full_manifest_path, run_type="weekly")
+    expected = hashlib.sha256(canonical_json_bytes(analytics.model_dump(mode="json")))
+    assert _payload_sha256(analytics) == expected.hexdigest()
     release = load_web_release_submission(
         browser_manifest_path,
         analytics_run_id=analytics.analytics_run_id,

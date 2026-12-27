@@ -231,11 +231,22 @@ def test_oversized_compiled_analytics_document_is_losslessly_fragmented() -> Non
         separators=(",", ":"),
     )
 
-    rows = _compiled_document_rows(
-        "analytics-test",
-        "analytics.json",
-        content,
-        max_fragment_bytes=180,
+    rows = list(
+        _compiled_document_rows(
+            "analytics-test",
+            "analytics.json",
+            content,
+            max_fragment_bytes=180,
+        )
+    )
+    assert rows == list(
+        _compiled_document_rows(
+            "analytics-test",
+            "analytics.json",
+            content,
+            parsed=json.loads(content),
+            max_fragment_bytes=180,
+        )
     )
 
     manifest = json.loads(rows[0][5])

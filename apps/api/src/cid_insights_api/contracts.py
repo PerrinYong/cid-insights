@@ -184,6 +184,12 @@ class ServingDocumentSubmission(ContractModel):
     content: str = Field(min_length=2, max_length=64_000_000)
 
 
+class AnalyticsDocumentSubmission(ServingDocumentSubmission):
+    """Full research inputs only; the API still limits the decompressed HTTP body."""
+
+    content: str = Field(min_length=2, max_length=128_000_000)
+
+
 def _validate_json_object_document(document: ServingDocumentSubmission, *, subject: str) -> None:
     if not isinstance(json.loads(document.content), dict):
         raise ValueError(f"{subject} must contain a JSON object")
@@ -222,7 +228,7 @@ class AnalyticsSubmission(ContractModel):
     period_start: date
     period_end: date
     manifest: ServingManifest
-    documents: list[ServingDocumentSubmission] = Field(min_length=2, max_length=8)
+    documents: list[AnalyticsDocumentSubmission] = Field(min_length=2, max_length=8)
 
     @model_validator(mode="after")
     def validate_analytics_documents(self) -> AnalyticsSubmission:

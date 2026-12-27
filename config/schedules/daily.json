@@ -18,13 +18,13 @@
     "automation_id": "cid-insights",
     "execution_environment": "local",
     "at": "01:00",
-    "configured_model": "gpt-6.2-sol",
+    "configured_model": "gpt-6.3-astra",
     "reasoning_effort": "medium",
     "service_tier": "standard",
     "notification_policy": "failed_runs_only"
   },
   "macro_insight": {
-    "configured_model": "gpt-6.2-sol",
+    "configured_model": "gpt-6.3-astra",
     "reasoning_effort": "medium",
     "service_tier": "standard",
     "report_types": [

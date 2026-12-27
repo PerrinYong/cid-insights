@@ -197,7 +197,7 @@ Taxonomy ID 不一定包含下划线。`search`、`editing`、`filtering`、`gen
 - `project-brief.md`：固定章节，与 JSON 一致；
 - `evidence.json`：当前 Attempt 实际使用的 Evidence；
 - `source-snapshots.json` 与引用的 `source-snapshots/*`；
-- `agent-run.json`：记录实际 Agent、`gpt-6.2-sol`、`medium`、Standard、
+- `agent-run.json`：记录实际 Agent、`gpt-6.3-astra`、`medium`、Standard、
   `project-research-2.18`、时间和来源；
 - `content-quality-self-review.json`：Content Quality Self Review 1.3、策略 1.7。
 

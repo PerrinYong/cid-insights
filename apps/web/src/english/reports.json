@@ -1,0 +1,122 @@
+{
+  "macro-report-26e58c4aad9d7b863620": {
+    "generated": "2026-12-27T10:50:23.183324Z",
+    "heading": "What creators need beyond content generation",
+    "title": "Creator tool workflows beyond content generation",
+    "summary": "Most generation tools in this sample serve creators. Viewed from the other direction, fewer than half of creator tools focus on generation. Script revisions and recording handoffs help explain the gap.",
+    "limitation": "The same developer can submit several similar tools. These project counts give each submission equal weight and cannot measure willingness to pay.",
+    "fingerprint": 2838518627,
+    "findings": {
+      "macro-claim-creator": {
+        "fingerprint": 217393796,
+        "text": "Of 4,805 analyzed projects, 765 focus on generating content and 592 of those serve creators. Across all 1,358 creator tools, generation accounts for 43.6%. A dubbing coordinator, for example, needs to match script revisions by line number and send each actor a list of pickups."
+      },
+      "macro-claim-pricing": {
+        "fingerprint": 89609893,
+        "text": "Among content creation products, 86.5% offer a web interface. Pricing is unknown for 166 projects. One-off credit packs appear in 31 and subscriptions in 26. Check credit costs and plan limits before budgeting."
+      },
+      "macro-claim-media": {
+        "fingerprint": 835184670,
+        "text": "Of 1,495 projects tagged for media processing, 1,433 involve the application layer and 688 the model layer. AI Room Design puts generated room designs behind an interactive comparison slider. The specific stack is unknown for 1,212 projects, limiting comparisons between frameworks."
+      },
+      "macro-claim-scope": {
+        "fingerprint": 1422099368,
+        "text": "June–August and September–November 2026 brought 570 and 1,077 listings respectively. Media processing rose from 6.3% to 12.6% as the primary product category and from 26.1% to 40.7% as a technology. A renovation tool can process images while its users focus on the room design."
+      },
+      "macro-claim-coverage": {
+        "fingerprint": 1346222450,
+        "text": "The share labeled as relying on AI for the main task rose from 27.2% to 33.8%, but coverage fell from 88.1% to 69.5%. The comparison failed the coverage threshold. Dependence on models remains uncertain."
+      }
+    }
+  },
+  "macro-report-d23b16cdc783704769aa": {
+    "generated": "2026-12-27T10:49:33.695248Z",
+    "heading": "Productivity and user experience gain share as listings expand",
+    "title": "Productivity trends in Chinese indie software, Oct–Dec 2026",
+    "summary": "Creative expression and AI both grew in raw numbers but lost share across the two four-week windows. That short-term movement runs against their longer weekly trends.",
+    "limitation": "The two windows run from October 26 to November 22 and November 23 to December 20. Changes in the mix of directory sections and repeat submissions can affect this short comparison.",
+    "fingerprint": 3612369515,
+    "findings": {
+      "macro-claim-expression": {
+        "fingerprint": 937487056,
+        "text": "The sample grew from 393 to 735 new entries. Creative expression rose from 150 to 200 projects while its share fell from 38.2% to 27.2%. Supply could still be growing."
+      },
+      "macro-claim-ai": {
+        "fingerprint": 4135269596,
+        "text": "Projects involving AI rose from 175 to 211 while their share fell from 44.5% to 28.7%. The longer weekly model points upward (adjusted q = 8e-52), including after normalization by developer."
+      },
+      "macro-claim-workflow": {
+        "fingerprint": 3111172100,
+        "text": "Productivity rose from 46.1% to 55.4% and user experience from 52.2% to 61.5%. Examples overlap, but the separate shares cannot tell us how many tools save time by improving interactions."
+      },
+      "macro-claim-generation": {
+        "fingerprint": 4200406841,
+        "text": "Generation features fell from 39.4% to 31.7% and tools serving creators from 32.8% to 25.3%. Comparing generation tools by audience could help locate the decline."
+      },
+      "macro-claim-mix": {
+        "fingerprint": 2839254903,
+        "text": "The general directory section fell from 79.6% to 74.3% of new entries. If creative tools cluster there, the changing source mix could explain part of their 11.0 percentage point drop."
+      }
+    }
+  },
+  "macro-report-1547e1091275e49470d6": {
+    "generated": "2026-12-27T10:49:55Z",
+    "heading": "Content creation overtakes developer tools in new listings",
+    "title": "Content creation trends in Chinese indie software, Jun–Nov 2026",
+    "summary": "The ranking reversed between June–August and September–November 2026. Media processing also became more common, especially when counted as a technical capability across product categories.",
+    "limitation": "The mix of directory sections and repeat submissions can affect the comparison. Listing dates alone tell us little about launches, market share or revenue.",
+    "fingerprint": 507610736,
+    "findings": {
+      "macro-claim-creation": {
+        "fingerprint": 1189017838,
+        "text": "In June–August, content creation accounted for 9.6% of new listings versus 23.2% for developer tools. In September–November the corresponding shares were 19.8% and 12.4%."
+      },
+      "macro-claim-media": {
+        "fingerprint": 1980353842,
+        "text": "Media processing grew from 26.1% to 40.7% as a technology and from 6.3% to 12.6% as a primary category. Tag coverage was 97.4% and 100.0% respectively across the two windows. Searching only by category misses embedded media features."
+      },
+      "macro-claim-embedded": {
+        "fingerprint": 1461908558,
+        "text": "AI tools fell from 13.3% to 6.8%, while AI as a technology rose from 39.1% to 44.3%. Some developer tools use AI. With an adjusted q of 0.126 for the technology comparison, the evidence for a shift towards embedded AI remains limited."
+      },
+      "macro-claim-job": {
+        "fingerprint": 2706136318,
+        "text": "Generation as the main task rose from 14.0% to 20.9%. Media processing gained 14.5 percentage points. Check whether generation tools also support cropping, editing and exporting the result."
+      },
+      "macro-claim-developer": {
+        "fingerprint": 4087874072,
+        "text": "Developer tools actually rose from 132 of 570 listings to 134 of 1,077. Their declining share reflects the expanding sample."
+      }
+    }
+  },
+  "macro-report-5515b7e0871d6f5eac56": {
+    "generated": "2026-12-27T10:49:50.319812Z",
+    "heading": "November 2026 · Generation expands while publishing lags",
+    "title": "November 2026 Chinese indie developer report",
+    "summary": "Of 468 November listings, 157 offered generation, 72 focused on it and 26 supported publishing. The groups overlap. A separate three-month comparison tracks how the mix changed.",
+    "limitation": "These are dates of entry into the directory. Repeat submissions and shifts between directory sections can change the mix of products without a corresponding shift in demand.",
+    "fingerprint": 97540148,
+    "findings": {
+      "macro-claim-developer-tools": {
+        "fingerprint": 3596998077,
+        "text": "Developer tools rose from 132 to 134 between June–August and September–November. Total listings grew from 570 to 1,077, taking the developer tool share from 23.2% to 12.4%. Demand cannot be inferred from this change."
+      },
+      "macro-claim-media": {
+        "fingerprint": 221705102,
+        "text": "Media processing rose from 26.1% to 40.7% as a technology and from 6.3% to 12.6% as a primary use. Filtering by product category alone misses tools with embedded audio, video or image processing."
+      },
+      "macro-claim-creation": {
+        "fingerprint": 3099180325,
+        "text": "Of 468 November entries, 157 offered generation, 72 focused on it and 26 supported publishing. These groups overlap and cannot measure conversion. Across the longer windows, creation products rose from 9.6% to 19.8%, with generation as the main task reaching 20.9% of the later sample."
+      },
+      "macro-claim-publishing": {
+        "fingerprint": 1320649972,
+        "text": "Generation features rose from 25.8% to 39.0% while publishing fell from 11.8% to 4.8%. Test generation and direct delivery to your platform separately."
+      },
+      "macro-claim-core": {
+        "fingerprint": 3548898249,
+        "text": "The share classified as core AI moved from 27.2% to 33.8%, but coverage fell from 88.1% to 69.5%. Products that emphasize AI may be easier to classify, making greater dependence on AI hard to establish."
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import shutil
 from datetime import datetime, timedelta, timezone
@@ -8,12 +9,14 @@ from cid_insights.contracts.analysis import AnalysisJob, SourceRecordInput
 from cid_insights.contracts.files import ANALYSIS_BUNDLE_FILENAMES
 from cid_insights.research_attempts import (
     ResearchAttemptOutcome,
+    archive_failed_research_output,
     authorize_additional_research_attempts,
     begin_research_attempt,
     finish_research_attempt,
     load_research_attempt_ledger,
     research_output_is_ready_for_processing,
 )
+from cid_insights.worker_data import import_worker_data
 
 ANALYSIS_BUNDLE_FIXTURE = Path("tests/fixtures/analysis-bundle")
 QUALITY_POLICY_PATH = Path(__file__).resolve().parents[2] / "config/quality/defaults.json"
@@ -51,6 +54,30 @@ def _job_directory(tmp_path: Path, *, schema_version: str = "1.1") -> Path:
         encoding="utf-8",
     )
     return job_directory
+
+
+def test_worker_data_import_is_scoped_and_hashes_actual_evidence(tmp_path):
+    job = _job_directory(tmp_path)
+    data = {
+        "source-snapshots.json": {"snapshots": [{"content_path": "source-snapshots/doc.txt"}]},
+        "source-snapshots/doc.txt": "原文",
+        "project-brief.md": "项目说明",
+        "project-analysis.json": {"version": 1},
+    }
+    with pytest.raises(ValueError, match="active research"):
+        import_worker_data(job, data)
+    begin_research_attempt(job_directory=job, schedule_path=_schedule(tmp_path))
+    for bad in ("../analysis-job.json", "source-snapshots/../x", "agent-run.json:other"):
+        with pytest.raises(ValueError, match="unexpected research"):
+            import_worker_data(job, {bad: "bad"})
+    import_worker_data(job, data)
+    output = job / "output"
+    assert (output / "project-brief.md").read_text(encoding="utf-8") == "项目说明"
+    manifest = json.loads((output / "source-snapshots.json").read_bytes())
+    entry = manifest["snapshots"][0]
+    assert entry["content_sha256"] == hashlib.sha256("原文".encode()).hexdigest()
+    assert entry["byte_count"] == len("原文".encode())
+    assert load_research_attempt_ledger(job).has_active_attempt
 
 
 def _schedule(tmp_path: Path) -> Path:
@@ -212,7 +239,8 @@ def test_begin_content_quality_refresh_does_not_scan_completed_analysis_catalog(
     assert result.attempt_number == 1
 
 
-def test_failed_attempt_output_is_archived_before_retry(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mode", ["worker", "supervisor", "interrupted", "locked"])
+def test_failed_attempt_output_is_archived_before_retry(tmp_path: Path, mode, monkeypatch) -> None:
     job_directory = _job_directory(tmp_path)
     schedule_path = _schedule(tmp_path)
     started_at = datetime(2026, 7, 29, tzinfo=timezone.utc)
@@ -232,6 +260,26 @@ def test_failed_attempt_output_is_archived_before_retry(tmp_path: Path) -> None:
         now=started_at + timedelta(minutes=10),
     )
 
+    archive = job_directory / "attempt-history/attempt-001-output"
+    if mode == "interrupted":
+        archive.parent.mkdir()
+        partial_output.parent.rename(archive)
+    if mode == "locked":
+        with monkeypatch.context() as patch:
+
+            def deny_rename(*args):
+                raise PermissionError("locked")
+
+            patch.setattr(Path, "rename", deny_rename)
+            with pytest.raises(PermissionError, match="locked"):
+                archive_failed_research_output(job_directory)
+        assert partial_output.is_file()
+        assert not archive.exists()
+    if mode != "worker":
+        archive_failed_research_output(job_directory)
+        archive_failed_research_output(job_directory)
+        assert partial_output.parent.is_dir() and not partial_output.exists()
+        assert len(load_research_attempt_ledger(job_directory).attempts) == 1
     retry = begin_research_attempt(
         job_directory=job_directory,
         schedule_path=schedule_path,

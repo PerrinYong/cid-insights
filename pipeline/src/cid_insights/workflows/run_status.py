@@ -157,6 +157,9 @@ def _run_job_inventory(
         "review_required": len(review_jobs),
         "rejected": len(rejected_jobs),
     }
+    classified = _job_directories(run_directory / "jobs" / "classified")
+    if classified:
+        counts["classification_only"] = len(classified)
     research_attempt_count = 0
     failed_research_attempt_count = 0
     interrupted_research_attempt_count = 0

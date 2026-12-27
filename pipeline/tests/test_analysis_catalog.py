@@ -3,12 +3,15 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
+import pytest
 from cid_insights.analysis_catalog import (
     _semantic_audit_allows_run_id,
     completed_analysis_directory_for_job,
     load_content_quality_refresh_baseline_directories,
     load_latest_eligible_analysis_bundles,
     load_latest_eligible_analysis_directory_for_project,
+    migrate_project_analysis_directories,
+    prune_project_analysis_directories,
 )
 from cid_insights.contracts.analysis import (
     AgentRun,
@@ -143,6 +146,72 @@ def test_latest_analysis_selection_ignores_newer_ineligible_models(
     assert selected["project-deadbeef"].analysis.analysis_id == "analysis-current"
 
 
+def test_migrate_only_unprotected_single_eligible_bundle_with_no_rewrite(tmp_path: Path) -> None:
+    project = tmp_path / "project-demo"
+    legacy = project / "analysis-project-demo-20260729"
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, legacy)
+    current = project / "current"
+    policy = load_quality_policy(QUALITY_POLICY_PATH)
+    original = (legacy / "project-analysis.json").stat().st_ino
+    assert not migrate_project_analysis_directories(
+        analysis_root=tmp_path, quality_policy=policy, protected_directories={legacy}
+    )
+    assert legacy.exists()
+    assert migrate_project_analysis_directories(analysis_root=tmp_path, quality_policy=policy) == [
+        current
+    ]
+    assert not migrate_project_analysis_directories(analysis_root=tmp_path, quality_policy=policy)
+    assert (current / "project-analysis.json").stat().st_ino == original
+    assert list(project.iterdir()) == [current]
+    assert (
+        load_latest_eligible_analysis_bundles(tmp_path, policy)["project-demo"].analysis.analysis_id
+        == legacy.name
+    )
+
+
+def test_migration_preserves_ambiguous_or_ineligible_assets(tmp_path: Path) -> None:
+    policy = load_quality_policy(QUALITY_POLICY_PATH)
+    for name, model in (("analysis-first", "gpt-5"), ("analysis-second", "gpt-5.6")):
+        _write_bundle(
+            tmp_path,
+            directory_name=name,
+            analysis_id=name,
+            analyzed_at="2026-07-29T01:00:00Z",
+            model=model,
+        )
+        assert not migrate_project_analysis_directories(
+            analysis_root=tmp_path, quality_policy=policy
+        )
+    assert len(list((tmp_path / "project-deadbeef").iterdir())) == 2
+
+
+def test_prune_restores_current_when_staged_rename_fails(tmp_path: Path, monkeypatch) -> None:
+    for name, analysis_id in (("current", "analysis-first"), ("analysis-next", "analysis-next")):
+        _write_bundle(
+            tmp_path,
+            directory_name=name,
+            analysis_id=analysis_id,
+            analyzed_at="2026-07-29T01:00:00Z",
+            model="gpt-5.6",
+        )
+    project = tmp_path / "project-deadbeef"
+    original = (project / "current/project-analysis.json").read_bytes()
+    rename = Path.rename
+
+    def fail_install(source: Path, target: Path) -> Path:
+        if source.name == "analysis-next":
+            raise PermissionError("injected failure")
+        return rename(source, target)
+
+    monkeypatch.setattr(Path, "rename", fail_install)
+    with pytest.raises(PermissionError, match="injected failure"):
+        prune_project_analysis_directories(
+            analysis_root=tmp_path, quality_policy=load_quality_policy(QUALITY_POLICY_PATH)
+        )
+    assert (project / "current/project-analysis.json").read_bytes() == original
+    assert (project / "analysis-next").is_dir()
+
+
 def test_content_refresh_baseline_uses_current_eligible_refresh_bundle(tmp_path: Path) -> None:
     analysis_root = tmp_path / "analysis-artifacts"
     _write_bundle(
@@ -225,6 +294,8 @@ def test_current_catalog_hides_pilot_refresh_until_semantic_audit_passes(
     monkeypatch.setattr("cid_insights.analysis_catalog.PILOT_CAMPAIGNS_DIRECTORY", campaign_root)
     policy = load_quality_policy(QUALITY_POLICY_PATH)
 
+    prune_project_analysis_directories(analysis_root=analysis_root, quality_policy=policy)
+    assert pilot_directory.is_dir()
     selected_before_audit = load_latest_eligible_analysis_bundles(analysis_root, policy)
     assert selected_before_audit["project-deadbeef"].analysis.analysis_id == "analysis-baseline"
     assert (
@@ -255,6 +326,15 @@ def test_current_catalog_hides_pilot_refresh_until_semantic_audit_passes(
     )
     selected_after_audit = load_latest_eligible_analysis_bundles(analysis_root, policy)
     assert selected_after_audit["project-deadbeef"].analysis.analysis_id == "analysis-pilot"
+    prune_project_analysis_directories(analysis_root=analysis_root, quality_policy=policy)
+    project = analysis_root / "project-deadbeef"
+    assert list(project.iterdir()) == [project / "current"]
+    assert (
+        completed_analysis_directory_for_job(
+            job=job, analysis_root=analysis_root, quality_policy=policy
+        )
+        == project / "current"
+    )
 
 
 def test_single_project_catalog_lookup_does_not_read_other_projects(

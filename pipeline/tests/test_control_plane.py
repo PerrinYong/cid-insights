@@ -3,6 +3,8 @@ import importlib.util
 import json
 import os
 import shutil
+import sys
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
@@ -24,6 +26,26 @@ CONTROL_PLANE_SPEC.loader.exec_module(cid_insights)
 def isolate_task_progress_registry(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr(cid_insights, "TASK_PROGRESS_PATH", tmp_path / "task-progress.json")
     monkeypatch.setattr(cid_insights, "TASK_PROGRESS_LOCK_PATH", tmp_path / "task-progress.lock")
+
+
+def test_publication_transport_requires_its_own_opt_in(monkeypatch):
+    calls = []
+
+    def channel(environment):
+        calls.append("ssh")
+        return nullcontext()
+
+    monkeypatch.setitem(
+        sys.modules, "deployment", SimpleNamespace(private_submission_channel=channel)
+    )
+    monkeypatch.setattr(cid_insights, "production_target_environment", lambda _: nullcontext())
+    monkeypatch.setattr(cid_insights, "phase_publish_online_once", lambda: calls.append("publish"))
+    monkeypatch.setenv("CID_SUBMIT_CURRENT_VIA_SSH", "1")
+    monkeypatch.delenv("CID_PUBLISH_ONLINE_VIA_SSH", raising=False)
+    cid_insights.phase_publish_online("cn")
+    monkeypatch.setenv("CID_PUBLISH_ONLINE_VIA_SSH", "1")
+    cid_insights.phase_publish_online("cn")
+    assert calls == ["publish", "ssh", "publish"]
 
 
 def test_atomic_write_retries_transient_windows_destination_lock(
@@ -86,7 +108,7 @@ def test_research_handoff_uses_one_absolute_root_and_relative_project_paths() ->
     assert "data/runs/analysis-selected-test/jobs/pending/" in handoff
     assert "prompts/project-insight.md" in handoff
     assert "chatgpt_desktop_session" in handoff
-    assert "gpt-6.2-sol" in handoff
+    assert "gpt-6.3-astra" in handoff
     assert "medium" in handoff
     assert "standard" in handoff
     assert "project-research-2.18" in handoff
@@ -149,7 +171,7 @@ def test_desktop_workers_request_contains_isolated_run_assignments() -> None:
     assert "backfill-goal-wave-001-worker-01" in request
     assert "thread-a" in request
     assert "优先复用" in request
-    assert "gpt-6.2-sol" in request
+    assert "gpt-6.3-astra" in request
     assert "{{" not in request
 
 
@@ -671,7 +693,7 @@ def test_codex_launch_environment_exposes_workspace_input_and_output_paths(
     assert environment["CID_INSIGHTS_RUN_ID"] == "backfill-test"
     assert environment["CID_INSIGHTS_RESEARCH_LIMIT"] == "3"
     assert environment["CID_INSIGHTS_EXECUTION_SURFACE"] == "codex_cli"
-    assert environment["CID_INSIGHTS_AGENT_MODEL"] == "gpt-6.2-sol"
+    assert environment["CID_INSIGHTS_AGENT_MODEL"] == "gpt-6.3-astra"
     assert environment["CID_INSIGHTS_REASONING_EFFORT"] == "medium"
     assert environment["CID_INSIGHTS_SERVICE_TIER"] == "standard"
     assert environment["CID_INSIGHTS_PYTHON"] == cid_insights.sys.executable
@@ -696,7 +718,7 @@ def test_pipeline_subcommands_reuse_current_python(monkeypatch) -> None:
     assert environment["PYTHONPATH"].endswith("existing-python-path")
 
 
-def test_codex_project_research_uses_terra_medium_standard(monkeypatch, tmp_path) -> None:
+def test_codex_project_research_uses_astra_medium_standard(monkeypatch, tmp_path) -> None:
     captured_arguments: list[str] = []
     handoff_path = tmp_path / "agent-request.md"
     handoff_path.write_text("Execute the bounded research task.", encoding="utf-8")
@@ -729,13 +751,14 @@ def test_codex_project_research_uses_terra_medium_standard(monkeypatch, tmp_path
         agent_summary_path=summary_path,
     )
 
-    assert captured_arguments[captured_arguments.index("--model") + 1] == "gpt-6.2-sol"
+    assert captured_arguments[captured_arguments.index("--model") + 1] == "gpt-6.3-astra"
     assert 'model_reasoning_effort="medium"' in captured_arguments
     assert 'service_tier="standard"' in captured_arguments
 
 
+@pytest.mark.parametrize("sandbox", [None, "mxc"])
 def test_automated_codex_project_research_is_ephemeral_and_machine_readable(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, sandbox
 ) -> None:
     captured_arguments: list[str] = []
     captured_options: dict[str, object] = {}
@@ -769,7 +792,7 @@ def test_automated_codex_project_research_is_ephemeral_and_machine_readable(
 
     cid_insights.run_codex_research(
         handoff_path,
-        environment={},
+        environment={"CID_INSIGHTS_WINDOWS_SANDBOX": sandbox} if sandbox else {},
         agent_summary_path=summary_path,
         events_path=events_path,
         error_log_path=error_path,
@@ -801,18 +824,19 @@ def test_automated_codex_project_research_is_ephemeral_and_machine_readable(
     assert 'web_search="live"' in captured_arguments
     if os.name == "nt":
         assert (
-            f'windows.sandbox="{cid_insights.PROGRAM_MANAGED_CODEX_WINDOWS_SANDBOX}"'
+            f'windows.sandbox="{sandbox or cid_insights.PROGRAM_MANAGED_CODEX_WINDOWS_SANDBOX}"'
             in captured_arguments
         )
+    assert captured_arguments[captured_arguments.index("--sandbox") + 1] == "workspace-write"
     assert captured_options["stdout"].name == str(events_path)
     assert captured_options["cwd"] == job_directory
     assert captured_arguments[captured_arguments.index("--cd") + 1] == str(job_directory)
     assert captured_communicate["timeout"] == cid_insights.INSIGHT_REFRESH_CODEX_TIMEOUT_SECONDS
 
 
-@pytest.mark.parametrize("missing_bundle", [True, False])
+@pytest.mark.parametrize("missing_bundle,success", [(True, False), (False, False), (False, True)])
 def test_incremental_worker_requires_bundle_not_just_zero_exit(
-    monkeypatch, tmp_path, missing_bundle
+    monkeypatch, tmp_path, missing_bundle, success
 ):
     monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
     job_directory = tmp_path / "data/runs/test/jobs/pending/job"
@@ -826,10 +850,12 @@ def test_incremental_worker_requires_bundle_not_just_zero_exit(
     monkeypatch.setattr(
         cid_insights, "incremental_research_job_needs_execution", lambda _: missing_bundle
     )
-    if missing_bundle:
-        with pytest.raises(
-            cid_insights.ControlPlaneError, match="without a complete research bundle"
-        ):
+    monkeypatch.setattr(
+        cid_insights, "load_research_attempt_ledger", lambda _: SimpleNamespace(succeeded=success)
+    )
+    if not success:
+        reason = "a complete research bundle" if missing_bundle else "a successful research attempt"
+        with pytest.raises(cid_insights.ControlPlaneError, match=f"without {reason}"):
             cid_insights.run_automated_incremental_research_job(
                 run_id="test", job_directory=job_directory
             )
@@ -837,6 +863,74 @@ def test_incremental_worker_requires_bundle_not_just_zero_exit(
         cid_insights.run_automated_incremental_research_job(
             run_id="test", job_directory=job_directory
         )
+
+
+def test_incremental_model_transition_only_before_a_new_attempt(monkeypatch, tmp_path):
+    path = tmp_path / "analysis-job.json"
+    original = {
+        "schema_version": "1.6",
+        "job_id": tmp_path.name,
+        "run_id": "daily",
+        "project_id": "project-demo",
+        "required_analysis_id": "analysis-demo",
+        "source_fingerprint": "a" * 64,
+        "reason": "project_added",
+        "source_record": {
+            "name": "Demo",
+            "description": "Test project",
+            "developer": "Example",
+            "project_url": "https://example.com",
+            "source_board": "general",
+        },
+        "research_targets": ["upstream_record"],
+        "taxonomy_version": "2026.1",
+        "output_directory": "output",
+        "trigger_mode": "incremental_change",
+        "triggered_via": "pipeline_cli",
+        "requested_at": "2026-12-02T00:00:00Z",
+        "analysis_mode": "full_research",
+        "prompt_version": cid_insights.PROJECT_INSIGHT_PROMPT_VERSION,
+        "required_model": "gpt-6.2-sol",
+        "required_reasoning_effort": "medium",
+        "required_service_tier": "standard",
+    }
+    path.write_text(json.dumps(original))
+    ledger = SimpleNamespace(
+        succeeded=False, has_active_attempt=False, retry_limit_reached=False, attempts=[object()]
+    )
+    monkeypatch.setattr(cid_insights, "load_research_attempt_ledger", lambda _: ledger)
+    transition = tmp_path / "model-transition.json"
+    for flag in ("has_active_attempt", "succeeded", "retry_limit_reached"):
+        setattr(ledger, flag, True)
+        with pytest.raises(cid_insights.ControlPlaneError, match="reserved or completed"):
+            cid_insights.reconcile_incremental_model(tmp_path)
+        assert json.loads(path.read_bytes()) == original
+        assert not transition.exists()
+        setattr(ledger, flag, False)
+    cid_insights.reconcile_incremental_model(tmp_path)
+    assert json.loads(path.read_bytes()) == {**original, "required_model": "gpt-6.3-astra"}
+    change = transition.read_bytes()
+    assert json.loads(change)["prior_attempts"] == 1
+    cid_insights.reconcile_incremental_model(tmp_path)
+    assert transition.read_bytes() == change
+
+
+def test_incremental_retry_respects_ledger_even_when_all_files_exist(monkeypatch, tmp_path):
+    (tmp_path / "analysis-job.json").write_text("{}")
+    monkeypatch.setattr(cid_insights.AnalysisJob, "model_validate_json", lambda _: object())
+    monkeypatch.setattr(cid_insights, "analysis_output_is_complete", lambda *args: True)
+    ledger = SimpleNamespace(succeeded=False, has_active_attempt=False, retry_limit_reached=False)
+    monkeypatch.setattr(cid_insights, "load_research_attempt_ledger", lambda _: ledger)
+    assert cid_insights.incremental_research_job_needs_execution(tmp_path)
+    ledger.has_active_attempt = True
+    assert not cid_insights.incremental_research_job_needs_execution(tmp_path)
+    ledger.has_active_attempt = False
+    ledger.succeeded = True
+    assert not cid_insights.incremental_research_job_needs_execution(tmp_path)
+    ledger.succeeded = False
+    ledger.retry_limit_reached = True
+    with pytest.raises(cid_insights.ControlPlaneError, match="retry limit reached"):
+        cid_insights.incremental_research_job_needs_execution(tmp_path)
 
 
 def test_content_refresh_starts_supported_automatic_worker_count(monkeypatch) -> None:
@@ -2178,8 +2272,18 @@ def test_research_handoff_is_written_to_run_and_latest_alias(monkeypatch, tmp_pa
     assert "不得再次调用 `Research`" in scoped_request.read_text(encoding="utf-8")
 
 
+@pytest.mark.parametrize(
+    "available,active,target",
+    [(None, 0, 10), (1100, 0, 1), (1500, 6, 6), (2304, 2, 4), (6500, 4, 10)],
+)
+def test_incremental_memory_budget(monkeypatch, available, active, target):
+    monkeypatch.setattr(cid_insights, "_available_worker_memory_mib", lambda: available)
+    assert cid_insights.incremental_refill_target(10, active) == target
+
+
+@pytest.mark.parametrize("probe", [False, True])
 def test_execute_research_uses_one_program_managed_worker_per_selected_job(
-    monkeypatch, tmp_path
+    monkeypatch, tmp_path, probe
 ) -> None:
     run_id = "maintenance-parallel"
     pending_root = tmp_path / "data/runs" / run_id / "jobs/pending"
@@ -2200,10 +2304,99 @@ def test_execute_research_uses_one_program_managed_worker_per_selected_job(
         lambda _job_directory: True,
     )
 
+    if probe:
+        (pending_root / "job-00/codex-process.json").write_text("{}")
+        monkeypatch.setenv("CID_INSIGHTS_INCREMENTAL_WORKERS", "1")
+        cid_insights.phase_research(run_id, limit=1, execute_agent=True)
+        assert executed == [pending_root / "job-01"]
+        return
     cid_insights.phase_research(run_id, limit=11, execute_agent=True)
 
     assert sorted(path.name for path in executed) == [f"job-{index:02d}" for index in range(11)]
     assert "11 succeeded" in (tmp_path / "summary.md").read_text(encoding="utf-8")
+
+
+def test_incremental_deadline_stops_twenty_workers_without_refill(monkeypatch, tmp_path):
+    pending = tmp_path / "data/runs/timed/jobs/pending"
+    for index in range(25):
+        (pending / f"job-{index:02d}").mkdir(parents=True)
+    monkeypatch.setattr(cid_insights, "REPOSITORY_ROOT", tmp_path)
+    monkeypatch.setattr(cid_insights, "RESEARCH_HANDOFF_PATH", tmp_path / "latest.md")
+    monkeypatch.setattr(cid_insights, "AGENT_SUMMARY_PATH", tmp_path / "summary.md")
+    monkeypatch.setattr(cid_insights, "_available_worker_memory_mib", lambda: 12000)
+    monkeypatch.setattr(cid_insights, "incremental_research_job_needs_execution", lambda _: True)
+    monkeypatch.setenv("CID_INSIGHTS_INCREMENTAL_WORKERS", "20")
+    monkeypatch.setenv("CID_INSIGHTS_RESEARCH_DEADLINE", "2026-12-27T08:00:00+08:00")
+    cutoff = cid_insights.incremental_research_deadline()
+    clock = SimpleNamespace(time=lambda: cutoff - 10)
+    monkeypatch.setattr(cid_insights, "time", clock)
+    executed = []
+    barrier = threading.Barrier(20, timeout=5)
+
+    def start(*, run_id, job_directory):
+        executed.append(job_directory)
+        barrier.wait()
+        clock.time = lambda: cutoff
+        raise cid_insights.ResearchDeadlineReached("test deadline")
+
+    monkeypatch.setattr(cid_insights, "run_automated_incremental_research_job", start)
+    with pytest.raises(cid_insights.ResearchDeadlineReached, match="20 interrupted"):
+        cid_insights.phase_research("timed", limit=25, execute_agent=True)
+    assert len(set(executed)) == len(executed) == 20
+    assert "5 not started" in (tmp_path / "summary.md").read_text()
+    with pytest.raises(cid_insights.ResearchDeadlineReached, match="already closed"):
+        cid_insights.phase_research("timed", limit=25, execute_agent=True)
+    monkeypatch.setenv("CID_INSIGHTS_RESEARCH_DEADLINE", "2026-12-27T08:00:00")
+    with pytest.raises(cid_insights.ControlPlaneError, match="offset"):
+        cid_insights.incremental_research_deadline()
+
+
+def test_deadline_bounds_worker_and_closes_active_attempt(monkeypatch, tmp_path):
+    request = tmp_path / "request.md"
+    request.write_text("example")
+    closed = []
+    attempts = []
+    clock = SimpleNamespace(time=lambda: 10.0)
+
+    class Process:
+        pid = 123
+        returncode = None
+
+        def communicate(self, input=None, timeout=None):
+            if input is not None:
+                assert timeout == 5.0
+                clock.time = lambda: 15.0
+                raise cid_insights.subprocess.TimeoutExpired("test", timeout)
+            self.returncode = 1
+
+        def poll(self):
+            return self.returncode
+
+    monkeypatch.setattr(cid_insights, "time", clock)
+    monkeypatch.setattr(cid_insights.shutil, "which", lambda _: "codex")
+    monkeypatch.setattr(cid_insights.subprocess, "Popen", lambda *a, **kw: Process())
+    monkeypatch.setattr(cid_insights, "attach_process_to_parent_lifetime_job", lambda _: 456)
+    monkeypatch.setattr(cid_insights, "close_windows_handle", closed.append)
+    monkeypatch.setattr(cid_insights, "terminate_process_tree", closed.append)
+    monkeypatch.setattr(
+        cid_insights,
+        "load_research_attempt_ledger",
+        lambda _: SimpleNamespace(has_active_attempt=True),
+    )
+    monkeypatch.setattr(cid_insights, "finish_research_attempt", lambda **kw: attempts.append(kw))
+    with pytest.raises(cid_insights.ResearchDeadlineReached):
+        cid_insights.run_codex_research(
+            request,
+            environment={},
+            agent_summary_path=tmp_path / "summary.md",
+            working_directory=tmp_path,
+            process_metadata_path=tmp_path / "codex-process.json",
+            timeout_seconds=2400,
+            deadline=15.0,
+        )
+    assert closed[:2] == [123, 456]
+    assert attempts[0]["outcome"] == "interrupted"
+    assert attempts[0]["failure_code"] == "owner_deadline"
 
 
 @pytest.mark.parametrize("intermittent", [False, True])

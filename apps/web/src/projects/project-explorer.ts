@@ -1,3 +1,4 @@
+import { labelDimensionValue } from '@/taxonomy/labels'
 import type { ServingProject } from '@/data/serving'
 
 export type AnalysisFilter = 'all' | 'approved' | 'stale' | 'not_analyzed'
@@ -27,27 +28,31 @@ export interface ProjectFilters {
   openSource: string
 }
 
-function searchableProjectText(project: ServingProject): string {
-  return [
-    project.project_name,
-    project.developer_name,
-    project.one_sentence,
-    project.primary_domain,
-    project.primary_jtbd,
-    ...project.user_tags,
-    ...project.usage_contexts,
-    ...project.product_forms,
-    ...project.capability_tags,
-    ...project.delivery_modes,
-    ...project.technology_tags,
-    ...(project.human_need_tags ?? []),
-    ...(project.technical_domain_tags ?? []),
-    ...(project.technical_layer_tags ?? []),
-    ...(project.pricing_models ?? []),
-    project.monetization_status,
-    project.open_source,
-  ]
-    .filter(Boolean)
+export function searchableProjectText(project: ServingProject): string {
+  const words = [project.project_name, project.developer_name, project.one_sentence, ...project.usage_contexts]
+  function include(dimension: string, values: (string | null | undefined)[]) {
+    for (const value of values) {
+      if (!value) continue
+      words.push(value, labelDimensionValue(dimension, value))
+    }
+  }
+  include('primary_domain', [project.primary_domain])
+  include('primary_jtbd', [project.primary_jtbd])
+  include('target_user', project.user_tags)
+  include('product_form', project.product_forms)
+  include('capability', project.capability_tags)
+  include('delivery_mode', project.delivery_modes)
+  include('technology', project.technology_tags)
+  include('human_need', project.human_need_tags ?? [])
+  include('technical_domain', project.technical_domain_tags ?? [])
+  include('technical_layer', project.technical_layer_tags ?? [])
+  include('pricing_model', project.pricing_models ?? [])
+  include('monetization_status', [project.monetization_status])
+  include('open_source', [project.open_source])
+  include('ai_role', [project.ai_role])
+  include('status', [project.status])
+  include('source_board', project.source_boards)
+  return words
     .join(' ')
     .toLocaleLowerCase('zh-CN')
 }
@@ -55,12 +60,13 @@ function searchableProjectText(project: ServingProject): string {
 export function filterProjects(
   projects: ServingProject[],
   filters: ProjectFilters,
+  searchText = searchableProjectText,
 ): ServingProject[] {
   const normalizedSearch = filters.search.trim().toLocaleLowerCase('zh-CN')
   return projects.filter((project) => {
     return (
       (filters.analysis === 'all' || project.analysis_status === filters.analysis) &&
-      (!normalizedSearch || searchableProjectText(project).includes(normalizedSearch)) &&
+      (!normalizedSearch || searchText(project).includes(normalizedSearch)) &&
       (!filters.domain || project.primary_domain === filters.domain) &&
       (!filters.user || project.user_tags.includes(filters.user)) &&
       (!filters.jtbd || project.primary_jtbd === filters.jtbd) &&

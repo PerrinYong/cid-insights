@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 from datetime import date
 from pathlib import Path
 
 import pytest
 from cid_insights.macro_insights import (
     _format_statistic,
+    current_macro_directories,
+    migrate_macro_directories,
     prepare_macro_insight_job,
     promote_macro_insight_bundle,
     validate_macro_insight_bundle,
@@ -300,7 +303,7 @@ def _write_macro_output(job_path: Path) -> Path:
             "report_id": job["report_id"],
             "data_version": job["data_version"],
             "agent": "codex",
-            "model": "gpt-6.2-sol",
+            "model": "gpt-6.3-astra",
             "execution_surface": "codex_cli",
             "reasoning_effort": "medium",
             "service_tier": "standard",
@@ -352,7 +355,7 @@ def test_macro_job_and_bundle_are_idempotent_and_reproducible(tmp_path: Path) ->
     )
 
     assert repeated_job_path == job_path
-    assert bundle.job.required_model == "gpt-6.2-sol"
+    assert bundle.job.required_model == "gpt-6.3-astra"
     assert bundle.job.required_reasoning_effort == "medium"
     assert bundle.job.required_service_tier == "standard"
     assert bundle.job.prompt_version == "macro-insight-2.8"
@@ -363,6 +366,10 @@ def test_macro_job_and_bundle_are_idempotent_and_reproducible(tmp_path: Path) ->
     assert bundle.job.analytics_run_id == "analytics-test"
     assert bundle.report.business_findings
     assert bundle.report.technology_findings
+    assert destination.name == "weekly"
+    assert (destination / "research-pack.json").read_bytes() == (
+        tmp_path / analytics_input.relative_path
+    ).read_bytes()
     assert destination.joinpath("macro-insight.json").is_file()
     assert destination.joinpath("macro-report.md").is_file()
     assert "50.0%" in destination.joinpath("macro-report.md").read_text(encoding="utf-8")
@@ -376,6 +383,100 @@ def test_macro_job_and_bundle_are_idempotent_and_reproducible(tmp_path: Path) ->
     )
     assert submission.report.validation_status == "validated"
     assert submission.agent_run.status == "success"
+
+
+def _promote_report(manifest: Path, report_type: str, start: str, end: str, topic=None) -> Path:
+    root = manifest.parents[3]
+    job = prepare_macro_insight_job(
+        repository_root=root,
+        serving_manifest_path=manifest,
+        output_root=root / "data/macro-runs",
+        report_type=report_type,
+        period_start=date.fromisoformat(start),
+        period_end=date.fromisoformat(end),
+        topic=topic,
+    )
+    return promote_macro_insight_bundle(
+        repository_root=root,
+        job_path=job,
+        output_directory=_write_macro_output(job),
+        destination_root=root / "data/macro-insights",
+    )
+
+
+def test_macro_slots_replace_only_the_same_window_or_topic(tmp_path: Path) -> None:
+    manifest = _serving_manifest(tmp_path)
+    weekly = _promote_report(manifest, "trend", "2026-06-01", "2026-07-26")
+    monthly = _promote_report(manifest, "trend", "2026-01-01", "2026-06-30")
+    long = _promote_report(manifest, "trend", "2023-01-01", "2026-06-30")
+    topic = _promote_report(manifest, "topic", "2026-01-01", "2026-06-30", "../需求")
+    other = _promote_report(manifest, "topic", "2026-01-01", "2026-06-30", "技术")
+    assert (weekly.name, monthly.name, long.name) == ("trend-8w", "trend-6m", "trend")
+    assert topic != other and topic.parent == other.parent == weekly.parent
+    assert _promote_report(manifest, "trend", "2026-02-01", "2026-07-31") == monthly
+    assert _promote_report(manifest, "topic", "2026-01-01", "2026-07-31", "../需求") == topic
+    assert set(weekly.parent.iterdir()) == {weekly, monthly, long, topic, other}
+    with pytest.raises(ValueError, match="newer macro report"):
+        _promote_report(manifest, "trend", "2026-01-01", "2026-06-30")
+    assert json.loads((monthly / "macro-insight.json").read_bytes())["period_end"] == "2026-07-31"
+
+
+def test_frozen_macro_job_checks_hash_after_serving_migration(tmp_path: Path) -> None:
+    manifest = _serving_manifest(tmp_path)
+    job = prepare_macro_insight_job(
+        repository_root=tmp_path,
+        serving_manifest_path=manifest,
+        output_root=tmp_path / "data/macro-runs",
+        report_type="weekly",
+        period_end=date(2026, 7, 30),
+    )
+    output = _write_macro_output(job)
+    current = manifest.parent.rename(manifest.parent.parent / "current")
+    validate_macro_insight_bundle(repository_root=tmp_path, job_path=job, output_directory=output)
+    (current / "overview.json").write_text("{}")
+    with pytest.raises(ValueError, match="changed"):
+        validate_macro_insight_bundle(
+            repository_root=tmp_path, job_path=job, output_directory=output
+        )
+
+
+def test_macro_migration_moves_only_current_legacy_and_never_overwrites(tmp_path: Path) -> None:
+    manifest = _serving_manifest(tmp_path)
+    directory = _promote_report(manifest, "monthly", "2026-06-01", "2026-06-30")
+    root = directory.parent
+    report_id = json.loads((directory / "macro-insight.json").read_bytes())["report_id"]
+    legacy = directory.rename(root / report_id)
+    assert current_macro_directories(root) == {"monthly": legacy}
+    assert migrate_macro_directories(root) == {"monthly": directory}
+    assert not legacy.exists()
+    shutil.copytree(directory, legacy)
+    assert migrate_macro_directories(root) == {}
+    assert legacy.exists() and directory.exists()
+    assert current_macro_directories(root) == {"monthly": directory}
+    assert _promote_report(manifest, "monthly", "2026-07-01", "2026-07-31") == directory
+    assert not legacy.exists()
+    assert _promote_report(manifest, "monthly", "2026-07-01", "2026-07-31") == directory
+    (directory / "macro-report.md").write_text("changed")
+    with pytest.raises(ValueError, match="different content"):
+        _promote_report(manifest, "monthly", "2026-07-01", "2026-07-31")
+
+
+def test_macro_slot_preserves_current_report_on_rename_failure(tmp_path: Path, monkeypatch) -> None:
+    manifest = _serving_manifest(tmp_path)
+    directory = _promote_report(manifest, "weekly", "2026-07-13", "2026-07-19")
+    original = {path.name: path.read_bytes() for path in directory.iterdir()}
+    replace = Path.replace
+
+    def fail_install(source, target):
+        if source.name == "staged" and target == directory:
+            raise PermissionError("file lock")
+        return replace(source, target)
+
+    monkeypatch.setattr(Path, "replace", fail_install)
+    with pytest.raises(PermissionError, match="file lock"):
+        _promote_report(manifest, "weekly", "2026-07-20", "2026-07-26")
+    assert {path.name: path.read_bytes() for path in directory.iterdir()} == original
+    assert not list(directory.parent.parent.glob(".macro-*"))
 
 
 def test_macro_bundle_requires_the_report_schema_declared_by_the_job(tmp_path: Path) -> None:

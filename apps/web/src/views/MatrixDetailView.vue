@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useDetailHead } from '@/seo/head'
+import { matrixPage } from '@/seo/pages'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
@@ -63,6 +65,11 @@ function projectIds(item: Record<string, unknown>): string[] {
 function formatPercent(value: number): string {
   return new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 }).format(value)
 }
+
+useDetailHead(
+  () => matrix.value?.matrix_id === route.params.matrixId && matrix.value ? matrixPage(matrix.value) : undefined,
+  () => loadError.value,
+)
 </script>
 
 <template>

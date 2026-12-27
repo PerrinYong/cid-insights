@@ -23,6 +23,8 @@ jobs:
         run: pip install uv==0.10.2
       - name: Install locked pipeline environment
         run: uv sync --extra dev --locked
+      - name: Validate release plan without production access
+        run: uv run python scripts/cicd/run.py build-api build-web package check stage activate status smoke --dry-run
       - name: Export contracts
         run: uv run python -m cid_insights export-schemas
       - name: Check generated contracts
@@ -43,9 +45,9 @@ jobs:
         if: steps.publication.outputs.available == 'true'
         run: uv run python -m cid_insights render-owner-status --check
       - name: Lint pipeline
-        run: uv run ruff check pipeline/src pipeline/tests apps/api/src apps/api/tests scripts/cid_insights.py scripts/deployment.py
+        run: uv run ruff check pipeline/src pipeline/tests apps/api/src apps/api/tests scripts/cid_insights.py scripts/deployment.py scripts/cicd tests/product
       - name: Check pipeline formatting
-        run: uv run ruff format --check pipeline/src pipeline/tests apps/api/src apps/api/tests scripts/cid_insights.py scripts/deployment.py
+        run: uv run ruff format --check pipeline/src pipeline/tests apps/api/src apps/api/tests scripts/cid_insights.py scripts/deployment.py scripts/cicd tests/product
       - name: Test pipeline
         run: uv run pytest
 

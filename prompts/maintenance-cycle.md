@@ -33,7 +33,7 @@
 4. 如果 `Prepare` 产生待研究 Job：
    - 生成该 Run 的 `Research` 请求；
    - 使用 `Research -ExecuteAgent -Limit <待研究总数>` 启动程序管理的滚动 Worker 池；程序最多
-     并行 10 个隔离的单项目 `gpt-6.2-sol`、`medium`、Standard Worker，任一完成后立即补位，
+     并行 10 个隔离的单项目 `gpt-6.3-astra`、`medium`、Standard Worker，任一完成后立即补位，
      Main Session 不逐项目派发。每个 Worker 完整执行自己的运行级 `agent-request.md`；
    - Main Session 执行 `Finalize` 与 `Status`；
    - 若待分析的是既有覆盖队列而不是本次 Prepare Run，改为完整执行
@@ -84,9 +84,9 @@ Analytics、已验证 Macro 或线上版本。只执行尚未完成或因来源�
 
 ## 模型与职责
 
-- Project Insight：`gpt-6.2-sol`、`medium`、Standard；执行项目 Prompt、Job、Schema 和
+- Project Insight：`gpt-6.3-astra`、`medium`、Standard；执行项目 Prompt、Job、Schema 和
   Evidence 契约。
-- Weekly、Monthly、Trend：`gpt-6.2-sol`、`medium`、Standard；只解释冻结统计，所有 Claim
+- Weekly、Monthly、Trend：`gpt-6.3-astra`、`medium`、Standard；只解释冻结统计，所有 Claim
   绑定可复算指标，不联网补数、不修改数字。
 - Python / DuckDB 负责计数、比例、矩阵、时间窗口、趋势候选和图表数据。
 - 项目简介、摘要及所有项目/Macro/趋势结论必须保留具体对象、任务、能力、问题或变化；模板性

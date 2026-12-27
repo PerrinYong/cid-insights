@@ -67,11 +67,12 @@ Schema、Prompt、Taxonomy、模型、策略和生成器版本只用于新鲜度
 进程句柄关闭而终止整棵子进程树的 Job Object。任何控制面启动都先清理“Owner PID 已消失且命令行
 仍匹配原 Run”的孤儿进程；PID 已被复用或身份无法核验时不得终止，只记录 attention。
 程序化单项目 Worker 仅启用项目研究必需的文件/Shell 与 live Web Search 能力；不得为每个槽重复
-加载桌面 Apps、插件/MCP、多 Agent、Goals、Hooks、多媒体或工作区依赖宿主。GPT-6.2 Sol 的
+加载桌面 Apps、插件/MCP、多 Agent、Goals、Hooks、多媒体或工作区依赖宿主。GPT-6.3 Astra 的
 工具模式为 `code_mode_only`，必须保留 code-mode host 才能使用文件/Shell；这属于必要执行依赖。
 控制面可通过 `CID_INSIGHTS_CODEX_EXECUTABLE` 指定与桌面模型目录兼容的 CLI，避免 PATH 指向旧版。受控
-Worker 忽略用户/项目 execpolicy rules，并在 Windows 显式启用 `unelevated` workspace-write 沙箱，
-确保共享仓库可读、单 Run 可写和 Shell 可执行，同时不扩大到其他 Run 或共享工程写入。
+Worker 忽略用户/项目 execpolicy rules，并在 Windows 显式启用 workspace-write 沙箱，默认使用
+`unelevated`。若旧实现阻塞，可在验证共享读取、工作区写入和相邻目录拒写后，仅为该任务指定
+`CID_INSIGHTS_WINDOWS_SANDBOX=mxc`。始终保持单 Job/Run 隔离，不扩大到其他任务或共享工程写入。
 监督器的确定性 Pipeline 子命令复用当前 Python 解释器，不为每次校验和 Finalize 再嵌套 `uv run`。
 
 Main Agent 默认负责写和迭代程序/Prompt、启动程序化 Campaign、监督心跳与检查点、处理异常并
@@ -220,11 +221,11 @@ Owner。删除或跳过重复步骤前必须确认它对研究质量、证据完
 3. Agent 只写 Job 指定的 `output/`；`Finalize` 负责校验和晋级。
    Worker 必须执行带 `--job` 的 `validate-bundle`；该前置门禁同时校验受控 Taxonomy，失败时在
    同一 Attempt 内修正，不能把确定性错误推迟给协调器。
-4. 单项目 Insight 使用 `gpt-6.2-sol`、`medium`、Standard（非 Fast）；周报、月报、
-   趋势及其他宏观 Insight 使用 `gpt-6.2-sol`、`medium`、Standard。实际 Agent、精确模型、
+4. 单项目 Insight 使用 `gpt-6.3-astra`、`medium`、Standard（非 Fast）；周报、月报、
+   趋势及其他宏观 Insight 使用 `gpt-6.3-astra`、`medium`、Standard。实际 Agent、精确模型、
    推理强度、服务档位、执行界面、Prompt 版本、时间与结果路径必须写入运行记录。
 5. DeepSeek 和不满足当前模型门槛的旧结论不计为正式覆盖。新 Job 的执行模型与既有结果的
-   合格门槛分开管理；切换至 GPT-6.2 Sol 不会使来源未变化且仍合格的 GPT-5.6 结果重新入队。
+   合格门槛分开管理；切换至 GPT-6.3 Astra 不会使来源未变化且仍合格的 GPT-5.6 结果重新入队。
 6. 事实、代码事实、推断和编辑判断必须分离；关键 Claim 必须绑定公开 Evidence。
 7. 单项目 Agent 必须形成业务与技术双视角：业务侧研究现实领域与问题、场景、需求来源、人类需要、
    产品机制和商业模式；技术侧研究技术栈事实/推断、技术问题、技术范畴、技术层级和实现方式。

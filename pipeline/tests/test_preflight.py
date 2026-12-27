@@ -48,7 +48,7 @@ def _write_local_automation(
     path: Path,
     *,
     repository_root: Path,
-    model: str = "gpt-6.2-sol",
+    model: str = "gpt-6.3-astra",
     rrule: str = "RRULE:FREQ=WEEKLY;BYHOUR=1;BYMINUTE=0;BYDAY=SU,MO,TU,WE,TH,FR,SA",
 ) -> None:
     path.write_text(
@@ -118,7 +118,7 @@ def test_preflight_accepts_a_clean_repository_with_valid_inputs(tmp_path: Path) 
     assert report.worktree_clean
     assert report.local_automation_aligned
     assert report.local_automation_id == "cid-insights"
-    assert report.local_automation_model == "gpt-6.2-sol"
+    assert report.local_automation_model == "gpt-6.3-astra"
     assert report.local_automation_recurrence is not None
     assert report.git_commit
     assert report.passed_check_count == report.required_check_count == 24

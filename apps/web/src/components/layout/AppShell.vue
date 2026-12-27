@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { english } from '@/locale'
 import TopNav from '@/components/layout/TopNav.vue'
 
 const icpNumber = import.meta.env.VITE_CID_ICP_NUMBER?.trim()
@@ -6,7 +7,7 @@ const icpNumber = import.meta.env.VITE_CID_ICP_NUMBER?.trim()
 
 <template>
   <div class="app-shell">
-    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <a class="skip-link" href="#main-content">{{ english ? 'Skip to content' : '跳到主要内容' }}</a>
     <TopNav />
     <main id="main-content" class="main-content">
       <slot />
@@ -14,16 +15,16 @@ const icpNumber = import.meta.env.VITE_CID_ICP_NUMBER?.trim()
     <footer class="footer">
       <div>
         <strong>CID Insights</strong>
-        <span>看见项目，也看见项目背后的需求与趋势。</span>
+        <span>{{ english ? 'Independent products, the people they serve and how they change.' : '看见项目，也看见项目背后的需求与趋势。' }}</span>
       </div>
       <div class="footer__links">
         <a v-if="icpNumber" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
           {{ icpNumber }}
         </a>
-        <RouterLink to="/analytics">数据与趋势</RouterLink>
-        <RouterLink to="/reports">分析报告</RouterLink>
+        <RouterLink to="/analytics">{{ english ? 'Data & trends' : '数据与趋势' }}</RouterLink>
+        <RouterLink to="/reports">{{ english ? 'Reports' : '分析报告' }}</RouterLink>
         <a href="https://github.com/1c7/chinese-independent-developer" target="_blank" rel="noreferrer">
-          上游项目 ↗
+          {{ english ? 'Source directory' : '上游项目' }} ↗
         </a>
       </div>
     </footer>

@@ -154,11 +154,11 @@ Agent 负责语义研究，Python 负责确定性解析、校验、统计、编�
 
 ### `data/`：数据资产
 
-- `analysis-artifacts/`：通过审查的不可变 Insight 资产，本地保留并提交 RDS，不进入 Git；
+- `analysis-artifacts/`：每个项目一个当前 Insight；版本与证据关系在对象内记录；
 - `quarantine/`：已作废的本地只读审计资产，永不参与正式聚合或上传；
 - `current/`：当前来源、身份和链接健康基线；
 - `runs/`：增量运行、任务、复核和失败现场；
-- `serving/`：面向产品消费的完整版本化数据；
+- `serving/`：面向产品消费的当前数据；
 - `analytical/`：DuckDB、Canonical / Enriched / Metrics Parquet 和 SQL 对账；
 - `owner/`：本地清单、逐项目分析历史、交接和复核工作区。
 
@@ -170,7 +170,7 @@ Analytics、Report 和 Web Release 通过认证 API 持久化到 RDS。`apps/web
 
 `data/macro-runs/{macro_job_id}/output/macro-insight.json` 由 Agent 写为
 `validation_status=pending_validation`；`MacroFinalize` 通过全部确定性门禁后，将不可变正式报告
-晋级到 `data/macro-insights/{report_id}/` 并写为 `validation_status=validated`。API 与 Web
+晋级到 `data/macro-insights/{报告范围}/` 并写为 `validation_status=validated`。API 与 Web
 Release 不接受未验证报告。
 
 `prompts/project-insight-desktop-session.md` 是 Windows ChatGPT Desktop 的批量入口模板；
@@ -280,30 +280,36 @@ docs → describes both layers; never serves as runtime input
 
 ```text
 data/
-├── raw/
-├── source-snapshots/
-├── change-events/
-├── analysis-jobs/
+├── current/                          # 当前来源
+│   ├── source/                       # 原文、来源清单与校验值
+│   ├── source-snapshot.json          # 规范化项目记录
+│   ├── link-health.json
+│   └── identity-review.json
 ├── analysis-artifacts/
-├── quarantine/
-├── review-queue/
-├── analytical/
-│   └── {data_version}/
-│       ├── canonical/
-│       ├── enriched/
-│       ├── metrics/
-│       └── catalog.duckdb
-├── insights/
-├── macro-runs/
+│   └── project-<稳定项目标识>/current/ # 解释、标签、证据与执行凭证
+├── analytical/current/               # 统计底表、指标、DuckDB、Parquet 与 manifest
+├── serving/current/                  # 面向产品的指标、图表与项目读取模型
 ├── macro-insights/
-├── serving/
-├── current/
-├── owner/
-└── runs/
+│   ├── weekly/                       # 最近一次通过校验的周报
+│   ├── monthly/                      # 月报；季报使用 quarterly/
+│   ├── trend-8w/                     # 八周与六个月是两种不同的比较
+│   ├── trend-6m/
+│   ├── trend/                        # 其他长期趋势
+│   └── topic-<主题标识>/
+├── owner/                            # 游标、检查点、审计和控制记录
+├── runs/                             # 项目处理工作区，不是项目库
+└── macro-runs/                       # 报告生成工作区，不是报告库
 ```
 
-`analytical/{data_version}` 用一个原子版本目录同时保存 Parquet、DuckDB catalog 和对账
-manifest，避免多个顶层目录分别切换造成跨层版本不一致。
+新增对象新建目录；相同对象只在新结果通过校验后替换，未变化的对象原地复用。
+分析 ID、报告 ID、输入哈希、数据版本和时间写在对象与清单内，不按日期保存多份正文。
+`analytical/current.json` 与 `serving/current.json` 记录版本与 `manifest_path`，
+读取方按指针定位，兼容旧目录。浏览器投影是脱敏、分片后的独立格式，保留单一版本 URL
+以兼容客户端，不能用私有 Serving 目录替代。
+
+运行 ID 只隔离并发写入及定位恢复现场。未完成、待复核、待语义审计或状态不明的任务不得按
+历史垃圾处理。迁移与回收分开：`DataCompact -MigrateOnly` 迁移正式对象，`DataCompact`
+只读检查；核对清单并获确认后才使用 `DataCompact -Apply`。不因项目从来源消失删除其唯一证据。
 
 ## 5. 配置边界
 

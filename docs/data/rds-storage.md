@@ -114,6 +114,9 @@ analytics_insight_candidates
 `analytics_chart_specs` 是前端图表的唯一统计输入，前端只负责交互和呈现，不重新解释口径。
 RDS 与本地 Serving 保存完整研究资产；Web current projection 只发布页面所需图表、候选及其
 引用闭包，不复制未使用的观察表、全量关联规则和全量相似度到浏览器响应。
+单份 Analytics 研究文档的上限为 128,000,000 个字符；整个请求另受 API 解压后字节上限约束。
+该限制不适用于浏览器文档，后者仍不得超过 500,000 字节。发布前应先确认线上 API 已支持
+当前研究文档大小，再提交统计包。
 Analytics 提交还以 `compiled_document` 保存小型原始文档；超过安全 SQL 包大小的文档保存为一条
 `compiled_document_manifest` 与多条确定性 `compiled_document_fragment`。分片携带原文 SHA-256、
 JSON Pointer、数组起始下标和完整值，可无损重组，但不会把完整大文档作为单条 MySQL SQL 包发送。

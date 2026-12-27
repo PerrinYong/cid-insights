@@ -5,6 +5,7 @@ import json
 import re
 import shutil
 import statistics
+import tempfile
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -56,17 +57,19 @@ from cid_insights.contracts.serving import (
     VersionHistoryPayload,
 )
 from cid_insights.contracts.source import ParsedSourceSnapshot, SourceRecord
+from cid_insights.current_snapshot import promote_current_snapshot, reuse_current_snapshot
 from cid_insights.identity_review import (
     identity_review_fingerprint,
     identity_review_matches_source,
 )
 from cid_insights.link_health import link_health_snapshot_matches_source
+from cid_insights.macro_insights import current_macro_directories
 from cid_insights.source_records import representative_source_record
 
 # Bump whenever deterministic serving payload semantics or presentation metadata change.
 SERVING_GENERATOR_VERSION = "5.0"
 FRONTEND_DATA_VERSION_PATTERN = re.compile(r"data-[0-9a-f]{20}")
-BROWSER_PROJECTION_VERSION = "3.5"
+BROWSER_PROJECTION_VERSION = "3.6"
 BROWSER_PROJECT_PAGE_SIZE = 40
 BROWSER_DRILLDOWN_SHARD_SIZE = 50
 BROWSER_RESULT_PAGE_TARGET_BYTES = 420_000
@@ -1362,6 +1365,41 @@ def _prune_obsolete_frontend_versions(
             continue
 
 
+def _drilldown_shard_size(rows: list[dict]) -> int:
+    """Use one stride per chart so the browser can derive the shard from the row index."""
+    sizes = [
+        len(json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 1
+        for row in rows
+    ]
+    stride = BROWSER_DRILLDOWN_SHARD_SIZE
+    while stride > 1 and any(
+        sum(sizes[i : i + stride]) > BROWSER_RESULT_PAGE_TARGET_BYTES
+        for i in range(0, len(rows), stride)
+    ):
+        stride //= 2
+    return stride
+
+
+def _chart_preview_spec(spec: dict, dataset: dict, displayed_rows: int) -> dict:
+    """Snapshot bars have one metric per row. Other charts can share a metric across rows."""
+    if not spec["chart_id"].startswith("chart-snapshot-") or displayed_rows == len(dataset["rows"]):
+        return spec
+    metrics = spec["metric_ids"]
+    if metrics != dataset["metric_ids"] or len(metrics) != len(dataset["rows"]):
+        raise ValueError(f"snapshot metric/row mismatch: {spec['chart_id']}")
+    visible = metrics[:displayed_rows]
+    provenance = spec["provenance"]
+    versions = provenance["metric_versions"]
+    return {
+        **spec,
+        "metric_ids": visible,
+        "provenance": {
+            **provenance,
+            "metric_versions": {metric: versions[metric] for metric in visible},
+        },
+    }
+
+
 def _write_bounded_result_pages(
     *,
     root: Path,
@@ -1474,7 +1512,7 @@ def _load_macro_report_presentations(
     if macro_insight_root is None or not macro_insight_root.is_dir():
         return []
     reports: list[dict] = []
-    for directory in sorted(path for path in macro_insight_root.iterdir() if path.is_dir()):
+    for directory in sorted(current_macro_directories(macro_insight_root).values()):
         report_path = directory / "macro-insight.json"
         evidence_path = directory / "metric-evidence-map.json"
         run_path = directory / "agent-run.json"
@@ -1528,7 +1566,19 @@ def publish_frontend_bundle(
         *[Path("projects") / f"{project.project_id}.json" for project in project_index.projects],
     ]
 
+    macro_presentations = _load_macro_report_presentations(
+        macro_insight_root=macro_insight_root,
+        data_version=manifest.data_version,
+    )
+    report_fingerprint = hashlib.sha256(
+        json.dumps(macro_presentations, ensure_ascii=False, sort_keys=True).encode()
+    ).hexdigest()
     version_directory = public_data_root / manifest.data_version
+    previous = public_data_root / f".{manifest.data_version}.previous"
+    if previous.exists() or previous.is_symlink():
+        raise FileExistsError(f"Inspect interrupted browser projection swap: {previous}")
+    if version_directory.is_symlink() or version_directory.is_junction():
+        raise ValueError("browser projection directory must not be a link")
     published_manifest_path = version_directory / "manifest.json"
     if published_manifest_path.is_file():
         published_manifest = ServingManifest.model_validate_json(
@@ -1537,7 +1587,10 @@ def publish_frontend_bundle(
         projection_path = version_directory / "projection.json"
         if projection_path.is_file():
             projection = json.loads(projection_path.read_text(encoding="utf-8"))
-            if projection.get("projection_version") == BROWSER_PROJECTION_VERSION:
+            if (
+                projection.get("projection_version") == BROWSER_PROJECTION_VERSION
+                and projection.get("report_fingerprint") == report_fingerprint
+            ):
                 _validate_serving_manifest(version_directory, published_manifest)
                 _write_current_version(
                     serving_root=public_data_root,
@@ -1548,8 +1601,7 @@ def publish_frontend_bundle(
                     current_data_version=manifest.data_version,
                 )
                 return published_manifest_path
-        shutil.rmtree(version_directory)
-    if version_directory.exists():
+    elif version_directory.exists():
         raise FileExistsError(
             f"frontend data version exists without a valid manifest: {version_directory}"
         )
@@ -1620,6 +1672,7 @@ def publish_frontend_bundle(
             {
                 "schema_version": "1.0",
                 "projection_version": BROWSER_PROJECTION_VERSION,
+                "report_fingerprint": report_fingerprint,
                 "data_version": manifest.data_version,
             },
         )
@@ -1972,10 +2025,6 @@ def publish_frontend_bundle(
             },
         )
 
-        macro_presentations = _load_macro_report_presentations(
-            macro_insight_root=macro_insight_root,
-            data_version=manifest.data_version,
-        )
         public_macro_presentations = [
             bundle for bundle in macro_presentations if bundle["report"]["report_type"] != "weekly"
         ]
@@ -2066,16 +2115,19 @@ def publish_frontend_bundle(
                     ).encode("utf-8")
                 )
                 if browser_rows and browser_row_bytes + row_bytes > 140_000:
-                    continue
+                    break
                 browser_rows.append(browser_row)
                 browser_row_bytes += row_bytes + 1
                 drilldown_rows.append({"row_index": row_index, "project_ids": project_ids})
             browser_dataset = dict(dataset)
+            preview_spec = _chart_preview_spec(spec, dataset, len(browser_rows))
+            browser_dataset["metric_ids"] = preview_spec["metric_ids"]
             browser_dataset["columns"] = [
                 column for column in dataset.get("columns", []) if column != "project_ids"
             ]
             browser_dataset["rows"] = browser_rows
             chart_id = spec["chart_id"]
+            shard_size = _drilldown_shard_size(drilldown_rows)
             chart_index.append(
                 {
                     "chart_id": chart_id,
@@ -2083,7 +2135,7 @@ def publish_frontend_bundle(
                     "question": spec["question"],
                     "title": spec["title"],
                     "subtitle": spec["subtitle"],
-                    "metric_ids": spec.get("metric_ids", []),
+                    "metric_ids": preview_spec["metric_ids"],
                     "limitations": spec.get("limitations", []),
                     "dataset_id": dataset["dataset_id"],
                     "row_count": len(dataset.get("rows", [])),
@@ -2095,15 +2147,15 @@ def publish_frontend_bundle(
                 temporary_directory / "analytics" / "charts" / f"{chart_id}.json",
                 {
                     "schema_version": "1.0",
-                    "drilldown_shard_size": BROWSER_DRILLDOWN_SHARD_SIZE,
+                    "drilldown_shard_size": shard_size,
                     "full_row_count": len(dataset.get("rows", [])),
                     "data_page_count": dataset_page_count,
-                    "spec": spec,
+                    "spec": preview_spec,
                     "dataset": browser_dataset,
                 },
             )
-            for shard_start in range(0, len(drilldown_rows), BROWSER_DRILLDOWN_SHARD_SIZE):
-                shard_number = shard_start // BROWSER_DRILLDOWN_SHARD_SIZE + 1
+            for shard_start in range(0, len(drilldown_rows), shard_size):
+                shard_number = shard_start // shard_size + 1
                 _write_compact_json(
                     temporary_directory
                     / "analytics"
@@ -2113,9 +2165,7 @@ def publish_frontend_bundle(
                     {
                         "schema_version": "1.0",
                         "dataset_id": dataset["dataset_id"],
-                        "rows": drilldown_rows[
-                            shard_start : shard_start + BROWSER_DRILLDOWN_SHARD_SIZE
-                        ],
+                        "rows": drilldown_rows[shard_start : shard_start + shard_size],
                     },
                 )
         _write_compact_json(
@@ -2400,19 +2450,25 @@ def publish_frontend_bundle(
             published_manifest.model_dump(mode="json"),
         )
         public_data_root.mkdir(parents=True, exist_ok=True)
+        if version_directory.exists():
+            version_directory.rename(previous)
         _promote_staged_directory(temporary_directory, version_directory)
         promoted = True
         _validate_serving_manifest(version_directory, published_manifest)
+        _write_current_version(
+            serving_root=public_data_root,
+            data_version=manifest.data_version,
+        )
     except Exception:
         shutil.rmtree(temporary_directory, ignore_errors=True)
         if promoted:
             shutil.rmtree(version_directory, ignore_errors=True)
+        if previous.exists():
+            previous.rename(version_directory)
         raise
 
-    _write_current_version(
-        serving_root=public_data_root,
-        data_version=manifest.data_version,
-    )
+    if previous.exists():
+        shutil.rmtree(previous)
     _prune_obsolete_frontend_versions(
         public_data_root=public_data_root,
         current_data_version=manifest.data_version,
@@ -2463,26 +2519,14 @@ def build_serving_bundle(
         link_health_snapshot=link_health_snapshot,
         identity_review=identity_review,
     )
-    version_directory = serving_root / dataset.data_version
-    manifest_path = version_directory / "manifest.json"
-    if manifest_path.is_file():
-        manifest = ServingManifest.model_validate_json(manifest_path.read_text(encoding="utf-8"))
-        _validate_serving_manifest(version_directory, manifest)
-        _write_current_version(
-            serving_root=serving_root,
-            data_version=dataset.data_version,
-        )
-        _prune_obsolete_frontend_versions(
-            public_data_root=serving_root,
-            current_data_version=dataset.data_version,
-        )
+    manifest_path = reuse_current_snapshot(
+        serving_root, dataset.data_version, validate_serving_bundle
+    )
+    if manifest_path is not None:
         return manifest_path
 
-    temporary_directory = serving_root / f".{dataset.data_version}.tmp"
-    if temporary_directory.exists():
-        shutil.rmtree(temporary_directory)
-    temporary_directory.mkdir(parents=True, exist_ok=False)
-    promoted = False
+    serving_root.mkdir(parents=True, exist_ok=True)
+    temporary_directory = Path(tempfile.mkdtemp(prefix=".staging-", dir=serving_root))
     try:
         meta = _serving_meta(dataset)
         overview = _overview(dataset)
@@ -2568,22 +2612,7 @@ def build_serving_bundle(
             temporary_directory / "manifest.json",
             manifest.model_dump(mode="json"),
         )
-        serving_root.mkdir(parents=True, exist_ok=True)
-        _promote_staged_directory(temporary_directory, version_directory)
-        promoted = True
-        _validate_serving_manifest(version_directory, manifest)
-    except Exception:
+        _validate_serving_manifest(temporary_directory, manifest)
+        return promote_current_snapshot(serving_root, temporary_directory, dataset.data_version)
+    finally:
         shutil.rmtree(temporary_directory, ignore_errors=True)
-        if promoted:
-            shutil.rmtree(version_directory, ignore_errors=True)
-        raise
-
-    _write_current_version(
-        serving_root=serving_root,
-        data_version=dataset.data_version,
-    )
-    _prune_obsolete_frontend_versions(
-        public_data_root=serving_root,
-        current_data_version=dataset.data_version,
-    )
-    return manifest_path

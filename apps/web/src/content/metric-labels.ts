@@ -53,6 +53,15 @@ export function metricName(metric: { dimension?: string | null; dimension_value?
   return `${topicName(key)} · ${category === 'unknown' ? '资料未披露' : labelDimensionValue(key, category)}`
 }
 
+export function shareChangeText(signal: { metric_id: string; share_change_pp: number }): string {
+  const unit = signal.metric_id.startsWith('iso_week.') ? '周' : '个月'
+  const change = signal.share_change_pp
+  const difference = Math.abs(change).toFixed(1)
+  const reading = difference === '0.0' ? '变化不足 0.1 个百分点'
+    : `${change > 0 ? '上升' : '下降'}了 ${difference} 个百分点`
+  return `与前几${unit}相比，这类项目在新收录项目中的占比${reading}。`
+}
+
 export function comparisonQuestion(id: string): string {
   return id.startsWith('iso_week.') ? '与前几周相比，近期新收录项目中这类项目的占比变了多少？'
     : '与前几个月相比，近期新收录项目中这类项目的占比变了多少？'

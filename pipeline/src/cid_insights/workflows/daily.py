@@ -33,7 +33,9 @@ from cid_insights.contracts.source import (
     IssueSeverity,
     ParsedSourceSnapshot,
     PreparedRunSummary,
+    SourceManifest,
     SourceRecord,
+    UpstreamSnapshot,
 )
 from cid_insights.identity_review import (
     apply_project_identity_policy,
@@ -48,10 +50,14 @@ from cid_insights.link_health import (
     load_link_health_snapshot,
     probe_project_url,
 )
+from cid_insights.project_classifications import current_classifications, load_classifications
 from cid_insights.quality import load_quality_policy, load_taxonomy, review_analysis_bundle
 from cid_insights.source_markdown import parse_upstream_snapshot
 from cid_insights.source_records import representative_source_record
-from cid_insights.source_storage import promote_current_source_directory
+from cid_insights.source_storage import (
+    promote_current_source_directory,
+    validate_current_source_directory,
+)
 from cid_insights.upstream import capture_upstream_snapshot, load_source_manifest
 from cid_insights.workflows.backfill_selection import (
     BackfillCandidate,
@@ -420,10 +426,12 @@ def prepare_backfill_run(
     all_projects = [
         _backfill_candidate(project_records) for project_records in records_by_project.values()
     ]
+    classified = current_classifications(runs_root.parent, baseline, taxonomy_version)
     candidates = [
         candidate
         for candidate in all_projects
         if candidate.record.project_id not in analyzed_project_ids
+        and candidate.record.project_id not in classified
     ]
     window_candidates = [
         candidate
@@ -556,6 +564,8 @@ def prepare_manual_review_run(
     requested_project_ids = sorted(set(project_ids))
     if not requested_project_ids:
         raise ValueError("manual review requires at least one project id")
+    if set(requested_project_ids).intersection(load_classifications(runs_root.parent)):
+        raise ValueError("Classification-only projects cannot enter full research")
 
     run_directory = create_daily_run_workspace(runs_root, run_id)
     summary_path = run_directory / "manual-review-summary.json"
@@ -870,10 +880,44 @@ def _check_daily_reprepare_is_unstarted(run_directory: Path) -> None:
             raise ValueError("cannot re-prepare a run with research output or Attempt state")
 
 
+def _stage_frozen_source(
+    directory: Path, destination: Path, manifest: SourceManifest
+) -> UpstreamSnapshot:
+    path = validate_current_source_directory(directory)
+    source = UpstreamSnapshot.model_validate_json(path.read_bytes())
+    if (
+        source.repository != manifest.repository
+        or source.branch != manifest.branch
+        or source.snapshot_id != f"source-{source.revision[:16]}"
+        or directory.name != source.snapshot_id
+        or [(s.source_id, s.source_path, s.audience, s.archived) for s in source.files]
+        != [(s.id, s.path, s.audience, s.archived) for s in manifest.sources]
+    ):
+        raise ValueError("frozen source differs from configured manifest")
+    staged = destination / source.snapshot_id
+    if staged.exists():
+        existing = validate_current_source_directory(staged)
+        if existing.read_bytes() != path.read_bytes():
+            raise ValueError("conflicting frozen source in run")
+    else:
+        with tempfile.TemporaryDirectory(dir=destination) as tmp:
+            root = Path(tmp) / "snapshot"
+            for relative in ["snapshot.json", *(s.storage_path for s in source.files)]:
+                target = root / relative
+                if not target.resolve().is_relative_to(root.resolve()):
+                    raise ValueError("unsafe frozen source path")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.hardlink_to(directory / relative)
+            validate_current_source_directory(root, expected_snapshot_id=source.snapshot_id)
+            root.rename(staged)
+    return source
+
+
 def prepare_daily_run(
     *,
     runs_root: Path,
     run_id: str,
+    frozen_source: Path | None = None,
     source_manifest_path: Path,
     taxonomy_version: str,
     identity_policy_path: Path = Path("config/identity/project-decisions.json"),
@@ -898,12 +942,18 @@ def prepare_daily_run(
     run_directory = create_daily_run_workspace(runs_root, run_id)
     _check_daily_reprepare_is_unstarted(run_directory)
     source_manifest = load_source_manifest(source_manifest_path)
-    source_snapshot = capture_upstream_snapshot(
-        manifest=source_manifest,
-        snapshots_root=run_directory / "input" / "source-snapshots",
-        repository_url=repository_url,
-        local_repository=local_repository,
-    )
+    snapshots = run_directory / "input" / "source-snapshots"
+    if frozen_source is not None:
+        if local_repository or repository_url:
+            raise ValueError("choose one upstream input")
+        source_snapshot = _stage_frozen_source(frozen_source, snapshots, source_manifest)
+    else:
+        source_snapshot = capture_upstream_snapshot(
+            manifest=source_manifest,
+            snapshots_root=snapshots,
+            repository_url=repository_url,
+            local_repository=local_repository,
+        )
     raw_snapshot = parse_upstream_snapshot(
         snapshot=source_snapshot,
         snapshots_root=run_directory / "input" / "source-snapshots",
@@ -973,10 +1023,13 @@ def prepare_daily_run(
         runs_root,
         current_run_id=run_id,
     )
+    classified = current_classifications(runs_root.parent, parsed_snapshot, taxonomy_version)
     jobs = [
         job
         for job in candidate_jobs
-        if job.project_id not in analyzed_project_ids and job.project_id not in queued_project_ids
+        if job.project_id not in analyzed_project_ids
+        and job.project_id not in queued_project_ids
+        and job.project_id not in classified
     ]
     skipped_analyzed_project_count = sum(
         job.project_id in analyzed_project_ids for job in candidate_jobs

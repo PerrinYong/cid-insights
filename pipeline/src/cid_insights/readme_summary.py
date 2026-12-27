@@ -8,13 +8,13 @@ from cid_insights.contracts.serving import (
     AnalysisHealthMetric,
     AnalysisHealthPayload,
     CountMetric,
-    CurrentServingVersion,
     DataHealthPayload,
     OverviewPayload,
     ReportsPayload,
     VersionHistoryPayload,
 )
-from cid_insights.document_blocks import synchronize_marked_block
+from cid_insights.current_snapshot import read_current_snapshot
+from cid_insights.document_blocks import format_summary_ratio, synchronize_marked_block
 from cid_insights.serving import validate_serving_bundle
 
 SUMMARY_START_MARKER = "<!-- cid-insights:summary:start -->"
@@ -52,10 +52,6 @@ def _format_count(value: int | float) -> str:
     return f"{int(value):,}"
 
 
-def _format_ratio(value: int | float) -> str:
-    return f"{float(value):.1%}"
-
-
 def load_current_serving_payloads(
     public_data_root: Path,
 ) -> tuple[
@@ -66,18 +62,11 @@ def load_current_serving_payloads(
     DataHealthPayload,
     VersionHistoryPayload,
 ]:
-    resolved_root = public_data_root.resolve()
-    pointer_path = resolved_root / "current.json"
-    pointer = CurrentServingVersion.model_validate_json(pointer_path.read_text(encoding="utf-8"))
-    version_directory = (resolved_root / pointer.data_version).resolve()
-    manifest_path = (resolved_root / pointer.manifest_path).resolve()
-    if version_directory.parent != resolved_root:
-        raise ValueError("current data version resolves outside the public data root")
-    if manifest_path.parent != version_directory or manifest_path.name != "manifest.json":
-        raise ValueError("current manifest does not belong to the selected data version")
+    data_version, manifest_path = read_current_snapshot(public_data_root)
+    version_directory = manifest_path.parent
 
     manifest = validate_serving_bundle(manifest_path)
-    if manifest.data_version != pointer.data_version:
+    if manifest.data_version != data_version:
         raise ValueError("current pointer and serving manifest reference different versions")
     required_payload_paths = {
         "overview.json",
@@ -121,7 +110,7 @@ def load_current_serving_payloads(
         data_health.meta.data_version,
         version_history.current_data_version,
     }
-    if referenced_versions != {pointer.data_version}:
+    if referenced_versions != {data_version}:
         raise ValueError("README source payloads reference different data versions")
     return (
         overview,
@@ -207,32 +196,32 @@ def render_readme_summary(public_data_root: Path) -> str:
         ),
         (
             f"| 正式分析覆盖 | {_format_count(analyzed_count)} / "
-            f"{_format_count(project_count)}（{_format_ratio(analysis_coverage.value)}） | "
+            f"{_format_count(project_count)}（{format_summary_ratio(analysis_coverage.value)}） | "
             "仅统计通过质量审查且输入仍然新鲜的分析 |"
         ),
         (
             f"| 声明证据覆盖 | {_format_count(supported_claim_count)} / "
-            f"{_format_count(claim_count)}（{_format_ratio(evidence_coverage.value)}） | "
+            f"{_format_count(claim_count)}（{format_summary_ratio(evidence_coverage.value)}） | "
             f"{_format_count(evidence_items.value)} 条 Evidence 记录 |"
         ),
         (
             f"| 证据来源快照覆盖 | {_format_count(snapshotted_evidence_count)} / "
             f"{_format_count(snapshot_evidence_denominator)}"
-            f"（{_format_ratio(evidence_snapshot_coverage.value)}） | "
+            f"（{format_summary_ratio(evidence_snapshot_coverage.value)}） | "
             "保存并校验当时读取的来源内容，不只是 URL |"
         ),
         (
             f"| 可追溯人工复核 | {_format_count(reviewed_count)} / "
             f"{_format_count(reviewed_denominator)}"
-            f"（{_format_ratio(human_review_rate.value)}） | "
+            f"（{format_summary_ratio(human_review_rate.value)}） | "
             "只统计随正式分析保存的 Review Resolution |"
         ),
         (
             f"| 链接检查覆盖 | {_format_count(checked_links)} / "
-            f"{_format_count(link_total)}（{_format_ratio(link_check_coverage.value)}） | "
+            f"{_format_count(link_total)}（{format_summary_ratio(link_check_coverage.value)}） | "
             f"已检查链接中 {_format_count(reachable_links)} / "
             f"{_format_count(checked_link_denominator)} 站点存在或限制自动检查"
-            f"（{_format_ratio(reachable_link_share.value)}）；"
+            f"（{format_summary_ratio(reachable_link_share.value)}）；"
             f"{_format_count(provisional_unreachable_links.value)} 待复查 |"
         ),
         (

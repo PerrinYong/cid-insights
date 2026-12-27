@@ -35,9 +35,9 @@ const statusLabels: Record<string, string> = {
 }
 
 const aiRoleLabels: Record<string, string> = {
-  none: '无',
-  assistive: '辅助',
-  core: '核心',
+  none: '未使用 AI',
+  assistive: 'AI 辅助',
+  core: 'AI 是核心能力',
   agentic: 'Agent 工作流',
   unknown: '待判断',
 }

@@ -8,6 +8,9 @@
 CID Insights 的独立后端服务，提供：
 
 - Vue Web 使用的公开只读发布接口；
+- `GET /sitemap.xml` 和 `HEAD /sitemap.xml`，按当前 Web Release 生成站点地图。
+  主域取自部署注入的 `CID_API_BASE_URL`。响应头 `X-CID-Release` 标识版本，缺少必需文档、
+  版本错配或当前指针不可读时返回 503。每个 API 进程仅缓存一份当前 XML；
 - 管理员令牌保护的数据质量、方法、版本与完整成果对账接口；
 - 当前 Web Release 引用的已验证报告列表与报告详情接口；
 - 原始上游快照和规范化快照上传接口；

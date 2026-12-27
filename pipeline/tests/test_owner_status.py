@@ -7,6 +7,7 @@ from cid_insights.contracts.serving import (
     DataHealthPayload,
     OverviewPayload,
 )
+from cid_insights.document_blocks import format_summary_ratio
 from cid_insights.owner_status import (
     OWNER_STATUS_END_MARKER,
     OWNER_STATUS_START_MARKER,
@@ -26,7 +27,9 @@ def _current_overview() -> OverviewPayload:
         (PUBLIC_DATA_ROOT / "current.json").read_text(encoding="utf-8")
     )
     return OverviewPayload.model_validate_json(
-        (PUBLIC_DATA_ROOT / pointer.data_version / "overview.json").read_text(encoding="utf-8")
+        (PUBLIC_DATA_ROOT / pointer.manifest_path)
+        .with_name("overview.json")
+        .read_text(encoding="utf-8")
     )
 
 
@@ -35,7 +38,9 @@ def _current_data_health() -> DataHealthPayload:
         (PUBLIC_DATA_ROOT / "current.json").read_text(encoding="utf-8")
     )
     return DataHealthPayload.model_validate_json(
-        (PUBLIC_DATA_ROOT / pointer.data_version / "data-health.json").read_text(encoding="utf-8")
+        (PUBLIC_DATA_ROOT / pointer.manifest_path)
+        .with_name("data-health.json")
+        .read_text(encoding="utf-8")
     )
 
 
@@ -44,9 +49,9 @@ def _current_analysis_health() -> AnalysisHealthPayload:
         (PUBLIC_DATA_ROOT / "current.json").read_text(encoding="utf-8")
     )
     return AnalysisHealthPayload.model_validate_json(
-        (PUBLIC_DATA_ROOT / pointer.data_version / "analysis-health.json").read_text(
-            encoding="utf-8"
-        )
+        (PUBLIC_DATA_ROOT / pointer.manifest_path)
+        .with_name("analysis-health.json")
+        .read_text(encoding="utf-8")
     )
 
 
@@ -71,7 +76,7 @@ def test_owner_status_is_derived_from_the_verified_publication() -> None:
     assert status.endswith(OWNER_STATUS_END_MARKER)
     assert (
         f"| 正式分析覆盖 | {analysis_coverage.numerator:,} / "
-        f"{analysis_coverage.denominator:,}（{analysis_coverage.value:.1%}） |"
+        f"{analysis_coverage.denominator:,}（{format_summary_ratio(analysis_coverage.value)}） |"
     ) in status
     assert overview.meta.source_revision in status
     assert overview.meta.data_version in status
@@ -88,7 +93,7 @@ def test_owner_status_is_derived_from_the_verified_publication() -> None:
     assert (
         f"| 证据来源快照覆盖 | {evidence_snapshot_coverage.numerator:,} / "
         f"{evidence_snapshot_coverage.denominator:,}"
-        f"（{evidence_snapshot_coverage.value:.1%}） |"
+        f"（{format_summary_ratio(evidence_snapshot_coverage.value)}） |"
     ) in status
     assert "站点存在或限制自动检查" in status
     assert "inspect-runs" in status

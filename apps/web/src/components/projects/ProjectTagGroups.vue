@@ -43,16 +43,22 @@ const groups = computed<Group[]>(() => [
 ].filter((group) => group.tags.length))
 
 const total = computed(() => groups.value.reduce((sum, group) => sum + group.tags.length, 0))
-const summary = computed(() => groups.value.flatMap((group) => group.tags).slice(0, props.compact ? 6 : 9))
+const summary = computed(() => {
+  if (!props.compact) return groups.value.flatMap(group => group.tags).slice(0, 9)
+  return [
+    ...tags('target_user', props.project.user_tags.slice(0, 1)),
+    ...tags('primary_jtbd', [props.project.primary_jtbd]),
+  ]
+})
 </script>
 
 <template>
   <div class="project-tags">
-    <div class="project-tags__summary" aria-label="主要分析标签">
+    <div v-if="summary.length" class="project-tags__summary" aria-label="主要分析标签">
       <span v-for="tag in summary" :key="`${tag.label}-${tag.value}`" class="chip"><small>{{ tag.label }}</small>{{ tag.value }}</span>
     </div>
     <details v-if="total > summary.length" class="project-tags__details">
-      <summary>展开全部 {{ total }} 项分析标签</summary>
+      <summary>查看全部 {{ total }} 项标签</summary>
       <div class="project-tags__groups">
         <section v-for="group in groups" :key="group.name">
           <h4>{{ group.name }}</h4>
@@ -68,7 +74,7 @@ const summary = computed(() => groups.value.flatMap((group) => group.tags).slice
 .project-tags__summary { display: flex; gap: 6px; flex-wrap: wrap; }
 .project-tags__summary .chip, .project-tags__groups span { gap: 5px; }
 .project-tags small { color: var(--ink-faint); font-size: 12px; }
-.project-tags__details summary { width: fit-content; color: var(--blue); cursor: pointer; font-size: 12px; font-weight: 700; }
+.project-tags__details summary { width: fit-content; color: var(--blue); cursor: pointer; font-size: 13px; font-weight: 500; }
 .project-tags__groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px 0 4px; }
 .project-tags__groups section { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 .project-tags__groups h4 { margin: 0 0 8px; font-size: 12px; }

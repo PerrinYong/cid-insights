@@ -4,10 +4,11 @@ import hashlib
 import json
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import batched
 from typing import Any, Protocol
 
 import pymysql
@@ -77,11 +78,22 @@ class ApiStore(Protocol):
     def current_web_release(self) -> dict[str, Any] | None: ...
     def current_web_release_document(self, path: str) -> WebReleaseDocument | None: ...
     def web_release_document(self, release_id: str, path: str) -> WebReleaseDocument | None: ...
+    def web_release_paths(self, release_id: str) -> set[str]: ...
     def current_insight_reports(self) -> list[dict[str, Any]]: ...
     def insight_report(self, report_id: str) -> dict[str, Any] | None: ...
 
 
 def _payload_sha256(submission: Any) -> str:
+    if isinstance(submission, AnalyticsSubmission):
+        # Keep the same canonical JSON, without joining all escaped documents into
+        # another full-size Unicode string, or copying their contents in JSON mode.
+        payload = submission.model_dump(mode="json", exclude={"documents"})
+        payload["documents"] = [doc.model_dump() for doc in submission.documents]
+        digest = hashlib.sha256()
+        encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        for token in encoder.iterencode(payload):
+            digest.update(token.encode())
+        return digest.hexdigest()
     return hashlib.sha256(canonical_json_bytes(submission.model_dump(mode="json"))).hexdigest()
 
 
@@ -109,27 +121,30 @@ def _compiled_document_rows(
     content: str,
     *,
     max_fragment_bytes: int = COMPILED_DOCUMENT_FRAGMENT_BYTES,
-) -> list[tuple[Any, ...]]:
-    source_bytes = content.encode()
-    source_sha256 = hashlib.sha256(source_bytes).hexdigest()
+    parsed: dict[str, Any] | None = None,
+) -> Iterator[tuple[Any, ...]]:
+    digest = hashlib.sha256()
+    source_size = 0
+    for offset in range(0, len(content), 262_144):
+        block = content[offset : offset + 262_144].encode()
+        digest.update(block)
+        source_size += len(block)
+    source_sha256 = digest.hexdigest()
     chart_id = path.removesuffix(".json").replace("-", "_")
-    if len(source_bytes) <= max_fragment_bytes:
-        return [
-            (
-                analytics_run_id,
-                chart_id,
-                "compiled_document",
-                path,
-                source_sha256,
-                content,
-            )
-        ]
+    if source_size <= max_fragment_bytes:
+        yield analytics_run_id, chart_id, "compiled_document", path, source_sha256, content
+        return
 
     fragments: list[dict[str, Any]] = []
+    encoder = json.JSONEncoder(ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
     def append_fragments(pointer: str, value: Any) -> None:
-        value_text = _json_text(value)
-        if len(value_text.encode()) <= max_fragment_bytes:
+        size = 0
+        for token in encoder.iterencode(value):
+            size += len(token.encode())
+            if size > max_fragment_bytes:
+                break
+        else:
             fragments.append({"kind": "value", "pointer": pointer, "value": value})
             return
         if isinstance(value, dict):
@@ -170,25 +185,23 @@ def _compiled_document_rows(
             return
         raise ValueError(f"compiled analytics document value is too large at {pointer or '/'}")
 
-    append_fragments("", json.loads(content))
+    append_fragments("", parsed if parsed is not None else json.loads(content))
     manifest = {
         "document_path": path,
         "fragment_count": len(fragments),
         "fragmented": True,
         "schema_version": "1.0",
-        "source_byte_count": len(source_bytes),
+        "source_byte_count": source_size,
         "source_sha256": source_sha256,
     }
-    rows: list[tuple[Any, ...]] = [
-        (
-            analytics_run_id,
-            chart_id,
-            "compiled_document_manifest",
-            path,
-            source_sha256,
-            _json_text(manifest),
-        )
-    ]
+    yield (
+        analytics_run_id,
+        chart_id,
+        "compiled_document_manifest",
+        path,
+        source_sha256,
+        _json_text(manifest),
+    )
     for index, fragment in enumerate(fragments):
         payload_text = _json_text(
             {
@@ -199,17 +212,15 @@ def _compiled_document_rows(
             }
         )
         fragment_hash = hashlib.sha256(payload_text.encode()).hexdigest()
-        rows.append(
-            (
-                analytics_run_id,
-                f"{chart_id}_fragment_{index:04d}_{fragment_hash[:12]}",
-                "compiled_document_fragment",
-                f"{path}#fragment-{index:04d}",
-                fragment_hash,
-                payload_text,
-            )
+        yield (
+            analytics_run_id,
+            f"{chart_id}_fragment_{index:04d}_{fragment_hash[:12]}",
+            "compiled_document_fragment",
+            f"{path}#fragment-{index:04d}",
+            fragment_hash,
+            payload_text,
         )
-    return rows
+    fragments.clear()
 
 
 def _naive_utc(value: datetime) -> datetime:
@@ -313,8 +324,10 @@ class MySqlApiStore:
         resource_id: str,
         write: Callable[[pymysql.Connection], None],
         metadata: dict[str, Any],
+        payload_sha256: str | None = None,
     ) -> SubmissionReceipt:
-        payload_sha256 = _payload_sha256(submission)
+        if payload_sha256 is None:
+            payload_sha256 = _payload_sha256(submission)
         for attempt in range(TRANSACTION_ATTEMPT_LIMIT):
             with mysql_connection(self._settings) as connection:
                 try:
@@ -596,6 +609,7 @@ class MySqlApiStore:
         self, submission: AnalyticsSubmission, *, idempotency_key: str
     ) -> SubmissionReceipt:
         manifest = submission.manifest
+        payload_hash = _payload_sha256(submission)
 
         def write(connection: pymysql.Connection) -> None:
             documents = {
@@ -615,7 +629,6 @@ class MySqlApiStore:
                     raise ResourceDependencyMissing(
                         f"raw snapshot {meta['source_snapshot_id']} must be submitted first"
                     )
-                payload_hash = _payload_sha256(submission)
                 cursor.execute(
                     "SELECT payload_sha256 FROM analytics_runs WHERE analytics_run_id=%s",
                     (submission.analytics_run_id,),
@@ -658,16 +671,17 @@ class MySqlApiStore:
                         _json_text({"manifest": manifest, "documents": list(documents)}),
                     ),
                 )
-                document_values = [
+                document_values = (
                     row
                     for document in submission.documents
                     for row in _compiled_document_rows(
                         submission.analytics_run_id,
                         document.path,
                         document.content,
+                        parsed=documents[document.path],
                     )
-                ]
-                if document_values:
+                )
+                for batch in batched(document_values, 2):
                     cursor.executemany(
                         """
                         INSERT INTO analytics_chart_datasets
@@ -675,7 +689,7 @@ class MySqlApiStore:
                         VALUES (%s,%s,%s,%s,%s,%s)
                         ON DUPLICATE KEY UPDATE sha256=VALUES(sha256), payload=VALUES(payload)
                         """,
-                        document_values,
+                        batch,
                     )
             upsert_metrics_from_document(
                 connection, submission.analytics_run_id, "overview", overview
@@ -816,6 +830,7 @@ class MySqlApiStore:
                         """,
                         observation_values,
                     )
+                del observation_values
                 rolling_window_values = []
                 for rolling_window in research.get("rolling_windows", []):
                     uncertainty = rolling_window["uncertainty"]
@@ -980,6 +995,7 @@ class MySqlApiStore:
             kind="analytics",
             idempotency_key=idempotency_key,
             submission=submission,
+            payload_sha256=payload_hash,
             resource_id=submission.analytics_run_id,
             write=write,
             metadata={"data_version": manifest.data_version, "run_type": submission.run_type},
@@ -1578,6 +1594,19 @@ class MySqlApiStore:
             )
             row = cursor.fetchone()
         return self._web_release_document(row)
+
+    def web_release_paths(self, release_id: str) -> set[str]:
+        """Check deliverability in one query without reading thousands of project bodies."""
+        with mysql_connection(self._settings) as connection, connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT d.source_path FROM web_release_documents d
+                JOIN web_release_document_blobs b ON b.sha256=d.sha256
+                WHERE d.release_id=%s AND b.byte_count>0
+                """,
+                (release_id,),
+            )
+            return {row["source_path"] for row in cursor.fetchall()}
 
     def current_insight_reports(self) -> list[dict[str, Any]]:
         release = self.current_web_release()

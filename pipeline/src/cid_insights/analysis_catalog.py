@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+from collections.abc import Iterator
 from pathlib import Path
 
 from cid_insights.analysis_provenance import (
@@ -15,6 +17,19 @@ from cid_insights.contracts.review import QualityPolicy
 
 PILOT_CAMPAIGNS_DIRECTORY = Path("data/owner/desktop-worker-campaigns")
 PILOT_RUN_PATTERN = re.compile(r"^analysis-(?P<campaign>.+-pilot-.+)-worker-\d+-item-\d+$")
+
+
+def _project_analysis_paths(project_root: Path) -> Iterator[Path]:
+    current = project_root / "current/project-analysis.json"
+    if current.is_file():
+        yield current
+    # Includes pre-migration assets and Pilot candidates awaiting semantic audit.
+    yield from project_root.glob("analysis-*/project-analysis.json")
+
+
+def iter_analysis_paths(analysis_root: Path) -> Iterator[Path]:
+    for project_root in analysis_root.glob("project-*"):
+        yield from _project_analysis_paths(project_root)
 
 
 def _semantic_audit_allows_run_id(
@@ -86,7 +101,7 @@ def load_latest_reusable_analysis_directories(
         return {}
 
     provenance_policy = quality_policy.analysis_provenance
-    for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
+    for analysis_path in iter_analysis_paths(analysis_root):
         bundle_directory = analysis_path.parent
         if not semantic_audit_allows_directory(bundle_directory):
             continue
@@ -123,7 +138,7 @@ def load_latest_eligible_analysis_directories(
     if not analysis_root.exists():
         return {}
 
-    for analysis_path in analysis_root.glob("project-*/analysis-*/project-analysis.json"):
+    for analysis_path in iter_analysis_paths(analysis_root):
         if not semantic_audit_allows_directory(analysis_path.parent):
             continue
         bundle = load_analysis_bundle(analysis_path.parent)
@@ -161,7 +176,7 @@ def load_latest_eligible_analysis_directory_for_project(
     if not project_root.is_dir():
         return None
     candidates: list[tuple[AnalysisBundle, Path]] = []
-    for analysis_path in project_root.glob("analysis-*/project-analysis.json"):
+    for analysis_path in _project_analysis_paths(project_root):
         if not semantic_audit_allows_directory(analysis_path.parent):
             continue
         bundle = load_analysis_bundle(analysis_path.parent)
@@ -199,6 +214,56 @@ def load_content_quality_refresh_baseline_directories(
     return load_latest_eligible_analysis_directories(analysis_root, quality_policy)
 
 
+def migrate_project_analysis_directories(
+    *,
+    analysis_root: Path,
+    quality_policy: QualityPolicy,
+    project_ids: set[str] | None = None,
+    protected_directories: set[Path] | None = None,
+) -> list[Path]:
+    """Rename unambiguous legacy assets without changing their bytes or pruning anything."""
+    protected = {path.resolve() for path in (protected_directories or set())}
+    migrated: list[Path] = []
+    for project in sorted(analysis_root.glob("project-*")):
+        if project_ids is not None and project.name not in project_ids:
+            continue
+        current = project / "current"
+        if project.is_symlink() or project.is_junction() or current.exists():
+            continue
+        candidates = [path for path in project.glob("analysis-*") if path.is_dir()]
+        if len(candidates) != 1:
+            continue
+        source = candidates[0]
+        if source.is_symlink() or source.is_junction() or source.resolve() in protected:
+            continue
+        selected = load_latest_eligible_analysis_directory_for_project(
+            analysis_root, quality_policy, project.name
+        )
+        if selected is not None and selected[0].analysis.analysis_id == source.name:
+            source.rename(current)
+            migrated.append(current)
+    return migrated
+
+
+def _install_current_analysis(selected: Path) -> None:
+    """Keep the previous bundle discoverable if interrupted between directory renames."""
+    current = selected.parent / "current"
+    if selected == current:
+        return
+    previous = None
+    if current.exists():
+        previous = current.parent / load_analysis_bundle(current).analysis.analysis_id
+        if previous.exists():
+            raise FileExistsError(f"cannot stage previous current Analysis: {previous}")
+        current.rename(previous)
+    try:
+        selected.rename(current)
+    except OSError:
+        if previous is not None and not current.exists():
+            previous.rename(current)
+        raise
+
+
 def prune_project_analysis_directories(
     *,
     analysis_root: Path,
@@ -206,26 +271,40 @@ def prune_project_analysis_directories(
     project_ids: set[str] | None = None,
     protected_directories: set[Path] | None = None,
 ) -> list[Path]:
-    """Remove non-current bundles after validating a complete current selection."""
-    import shutil
-
-    current = load_latest_eligible_analysis_directories(analysis_root, quality_policy)
-    target_project_ids = project_ids or set(current)
-    missing = sorted(target_project_ids - set(current))
-    if missing:
-        raise ValueError(
-            f"cannot prune projects without a current eligible Analysis: {missing[:5]}"
-        )
+    """Install the latest eligible result, then retire only unprotected old versions."""
+    if project_ids is None:
+        current = load_latest_eligible_analysis_directories(analysis_root, quality_policy)
+    else:
+        current = {}
+        for project_id in sorted(project_ids):
+            selected = load_latest_eligible_analysis_directory_for_project(
+                analysis_root, quality_policy, project_id
+            )
+            if selected is None:
+                raise ValueError(
+                    f"cannot prune projects without a current eligible Analysis: {project_id}"
+                )
+            current[project_id] = selected
     protected = {path.resolve() for path in (protected_directories or set())}
     deleted: list[Path] = []
-    for project_id in sorted(target_project_ids):
-        keep = current[project_id][1].resolve()
+    for project_id, (_, selected) in sorted(current.items()):
         project_root = analysis_root / project_id
+        if (
+            selected.parent != project_root
+            or project_root.is_symlink()
+            or project_root.is_junction()
+        ):
+            raise ValueError(f"unsafe analysis project directory: {project_root}")
+        destination = project_root / "current"
+        if selected.resolve() in protected or destination.resolve() in protected:
+            continue
+        if any(path.is_symlink() or path.is_junction() for path in (selected, destination)):
+            raise ValueError(f"unsafe analysis directory: {selected}")
+        _install_current_analysis(selected)
         for candidate in sorted(project_root.glob("analysis-*")):
-            if not candidate.is_dir():
+            if not candidate.is_dir() or candidate.is_symlink() or candidate.is_junction():
                 continue
-            resolved = candidate.resolve()
-            if resolved == keep or resolved in protected:
+            if candidate.resolve() in protected or not semantic_audit_allows_directory(candidate):
                 continue
             shutil.rmtree(candidate)
             deleted.append(candidate)
@@ -261,7 +340,7 @@ def completed_analysis_directory_for_job(
     matches: list[tuple[AnalysisBundle, Path]] = []
     if not project_root.is_dir():
         return None
-    for analysis_path in project_root.glob("analysis-*/project-analysis.json"):
+    for analysis_path in _project_analysis_paths(project_root):
         bundle = load_analysis_bundle(analysis_path.parent)
         same_refresh_contract = job.analysis_mode != "content_quality_refresh" or (
             bundle.job is not None

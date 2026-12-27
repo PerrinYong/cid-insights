@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "DataCompact", "Progress", "InsightRefreshProgress", "Review", "ResumeReview", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "InsightRefresh", "InsightRefreshResume", "InsightRefreshStop", "InsightRefreshSupersede", "InsightRefreshAudit", "DesktopWorkerAdvance", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsTlsConfigure", "EcsBuild", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "AnalysisVerify", "ProductVerify", "Verify", "Preview")]
+    [ValidateSet("Steps", "Preflight", "Inspect", "Status", "DataCompact", "Progress", "InsightRefreshProgress", "Review", "ResumeReview", "Prepare", "Research", "Backfill", "Analyze", "AnalyzeLoop", "DesktopAnalyze", "DesktopWorkerPool", "DesktopWorkers", "InsightRefresh", "InsightRefreshResume", "InsightRefreshStop", "InsightRefreshSupersede", "InsightRefreshAudit", "DesktopWorkerAdvance", "DesktopWorkerNext", "Finalize", "Compile", "MacroPrepare", "MacroResearch", "MacroFinalize", "DatabaseMigrate", "DatabaseStatus", "SubmitCurrent", "PublishOnline", "EcsPreflight", "EcsBootstrap", "EcsTlsConfigure", "ApiVerify", "WebVerify", "EcsBuildApi", "EcsBuildWeb", "EcsPackage", "EcsCheck", "EcsActivate", "EcsBuild", "EcsStage", "EcsDeploy", "EcsDatabaseMigrate", "EcsStatus", "EcsSmoke", "AnalysisVerify", "ProductVerify", "Verify", "Preview")]
     [string]$Phase,
 
     [string]$Step,
@@ -15,6 +15,8 @@ param(
     [switch]$Json,
 
     [string]$RunId,
+
+    [string]$ReleaseId,
 
     [string]$JobId,
 
@@ -54,6 +56,7 @@ param(
 
     [string]$ProgressNote,
 
+    [switch]$MigrateOnly,
     [switch]$Apply
 )
 
@@ -76,6 +79,9 @@ if ($Json) {
 }
 if ($PSBoundParameters.ContainsKey("RunId")) {
     $arguments += @("--run-id", $RunId)
+}
+if ($PSBoundParameters.ContainsKey("ReleaseId")) {
+    $arguments += @("--release-id", $ReleaseId)
 }
 if ($PSBoundParameters.ContainsKey("JobId")) {
     $arguments += @("--job-id", $JobId)
@@ -128,6 +134,9 @@ if ($PSBoundParameters.ContainsKey("Outcome")) {
 }
 if ($PSBoundParameters.ContainsKey("ProgressNote")) {
     $arguments += @("--progress-note", $ProgressNote)
+}
+if ($MigrateOnly) {
+    $arguments += "--migrate-only"
 }
 if ($Apply) {
     $arguments += "--apply"

@@ -30,6 +30,10 @@ def test_publication_policy_requires_gpt_5_6_or_later() -> None:
         provenance_policy,
     )
     assert analysis_run_meets_provenance_policy(
+        run.model_copy(update={"model": "gpt-6.3-astra"}),
+        provenance_policy,
+    )
+    assert analysis_run_meets_provenance_policy(
         run.model_copy(update={"model": "gpt-6"}),
         provenance_policy,
     )

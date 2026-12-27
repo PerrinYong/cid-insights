@@ -217,7 +217,7 @@ test('overview renders the real serving snapshot without demo claims', async ({ 
 
   await page.goto('/')
 
-  await expect(page).toHaveTitle('CID Insights · 中国独立开发者洞察')
+  await expect(page).toHaveTitle('中国独立开发者在做什么？项目、需求与技术趋势 - CID Insights')
   await expect(page.getByRole('link', { name: '中国独立开发者洞察首页' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '项目总览', level: 1 })).toBeVisible()
   await expect(page.locator('.hero__facts').getByText(new Intl.NumberFormat('zh-CN').format(overview.meta.sample_size), { exact: true })).toBeVisible()
@@ -439,7 +439,7 @@ test('project search reaches approved analysis details', async ({ page }) => {
   )
   if (!approvedProject) throw new Error('At least one approved project is required')
   await page.goto('/projects')
-  await expect(page).toHaveTitle('项目库 · CID Insights')
+  await expect(page).toHaveTitle('中国独立开发者项目列表｜按需求、平台与产品类型筛选 - CID Insights')
   const search = page.getByRole('searchbox', { name: '搜索项目' })
 
   const accessibleSearchLabel = page.getByText('搜索项目', { exact: true })
@@ -807,7 +807,7 @@ test('advanced project filters and sorting remain URL-addressable', async ({ pag
     expectedProjects[0]!.project_name,
   )
 
-  await page.getByLabel('排序').selectOption('collected_asc')
+  await page.getByRole('combobox', { name: '排序', exact: true }).selectOption('collected_asc')
   await expect(page).toHaveURL(/analysis=approved.*delivery=.*technology=.*sort=collected_asc/)
 
   const downloadPromise = page.waitForEvent('download')
@@ -869,7 +869,7 @@ test('trend candidates compare both windows and link to representative projects'
 
   await page.goto('/trends')
 
-  await expect(page).toHaveTitle('趋势分析 · CID Insights')
+  await expect(page).toHaveTitle('独立开发趋势｜新收录项目的特征占比变化 - CID Insights')
   const trendWindowCards = page.locator('.trend-window')
   await expect(trendWindowCards).toHaveCount(analytics.trend_windows.length)
   for (const [index, window] of analytics.trend_windows.entries()) {
@@ -953,6 +953,41 @@ test('trend numbers remain available when representative project lookup fails', 
   await expect(page.locator('.project-index-error')).toContainText(
     '趋势数字仍可用，但代表项目索引加载失败',
   )
+})
+
+test('each indexed macro report opens with its own period, findings and evidence', async ({
+  page,
+}) => {
+  const index = await loadPublishedPayload<{
+    total: number
+    reports: Array<{
+      report_id: string
+      report_type: string
+      title: string
+      claim_count: number
+      period_start: string
+      period_end: string
+    }>
+  }>('macro-reports/index.json')
+  expect(index.reports).toHaveLength(index.total)
+  await page.goto('/reports')
+  await expect(page.locator('.reports-page .digest')).toBeVisible()
+  await expect(page.locator('.report-card')).toHaveCount(index.total)
+  for (const report of index.reports) {
+    expect(report.report_type).not.toBe('weekly')
+    const route = `/reports/${report.report_id}`
+    await expect(page.locator(`a.report-card[href="${route}"]`)).toContainText(report.title)
+  }
+  for (const report of index.reports) {
+    await page.goto(`/reports/${report.report_id}`)
+    await expect(page.locator('.report-header h1')).toHaveText(report.title)
+    await expect(page.locator('.report-header')).toContainText(
+      `${report.period_start}—${report.period_end}`,
+    )
+    await expect(page.locator('.claim-card')).toHaveCount(report.claim_count)
+    await expect(page.locator('.reference-chip').first()).toBeVisible()
+    await expect(page.locator('.reader')).not.toContainText(/@\d+[a-z_]+|\{\{(?:metric|comparison):/)
+  }
 })
 
 test('reports publish a deterministic digest of approved project analyses', async ({

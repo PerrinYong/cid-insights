@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import shutil
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
@@ -92,21 +91,41 @@ def _archive_incomplete_output(
     if previous_attempt.archived_output_directory is not None:
         return
     output_directory = job_directory / "output"
-    output_entries = list(output_directory.iterdir()) if output_directory.is_dir() else []
-    if not output_entries:
-        return
     archive_directory = (
         job_directory / "attempt-history" / f"attempt-{previous_attempt.attempt_number:03d}-output"
     )
+    for path in (output_directory, archive_directory.parent, archive_directory):
+        if path.is_symlink() or path.is_junction():
+            raise ValueError(f"unsafe attempt directory: {path}")
+    has_output = output_directory.is_dir() and any(output_directory.iterdir())
     if archive_directory.exists():
-        raise FileExistsError(f"research attempt archive already exists: {archive_directory}")
-    archive_directory.mkdir(parents=True)
-    for entry in output_entries:
-        shutil.move(str(entry), str(archive_directory / entry.name))
+        if has_output or not archive_directory.is_dir() or not any(archive_directory.iterdir()):
+            raise FileExistsError(f"research attempt archive already exists: {archive_directory}")
+        # Interrupted after rename, before the ledger was persisted.
+    elif has_output:
+        archive_directory.parent.mkdir(exist_ok=True)
+        # Never fall back to copy + unlink on a Windows sharing violation.
+        output_directory.rename(archive_directory)
+    else:
+        return
+    output_directory.mkdir(exist_ok=True)
     ledger.attempts[-1] = _updated_attempt(
         previous_attempt,
         archived_output_directory=archive_directory.relative_to(job_directory).as_posix(),
     )
+
+
+def archive_failed_research_output(job_directory: Path) -> None:
+    """Let the supervisor retire failed output before launching a sandboxed retry."""
+    ledger = load_research_attempt_ledger(job_directory)
+    if not ledger or not ledger.attempts or ledger.retry_limit_reached:
+        return
+    last = ledger.attempts[-1]
+    if last.outcome not in (ResearchAttemptOutcome.FAILED, ResearchAttemptOutcome.INTERRUPTED):
+        return
+    _archive_incomplete_output(job_directory=job_directory, ledger=ledger)
+    if ledger.attempts[-1] != last:
+        _write_ledger(job_directory, ledger)
 
 
 def _review_repair_is_authorized(
@@ -240,7 +259,7 @@ def begin_research_attempt(
 def finish_research_attempt(
     *,
     job_directory: Path,
-    outcome: Literal["success", "failed"],
+    outcome: Literal["success", "failed", "interrupted"],
     failure_code: str | None = None,
     failure_message: str | None = None,
     now: datetime | None = None,

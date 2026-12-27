@@ -150,6 +150,7 @@ class AnalysisProcessingSummary(ContractModel):
     run_id: str
     processed_at: datetime
     approved_count: int = Field(ge=0)
+    classification_only_count: int = Field(default=0, ge=0)
     review_required_count: int = Field(ge=0)
     rejected_count: int = Field(ge=0)
     pending_count: int = Field(ge=0)

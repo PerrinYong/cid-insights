@@ -353,6 +353,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     prepare.add_argument("--repository-url")
     prepare.add_argument("--local-repository", type=Path)
+    prepare.add_argument("--frozen-source", type=Path)
     prepare.add_argument(
         "--triggered-via",
         choices=TRIGGERED_VIA_CHOICES,
@@ -806,7 +807,9 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=Path("config/quality/defaults.json"),
     )
-    compact.add_argument("--apply", action="store_true")
+    compact_mode = compact.add_mutually_exclusive_group()
+    compact_mode.add_argument("--apply", action="store_true")
+    compact_mode.add_argument("--migrate-only", action="store_true")
     return parser
 
 
@@ -927,6 +930,7 @@ def main() -> None:
         try:
             summary_path = prepare_daily_run(
                 runs_root=args.root,
+                frozen_source=args.frozen_source,
                 run_id=args.run_id,
                 source_manifest_path=args.sources,
                 taxonomy_version=args.taxonomy_version,
@@ -1474,6 +1478,7 @@ def main() -> None:
                 repository_root=args.repository_root,
                 quality_policy_path=args.quality_policy,
                 apply=args.apply,
+                migrate_only=args.migrate_only,
             )
         except (ValidationError, ValueError, FileNotFoundError, OSError) as error:
             print(_format_validation_error(error), file=sys.stderr)

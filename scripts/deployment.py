@@ -7,12 +7,14 @@ import hashlib
 import json
 import os
 import re
+import secrets
 import shlex
 import shutil
 import subprocess
 import tarfile
 import tempfile
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
@@ -239,6 +241,47 @@ def ssh_arguments(connection: EcsConnection) -> list[str]:
     ]
 
 
+@contextmanager
+def private_submission_channel(environment: dict[str, str]):
+    """Connect only to the configured CN host's local HTTPS vhost for admin ingestion."""
+    connection = EcsConnection.from_environment(environment)
+    origin = required_value(environment, "CID_DEPLOY_PUBLIC_DOMAIN")
+    if (
+        environment.get("CID_DEPLOY_REGION") != "cn"
+        or environment.get("CID_API_BASE_URL", "").rstrip("/") != f"https://{origin}"
+        or connection.host != environment.get("CID_API_CONNECT_IP")
+        or connection.host != environment.get("CID_WEB_ORIGIN_IP")
+    ):
+        raise DeploymentError("Private submission requires matching CN origin and HTTPS settings")
+    ssh = ssh_arguments(connection)
+    args = [
+        *ssh[:-1],
+        "-T",
+        "-o",
+        "ExitOnForwardFailure=yes",
+        "-L",
+        "127.0.0.1:443:127.0.0.1:443",
+        ssh[-1],
+        "echo ready && cat >/dev/null",
+    ]
+    clean_env = {k: v for k, v in os.environ.items() if not k.startswith("CID_")}
+    with subprocess.Popen(
+        args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=clean_env
+    ) as channel:
+        try:
+            if channel.stdout.readline().strip() != b"ready" or channel.poll() is not None:
+                raise DeploymentError("Cannot establish private CN submission channel")
+            os.environ["CID_API_CONNECT_IP"] = "127.0.0.1"
+            yield
+        finally:
+            os.environ["CID_API_CONNECT_IP"] = connection.host
+            channel.stdin.close()
+            try:
+                channel.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                channel.terminate()
+
+
 def scp_arguments(connection: EcsConnection) -> list[str]:
     return [
         "scp",
@@ -275,7 +318,7 @@ def ecs_preflight(connection: EcsConnection) -> None:
         'set -eu; test "$(id -u)" -eq 0; '
         "(command -v dnf >/dev/null || command -v apt-get >/dev/null); "
         "command -v docker >/dev/null; command -v nginx >/dev/null; "
-        "docker compose version >/dev/null; "
+        "command -v flock >/dev/null; docker compose version >/dev/null; "
         "systemctl is-active --quiet docker; "
         f"if [ -L {service_root}/previous ]; then "
         "echo 'A previous deployment transaction requires attention' >&2; exit 1; fi; "
@@ -371,6 +414,8 @@ cleanup() {{
   rm -rf "$upload"
 }}
 trap cleanup EXIT INT TERM
+exec 9>{shlex.quote(str(connection.service_root))}/.deploy.lock
+flock -n 9
 test "$(id -u)" -eq 0
 command -v nginx >/dev/null
 systemctl is-active --quiet nginx
@@ -469,7 +514,7 @@ def repository_is_dirty() -> bool:
 def require_clean_repository_for_deployment() -> None:
     if repository_is_dirty():
         raise DeploymentError(
-            "EcsDeploy requires a clean Git worktree so the deployed source is auditable"
+            "Production requires a clean Git worktree so the deployed source is auditable"
         )
 
 
@@ -494,6 +539,8 @@ def render_remote_api_environment(environment: dict[str, str]) -> str:
         raise DeploymentError("CID_API_ADMIN_TOKEN must differ from CID_API_WRITE_TOKEN")
     validate_mysql_tls_environment(environment)
     entries = [(name, environment[name]) for name in REMOTE_API_ENV_KEYS]
+    if environment.get("CID_API_BASE_URL"):
+        entries.append(("CID_API_BASE_URL", environment["CID_API_BASE_URL"]))
     if environment.get("CID_MYSQL_SSLROOTCERT", "").strip():
         entries.append(("CID_MYSQL_SSLROOTCERT", environment["CID_MYSQL_SSLROOTCERT"]))
     return render_environment_entries(entries)
@@ -599,12 +646,33 @@ def deployment_regression_hosts(environment: dict[str, str]) -> tuple[str, ...]:
     return hosts
 
 
+def render_edge_configuration(environment: dict[str, str]) -> str:
+    host = environment["CID_DEPLOY_PUBLIC_DOMAIN"]
+    certificate = resolve_tls_destination(
+        environment, "CID_DEPLOY_TLS_CERTIFICATE_DESTINATION", f"{TLS_DIRECTORY}/{host}.pem"
+    )
+    key = resolve_tls_destination(
+        environment, "CID_DEPLOY_TLS_PRIVATE_KEY_DESTINATION", f"{TLS_DIRECTORY}/{host}.key"
+    )
+    return render_nginx_configuration_values(host, certificate, key)
+
+
 def render_nginx_configuration(configuration: TlsConfiguration) -> str:
+    return render_nginx_configuration_values(
+        configuration.public_domain,
+        configuration.remote_certificate,
+        configuration.remote_private_key,
+    )
+
+
+def render_nginx_configuration_values(
+    host: str, certificate: PurePosixPath, private_key: PurePosixPath
+) -> str:
     rendered = EDGE_NGINX_CONFIGURATION_PATH.read_text(encoding="utf-8")
     replacements = {
-        "__CID_PUBLIC_DOMAIN__": configuration.public_domain,
-        "__CID_TLS_CERTIFICATE_PATH__": str(configuration.remote_certificate),
-        "__CID_TLS_PRIVATE_KEY_PATH__": str(configuration.remote_private_key),
+        "__CID_PUBLIC_DOMAIN__": host,
+        "__CID_TLS_CERTIFICATE_PATH__": str(certificate),
+        "__CID_TLS_PRIVATE_KEY_PATH__": str(private_key),
     }
     for placeholder, value in replacements.items():
         rendered = rendered.replace(placeholder, value)
@@ -668,58 +736,136 @@ def remove_local_release_images(docker: str, *images: str) -> None:
     )
 
 
-def build_release_archive(
-    destination: Path,
-    *,
-    release_id: str,
-    api_url: str,
-    nginx_configuration: str,
-    rds_ca_path: PurePosixPath | None,
-    deployment_region: str,
-    icp_number: str = "",
-) -> None:
-    with tempfile.TemporaryDirectory(prefix="cid-insights-release-") as directory:
-        bundle_root = Path(directory) / "bundle"
-        bundle_root.mkdir(parents=True)
-        docker = docker_command()
-        api_image = f"cid-insights/api:{release_id}"
-        web_image = f"cid-insights/web:{release_id}"
-        image_archive = bundle_root / "images.tar"
-        try:
-            run_local(
-                [
-                    docker,
-                    "build",
-                    "--platform",
-                    "linux/amd64",
-                    "--file",
-                    str(API_DOCKERFILE_PATH),
-                    "--tag",
-                    api_image,
-                    ".",
-                ]
-            )
-            run_local(
-                [
-                    docker,
-                    "build",
-                    "--platform",
-                    "linux/amd64",
-                    "--file",
-                    str(WEB_DOCKERFILE_PATH),
-                    "--build-arg",
-                    f"VITE_CID_API_BASE_URL={api_url}",
-                    "--build-arg",
-                    f"VITE_CID_ICP_NUMBER={icp_number}",
-                    "--tag",
-                    web_image,
-                    ".",
-                ]
-            )
-            run_local([docker, "save", "--output", str(image_archive), api_image, web_image])
-        finally:
-            remove_local_release_images(docker, api_image, web_image)
+def release_revision() -> str:
+    return subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=REPOSITORY_ROOT, text=True
+    ).strip()
 
+
+def release_path(release_id: str) -> Path:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,60}-cn", release_id):
+        raise DeploymentError("Invalid release ID, expected e.g. build-123-cn")
+    return REPOSITORY_ROOT / ".local/releases" / f"{release_id}.tar.gz"
+
+
+def build_environment() -> dict[str, str]:
+    # A CI agent needs only public build settings. Never resolve the production secrets here.
+    config = REPOSITORY_ROOT / ".local/build.cn.env"
+    if not config.is_file():
+        config = REPOSITORY_ROOT / "deploy/build.cn.env"
+    values = load_environment(config)
+    values["CID_DEPLOY_REGION"] = "cn"
+    return values
+
+
+def build_settings(environment: dict[str, str]) -> tuple[str, str, PurePosixPath | None]:
+    api_url = public_api_url(environment)
+    host = required_value(environment, "CID_DEPLOY_PUBLIC_DOMAIN")
+    if (
+        not re.fullmatch(r"[a-z0-9-]+(?:\.[a-z0-9-]+)+", host)
+        or host in NON_CID_HOSTS
+        or api_url != f"https://{host}"
+    ):
+        raise DeploymentError("Invalid public build domain or API URL")
+    ca = environment.get(
+        "CID_DEPLOY_RDS_CA_DESTINATION",
+        "/etc/cid-insights/aliyun-rds-ca.pem" if environment.get("CID_DEPLOY_RDS_CA_FILE") else "",
+    )
+    if ca and not re.fullmatch(r"/etc/cid-insights/[a-zA-Z0-9_-]+\.pem", ca):
+        raise DeploymentError("Invalid build RDS CA destination")
+    return (
+        api_url,
+        environment.get("VITE_CID_ICP_NUMBER", "").strip(),
+        (PurePosixPath(ca) if ca else None),
+    )
+
+
+def image_tags(release_id: str) -> dict[str, str]:
+    return {name: f"cid-insights/{name}:{release_id}" for name in ("api", "web")}
+
+
+def image_labels(environment: dict[str, str]) -> dict[str, str]:
+    url, icp, _ = build_settings(environment)
+    return {
+        "org.opencontainers.image.revision": release_revision(),
+        "cid.source": source_tree_fingerprint(),
+        "cid.dirty": str(repository_is_dirty()).lower(),
+        "cid.origin": url,
+        "cid.icp": icp,
+    }
+
+
+def build_image(name: str, release_id: str, environment: dict[str, str]) -> None:
+    if release_path(release_id).exists():
+        raise DeploymentError("Release archive already exists, choose another release ID")
+    labels = image_labels(environment)
+    dockerfile = {"api": API_DOCKERFILE_PATH, "web": WEB_DOCKERFILE_PATH}[name]
+    command = [docker_command(), "build", "--platform", "linux/amd64", "-f", str(dockerfile)]
+    for key, value in labels.items():
+        command.extend(["--label", f"{key}={value}"])
+    if name == "web":
+        command.extend(
+            [
+                "--build-arg",
+                f"VITE_CID_API_BASE_URL={labels['cid.origin']}",
+                "--build-arg",
+                f"VITE_CID_ICP_NUMBER={labels['cid.icp']}",
+            ]
+        )
+    run_local([*command, "--tag", image_tags(release_id)[name], "."])
+
+
+def saved_image_ids(archive: Path, tags: dict[str, str], labels: dict[str, str]) -> dict[str, str]:
+    # Docker Desktop may report the multi-platform index ID, whereas the ECS engine
+    # uses the image config digest. Pin what was actually saved, including its labels.
+    ids = {}
+    with tarfile.open(archive, "r:") as images:
+        records = json.load(images.extractfile("manifest.json"))
+        for record in records:
+            for raw_tag in record.get("RepoTags") or []:
+                tag = raw_tag.removeprefix("docker.io/")
+                if tag not in tags.values():
+                    raise DeploymentError(f"Unexpected image in Docker archive: {tag}")
+                name = next(key for key, value in tags.items() if value == tag)
+                config = images.extractfile(record["Config"]).read()
+                item = json.loads(config)
+                actual = item["config"].get("Labels") or {}
+                if (
+                    name in ids
+                    or (item["os"], item["architecture"]) != ("linux", "amd64")
+                    or any(actual.get(k) != v for k, v in labels.items())
+                ):
+                    raise DeploymentError(f"{tag} does not match this checkout or build settings")
+                ids[name] = "sha256:" + hashlib.sha256(config).hexdigest()
+        if ids.keys() != tags.keys():
+            raise DeploymentError("Both API and Web images must be present")
+        if "index.json" in images.getnames():
+            for entry in json.load(images.extractfile("index.json"))["manifests"]:
+                raw = entry.get("annotations", {}).get("io.containerd.image.name", "")
+                for name, tag in tags.items():
+                    if raw.removeprefix("docker.io/") == tag:
+                        ids[f"{name}_index"] = entry["digest"]
+    return ids
+
+
+def package_images(environment: dict[str, str], release_id: str, destination: Path) -> None:
+    api_url, icp, ca = build_settings(environment)
+    nginx = render_edge_configuration(environment)
+    tags = image_tags(release_id)
+    docker = docker_command()
+    expected = image_labels(environment)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if destination.exists():
+        raise DeploymentError(f"Release already exists: {destination.name}")
+    with tempfile.TemporaryDirectory(prefix="cid-package-", dir=destination.parent) as directory:
+        bundle_root = Path(directory) / "bundle"
+        bundle_root.mkdir()
+        image_archive = bundle_root / "images.tar"
+        run_local([docker, "save", "--output", str(image_archive), *tags.values()])
+        ids = saved_image_ids(image_archive, tags, expected)
+        rds_ca_path = ca
+        nginx_configuration = nginx
+        deployment_region = "cn"
         (bundle_root / "compose.production.yml").write_bytes(
             COMPOSE_CONFIGURATION_PATH.read_bytes()
         )
@@ -741,27 +887,21 @@ def build_release_archive(
         (bundle_root / "release.env").write_text(
             release_environment, encoding="utf-8", newline="\n"
         )
-        source_revision = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=REPOSITORY_ROOT,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
-        source_dirty = repository_is_dirty()
-        source_fingerprint = source_tree_fingerprint()
+        if image_labels(environment) != expected:
+            raise DeploymentError("Checkout changed during packaging")
         (bundle_root / "release-manifest.json").write_text(
             json.dumps(
                 {
                     "release_id": release_id,
                     "deployment_region": deployment_region,
                     "api_url": api_url,
-                    "icp_number": icp_number,
-                    "source_revision": source_revision,
-                    "source_tree_sha256": source_fingerprint,
-                    "source_dirty": source_dirty,
+                    "icp_number": icp,
+                    "source_revision": expected["org.opencontainers.image.revision"],
+                    "source_tree_sha256": expected["cid.source"],
+                    "source_dirty": expected["cid.dirty"] == "true",
                     "platform": "linux/amd64",
-                    "images": {"api": api_image, "web": web_image},
+                    "images": tags,
+                    "image_ids": ids,
                     "ingress": {
                         "mode": "shared_system_nginx",
                         "hostname": urlparse(api_url).hostname,
@@ -785,18 +925,23 @@ def build_release_archive(
         if rds_ca_path is not None:
             checksum_paths.append(bundle_root / "compose.mysql-ca.yml")
         (bundle_root / "SHA256SUMS").write_text(
-            "".join(
-                f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
-                for path in checksum_paths
-            ),
+            "".join(f"{file_sha256(path)}  {path.name}\n" for path in checksum_paths),
             encoding="utf-8",
             newline="\n",
         )
 
-        with tarfile.open(destination, "w:gz") as archive:
-            for path in sorted(bundle_root.rglob("*")):
-                if path.is_file():
-                    archive.add(path, arcname=path.relative_to(bundle_root).as_posix())
+        temporary = Path(directory) / "release.tar.gz"
+        with tarfile.open(temporary, "w:gz") as archive:
+            for path in sorted(bundle_root.iterdir()):
+                archive.add(path, arcname=path.name)
+        # Publish only the complete file. A concurrent build cannot replace this release.
+        os.link(temporary, destination)
+    remove_local_release_images(docker, *tags.values())
+
+
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def copy_to_ecs(connection: EcsConnection, local_path: Path, remote_path: str) -> None:
@@ -892,24 +1037,116 @@ def build_target_release(
     release_id: str,
     destination: Path,
 ) -> None:
-    api_url = public_api_url(environment)
-    tls_configuration = TlsConfiguration.from_environment(environment)
-    certificate_paths = rds_certificate_paths(environment)
-    remote_ca_path = certificate_paths[1] if certificate_paths is not None else None
-    validate_tls_material(tls_configuration)
-    render_remote_api_environment(environment)
-    render_remote_migration_environment(environment)
-    deployment_regression_hosts(environment)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    build_release_archive(
-        destination,
-        release_id=release_id,
-        api_url=api_url,
-        nginx_configuration=render_nginx_configuration(tls_configuration),
-        rds_ca_path=remote_ca_path,
-        deployment_region=environment["CID_DEPLOY_REGION"],
-        icp_number=environment.get("VITE_CID_ICP_NUMBER", "").strip(),
+    tags = image_tags(release_id)
+    built = []
+    try:
+        for name in tags:
+            build_image(name, release_id, environment)
+            built.append(tags[name])
+        package_images(environment, release_id, destination)
+    except BaseException:
+        if built:
+            remove_local_release_images(docker_command(), *built)
+        raise
+
+
+def check_archive(
+    path: Path, release_id: str, environment: dict[str, str], *, production: bool
+) -> dict[str, str]:
+    """Check the exact archive without extracting untrusted paths or loading Docker."""
+    url, icp, ca = build_settings(environment)
+    entries = [("CID_RELEASE_ID", release_id), ("CID_DEPLOY_REGION", "cn")]
+    expected = {
+        "compose.production.yml": COMPOSE_CONFIGURATION_PATH.read_bytes(),
+        "nginx.conf": NGINX_CONFIGURATION_PATH.read_bytes(),
+        "edge-nginx.conf": render_edge_configuration(environment).encode(),
+    }
+    if ca:
+        expected["compose.mysql-ca.yml"] = COMPOSE_MYSQL_CA_CONFIGURATION_PATH.read_bytes()
+        entries.append(("CID_RDS_CA_PATH", str(ca)))
+    expected["release.env"] = render_environment_entries(entries).encode()
+    names = set(expected) | {"release-manifest.json", "images.tar", "SHA256SUMS"}
+    hashes = {}
+    metadata = {}
+    digest = file_sha256(path)
+    with tarfile.open(path, "r|gz") as archive:
+        for member in archive:
+            if member.name not in names or not member.isfile() or member.size <= 0:
+                raise DeploymentError(f"Unexpected or duplicate archive member: {member.name}")
+            names.remove(member.name)
+            stream = archive.extractfile(member)
+            if member.name == "images.tar":
+                hashes[member.name] = hashlib.file_digest(stream, "sha256").hexdigest()
+                continue
+            if member.size > 1024 * 1024:
+                raise DeploymentError("Oversized release metadata")
+            data = stream.read()
+            if member.name in expected and data != expected[member.name]:
+                raise DeploymentError(f"Release configuration mismatch: {member.name}")
+            metadata[member.name] = data
+            hashes[member.name] = hashlib.sha256(data).hexdigest()
+    if names:
+        raise DeploymentError(f"Missing release files: {sorted(names)}")
+    sums = metadata["SHA256SUMS"].decode().splitlines()
+    if sorted(sums) != sorted(f"{v}  {k}" for k, v in hashes.items() if k != "SHA256SUMS"):
+        raise DeploymentError("Release checksums do not match")
+    manifest = json.loads(metadata["release-manifest.json"])
+    required = {
+        "release_id": release_id,
+        "deployment_region": "cn",
+        "platform": "linux/amd64",
+        "images": image_tags(release_id),
+        "api_url": url,
+        "icp_number": icp,
+        "ingress": {
+            "mode": "shared_system_nginx",
+            "hostname": urlparse(url).hostname,
+            "upstream": "127.0.0.1:18080",
+        },
+    }
+    if not isinstance(manifest, dict) or any(manifest.get(k) != v for k, v in required.items()):
+        raise DeploymentError("Release ID, target or build settings do not match")
+    ids = manifest.get("image_ids")
+    if (
+        not isinstance(ids, dict)
+        or not {"api", "web"} <= set(ids) <= {"api", "web", "api_index", "web_index"}
+        or not all(re.fullmatch(r"sha256:[0-9a-f]{64}", str(value)) for value in ids.values())
+    ):
+        raise DeploymentError("Release lacks pinned API and Web image IDs")
+    if production:
+        require_clean_repository_for_deployment()
+        if (
+            manifest.get("source_dirty") is not False
+            or manifest.get("source_revision") != release_revision()
+        ):
+            raise DeploymentError("Production requires a clean archive of the checked-out commit")
+        if manifest.get("source_tree_sha256") != source_tree_fingerprint():
+            raise DeploymentError("Source fingerprint mismatch; check revision and line endings")
+        certificate_paths = rds_certificate_paths(environment)
+        if ca != (certificate_paths[1] if certificate_paths else None):
+            raise DeploymentError("Release RDS CA setting does not match production")
+    print(
+        f"checked release={release_id} revision={manifest.get('source_revision')} "
+        f"dirty={manifest.get('source_dirty')} sha256={digest}",
+        flush=True,
     )
+    return {**ids, "sums": hashes["SHA256SUMS"], "archive": digest}
+
+
+def remote_image_checks(release_id: str, pins: dict[str, str]) -> str:
+    checks = []
+    for name, tag in image_tags(release_id).items():
+        allowed = pins[name]
+        if index := pins.get(f"{name}_index"):
+            allowed += "|" + index
+        checks.append(
+            f"""image_id=$(docker image inspect --format '{{{{.Id}}}}' {tag})
+case "$image_id" in
+  {allowed}) ;;
+  *) echo 'Unexpected image ID for {tag}' >&2; exit 1 ;;
+esac"""
+        )
+    return "\n".join(checks)
 
 
 def stage_built_release(
@@ -917,8 +1154,9 @@ def stage_built_release(
     *,
     release_id: str,
     archive_path: Path,
+    pins: dict[str, str],
 ) -> tuple[str, str]:
-    remote_archive = f"/tmp/cid-insights-{release_id}.tar.gz"
+    remote_archive = f"/tmp/cid-insights-{release_id}-{secrets.token_hex(8)}.tar.gz"
     copy_to_ecs(connection, archive_path, remote_archive)
 
     release_root = connection.service_root / "releases" / release_id
@@ -929,7 +1167,12 @@ def stage_built_release(
     script = f"""set -eu
 {cleanup_script}
 {compose_function}
+trap 'rm -f {shlex.quote(remote_archive)}' EXIT
+exec 9>{quoted_service_root}/.deploy.lock
+flock -n 9
 test ! -e {quoted_release_root}
+test ! -L {quoted_release_root}
+echo '{pins["archive"]}  {remote_archive}' | sha256sum --check -
 stage_complete=false
 cleanup_incomplete_stage() {{
   rm -f {shlex.quote(remote_archive)}
@@ -944,14 +1187,14 @@ install -d -m 0750 -o root -g cid-insights {quoted_release_root}
 tar -xzf {shlex.quote(remote_archive)} -C {quoted_release_root}
 (cd {quoted_release_root} && sha256sum --check SHA256SUMS)
 docker load --input {quoted_release_root}/images.tar >/dev/null
-docker image inspect cid-insights/api:{release_id} cid-insights/web:{release_id} >/dev/null
+{remote_image_checks(release_id, pins)}
 compose {quoted_release_root} config --no-interpolate --quiet
 rm -f {quoted_release_root}/images.tar
 chown -R root:cid-insights {quoted_release_root}
 chmod -R g+rX,o-rwx {quoted_release_root}
 ln -sfnT {quoted_release_root} {quoted_service_root}/staged
-cleanup_superseded_cid_assets
 stage_complete=true
+cleanup_superseded_cid_assets
 cleanup_incomplete_stage
 trap - EXIT INT TERM
 printf 'release={release_id} staged\n'
@@ -966,19 +1209,29 @@ def stage_release(
     *,
     release_id: str | None = None,
 ) -> tuple[str, str]:
-    release_id = release_id or datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    with tempfile.TemporaryDirectory(prefix="cid-insights-deploy-") as directory:
-        archive_path = Path(directory) / "release.tar.gz"
+    if release_id is None:
+        release_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ-cn")
         build_target_release(
-            environment,
-            release_id=release_id,
-            destination=archive_path,
+            environment, release_id=release_id, destination=release_path(release_id)
         )
-        return stage_built_release(
-            connection,
-            release_id=release_id,
-            archive_path=archive_path,
-        )
+    archive = release_path(release_id)
+    pins = check_archive(archive, release_id, environment, production=True)
+    return stage_built_release(connection, release_id=release_id, archive_path=archive, pins=pins)
+
+
+def promote_release(
+    connection: EcsConnection, environment: dict[str, str], release_id: str
+) -> None:
+    archive = release_path(release_id)
+    pins = check_archive(archive, release_id, environment, production=True)
+    validate_tls_material(TlsConfiguration.from_environment(environment))
+    activate_staged_release(
+        connection,
+        environment,
+        release_id=release_id,
+        release_root=str(connection.service_root / "releases" / release_id),
+        pins=pins,
+    )
 
 
 def activate_staged_release(
@@ -987,12 +1240,13 @@ def activate_staged_release(
     *,
     release_id: str,
     release_root: str,
+    pins: dict[str, str],
 ) -> None:
     api_environment = render_remote_api_environment(environment)
     migration_environment = render_remote_migration_environment(environment)
     certificate_paths = rds_certificate_paths(environment)
     tls_configuration = TlsConfiguration.from_environment(environment)
-    remote_upload_directory = f"/tmp/cid-insights-deploy-{release_id}"
+    remote_upload_directory = f"/tmp/cid-insights-deploy-{release_id}-{secrets.token_hex(8)}"
     remote_api_environment = f"{remote_upload_directory}/api.env"
     remote_migration_environment = f"{remote_upload_directory}/migration.env"
     remote_ca_upload = f"{remote_upload_directory}/rds-ca.pem"
@@ -1046,11 +1300,20 @@ def activate_staged_release(
     regression_host_values = deployment_regression_hosts(environment)
     regression_hosts = " ".join(shlex.quote(host) for host in regression_host_values)
     regression_hosts_file = shlex.quote(" ".join(regression_host_values))
+    root = shlex.quote(release_root)
+    staged_checks = f"""
+test ! -L {root}
+test "$(readlink -f {shlex.quote(service_root)}/staged)" = {root}
+test "$(readlink -f {shlex.quote(service_root)}/current || true)" != {root}
+(cd {root} && echo '{pins["sums"]}  SHA256SUMS' | sha256sum --check - &&
+  grep -v '  images.tar$' SHA256SUMS | sha256sum --check -)
+{remote_image_checks(release_id, pins)}
+"""
     script = f"""set -eu
 {cleanup_script}
 {compose_function}
 upload_dir={shlex.quote(remote_upload_directory)}
-previous_release=$(readlink -f {shlex.quote(service_root)}/current 2>/dev/null || true)
+previous_release=""
 edge_configuration=/etc/nginx/conf.d/cid-insights.conf
 backup_dir="$upload_dir/backup"
 committed=false
@@ -1085,6 +1348,10 @@ finish_activation() {{
 }}
 trap finish_activation EXIT
 trap 'exit 1' INT TERM
+exec 9>{shlex.quote(service_root)}/.deploy.lock
+flock -n 9
+{staged_checks}
+previous_release=$(readlink -f {shlex.quote(service_root)}/current 2>/dev/null || true)
 if [ -f "$previous_release/compose.production.yml" ] \\
   && ! grep -q '127.0.0.1:18080:80' "$previous_release/compose.production.yml"; then
   echo 'Existing release must use shared Nginx before deploying' >&2
@@ -1180,14 +1447,9 @@ def deploy_release(connection: EcsConnection, environment: dict[str, str]) -> No
     require_clean_repository_for_deployment()
     if environment.get("CID_DEPLOY_REGION") != "cn":
         raise DeploymentError("Only the CN production origin is enabled.")
-    ecs_preflight(connection)
-    release_id, release_root = stage_release(connection, environment)
-    activate_staged_release(
-        connection,
-        environment,
-        release_id=release_id,
-        release_root=release_root,
-    )
+    deployment_doctor(connection, environment)
+    release_id, _ = stage_release(connection, environment)
+    promote_release(connection, environment, release_id)
 
 
 def origin_smoke(connection: EcsConnection, environment: dict[str, str]) -> None:
@@ -1261,6 +1523,11 @@ def create_argument_parser() -> argparse.ArgumentParser:
             "preflight",
             "bootstrap",
             "configure-tls",
+            "build-api",
+            "build-web",
+            "package",
+            "check",
+            "activate",
             "build",
             "stage",
             "deploy",
@@ -1271,26 +1538,45 @@ def create_argument_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument("--target", choices=DEPLOYMENT_TARGETS, default="cn")
+    parser.add_argument("--release-id")
     return parser
 
 
 def main() -> int:
     arguments = create_argument_parser().parse_args()
     target = arguments.target
-    environment = load_target_environment(target)
-    connection = EcsConnection.from_environment(environment)
-    if arguments.action == "build":
-        batch_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-        release_id = f"{batch_id}-{target}"
-        destination = REPOSITORY_ROOT / ".local/releases" / f"{release_id}.tar.gz"
-        build_target_release(
-            environment,
-            release_id=release_id,
-            destination=destination,
-        )
-        print(f"target={target} release={release_id} artifact={destination}")
+    action = arguments.action
+    release_id = arguments.release_id
+    local_actions = {"build", "build-api", "build-web", "package", "check"}
+    if release_id is not None:
+        if action not in local_actions | {"stage", "activate"}:
+            raise DeploymentError("Unexpected --release-id for this operation")
+        release_path(release_id)
+    elif action == "build":
+        release_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ-cn")
+    elif action in local_actions | {"activate"}:
+        raise DeploymentError(f"{action} requires --release-id")
+    if action in local_actions:
+        environment = build_environment()
+        destination = release_path(release_id)
+        if action in {"build-api", "build-web"}:
+            build_image(action.removeprefix("build-"), release_id, environment)
+        elif action == "check":
+            check_archive(destination, release_id, environment, production=False)
+        else:
+            if action == "package":
+                package_images(environment, release_id, destination)
+            else:
+                build_target_release(environment, release_id=release_id, destination=destination)
+            print(f"target={target} release={release_id} artifact={destination}")
         return 0
 
+    if action in {"stage", "activate"} and release_id is not None:
+        if not release_path(release_id).is_file():
+            raise DeploymentError(f"Missing local archive for {release_id}")
+        require_clean_repository_for_deployment()
+    environment = load_target_environment(target)
+    connection = EcsConnection.from_environment(environment)
     print(f"target={target} action={arguments.action}")
     if arguments.action == "preflight":
         deployment_doctor(connection, environment)
@@ -1299,7 +1585,12 @@ def main() -> int:
     elif arguments.action == "configure-tls":
         configure_tls_ingress(connection, environment)
     elif arguments.action == "stage":
-        stage_release(connection, environment)
+        require_clean_repository_for_deployment()
+        deployment_doctor(connection, environment)
+        stage_release(connection, environment, release_id=release_id)
+    elif arguments.action == "activate":
+        deployment_doctor(connection, environment)
+        promote_release(connection, environment, release_id)
     elif arguments.action == "deploy":
         deploy_release(connection, environment)
     elif arguments.action == "status":
@@ -1318,5 +1609,11 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (DeploymentError, subprocess.CalledProcessError) as error:
+    except (
+        DeploymentError,
+        OSError,
+        tarfile.TarError,
+        ValueError,
+        subprocess.CalledProcessError,
+    ) as error:
         raise SystemExit(f"CID Insights deployment error: {error}") from error

@@ -1,0 +1,106 @@
+<script setup lang="ts">
+import { nextTick, ref, shallowRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { loadProjects, loadReportProjects, readPublicDocument } from '@/data/serving-client'
+import { downloadCsv } from '@/data/csv'
+import { label, terms } from '@/english/catalog'
+import { matchingProjects } from '@/english/projects'
+import { resolveEnglish } from '@/english/resolve'
+import { notFoundEn, unavailableEn } from '@/english/catalog'
+import { applyHead } from '@/seo/head'
+import { missing, type Page } from '@/seo/pages'
+import '@/english/edition.css'
+
+const router = useRouter()
+const route = useRoute()
+const result = shallowRef<{ page: Page; body: string }>()
+const exporting = ref(false)
+const exportFailed = ref(false)
+async function exportMatches() {
+  const query = route.query
+  exporting.value = true
+  exportFailed.value = false
+  try {
+    const { meta, projects } = await loadProjects()
+    const rows = matchingProjects(query, projects).map(p => ({
+      name: p.project_name, developer: p.developer_name, status: label(p.status), listed: p.collected_on,
+      category: label(p.primary_domain), task: label(p.primary_jtbd), audience: terms(p.user_tags),
+      formats: terms(p.product_forms), features: terms(p.capability_tags), technologies: terms(p.technology_tags),
+      analysis: label(p.analysis_status), id: p.project_id,
+    }))
+    const columns = ['name', 'developer', 'status', 'listed', 'category', 'task', 'audience', 'formats',
+      'features', 'technologies', 'analysis', 'id'].map(key => ({ key, label: key === 'id' ? 'Project ID' : label(key) }))
+    downloadCsv('cid-insights-en-' + meta.data_version + '.csv', columns, rows)
+  } catch {
+    exportFailed.value = true
+  } finally {
+    exporting.value = false
+  }
+}
+function read<T>(name: string): Promise<T | null> {
+  if (name.startsWith('report-projects/')) return loadReportProjects(name.slice('report-projects/'.length)) as Promise<T>
+  return readPublicDocument<T>(name)
+}
+
+const root = import.meta.env.BASE_URL + 'en'
+watch(() => route.fullPath, async (_, __, onCleanup) => {
+  let stale = false
+  onCleanup(() => { stale = true })
+  result.value = undefined
+  exportFailed.value = false
+  const path = route.path.replace(/\/+$/, '') || '/'
+  try {
+    const value = await resolveEnglish(path, route.query, read, async () => (await loadProjects()).projects)
+    if (stale) return
+    result.value = value.page === missing ? { page: notFoundEn, body: '' } : value
+  } catch {
+    if (stale) return
+    result.value = { page: unavailableEn, body: '' }
+  }
+  applyHead(route, result.value.page)
+  await nextTick()
+  if (!stale && route.hash) document.getElementById(route.hash.slice(1))?.scrollIntoView()
+}, { immediate: true })
+
+function navigate(event: MouseEvent) {
+  if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
+  const a = (event.target as Element).closest('a')
+  if (!a || a.origin !== location.origin || !a.pathname.startsWith(root + '/')) return
+  event.preventDefault()
+  void router.push(a.pathname.slice(root.length) + a.search + a.hash)
+}
+function search(event: Event) {
+  const query: Record<string, string> = {}
+  for (const [key, value] of new FormData(event.target as HTMLFormElement))
+    if (typeof value === 'string' && value.trim()) query[key] = value.trim()
+  void router.push({ path: '/projects', query })
+}
+</script>
+
+<template>
+  <div v-if="result" class="en-edition">
+    <nav v-if="route.path.startsWith('/analytics/')" aria-label="Explore data">
+      <RouterLink to="/analytics">Data &amp; trends</RouterLink>
+      <RouterLink to="/analytics/overview">Overview</RouterLink>
+      <RouterLink to="/analytics/monthly">Monthly</RouterLink>
+      <RouterLink to="/analytics/trends">Trends</RouterLink>
+      <RouterLink to="/analytics/relationships">Relationships</RouterLink>
+      <RouterLink to="/analytics/research/charts">Charts</RouterLink>
+    </nav>
+    <RouterLink v-else-if="route.name === 'project'" to="/projects">← All projects</RouterLink>
+    <RouterLink v-else-if="route.name === 'macro-report'" to="/reports">← Research reports</RouterLink>
+    <header>
+      <h1>{{ result.page.heading }}</h1>
+      <p>{{ result.page.description }}</p>
+    </header>
+    <div v-if="route.name === 'projects' && !result.page.exclude">
+      <button type="button" :disabled="exporting" @click="exportMatches">{{ exporting ? 'Preparing…' : 'Export results as CSV' }}</button>
+      <p v-if="exportFailed" role="alert">Could not export results. Try again.</p>
+    </div>
+    <RouterLink v-if="result.page === notFoundEn" to="/">Back to home</RouterLink>
+    <a v-else-if="result.page === unavailableEn" role="alert" href="">Retry</a>
+    <!-- Only the shared escaped HTML renderer supplies markup, never a raw API field. -->
+    <div v-else class="en-body" @click="navigate" @submit.prevent="search" v-html="result.body" />
+  </div>
+  <p v-else role="status">Loading…</p>
+</template>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { chartPageSize, pagination } from '@/seo/pages'
 import { chartFamilyName, chartTopic } from '@/content/metric-labels'
 import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.vue'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -11,33 +12,47 @@ import SectionNav from '@/components/layout/SectionNav.vue'
 import { loadChartIndex, type ChartIndexPayload } from '@/data/serving'
 
 const route = useRoute()
+const router = useRouter()
 const search = ref('')
 const index = ref<ChartIndexPayload>()
 const loadError = ref('')
 const family = ref('all')
-const page = ref(1)
+const page = ref(pagination(route.path, route.query) || 1)
 const families = computed(() => [...new Set(index.value?.charts.map((chart) => chart.family) ?? [])])
 const filtered = computed(() => (index.value?.charts ?? []).filter((chart) => {
   const topic = chartTopic(chart.dataset_id)
   return (family.value === 'all' || chart.family === family.value)
     && (topic.title + topic.question).toLowerCase().includes(search.value.trim().toLowerCase())
 }))
-const visible = computed(() => filtered.value.slice((page.value - 1) * 8, page.value * 8))
-const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / 8)))
+const visible = computed(() => filtered.value.slice((page.value - 1) * chartPageSize, page.value * chartPageSize))
+const pageCount = computed(() => Math.max(1, Math.ceil(filtered.value.length / chartPageSize)))
+const filtering = computed(() => family.value !== 'all' || !!search.value)
+function locationFor(next: number) {
+  return { query: { ...route.query, page: next > 1 ? String(next) : undefined } }
+}
 
 async function loadPageData(): Promise<void> {
   loadError.value = ''
   try { index.value = await loadChartIndex() } catch (error) { loadError.value = error instanceof Error ? error.message : '无法读取研究图表目录。' }
 }
 onMounted(loadPageData)
-watch([family, search], () => { page.value = 1 }, { flush: 'sync' })
+watch([family, search], () => {
+  page.value = 1
+  if (route.query.page || route.hash) void router.replace(locationFor(1))
+}, { flush: 'sync' })
+watch([index, () => route.query.page], () => {
+  if (!index.value || filtering.value || route.hash) return
+  const next = pagination(route.path, route.query)
+  if (!next || next > pageCount.value) void router.replace(locationFor(1))
+  else page.value = next
+})
 watch([index, () => route.hash], async () => {
   const id = route.hash.slice(1)
   const position = index.value?.charts.findIndex(chart => chart.chart_id === id) ?? -1
   if (position < 0) return
   family.value = 'all'
   search.value = ''
-  page.value = Math.floor(position / 8) + 1
+  page.value = Math.floor(position / chartPageSize) + 1
   await nextTick()
   document.getElementById(id)?.scrollIntoView()
 })
@@ -60,7 +75,13 @@ function turnPage(offset: number) {
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!index" message="正在读取图表目录…" />
     <section v-else class="charts"><div v-for="chart in visible" :id="chart.chart_id" :key="chart.chart_id" class="chart-entry"><h2 class="sr-only">{{ chartTopic(chart.dataset_id).title }}</h2><DeferredAnalyticsChart :chart-id="chart.chart_id" /></div></section>
-    <nav v-if="index && filtered.length" class="pagination" aria-label="图表分页"><button :disabled="page === 1" @click="turnPage(-1)">上一页</button><span>第 {{ page }} / {{ pageCount }} 页</span><button :disabled="page === pageCount" @click="turnPage(1)">下一页</button></nav>
+    <nav v-if="index && filtered.length" class="pagination" aria-label="图表分页">
+      <RouterLink v-if="!filtering && page > 1" rel="prev" :to="locationFor(page - 1)">上一页</RouterLink>
+      <button v-else :disabled="page === 1" @click="turnPage(-1)">上一页</button>
+      <span>第 {{ page }} / {{ pageCount }} 页</span>
+      <RouterLink v-if="!filtering && page < pageCount" rel="next" :to="locationFor(page + 1)">下一页</RouterLink>
+      <button v-else :disabled="page === pageCount" @click="turnPage(1)">下一页</button>
+    </nav>
   </div>
 </template>
 
@@ -75,7 +96,7 @@ function turnPage(offset: number) {
 .chart-entry > div:first-child { margin-bottom: 10px; }
 .chart-entry h2 { font-size: 20px; }
 .pagination { display: flex; gap: 14px; align-items: center; justify-content: center; }
-.pagination button { padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
+.pagination a, .pagination button { padding: 8px 13px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); cursor: pointer; }
 .pagination button:disabled { opacity: 0.45; }
 .pagination span { color: var(--ink-faint); font-size: 12px; }
 </style>

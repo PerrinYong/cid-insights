@@ -59,6 +59,13 @@ const defaultFilters: ProjectFilters = {
 }
 
 describe('project explorer', () => {
+  it('matches displayed Chinese labels as well as the original taxonomy values', () => {
+    const items = [project('A'), project('B', { primary_domain: 'education', status: 'developing' })]
+    for (const search of ['效率工具', 'productivity', '已上线']) {
+      expect(filterProjects(items, { ...defaultFilters, search })).toEqual([items[0]])
+    }
+  })
+
   it('combines source, status, delivery, capability and technology filters', () => {
     const projects = [
       project('Local tool', {

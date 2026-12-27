@@ -109,7 +109,7 @@
    `reasoning_effort`、`service_tier`、`execution_surface=chatgpt_desktop_scheduled_task` 和
    `orchestration_prompt=prompts/daily-production.md`，以及 Prompt / Schema /
    Taxonomy 版本。当前任务标准配置为
-   `gpt-6.2-sol` + `medium` + `standard`；产物仍以宿主实际报告值为准。模型、推理强度
+   `gpt-6.3-astra` + `medium` + `standard`；产物仍以宿主实际报告值为准。模型、推理强度
    或服务档位不得写成
    `unknown`、通用占位符或人为升级后的名称。
 11. 运行：

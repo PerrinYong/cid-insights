@@ -99,6 +99,10 @@ async function loadCurrentVersion(): Promise<CurrentServingVersion> {
     currentVersionPromise,
     async () => {
       if (!apiBaseUrl) return fetchJson<CurrentServingVersion>(`${dataRoot}/current.json`)
+      // A cold HTML request has already resolved current. Pin Vue to that same snapshot.
+      const release = document.documentElement.dataset.cidRelease
+      const version = document.documentElement.dataset.cidVersion
+      if (release && version) return { release_id: release, data_version: version }
       const storageKey = 'cid-insights-current-release'
       const cachedText = localStorage.getItem(storageKey)
       let cached: CurrentServingVersion | undefined
@@ -146,6 +150,19 @@ async function versionedDataUrl(relativePath: string): Promise<string> {
   }
   const currentVersion = await loadCurrentVersion()
   return `${dataRoot}/${currentVersion.data_version}/${relativePath}`
+}
+
+// Same release pin as the Chinese views. Only the page resolver constructs document paths.
+export async function readPublicDocument<T>(path: string): Promise<T | null> {
+  if (!/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(path)) throw new Error('Invalid document path')
+  const response = await fetch(await versionedDataUrl(path + '.json'))
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error('Document unavailable')
+  const data = await response.json()
+  const version = (await loadCurrentVersion()).data_version
+  if ([data, data.meta, data.report].some(row => row?.data_version && row.data_version !== version))
+    throw new Error('Mixed releases')
+  return data
 }
 
 export async function loadOverview(): Promise<OverviewPayload> {

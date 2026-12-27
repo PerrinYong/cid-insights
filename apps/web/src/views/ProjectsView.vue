@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectJumps } from '@/seo/pages'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -20,6 +21,7 @@ import {
 import {
   filterProjects,
   matchingUsageContexts,
+  searchableProjectText,
   sortProjects,
   type AnalysisFilter,
   type ProjectFilters,
@@ -35,7 +37,7 @@ const currentPage = ref<ProjectPagePayload>()
 const projectIndex = ref<ProjectIndexPayload>()
 const loadingProjects = ref(true)
 const loadError = ref('')
-const showFilters = ref(Object.keys(route.query).some(key => !['q', 'sort'].includes(key)))
+const showFilters = ref(false)
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const analysisFilter = ref<AnalysisFilter>(
   route.query.analysis === 'approved' ||
@@ -74,7 +76,9 @@ const sort = ref<ProjectSort>(
     ? route.query.sort
     : 'collected_desc',
 )
-const page = ref(1)
+const initialPage = Number(route.query.page)
+const page = ref(Number.isSafeInteger(initialPage) && initialPage > 0 ? initialPage : 1)
+const resultBar = ref<HTMLElement>()
 const pageSize = computed(() => catalog.value?.page_size ?? 40)
 const projectExportColumns = [
   { key: 'project_id', label: '项目 ID' },
@@ -107,10 +111,14 @@ async function loadPageData(): Promise<void> {
   loadingProjects.value = true
   try {
     catalog.value = await loadProjectCatalog()
+    if (page.value > catalog.value.page_count) {
+      page.value = 1
+      await router.replace({ query: { ...route.query, page: undefined } })
+    }
     await refreshProjectData()
+    if (!loadingProjects.value && page.value > pageCount.value) page.value = 1
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '无法读取项目数据。'
-  } finally {
     loadingProjects.value = false
   }
 }
@@ -166,89 +174,96 @@ watch(
   },
 )
 
-watch(page, () => {
-  if (!hasActiveQuery.value) void loadDefaultPage()
-})
-
-const hasActiveQuery = computed(
-  () =>
-    Boolean(
-      query.value ||
-      analysisFilter.value !== 'all' ||
-      domainFilter.value ||
-      userFilter.value ||
-      jtbdFilter.value ||
-      formFilter.value ||
-      aiRoleFilter.value ||
-      statusFilter.value ||
-      sourceBoardFilter.value ||
-      deliveryModeFilter.value ||
-      capabilityFilter.value ||
-      technologyFilter.value ||
-      humanNeedFilter.value ||
-      technicalDomainFilter.value ||
-      pricingModelFilter.value ||
-      monetizationFilter.value ||
-      openSourceFilter.value ||
-      sort.value !== 'collected_desc',
-    ),
-)
-
-async function loadDefaultPage(): Promise<void> {
-  if (!catalog.value) return
-  loadingProjects.value = true
-  try {
-    currentPage.value = await loadProjectPage(page.value)
-  } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '无法读取当前项目页。'
-  } finally {
-    loadingProjects.value = false
-  }
+function pageLocation(next: number) {
+  return { query: { ...route.query, page: next > 1 ? String(next) : undefined } }
 }
+
+function followPage(event: MouseEvent, next: number) {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+  event.preventDefault()
+  changePage(next)
+}
+
+function changePage(next: number) {
+  if (loadingProjects.value || next < 1 || next > pageCount.value) return
+  page.value = next
+  void router.push(pageLocation(next))
+  if (!hasActiveQuery.value) void refreshProjectData()
+  resultBar.value?.scrollIntoView({ block: 'start' })
+}
+
+const hasActiveQuery = computed(() => Boolean(
+  query.value.trim() || analysisFilter.value !== 'all' || activeFilters.value.length || sort.value !== 'collected_desc',
+))
+
+watch(() => route.query.page, value => {
+  if (route.name !== 'projects' || !catalog.value) return
+  const next = Number(value ?? 1)
+  if (!Number.isSafeInteger(next) || next < 1 || next > pageCount.value || next === page.value) return
+  page.value = next
+  if (!hasActiveQuery.value) void refreshProjectData()
+})
 
 async function ensureSearchIndex(): Promise<void> {
   if (projectIndex.value) return
   projectIndex.value = await loadProjects()
 }
 
+let latestRequest = 0
 async function refreshProjectData(): Promise<void> {
   if (!catalog.value) return
+  const request = ++latestRequest
+  loadError.value = ''
   loadingProjects.value = true
   try {
-    if (hasActiveQuery.value) await ensureSearchIndex()
-    else await loadDefaultPage()
+    if (hasActiveQuery.value) {
+      await ensureSearchIndex()
+    } else {
+      const next = await loadProjectPage(page.value)
+      if (request === latestRequest) currentPage.value = next
+    }
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '无法读取项目索引。'
+    if (request === latestRequest) loadError.value = error instanceof Error ? error.message : '无法读取项目列表。'
   } finally {
-    loadingProjects.value = false
+    if (request === latestRequest) loadingProjects.value = false
   }
 }
 
+// Keep the translated index lazy. Rebuild it only when the release or label registry changes.
+const searchIndex = computed(() => new Map(
+  projectIndex.value?.projects.map(project => [project.project_id, searchableProjectText(project)]),
+))
+
+const filters = computed<ProjectFilters>(() => ({
+  search: query.value,
+  analysis: analysisFilter.value,
+  domain: domainFilter.value,
+  user: userFilter.value,
+  jtbd: jtbdFilter.value,
+  productForm: formFilter.value,
+  aiRole: aiRoleFilter.value,
+  status: statusFilter.value,
+  sourceBoard: sourceBoardFilter.value,
+  deliveryMode: deliveryModeFilter.value,
+  capability: capabilityFilter.value,
+  technology: technologyFilter.value,
+  humanNeed: humanNeedFilter.value,
+  technicalDomain: technicalDomainFilter.value,
+  pricingModel: pricingModelFilter.value,
+  monetizationStatus: monetizationFilter.value,
+  openSource: openSourceFilter.value,
+}))
+function matchingProjects() {
+  return filterProjects(projectIndex.value?.projects ?? [], filters.value, item => searchIndex.value.get(item.project_id) ?? '')
+}
 const filteredProjects = computed(() => {
-  const filters: ProjectFilters = {
-    search: query.value,
-    analysis: analysisFilter.value,
-    domain: domainFilter.value,
-    user: userFilter.value,
-    jtbd: jtbdFilter.value,
-    productForm: formFilter.value,
-    aiRole: aiRoleFilter.value,
-    status: statusFilter.value,
-    sourceBoard: sourceBoardFilter.value,
-    deliveryMode: deliveryModeFilter.value,
-    capability: capabilityFilter.value,
-    technology: technologyFilter.value,
-    humanNeed: humanNeedFilter.value,
-    technicalDomain: technicalDomainFilter.value,
-    pricingModel: pricingModelFilter.value,
-    monetizationStatus: monetizationFilter.value,
-    openSource: openSourceFilter.value,
-  }
   return hasActiveQuery.value
-    ? filterProjects(projectIndex.value?.projects ?? [], filters)
+    ? matchingProjects()
     : currentPage.value?.projects ?? []
 })
-const orderedProjects = computed(() => sortProjects(filteredProjects.value, sort.value))
+// Published pages already have a release-wide order. Only sort complete filtered results.
+const orderedProjects = computed(() => hasActiveQuery.value
+  ? sortProjects(filteredProjects.value, sort.value) : filteredProjects.value)
 
 const facet = (name: string): string[] => catalog.value?.facets[name] ?? []
 const domainOptions = computed(() => facet('primary_domain'))
@@ -266,43 +281,28 @@ const technicalDomainOptions = computed(() => facet('technical_domain'))
 const pricingModelOptions = computed(() => facet('pricing_model'))
 const monetizationOptions = computed(() => facet('monetization_status'))
 const openSourceOptions = computed(() => facet('open_source'))
-const activeAdvancedFilterCount = computed(
-  () =>
-    [
-      statusFilter.value,
-      sourceBoardFilter.value,
-      deliveryModeFilter.value,
-      capabilityFilter.value,
-      technologyFilter.value,
-      humanNeedFilter.value,
-      technicalDomainFilter.value,
-      pricingModelFilter.value,
-      monetizationFilter.value,
-      openSourceFilter.value,
-    ].filter(Boolean).length,
-)
-
-const filterCount = computed(() => activeAdvancedFilterCount.value +
-  [domainFilter, userFilter, jtbdFilter, formFilter, aiRoleFilter].filter(filter => filter.value).length)
+const primaryFilters = [
+  ['primary_domain', domainFilter], ['target_user', userFilter], ['primary_jtbd', jtbdFilter],
+  ['product_form', formFilter], ['ai_role', aiRoleFilter],
+] as const
+const advancedFilters = [
+  ['status', statusFilter], ['source_board', sourceBoardFilter], ['delivery_mode', deliveryModeFilter],
+  ['capability', capabilityFilter], ['technology', technologyFilter], ['human_need', humanNeedFilter],
+  ['technical_domain', technicalDomainFilter], ['pricing_model', pricingModelFilter],
+  ['monetization_status', monetizationFilter], ['open_source', openSourceFilter],
+] as const
+const activeAdvancedFilterCount = computed(() => advancedFilters.filter(([, field]) => field.value).length)
+const activeFilters = computed(() => [...primaryFilters, ...advancedFilters].flatMap(([key, field]) =>
+  field.value ? [{
+    key, label: topicName(key) + ' · ' + labelDimensionValue(key, field.value),
+    remove: () => { field.value = '' },
+  }] : [],
+))
 
 function clearFilters(): void {
   query.value = ''
   analysisFilter.value = 'all'
-  domainFilter.value = ''
-  userFilter.value = ''
-  jtbdFilter.value = ''
-  formFilter.value = ''
-  aiRoleFilter.value = ''
-  statusFilter.value = ''
-  sourceBoardFilter.value = ''
-  deliveryModeFilter.value = ''
-  capabilityFilter.value = ''
-  technologyFilter.value = ''
-  humanNeedFilter.value = ''
-  technicalDomainFilter.value = ''
-  pricingModelFilter.value = ''
-  monetizationFilter.value = ''
-  openSourceFilter.value = ''
+  for (const filter of activeFilters.value) filter.remove()
   sort.value = 'collected_desc'
 }
 
@@ -331,28 +331,7 @@ const visibleProjects = computed(() =>
 
 async function exportFilteredProjects(): Promise<void> {
   await ensureSearchIndex()
-  const projects = sortProjects(
-    filterProjects(projectIndex.value?.projects ?? [], {
-      search: query.value,
-      analysis: analysisFilter.value,
-      domain: domainFilter.value,
-      user: userFilter.value,
-      jtbd: jtbdFilter.value,
-      productForm: formFilter.value,
-      aiRole: aiRoleFilter.value,
-      status: statusFilter.value,
-      sourceBoard: sourceBoardFilter.value,
-      deliveryMode: deliveryModeFilter.value,
-      capability: capabilityFilter.value,
-      technology: technologyFilter.value,
-      humanNeed: humanNeedFilter.value,
-      technicalDomain: technicalDomainFilter.value,
-      pricingModel: pricingModelFilter.value,
-      monetizationStatus: monetizationFilter.value,
-      openSource: openSourceFilter.value,
-    }),
-    sort.value,
-  )
+  const projects = sortProjects(matchingProjects(), sort.value)
   const dataVersion = catalog.value?.meta.data_version ?? 'current'
   downloadCsv(
     `cid-insights-projects-${dataVersion}.csv`,
@@ -387,13 +366,12 @@ async function exportFilteredProjects(): Promise<void> {
 </script>
 
 <template>
-  <div class="page">
+  <div class="page library" :aria-busy="loadingProjects">
     <header class="page-header">
       <div>
-        <p class="eyebrow">Projects</p>
         <h1 class="page-title">项目库</h1>
         <p class="page-lede">
-          搜索“转录会议”或“压缩图片”，按用户、功能和平台筛选项目。
+          在中国独立开发者项目列表中按需求、平台和产品类型筛选，点开项目名查看具体做法、局限和原始链接。
         </p>
       </div>
     </header>
@@ -409,55 +387,26 @@ async function exportFilteredProjects(): Promise<void> {
     <section class="explorer panel">
       <div class="explorer__toolbar">
         <label class="search">
-          <span aria-hidden="true">⌕</span>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg>
           <span class="sr-only">搜索项目</span>
           <input
             v-model="query"
             type="search"
             aria-label="搜索项目"
-            placeholder="搜索项目、开发者、使用场景或标签…"
+            placeholder="搜项目、需求、开发者或技术"
           />
         </label>
-        <button
-          class="button"
-          :class="{ 'button--active': analysisFilter === 'stale' }"
-          :aria-pressed="analysisFilter === 'stale'"
-          type="button"
-          @click="analysisFilter = 'stale'"
-        >
-          待更新
-        </button>
-        <button
-          class="button"
-          :class="{ 'button--active': analysisFilter === 'all' }"
-          :aria-pressed="analysisFilter === 'all'"
-          type="button"
-          @click="analysisFilter = 'all'"
-        >
-          全部
-        </button>
-        <button
-          class="button"
-          :class="{ 'button--active': analysisFilter === 'approved' }"
-          :aria-pressed="analysisFilter === 'approved'"
-          type="button"
-          @click="analysisFilter = 'approved'"
-        >
-          已分析
-        </button>
-        <button
-          class="button"
-          :class="{ 'button--active': analysisFilter === 'not_analyzed' }"
-          :aria-pressed="analysisFilter === 'not_analyzed'"
-          type="button"
-          @click="analysisFilter = 'not_analyzed'"
-        >
-          待分析
-        </button>
+        <label class="analysis-filter">分析进度
+          <select v-model="analysisFilter">
+            <option value="all">全部项目</option>
+            <option value="approved">已分析</option>
+            <option value="not_analyzed">待分析</option>
+            <option value="stale">待更新</option>
+          </select>
+        </label>
       </div>
       <button class="filter-toggle" type="button" aria-controls="project-filters" :aria-expanded="showFilters" @click="showFilters = !showFilters">
         {{ showFilters ? '收起筛选' : '按领域、用户或功能筛选' }}
-        <strong v-if="!showFilters && filterCount">{{ filterCount }} 项已选</strong>
         <span aria-hidden="true">{{ showFilters ? '−' : '+' }}</span>
       </button>
       <div id="project-filters" :class="{ 'filters-closed': !showFilters }">
@@ -513,7 +462,7 @@ async function exportFilteredProjects(): Promise<void> {
           <summary>
             <span>更多筛选</span>
             <strong v-if="activeAdvancedFilterCount">
-              已启用 {{ activeAdvancedFilterCount }} 项
+              已选 {{ activeAdvancedFilterCount }} 项高级筛选
             </strong>
             <small v-else>来源、状态、运行方式、功能与技术</small>
           </summary>
@@ -587,9 +536,16 @@ async function exportFilteredProjects(): Promise<void> {
         </details>
       </div>
 
-      <div class="explorer__summary">
-        <span>找到 <strong>{{ totalResults.toLocaleString('zh-CN') }}</strong> 个项目</span>
-        <span>第 {{ page }} / {{ pageCount }} 页</span>
+      <div v-if="activeFilters.length" class="active-filters">
+        <span>已启用 {{ activeFilters.length }} 项</span>
+        <button v-for="item in activeFilters" :key="item.key" type="button"
+          @click="item.remove">
+          <span class="sr-only">取消筛选 </span>{{ item.label }} <span aria-hidden="true">×</span>
+        </button>
+      </div>
+      <div class="explorer__summary" ref="resultBar">
+        <span role="status" aria-live="polite" v-if="!loadingProjects && !loadError">找到 <strong>{{ totalResults.toLocaleString('zh-CN') }}</strong> 个项目</span>
+        <span v-if="!loadingProjects && totalResults">第 {{ page }} / {{ pageCount }} 页</span>
         <label class="sort-control">
           <span>排序</span>
           <select v-model="sort">
@@ -602,27 +558,29 @@ async function exportFilteredProjects(): Promise<void> {
         <button
           class="export-button"
           type="button"
-          :disabled="!totalResults || loadingProjects"
+          :disabled="!totalResults || loadingProjects || Boolean(loadError)"
           @click="exportFilteredProjects"
         >
           导出筛选结果 CSV
         </button>
         <div class="pagination">
-          <button type="button" :disabled="page <= 1" @click="page -= 1">上一页</button>
-          <button type="button" :disabled="page >= pageCount" @click="page += 1">下一页</button>
+          <button type="button" :disabled="loadingProjects || page <= 1" @click="changePage(page - 1)">上一页</button>
+          <button type="button" :disabled="loadingProjects || page >= pageCount" @click="changePage(page + 1)">下一页</button>
         </div>
       </div>
 
-      <DataLoadingNotice v-if="catalog && loadingProjects && !visibleProjects.length" message="正在读取匹配的项目…" />
+      <DataLoadingNotice v-if="catalog && loadingProjects" message="正在读取匹配的项目…" />
       <div v-else-if="catalog && !loadError && !totalResults" class="no-results" role="status">
         <strong>没有找到匹配的项目</strong>
         <p>试试更短的关键词，或减少筛选条件。</p>
+        <button v-if="query" type="button" class="button" @click="query = ''">移除关键词</button>
+        <button type="button" class="button" @click="clearFilters">查看全部项目</button>
       </div>
-      <div v-else class="table-wrap">
+      <div v-else-if="catalog && !loadError" class="table-wrap">
         <table>
           <thead>
             <tr>
-              <th>项目与说明</th>
+              <th>项目与用途</th>
               <th>领域</th>
               <th>产品形态</th>
               <th>{{ topicName('ai_role') }}</th>
@@ -638,7 +596,7 @@ async function exportFilteredProjects(): Promise<void> {
             >
               <td>
                 <RouterLink :to="`/projects/${project.project_id}`">
-                  <strong>{{ project.project_name }}</strong>
+                  <strong>{{ project.project_name }}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7" /></svg></strong>
                   <span>{{ project.one_sentence || '上游未提供项目说明。' }}</span>
                   <small v-if="matchedUsageContexts.length" class="usage-context">
                     场景：{{ matchedUsageContexts.join(' · ') }}
@@ -655,12 +613,33 @@ async function exportFilteredProjects(): Promise<void> {
             </tr>
           </tbody>
         </table>
+        <nav v-if="pageCount > 1" class="pagination bottom-pages" aria-label="项目翻页">
+          <a v-if="!hasActiveQuery && page > 2" :href="router.resolve(pageLocation(1)).href"
+            @click="followPage($event, 1)">首页</a>
+          <a v-if="!loadingProjects && page > 1" :href="router.resolve(pageLocation(page - 1)).href" rel="prev"
+            @click="followPage($event, page - 1)">← 上一页</a>
+          <button v-else disabled>← 上一页</button>
+          <span>第 {{ page }} / {{ pageCount }} 页</span>
+          <a v-if="!loadingProjects && page < pageCount" :href="router.resolve(pageLocation(page + 1)).href" rel="next"
+            @click="followPage($event, page + 1)">下一页 →</a>
+          <button v-else disabled>下一页 →</button>
+          <a v-if="!hasActiveQuery && page + 1 < pageCount" :href="router.resolve(pageLocation(pageCount)).href"
+            @click="followPage($event, pageCount)">末页</a>
+          <details v-if="!hasActiveQuery && page === 1 && pageCount > 10" class="jump-pages">
+            <summary>按页跳转</summary>
+            <a v-for="n in projectJumps(page, pageCount)" :key="n" :href="router.resolve(pageLocation(n)).href"
+               @click="followPage($event, n)">第 {{ n }} 页</a>
+          </details>
+        </nav>
       </div>
     </section>
   </div>
 </template>
 
 <style scoped>
+.library { gap: 18px; }
+.library :deep(.data-scope) { display: flex; flex-wrap: wrap; align-items: baseline; padding: 0; border: none; background: transparent; }
+.library :deep(.data-scope__details) { margin-left: 0; }
 .explorer {
   overflow: hidden;
 }
@@ -770,6 +749,7 @@ async function exportFilteredProjects(): Promise<void> {
   background: var(--surface-strong);
 }
 
+.search input::placeholder { color: var(--ink-faint); }
 .search:focus-within { border-color: var(--focus); }
 .search input {
   width: 100%;
@@ -778,14 +758,15 @@ async function exportFilteredProjects(): Promise<void> {
   background: transparent;
 }
 
-.button--active,
-.button--active:hover {
-  border-color: var(--ink);
-  color: var(--canvas);
-  background: var(--ink);
-}
-
+.analysis-filter, .active-filters { display: flex; gap: 8px; align-items: center; color: var(--ink-soft); font-size: 14px; }
+.analysis-filter select { min-height: 40px; padding-inline: 10px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); }
+.active-filters { flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--line); }
+.active-filters button { padding: 6px 12px; background: var(--blue-soft); color: var(--blue); border-radius: var(--radius-sm); cursor: pointer; }
+.active-filters button:hover { box-shadow: inset 0 0 0 1px var(--blue); }
+.no-results button { margin: 10px 4px 0; }
+.search input { min-width: 0; }
 .explorer__summary {
+  scroll-margin-top: 68px;
   display: flex;
   gap: 18px;
   align-items: center;
@@ -826,12 +807,20 @@ async function exportFilteredProjects(): Promise<void> {
   cursor: not-allowed;
 }
 
-.pagination button {
+.jump-pages { flex-basis: 100%; text-align: center; }
+.jump-pages summary { cursor: pointer; color: var(--blue); padding: 8px; }
+.jump-pages a { padding-inline: 10px; }
+.bottom-pages { flex-wrap: wrap; padding: 14px 0; justify-content: center; align-items: center; font-size: 14px; }
+.pagination a { display: inline-flex; align-items: center; }
+.pagination a, .pagination button {
+  min-height: 40px;
+  cursor: pointer;
   color: var(--blue);
   background: transparent;
 }
 
 .pagination button:disabled {
+  cursor: not-allowed;
   color: var(--ink-faint);
   cursor: not-allowed;
 }
@@ -875,9 +864,10 @@ td:first-child small {
   display: block;
 }
 
+td:first-child strong svg { vertical-align: middle; margin-left: 6px; }
 td:first-child strong {
   margin-bottom: 5px;
-  color: var(--ink);
+  color: var(--blue);
   font-size: 17px;
 }
 
@@ -910,7 +900,7 @@ tbody tr:hover, tbody tr:focus-within {
 @media (max-width: 980px) {
   .explorer__summary { flex-wrap: wrap; gap: 10px 16px; }
   .search { flex-basis: 100%; }
-  .explorer__toolbar .button { flex: 1; padding-inline: 5px; }
+  .analysis-filter { width: 100%; justify-content: space-between; }
   table, tbody { display: block; min-width: 0; }
   thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   tr { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 22px 16px; border-bottom: 1px solid var(--line); }
@@ -938,12 +928,15 @@ tbody tr:hover, tbody tr:focus-within {
   }
 
   .filter-row .button { align-self: end; min-height: 38px; }
+  .active-filters button { min-height: 42px; }
   .advanced-filters summary small, .filters-closed { display: none; }
   .filter-toggle { display: flex; width: 100%; min-height: 44px; padding: 10px 14px; justify-content: space-between; color: var(--blue); background: var(--surface); font-size: 14px; cursor: pointer; }
   .explorer__summary { align-items: center; padding: 12px; gap: 8px 12px; }
   .sort-control { order: 1; }
   .export-button { order: 2; }
   .pagination { gap: 2px; margin-left: auto; }
+  .bottom-pages { gap: 4px 12px; }
+  .bottom-pages > span { order: -1; flex-basis: 100%; text-align: center; color: var(--ink-soft); }
   .pagination button { padding-inline: 2px; }
 
   .advanced-filters__grid {

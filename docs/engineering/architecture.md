@@ -179,10 +179,11 @@ Source、每项目当前 Insight、当前确定性 Analytics、每个报告范�
   程序释放预约、加入有界项目重试队列并立即补位，只有重试耗尽才汇总为 attention；Main Session
   只监督低频心跳、系统性异常和语义检查点；
 - 程序化单项目 Worker 忽略桌面用户配置与用户/项目 execpolicy rules，并禁用 Apps、插件/MCP、
-  多 Agent、Goals、Hooks、多媒体和工作区依赖等无关宿主；保留 GPT-6.2 Sol 的 `code_mode_only`
+  多 Agent、Goals、Hooks、多媒体和工作区依赖等无关宿主；保留 GPT-6.3 Astra 的 `code_mode_only`
   必需 code-mode host，以提供内置文件/Shell
-  与 live Web Search。Windows Worker 显式使用 `unelevated` workspace-write 沙箱，避免忽略用户
-  配置后退化为只读；共享仓库可读，写权限仍限于当前单项目 Run。监督器的
+  与 live Web Search。Windows Worker 默认使用 `unelevated`，也可在验证隔离后指定
+  `CID_INSIGHTS_WINDOWS_SANDBOX=mxc`。两种模式都使用 workspace-write，允许读取共享仓库，
+  写权限仍限于当前单项目工作区。监督器的
   确定性 Pipeline 子命令直接复用当前 Python，避免每项校验和晋级再派生 `uv run` 进程及共享缓存竞争；
 - 专用进度文档始终投影当前存活的内容刷新 Campaign。历史 Pilot 的补充审计只更新其样本记录，
   不得覆盖全局游标中的当前 Campaign；
@@ -279,8 +280,8 @@ LLM Insight。后台程序维护的隔离 Codex Worker 是大型 Campaign 的默
 Desktop 内置独立子 Session 是小范围交互与恢复入口。两者共用工程 Prompt、Job、Schema 与校验器，产物
 通过认证 API 上传。服务器不执行 LLM，Windows Agent 不持有数据库凭据。
 
-模型按任务角色固定：单项目 Insight 使用 `gpt-6.2-sol` / `medium` / Standard；周报、
-月报、趋势和其他宏观 Insight 使用 `gpt-6.2-sol` / `medium` / Standard。Standard 表示 Fast
+模型按任务角色固定：单项目 Insight 使用 `gpt-6.3-astra` / `medium` / Standard；周报、
+月报、趋势和其他宏观 Insight 使用 `gpt-6.3-astra` / `medium` / Standard。Standard 表示 Fast
 关闭；Job 记录期望策略，Agent Run 记录实际策略，Finalize 和 API 提交均校验二者一致。
 
 实现内部保持单向依赖：
@@ -321,6 +322,9 @@ PostgreSQL Adapter，但当前不维护未使用的 PostgreSQL 实现或兼容�
 - 上传计划按 SHA-256 复用持久 Blob 与同一 Release 已暂存正文；缺失正文按有界批次幂等暂存，
   完整校验路径、字节数和 SHA-256 后原子切换当前 Release；
 - 禁止完整 `canonical.json`、`projects.json`、observations 和 association rules，单文档上限 500 KB；
+- 快照图预览的指标和来源版本仅对应显示行，完整结果按页提供；图表下钻按实际字节量选择固定行步长。
+  报告在统计冻结后生成，因此浏览器投影的复用同时校验数据版本、投影版本与报告指纹。
+  报告变化只更新本地浏览器投影，不重算统计；同版本替换失败时恢复上一份投影。
 - Serving Bundle 只用于本地预览与静态部署；新 Bundle 原子切换后删除旧 Bundle。
 
 #### Presentation

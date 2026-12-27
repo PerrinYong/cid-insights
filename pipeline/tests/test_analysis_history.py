@@ -97,3 +97,24 @@ def test_history_writes_human_and_machine_readable_indexes(tmp_path: Path) -> No
     assert "execution_surface" in csv_content
     assert "orchestration_prompt" in csv_content
     assert "artifact_directory" in csv_content
+
+
+def test_history_projects_current_path_without_touching_original_execution(tmp_path: Path) -> None:
+    analysis_root = tmp_path / "analysis-artifacts"
+    legacy = analysis_root / "project-demo/analysis-project-demo-20260729"
+    shutil.copytree(ANALYSIS_BUNDLE_FIXTURE, legacy)
+    history = build_analysis_history(
+        analysis_root=analysis_root,
+        runs_root=tmp_path / "runs",
+        quality_policy_path=QUALITY_POLICY_PATH,
+    )
+    recorded = history.executions[0].model_dump_json()
+    (legacy / "analysis-execution.json").write_text(recorded, encoding="utf-8")
+    current = legacy.rename(legacy.parent / "current")
+    migrated = build_analysis_history(
+        analysis_root=analysis_root,
+        runs_root=tmp_path / "runs",
+        quality_policy_path=QUALITY_POLICY_PATH,
+    )
+    assert migrated.executions[0].artifact_directory == "project-demo/current"
+    assert (current / "analysis-execution.json").read_text(encoding="utf-8") == recorded
