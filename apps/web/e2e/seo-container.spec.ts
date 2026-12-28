@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
-const origin = process.env.CID_WEB_BASE_URL === 'http://127.0.0.1:43882'
-  ? 'http://127.0.0.1:43882' : 'http://127.0.0.1:43881'
+const origin = ['http://127.0.0.1:43881', 'http://127.0.0.1:43882', 'http://127.0.0.1:43883']
+  .find(url => url === process.env.CID_WEB_BASE_URL) ?? 'http://127.0.0.1:43881'
 test.skip(process.env.CID_WEB_BASE_URL !== origin, 'Requires the local SEO test containers')
 
 test('reviewed report topics, English project evidence and scoped trend references', async ({ page, request }) => {
@@ -328,4 +328,52 @@ test('English research pages keep table content and request no full project inde
     expect(reads.filter(path => path.includes('/research-pages/' + group + '/'))).toHaveLength(1)
   }
   expect(reads.filter(path => /\/projects\/(references\.json|search|pages|names|project-)/.test(path))).toEqual([])
+})
+
+test('English table links and history reuse the release index and both visited pages', async ({ page }) => {
+  test.setTimeout(90_000)
+  const reads: string[] = []
+  // Routing disables the HTTP cache. Revisited pages must not even issue a fetch.
+  await page.route('**/api/v1/web-releases/**', route => {
+    reads.push(new URL(route.request().url()).pathname)
+    return route.continue()
+  })
+  const pager = page.locator('.en-body .en-pager')
+  const table = page.locator('.en-body table')
+  const click = (name: string) => pager.getByRole('link', { name, exact: true }).click()
+  for (const [path, group, index, id] of [
+    ['relationships', 'matrices', 'matrices', 'primary_domain__pricing_model'],
+    ['research/chart-datasets', 'chart-datasets', 'charts', 'chart-dataset-snapshot-pricing_model'],
+  ]) {
+    for (const first of [1, 2]) {
+      reads.length = 0
+      const base = '/en/analytics/' + path + '/' + id
+      const url = (n: number) => base + (n === 1 ? '' : '?page=' + n)
+      await page.goto(url(first))
+      await expect(pager).toContainText('Page ' + first + ' of')
+      const release = await page.locator('html').getAttribute('data-cid-release')
+      const root = '/api/v1/web-releases/' + release + '/'
+      const catalog = root + 'documents/analytics/' + index + '/index.json'
+      const projection = root + 'research-pages/' + group + '/' + id + '/'
+      expect(reads.splice(0).sort()).toEqual([catalog, projection + first].sort())
+      const original = await table.innerHTML()
+      const other = 3 - first
+      await click(first === 1 ? 'Next' : 'Previous')
+      await expect(pager).toContainText('Page ' + other + ' of')
+      expect(reads.splice(0)).toEqual([projection + other])
+      const adjacent = await table.innerHTML()
+      expect(adjacent === original).toBe(false)
+      await click(first === 1 ? 'Previous' : 'Next')
+      await expect(page).toHaveURL(url(first))
+      await expect(pager).toContainText('Page ' + first + ' of')
+      expect(await table.innerHTML() === original).toBe(true)
+      await page.goBack()
+      await expect(pager).toContainText('Page ' + other + ' of')
+      expect(await table.innerHTML() === adjacent).toBe(true)
+      await page.goForward()
+      await expect(pager).toContainText('Page ' + first + ' of')
+      expect(await table.innerHTML() === original).toBe(true)
+      expect(reads).toEqual([])
+    }
+  }
 })

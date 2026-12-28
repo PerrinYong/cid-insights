@@ -154,6 +154,17 @@ async function versionedDataUrl(relativePath: string): Promise<string> {
   return `${dataRoot}/${currentVersion.data_version}/${relativePath}`
 }
 
+// English tables revisit the same index and page via links and history. Share parsed
+// responses within this document only, keyed by the exact release URL used for preload.
+const tableIndexes = new Map([
+  ['analytics/matrices/index', 'matrices'],
+  ['analytics/charts/index', 'charts'],
+  ['research/index', 'collections'],
+])
+const tableIndex = recentDetails<Record<string, unknown>>(tableIndexes.size)
+type ExamplePage = ResearchResultPage & { release_id: string; example_names: Record<string, string> }
+const tablePage = recentDetails<ExamplePage>(4)
+
 // Same release pin as the Chinese views. Only the page resolver constructs document paths.
 export async function readPublicDocument<T>(path: string): Promise<T | null> {
   if (!/^[a-z0-9_-]+(?:\/[a-z0-9_-]+)*$/i.test(path)) throw new Error('Invalid document path')
@@ -162,12 +173,28 @@ export async function readPublicDocument<T>(path: string): Promise<T | null> {
     const { release_id, data_version } = await loadCurrentVersion()
     if (!release_id) throw new Error('Missing release')
     const url = `${apiBaseUrl}/api/v1/web-releases/${encodeURIComponent(release_id)}/${path}`
-    const page = await fetchJson<ResearchResultPage & { release_id: string }>(url)
-    if (page.release_id !== release_id || page.data_version !== data_version) throw new Error('Mixed releases')
-    return page as T
+    return tablePage(url, async () => {
+      const data = await fetchJson<ExamplePage>(url)
+      if (data.release_id !== release_id || data.data_version !== data_version) throw new Error('Mixed releases')
+      const [, , collection, number] = path.split('/')
+      if (data.collection !== collection || data.page !== Number(number) || !Number.isSafeInteger(data.page_count) ||
+          data.page_count < data.page || !Array.isArray(data.items) || !data.example_names)
+        throw new Error('Incomplete research page')
+      return data
+    }) as Promise<T>
   }
   if (apiBaseUrl && path === 'projects/references') throw new Error('Use scoped project names')
-  const response = await fetch(await versionedDataUrl(path + '.json'))
+  const url = await versionedDataUrl(path + '.json')
+  const list = tableIndexes.get(path)
+  if (apiBaseUrl && list) {
+    return tableIndex(url, async () => {
+      const data = await fetchJson<Record<string, unknown>>(url)
+      if (data.data_version !== (await loadCurrentVersion()).data_version) throw new Error('Mixed releases')
+      if (!Array.isArray(data[list])) throw new Error('Incomplete research index')
+      return data
+    }) as Promise<T>
+  }
+  const response = await fetch(url)
   if (response.status === 404) return null
   if (!response.ok) throw new Error('Document unavailable')
   const data = await response.json()
@@ -534,10 +561,14 @@ async function loadScopedProjects(scope: string): Promise<ProjectReferencePayloa
 // Concurrent navigation and view requests share one parse of each versioned detail.
 function recentDetails<T>(limit: number) {
   const entries = new Map<string, Promise<T>>()
-  return (url: string) => {
+  return (url: string, load = () => fetchJson<T>(url)) => {
     const cached = entries.get(url)
-    if (cached) return cached
-    const request = fetchJson<T>(url)
+    if (cached) {
+      entries.delete(url)
+      entries.set(url, cached)
+      return cached
+    }
+    const request = load()
     entries.set(url, request)
     if (entries.size > limit) entries.delete(entries.keys().next().value!)
     void request.catch(() => { if (entries.get(url) === request) entries.delete(url) })
