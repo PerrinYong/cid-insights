@@ -1,4 +1,5 @@
 import { english } from '@/locale'
+import { aboutEn } from '@/content/about'
 import { watchEffect } from 'vue'
 import { useRoute, type RouteLocationNormalized } from 'vue-router'
 
@@ -48,6 +49,7 @@ export function applyHead(route: RouteLocationNormalized, page: Page) {
 export function routeHead(route: RouteLocationNormalized) {
   const path = route.path.replace(/\/+$/, '') || '/'
   if (english) {
+    if (path === '/about') return applyHead(route, aboutEn.page)
     if (document.documentElement.dataset.cidPath !== path) {
       applyHead(route, { title: 'Loading', heading: '', description: 'Loading CID Insights', exclude: true })
     }

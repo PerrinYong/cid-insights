@@ -8,9 +8,12 @@ export function allowedOrigin(environment: 'production' | 'staging', url: Locati
     : ['localhost', '127.0.0.1'].includes(url.hostname)
 }
 
-export function readConsent(storage: Pick<Storage, 'getItem'>): ConsentState {
+export type AnalyticsPreference = ConsentState | 'automatic'
+
+export function readConsent(storage: Pick<Storage, 'getItem'>): AnalyticsPreference {
   try {
     const value = storage.getItem(consentKey)
+    if (value === null) return 'automatic'
     if (value === 'granted' || value === 'denied' || value === 'withdrawn') return value
   } catch { /* Storage is optional. */ }
   return 'unknown'
@@ -18,7 +21,7 @@ export function readConsent(storage: Pick<Storage, 'getItem'>): ConsentState {
 
 // Both editions use the same closed set of route names. Never use a URL or a document title.
 const paths = new Map(Object.entries({
-  overview: '/', projects: '/projects', project: '/projects/detail',
+  overview: '/', about: '/about', projects: '/projects', project: '/projects/detail',
   reports: '/reports', 'macro-report': '/reports/detail', analytics: '/analytics',
   'analytics-overview': '/analytics/overview', 'analytics-monthly': '/analytics/monthly',
   trends: '/analytics/trends', 'signal-detail': '/analytics/trends/detail',

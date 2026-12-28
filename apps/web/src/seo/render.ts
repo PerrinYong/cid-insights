@@ -1,4 +1,5 @@
 import { projectPage } from './project-page'
+import { aboutPage } from './about'
 import { reportPage } from './report-page'
 import { catalogEn, notFoundEn, unavailableEn } from '@/english/catalog'
 import type {
@@ -125,6 +126,7 @@ async function reports(id: string | undefined, query: Query, read: ReadDocument)
 }
 
 export async function resolvePage(path: string, query: Query, read: ReadDocument): Promise<Result> {
+  if (path === '/about') return aboutPage(false)
   const page = catalog[path]
   const n = pagination(path, query)
   if (!n) return notFound

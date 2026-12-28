@@ -1,4 +1,5 @@
 import values from './values.json'
+import { aboutEn } from '@/content/about'
 import type { Page } from '@/seo/pages'
 
 export function page(heading: string, description: string, title = heading, exclude = false): Page {
@@ -35,6 +36,7 @@ export const catalogEn: Record<string, Page> = {
   '/reports': page('Research reports',
     'Read monthly observations, longer comparisons and in-depth studies of Chinese independent software. Follow the evidence back to individual projects.',
     'Chinese indie developer reports and product research'),
+  '/about': aboutEn.page,
 }
 
 export const notFoundEn = page('Page not found', 'This address is missing from the current public edition. Try the project directory or reports.', undefined, true)

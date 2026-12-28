@@ -3,7 +3,7 @@ import { attribution, outboundDomain, publicPage } from './policy'
 
 type Page = NonNullable<ReturnType<typeof publicPage>>
 
-// Only created for an opted-in public reader. The caller owns withdrawal and route changes.
+// The caller applies the public route, opt-out and browser privacy checks before loading the SDK.
 export function startReader(config: NonNullable<typeof __CID_FORMAMI__>, english: boolean) {
   const entry = attribution(document.referrer, new URLSearchParams(location.search).get('utm_medium'))
   const staging = config.environment === 'staging'

@@ -9,7 +9,7 @@ import { routeHead } from '@/seo/head'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL + (english ? 'en/' : '')),
   routes: english ? routes.filter(row => !row.path.startsWith('/admin/')).map(row =>
-    row.redirect ? row : { path: row.path, name: row.name, meta: row.meta, component: () => import('@/views/EnglishView.vue') }) : routes,
+    row.redirect || row.name === 'about' ? row : { path: row.path, name: row.name, meta: row.meta, component: () => import('@/views/EnglishView.vue') }) : routes,
   async scrollBehavior(to, from, savedPosition) {
     // EnglishView replaces the page with a loading notice during navigation. A saved
     // scroll offset would be clamped to zero until the destination is rendered.

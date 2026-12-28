@@ -27,16 +27,21 @@ const tracker = `
     }
   }`
 try {
-  const scenarios = captured ? ['allow', 'mobile'] : ['allow', 'mobile', 'dnt', 'late', 'offline', '429', '503', 'timeout']
+  const scenarios = captured ? ['auto', 'mobile'] : ['auto', 'mobile', 'dnt', 'gpc', 'denied', 'withdrawn', 'late', 'offline', '429', '503', 'timeout']
   for (const scenario of scenarios) {
     const context = await browser.newContext({ baseURL, serviceWorkers: 'block', ...(scenario === 'mobile' ? devices['Pixel 7'] : {}) })
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', () => errors.push('page error'))
-    await page.addInitScript(dnt => {
+    await page.addInitScript(mode => {
       window.samples = []
-      if (dnt) Object.defineProperty(navigator, 'doNotTrack', { value: '1' })
-    }, scenario === 'dnt')
+      if (mode === 'dnt') Object.defineProperty(navigator, 'doNotTrack', { value: '1' })
+      if (mode === 'gpc') Object.defineProperty(navigator, 'globalPrivacyControl', { value: true })
+      if (['denied', 'withdrawn'].includes(mode)) {
+        const key = 'cid-insights:staging:analytics:v1'
+        if (!localStorage.getItem(key)) localStorage.setItem(key, mode)
+      }
+    }, scenario)
     let loads = 0
     let sends = 0
     let started
@@ -66,23 +71,34 @@ try {
         ? 'window.formami={track:()=>new Promise(()=>{})}' : captured || tracker })
     })
     const zh = scenario === 'mobile'
-    await page.goto(zh ? '/projects' : '/en/projects?utm_medium=email&ref=private#private')
+    await page.goto(zh ? '/' : '/en/projects?utm_medium=email&ref=private#private', { waitUntil: 'domcontentloaded' })
     const privacy = page.locator('.privacy summary')
-    await privacy.click()
-    assert.equal(loads, 0)
-    assert.equal(sends, 0)
-    if (scenario === 'dnt') {
+    await privacy.waitFor()
+    if (['dnt', 'gpc', 'denied', 'withdrawn'].includes(scenario)) {
+      await privacy.click()
+      await page.locator('.nav-links a[href$="/reports"]').click()
+      await page.waitForURL(/\/reports$/)
+      await page.locator('main h1').waitFor()
+      assert.equal(loads + sends, 0)
+    }
+    if (scenario === 'dnt' || scenario === 'gpc') {
       assert.equal(await page.locator('.privacy button').count(), 0)
     } else {
-      await page.getByRole('button', { name: zh ? '拒绝' : 'Decline' }).click()
-      assert.equal(loads, 0)
-      await page.getByRole('button', { name: zh ? '同意统计' : 'Allow analytics' }).click()
+      if (scenario === 'denied' || scenario === 'withdrawn') {
+        await page.getByRole('button', { name: 'Turn on analytics' }).click()
+      }
       await Promise.race([loading, page.waitForTimeout(3000)])
+      assert.ok(loads > 0)
+      if (scenario === 'auto' || zh) {
+        await page.waitForFunction(() => window.samples.length >= 2)
+        assert.equal(await page.evaluate(() => localStorage.getItem('cid-insights:staging:analytics:v1')), null)
+        assert.equal(await page.evaluate(() => window.samples.find(row => !row.name).url), zh ? '/' : '/en/projects')
+      }
+      if (!await page.locator('.privacy').evaluate(element => element.open)) await privacy.click()
       if (['offline', '429', '503'].includes(scenario)) {
         await page.waitForFunction(() => !document.querySelector('script[data-analytics-provider]'))
       }
-      if (scenario === 'allow' || zh) {
-        await page.waitForFunction(() => window.samples.length >= 2)
+      if (scenario === 'auto' || zh) {
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
         if (!zh) {
           const startedAt = Date.now()
@@ -114,7 +130,9 @@ try {
         await page.locator('.nav-links a[href$="/reports"]').click()
         await page.waitForURL(/\/reports$/)
         await page.locator('main h1').waitFor()
-        if (scenario === 'allow' || zh) {
+        if (scenario === 'auto' || zh) {
+          await page.locator('.nav-actions a[href$="/about"]').click()
+          await page.waitForURL(/\/about$/)
           await page.locator('a[href="https://perrinyong.com/"]').evaluate(a => {
             a.addEventListener('click', event => event.preventDefault(), { once: true })
             a.click()
@@ -125,7 +143,7 @@ try {
       }
       if (scenario === 'timeout') await page.waitForTimeout(2100)
       assert.ok(loads >= 1)
-      const revoke = page.getByRole('button', { name: zh ? '撤回同意并刷新' : 'Withdraw and reload' })
+      const revoke = page.getByRole('button', { name: zh ? '关闭统计并刷新' : 'Turn off analytics and reload' })
       await revoke.waitFor()
       if (['offline', '429', '503'].includes(scenario)) {
         await page.waitForFunction(() => !document.querySelector('script[data-analytics-provider]'))
@@ -135,6 +153,7 @@ try {
       const sentBefore = sends
       await Promise.all([page.waitForEvent('load'), revoke.click().then(release)])
       await privacy.waitFor()
+      assert.equal(await page.evaluate(() => localStorage.getItem('cid-insights:staging:analytics:v1')), 'withdrawn')
       await page.locator('.nav-links a[href$="/analytics"]').click()
       await page.waitForURL(/\/analytics$/)
       assert.equal(loads, before)

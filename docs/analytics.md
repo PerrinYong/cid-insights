@@ -1,6 +1,6 @@
 # CID Insights 用户行为分析
 
-**Global Staging 已真实入库并通过 API 验收。正式 Website 已独立创建，生产构建已配置 Global，访客主动同意后才采集。** 2026-12-28，Owner 指定使用 Global，产品仍部署在中国大陆。
+**Global Staging 已真实入库并通过 API 验收。** 当前源码在公开页面默认启用统计。已发布的 `9fed829` 仍需访客主动开启。2026-12-28，Owner 指定使用 Global，产品仍部署在中国大陆。
 
 ## Website 与构建
 
@@ -8,26 +8,27 @@
 | --- | --- |
 | 产品 / 域名 / 责任人 | CID Insights · `cid-insights` · `cidinsight.cn` · Web 维护者 |
 | 分析服务 | [Global Formami](https://umami.seetheforest.net)，不依据语言、IP 或故障切区 |
-| Staging | [cid-insights-staging](https://umami.seetheforest.net/websites/fa95416d-6933-4f64-8e59-3212b4a01cf0)，通过可信脚本查重建站并回读，公开 ID 来自 `CID_FORMAMI_STAGING_ID` |
-| Production | [cid-insights-production](https://umami.seetheforest.net/websites/18cddd3b-a9ca-4d27-bb8b-73ec0817b8ae)，由 ProductAnalytics 负责人创建，公开 ID 来自 `CID_FORMAMI_PRODUCTION_ID`，已只读验证 |
+| 站点归属 | Global 的 `admin` 个人空间。在 [Websites](https://umami.seetheforest.net/websites) 搜索 `cid-insights`，可直接切换两个环境 |
+| Staging | [cid-insights-staging](https://umami.seetheforest.net/websites/fa95416d-6933-4f64-8e59-3212b4a01cf0)，仅本地测试使用 `CID_FORMAMI_STAGING_ID` |
+| Production | [cid-insights-production](https://umami.seetheforest.net/websites/18cddd3b-a9ca-4d27-bb8b-73ec0817b8ae)，线上中英文站统一使用 `CID_FORMAMI_PRODUCTION_ID` |
 | 依赖 | `@seetheforest/formami-sdk/web`，npm latest 核对为 0.1.3，精确版本、来源与 SHA-512 见 [lockfile](../apps/web/package-lock.json)，Schema 与 Policy 均为 1 |
 | 版本 | `CID_FORMAMI_VERSION` 取本次 Git SHA，7–40 位小写十六进制。未提交测试基于 HEAD，不代表已发布版本 |
-| 采集范围 | 仅公开路由且主动同意后。`formami-staging` 仅 localhost / 127.0.0.1，`formami-production` 仅 https://cidinsight.cn |
+| 采集范围 | 仅公开路由，尊重浏览器隐私信号和历史关闭选择。`formami-staging` 仅 localhost / 127.0.0.1，`formami-production` 仅 https://cidinsight.cn |
 | 隔离 | 普通 npm 构建关闭，国内生产 Docker 构建使用 Global Production ID。显式候选产物各在 `apps/web/node_modules/.tmp/<mode>`。离线测试另用 formami-offline 和随机测试 ID |
 
 npm Registry 的正式包优先于笔记中的 0.1.2 和本地未发布的 0.1.4。接入遵循 ProductAnalytics 的个人实例文档、SDK 接入手册、注册表、隐私规则与 Formami Agent API。未修改控制工程或 SDK。
 
 ## Consent 与身份
 
-中英文页脚的“隐私与访问统计 / Privacy & analytics”可同意、拒绝和撤回。默认 unknown，DNT 或 GPC 启用时不加载 Tracker。选择存于浏览器 `cid-insights:<staging 或 production>:analytics:v1`，键随政策版本变化。拒绝不影响阅读、检索或导出。撤回调用 setConsent、停止监听并清队列，刷新以清除 Tracker 会话，其他标签页监听变更。Staging 重新同意后新建运行标记。选择保存到更改或清除。撤回停止后续采集，不自动删除已入库的历史数据。
+中英文页脚的“隐私与访问统计 / Privacy & analytics”可关闭或重新开启统计。首次访问没有记录时使用 `automatic`，不会把默认值写成访客明确同意。沿用 `cid-insights:<staging 或 production>:analytics:v1`。已有 `denied`、`withdrawn`、DNT 或 GPC 信号、存储读取异常或未知记录均阻止自动加载。关闭后停止监听并清队列，保存成功时刷新，其他标签页监听变更。保存失败时当前页仍停止统计并提示访客。清除站点数据后恢复默认值。关闭不删除已入库的历史数据。
 
-采用未登录、未绑定账号的会话级统计。Website、Session、Visit 及事件标识可关联浏览路径，不能可靠识别跨设备自然人。网站不调用 identify，无安装 ID、账户 ID、持久行为队列或设备指纹。后台管理路由和未知路由不计。SDK 只在同意后异步加载，单一实例，手动 PV，禁用自动采集、性能和 UTM 透传。内存队列 32，等待单次 Tracker 调用上限 2 秒，超时不保证取消底层网络。产品不等待 flush，不因上报异常阻塞读写。重新使用普通构建即可关闭，不删除历史数据。
+采用未登录、未绑定账号的会话级统计。Website、Session、Visit 及事件标识可关联浏览路径，不能可靠识别跨设备自然人。网站不调用 identify，无安装 ID、账户 ID、持久行为队列或设备指纹。后台管理路由和未知路由不计。通过上述检查后异步加载一个 SDK 实例。应用按路由记录 PV，关闭 Tracker 自带的自动上报以避免重复，禁用性能和 UTM 透传。内存队列 32，等待单次 Tracker 调用上限 2 秒，超时不保证取消底层网络。产品不等待 flush，不因上报异常阻塞读写。重新使用普通构建即可关闭，不删除历史统计。
 
 ## 事件和字段
 
 | 事实 | 位置与口径 |
 | --- | --- |
-| 页面访问 | [index.ts](../apps/web/src/analytics/index.ts) 路由成功或首次同意，路径改变才重记。查询、哈希、同页翻页不新增 PV。动态详情按类型归并，标题固定为 CID Insights |
+| 页面访问 | [index.ts](../apps/web/src/analytics/index.ts) 首次进入公开页面或重新开启统计时记录，路径改变才重记。查询、哈希、同页翻页不新增 PV。动态详情按类型归并，标题固定为 CID Insights |
 | 页面阅读 | [reader.ts](../apps/web/src/analytics/reader.ts) 的 `page_summary` 在进入、累计活跃达到 10 秒、隐藏及切页时记累计快照。page_id 为随机页面 UUID，snapshot_seq 递增，page_key 为语言与路由名。visible_ms 和 active_ms 上限 24 小时。滚动后记录最大视口底部百分比，未滚动时深度记 0。game_available 固定 false |
 | 下载意向 | 中英文 ProjectsView.exportFilteredProjects 与 EnglishView.exportMatches 开始时触发 `download_clicked`，artifact_type 为 projects_csv，channel 为 directory。下载完成和保存结果未知 |
 | 有价值外链 | `outbound_link_clicked`，ProjectView、ReportsView、EnglishView 和 AppShell 中的项目、证据、作者、上游入口。link_category 为 project、evidence、author、directory。仅记录白名单 HTTPS 主机，不记录 URL 路径和点击后的行为 |
@@ -47,31 +48,19 @@ npm Registry 的正式包优先于笔记中的 0.1.2 和本地未发布的 0.1.4
 
 ## 可信查询与 Staging 验收
 
-ProductAnalytics 维护者已为两套环境分别创建普通账号和可撤销 Key。账号与站点一一对应，Key 继承账号写权限，勿给账号添加其他产品。撤销入口为该账号的 [Global API Keys](https://umami.seetheforest.net/settings/api-keys)。仅 Python 管理进程从受限、Git 忽略的文件读取 `FORMAMI_API_TOKEN`，也可由可信环境直接注入。传入文件时失败即停止，不回退到环境中的其他账号。禁止粘贴密钥进聊天、命令、客户端、构建环境或 Git。脚本不跟随重定向，不使用 SSH 或数据库。
-
-```powershell
-# 仓库根目录，使用工程 Python 3.12+ 环境。仅传路径
-$privateConfig = 'E:/1-Projects/ProductAnalytics/.local/cid-insights-staging/formami-global.env'
-$site = .venv/Scripts/python.exe scripts/formami.py check --token-file $privateConfig | ConvertFrom-Json
-if ($LASTEXITCODE -or -not $site.id) { throw 'Staging verification failed' }
-.venv/Scripts/python.exe scripts/formami.py report --token-file $privateConfig --start-ms 1798395996776 --end-ms 1798396030000
-
-# 生产只读查询
-$prodConfig = 'E:/1-Projects/ProductAnalytics/.local/cid-insights-production/formami-global.env'
-.venv/Scripts/python.exe scripts/formami.py report --environment production --token-file $prodConfig --days 7
-```
+2026-12-28 将两个已有站点原地转给 `admin`，保留 Website ID、域名及历史统计。Formami API Key 继承所属账号权限。原两把 Key 已保留，原账号已无站点查询权。当前由 `admin` 在后台查看统计，项目脚本查询暂停。不要把管理员凭据复制到项目、构建或客户端。浏览器采集只需公开配置。
 
 [formami.py](../scripts/formami.py) 仅提供 GET。按所选环境校验 Global、唯一站名、域名及固定 ID，默认 staging。可用 `--days`（1–90，默认 7）或 UTC 毫秒起止时间限定窗口。realtimeTotals 始终是当前实时值。调用 stats、realtime、pageviews、events/series、metrics、funnels/stats、retention 和 event-data-pivot。前 50 排名，不输出会话明细。单次查询最多 60 请求、每接口 20 页、每页 100 行、响应 5 MiB、总时间预算 120 秒。超限缩短窗口，权限或契约错误不可解释为零。不要将查询脚本或其环境嵌入 Web 和构建作业。
 
 ```powershell
-# 同一终端只使用 --token-file，不设置管理密钥环境变量
-$env:CID_FORMAMI_STAGING_ID = $site.id
+# 在仓库根目录使用公开测试站 ID，无需管理密钥
+$env:CID_FORMAMI_STAGING_ID = 'fa95416d-6933-4f64-8e59-3212b4a01cf0'
 $env:CID_FORMAMI_VERSION = git rev-parse HEAD
 npm --prefix apps/web run build:staging
 npm --prefix apps/web run preview:staging
 ```
 
-真实验收顺序为检查无同意零请求、同意后中英文项目库、搜索、CSV、详情交互阅读 10 秒、报告、外链、撤回并继续导航。核对 Network 与后台 realtime、页面和事件、版本及渠道、会话范围、两步漏斗和留存查询。SDK 入队或 HTTP 200 均不能证明入库。次日按真实回访观察，不伪造时间或固定匿名身份。
+先验证新上下文无需点击即收到一条 PV 和阅读快照，再检查中英文项目库、搜索、CSV、详情交互阅读 10 秒、报告、外链、关闭并继续导航。历史拒绝、历史撤回、DNT 和 GPC 各自验证零请求。核对 Network 与后台 realtime、页面和事件、版本及渠道、会话范围、两步漏斗和留存查询。SDK 入队或 HTTP 200 均不能证明入库。次日按真实回访观察，不伪造时间或固定匿名身份。
 
 ## 正式候选与回滚
 
@@ -86,9 +75,9 @@ npm --prefix apps/web run build:formami-production
 
 [部署控制面](../scripts/deployment.py) 在 [公开构建配置](../deploy/build.cn.env) 中指定 `CID_FORMAMI_PRODUCTION_ID`。实际使用的构建配置及部署校验配置（`.local/production.cn.env` 或对应受控文件）需设置相同的公开 ID。若使用 `.local/build.cn.env`，它完整替代公开构建配置。镜像版本取 Git SHA，Docker 仅向 Web 构建传入公开参数。镜像标签 `cid.formami` 和发布清单 `formami_website` 记录 ID 或 off，校验不一致时拒绝发布。默认关闭的旧包可没有此字段。不要把管理密钥传入 Docker、Jenkins 或应用。
 
-发布时先小范围检查真实同意、来源、事件新鲜度、版本、首屏耗时和禁传字段。回滚时将构建和部署校验配置中的公开 ID 同步置空并重建，或恢复此前未开启的应用版本。无需修改数据版本，不跨区补发，不删除历史统计。
+发布前复核向 Global 发送会话数据的处理依据及告知要求。发布时先小范围检查默认启动、关闭、来源、事件新鲜度、版本、首屏耗时和禁传字段。回滚时将构建和部署校验配置中的公开 ID 同步置空并重建，或恢复此前未开启的应用版本。无需修改数据版本，不跨区补发，不删除历史统计。
 
-## 2026-12-28 验收记录
+## 2026-12-28 原主动开启版本验收记录
 
 - Staging 先查重再建站，创建后按站名、ID 和域名回读。北京时间 02:26:36.776 至 02:27:10 两条合成旅程使用真实 Global Tracker 和收集接口，英文桌面与中文模拟手机各 11 条 HTTP 200。独立窗口排除了之前两次中断留下的 12 条记录，未删除测试数据。
 - API 复查得到 6 PV、2 visits、2 个未绑定账号的会话、12 条 page_summary、2 次 CSV 意向、2 次作者链接点击。自定义事件全为 staging 和 synthetic=true，共两个 run_id。6 个页面实例均对应测试基线 `ace64c8b5e363493322cacf60d097bc3620d179c` 与受控 email 渠道。回读 0 条查询串、0 个 distinctId，详情均为归并路径。

@@ -39,6 +39,7 @@ const currentSection = computed(() => route.meta.navSection)
       </nav>
 
       <div class="nav-actions">
+        <RouterLink class="about-link" to="/about">{{ english ? 'About' : '关于' }}</RouterLink>
         <a v-if="!route.path.startsWith('/admin/')" class="language" :href="switchUrl(route.fullPath)"
           :lang="english ? 'zh-CN' : 'en'" :hreflang="english ? 'zh-CN' : 'en'"
           :aria-label="english ? '切换到中文' : 'Switch to English'">{{ english ? '中文' : 'EN' }}</a>
@@ -135,6 +136,7 @@ const currentSection = computed(() => route.meta.navSection)
   justify-content: flex-end;
 }
 
+.about-link,
 .language {
   display: grid;
   place-items: center;
@@ -143,7 +145,8 @@ const currentSection = computed(() => route.meta.navSection)
   font-size: 13px;
   font-weight: 600;
 }
-.language:hover { color: var(--blue); }
+.about-link { padding-inline: 5px; white-space: nowrap; }
+.about-link:hover, .about-link.router-link-active, .language:hover { color: var(--blue); }
 
 .icon-button {
   display: inline-flex;
@@ -165,7 +168,7 @@ const currentSection = computed(() => route.meta.navSection)
   stroke-width: 1.8;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 920px) {
   .top-nav__inner {
     grid-template-columns: auto 1fr auto;
   }
@@ -191,7 +194,7 @@ const currentSection = computed(() => route.meta.navSection)
   .nav-links { gap: 0; justify-content: space-evenly; }
   .nav-links a { flex-shrink: 0; font-size: clamp(12px, 3.25vw, 14px); padding: 0 3px; }
 }
-@media (max-width: 420px) {
+@media (max-width: 470px) {
   .top-nav__inner { grid-template-columns: 1fr auto; gap: 0; }
   .brand__name { display: block; font-size: 14px; }
   .nav-links { grid-area: 2 / 1 / 3 / -1; height: 38px; justify-content: space-around; }

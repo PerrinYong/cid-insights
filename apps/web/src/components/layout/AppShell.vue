@@ -26,6 +26,7 @@ const icpNumber = import.meta.env.VITE_CID_ICP_NUMBER?.trim()
         <span>{{ english ? 'Independent products, the people they serve and how they change.' : '看见项目，也看见项目背后的需求与趋势。' }}</span>
       </div>
       <div class="footer__links">
+        <RouterLink to="/about">{{ english ? 'About CID Insights' : '关于 CID Insights' }}</RouterLink>
         <a v-if="icpNumber" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">
           {{ icpNumber }}
         </a>

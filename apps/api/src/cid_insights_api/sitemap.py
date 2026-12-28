@@ -11,6 +11,7 @@ PAGES = (
     "/",
     "/projects",
     "/reports",
+    "/about",
     "/analytics",
     "/analytics/overview",
     "/analytics/monthly",

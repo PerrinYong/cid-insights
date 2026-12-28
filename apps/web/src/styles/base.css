@@ -94,7 +94,7 @@ p, dd, li { overflow-wrap: anywhere; }
 /* Reserve the navigation space before Vue mounts, then swap the summary and
    the complete first view in a single layout. Keep retry controls accessible. */
 #app > main.cid-summary { margin-top: 0; padding-top: 101px; }
-@media (max-width: 420px) {
+@media (max-width: 470px) {
   #app > main.cid-summary { padding-top: 119px; }
 }
 .main-content.awaiting-page > :not(.cid-summary),

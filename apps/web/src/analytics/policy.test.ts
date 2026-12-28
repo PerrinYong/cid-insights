@@ -17,9 +17,11 @@ describe('anonymous reading policy', () => {
       expect(allowedOrigin('staging', new URL(address))).toBe(address.includes('localhost') || address.includes('127.0.0.1'))
     }
   })
-  it('only accepts this policy, defaults to unknown on storage errors', () => {
+  it('defaults only missing preferences to automatic, retaining prior opt-outs', () => {
     expect(readConsent({ getItem: key => key === consentKey ? 'granted' : null })).toBe('granted')
-    expect(readConsent({ getItem: key => key.endsWith('v0') ? 'granted' : null })).toBe('unknown')
+    expect(readConsent({ getItem: () => null })).toBe('automatic')
+    for (const state of ['denied', 'withdrawn']) expect(readConsent({ getItem: () => state })).toBe(state)
+    expect(readConsent({ getItem: () => 'invalid' })).toBe('unknown')
     expect(readConsent({ getItem() { throw Error() } })).toBe('unknown')
   })
   it('accepts only public route keys and bounded attribution', () => {

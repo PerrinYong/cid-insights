@@ -80,7 +80,9 @@ def test_sitemap_routes(documents):
     assert "https://example.org/en/projects" in urls
     assert "https://example.org/en/analytics/trends/insight-1" in urls
     assert "https://example.org/en/projects/project-1" not in urls
-    assert len(urls) == 24
+    assert "https://example.org/about" in urls
+    assert "https://example.org/en/about" in urls
+    assert len(urls) == 26
     assert not any(
         part in url
         for url in urls

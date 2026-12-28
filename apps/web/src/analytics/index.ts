@@ -1,10 +1,11 @@
 import type { Router } from 'vue-router'
-import type { ConsentState } from '@seetheforest/formami-sdk/core'
-import { ref } from 'vue'
-import { allowedOrigin, consentKey, publicPage, readConsent } from './policy'
+import { computed, ref } from 'vue'
+import { allowedOrigin, consentKey, publicPage, readConsent, type AnalyticsPreference } from './policy'
 import type { startReader } from './reader'
 
-export const consent = ref<ConsentState>('unknown')
+const preference = ref<AnalyticsPreference>('unknown')
+export const analyticsEnabled = computed(() => preference.value === 'automatic' || preference.value === 'granted')
+export const saveFailed = ref(false)
 export const privacySignal = () => ['1', 'yes'].includes(navigator.doNotTrack ?? '') ||
   ('globalPrivacyControl' in navigator && navigator.globalPrivacyControl === true)
 let reader: ReturnType<typeof startReader> | undefined
@@ -15,18 +16,23 @@ function restore() {
   try { return readConsent(window.localStorage) } catch { return 'unknown' as const }
 }
 
-export function chooseConsent(state: 'granted' | 'denied' | 'withdrawn') {
+function stop() {
+  generation++
+  reader?.stop()
+  reader = undefined
+}
+
+export function chooseConsent(state: 'granted' | 'withdrawn') {
   if (state === 'granted' && privacySignal()) return
-  if (state !== 'granted') {
-    generation++
-    reader?.stop()
-    reader = undefined
-  }
-  consent.value = state
+  if (state === 'withdrawn') stop()
+  preference.value = state
+  saveFailed.value = false
   try {
     localStorage.setItem(consentKey, state)
   } catch {
-    try { localStorage.removeItem(consentKey) } catch { /* Storage is inaccessible. */ }
+    // Reloading would restore the old preference and could resume tracking.
+    saveFailed.value = true
+    if (state === 'withdrawn') return
   }
   if (state === 'withdrawn') location.reload()
   else if (state === 'granted') resume()
@@ -35,28 +41,32 @@ export function chooseConsent(state: 'granted' | 'denied' | 'withdrawn') {
 export function installAnalytics(router: Router, english: boolean) {
   const config = __CID_FORMAMI__
   if (!config || !allowedOrigin(config.environment, location)) return
-  consent.value = restore()
+  preference.value = restore()
   const current = () => publicPage(router.currentRoute.value.name, english)
   resume = () => {
-    if (reader || consent.value !== 'granted' || privacySignal() || !current()) return
+    if (reader || !analyticsEnabled.value || privacySignal() || !current()) return
     const attempt = ++generation
     void import('./reader').then(({ startReader }) => {
-      if (attempt !== generation || !current() || privacySignal()) return
+      if (attempt !== generation || !analyticsEnabled.value || !current() || privacySignal()) return
       reader = startReader(config, english)
       reader.enter(current())
     }).catch(() => { /* Analytics is optional, including the local SDK chunk. */ })
   }
   router.afterEach((to, from, failure) => {
     if (failure || to.path === from.path && from.matched.length) return
-    if (!reader) resume()
+    if (privacySignal()) stop()
+    else if (!reader) resume()
     else reader.enter(current())
   })
   const synchronize = () => {
-    if (consent.value === 'granted' && (restore() !== 'granted' || privacySignal())) {
-      generation++
-      reader?.stop()
-      reader = undefined
-      location.reload()
+    if (saveFailed.value && !analyticsEnabled.value) return
+    const wasEnabled = analyticsEnabled.value
+    preference.value = restore()
+    if (!analyticsEnabled.value || privacySignal()) {
+      stop()
+      if (wasEnabled && !privacySignal()) location.reload()
+    } else if (!wasEnabled) {
+      resume()
     }
   }
   window.addEventListener('storage', event => {

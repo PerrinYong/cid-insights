@@ -1,4 +1,5 @@
 import { chartTopic, metricName, topicName } from '@/content/metric-labels'
+import { aboutZh } from '@/content/about'
 import type { MatrixIndexItem, SignalDetailPayload } from '@/types/serving'
 
 export interface Page {
@@ -25,6 +26,7 @@ export const catalog: Record<string, Page> = {
   '/analytics/relationships/associations': page('关联组合', '独立开发项目常见特征组合', '查看多类特征在同一项目中出现的组合和适用边界。', true),
   '/analytics/research/charts': page('完整研究图表目录', '独立开发者项目图表｜按问题查找数据与案例', '按主题查看项目构成、收录量、跨期变化和交叉统计，打开明细核对数据与案例。'),
   '/reports': page('分析报告', '中国独立开发者研究报告｜月报、长期趋势与专题', '读月报了解当月新增收录，读趋势报告比较前后变化，再回到代表项目核对证据。'),
+  '/about': aboutZh.page,
   '/admin/login': page('管理员访问', '管理员登录', '仅限管理员访问。', true),
   '/admin/data-methodology': page('数据与方法', '数据与方法 · 管理员', '仅限管理员访问。', true),
 }

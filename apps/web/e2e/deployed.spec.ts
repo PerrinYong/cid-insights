@@ -42,6 +42,11 @@ test.describe('deployed CID Insights smoke tests', () => {
   test.skip(!deployedBaseUrl, 'CID_WEB_BASE_URL is required for deployed smoke tests')
   test.describe.configure({ timeout: 120_000 })
 
+  test.beforeEach(async ({ page }) => {
+    // Synthetic smoke traffic must never enter the production analytics account.
+    await page.addInitScript(() => Object.defineProperty(navigator, 'doNotTrack', { value: '1' }))
+  })
+
   test('first filtered page reads one page and no full search shards', async ({ page }) => {
     const paths: string[] = []
     page.on('request', request => paths.push(new URL(request.url()).pathname))
@@ -133,13 +138,15 @@ test.describe('deployed CID Insights smoke tests', () => {
       '/analytics/trends',
       '/analytics/relationships',
       '/reports',
+      '/about',
+      '/en/about',
     ]
     for (const route of routes) {
       const response = await page.goto(route, { waitUntil: 'domcontentloaded' })
       expect(response?.status(), `${route} must return a successful document`).toBe(200)
       await expect(page.locator('main'), `${route} must render the application shell`).toBeVisible()
       await expect(
-        page.locator('#main-content .page h1').first(),
+        page.locator('#main-content :is(.page, article.about) h1').first(),
         `${route} must render its content after production data loads`,
       ).toBeVisible({ timeout: 15_000 })
       await expect(page.getByText(/加载失败|无法加载/)).toHaveCount(0)

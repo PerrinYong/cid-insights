@@ -1,8 +1,9 @@
 import type { ReadDocument } from '@/seo/render'
+import { aboutPage } from '@/seo/about'
 import { missing, pagination, type Query } from '@/seo/pages'
 import type { MacroReportDetailPayload, MacroReportIndexPayload, OverviewPayload, ProjectReferencePayload, ProjectPagePayload, SignalDetailPayload, SignalIndexPayload } from '@/types/serving'
 import { catalogEn, label, page } from './catalog'
-import { card, esc, external, facts, grid, link, original, paragraph, percent, required, section } from './html'
+import { card, esc, facts, grid, link, original, paragraph, percent, required, section } from './html'
 import { directory, project, projectCard } from './projects'
 import { research } from './research'
 
@@ -64,9 +65,7 @@ async function reports(id: string | undefined, query: Query, read: ReadDocument)
     for (let start = 0; start < rows.length; start += 4) {
       cards.push(...await Promise.all(rows.slice(start, start + 4).map(renderCard)))
     }
-    const about = section('About CID Insights', paragraph('CID Insights is built and maintained by Perrin Yong (石心), a cross-platform software engineer and product builder focused on developer tools and reliable AI agent systems.') +
-      external('https://perrinyong.com/', 'Read Perrin’s blog'))
-    return { page: catalogEn['/reports'], body: navigation + (grid(cards) || paragraph('No reports match this filter.')) + about }
+    return { page: catalogEn['/reports'], body: navigation + (grid(cards) || paragraph('No reports match this filter.')) }
   }
   if (!visible.some(r => r.report_id === id)) return absent
   const { report } = await required<MacroReportDetailPayload>(read, 'macro-reports/' + id)
@@ -160,6 +159,7 @@ async function trends(id: string | undefined, read: ReadDocument) {
 }
 
 export async function resolveEnglish(path: string, query: Query, read: ReadDocument, search?: (n: number) => Promise<ProjectPagePayload>) {
+  if (path === '/about') return aboutPage(true)
   const n = pagination(path, query)
   if (!n) return absent
   if (['/', '/analytics', '/analytics/overview', '/analytics/monthly'].includes(path))

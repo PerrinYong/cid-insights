@@ -9,11 +9,9 @@ from xml.etree import ElementTree as ET
 
 import httpx
 
-ORIGIN = (
-    "http://127.0.0.1:43882"
-    if os.environ.get("CID_WEB_BASE_URL") == "http://127.0.0.1:43882"
-    else "http://127.0.0.1:43881"
-)
+ORIGIN = os.environ.get("CID_WEB_BASE_URL") or "http://127.0.0.1:43881"
+if ORIGIN not in {f"http://127.0.0.1:{port}" for port in (43881, 43882, 43883)}:
+    raise ValueError("Use a local SEO test container")
 
 
 def check() -> None:
@@ -30,7 +28,8 @@ def check() -> None:
             body = response.text
             if not (
                 response.status_code == 200
-                and response.headers.get("X-CID-Release") == release
+                and response.headers.get("X-CID-Release")
+                == (None if url in {ORIGIN + "/about", ORIGIN + "/en/about"} else release)
                 and "noindex" not in response.headers.get("X-Robots-Tag", "")
                 and re.findall(r'<link rel="canonical" href="([^"]+)"', body) == [url]
                 and '<meta name="robots" content="index,follow' in body
@@ -65,6 +64,10 @@ def check_switch() -> None:
             project = "/projects/" + client.get(path).json()["projects"][0]["project_id"]
             for case in ("b", "offline", "mixed", "incomplete", "a"):
                 mode.write_text(case)
+                for url in ("/about", "/en/about"):
+                    response = client.get(url)
+                    assert response.status_code == 200 and "Perrin Yong" in response.text
+                    assert "X-CID-Release" not in response.headers
                 for url in ("/", "/en/", project, "/en" + project, "/sitemap.xml"):
                     broken = case in {"offline", "mixed"} or (
                         case == "incomplete" and url not in {"/", "/en/"}

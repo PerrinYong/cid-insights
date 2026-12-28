@@ -102,7 +102,6 @@ function navigate(event: MouseEvent) {
   const a = (event.target as Element).closest('a')
   if (a && a.origin !== location.origin) {
     if (route.name === 'project') recordOutbound(event, a.closest('nav') ? 'project' : 'evidence')
-    if (route.name === 'reports') recordOutbound(event, 'author')
     return
   }
   if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return

@@ -15,6 +15,7 @@ function redirectPreservingLocation(path: string) {
 }
 
 export const routes: RouteRecordRaw[] = [
+    { path: '/about', name: 'about', component: () => import('@/views/AboutView.vue') },
     { path: '/', name: 'overview', component: OverviewView, meta: { navSection: 'overview' } },
     { path: '/discover', redirect: (route) => ({ path: '/projects', query: { ...route.query, analysis: route.query.analysis ?? 'approved' }, hash: route.hash }) },
     { path: '/projects', name: 'projects', component: () => import('@/views/ProjectsView.vue'), meta: { navSection: 'projects' } },
