@@ -6,7 +6,6 @@ import { catalogEn, label, page } from './catalog'
 import { card, esc, facts, grid, link, original, paragraph, percent, required, section } from './html'
 import { directory, project, projectCard } from './projects'
 import { research } from './research'
-import { localTasks } from '@/projects/research-links'
 
 const absent = { page: missing, body: '' }
 const topics = [
@@ -32,14 +31,9 @@ function overview(path: string, data: OverviewPayload) {
     '<form role="search" method="get" action="' + esc(import.meta.env.BASE_URL + 'en/projects') +
     '"><div><input name="q" type="search" aria-label="Search projects" placeholder="Try JavaScript, education or automation"><button type="submit">Search projects</button></div></form>' +
     '<nav>' + link('/projects', 'Explore projects →') + link('/reports', 'Read research reports →') +
-    '</nav>' + section('Recently listed', grid(data.latest_projects.slice(0, 6).map(row => projectCard(row)))) +
+    '</nav>' + section('Recently listed', grid(data.latest_projects.slice(0, 6).map(projectCard))) +
     section('Explore the numbers', grid(topics.slice(0, 2).map(([url, title, text]) => card(url, title, text)))) + note
-  if (path === '/analytics') return grid(topics.map(([url, title, text]) => card(url, title, text))) +
-    '<details class="local-tools"><summary>Local-first tools: web or desktop first?</summary>' +
-    localTasks.map(row => '<div><strong>' + row.en + '</strong>' + row.links.map(item =>
-      '<a aria-label="' + row.en + ' · ' + item.en + '" href="' + esc(import.meta.env.BASE_URL + 'en' + item.path) + '">' + item.en + '</a>').join('') + '</div>').join('') +
-    paragraph('Only analyzed local-first projects are included. A product can offer both versions. A web interface may still require a local installation. Check the project documentation.') +
-    '</details>' + scope + note
+  if (path === '/analytics') return grid(topics.map(([url, title, text]) => card(url, title, text))) + scope + note
   if (path === '/analytics/monthly') {
     const months = data.monthly_collection.filter(m => m.month < date.slice(0, 7)).reverse()
     return scope + section('Most recent complete months', bars(months.slice(0, 12).map(m => [m.month, m.count, null]))) +
@@ -166,7 +160,6 @@ async function trends(id: string | undefined, read: ReadDocument) {
 
 export async function resolveEnglish(path: string, query: Query, read: ReadDocument, search?: (n: number) => Promise<ProjectPagePayload>) {
   if (path === '/about') return aboutPage(true)
-  if (path === '/projects/compare') return { page: catalogEn[path], body: paragraph('Enable JavaScript to compare projects.') }
   const n = pagination(path, query)
   if (!n) return absent
   if (['/', '/analytics', '/analytics/overview', '/analytics/monthly'].includes(path))

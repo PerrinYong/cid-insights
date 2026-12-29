@@ -1,6 +1,4 @@
 import { english } from '@/locale'
-import { rememberDirectory } from '@/projects/compare'
-import { conflictingAxes } from '@/projects/groups'
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { loadMacroReport, loadMacroReportIndex, loadOverview, loadProject, loadSignalIndex, loadTrendsAnalytics } from '@/data/serving-client'
@@ -11,7 +9,7 @@ import { routeHead } from '@/seo/head'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL + (english ? 'en/' : '')),
   routes: english ? routes.filter(row => !row.path.startsWith('/admin/')).map(row =>
-    row.redirect || row.name === 'about' || row.name === 'compare' ? row : { path: row.path, name: row.name, meta: row.meta, component: () => import('@/views/EnglishView.vue') }) : routes,
+    row.redirect || row.name === 'about' ? row : { path: row.path, name: row.name, meta: row.meta, component: () => import('@/views/EnglishView.vue') }) : routes,
   async scrollBehavior(to, from, savedPosition) {
     // EnglishView replaces the page with a loading notice during navigation. A saved
     // scroll offset would be clamped to zero until the destination is rendered.
@@ -24,11 +22,8 @@ const router = createRouter({
       'macro-report': ['.macro-report', '.reading-column', 150],
       project: ['.project-detail', '.project-hero', 90],
       projects: ['.library', 'tbody tr, .no-results', 90],
-      compare: ['.compare', '.controls, .empty', 90],
-      'matrix-detail': ['.matrix-detail', '.cell-card', 90],
-      'chart-dataset': ['.chart-dataset', '.dataset-table', 90],
     } as const
-    const reader = english && to.name !== 'compare' ? ['#main-content', '.en-edition', 0] as const : readers[to.name as keyof typeof readers]
+    const reader = english ? ['#main-content', '.en-edition', 0] as const : readers[to.name as keyof typeof readers]
     if (reader && (savedPosition || to.hash)) {
       // Wait for the real content before restoring scroll or following a shared section link.
       const [container, content, offset] = reader
@@ -57,10 +52,6 @@ const router = createRouter({
 })
 
 router.beforeEach((route, from) => {
-  if (route.name === 'projects' && conflictingAxes(route.query)) {
-    const { left, right, group, page, ...query } = route.query
-    return { path: '/projects', query, replace: true }
-  }
   if (route.meta.requiresAdmin && !hasAdminToken()) {
     return { path: '/admin/login', query: { redirect: route.fullPath } }
   }
@@ -86,7 +77,6 @@ router.beforeEach((route, from) => {
 
 router.afterEach((route, from, failure) => {
   if (failure) return
-  if (route.name === 'projects') rememberDirectory(route.fullPath)
   if (from.matched.length) delete document.documentElement.dataset.cidPath
   routeHead(route)
 })

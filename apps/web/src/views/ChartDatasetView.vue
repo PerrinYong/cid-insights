@@ -11,7 +11,6 @@ import SectionNav from '@/components/layout/SectionNav.vue'
 import { chartTopic } from '@/content/metric-labels'
 import { chartCellText, chartColumnLabel } from '@/content/chart-reading'
 import RelatedProjects from '@/components/projects/RelatedProjects.vue'
-import ResearchProjectsLink from '@/components/projects/ResearchProjectsLink.vue'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import {
   loadChartDatasetPage,
@@ -20,14 +19,8 @@ import {
 
 const route = useRoute()
 const resultPage = ref<ResearchResultPage>()
-const table = ref<HTMLElement>()
-watch(table, el => { if (el) el.scrollLeft = history.state?.chartLeft ?? 0 }, { flush: 'post' })
-function rememberColumn(event: MouseEvent) {
-  if ((event.target as Element).closest('a'))
-    history.replaceState({ ...history.state, chartLeft: table.value?.scrollLeft }, '')
-}
-const serverPage = ref(Number(history.state?.chartPage) || 1)
-const localPage = ref(Number(history.state?.chartSlice) || 1)
+const serverPage = ref(1)
+const localPage = ref(1)
 const loadError = ref('')
 const rowPageSize = 50
 
@@ -56,10 +49,8 @@ async function loadPageData(): Promise<void> {
   }
 }
 
-watch(datasetId, () => { serverPage.value = 1; localPage.value = 1; void loadPageData() })
+watch(datasetId, () => { serverPage.value = 1; localPage.value = 1; void loadPageData() }, { immediate: true })
 watch(serverPage, () => { localPage.value = 1; void loadPageData() })
-watch([serverPage, localPage], ([chartPage, chartSlice]) => history.replaceState({ ...history.state, chartPage, chartSlice }, ''))
-void loadPageData()
 
 function projectIds(row: Record<string, unknown>): string[] { return Array.isArray(row.project_ids) ? row.project_ids.map(String) : [] }
 
@@ -78,16 +69,7 @@ useDetailHead(
     <DataLoadingNotice v-else-if="!resultPage" message="正在读取完整图表数据页…" />
     <template v-else>
       <div class="dataset-meta panel"><span>主题</span><strong>{{ chartTopic(datasetId).title }}</strong><span>第 {{ serverPage }} / {{ resultPage.page_count }}</span></div>
-      <section ref="table" class="dataset-table panel" @click.capture="rememberColumn"><table>
-        <thead><tr><th v-for="column in columns" :key="column">{{ chartColumnLabel(column, datasetId) }}</th><th>项目</th></tr></thead>
-        <tbody><tr v-for="(row, index) in rows" :key="index">
-          <td v-for="column in columns" :key="column">{{ chartCellText(column, row[column], datasetId) }}</td>
-          <td class="actions">
-            <ResearchProjectsLink :collection="datasetId" :row="row" />
-            <ResearchDetails lazy v-if="projectIds(row).length" :title="`${projectIds(row).length} 个项目`" summary="查看项目"><RelatedProjects :ids="projectIds(row)" /></ResearchDetails><span v-else>—</span>
-          </td>
-        </tr></tbody>
-      </table></section>
+      <section class="dataset-table panel"><table><thead><tr><th v-for="column in columns" :key="column">{{ chartColumnLabel(column, datasetId) }}</th><th>项目</th></tr></thead><tbody><tr v-for="(row, index) in rows" :key="index"><td v-for="column in columns" :key="column">{{ chartCellText(column, row[column], datasetId) }}</td><td><ResearchDetails lazy v-if="projectIds(row).length" :title="`${projectIds(row).length} 个项目`" summary="查看项目"><RelatedProjects :ids="projectIds(row)" /></ResearchDetails><span v-else>—</span></td></tr></tbody></table></section>
       <nav class="pagination" aria-label="数据集分页"><button :disabled="serverPage === 1 && localPage === 1" @click="localPage > 1 ? localPage -= 1 : serverPage -= 1">上一页</button><span>分组 {{ serverPage }} / {{ resultPage.page_count }} · 页码 {{ localPage }} / {{ localPageCount }}</span><button :disabled="serverPage === resultPage.page_count && localPage === localPageCount" @click="localPage < localPageCount ? localPage += 1 : serverPage += 1">下一页</button></nav>
     </template>
   </div>
@@ -98,7 +80,6 @@ useDetailHead(
 .dataset-meta span { color: var(--ink-faint); font-size: 13px; }
 .dataset-meta strong { overflow-wrap: anywhere; font-family: var(--font-mono); }
 .dataset-table { overflow: auto; }
-.actions { min-width: 230px; }
 .dataset-table table { width: 100%; min-width: 900px; border-collapse: collapse; }
 .dataset-table th, .dataset-table td { padding: 9px 11px; border-bottom: 1px solid var(--line); text-align: left; font-size: 13px; vertical-align: top; }
 .dataset-table th { position: sticky; top: 0; color: var(--ink-faint); background: var(--surface); }

@@ -737,7 +737,6 @@ export interface ProjectCatalogPayload {
 }
 
 export interface ProjectPagePayload {
-  groups?: Record<'both' | 'left' | 'right' | 'neither', number>
   schema_version: '1.0'
   meta: ServingMeta
   page: number

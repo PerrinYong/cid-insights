@@ -127,7 +127,6 @@ async function reports(id: string | undefined, query: Query, read: ReadDocument)
 
 export async function resolvePage(path: string, query: Query, read: ReadDocument): Promise<Result> {
   if (path === '/about') return aboutPage(false)
-  if (path === '/projects/compare') return { page: catalog[path], body: paragraph('请启用 JavaScript 查看项目对比。') }
   const page = catalog[path]
   const n = pagination(path, query)
   if (!n) return notFound

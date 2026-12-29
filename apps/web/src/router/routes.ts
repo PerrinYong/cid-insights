@@ -19,7 +19,6 @@ export const routes: RouteRecordRaw[] = [
     { path: '/', name: 'overview', component: OverviewView, meta: { navSection: 'overview' } },
     { path: '/discover', redirect: (route) => ({ path: '/projects', query: { ...route.query, analysis: route.query.analysis ?? 'approved' }, hash: route.hash }) },
     { path: '/projects', name: 'projects', component: () => import('@/views/ProjectsView.vue'), meta: { navSection: 'projects' } },
-    { path: '/projects/compare', name: 'compare', component: () => import('@/views/CompareView.vue'), meta: { navSection: 'projects' } },
     { path: '/projects/:id', name: 'project', component: () => import('@/views/ProjectView.vue'), meta: { navSection: 'projects', breadcrumbs: sectionBreadcrumbs.projects } },
 
     { path: '/analytics', name: 'analytics', component: () => import('@/views/InsightsView.vue'), meta: { navSection: 'analytics' } },

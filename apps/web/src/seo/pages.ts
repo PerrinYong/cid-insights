@@ -16,7 +16,6 @@ export function page(heading: string, title: string, description: string, exclud
 }
 
 export const catalog: Record<string, Page> = {
-  '/projects/compare': page('项目对比', '项目对比', '按同一组问题对照所选项目的公开资料。', true),
   '/': page('项目总览', '中国独立开发者在做什么？项目、需求与技术趋势', '从中国独立开发者的公开项目出发，了解产品为谁解决什么问题，比较不同做法，追踪新收录项目的变化。'),
   '/projects': page('项目库', '中国独立开发者项目列表｜按需求、平台与产品类型筛选', '在中国独立开发者项目列表中按需求、平台和产品类型筛选，点开项目名查看具体做法、局限和原始链接。'),
   '/analytics': page('数据与趋势', '独立开发者数据分析｜项目构成、收录趋势与特征关系', '按问题选择统计图表，了解中国独立开发项目的用户、产品形态、技术选择和跨期变化。'),

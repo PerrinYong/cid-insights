@@ -152,7 +152,7 @@ def create_app(
     application = FastAPI(
         lifespan=lifespan,
         title="CID Insights API",
-        version="1.4.0",
+        version="1.3.0",
         description=("Public read API and authenticated submission boundary for CID Insights."),
     )
     application.state.store = store

@@ -7,7 +7,6 @@ export function page(heading: string, description: string, title = heading, excl
 }
 
 export const catalogEn: Record<string, Page> = {
-  '/projects/compare': page('Compare projects', 'Compare selected projects using published sources.', 'Compare projects', true),
   '/': page('What are Chinese indie developers building?',
     'Explore independent products from China. See who uses them, how they work and what has changed across the public directory.',
     'Chinese independent developer projects and trends'),

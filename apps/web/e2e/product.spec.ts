@@ -849,11 +849,10 @@ test('landscape publishes only matrix cells that meet the sample guardrail', asy
     const publishedCellLink = page.locator('.matrix-panel tbody a').first()
     await expect(publishedCellLink).toBeVisible()
     await publishedCellLink.click()
-    await expect(page).toHaveURL(url =>
-      url.pathname === '/projects' &&
-      url.searchParams.get('analysis') === 'approved' &&
-      url.searchParams.get('user') === publishedCell.x_value &&
-      url.searchParams.get('jtbd') === publishedCell.y_value,
+    await expect(page).toHaveURL(
+      new RegExp(
+        `user=${publishedCell.x_value}.*jtbd=${publishedCell.y_value}.*analysis=approved`,
+      ),
     )
     await expect(page.locator('.explorer__summary')).toContainText(
       `找到 ${publishedCell.count} 个项目`,

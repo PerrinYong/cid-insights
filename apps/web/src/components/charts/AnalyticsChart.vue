@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { useChartRenderer } from '@/charts/use-chart-renderer'
-import ResearchProjectsLink from '@/components/projects/ResearchProjectsLink.vue'
 
 import { chartCellText, chartColumnLabel, chartDisplayText, chartReadingGuide, chartSourceRowIndex } from '@/content/chart-reading'
 import { chartFamilyName, chartTopic, timeBasisText } from '@/content/metric-labels'
@@ -124,7 +123,6 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
       </RouterLink>
     </div>
     <aside v-if="selectedRow >= 0" ref="drilldown" tabindex="-1" aria-label="对应项目" class="analytics-chart__drilldown" aria-live="polite">
-      <ResearchProjectsLink :collection="dataset.dataset_id" :row="dataset.rows[selectedRow]" />
       <span v-if="drilldownLoading">正在读取对应项目…</span>
       <button v-else-if="drilldownFailed" type="button" @click="showProjectDrilldown({ data: dataset.rows[selectedRow] })">
         项目加载失败，点击重试

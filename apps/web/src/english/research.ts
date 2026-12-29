@@ -2,7 +2,6 @@ import type { ReadDocument } from '@/seo/render'
 import { chartPageSize, collections, missing, type Query } from '@/seo/pages'
 import type { AssociationIndexPayload, ChartIndexPayload, MatrixIndexPayload, ResearchCatalogPayload, ResearchResultPage } from '@/types/serving'
 import { catalogEn, label, chartName, page } from './catalog'
-import { projectQuery, proportion, snapshot } from '@/projects/research-links'
 import { card, esc, grid, link, pager, paragraph, percent, required, section, single } from './html'
 
 const absent = { page: missing, body: '' }
@@ -46,41 +45,14 @@ async function records(path: string, query: Query, read: ReadDocument, doc: stri
   )
   if (data.page !== n || data.page_count !== pages || data.collection !== doc.split('/')[1])
     throw new Error('Incomplete research page')
-  const matrix = doc.startsWith('matrices/')
-  const axes = data.collection.replace(/^chart-dataset-matrix-/, '').split('__')
-  const keys = Object.keys(columns).filter(key => data.items.some(row => key in row) &&
-    !(matrix && ['row_share', 'row_denominator', 'column_share'].includes(key)))
+  const keys = Object.keys(columns).filter(key => data.items.some(row => key in row))
   const names = new Map(Object.entries(data.example_names))
-  const headers = keys.map(k => {
-    if (axes.length === 2) {
-      if (k === 'x' || k === 'x_value') return label(axes[0])
-      if (k === 'y' || k === 'y_value') return label(axes[1])
-      if (k === 'row_share') return 'Share within ' + label(axes[0])
-      if (k === 'column_share') return 'Share within ' + label(axes[1])
-    }
-    return columns[k]
-  })
-  if (matrix) headers.splice(0, 3, 'Projects in both groups')
+  const headers = keys.map(k => columns[k])
   if (names.size) headers.push('Examples')
-  const links = data.items.map(row => projectQuery(data.collection, row))
-  const rows = data.items.map((item, i) => {
+  const rows = data.items.map(item => {
     const cells = keys.map(key => format(key, item[key]))
-    if (matrix) {
-      const x = format('x_value', item.x_value), y = format('y_value', item.y_value)
-      const main = proportion(item, 'row'), reverse = proportion(item, 'column')
-      cells.splice(0, 3, '<div class="pair"><strong>' + x + ' × ' + y + '</strong>' +
-        (main ? '<b>Among ' + x + ' · ' + main + '</b>' : format('count', item.count) + ' projects') +
-        (reverse ? '<span>Among ' + y + ' · ' + reverse + '</span>' : '') + '</div>')
-    }
     if (names.size) cells.push(((item.example_project_ids || []) as string[])
       .filter(id => names.has(id)).map(id => link('/projects/' + id, names.get(id)!)).join(' · ') || '—')
-    const params = links[i]
-    if (params) {
-      const cite = snapshot(data.collection, item)
-      cells[0] += '<div class="row-links">' + link('/projects?' + Object.entries(params).map(([k, v]) =>
-        k + '=' + encodeURIComponent(v)).join('&'), 'View all ' + item.count + ' projects in the directory') +
-        (cite ? '<button type="button" data-cite="' + esc(JSON.stringify(cite)) + '">Cite this figure</button>' : '') + '</div>'
-    }
     return cells
   })
   const info = keys.includes('lift') ? 'Lift above 1 means the pair occurs more often than expected under independence. It cannot establish a cause.' :
