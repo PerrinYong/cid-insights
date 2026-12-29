@@ -16,6 +16,7 @@ const router = useRouter()
 const route = useRoute()
 const result = shallowRef<{ page: Page; body: string; rows?: ServingProject[] }>()
 const ProjectPair = defineAsyncComponent(() => import('@/components/projects/ProjectPair.vue'))
+const DeferredAnalyticsChart = defineAsyncComponent(() => import('@/components/charts/DeferredAnalyticsChart.vue'))
 const comparing = ref(false)
 const selected = shallowRef<ServingProject[]>([])
 function stopComparing() {
@@ -153,7 +154,10 @@ function search(event: Event) {
     <RouterLink v-if="result.page === notFoundEn" to="/">Back to home</RouterLink>
     <a v-else-if="result.page === unavailableEn" role="alert" href="">Retry</a>
     <!-- Only the shared escaped HTML renderer supplies markup, never a raw API field. -->
-    <div v-else class="en-body" @click="navigate" @submit.prevent="search" v-html="result.body" />
+    <template v-else>
+      <DeferredAnalyticsChart v-if="route.name === 'analytics-overview'" chart-id="chart-iso_week-source-activity" />
+      <div class="en-body" @click="navigate" @submit.prevent="search" v-html="result.body" />
+    </template>
   </div>
   <p v-else role="status">Loading…</p>
 </template>

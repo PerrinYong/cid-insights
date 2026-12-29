@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { english } from '@/locale'
 
 defineProps<{
   denominatorDescription: string
@@ -13,16 +14,16 @@ const open = ref(false)
 <template>
   <div class="methodology">
     <button type="button" :aria-expanded="open" @click="open = !open">
-      {{ open ? '收起口径' : '口径与限制' }}
+      {{ english ? (open ? 'Hide notes' : 'Method and limits') : (open ? '收起口径' : '口径与限制') }}
     </button>
     <div v-if="open" class="methodology__body">
       <dl>
         <div>
-          <dt>样本范围（分母）</dt>
+          <dt>{{ english ? 'Sample' : '样本范围（分母）' }}</dt>
           <dd>{{ denominatorDescription }}</dd>
         </div>
         <div>
-          <dt>时间</dt>
+          <dt>{{ english ? 'Time' : '时间' }}</dt>
           <dd>{{ timeBasis }}</dd>
         </div>
       </dl>
@@ -52,9 +53,10 @@ const open = ref(false)
 
 .methodology dl,
 .methodology ul { margin: 0; }
-.methodology dl { display: grid; gap: 8px; }
-.methodology dl > div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; }
+.methodology dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; border: 0; }
+.methodology dl > div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; padding: 0; }
 .methodology dt { color: var(--ink-faint); font-family: var(--font-mono); }
-.methodology dd { margin: 0; overflow-wrap: anywhere; }
+.methodology dd { margin: 0; overflow-wrap: anywhere; font: inherit; }
+.methodology:lang(en) dl > div { grid-template-columns: 64px minmax(0, 1fr); }
 .methodology ul { padding-left: 18px; }
 </style>

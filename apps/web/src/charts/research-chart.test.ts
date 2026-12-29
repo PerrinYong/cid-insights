@@ -44,6 +44,23 @@ function dataset(rows: Array<Record<string, unknown>>): ResearchChartDataset {
 }
 
 describe('research chart adapter', () => {
+  it.each([false, true])('plots both published weekly counts without aggregating them (English: %s)', english => {
+    const row = { period: '2026-W03', period_status: 'partial', total_project_count: 10,
+      analyzed_project_count: 7, analysis_coverage: 0.7 }
+    const data = dataset([row])
+    const option = researchChartOption(spec({ variant: 'source_activity', zoom: true }), data, english)
+    expect(option.dataset).toMatchObject({ source: [row] })
+    expect(option.series).toMatchObject([
+      { type: 'line', name: english ? 'New listings' : '新增收录项目', encode: { x: 'period', y: 'total_project_count' } },
+      { type: 'line', name: english ? 'Analyzed' : '已完成分析', encode: { x: 'period', y: 'analyzed_project_count' } },
+    ])
+    expect(option.dataZoom).toContainEqual(expect.objectContaining({ type: 'slider' }))
+    const tip = (option.tooltip as { formatter: (data: unknown) => string }).formatter([{ data: row }, { data: row }])
+    expect(tip).toContain(english ? 'Incomplete' : '未结束周期')
+    expect(tip).toContain(english ? 'Analyzed: 7' : '已分析项目数：7')
+    expect(tip).not.toContain('total_project_count')
+  })
+
   it('keeps source numbers and identities while formatting readable labels and tooltip values', () => {
     const data = dataset([{ category: 'productivity', share: 0.2055, count: 597 }])
     data.dataset_id = 'chart-dataset-snapshot-primary_domain'

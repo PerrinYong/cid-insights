@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
 import type AnalyticsChart from '@/components/charts/AnalyticsChart.vue'
+import { english } from '@/locale'
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import { loadAnalyticsChart, type AnalyticsChartModule } from '@/data/serving'
 
@@ -23,7 +24,7 @@ async function loadChart(): Promise<void> {
     renderer.value = component.default
     module.value = data
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : '图表暂时不可用。'
+    loadError.value = english ? 'Chart data is unavailable.' : error instanceof Error ? error.message : '图表暂时不可用。'
   }
 }
 
@@ -65,7 +66,7 @@ onBeforeUnmount(() => observer?.disconnect())
       role="status"
       aria-live="polite"
       aria-busy="true"
-      aria-label="图表内容正在准备"
+      :aria-label="english ? 'Loading chart data' : '图表内容正在准备'"
     >
       <span></span><span></span><span></span><span></span>
     </div>

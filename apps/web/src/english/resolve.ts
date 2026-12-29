@@ -40,7 +40,8 @@ function overview(path: string, data: OverviewPayload) {
       (months.length > 12 ? '<details><summary>Earlier months</summary>' + bars(months.slice(12).map(m => [m.month, m.count, null])) + '</details>' : '') +
       link('/analytics/research/chart-datasets/chart-dataset-calendar_month-source-activity', 'Monthly project and developer counts')
   }
-  return scope + data.distributions.map(group => section(label(group.dimension) + ' · ' + group.sample_size +
+  return scope + link('/analytics/research/chart-datasets/chart-dataset-iso_week-source-activity', 'Weekly listings and analyzed projects') +
+    data.distributions.map(group => section(label(group.dimension) + ' · ' + group.sample_size +
     (group.dimension === 'source_board' ? ' listings across sections' : ' projects'),
     bars(group.items.map(item => [label(item.value), item.count, item.share])))).join('') + note
 }

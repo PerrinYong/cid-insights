@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 
 test('analysis introduction distinguishes the three stages and measurement boundaries', async ({ page }, testInfo) => {
   await page.goto('/analytics')
@@ -16,11 +17,10 @@ test('analysis introduction distinguishes the three stages and measurement bound
 test('research charts explain their denominator and present readable tabular values', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: page.viewportSize()!.width, height: 620 })
   await page.goto('/analytics/overview')
-  const chart = page.locator('.analytics-chart').first()
+  const chart = page.locator('.chart-list .analytics-chart').filter({ hasText: '这些项目主要解决哪些领域的问题？' })
+  await page.locator('.chart-list').scrollIntoViewIfNeeded()
   const plot = chart.locator('.analytics-chart__canvas')
   await expect(plot).toBeAttached()
-  await expect(plot).not.toBeInViewport()
-  await expect(plot.locator('canvas, svg')).toHaveCount(0)
   await plot.scrollIntoViewIfNeeded()
   await expect(plot.locator('canvas, svg').first()).toBeVisible()
   await expect(chart.getByText('怎么看', { exact: true })).toBeVisible()
@@ -44,6 +44,65 @@ test('research charts explain their denominator and present readable tabular val
   expect(chartBounds!.x + chartBounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('chart-reading.png') })
+})
+
+for (const en of [false, true]) {
+  test('weekly activity leads overall statistics and keeps the original data · ' + (en ? 'en' : 'zh'), async ({ page }, testInfo) => {
+    const prefix = en ? '/en' : ''
+    const weekly = 'chart-iso_week-source-activity'
+    const response = page.waitForResponse(r => new URL(r.url()).pathname.endsWith('/' + weekly + '.json'))
+    await page.goto(prefix + '/analytics/overview')
+    const chart = page.locator('.analytics-chart').first()
+    await expect(chart.getByRole('heading')).toContainText(en ? 'added each week' : '每周新收录')
+    const { dataset, spec } = await (await response).json()
+    expect(spec.chart_id).toBe(weekly)
+    const plot = chart.locator('.analytics-chart__canvas')
+    await plot.scrollIntoViewIfNeeded()
+    await expect(plot).toContainText(en ? 'New listings' : '新增收录项目')
+    await expect(plot).toContainText(en ? 'Analyzed' : '已完成分析')
+    await expect(plot).toContainText(/\d{4}-W\d{2}/)
+    const breakdown = page.locator(en ? '.en-body meter' : '.chart-list').first()
+    expect((await chart.boundingBox())!.y).toBeLessThan((await breakdown.boundingBox())!.y)
+    await page.screenshot({ path: testInfo.outputPath('weekly.png') })
+    const notes = chart.locator('.methodology button')
+    await notes.click()
+    const sample = chart.locator('.methodology dd').first()
+    await expect(sample).toContainText(en ? 'first listed' : '收录')
+    expect((await sample.boundingBox())!.width).toBeGreaterThan(120)
+    await notes.click()
+    await chart.getByRole('button', { name: en ? 'View data' : '查看数据', exact: true }).click()
+    const rows = chart.locator('tbody tr')
+    await expect(rows).toHaveCount(dataset.rows.length)
+    await expect(chart).not.toContainText(/period_status|total_project_count|source_board_project_counts/)
+    if (en) await expect(chart).not.toContainText(/[\u3400-\u9fff]/)
+    const download = page.waitForEvent('download')
+    await chart.getByRole('button', { name: /CSV/ }).click()
+    const file = await download
+    expect(file.suggestedFilename()).toBe(weekly + '.csv')
+    const csv = (await readFile(await file.path(), 'utf8')).trim().split(/\r?\n/)
+    expect(csv[0]).toBe(dataset.columns.join(','))
+    expect(csv.slice(1).map(line => line.split(',').slice(0, 4))).toEqual(
+      dataset.rows.map((row: Record<string, unknown>) => dataset.columns.slice(0, 4).map((key: string) => String(row[key]))))
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1)
+    await rows.first().getByRole('button').click()
+    await expect(chart.locator('.analytics-chart__drilldown a').first()).toHaveAttribute('href', new RegExp('^' + prefix + '/projects/project-'))
+  })
+}
+
+test('the catalog keeps weekly activity and monthly observations keep their own series', async ({ page }) => {
+  await page.goto('/analytics/research/charts#chart-iso_week-source-activity')
+  const weekly = page.locator('#chart-iso_week-source-activity .analytics-chart')
+  await weekly.scrollIntoViewIfNeeded()
+  await expect(weekly.locator('.analytics-chart__canvas')).toContainText(/\d{4}-W\d{2}/)
+  await page.goto('/analytics/monthly')
+  const monthly = page.locator('.analytics-chart').first()
+  await expect(monthly.getByRole('heading')).toContainText('每月新收录')
+  await monthly.scrollIntoViewIfNeeded()
+  await expect(monthly.locator('.analytics-chart__canvas')).toContainText(/\d{4}-\d{2}/)
+  await page.goto('/en/analytics/research/charts')
+  await expect(page.locator('a[href$="/chart-dataset-iso_week-source-activity"]')).toBeVisible()
+  await page.goto('/en/analytics/monthly')
+  await expect(page.locator('a[href$="/chart-dataset-calendar_month-source-activity"]')).toBeVisible()
 })
 
 test('overview preserves a readable responsive entry point', async ({ page }, testInfo) => {
@@ -153,6 +212,8 @@ test('chart load failure keeps the table available and reload fetches the drawin
   const chart = page.locator('.analytics-chart').first()
   const plot = chart.locator('.analytics-chart__canvas')
   await expect(plot).toBeAttached()
+  await expect(plot).not.toBeInViewport()
+  await expect(plot.locator('canvas, svg')).toHaveCount(0)
   expect(requests).toBe(0)
   await plot.scrollIntoViewIfNeeded()
   const reload = chart.getByRole('button', { name: '重新加载页面' })

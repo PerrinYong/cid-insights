@@ -1,4 +1,5 @@
 import { chartTheme, isLight } from '@/theme'
+import { activityLabel, activityValue } from '@/english/activity'
 import type { EChartsCoreOption } from 'echarts/core'
 import type { CustomSeriesRenderItem } from 'echarts'
 
@@ -10,7 +11,7 @@ function dimensions(dataset: ResearchChartDataset) {
 }
 
 // Rich text keeps source strings out of HTML while presenting the original values.
-function readableTooltip(trigger: 'axis' | 'item', dataset: ResearchChartDataset) {
+function readableTooltip(trigger: 'axis' | 'item', dataset: ResearchChartDataset, englishActivity = false) {
   return {
     ...chartTheme.value.tooltip,
     trigger,
@@ -22,6 +23,11 @@ function readableTooltip(trigger: 'axis' | 'item', dataset: ResearchChartDataset
         const item = entry as { data?: unknown }
         const data = Array.isArray(item?.data) ? item.data[3] : item?.data
         if (!data || typeof data !== 'object' || Array.isArray(data)) return ''
+        if (englishActivity) {
+          const row = data as Record<string, unknown>
+          return ['period', 'period_status', 'total_project_count', 'analyzed_project_count', 'analysis_coverage']
+            .map(key => activityLabel(key) + ': ' + activityValue(key, row[key])).join('\n')
+        }
         if (trigger === 'axis' && entries.length > 1 && 'category' in data && 'share' in data) {
           const row = data as Record<string, unknown>
           return `${row.period}  ${chartCellText('category', row.category, dataset.dataset_id)}  ${chartValueText('share', row.share)}（${row.count}/${row.denominator}）`
@@ -71,29 +77,29 @@ function barOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): ECha
   }
 }
 
-function trendOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): EChartsCoreOption {
+function trendOption(spec: ResearchChartSpec, dataset: ResearchChartDataset, english: boolean): EChartsCoreOption {
   const { axis, palette: researchPalette } = chartTheme.value
   if (spec.variant === 'source_activity') {
     return {
       animation: false,
-      aria: { show: true, description: chartDisplayText(spec.accessibility_summary) },
-      dataset: { dimensions: dimensions(dataset), source: dataset.rows },
+      aria: { show: true, description: english ? 'New directory listings by week and how many of those projects have been analyzed.' : chartDisplayText(spec.accessibility_summary) },
+      dataset: { dimensions: english ? dataset.columns.map(name => ({ name, displayName: activityLabel(name) })) : dimensions(dataset), source: dataset.rows },
       legend: { textStyle: { color: chartTheme.value.text }, pageTextStyle: { color: chartTheme.value.text }, top: 0 },
-      tooltip: readableTooltip('axis', dataset),
+      tooltip: readableTooltip('axis', dataset, english),
       dataZoom: spec.zoom ? [{ type: 'inside' }, { type: 'slider', height: 18 }] : undefined,
       grid: { top: 48, right: 28, bottom: spec.zoom ? 72 : 42, left: 58 },
       xAxis: { ...axis, type: 'category', boundaryGap: false },
       yAxis: { ...axis, type: 'value', min: 0 },
       series: [
         {
-          name: '新增收录项目',
+          name: english ? activityLabel('total_project_count') : '新增收录项目',
           type: 'line',
           encode: { x: 'period', y: 'total_project_count', tooltip: dataset.columns },
           showSymbol: false,
           lineStyle: { width: 2.5, color: researchPalette[0] },
         },
         {
-          name: '已完成分析',
+          name: english ? activityLabel('analyzed_project_count') : '已完成分析',
           type: 'line',
           encode: { x: 'period', y: 'analyzed_project_count', tooltip: dataset.columns },
           showSymbol: false,
@@ -277,9 +283,10 @@ function matrixOption(spec: ResearchChartSpec, dataset: ResearchChartDataset): E
 export function researchChartOption(
   spec: ResearchChartSpec,
   dataset: ResearchChartDataset,
+  english = false,
 ): EChartsCoreOption {
   if (spec.family === 'bar') return barOption(spec, dataset)
-  if (spec.family === 'trend') return trendOption(spec, dataset)
+  if (spec.family === 'trend') return trendOption(spec, dataset, english)
   if (spec.family === 'forest' || spec.family === 'comparison') {
     return forestOption(spec, dataset)
   }

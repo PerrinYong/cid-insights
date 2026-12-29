@@ -67,7 +67,8 @@ function overview(path: string, data: OverviewPayload) {
     link('/analytics/relationships', '哪些用户和产品形态经常一起出现？'),
     link('/analytics/research/charts', '核对完整数据与代表案例'),
   ]) + scope
-  return scope + data.distributions.filter(group => ['primary_domain', 'ai_role'].includes(group.dimension))
+  return scope + link('/analytics/research/chart-datasets/chart-dataset-iso_week-source-activity', '查看每周新增收录与已分析项目数') +
+    data.distributions.filter(group => ['primary_domain', 'ai_role'].includes(group.dimension))
     .map(group => '<h2>' + (group.dimension === 'primary_domain' ? '产品领域分布' : 'AI 在产品中的作用') +
       '</h2>' + paragraph('样本为 ' + group.sample_size + ' 个已分析项目。') + list(group.items.map(row =>
         escape(labelDimensionValue(group.dimension, row.value)) + ' · ' + Number(row.count) + ' 个，占 ' +

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { useChartRenderer } from '@/charts/use-chart-renderer'
+import { english as en } from '@/locale'
+import { activityLabel, activityValue } from '@/english/activity'
 
 import { chartCellText, chartColumnLabel, chartDisplayText, chartReadingGuide, chartSourceRowIndex } from '@/content/chart-reading'
 import { chartFamilyName, chartTopic, timeBasisText } from '@/content/metric-labels'
@@ -24,7 +26,10 @@ const props = defineProps<{
 
 const { plot, renderer, failed, reloadPage } = useChartRenderer()
 const tableVisible = ref(false)
-const topic = computed(() => chartTopic(props.dataset.dataset_id))
+const topic = computed(() => en
+  ? { title: 'Weekly listings', question: 'Projects added each week and how many have been analyzed' }
+  : chartTopic(props.dataset.dataset_id))
+const timeBasis = computed(() => en ? 'Monday to Sunday, Beijing time' : timeBasisText(props.spec.time_basis))
 const projectNames = ref<ReadonlyMap<string, string>>(new Map())
 let drilldownRequest = 0
 const columns = computed(() => props.dataset.columns.filter(key => !['comparison_id', 'ci_span', 'project_ids'].includes(key)))
@@ -34,7 +39,7 @@ const drilldownLoading = ref(false)
 const drilldownFailed = ref(false)
 const drilldown = ref<HTMLElement>()
 const selectedRow = ref(-1)
-const option = computed(() => researchChartOption(props.spec, props.dataset))
+const option = computed(() => researchChartOption(props.spec, props.dataset, en))
 const initOptions = computed(() => ({ renderer: props.spec.renderer }))
 
 function downloadData(): void {
@@ -92,14 +97,16 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
 <template>
   <section class="analytics-chart panel">
     <header>
-      <p class="eyebrow">{{ chartFamilyName(spec.family) }} · {{ topic.title }}</p>
+      <p class="eyebrow"><template v-if="!en">{{ chartFamilyName(spec.family) }} · </template>{{ topic.title }}</p>
       <h3>{{ topic.question }}</h3>
       <p v-if="spec.family === 'bar' && first">共 {{ chartCellText('denominator', first.denominator, dataset.dataset_id) }} 个已分析项目，其中 {{ chartCellText('unknown_count', first.unknown_count, dataset.dataset_id) }} 个缺少这项信息。</p>
-      <p v-else-if="spec.family === 'trend'">{{ timeBasisText(spec.time_basis) }}。尚未结束的周期不参与正式比较。</p>
+      <p v-else-if="en">{{ timeBasis }}. Incomplete weeks are excluded from formal comparisons.</p>
+      <p v-else-if="spec.family === 'trend'">{{ timeBasis }}。尚未结束的周期不参与正式比较。</p>
       <p v-else>{{ chartDisplayText(spec.subtitle) }}</p>
       <p v-if="dataset.dataset_id.includes('pricing_model')">收费方式保留资料中的不同表述，含义相近的条目可能分别列出。</p>
     </header>
-    <p class="analytics-chart__reading"><strong>怎么看</strong>{{ chartReadingGuide(spec) }}</p>
+    <p v-if="en" class="analytics-chart__reading"><strong>How to read this</strong>Projects are grouped by first listing date. Spikes can reflect bulk additions. The lines overlap when every project listed that week has been analyzed.</p>
+    <p v-else class="analytics-chart__reading"><strong>怎么看</strong>{{ chartReadingGuide(spec) }}</p>
     <p v-if="spec.family === 'trend' && spec.variant !== 'source_activity'" class="chart-hint">图中最多显示 8 类。点选图例可隐藏或恢复一条线。</p>
     <div ref="plot" class="analytics-chart__canvas">
       <component
@@ -111,60 +118,60 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
         @click="showProjectDrilldown"
       />
       <div v-else-if="failed" class="chart-error">
-        <p role="status">图表加载失败。你仍可在下方查看数据或下载 CSV。</p>
-        <button type="button" @click="reloadPage">重新加载页面</button>
+        <p role="status">{{ en ? 'Chart unavailable. You can still view the data or download the CSV below.' : '图表加载失败。你仍可在下方查看数据或下载 CSV。' }}</p>
+        <button type="button" @click="reloadPage">{{ en ? 'Reload page' : '重新加载页面' }}</button>
       </div>
-      <span v-else>正在加载图表…</span>
+      <span v-else>{{ en ? 'Loading chart…' : '正在加载图表…' }}</span>
     </div>
     <div v-if="fullRowCount > dataset.rows.length" class="analytics-chart__scope">
-      图形为保证可读性展示 {{ dataset.rows.length }} / {{ fullRowCount }} 行；
+      {{ en ? 'Rows shown' : '图形为保证可读性展示' }} {{ dataset.rows.length }} / {{ fullRowCount }} {{ en ? '' : '行；' }}
       <RouterLink :to="`/analytics/research/chart-datasets/${dataset.dataset_id}`">
-        查看完整数据集 →
+        {{ en ? 'View all data' : '查看完整数据集' }} →
       </RouterLink>
     </div>
-    <aside v-if="selectedRow >= 0" ref="drilldown" tabindex="-1" aria-label="对应项目" class="analytics-chart__drilldown" aria-live="polite">
-      <span v-if="drilldownLoading">正在读取对应项目…</span>
+    <aside v-if="selectedRow >= 0" ref="drilldown" tabindex="-1" :aria-label="en ? 'Projects' : '对应项目'" class="analytics-chart__drilldown" aria-live="polite">
+      <span v-if="drilldownLoading">{{ en ? 'Loading projects…' : '正在读取对应项目…' }}</span>
       <button v-else-if="drilldownFailed" type="button" @click="showProjectDrilldown({ data: dataset.rows[selectedRow] })">
-        项目加载失败，点击重试
+        {{ en ? 'Could not load projects. Retry' : '项目加载失败，点击重试' }}
       </button>
-      <strong v-else-if="selectedProjectIds.length">对应项目</strong>
-      <span v-else>这项数据没有关联项目。</span>
+      <strong v-else-if="selectedProjectIds.length">{{ en ? 'Example projects' : '对应项目' }}</strong>
+      <span v-else>{{ en ? 'No linked projects.' : '这项数据没有关联项目。' }}</span>
       <RouterLink
         v-for="(projectId, index) in selectedProjectIds"
         :key="projectId"
         :to="`/projects/${projectId}`"
       >
-        {{ projectNames.get(projectId) ?? `项目 ${index + 1}` }}
+        {{ projectNames.get(projectId) ?? (en ? 'Project ' : '项目 ') + (index + 1) }}
       </RouterLink>
     </aside>
     <footer>
       <MethodologyDrawer
-        :denominator-description="spec.denominator_description.replace('通过当前质量门禁的项目级 Insight', '已完成分析并通过审核的项目').replace('通过质量门禁项目', '已审核项目')"
-        :time-basis="timeBasisText(spec.time_basis)"
-        :limitations="spec.limitations"
+        :denominator-description="en ? 'All distinct projects first listed in each week.' : spec.denominator_description.replace('通过当前质量门禁的项目级 Insight', '已完成分析并通过审核的项目').replace('通过质量门禁项目', '已审核项目')"
+        :time-basis="timeBasis"
+        :limitations="en ? ['Listing dates may differ from launch dates. Counts do not measure user growth.'] : spec.limitations"
       />
       <div>
         <button type="button" :aria-expanded="tableVisible" @click="tableVisible = !tableVisible">
-          {{ tableVisible ? '收起数据' : '查看数据' }}
+          {{ en ? (tableVisible ? 'Hide data' : 'View data') : (tableVisible ? '收起数据' : '查看数据') }}
         </button>
-        <button type="button" @click="downloadData">下载 CSV</button>
+        <button type="button" @click="downloadData">{{ en ? 'Download CSV' : '下载 CSV' }}</button>
       </div>
     </footer>
-    <div v-if="tableVisible" class="analytics-chart__table" role="region" :aria-label="`${topic.title}数据表`" tabindex="0">
+    <div v-if="tableVisible" class="analytics-chart__table" role="region" :aria-label="topic.title + (en ? ' data' : '数据表')" tabindex="0">
       <table>
-        <caption class="sr-only">{{ topic.title }}数据表</caption>
-        <thead><tr><th v-if="spec.drilldown">对应项目</th><th v-for="column in columns" :key="column">{{ chartColumnLabel(column, dataset.dataset_id) }}</th></tr></thead>
+        <caption class="sr-only">{{ topic.title }}{{ en ? ' data' : '数据表' }}</caption>
+        <thead><tr><th v-if="spec.drilldown">{{ en ? 'Projects' : '对应项目' }}</th><th v-for="column in columns" :key="column">{{ en ? activityLabel(column) : chartColumnLabel(column, dataset.dataset_id) }}</th></tr></thead>
         <tbody>
           <tr v-for="(row, index) in dataset.rows" :key="index">
             <td v-if="spec.drilldown">
               <button
                 type="button"
-                :aria-label="`查看第 ${index + 1} 行对应项目`"
+                :aria-label="en ? 'View projects for ' + row.period : `查看第 ${index + 1} 行对应项目`"
                 :aria-pressed="selectedRow === index"
                 @click="openTableRow(row)"
-              >查看项目</button>
+              >{{ en ? 'View projects' : '查看项目' }}</button>
             </td>
-            <td v-for="column in columns" :key="column">{{ chartCellText(column, row[column], dataset.dataset_id) }}</td>
+            <td v-for="column in columns" :key="column">{{ en ? activityValue(column, row[column]) : chartCellText(column, row[column], dataset.dataset_id) }}</td>
           </tr>
         </tbody>
       </table>
@@ -176,6 +183,8 @@ async function showProjectDrilldown(event: { data?: unknown }): Promise<void> {
 .chart-error { text-align: center; padding: 16px; color: var(--ink-soft); }
 .analytics-chart { min-width: 0; max-width: 100%; overflow: hidden; scroll-margin-top: 144px; }
 .analytics-chart > header { padding: 20px 22px 0; }
+:global(.en-edition .analytics-chart > header) { margin: 0; max-width: none; }
+:global(.en-edition .analytics-chart p) { max-width: none; }
 .analytics-chart h3 { margin: 3px 0 5px; font-size: 21px; }
 .analytics-chart header > p:last-child { color: var(--ink-faint); font-size: 13px; }
 .analytics-chart__canvas { display: grid; grid-template: 100% / 100%; place-items: center; color: var(--ink-soft); font-size: 14px; width: 100%; height: 430px; }

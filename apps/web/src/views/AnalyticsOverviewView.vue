@@ -36,6 +36,7 @@ const chartIds = ['chart-snapshot-primary_domain', 'chart-snapshot-target_user',
     <template v-if="overview">
       <TimeScope scope="cumulative" :period-end="asOf" :sample-count="overview.meta.analyzed_sample_size" :denominator="overview.meta.analyzed_sample_size" :data-updated-at="overview.meta.generated_at" />
       <MeaningBoundary />
+      <DeferredAnalyticsChart chart-id="chart-iso_week-source-activity" />
       <section class="chart-list" aria-label="总体统计图表">
         <div v-for="chartId in chartIds" :key="chartId"><DeferredAnalyticsChart :chart-id="chartId" /></div>
       </section>

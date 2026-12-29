@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { english } from '@/locale'
+
 defineProps<{
   message: string
 }>()
@@ -14,10 +16,10 @@ defineEmits<{
     <button
       class="data-notice__action"
       type="button"
-      aria-label="重新加载数据"
+      :aria-label="english ? 'Reload data' : '重新加载数据'"
       @click="$emit('retry')"
     >
-      重试
+      {{ english ? 'Retry' : '重试' }}
     </button>
   </div>
 </template>

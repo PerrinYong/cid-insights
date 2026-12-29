@@ -17,7 +17,7 @@ export const catalogEn: Record<string, Page> = {
     'Start with a question about the projects in the directory. Follow the numbers back to a time window, a sample and individual products.',
     'Chinese indie product data and trends'),
   '/analytics/overview': page('How the projects break down',
-    'Compare product categories, AI roles, listing status and sources. Each chart shows its own sample size.',
+    'Track weekly additions to the directory and compare product categories, AI roles, listing status and sources.',
     'Chinese indie project statistics by category and AI use'),
   '/analytics/monthly': page('Chinese indie projects added by month',
     'New entries by complete calendar month. Dates refer to the first directory listing. A product may have launched earlier.',
