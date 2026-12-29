@@ -85,7 +85,7 @@ export async function directory(query: Query, n: number, read: ReadDocument, sea
   const last = Math.max(1, Math.ceil(total / index.page_size))
   const content = rows.length ? section(total + (total === 1 ? ' project' : ' projects'), grid(rows.map(projectCard))) :
     paragraph('No projects on this page. Try a broader search or reset the filters.')
-  return { page, body: form + content + pager(path, query, n, last) }
+  return { page, body: form + content + pager(path, query, n, last), rows }
 }
 
 export async function project(id: string, read: ReadDocument) {

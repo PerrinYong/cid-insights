@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, ref, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, nextTick, ref, shallowRef, watch } from 'vue'
+import type { ServingProject } from '@/types/serving'
 import { useRoute, useRouter } from 'vue-router'
 import { exportDirectory, loadDirectoryCatalog, searchDirectory, loadProjectNames, loadReportProjects, readPublicDocument } from '@/data/serving-client'
 import { label, terms } from '@/english/catalog'
@@ -13,7 +14,15 @@ import { recordDownload, recordOutbound } from '@/analytics'
 
 const router = useRouter()
 const route = useRoute()
-const result = shallowRef<{ page: Page; body: string }>()
+const result = shallowRef<{ page: Page; body: string; rows?: ServingProject[] }>()
+const ProjectPair = defineAsyncComponent(() => import('@/components/projects/ProjectPair.vue'))
+const comparing = ref(false)
+const selected = shallowRef<ServingProject[]>([])
+function stopComparing() {
+  comparing.value = false
+  selected.value = []
+}
+watch(() => route.name, stopComparing)
 const exporting = ref(false)
 const exportFailed = ref(false)
 async function exportMatches() {
@@ -94,7 +103,8 @@ watch(() => route.fullPath, async (_, previous, onCleanup) => {
     // Router scroll restoration runs while only the loading notice exists.
     const count = document.querySelector('.en-body > section > h2')
     const header = document.querySelector('.top-nav')?.getBoundingClientRect().bottom ?? 0
-    if (count) window.scrollBy({ top: count.getBoundingClientRect().top - header - 12 })
+    const selection = document.querySelector('.pair-bar')?.getBoundingClientRect().height ?? 0
+    if (count) window.scrollBy({ top: count.getBoundingClientRect().top - header - selection - 12 })
   }
 }, { immediate: true })
 
@@ -133,10 +143,13 @@ function search(event: Event) {
       <h1>{{ result.page.heading }}</h1>
       <p>{{ result.page.description }}</p>
     </header>
-    <div v-if="route.name === 'projects' && !result.page.exclude">
+    <div v-if="route.name === 'projects' && !result.page.exclude" class="directory-actions">
       <button type="button" :disabled="exporting" @click="exportMatches">{{ exporting ? 'Preparing…' : 'Export results as CSV' }}</button>
+      <button type="button" class="pair-toggle" :aria-pressed="comparing"
+        @click="comparing ? stopComparing() : comparing = true">Compare</button>
       <p v-if="exportFailed" role="alert">Could not export results. Try again.</p>
     </div>
+    <ProjectPair v-if="comparing && route.name === 'projects'" v-model="selected" :rows="result.rows" @cancel="stopComparing" />
     <RouterLink v-if="result.page === notFoundEn" to="/">Back to home</RouterLink>
     <a v-else-if="result.page === unavailableEn" role="alert" href="">Retry</a>
     <!-- Only the shared escaped HTML renderer supplies markup, never a raw API field. -->
@@ -144,3 +157,11 @@ function search(event: Event) {
   </div>
   <p v-else role="status">Loading…</p>
 </template>
+
+<style scoped>
+.directory-actions .pair-toggle { margin-left: 10px; }
+.directory-actions .pair-toggle[aria-pressed="true"] { border-color: var(--blue); }
+@media (max-width: 390px) {
+  .en-edition .directory-actions button { padding-inline: 10px; }
+}
+</style>

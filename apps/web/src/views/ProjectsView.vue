@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { projectJumps } from '@/seo/pages'
 import { recordDownload } from '@/analytics'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -37,6 +37,8 @@ const route = useRoute()
 const router = useRouter()
 const catalog = shallowRef<ProjectCatalogPayload>()
 const currentPage = shallowRef<ProjectPagePayload>()
+const ProjectPair = defineAsyncComponent(() => import('@/components/projects/ProjectPair.vue'))
+const comparing = ref(false)
 const advancedOpen = ref(false)
 const fullPricing = shallowRef<string[]>()
 const pricingError = ref(false)
@@ -248,6 +250,7 @@ async function refreshProjectData(): Promise<void> {
         : n === 1 ? loadProjectPage(1) : catalogRequest.then(c => loadProjectPage(n > c.page_count ? 1 : n)),
     ])
     if (signal.aborted) return
+    if (result.meta.data_version !== index.meta.data_version) throw new Error('项目库已更新，请刷新。')
     catalog.value = index
     if (n > 1 && (n - 1) * index.page_size >= result.total) {
       page.value = 1
@@ -407,7 +410,7 @@ function saveCsv(projects: ServingProject[]) {
     <DataLoadingNotice v-else-if="!catalog" message="项目目录正在准备" />
     <DataScopeNotice v-else :meta="catalog.meta" />
 
-    <section class="explorer panel">
+    <section class="explorer panel" :class="{ comparing }">
       <div class="explorer__toolbar">
         <label class="search">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg>
@@ -579,14 +582,20 @@ function saveCsv(projects: ServingProject[]) {
             <option value="name_desc">名称 Z–A</option>
           </select>
         </label>
-        <button
-          class="export-button"
-          type="button"
-          :disabled="exporting || !totalResults || loadingProjects || Boolean(loadError)"
-          @click="exportFilteredProjects"
-        >
-          {{ exporting ? '正在准备 CSV…' : '导出筛选结果 CSV' }}
-        </button>
+        <div class="directory-actions">
+          <button
+            class="export-button"
+            type="button"
+            aria-label="导出筛选结果 CSV"
+            :disabled="exporting || !totalResults || loadingProjects || Boolean(loadError)"
+            @click="exportFilteredProjects"
+          >
+            <span v-if="exporting">正在准备 CSV…</span>
+            <template v-else>导出<span class="export-scope">筛选结果</span> CSV</template>
+          </button>
+          <button type="button" class="export-button pair-toggle" :aria-pressed="comparing"
+            @click="comparing = !comparing">对比</button>
+        </div>
         <span v-if="exportError" role="alert">导出失败，请重试。</span>
         <div class="pagination">
           <button type="button" :disabled="loadingProjects || page <= 1" @click="changePage(page - 1)">上一页</button>
@@ -594,6 +603,8 @@ function saveCsv(projects: ServingProject[]) {
         </div>
       </div>
 
+      <ProjectPair v-if="comparing" :rows="loadingProjects || loadError ? undefined : currentPage?.projects"
+        @cancel="comparing = false" />
       <DataLoadingNotice v-if="catalog && loadingProjects" message="正在读取匹配的项目…" />
       <div v-else-if="catalog && !loadError && !totalResults" class="no-results" role="status">
         <strong>没有找到匹配的项目</strong>
@@ -667,6 +678,16 @@ function saveCsv(projects: ServingProject[]) {
 .library :deep(.data-scope__details) { margin-left: 0; }
 .explorer {
   overflow: hidden;
+}
+.explorer.comparing { overflow: clip; }
+.directory-actions { display: flex; align-items: center; gap: 14px; }
+.directory-actions button { white-space: nowrap; }
+.pair-toggle[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 720px) {
+  .export-scope { display: none; }
+  .directory-actions { gap: 10px; }
+  /* Preserve the original export slot while the result count is loading. */
+  .library[aria-busy="true"] .directory-actions { min-width: 8.2em; }
 }
 
 .filter-row {
@@ -958,7 +979,7 @@ tbody tr:hover, tbody tr:focus-within {
   .filter-toggle { display: flex; width: 100%; min-height: 44px; padding: 10px 14px; justify-content: space-between; color: var(--blue); background: var(--surface); font-size: 14px; cursor: pointer; }
   .explorer__summary { align-items: center; padding: 12px; gap: 8px 12px; }
   .sort-control { order: 1; }
-  .export-button { order: 2; }
+  .directory-actions { order: 2; }
   .pagination { gap: 2px; margin-left: auto; }
   .bottom-pages { gap: 4px 12px; }
   .bottom-pages > span { order: -1; flex-basis: 100%; text-align: center; color: var(--ink-soft); }
