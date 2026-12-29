@@ -1,4 +1,5 @@
 import { labelDimensionValue } from '@/taxonomy/labels'
+import { mentionFilter } from './mention'
 import type { ServingProject } from '@/data/serving'
 
 export type AnalysisFilter = 'all' | 'approved' | 'stale' | 'not_analyzed'
@@ -9,6 +10,11 @@ export type ProjectSort =
   | 'name_desc'
 
 export interface ProjectFilters {
+  left?: string
+  right?: string
+  group?: string
+  window?: string
+  match?: 'mention'
   search: string
   analysis: AnalysisFilter
   domain: string
@@ -63,10 +69,11 @@ export function filterProjects(
   searchText = searchableProjectText,
 ): ServingProject[] {
   const normalizedSearch = filters.search.trim().toLocaleLowerCase('zh-CN')
+  const mentions = filters.match === 'mention' ? mentionFilter(filters.search) : undefined
   return projects.filter((project) => {
     return (
       (filters.analysis === 'all' || project.analysis_status === filters.analysis) &&
-      (!normalizedSearch || searchText(project).includes(normalizedSearch)) &&
+      (!normalizedSearch || (mentions ? mentions(project) : searchText(project).includes(normalizedSearch))) &&
       (!filters.domain || project.primary_domain === filters.domain) &&
       (!filters.user || project.user_tags.includes(filters.user)) &&
       (!filters.jtbd || project.primary_jtbd === filters.jtbd) &&

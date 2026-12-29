@@ -126,7 +126,8 @@ test('English research tables explain how to reach project examples by keyboard'
   const first = table.getByRole('link').first()
   await expect(first).toBeFocused()
   await expect(first).toBeInViewport()
-  await expect(first).toHaveAttribute('href', /^\/en\/projects\/project-/)
+  await expect(first).toHaveAttribute('href', /^\/en\/projects(?:\/project-|\?analysis=approved&)/)
+  await expect(table.locator('a[href^="/en/projects/project-"]').first()).toBeVisible()
 })
 
 test('Back from an English project restores the selected card on the same filtered page', async ({ page }) => {

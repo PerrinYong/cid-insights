@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { choices, chosen, toggleChoice } from '@/projects/compare'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useDetailHead } from '@/seo/head'
@@ -167,6 +168,8 @@ useDetailHead(
         </div>
         <div class="project-hero__actions">
           <div class="project-hero__buttons">
+            <button class="button" :aria-pressed="chosen(projectItem.project_id)" :disabled="choices.length === 3 && !chosen(projectItem.project_id)"
+              @click="toggleChoice(projectItem.project_id, projectItem.project_name)">{{ chosen(projectItem.project_id) ? '移出对比' : '加入对比' }}</button>
             <a
               v-if="primaryLinkIsSafe"
               class="button button--primary"

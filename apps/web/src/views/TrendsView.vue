@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PeriodPanel from '@/components/projects/PeriodPanel.vue'
 import { chartTheme } from '@/theme'
 import { comparisonQuestion, metricName, topicName } from '@/content/metric-labels'
 import type { EChartsCoreOption } from 'echarts/core'
@@ -225,6 +226,7 @@ const statusOption = computed<EChartsCoreOption>(() => {
         </p>
       </div>
     </header>
+    <PeriodPanel />
 
     <DataLoadErrorNotice
       v-if="loadError"

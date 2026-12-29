@@ -8,6 +8,8 @@ import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
 import DataLoadingNotice from '@/components/data/DataLoadingNotice.vue'
 import SectionNav from '@/components/layout/SectionNav.vue'
 import RelatedProjects from '@/components/projects/RelatedProjects.vue'
+import ResearchProjectsLink from '@/components/projects/ResearchProjectsLink.vue'
+import { proportion } from '@/projects/research-links'
 import ResearchDetails from '@/components/presentation/ResearchDetails.vue'
 import {
   loadMatrixIndex,
@@ -21,7 +23,8 @@ import { labelDimensionValue } from '@/taxonomy/labels'
 const route = useRoute()
 const matrix = ref<MatrixIndexItem>()
 const resultPage = ref<ResearchResultPage>()
-const page = ref(1)
+const page = ref(Number(history.state?.matrixPage) || 1)
+watch(page, n => history.replaceState({ ...history.state, matrixPage: n }, ''))
 const loadError = ref('')
 
 async function loadMatrix(): Promise<void> {
@@ -58,9 +61,6 @@ function projectIds(item: Record<string, unknown>): string[] {
   return Array.isArray(item.project_ids) ? item.project_ids.map(String) : []
 }
 
-function formatPercent(value: number): string {
-  return new Intl.NumberFormat('zh-CN', { style: 'percent', maximumFractionDigits: 1 }).format(value)
-}
 
 useDetailHead(
   () => matrix.value?.matrix_id === route.params.matrixId && matrix.value ? matrixPage(matrix.value) : undefined,
@@ -89,7 +89,7 @@ useDetailHead(
 
       <section class="matrix-explainer panel">
         <div><strong>项目数</strong><span>这个组合实际包含多少项目</span></div>
-        <div><strong>行内占比</strong><span>同一行分类中有多少属于这个组合</span></div>
+        <div><strong>两个角度</strong><span>同一批项目，分别与两类项目的总数比较</span></div>
         <div><strong>共现倍数</strong><span>大于 1 表示比独立出现时更常共同出现</span></div>
         <p>共同出现只描述样本关系，不证明一个因素导致另一个因素。</p>
       </section>
@@ -109,10 +109,11 @@ useDetailHead(
           </header>
           <dl>
             <div><dt>项目数</dt><dd>{{ number(cell, 'count') }}</dd></div>
-            <div><dt>行内占比</dt><dd>{{ formatPercent(number(cell, 'row_share')) }}</dd></div>
-            <div><dt>列内占比</dt><dd>{{ formatPercent(number(cell, 'column_share')) }}</dd></div>
             <div><dt>共现倍数</dt><dd>{{ number(cell, 'lift').toFixed(2) }}</dd></div>
+            <div v-if="proportion(cell, 'row')" class="ratio"><dt>在「{{ labelDimensionValue(matrix.x_dimension, text(cell, 'x_value')) }}」中</dt><dd>{{ proportion(cell, 'row') }}</dd></div>
+            <div v-if="proportion(cell, 'column')" class="ratio reverse"><dt>在「{{ labelDimensionValue(matrix.y_dimension, text(cell, 'y_value')) }}」中</dt><dd>{{ proportion(cell, 'column') }}</dd></div>
           </dl>
+          <ResearchProjectsLink :collection="matrix.matrix_id" :row="cell" />
           <ResearchDetails lazy :title="`查看 ${projectIds(cell).length} 个项目`" summary="项目用于解释这个组合，不代表质量或商业成功">
             <RelatedProjects :ids="projectIds(cell)" />
           </ResearchDetails>
@@ -136,14 +137,16 @@ useDetailHead(
 .matrix-explainer span { color: var(--ink-faint); font-size: 12px; }
 .matrix-explainer p { grid-column: 1 / -1; margin: 0; padding: 12px 18px; color: var(--gold-strong); background: var(--gold-soft); }
 .cell-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.cell-card { display: grid; gap: 18px; align-content: start; padding: 20px; }
+.cell-card { display: grid; gap: 8px; align-content: start; padding: 18px; min-width: 0; overflow-wrap: anywhere; grid-template-columns: minmax(0, 1fr); }
 .cell-card > header { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; }
 .cell-card > header div { display: grid; }
 .cell-card > header div > span { color: var(--ink-faint); font-size: 11px; }
 .cell-card > header strong { font-size: 17px; }
-.cell-card dl { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; border-block: 1px solid var(--line); }
-.cell-card dl > div { padding: 12px 6px; }
-.cell-card dt { color: var(--ink-faint); font-size: 10px; }
+.cell-card dl { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-block: 1px solid var(--line); }
+.cell-card dl > div { padding: 7px 0; }
+.cell-card dt { color: var(--ink-soft); font-size: 13px; }
+.cell-card .ratio { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; justify-content: space-between; align-items: baseline; font-weight: 650; }
+.cell-card .reverse { font-weight: 400; color: var(--ink-soft); font-size: 14px; }
 .cell-card dd { margin: 2px 0 0; font-family: var(--font-mono); }
 
 .pagination { display: flex; gap: 14px; justify-content: center; align-items: center; }

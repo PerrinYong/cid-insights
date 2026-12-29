@@ -1,4 +1,5 @@
 import type { ProjectFilters, ProjectSort } from '@/projects/project-explorer'
+import { grouped } from '@/projects/groups'
 import { getAdminToken } from '@/data/admin-auth'
 import type {
   AnalysisHealthPayload,
@@ -96,7 +97,7 @@ export async function verifyAdminToken(token: string): Promise<void> {
   await fetchAdminJson<AnalysisHealthPayload>('analysis-health.json', token)
 }
 
-async function loadCurrentVersion(): Promise<CurrentServingVersion> {
+export async function loadCurrentVersion(): Promise<CurrentServingVersion> {
   currentVersionPromise = cacheUntilRejected(
     currentVersionPromise,
     async () => {
@@ -239,9 +240,9 @@ export async function searchDirectory(
   if (!apiBaseUrl) {
     const [catalog, index] = await Promise.all([loadProjectCatalog(), loadProjects()])
     signal.throwIfAborted()
-    const matches = localMatches(index.projects)
+    const { rows: matches, groups } = await localSelection(filters, index.projects, localMatches)
     const size = catalog.page_size
-    return { schema_version: '1.0', meta: catalog.meta, total: matches.length, page, page_size: size,
+    return { schema_version: '1.0', meta: catalog.meta, total: matches.length, page, page_size: size, groups,
       projects: matches.slice((page - 1) * size, page * size) }
   }
   const params = new URLSearchParams({ page: String(page), sort, language })
@@ -255,11 +256,19 @@ export async function searchDirectory(
   return data
 }
 
+async function localSelection(filters: ProjectFilters, rows: ServingProject[], match: (rows: ServingProject[]) => ServingProject[]) {
+  if (filters.window) {
+    const { periodRows } = await import('@/projects/periods')
+    rows = await periodRows(filters.window, rows)
+  }
+  return grouped(match(rows), filters)
+}
+
 export async function exportDirectory(
   filters: ProjectFilters, sort: ProjectSort, language: 'zh' | 'en',
   localMatches: (rows: ServingProject[]) => ServingProject[],
 ): Promise<ServingProject[]> {
-  if (!apiBaseUrl) return localMatches((await loadProjects()).projects)
+  if (!apiBaseUrl) return (await localSelection(filters, (await loadProjects()).projects, localMatches)).rows
   const controller = new AbortController()
   const read = (page: number) => searchDirectory(filters, sort, page, language, controller.signal, localMatches)
   try {
@@ -421,10 +430,11 @@ export async function loadPresentationCoverage(): Promise<PresentationCoveragePa
 export async function loadSignalIndex(): Promise<SignalIndexPayload> {
   signalIndexPromise = cacheUntilRejected(
     signalIndexPromise,
-    () =>
-      versionedDataUrl('analytics/signals/index.json').then((url) =>
-        fetchJson<SignalIndexPayload>(url),
-      ),
+    async () => {
+      const data = await fetchJson<SignalIndexPayload>(await versionedDataUrl('analytics/signals/index.json'))
+      if (data.data_version !== (await loadCurrentVersion()).data_version) throw new Error('Mixed releases')
+      return data
+    },
     () => {
       signalIndexPromise = undefined
     },

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { english } from '@/locale'
 import TopNav from '@/components/layout/TopNav.vue'
+import CompareTray from '@/components/projects/CompareTray.vue'
 import { defineAsyncComponent } from 'vue'
 import { useRoute } from 'vue-router'
 import { recordOutbound } from '@/analytics'
@@ -19,6 +20,7 @@ const icpNumber = import.meta.env.VITE_CID_ICP_NUMBER?.trim()
     <TopNav />
     <main id="main-content" class="main-content">
       <slot />
+      <CompareTray v-if="route.name === 'project' || route.name === 'projects'" />
     </main>
     <footer class="footer">
       <div>

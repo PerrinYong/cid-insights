@@ -4,15 +4,27 @@ import { filtered, missing, type Query } from '@/seo/pages'
 import type { ReadDocument } from '@/seo/render'
 import { catalogEn, label, page, terms } from './catalog'
 import { introduction } from './introductions'
+import { mentionExcerpt } from '@/projects/mention'
+import { baseFilters, scopeParams } from '@/projects/groups'
 import { card, esc, external, facts, grid, link, original, pager, paragraph, required, section, single } from './html'
 
-export function projectCard(row: ServingProject) {
+function compareButton(id: string, name: string) {
+  return '<button type="button" data-compare="' + esc(id) + '" data-name="' + esc(name) + '" aria-pressed="false">Compare</button>'
+}
+
+export function projectCard(row: ServingProject, search?: string) {
   const approved = row.analysis_status === 'approved'
   const brief = approved && introduction(row.project_id, row.one_sentence)
   const text = brief || (approved ? [label(row.primary_jtbd), terms(row.user_tags), terms(row.product_forms),
     terms(row.technology_tags)].filter(x => x !== 'Unknown').join(' · ') : label(row.analysis_status))
-  return card('/projects/' + row.project_id, row.project_name, text,
-    [approved && label(row.primary_domain), row.developer_name, row.status !== 'active' && label(row.status)].filter(Boolean).join(' · '))
+  const kicker = [approved && label(row.primary_domain), row.developer_name, row.status !== 'active' && label(row.status)].filter(Boolean).join(' · ')
+  if (search === undefined) return card('/projects/' + row.project_id, row.project_name, text, kicker)
+  const excerpt = mentionExcerpt(row, search)
+  const evidence = excerpt ? '<p>' + (excerpt.name ? 'Name mentions' : 'Chinese summary mentions') + ' · ' +
+    (excerpt.name ? '' : '<span lang="zh-CN">') + esc(excerpt.before) + '<mark>' + esc(excerpt.hit) +
+    '</mark>' + esc(excerpt.after) + (excerpt.name ? '' : '</span>') + '</p>' : ''
+  return '<article><small>' + esc(kicker) + '</small><h3>' + link('/projects/' + row.project_id, row.project_name) +
+    '</h3>' + evidence + paragraph(text) + compareButton(row.project_id, row.project_name) + '</article>'
 }
 
 function searchForm(index: ProjectCatalogPayload, query: Query) {
@@ -35,8 +47,13 @@ function searchForm(index: ProjectCatalogPayload, query: Query) {
       values.map(v => '<option value="' + esc(v) + '"' + (v === current ? ' selected' : '') + '>' +
         esc(options[v] || label(v)) + '</option>').join('') + '</select></label>'
   })
-  return '<form role="search" method="get" action="' + esc(import.meta.env.BASE_URL + 'en/projects') + '"><div><input type="search" aria-label="Search projects" name="q" placeholder="Project, maker or technology" value="' +
-    esc(single(query, 'q')) + '"><button type="submit">Search</button>' + link('/projects', 'Reset') + '</div><div>' +
+  const mention = single(query, 'match') === 'mention'
+  const scope = '<select name="match" aria-label="Search scope"><option value="">All content</option>' +
+    '<option value="mention"' + (mention ? ' selected' : '') + '>Name and Chinese summary</option></select>'
+  return '<form role="search" method="get" action="' + esc(import.meta.env.BASE_URL + 'en/projects') + '"><div class="directory-search"><input type="search" aria-label="Search projects" name="q" placeholder="' +
+    (mention ? 'Find an explicit mention' : 'Project, maker or technology') + '" value="' + esc(single(query, 'q')) +
+    '">' + scope + '<button type="submit">Search</button>' + link('/projects', 'Reset') + '</div>' +
+    '<p class="mention-note">A mention in the name or original Chinese summary does not confirm support. Check the project documentation.</p><div>' +
     controls.slice(0, 4).join('') + '</div><details' + (entries.slice(4).some(([key]) => single(query, key)) ? ' open' : '') +
     '><summary>More filters and sorting</summary><div>' + controls.slice(4).join('') + '</div></details></form>'
 }
@@ -44,6 +61,8 @@ function searchForm(index: ProjectCatalogPayload, query: Query) {
 export function directoryQuery(query: Query) {
   const get = (k: string) => single(query, k)
   const filters: ProjectFilters = {
+    ...scopeParams(query),
+    match: get('match') === 'mention' ? 'mention' : undefined,
     search: get('q'), analysis: (get('analysis') || 'all') as ProjectFilters['analysis'], domain: get('domain'),
     user: get('user'), jtbd: get('jtbd'), productForm: get('form'), aiRole: get('ai'), status: get('status'),
     sourceBoard: get('source'), deliveryMode: get('delivery'), capability: get('capability'), technology: get('technology'),
@@ -58,7 +77,7 @@ export function directoryQuery(query: Query) {
 
 export function matchingProjects(query: Query, projects: ServingProject[]) {
   const { filters, sort } = directoryQuery(query)
-  const matches = filterProjects(projects, filters, item => searchableProjectText(item) + ' ' +
+  const matches = filterProjects(projects, baseFilters(filters), item => searchableProjectText(item) + ' ' +
     (introduction(item.project_id, item.one_sentence) + ' ' + terms([item.primary_domain || '', ...item.user_tags,
       ...item.technology_tags, ...item.capability_tags, ...item.product_forms])).toLowerCase())
   return sortProjects(matches, sort)
@@ -83,7 +102,8 @@ export async function directory(query: Query, n: number, read: ReadDocument, sea
     rows = data.projects
   }
   const last = Math.max(1, Math.ceil(total / index.page_size))
-  const content = rows.length ? section(total + (total === 1 ? ' project' : ' projects'), grid(rows.map(projectCard))) :
+  const term = single(query, 'match') === 'mention' ? single(query, 'q') : ''
+  const content = rows.length ? section(total + (total === 1 ? ' project' : ' projects'), grid(rows.map(row => projectCard(row, term)))) :
     paragraph('No projects on this page. Try a broader search or reset the filters.')
   return { page, body: form + content + pager(path, query, n, last) }
 }
@@ -107,7 +127,7 @@ export async function project(id: string, read: ReadDocument) {
     : 'This listing has no current approved analysis.'
   let body = facts([['Developer', p.developer_name], ['Listed on', p.first_collected_on || 'Unknown'], ['Directory status', label(p.status)]])
   body += '<nav>' + (p.primary_link_health?.status === 'unsafe' || p.status === 'closed' ? '' : external(p.primary_url, 'Project website')) +
-    original('/projects/' + id, 'Read the original analysis in Chinese') + '</nav>'
+    original('/projects/' + id, 'Read the original analysis in Chinese') + compareButton(id, p.project_name) + '</nav>'
   if (a) {
     const t = a.taxonomy
     const b = a.business_and_technology

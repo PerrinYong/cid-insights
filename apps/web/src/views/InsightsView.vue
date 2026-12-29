@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { metricName, shareChangeText } from '@/content/metric-labels'
+import { localTasks } from '@/projects/research-links'
 import { computed, onMounted, ref, shallowRef } from 'vue'
 
 import EvidenceGrade from '@/components/data/EvidenceGrade.vue'
@@ -76,6 +77,14 @@ const routes = [
     <SectionNav section="analytics" />
     <header class="page-header"><div><h1 class="page-title">数据与趋势</h1><p class="page-lede">想找同类项目，先看领域分布。想知道哪些做法变得更常见，比较不同时期的收录情况。</p></div></header>
     <ModuleMap :modules="routes" label="数据与趋势模块入口" />
+    <details class="panel local-tools">
+      <summary>本地优先工具，先做网页还是桌面？</summary>
+      <div v-for="row in localTasks" :key="row.task">
+        <strong>{{ row.zh }}</strong>
+        <RouterLink v-for="item in row.links" :key="item.form" :to="item.path" :aria-label="row.zh + ' · ' + item.zh">{{ item.zh }}</RouterLink>
+      </div>
+      <p>只看已分析的本地优先项目。同一项目可同时提供两端。网页入口也可能需要安装本机服务，请核对项目文档。</p>
+    </details>
     <DataLoadErrorNotice v-if="loadError" :message="loadError" @retry="loadPageData" />
     <DataLoadingNotice v-else-if="!overview" message="正在读取项目构成…" />
 
@@ -114,6 +123,13 @@ const routes = [
 </template>
 
 <style scoped>
+.local-tools { padding: 12px 20px; font-size: 14px; }
+.local-tools summary { cursor: pointer; font-weight: 650; padding-block: 6px; }
+.local-tools div { display: flex; gap: 6px 20px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.local-tools strong { min-width: 8em; }
+.local-tools a { color: var(--blue); padding-block: 8px; }
+.local-tools p { color: var(--ink-soft); margin: 10px 0; }
+@media (max-width: 600px) { .local-tools strong { width: 100%; } }
 .analytics-home { gap: 34px; }
 .signal-list { display: grid; gap: 10px; }
 .signal-row { display: grid; grid-template-columns: minmax(240px,1fr) minmax(200px,.5fr) auto; gap: 24px; align-items: center; padding: 18px 20px; transition: border-color 160ms ease; }

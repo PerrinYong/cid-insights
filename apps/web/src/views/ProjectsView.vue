@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { projectJumps } from '@/seo/pages'
 import { recordDownload } from '@/analytics'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import DataLoadErrorNotice from '@/components/data/DataLoadErrorNotice.vue'
@@ -31,6 +31,10 @@ import {
   type ProjectSort,
 } from '@/projects/project-explorer'
 import { topicName } from '@/content/metric-labels'
+import { mentionExcerpt } from '@/projects/mention'
+import { choices, chosen, toggleChoice } from '@/projects/compare'
+import { baseFilters, conflictingAxes, scopeParams } from '@/projects/groups'
+import GroupPanel from '@/components/projects/GroupPanel.vue'
 import { labelDimensionValue } from '@/taxonomy/labels'
 
 const route = useRoute()
@@ -56,6 +60,8 @@ const loadingProjects = ref(true)
 const loadError = ref('')
 const showFilters = ref(false)
 const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const mention = ref(route.query.match === 'mention')
+const scope = ref(scopeParams(route.query))
 const analysisFilter = ref<AnalysisFilter>(
   route.query.analysis === 'approved' ||
   route.query.analysis === 'stale' ||
@@ -128,6 +134,7 @@ onMounted(refreshProjectData)
 watch(
   [
     query,
+    mention,
     analysisFilter,
     domainFilter,
     userFilter,
@@ -147,10 +154,18 @@ watch(
     sort,
   ],
   ([nextQuery], [previousQuery]) => {
+    if (restoringFilters) return
     page.value = 1
+    if (conflictingAxes({ ...scope.value, domain: domainFilter.value, jtbd: jtbdFilter.value,
+      user: userFilter.value, form: formFilter.value, delivery: deliveryModeFilter.value })) {
+      scope.value = { ...scope.value, left: undefined, right: undefined, group: undefined }
+    }
+    if (scope.value.window && analysisFilter.value !== 'approved') scope.value = { ...scope.value, window: undefined }
     void router.replace({
       query: {
+        ...scope.value,
         ...(query.value ? { q: query.value } : {}),
+        ...(mention.value ? { match: 'mention' } : {}),
         ...(analysisFilter.value !== 'all' ? { analysis: analysisFilter.value } : {}),
         ...(domainFilter.value ? { domain: domainFilter.value } : {}),
         ...(userFilter.value ? { user: userFilter.value } : {}),
@@ -193,14 +208,36 @@ function changePage(next: number) {
 }
 
 const hasActiveQuery = computed(() => Boolean(
-  query.value.trim() || analysisFilter.value !== 'all' || activeFilters.value.length || sort.value !== 'collected_desc',
+  query.value.trim() || mention.value || Object.values(scope.value).some(Boolean) || analysisFilter.value !== 'all' || activeFilters.value.length || sort.value !== 'collected_desc',
 ))
 
-watch(() => route.query.page, value => {
+// A history entry can restore a different filter set as well as a different page.
+let restoringFilters = false
+watch(() => route.query, params => {
   if (route.name !== 'projects' || !catalog.value) return
-  const next = Number(value ?? 1)
-  if (!Number.isSafeInteger(next) || next < 1 || next > pageCount.value || next === page.value) return
-  page.value = next
+  const fields = {
+    q: query, domain: domainFilter, user: userFilter, jtbd: jtbdFilter, form: formFilter,
+    ai: aiRoleFilter, status: statusFilter, source: sourceBoardFilter, delivery: deliveryModeFilter,
+    capability: capabilityFilter, technology: technologyFilter, need: humanNeedFilter,
+    technicalDomain: technicalDomainFilter, pricing: pricingModelFilter,
+    monetization: monetizationFilter, openSource: openSourceFilter,
+  }
+  const previous = filters.value
+  const incoming = scopeParams(params)
+  if (JSON.stringify(incoming) !== JSON.stringify(scope.value)) scope.value = incoming
+  const order = sort.value
+  for (const [key, field] of Object.entries(fields)) field.value = typeof params[key] === 'string' ? params[key] : ''
+  mention.value = params.match === 'mention'
+  analysisFilter.value = params.analysis === 'approved' || params.analysis === 'stale' ||
+    params.analysis === 'not_analyzed' ? params.analysis : 'all'
+  sort.value = params.sort === 'name_asc' || params.sort === 'name_desc' ||
+    params.sort === 'collected_asc' ? params.sort : 'collected_desc'
+  const next = Number(params.page ?? 1)
+  if (previous !== filters.value || order !== sort.value) {
+    restoringFilters = true
+    void nextTick(() => { restoringFilters = false })
+  } else if (!Number.isSafeInteger(next) || next < 1 || next > pageCount.value || next === page.value) return
+  page.value = Number.isSafeInteger(next) && next > 0 ? next : 1
   void refreshProjectData()
 })
 
@@ -244,7 +281,7 @@ async function refreshProjectData(): Promise<void> {
       catalogRequest,
       hasActiveQuery.value
         ? searchDirectory(selection, order, n, 'zh', signal,
-          rows => sortProjects(filterProjects(rows, selection, searchText), order))
+          rows => sortProjects(filterProjects(rows, baseFilters(selection), searchText), order))
         : n === 1 ? loadProjectPage(1) : catalogRequest.then(c => loadProjectPage(n > c.page_count ? 1 : n)),
     ])
     if (signal.aborted) return
@@ -264,7 +301,9 @@ async function refreshProjectData(): Promise<void> {
 }
 
 const filters = computed<ProjectFilters>(() => ({
+  ...scope.value,
   search: query.value,
+  match: mention.value ? 'mention' : undefined,
   analysis: analysisFilter.value,
   domain: domainFilter.value,
   user: userFilter.value,
@@ -321,7 +360,12 @@ const activeFilters = computed(() => [...primaryFilters, ...advancedFilters].fla
 ))
 
 function clearFilters(): void {
+  if (Object.values(scope.value).some(Boolean)) {
+    void router.push('/projects')
+    return
+  }
   query.value = ''
+  mention.value = false
   analysisFilter.value = 'all'
   for (const filter of activeFilters.value) filter.remove()
   sort.value = 'collected_desc'
@@ -333,7 +377,8 @@ const visibleProjects = computed(() =>
   (currentPage.value?.projects ?? []).map((project) => ({
       project,
       summary: toProjectSummary(project),
-      matchedUsageContexts: matchingUsageContexts(project, query.value),
+      matchedUsageContexts: mention.value ? [] : matchingUsageContexts(project, query.value),
+      excerpt: mention.value ? mentionExcerpt(project, query.value) : undefined,
     })),
 )
 
@@ -345,7 +390,7 @@ async function exportFilteredProjects(): Promise<void> {
   const order = sort.value
   try {
     const projects = await exportDirectory(selection, order, 'zh',
-      rows => sortProjects(filterProjects(rows, selection, searchText), order))
+      rows => sortProjects(filterProjects(rows, baseFilters(selection), searchText), order))
     saveCsv(projects)
   } catch {
     exportError.value = true
@@ -416,9 +461,13 @@ function saveCsv(projects: ServingProject[]) {
             v-model="query"
             type="search"
             aria-label="搜索项目"
-            placeholder="搜项目、需求、开发者或技术"
+            :placeholder="mention ? '查找明确提及的词' : '搜项目、需求、开发者或技术'"
           />
         </label>
+        <select v-model="mention" class="search-scope" aria-label="搜索范围">
+          <option :value="false">全部内容</option>
+          <option :value="true">仅项目名和中文一句话简介</option>
+        </select>
         <label class="analysis-filter">分析进度
           <select v-model="analysisFilter">
             <option value="all">全部项目</option>
@@ -428,6 +477,7 @@ function saveCsv(projects: ServingProject[]) {
           </select>
         </label>
       </div>
+      <p v-if="mention" class="mention-note">查找明确提到这个词的项目。是否支持该功能，请查看项目资料。</p>
       <button class="filter-toggle" type="button" aria-controls="project-filters" :aria-expanded="showFilters" @click="showFilters = !showFilters">
         {{ showFilters ? '收起筛选' : '按领域、用户或功能筛选' }}
         <span aria-hidden="true">{{ showFilters ? '−' : '+' }}</span>
@@ -567,6 +617,7 @@ function saveCsv(projects: ServingProject[]) {
           <span class="sr-only">取消筛选 </span>{{ item.label }} <span aria-hidden="true">×</span>
         </button>
       </div>
+      <GroupPanel v-if="catalog" :facets="catalog.facets" :groups="loadingProjects || loadError ? undefined : currentPage?.groups" />
       <div class="explorer__summary" ref="resultBar">
         <span role="status" aria-live="polite" v-if="!loadingProjects && !loadError">找到 <strong>{{ totalResults.toLocaleString('zh-CN') }}</strong> 个项目</span>
         <span v-if="!loadingProjects && totalResults">第 {{ page }} / {{ pageCount }} 页</span>
@@ -597,6 +648,7 @@ function saveCsv(projects: ServingProject[]) {
       <DataLoadingNotice v-if="catalog && loadingProjects" message="正在读取匹配的项目…" />
       <div v-else-if="catalog && !loadError && !totalResults" class="no-results" role="status">
         <strong>没有找到匹配的项目</strong>
+        <button v-if="mention" type="button" class="button" @click="mention = false">改搜全部内容</button>
         <p>试试更短的关键词，或减少筛选条件。</p>
         <button v-if="query" type="button" class="button" @click="query = ''">移除关键词</button>
         <button type="button" class="button" @click="clearFilters">查看全部项目</button>
@@ -616,18 +668,21 @@ function saveCsv(projects: ServingProject[]) {
           </thead>
           <tbody>
             <tr
-              v-for="{ project, summary, matchedUsageContexts } in visibleProjects"
+              v-for="{ project, summary, matchedUsageContexts, excerpt } in visibleProjects"
               :key="project.project_id"
             >
               <td>
                 <RouterLink :to="`/projects/${project.project_id}`">
                   <strong>{{ project.project_name }}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h17m-7-7 7 7-7 7" /></svg></strong>
-                  <span>{{ project.one_sentence || '上游未提供项目说明。' }}</span>
+                  <small v-if="excerpt" class="mention-hit">{{ excerpt.name ? '名称提及' : '简介提及' }} · {{ excerpt.before }}<mark>{{ excerpt.hit }}</mark>{{ excerpt.after }}</small>
+                  <span v-if="!excerpt || excerpt.name">{{ project.one_sentence || '上游未提供项目说明。' }}</span>
                   <small v-if="matchedUsageContexts.length" class="usage-context">
                     场景：{{ matchedUsageContexts.join(' · ') }}
                   </small>
                 </RouterLink>
                 <ProjectTagGroups :project="project" compact />
+                <button class="compare-add" :aria-pressed="chosen(project.project_id)" :disabled="choices.length === 3 && !chosen(project.project_id)"
+                  @click="toggleChoice(project.project_id, project.project_name)">{{ chosen(project.project_id) ? '移出对比' : '加入对比' }}</button>
               </td>
               <td>{{ summary.domain }}</td>
               <td><span class="chip">{{ summary.form }}</span></td>
@@ -790,6 +845,12 @@ function saveCsv(projects: ServingProject[]) {
 .active-filters button:hover { box-shadow: inset 0 0 0 1px var(--blue); }
 .no-results button { margin: 10px 4px 0; }
 .search input { min-width: 0; }
+.compare-add { color: var(--blue); font-weight: 650; font-size: 13px; background: transparent; padding: 8px 0; cursor: pointer; }
+.compare-add:disabled { opacity: .55; cursor: default; }
+.search-scope { max-width: 100%; min-height: 42px; padding: 6px 10px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); }
+.mention-note { color: var(--ink-soft); margin: 10px 16px; font-size: 14px; }
+.mention-hit { color: var(--ink-soft); font-size: 14px; line-height: 1.65; overflow-wrap: anywhere; }
+.mention-hit mark { background: var(--gold-soft); color: var(--ink); font-weight: 750; text-decoration: underline; }
 .explorer__summary {
   scroll-margin-top: 68px;
   display: flex;

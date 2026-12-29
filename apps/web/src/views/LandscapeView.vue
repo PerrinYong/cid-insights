@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { projectQuery } from '@/projects/research-links'
 import { computed, onMounted, ref } from 'vue'
 
 import DeferredAnalyticsChart from '@/components/charts/DeferredAnalyticsChart.vue'
@@ -80,6 +81,10 @@ const researchMatrixChartIds = [
   'chart-matrix-primary_domain__product_form',
 ]
 
+function heatQuery(x: string, y: string) {
+  const cell = matrixCell(x, y)
+  return cell && projectQuery('target_user__primary_jtbd', { ...cell })
+}
 function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
   return eligibleCells.value.find(
     (cell) => cell.x_value === xValue && cell.y_value === yValue,
@@ -166,10 +171,10 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
               <th scope="row">{{ labelDimensionValue('primary_jtbd', yValue) }}</th>
               <td v-for="xValue in xValues" :key="xValue">
                 <RouterLink
-                  v-if="matrixCell(xValue, yValue)"
+                  v-if="heatQuery(xValue, yValue)"
                   :to="{
                     path: '/projects',
-                    query: { user: xValue, jtbd: yValue, analysis: 'approved' },
+                    query: heatQuery(xValue, yValue),
                   }"
                   :style="{
                     backgroundColor: `rgba(36, 91, 204, ${
@@ -180,7 +185,7 @@ function matrixCell(xValue: string, yValue: string): CrossTabCell | undefined {
                 >
                   {{ matrixCell(xValue, yValue)!.count }}
                 </RouterLink>
-                <span v-else>—</span>
+                <span v-else>{{ matrixCell(xValue, yValue)?.count ?? '—' }}</span>
               </td>
             </tr>
           </tbody>

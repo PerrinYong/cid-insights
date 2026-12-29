@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { nextTick, ref, shallowRef, watch } from 'vue'
+import { defineAsyncComponent, nextTick, ref, shallowRef, watch, watchPostEffect } from 'vue'
+import { choices, chosen, toggleChoice } from '@/projects/compare'
+import { loadSignalIndex } from '@/data/serving-client'
+import GroupPanel from '@/components/projects/GroupPanel.vue'
+import { scopeParams, type Groups } from '@/projects/groups'
+import { snapshot, type Snapshot } from '@/projects/research-links'
 import { useRoute, useRouter } from 'vue-router'
 import { exportDirectory, loadDirectoryCatalog, searchDirectory, loadProjectNames, loadReportProjects, readPublicDocument } from '@/data/serving-client'
 import { label, terms } from '@/english/catalog'
@@ -11,6 +16,11 @@ import { missing, pagination, type Page } from '@/seo/pages'
 import '@/english/edition.css'
 import { recordDownload, recordOutbound } from '@/analytics'
 
+const PeriodPanel = defineAsyncComponent(() => import('@/components/projects/PeriodPanel.vue'))
+const Citation = defineAsyncComponent(() => import('@/components/projects/CitationDialog.vue'))
+const citation = ref<Snapshot>()
+const groups = ref<Groups>()
+const facets = ref<Record<string, string[]>>()
 const router = useRouter()
 const route = useRoute()
 const result = shallowRef<{ page: Page; body: string }>()
@@ -41,6 +51,7 @@ async function exportMatches() {
   }
 }
 function read<T>(name: string): Promise<T | null> {
+  if (name === 'analytics/signals/index') return loadSignalIndex() as Promise<T>
   if (name.startsWith('project-reference/')) {
     const id = name.slice('project-reference/'.length)
     return loadProjectNames([id]).then(names => ({
@@ -72,14 +83,18 @@ watch(() => route.fullPath, async (_, previous, onCleanup) => {
   const controller = new AbortController()
   onCleanup(() => { stale = true; controller.abort() })
   result.value = undefined
+  groups.value = undefined
   exportFailed.value = false
   const path = route.path.replace(/\/+$/, '') || '/'
   try {
     const query = route.query
-    const value = await resolveEnglish(path, query, read, n => {
+    const value = await resolveEnglish(path, query, read, async n => {
       const { filters, sort } = directoryQuery(query)
-      return searchDirectory(filters, sort, n, 'en', controller.signal, rows => matchingProjects(query, rows))
+      const page = await searchDirectory(filters, sort, n, 'en', controller.signal, rows => matchingProjects(query, rows))
+      if (!stale) groups.value = page.groups
+      return page
     })
+    if (path === '/projects' && !stale) facets.value = (await loadDirectoryCatalog()).facets
     if (stale) return
     result.value = value.page === missing ? { page: notFoundEn, body: '' } : value
   } catch {
@@ -89,6 +104,8 @@ watch(() => route.fullPath, async (_, previous, onCleanup) => {
   applyHead(route, result.value.page)
   await nextTick()
   if (stale) return
+  const position = history.state?.readingTable
+  if (position && !route.hash) body.value?.querySelector('.en-table')?.scrollTo(position.left, position.top)
   if (route.hash) document.getElementById(route.hash.slice(1))?.scrollIntoView()
   else if (pagedDirectory(previous)) {
     // Router scroll restoration runs while only the loading notice exists.
@@ -98,7 +115,26 @@ watch(() => route.fullPath, async (_, previous, onCleanup) => {
   }
 }, { immediate: true })
 
+const body = ref<HTMLElement>()
+watchPostEffect(() => {
+  if (!result.value || !body.value) return
+  for (const button of body.value.querySelectorAll<HTMLButtonElement>('button[data-compare]')) {
+    const selected = chosen(button.dataset.compare!)
+    button.disabled = !selected && choices.value.length === 3
+    button.setAttribute('aria-pressed', String(selected))
+    button.textContent = selected ? 'Remove from comparison' : 'Compare'
+  }
+})
+
 function navigate(event: MouseEvent) {
+  const cite = (event.target as Element).closest<HTMLButtonElement>('button[data-cite]')
+  if (cite) {
+    const item = JSON.parse(cite.dataset.cite!)
+    citation.value = snapshot(String(route.params.datasetId), item)
+    return
+  }
+  const toggle = (event.target as Element).closest<HTMLButtonElement>('button[data-compare]')
+  if (toggle) return toggleChoice(toggle.dataset.compare!, toggle.dataset.name!)
   const a = (event.target as Element).closest('a')
   if (a && a.origin !== location.origin) {
     if (route.name === 'project') recordOutbound(event, a.closest('nav') ? 'project' : 'evidence')
@@ -107,13 +143,17 @@ function navigate(event: MouseEvent) {
   if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   if (!a || a.origin !== location.origin || !a.pathname.startsWith(root + '/')) return
   event.preventDefault()
+  const table = a.closest('.en-table')
+  if (table) history.replaceState({ ...history.state, readingTable: { top: table.scrollTop, left: table.scrollLeft } }, '')
   void router.push(a.pathname.slice(root.length) + a.search + a.hash)
 }
 function search(event: Event) {
   const query: Record<string, string> = {}
   for (const [key, value] of new FormData(event.target as HTMLFormElement))
     if (typeof value === 'string' && value.trim()) query[key] = value.trim()
-  void router.push({ path: '/projects', query })
+  const scope = scopeParams(route.query)
+  if (query.analysis !== 'approved') scope.window = undefined
+  void router.push({ path: '/projects', query: { ...scope, ...query } })
 }
 </script>
 
@@ -133,14 +173,17 @@ function search(event: Event) {
       <h1>{{ result.page.heading }}</h1>
       <p>{{ result.page.description }}</p>
     </header>
+    <PeriodPanel v-if="route.name === 'trends'" />
     <div v-if="route.name === 'projects' && !result.page.exclude">
+      <GroupPanel v-if="facets" :facets="facets" :groups="groups" />
       <button type="button" :disabled="exporting" @click="exportMatches">{{ exporting ? 'Preparing…' : 'Export results as CSV' }}</button>
       <p v-if="exportFailed" role="alert">Could not export results. Try again.</p>
     </div>
     <RouterLink v-if="result.page === notFoundEn" to="/">Back to home</RouterLink>
     <a v-else-if="result.page === unavailableEn" role="alert" href="">Retry</a>
     <!-- Only the shared escaped HTML renderer supplies markup, never a raw API field. -->
-    <div v-else class="en-body" @click="navigate" @submit.prevent="search" v-html="result.body" />
+    <div v-else ref="body" class="en-body" @click="navigate" @submit.prevent="search" v-html="result.body" />
   </div>
   <p v-else role="status">Loading…</p>
+  <Citation v-if="citation" :item="citation" @close="citation = undefined" />
 </template>
